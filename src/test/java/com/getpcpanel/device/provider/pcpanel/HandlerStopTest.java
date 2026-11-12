@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 
 import org.hid4java.HidDevice;
 import org.junit.jupiter.api.Test;
@@ -29,22 +31,70 @@ import jakarta.enterprise.event.Event;
 class HandlerStopTest {
     private static final String SERIAL = "stop-test";
 
-    @Test
+    private DeviceCommunicationHandler handler;
+    private DeviceScanner scanner;
+    private HidDevice device;
+
     @SuppressWarnings("unchecked")
-    void removingAPanelStopsItsHandler() {
-        var handler = mock(DeviceCommunicationHandler.class);
-        var scanner = new DeviceScanner();
+    private void connect() {
+        handler = mock(DeviceCommunicationHandler.class);
+        scanner = new DeviceScanner();
         scanner.eventBus = mock(Event.class);
         scanner.deviceCommunicationHandlerFactory = mock(DeviceCommunicationHandlerFactory.class);
         when(scanner.deviceCommunicationHandlerFactory.build(eq(SERIAL), any(), any())).thenReturn(handler);
-        var device = mock(HidDevice.class);
+        device = mock(HidDevice.class);
         when(device.isOpen()).thenReturn(true);
-
+        when(handler.isFor(device)).thenReturn(true);
         scanner.deviceAdded(SERIAL, device, DeviceType.PCPANEL_PRO);
+    }
+
+    @Test
+    void removingAPanelStopsItsHandler() {
+        connect();
         scanner.deviceRemoved(SERIAL, device);
 
         verify(handler).stopGracefully(anyLong());
         assertNull(scanner.getConnectedDevice(SERIAL));
+    }
+
+    @Test
+    void aLateRemovalOfAnEarlierConnectionLeavesTheCurrentOneAlone() {
+        connect();
+        scanner.deviceRemoved(SERIAL, mock(HidDevice.class));
+
+        verify(handler, never()).stopGracefully(anyLong());
+        assertTrue(scanner.getConnectedDevice(SERIAL) == handler);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aDeviceIsNotClosedWhileItsWriterIsStillInsideAWrite() throws Exception {
+        var saveService = mock(SaveService.class);
+        when(saveService.get()).thenReturn(new Save());
+        var hid = mock(HidDevice.class);
+        when(hid.getSerialNumber()).thenReturn(SERIAL);
+        var inWrite = new CountDownLatch(1);
+        var release = new AtomicBoolean();
+        when(hid.write(any(byte[].class), anyInt(), any(Byte.class))).thenAnswer(inv -> {
+            inWrite.countDown();
+            while (!release.get()) {
+                LockSupport.parkNanos(1_000_000); // a native write: interrupting the thread does not end it
+            }
+            return 64;
+        });
+        var connected = mock(DeviceScanner.class);
+        var stuck = new DeviceCommunicationHandler(connected, saveService, mock(Event.class), SERIAL, hid,
+                DescriptorFactory.forType(DeviceType.PCPANEL_PRO));
+        when(connected.getConnectedDevice(SERIAL)).thenReturn(stuck);
+        stuck.start();
+        stuck.sendMessage(new byte[] { 1 });
+        try {
+            assertTrue(inWrite.await(5, TimeUnit.SECONDS));
+            stuck.stopGracefully(100);
+            verify(hid, never()).close();
+        } finally {
+            release.set(true);
+        }
     }
 
     @Test

@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -106,11 +107,25 @@ public class DeviceCommunicationHandler {
         debouncer.shutdown();
         rollingAverageSetter.shutdown();
 
+        // hidapi frees the device on close, so it is closed only once no reader or writer can still be inside a call.
+        if (stillRunning(readerThread) || stillRunning(writerThread)) {
+            log.warn("HID device {} left open: its reader or writer did not stop within {} ms", key, joinTimeoutMs);
+            return;
+        }
         try {
             device.close();
         } catch (Exception e) {
             log.debug("Error while closing HID device {}", key, e);
         }
+    }
+
+    /** Whether {@code hid} is the device this handler talks to: the same object, or the same HID path. */
+    public boolean isFor(HidDevice hid) {
+        return hid == device || Objects.equals(hid.getPath(), device.getPath());
+    }
+
+    private static boolean stillRunning(@Nullable Thread thread) {
+        return thread != null && thread != Thread.currentThread() && thread.isAlive();
     }
 
     /**
