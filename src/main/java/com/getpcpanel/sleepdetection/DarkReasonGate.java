@@ -23,6 +23,8 @@ import java.util.function.Consumer;
 final class DarkReasonGate {
     enum Reason {
         suspend,
+        /** A macOS maintenance wake: awake in the background with the displays off, dark as if still asleep. */
+        darkWake,
         lock,
         display
     }
@@ -46,7 +48,7 @@ final class DarkReasonGate {
 
     /** Whether the panels are dark for a lock and/or screens off only, with the PC awake. */
     synchronized boolean isDarkButAwake() {
-        return !active.isEmpty() && !active.contains(Reason.suspend);
+        return !active.isEmpty() && !active.contains(Reason.suspend) && !active.contains(Reason.darkWake);
     }
 
     /**
@@ -80,16 +82,16 @@ final class DarkReasonGate {
     }
 
     /**
-     * The PC is awake again but its displays are still off: the suspend reason gives way to the display one, so the
-     * panels stay dark until the displays come on. Goes dark when nothing kept the panels dark (a suspend that was not
-     * reported), and is announced as dark-and-awake when they were dark for the suspend.
+     * The PC woke in the background with its displays off: the suspend reason gives way to {@link Reason#darkWake},
+     * which keeps the panels dark as if asleep (no dark frames) until {@link Reason#darkWake} is cleared when a display
+     * comes on. Goes dark when nothing kept the panels dark (a suspend that was not reported).
      */
     synchronized void wakeWithDisplaysOff() {
         var wasLit = active.isEmpty();
         var wasAwake = isDarkButAwake();
         active.remove(Reason.suspend);
-        active.add(Reason.display);
-        if (wasLit || wasAwake != isDarkButAwake()) {
+        active.add(Reason.darkWake);
+        if (wasLit || wasAwake) {
             announceDark();
         }
     }

@@ -179,7 +179,10 @@ public final class SleepDetector {
             case locked -> gate.add(Reason.lock);
             case displayOff -> gate.add(Reason.display);
             case unlocked -> gate.clear(Reason.lock);
-            case displayOn -> gate.clear(Reason.display);
+            case displayOn -> {
+                gate.clear(Reason.darkWake);
+                gate.clear(Reason.display);
+            }
             // A resume means the whole machine is awake again: clear every reason and relight, even
             // on platforms whose callback-free detection never saw the matching goingToSuspend.
             case resumedFromSuspend -> gate.reset();
