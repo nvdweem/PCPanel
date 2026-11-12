@@ -408,6 +408,13 @@ README next to the fixtures. The main thing this guards is the `_type` discrimin
 fully-qualified class names (`JsonTypeInfo.Id.CLASS`), which today are accepted only because each
 command lists them in `@CommandMeta.legacyIds`.
 
+**macOS sleep and wake (`sleepdetection/Mac*`):** IOKit power notifications and the clock watchdog report sleeps and
+wakes (`MacSleepEvents` passes one resume per reported sleep). With Power Nap the Mac also wakes in the background every
+15 minutes or so with the displays off, and IOKit reports some of those wakes but never the sleep after them, so
+`MacWakeDisplays` checks the displays (`CGDisplayIsAsleep`) on every resume: with all of them off it becomes
+`wokeWithDisplaysOff` (the panels stay dark for *display*), and a check every 2 s, running only until then, reports
+`displayOn` once one comes on, which also catches the wake after sleeps nobody reported.
+
 **Light overrides and light shows:** per-control colours that change at runtime are `IOverrideColorProvider`s
 aggregated by `OverrideColorService` (`@Priority` descending, first hit wins): notification lights
 (`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above mute colours (`MuteColorService`, 0) above stepped-switch positions (-100) above the

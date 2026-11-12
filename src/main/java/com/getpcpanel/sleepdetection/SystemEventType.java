@@ -9,6 +9,11 @@ package com.getpcpanel.sleepdetection;
 public enum SystemEventType {
     goingToSuspend,
     resumedFromSuspend,
+    /**
+     * The PC woke from suspend with every display still off: a macOS maintenance ("dark") wake, which Power Nap repeats
+     * every 15 minutes or so through the night. The panels stay dark until {@link #displayOn}.
+     */
+    wokeWithDisplaysOff,
     locked,
     unlocked,
     /** The displays were powered off (monitor idle-timeout, manual sleep, DPMS) — distinct from suspend. */

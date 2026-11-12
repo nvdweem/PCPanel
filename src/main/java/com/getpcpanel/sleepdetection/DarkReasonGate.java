@@ -80,6 +80,21 @@ final class DarkReasonGate {
     }
 
     /**
+     * The PC is awake again but its displays are still off: the suspend reason gives way to the display one, so the
+     * panels stay dark until the displays come on. Goes dark when nothing kept the panels dark (a suspend that was not
+     * reported), and is announced as dark-and-awake when they were dark for the suspend.
+     */
+    synchronized void wakeWithDisplaysOff() {
+        var wasLit = active.isEmpty();
+        var wasAwake = isDarkButAwake();
+        active.remove(Reason.suspend);
+        active.add(Reason.display);
+        if (wasLit || wasAwake != isDarkButAwake()) {
+            announceDark();
+        }
+    }
+
+    /**
      * Drop every reason and relight unconditionally. Used on resume-from-suspend: the whole machine is
      * awake again, and on platforms whose callback-free detection never saw the matching suspend there
      * is no reason to clear individually.
