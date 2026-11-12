@@ -97,12 +97,8 @@ public class DeviceCommunicationHandler {
         }
 
         output.clear();
-        if (readerThread != null) {
-            readerThread.interrupt();
-        }
-        if (writerThread != null) {
-            writerThread.interrupt();
-        }
+        interruptThread(readerThread);
+        interruptThread(writerThread);
 
         joinThread(readerThread, joinTimeoutMs);
         joinThread(writerThread, joinTimeoutMs);
@@ -117,8 +113,18 @@ public class DeviceCommunicationHandler {
         }
     }
 
+    /**
+     * The reader stops its own handler when its device fails ({@link DeviceScanner#deviceRemoved}) and returns right
+     * after, so it is neither interrupted (the disconnect observers run on it) nor waited for.
+     */
+    private static void interruptThread(@Nullable Thread thread) {
+        if (thread != null && thread != Thread.currentThread()) {
+            thread.interrupt();
+        }
+    }
+
     private void joinThread(@Nullable Thread thread, long timeoutMs) {
-        if (thread == null) {
+        if (thread == null || thread == Thread.currentThread()) {
             return;
         }
         try {
