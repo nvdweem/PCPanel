@@ -109,14 +109,15 @@ public class DeviceCommunicationHandler {
 
         // hidapi frees the device on close, so it is closed only once no reader or writer can still be inside a call.
         if (stillRunning(readerThread) || stillRunning(writerThread)) {
-            log.warn("HID device {} left open: its reader or writer did not stop within {} ms", key, joinTimeoutMs);
+            log.warn("HID device {} is still in a read or write after {} ms; closing it once that returns", key, joinTimeoutMs);
+            AppThreads.named("HIDClose " + key, true, () -> {
+                joinThread(readerThread, 0);
+                joinThread(writerThread, 0);
+                closeDevice();
+            }).start();
             return;
         }
-        try {
-            device.close();
-        } catch (Exception e) {
-            log.debug("Error while closing HID device {}", key, e);
-        }
+        closeDevice();
     }
 
     /** Whether {@code hid} is the device this handler talks to: the same object, or the same HID path. */
@@ -135,6 +136,14 @@ public class DeviceCommunicationHandler {
     private static void interruptThread(@Nullable Thread thread) {
         if (thread != null && thread != Thread.currentThread()) {
             thread.interrupt();
+        }
+    }
+
+    private void closeDevice() {
+        try {
+            device.close();
+        } catch (Exception e) {
+            log.debug("Error while closing HID device {}", key, e);
         }
     }
 
@@ -177,7 +186,7 @@ public class DeviceCommunicationHandler {
                             var error = device.getLastErrorMessage();
                             log.error("DCH ERR: {}", error);
                             trace.device(key, "read error, dropping the device: " + error);
-                            deviceScanner.deviceRemoved(key, device);
+                            deviceScanner.handlerFailed(key, this);
                         }
                         return;
                     }

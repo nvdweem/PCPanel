@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,6 +68,15 @@ class HandlerStopTest {
     }
 
     @Test
+    void aFailingEarlierHandlerLeavesItsReplacementAlone() {
+        connect();
+        scanner.handlerFailed(SERIAL, mock(DeviceCommunicationHandler.class));
+
+        verify(handler, never()).stopGracefully(anyLong());
+        assertTrue(scanner.getConnectedDevice(SERIAL) == handler);
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void aDeviceIsNotClosedWhileItsWriterIsStillInsideAWrite() throws Exception {
         var saveService = mock(SaveService.class);
@@ -95,6 +105,7 @@ class HandlerStopTest {
         } finally {
             release.set(true);
         }
+        verify(hid, timeout(5_000)).close(); // once the write returned
     }
 
     @Test
@@ -121,7 +132,7 @@ class HandlerStopTest {
             interrupted.set(Thread.currentThread().isInterrupted());
             done.countDown();
             return null;
-        }).when(scanner).deviceRemoved(SERIAL, device);
+        }).when(scanner).handlerFailed(SERIAL, handler);
 
         handler.start();
 
