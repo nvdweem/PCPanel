@@ -30,6 +30,8 @@ public class SoftTakeover {
     @Inject DeviceHolder devices;
 
     private final Map<Key, Slot> pickups = new ConcurrentHashMap<>();
+    /** Actions put on a control that wait for it to reach their target's level, whether or not the setting is on. */
+    private final Map<ControlKey, Command> required = new ConcurrentHashMap<>();
 
     /** What a control may run now, and the level it has to reach first when an action is held back. */
     public record Result(Commands allowed, @Nullable Waiting waiting) {
@@ -47,7 +49,10 @@ public class SoftTakeover {
      * to reach their target. The startup sync ({@code initial}) is never held back; it only records what it sets.
      */
     public Result filter(String serial, int knob, Commands commands, DialValue dial, boolean initial) {
-        if (!enabledFor(serial, knob)) {
+        var control = new ControlKey(serial, knob);
+        var forced = required.get(control);
+        var enabled = enabledFor(serial, knob);
+        if (!enabled && forced == null) {
             return new Result(commands, null);
         }
         var now = System.currentTimeMillis();
@@ -56,20 +61,23 @@ public class SoftTakeover {
         var list = commands.getCommands();
         for (var i = 0; i < list.size(); i++) {
             var cmd = list.get(i);
-            if (!(cmd instanceof LevelReadable readable) || !(cmd instanceof DialAction)) {
+            var isForced = cmd == forced;
+            if (!(cmd instanceof LevelReadable readable) || !(cmd instanceof DialAction) || (!enabled && !isForced)) {
                 allowed.add(cmd);
                 continue;
             }
             var target = dial.getValue(cmd, 0, 1);
-            var pickup = pickups.compute(new Key(serial, knob, i), (k, slot) -> slot != null && slot.owner() == cmd ? slot : new Slot(cmd, new Pickup())).pickup();
+            var pickup = pickups.compute(new Key(serial, knob, i), (k, slot) -> slot != null && slot.owner() == cmd ? slot : new Slot(cmd, newPickup(isForced))).pickup();
             if (initial) {
                 pickup.set(target, now);
                 allowed.add(cmd);
+                required.remove(control, cmd);
                 continue;
             }
             var current = readable.readLevel();
             if (pickup.allow(target, current, now, readable.levelTarget())) {
                 allowed.add(cmd);
+                required.remove(control, cmd); // picked up: from here on the setting decides again
             } else if (waiting == null && current != null) {
                 waiting = new Waiting(current, target, positionFor(dial, cmd, current));
             }
@@ -78,6 +86,23 @@ public class SoftTakeover {
             return new Result(commands, waiting);
         }
         return new Result(new Commands(allowed, commands.getType()), waiting);
+    }
+
+    /**
+     * Makes {@code cmd}, just put on this control, leave its target alone until the control reaches the target's
+     * level, whether or not "No volume jumps" is on for the control: after choosing what a knob controls, the knob
+     * stands wherever the choosing left it.
+     */
+    public void requirePickup(String serial, int knob, Command cmd) {
+        required.put(new ControlKey(serial, knob), cmd);
+    }
+
+    private static Pickup newPickup(boolean armed) {
+        var pickup = new Pickup();
+        if (armed) {
+            pickup.arm();
+        }
+        return pickup;
     }
 
     /**
@@ -110,6 +135,9 @@ public class SoftTakeover {
     }
 
     private record Key(String serial, int knob, int index) {
+    }
+
+    private record ControlKey(String serial, int knob) {
     }
 
     /** The action instance a pickup belongs to: an edited control gets new instances and so starts fresh. */

@@ -2,6 +2,7 @@ package com.getpcpanel.device.provider.pcpanel;
 
 import com.getpcpanel.device.ButtonDebouncer;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.InputCapture;
 import com.getpcpanel.device.PanelTestService;
 
 import javax.annotation.Nullable;
@@ -17,8 +18,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -57,6 +60,10 @@ public final class InputInterpreter {
     @Inject
     @Nullable
     PanelTestService panelTest;
+    /** Null only in tests that build the interpreter by hand. */
+    @Inject
+    @Nullable
+    Instance<InputCapture> captures;
     private final Map<ClickId, Long> lastClicks = new ConcurrentHashMap<>();
     /** Buttons pressed while they had a hold action, whose press is not decided yet. */
     private final Set<ClickId> holdArmed = new HashSet<>();
@@ -71,6 +78,9 @@ public final class InputInterpreter {
             device.setKnobRotation(event.knob(), value);
             if (panelTest != null && panelTest.isTesting(event.serialNum())) {
                 return; // a panel test follows the controls without acting on them
+            }
+            if (!event.initial() && captured(c -> c.captureAnalog(event.serialNum(), event.knob(), value))) {
+                return;
             }
             var settings = save.getProfile(event.serialNum()).map(p -> baseLayer.effectiveKnobSetting(event.serialNum(), p, event.knob())).orElse(null);
             doDialAction(event.serialNum(), event.initial(), event.knob(), new DialValue(settings, curves.forControl(settings), value));
@@ -124,6 +134,9 @@ public final class InputInterpreter {
      * A button without hold actions is a press the moment it goes down.
      */
     void doPress(String serialNum, int button) {
+        if (captured(c -> c.capturePress(serialNum, button))) {
+            return;
+        }
         if (!hasHoldAction(serialNum, button)) {
             doClickAction(serialNum, button);
             return;
@@ -137,6 +150,9 @@ public final class InputInterpreter {
     }
 
     void doRelease(String serialNum, int button) {
+        if (captured(c -> c.captureRelease(serialNum, button))) {
+            return;
+        }
         var id = new ClickId(serialNum, button);
         boolean wasArmed;
         boolean held;
@@ -151,6 +167,18 @@ public final class InputInterpreter {
             }
         }
         doReleaseAction(serialNum, button);
+    }
+
+    private boolean captured(Predicate<InputCapture> takes) {
+        if (captures == null) {
+            return false;
+        }
+        for (var capture : captures) {
+            if (takes.test(capture)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void onHeld(ClickId id) {

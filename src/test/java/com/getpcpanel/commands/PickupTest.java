@@ -65,4 +65,22 @@ class PickupTest {
         assertTrue(sut.allow(0.61f, 0.60f, 10, "firefox.exe"));
         assertTrue(sut.allow(0.62f, 0.61f, 20, "spotify.exe"));
     }
+
+    @Test
+    void anArmedPickupWaitsForTheLevelFromItsFirstReading() {
+        var sut = new Pickup();
+        sut.arm();
+        // A knob just pointed at an app that plays at 30 %, while the knob stands at 80 %.
+        assertFalse(sut.allow(0.80f, 0.30f, 0), "must not snap the new app to the knob");
+        assertFalse(sut.allow(0.50f, 0.30f, 10));
+        assertTrue(sut.allow(0.31f, 0.30f, 20), "reached it");
+        assertTrue(sut.allow(0.40f, 0.31f, 30));
+    }
+
+    @Test
+    void anArmedPickupAlreadyAtTheLevelDrivesAtOnce() {
+        var sut = new Pickup();
+        sut.arm();
+        assertTrue(sut.allow(0.31f, 0.30f, 0));
+    }
 }

@@ -79,6 +79,11 @@ public class AudioSession {
         return null;
     }
 
+    /** Whether the session sends sound right now, where the platform can tell without metering it; false otherwise. */
+    public boolean playing() {
+        return false;
+    }
+
     public boolean isSystemSounds() {
         return pid == 0 || StringUtils.containsIgnoreCase(icon, "AudioSrv.Dll");
     }

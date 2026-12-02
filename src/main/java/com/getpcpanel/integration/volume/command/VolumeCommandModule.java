@@ -27,6 +27,7 @@ public class VolumeCommandModule implements CommandModule {
                 CommandVolumeDefaultDeviceAdvanced.class,
                 CommandVolumeDefaultDeviceToggleAdvanced.class,
                 CommandVolumeApplicationDeviceToggle.class,
-                CommandVolumeAppOutput.class);
+                CommandVolumeAppOutput.class,
+                CommandVolumeChooseApp.class);
     }
 }

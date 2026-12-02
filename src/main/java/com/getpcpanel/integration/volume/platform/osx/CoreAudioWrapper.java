@@ -50,6 +50,7 @@ public class CoreAudioWrapper {
     private static final int PROP_RUN_LOOP = fourcc("rnlp");
     static final int PROP_SLEEPING_IS_ALLOWED = fourcc("slep");
     private static final int PROP_TRANSLATE_PID_TO_PROCESS_OBJECT = fourcc("id2p");
+    private static final int PROP_PROCESS_IS_RUNNING_OUTPUT = fourcc("piro");
     private static final int PROP_PREFERRED_STEREO_CHANNELS = fourcc("dch2");
     private static final int[] FALLBACK_CHANNELS = { 1, 2 };
 
@@ -168,6 +169,15 @@ public class CoreAudioWrapper {
             var size = new IntByReference(4);
             var status = ca().AudioObjectGetPropertyData(SYSTEM_OBJECT, address(PROP_TRANSLATE_PID_TO_PROCESS_OBJECT, SCOPE_GLOBAL, ELEMENT_MAIN), 4, qualifier, size, data);
             return status == 0 ? data.getInt(0) : 0;
+        }
+    }
+
+    /** Whether a HAL process object plays sound right now (its output IO runs). */
+    public boolean isRunningOutput(int processObject) {
+        try (var data = new Memory(4)) {
+            var size = new IntByReference(4);
+            var status = ca().AudioObjectGetPropertyData(processObject, address(PROP_PROCESS_IS_RUNNING_OUTPUT, SCOPE_GLOBAL, ELEMENT_MAIN), 0, null, size, data);
+            return status == 0 && data.getInt(0) != 0;
         }
     }
 

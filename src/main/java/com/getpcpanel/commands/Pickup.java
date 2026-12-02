@@ -26,6 +26,13 @@ final class Pickup {
     private int side;
     /** What the level was last read from, for a control whose target can change. */
     @Nullable private Object targetId;
+    /** The next reading decides afresh whether the control has to reach the target's level first. */
+    private boolean armed;
+
+    /** Makes the control wait for the target's level from its next reading on, when it is not there already. */
+    synchronized void arm() {
+        armed = true;
+    }
 
     /** Records a level the control set without being gated (the startup sync). */
     synchronized void set(float target, long now) {
@@ -46,6 +53,13 @@ final class Pickup {
             targetId = id;
             waiting = false;
             if (before && current != null && Math.abs(target - current) > WINDOW) {
+                waiting = true;
+                side = Float.compare(target, current);
+            }
+        }
+        if (armed) {
+            armed = false;
+            if (current != null && Math.abs(target - current) > WINDOW) {
                 waiting = true;
                 side = Float.compare(target, current);
             }
