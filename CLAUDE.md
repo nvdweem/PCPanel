@@ -518,6 +518,28 @@ come from `WebView2.h`), loaded through Microsoft's own signed `WebView2Loader.d
 share a process); the `.deb` recommends either and the Flatpak uses the GNOME runtime, which has both. Links away from
 the app's origin open in the default browser (`Links`). macOS has no backend, so the UI hides the option there.
 
+**Picker window (`picker/`) and choosing a dial's app (`integration/volume/choose/`):** the *Choose the app a dial
+controls* button action (`CommandVolumeChooseApp`, #197) opens a short native list (`PickerWindowService`), which, like
+the app window, is a **separate process**: the app's own executable with the `picker` arg (`Main.main` hands over to
+`PickerMain` before Quarkus), or on the JVM a `java -cp <classes+JNA>` of the same class (`-XstartOnFirstThread` on
+macOS). It talks a line protocol (`PickerProtocol`): the app writes `title`/`hint`/`item` lines and `show <row>`, then
+`highlight <row>`/`close`; the picker answers `highlight <row>` (keyboard moves), `chosen <row>` or `cancel`. Stderr is
+`logs/picker.log`; exit status 3 or a non-zero exit without an answer makes `ChooseAppService` run windowless, naming the
+highlighted app in the volume overlay. The backends are pure JNA over stock controls so the list looks native:
+`Win32Picker` (owner-drawn `LISTBOX` in a topmost tool window), `GtkPicker` (GTK 4, else GTK 3, picked at run time;
+`GtkListBox`) and `MacPicker` (an `NSWindow` of `NSButton`s in an `NSStackView`, the highlighted row the default button,
+its own polling event loop on the first thread). Its JNA callbacks are registered by name in `NativeImageConfig`.
+`ChooseAppService` runs one session at a time and **captures input** through `device/InputCapture`, which
+`InputInterpreter` asks after debouncing: the target dial's readings move the highlight (`ChooseAppScroll`: the outer
+10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was) instead of changing
+a volume, and the opening button's next press (and its release) chooses. The app list is `ISndCtrl.audioApps()`
+(`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects). A choice
+rewrites the dial's actions in the active profile (`ChooseAppAssignment`: replace keeps the first app-volume action's
+device and dial settings; add appends, or removes an app the dial already has), saves (one undo step), fires
+`AssignmentChangedEvent` and calls `SoftTakeover.requirePickup`, which holds that action back until the dial reaches the
+app's level whether or not *No volume jumps* is on. The GTK backends were checked under Xvfb; Windows and macOS need a
+check on the real OS.
+
 **Bug reports + diagnosability (`report/`):** `BugReportService` writes `${pcpanel.root}/reports/
 pcpanel-report-<stamp>.zip` (newest 5 kept) holding the reporter's answers plus the attachments they
 opted into — `system.txt`, the logs, the configuration, and the browser's console/failed-request

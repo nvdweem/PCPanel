@@ -2,6 +2,7 @@
 
 <!-- Releasenotes without version are included in releases -->
 
+- New button action **Choose the app a dial controls**: press the button and a small window lists the apps playing sound (and the apps the dial already controls, marked). Turn the dial to move through the list without changing any volume, then press the button again, or click an app, to put it on the dial; Esc or Cancel leaves the dial as it was. The action can target this button's own dial or any other dial or slider, and either replaces the dial's app or adds the chosen app to the dial's apps (choosing one it already has removes it). The choice is saved like an edit on the control page and can be undone. Afterwards the dial leaves the new app's volume alone until you turn it to that app's current level, so its volume doesn't jump.
 - What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.
 - (Linux, macOS) PCPanel's settings folder, which holds the passwords and tokens of your integrations (MQTT, Home Assistant, Discord, OBS), its backups and logs, can only be opened by your own account. Other accounts on the same computer could read it before.
 
