@@ -108,6 +108,16 @@ public class ProcessHelper {
     }
 
     /**
+     * Starts {@code command} and returns it running with its stdin and stdout open, for a child the caller talks to
+     * both ways (stderr written to {@code errorLog}). The caller ends it with {@link #stop}.
+     */
+    public Process startInteractive(File errorLog, String... command) throws IOException {
+        return builder(command)
+                .redirectError(ProcessBuilder.Redirect.to(errorLog))
+                .start();
+    }
+
+    /**
      * Asks a process started by {@link #startReading} to end, its descendants too. A polite stop rather than a kill,
      * so a wrapper that forwards signals (flatpak-spawn) can pass it on.
      */
