@@ -7,6 +7,7 @@ import java.util.Set;
 
 import com.getpcpanel.appwindow.AppWindowMain;
 import com.getpcpanel.device.provider.pcpanel.HidDebug;
+import com.getpcpanel.picker.PickerMain;
 import com.getpcpanel.util.CdiHelper;
 import com.getpcpanel.util.os.ConsoleSupport;
 import com.getpcpanel.util.io.FileChecker;
@@ -34,6 +35,11 @@ public class Main implements QuarkusApplication {
         if (args.length > 0 && AppWindowMain.ARG.equals(args[0])) {
             // The app window: this executable started again as a window around the UI. No Quarkus, no device access.
             AppWindowMain.main(Arrays.copyOfRange(args, 1, args.length));
+            return;
+        }
+        if (args.length > 0 && PickerMain.ARG.equals(args[0])) {
+            // A picker window: this executable started again to show one short list. No Quarkus, no device access.
+            PickerMain.main(Arrays.copyOfRange(args, 1, args.length));
             return;
         }
         forceHeadlessAwt();
