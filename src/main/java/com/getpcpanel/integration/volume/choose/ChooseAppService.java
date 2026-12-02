@@ -1,0 +1,351 @@
+package com.getpcpanel.integration.volume.choose;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+
+import javax.annotation.Nullable;
+
+import com.getpcpanel.commands.ButtonFeedbackEvent;
+import com.getpcpanel.commands.SoftTakeover;
+import com.getpcpanel.device.Device;
+import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.InputCapture;
+import com.getpcpanel.device.descriptor.AnalogInputSpec;
+import com.getpcpanel.integration.volume.EverythingElse;
+import com.getpcpanel.integration.volume.command.ChooseAppMode;
+import com.getpcpanel.integration.volume.platform.AudioApp;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
+import com.getpcpanel.picker.PickerListener;
+import com.getpcpanel.picker.PickerModel;
+import com.getpcpanel.picker.PickerWindowService;
+import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent;
+import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent.Kinds;
+import com.getpcpanel.util.concurrent.Debouncer;
+
+import io.quarkus.runtime.ShutdownEvent;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * Choosing the app a dial controls from the panel ({@link com.getpcpanel.integration.volume.command.CommandVolumeChooseApp}).
+ *
+ * <p>One choosing session runs at a time. It lists the apps with sound (playing ones first, then the dial's own apps
+ * that have none right now) in a picker window, and while it runs it holds two of the device's controls: the dial,
+ * whose turning moves the highlight ({@link ChooseAppScroll}) instead of changing a volume, and the button that opened
+ * it, whose next press chooses the highlighted app. A click in the window chooses too; Esc, Cancel, opening another
+ * session or {@value #IDLE_TIMEOUT_S} s without input end it without a change. Where no window can be shown the
+ * session still runs, with the overlay naming the highlighted app.
+ *
+ * <p>A choice rewrites the dial's actions in its device's active profile ({@link ChooseAppAssignment}) and saves, one
+ * undoable step like an edit on the control page. The dial then leaves the app's volume alone until it reaches it
+ * ({@link SoftTakeover#requirePickup}), since choosing left the dial wherever the highlight needed it.
+ */
+@Log4j2
+@ApplicationScoped
+public class ChooseAppService implements InputCapture {
+    static final long IDLE_TIMEOUT_S = 60;
+    private static final String PLAYING = "Playing";
+
+    @Inject ISndCtrl sndCtrl;
+    @Inject DeviceHolder devices;
+    @Inject SaveService save;
+    @Inject BaseLayerService baseLayer;
+    @Inject PickerWindowService windows;
+    @Inject SoftTakeover takeover;
+    @Inject Debouncer debouncer;
+    @Inject Event<Object> eventBus;
+
+    private @Nullable Session session;
+    /** Buttons whose press a session took, so their release is taken too. */
+    private final Set<ButtonKey> heldPresses = ConcurrentHashMap.newKeySet();
+    private final Object timeoutKey = new Object();
+
+    /**
+     * Opens the picker for {@code control} on device {@code serial}, run by {@code button}; when that button already
+     * has a session open, chooses its highlighted app instead.
+     */
+    public void open(String serial, int button, int control, ChooseAppMode mode, int stepPercent) {
+        Session previous;
+        synchronized (this) {
+            previous = session;
+        }
+        if (previous != null && previous.serial.equals(serial) && previous.button == button) {
+            choose(previous, previous.scroll.index());
+            return;
+        }
+        if (previous != null) {
+            end(previous);
+        }
+        var device = devices.getDevice(serial).orElse(null);
+        var spec = device == null ? null : analog(device, control);
+        if (device == null || spec == null) {
+            log.warn("No dial {} on {} to choose an app for", control, serial);
+            feedback(serial, button, "No dial to choose an app for");
+            return;
+        }
+        var assigned = ChooseAppAssignment.assigned(baseLayer.effectiveDial(serial, device.currentProfile(), control));
+        var apps = candidates(sndCtrl.audioApps(), assigned);
+        if (apps.isEmpty()) {
+            feedback(serial, button, "No apps with sound");
+            return;
+        }
+        var marked = new LinkedHashSet<>(assigned);
+        var current = -1;
+        var items = new ArrayList<PickerModel.Item>();
+        for (var i = 0; i < apps.size(); i++) {
+            var app = apps.get(i);
+            var mine = ChooseAppAssignment.contains(marked, app.name());
+            if (mine && current < 0) {
+                current = i;
+            }
+            items.add(new PickerModel.Item(app.label(), app.playing() ? PLAYING : "", mine));
+        }
+        var scroll = new ChooseAppScroll(apps.size(), current, device.getKnobRotation(control), stepPercent / 100f);
+        var created = new Session(serial, button, control, mode, apps, scroll);
+        synchronized (this) {
+            session = created;
+        }
+        touch(created);
+        var verb = mode == ChooseAppMode.add ? "Add or remove an app on " : "Choose the app for ";
+        var model = new PickerModel(verb + spec.label(), hint(spec, control == button), items, scroll.index());
+        try {
+            var window = windows.open(model, created);
+            synchronized (this) {
+                if (session == created) {
+                    created.window = window;
+                    return;
+                }
+            }
+            window.close(); // ended while it opened
+        } catch (IOException | RuntimeException e) {
+            log.warn("No picker window; the overlay shows the highlighted app instead", e);
+            created.windowUnavailable();
+        }
+    }
+
+    /** The apps to list: those with sound, then the dial's own apps that have none right now. */
+    static List<AudioApp> candidates(List<AudioApp> withSound, List<String> assigned) {
+        var result = new ArrayList<>(withSound);
+        for (var name : assigned) {
+            if (!EverythingElse.isToken(name) && result.stream().noneMatch(app -> ChooseAppAssignment.same(app.name(), name))) {
+                result.add(new AudioApp(name, name, false));
+            }
+        }
+        return result;
+    }
+
+    private static String hint(AnalogInputSpec spec, boolean ownDial) {
+        return ownDial
+                ? "Turn the dial to move, press it to choose. Esc cancels."
+                : "Turn " + spec.label() + " to move, press the button again to choose. Esc cancels.";
+    }
+
+    @Override
+    public boolean captureAnalog(String serial, int index, int value) {
+        Session current;
+        boolean moved;
+        synchronized (this) {
+            current = session;
+            if (current == null || !current.serial.equals(serial) || current.control != index) {
+                return false;
+            }
+            moved = current.scroll.move(value);
+        }
+        touch(current);
+        if (moved) {
+            current.showHighlight();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean capturePress(String serial, int button) {
+        Session current;
+        synchronized (this) {
+            current = session;
+            if (current == null || !current.serial.equals(serial) || current.button != button) {
+                return false;
+            }
+        }
+        heldPresses.add(new ButtonKey(serial, button));
+        choose(current, current.scroll.index());
+        return true;
+    }
+
+    @Override
+    public boolean captureRelease(String serial, int button) {
+        return heldPresses.remove(new ButtonKey(serial, button));
+    }
+
+    /** Ends {@code chosen}'s session with row {@code index} as the choice. */
+    private void choose(Session chosen, int index) {
+        synchronized (this) {
+            if (session != chosen) {
+                return;
+            }
+            session = null;
+        }
+        debouncer.cancel(timeoutKey);
+        chosen.closeWindow();
+        if (index < 0 || index >= chosen.apps.size()) {
+            return;
+        }
+        var app = chosen.apps.get(index);
+        try {
+            assign(chosen, app);
+        } catch (RuntimeException e) {
+            log.error("Unable to put {} on dial {} of {}", app.name(), chosen.control, chosen.serial, e);
+        }
+    }
+
+    private void assign(Session chosen, AudioApp app) {
+        var device = devices.getDevice(chosen.serial).orElse(null);
+        if (device == null) {
+            return;
+        }
+        var profile = device.currentProfile();
+        var before = baseLayer.effectiveDial(chosen.serial, profile, chosen.control);
+        var result = ChooseAppAssignment.apply(before, app.name(), chosen.mode);
+        if (result.changed()) {
+            profile.setDialData(chosen.control, result.commands());
+            save.save();
+            eventBus.fire(new AssignmentChangedEvent(chosen.serial, profile.getName(), Kinds.dial, chosen.control, result.commands()));
+            if (result.action() != null) {
+                takeover.requirePickup(chosen.serial, chosen.control, result.action());
+            }
+            log.info("Dial {} of {} {} {}", chosen.control, chosen.serial, result.removed() ? "no longer controls" : "now controls", app.name());
+        }
+        feedback(chosen.serial, chosen.button, result.removed() ? "Removed " + app.label() : app.label());
+    }
+
+    /** Ends {@code ended}'s session without a choice. */
+    private void end(Session ended) {
+        synchronized (this) {
+            if (session != ended) {
+                return;
+            }
+            session = null;
+        }
+        debouncer.cancel(timeoutKey);
+        ended.closeWindow();
+    }
+
+    private void touch(Session active) {
+        debouncer.debounce(timeoutKey, () -> {
+            log.debug("Choosing an app timed out");
+            end(active);
+        }, IDLE_TIMEOUT_S, TimeUnit.SECONDS);
+    }
+
+    void onShutdown(@Observes ShutdownEvent event) {
+        Session open;
+        synchronized (this) {
+            open = session;
+        }
+        if (open != null) {
+            end(open);
+        }
+    }
+
+    private void feedback(String serial, int button, String text) {
+        if (button >= 0) {
+            eventBus.fire(new ButtonFeedbackEvent(serial, button, text, null));
+        }
+    }
+
+    @Nullable
+    private static AnalogInputSpec analog(Device device, int index) {
+        return device.descriptor().analogInputs().stream().filter(a -> a.index() == index).findFirst().orElse(null);
+    }
+
+    private record ButtonKey(String serial, int button) {
+    }
+
+    /** One open picker: what it lists, where its highlight is, and its window. */
+    private final class Session implements PickerListener {
+        private final String serial;
+        private final int button;
+        private final int control;
+        private final ChooseAppMode mode;
+        private final List<AudioApp> apps;
+        private final ChooseAppScroll scroll;
+        private volatile @Nullable PickerWindowService.Picker window;
+        private volatile boolean windowless;
+
+        Session(String serial, int button, int control, ChooseAppMode mode, List<AudioApp> apps, ChooseAppScroll scroll) {
+            this.serial = serial;
+            this.button = button;
+            this.control = control;
+            this.mode = mode;
+            this.apps = apps;
+            this.scroll = scroll;
+        }
+
+        void showHighlight() {
+            var index = scroll.index();
+            var open = window;
+            if (open != null) {
+                open.highlight(index);
+            } else if (windowless && index >= 0 && index < apps.size()) {
+                feedback(serial, button, apps.get(index).label());
+            }
+        }
+
+        void closeWindow() {
+            var open = window;
+            window = null;
+            if (open != null) {
+                open.close();
+            }
+        }
+
+        void windowUnavailable() {
+            window = null;
+            windowless = true;
+            showHighlight();
+        }
+
+        @Override
+        public void highlighted(int index) {
+            synchronized (ChooseAppService.this) {
+                if (session != this) {
+                    return;
+                }
+                var device = devices.getDevice(serial).orElse(null);
+                scroll.rebase(index, device == null ? 0 : device.getKnobRotation(control));
+            }
+            touch(this);
+        }
+
+        @Override
+        public void chosen(int index) {
+            choose(this, index);
+        }
+
+        @Override
+        public void cancelled() {
+            end(this);
+        }
+
+        @Override
+        public void unavailable() {
+            synchronized (ChooseAppService.this) {
+                if (session != this) {
+                    return;
+                }
+            }
+            log.warn("No picker window could be shown; the overlay shows the highlighted app instead");
+            windowUnavailable();
+        }
+    }
+}

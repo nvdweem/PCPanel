@@ -33,6 +33,14 @@ public interface ISndCtrl {
     void setFocusVolume(float volume);
 
     /**
+     * The apps with sound, one entry per app, for choosing one: those playing first, then by name. System sounds are
+     * left out. The default lists the apps with an audio session.
+     */
+    default List<AudioApp> audioApps() {
+        return AudioApp.fromSessions(getAllSessions());
+    }
+
+    /**
      * Resolve the routing name and deferred OS action for one focus-volume request. Backends that
      * need a process identity can capture it here, so routing and application use the same target.
      * The default retains the existing platform focus-volume behavior.

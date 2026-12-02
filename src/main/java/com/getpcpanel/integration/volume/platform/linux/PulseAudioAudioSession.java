@@ -67,4 +67,10 @@ class PulseAudioAudioSession extends AudioSession {
     protected Collection<String> matchKeys() {
         return StreamEx.of(super.matchKeys()).append(portalAppId).toList();
     }
+
+    /** A stream plays while it is not paused (corked). */
+    @Override
+    public boolean playing() {
+        return !corked;
+    }
 }

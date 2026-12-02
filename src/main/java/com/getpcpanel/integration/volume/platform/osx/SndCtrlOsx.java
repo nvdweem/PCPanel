@@ -12,6 +12,7 @@ import static com.getpcpanel.integration.volume.platform.osx.CoreAudioWrapper.SC
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -19,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import javax.annotation.Nullable;
@@ -27,6 +29,7 @@ import javax.annotation.concurrent.GuardedBy;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.integration.volume.platform.AudioDevice;
+import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.AudioDeviceEvent;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.EventType;
@@ -392,6 +395,29 @@ class SndCtrlOsx implements ISndCtrl {
             return apps;
         }
         return fallbackProcesses();
+    }
+
+    /**
+     * The foreground apps that have an audio presence (their own process, or one in their coalition, is known to the
+     * HAL), playing when one of those runs output now.
+     */
+    @Override
+    public List<AudioApp> audioApps() {
+        var self = ProcessHandle.current().pid();
+        var apps = StreamEx.of(processHelper.listApps())
+                           .filter(OsxProcessHelper.RunningApp::foreground)
+                           .remove(app -> app.pid() == self)
+                           .mapPartial(app -> {
+                               var objects = StreamEx.of(resolveAudioPids(app)).mapToInt(wrapper::translatePidToProcessObject).filter(o -> o != 0).toArray();
+                               if (objects.length == 0) {
+                                   return Optional.<AudioApp>empty();
+                               }
+                               var playing = Arrays.stream(objects).anyMatch(wrapper::isRunningOutput);
+                               var name = StringUtils.defaultIfBlank(app.name(), appName(app.executablePath()));
+                               return Optional.of(new AudioApp(name, name, playing));
+                           })
+                           .toList();
+        return AudioApp.sorted(apps);
     }
 
     private List<RunningApplication> fallbackProcesses() {
