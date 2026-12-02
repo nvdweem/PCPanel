@@ -37,6 +37,8 @@ export type FieldDef = (
   // connected; the field also accepts free text, which the backend matches on part of a device name
   | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; nameKey?: string }
   | { kind: 'mute'; key: string; label: string }
+  // a dial or slider of the control's own device, stored as its index; -1 (defaultLabel) is the dial the button belongs to
+  | { kind: 'control'; key: string; label: string; defaultLabel: string }
   | { kind: 'keystroke' }                       // CommandKeystroke: KEY/TEXT toggle + combo/text
   | { kind: 'open-or-focus' }                   // CommandShortcut: App / Website / File or folder; for an app, don't-start-twice and minimise toggles
   | { kind: 'wavelink-target' }                 // id1 (+id2 for Mix), with the source driven by commandType
@@ -163,6 +165,18 @@ const FIELD_DEFS: FieldDef_[] = [
       { kind: 'device', key: 'mediaRec', label: 'Media — recording', filter: 'input', nameKey: 'mediaRecName' },
       { kind: 'device', key: 'communicationPb', label: 'Comms — playback', filter: 'output', nameKey: 'communicationPbName' },
       { kind: 'device', key: 'communicationRec', label: 'Comms — recording', filter: 'input', nameKey: 'communicationRecName' },
+    ],
+  },
+  {
+    type: 'volume.choose-app',
+    buildEmpty: () => ({ _type: 'volume.choose-app', control: -1, mode: 'replace', step: 10 }),
+    fields: [
+      { kind: 'control', key: 'control', label: 'Dial', defaultLabel: 'This dial' },
+      { kind: 'select', key: 'mode', label: 'Choosing an app', options: [
+        { value: 'replace', label: "Replaces the dial's app" },
+        { value: 'add', label: "Adds it to the dial's apps, or removes it" },
+      ] },
+      { kind: 'number', key: 'step', label: 'Turn per row (%)', min: 1, max: 50 },
     ],
   },
   {

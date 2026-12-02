@@ -13,6 +13,7 @@ import {
   SelectComponent, SelectOption, SliderComponent, TemplateInputComponent, ToggleComponent,
 } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
+import { DeviceStateService } from '../../services/device-state.service';
 
 type DeviceField = Extract<FieldDef, { kind: 'device' }>;
 
@@ -98,6 +99,13 @@ type Cmd = Record<string, any>;
             <div class="field-block">
               <div class="flabel">{{ $any(f).label }}</div>
               <pc-select [block]="true" [options]="$any(f).options" [value]="val($any(f).key)"
+                         (valueChange)="set($any(f).key, $event)"></pc-select>
+            </div>
+          }
+          @case ('control') {
+            <div class="field-block">
+              <div class="flabel">{{ $any(f).label }}</div>
+              <pc-select [block]="true" [options]="controlOpts($any(f).defaultLabel)" [value]="val($any(f).key) ?? -1"
                          (valueChange)="set($any(f).key, $event)"></pc-select>
             </div>
           }
@@ -480,6 +488,17 @@ export class CommandFieldsComponent {
   });
 
   readonly appsOpen = model<string | null>(null);
+
+  private readonly deviceState = inject(DeviceStateService);
+  /** The dials and sliders of the device this command's control is on. */
+  private readonly analogInputs = computed(() => {
+    const serial = this.templateContext()?.serial;
+    return (serial ? this.deviceState.devices()[serial]?.descriptor?.analogInputs : null) ?? [];
+  });
+
+  controlOpts(defaultLabel: string): SelectOption<number>[] {
+    return [{ value: -1, label: defaultLabel }, ...this.analogInputs().map(a => ({ value: a.index, label: a.label }))];
+  }
 
   readonly muteOpts: SelectOption[] = [
     { value: 'toggle', label: 'Toggle' }, { value: 'mute', label: 'Mute' }, { value: 'unmute', label: 'Unmute' },
