@@ -67,6 +67,11 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         "com.sun.jna.platform.win32.WinDef$RECT",
         "com.sun.jna.platform.win32.WinUser$WINDOWPLACEMENT",
         "com.sun.jna.platform.win32.WinUser$BLENDFUNCTION",
+        // The picker window (Win32Picker): the monitor it opens on, its work area, and the window procedure it
+        // implements itself.
+        "com.sun.jna.platform.win32.WinUser$HMONITOR",
+        "com.sun.jna.platform.win32.WinUser$MONITORINFO",
+        "com.getpcpanel.picker.Win32Picker",
         // The GUID embedded in the tray NOTIFYICONDATA struct (the struct itself is a .class target above).
         "com.sun.jna.platform.win32.Guid$GUID",
         // The window-procedure callback whose "callback" method JNA invokes reflectively from the
