@@ -537,8 +537,10 @@ a volume, and the opening button's next press (and its release) chooses. The app
 rewrites the dial's actions in the active profile (`ChooseAppAssignment`: replace keeps the first app-volume action's
 device and dial settings; add appends, or removes an app the dial already has), saves (one undo step), fires
 `AssignmentChangedEvent` and calls `SoftTakeover.requirePickup`, which holds that action back until the dial reaches the
-app's level whether or not *No volume jumps* is on. The GTK backends were checked under Xvfb; Windows and macOS need a
-check on the real OS.
+app's level whether or not *No volume jumps* is on. `PickerDesktopTest` (`-Dpcpanel.pickertest=true`, a desktop
+needed; `-Dpcpanel.picker.exe=<runner>` for the native executable) works a real picker window with the system's own
+input (keys, a click, Esc, close) and screenshots each step into `target/picker-desktop`; GitHub's Windows and macOS
+runners have a desktop that can run it, Linux needs `xvfb-run` and `xdotool`.
 
 **Bug reports + diagnosability (`report/`):** `BugReportService` writes `${pcpanel.root}/reports/
 pcpanel-report-<stamp>.zip` (newest 5 kept) holding the reporter's answers plus the attachments they
