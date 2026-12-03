@@ -334,15 +334,29 @@ class PickerDesktopTest {
             var script = """
                     tell application "System Events"
                       set p to first process whose unix id is %d
-                      repeat with e in (entire contents of window 1 of p)
-                        try
-                          if role of e is "AXButton" and title of e contains "%s" then
-                            click e
-                            return "clicked " & title of e
-                          end if
-                        end try
+                      set found to {}
+                      repeat with w in windows of p
+                        repeat with e in (entire contents of w)
+                          try
+                            set r to (role of e) as text
+                            set n to ""
+                            try
+                              set n to (name of e) as text
+                            end try
+                            if n is "" or n is "missing value" then
+                              try
+                                set n to (title of e) as text
+                              end try
+                            end if
+                            set end of found to r & ":" & n
+                            if r is "AXButton" and n contains "%s" then
+                              click e
+                              return "clicked " & n
+                            end if
+                          end try
+                        end repeat
                       end repeat
-                      return "no button"
+                      return "no button in " & (count of windows of p) & " windows: " & (found as text)
                     end tell
                     """.formatted(test.picker.pid(), label);
             var result = test.run("osascript", "-e", script);
