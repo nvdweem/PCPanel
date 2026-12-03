@@ -86,7 +86,9 @@ jobs:
       - name: Drive the native picker
         shell: bash
         run: |
-          exe=$(ls target/*-runner target/*-runner.exe 2>/dev/null | head -1)
+          shopt -s nullglob
+          set -- target/*-runner target/*-runner.exe
+          exe=$1
           echo "Native executable: $exe"
           dir=$(pwd -W 2>/dev/null || pwd)   # a Windows path for Java on Windows
           mvn -B test -Dquarkus.native.enabled=false -Dpcpanel.pickertest=true "-Dpcpanel.picker.exe=$dir/$exe" \

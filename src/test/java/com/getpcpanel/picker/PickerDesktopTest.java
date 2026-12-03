@@ -252,13 +252,19 @@ class PickerDesktopTest {
         private static final int MOUSEEVENTF_LEFTUP = 4;
 
         @Override
-        public void focus(PickerDesktopTest test) {
+        public void focus(PickerDesktopTest test) throws InterruptedException {
             var window = window(test);
-            // Windows lets the process that sent the last input bring a window forward.
-            keyEvent(VK_MENU, KEYEVENTF_EXTENDEDKEY);
-            keyEvent(VK_MENU, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP);
-            System.out.println("SetForegroundWindow: " + User32.INSTANCE.SetForegroundWindow(window)
-                    + ", foreground is the picker: " + window.equals(User32.INSTANCE.GetForegroundWindow()));
+            if (!window.equals(User32.INSTANCE.GetForegroundWindow())) {
+                // Windows lets the process that sent the last input bring a window forward. The Alt goes to the
+                // window in front now: one that took it after the switch would enter its menu mode and eat the keys.
+                keyEvent(VK_MENU, KEYEVENTF_EXTENDEDKEY);
+                keyEvent(VK_MENU, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP);
+                Thread.sleep(300);
+                User32.INSTANCE.SetForegroundWindow(window);
+                Thread.sleep(300);
+            }
+            System.out.println("Foreground is the picker: " + window.equals(User32.INSTANCE.GetForegroundWindow())
+                    + ", focus thread " + Function.getFunction("user32", "GetWindowThreadProcessId").invokeInt(new Object[] { window, null }));
         }
 
         @Override
@@ -332,32 +338,40 @@ class PickerDesktopTest {
         @Override
         public void click(PickerDesktopTest test, int row, String label) throws Exception {
             var script = """
+                    on findButton(parentElement, label, depth)
+                      tell application "System Events"
+                        repeat with c in (UI elements of parentElement)
+                          set r to ""
+                          set t to ""
+                          try
+                            set r to (role of c) as text
+                          end try
+                          try
+                            set t to (title of c) as text
+                          end try
+                          if t is "" or t is "missing value" then
+                            try
+                              set t to (name of c) as text
+                            end try
+                          end if
+                          set my seen to (my seen) & (depth & r & ":" & t & " ")
+                          if r is "AXButton" and t contains label then return c
+                          set found to my findButton(c, label, depth & ">")
+                          if found is not missing value then return found
+                        end repeat
+                      end tell
+                      return missing value
+                    end findButton
+
+                    property seen : ""
                     tell application "System Events"
                       set p to first process whose unix id is %d
-                      set found to {}
-                      repeat with w in windows of p
-                        repeat with e in (entire contents of w)
-                          try
-                            set r to (role of e) as text
-                            set n to ""
-                            try
-                              set n to (name of e) as text
-                            end try
-                            if n is "" or n is "missing value" then
-                              try
-                                set n to (title of e) as text
-                              end try
-                            end if
-                            set end of found to r & ":" & n
-                            if r is "AXButton" and n contains "%s" then
-                              click e
-                              return "clicked " & n
-                            end if
-                          end try
-                        end repeat
-                      end repeat
-                      return "no button in " & (count of windows of p) & " windows: " & (found as text)
+                      set w to window 1 of p
                     end tell
+                    set b to findButton(w, "%s", "")
+                    if b is missing value then return "no button; saw " & seen
+                    tell application "System Events" to click b
+                    return "clicked"
                     """.formatted(test.picker.pid(), label);
             var result = test.run("osascript", "-e", script);
             assertTrue(result.stdout().stream().anyMatch(l -> l.startsWith("clicked")), "Could not click " + label + ": " + result);
