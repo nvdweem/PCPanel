@@ -72,6 +72,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int BS_PUSHBUTTON = 0x0000;
 
     private static final int WM_DESTROY = 0x0002;
+    private static final int WM_SETFOCUS = 0x0007;
     private static final int WM_CLOSE = 0x0010;
     private static final int WM_SETFONT = 0x0030;
     private static final int WM_DRAWITEM = 0x002B;
@@ -277,6 +278,13 @@ final class Win32Picker implements PickerBackend, WindowProc {
         switch (uMsg) {
             case WM_COMMANDS -> {
                 runCommands();
+                return new LRESULT(0);
+            }
+            case WM_SETFOCUS -> {
+                // The window takes the focus whenever it is activated; the keys belong to the list.
+                if (list != null) {
+                    User32.INSTANCE.SetFocus(list);
+                }
                 return new LRESULT(0);
             }
             case WM_MEASUREITEM -> {

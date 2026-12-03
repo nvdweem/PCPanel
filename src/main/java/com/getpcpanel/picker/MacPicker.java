@@ -35,6 +35,9 @@ final class MacPicker implements PickerBackend {
     private static final long ORIENTATION_VERTICAL = 1;
     private static final long ALIGN_TRAILING = 6;
     private static final long EVENT_MASK_ANY = -1L;
+    private static final long EVENT_TYPE_KEY_DOWN = 10;
+    private static final int KEY_DOWN_ARROW = 125;
+    private static final int KEY_UP_ARROW = 126;
     private static final double EVENT_WAIT_SECONDS = 0.05;
     private static final double MARGIN = 16;
     private static final double SPACING = 6;
@@ -83,6 +86,7 @@ final class MacPicker implements PickerBackend {
             window = build(model, msg(msg(targetClass(), "alloc"), "init"));
             msg(app, "activateIgnoringOtherApps:", (byte) 1);
             msg(window, "makeKeyAndOrderFront:", (Pointer) null);
+            msg(window, "orderFrontRegardless"); // also in front when macOS keeps another app active
         } finally {
             poolPop(pool);
         }
@@ -93,7 +97,7 @@ final class MacPicker implements PickerBackend {
             try {
                 var until = msg(cls("NSDate"), "dateWithTimeIntervalSinceNow:", EVENT_WAIT_SECONDS);
                 var event = send(app, nextEvent, EVENT_MASK_ANY, until, mode, (byte) 1);
-                if (event != null) {
+                if (event != null && !arrowKey(event)) {
                     msg(app, "sendEvent:", event);
                 }
                 runCommands();
@@ -185,6 +189,23 @@ final class MacPicker implements PickerBackend {
         if (index != NO_HIGHLIGHT) {
             highlight(index, window);
         }
+    }
+
+    /** Up and down move the highlight a row, as they do in a list; true when {@code event} was one of them. */
+    private boolean arrowKey(Pointer event) {
+        if (Pointer.nativeValue(msg(event, "type")) != EVENT_TYPE_KEY_DOWN || !window.equals(msg(event, "window"))) {
+            return false;
+        }
+        var key = (int) (Pointer.nativeValue(msg(event, "keyCode")) & 0xFFFF);
+        if (key != KEY_DOWN_ARROW && key != KEY_UP_ARROW) {
+            return false;
+        }
+        var next = Math.clamp(highlighted + (key == KEY_DOWN_ARROW ? 1 : -1), 0, buttons.size() - 1);
+        if (next != highlighted && !finished && listener != null) {
+            highlight(next, window);
+            listener.highlighted(next);
+        }
+        return true;
     }
 
     /** Makes row {@code index} the default button, the one Return presses. */
