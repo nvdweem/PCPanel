@@ -18,6 +18,7 @@ import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
 import com.getpcpanel.integration.volume.command.CommandVolumeDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.platform.AudioApp;
 
 class ChooseAppAssignmentTest {
     private static final DialCommandParams INVERTED = new DialCommandParams(true, 5, null);
@@ -78,6 +79,66 @@ class ChooseAppAssignmentTest {
     void takingOffTheLastAppRemovesTheAction() {
         var result = ChooseAppAssignment.apply(dial(app("a.exe")), "a.exe", ChooseAppMode.add);
         assertTrue(result.commands().getCommands().isEmpty());
+    }
+
+    /** An integration level, stood in for by a Device volume action on device {@code id}. */
+    private record Level(String id) implements ChooseTarget {
+        @Override
+        public String label() {
+            return id;
+        }
+
+        @Override
+        public String detail() {
+            return "Test";
+        }
+
+        @Override
+        public boolean controlledBy(Command command) {
+            return command instanceof CommandVolumeDevice device && id.equals(device.getDeviceId());
+        }
+
+        @Override
+        public Command create(DialCommandParams params) {
+            return new CommandVolumeDevice(id, false, params);
+        }
+    }
+
+    private static boolean levels(Command command) {
+        return command instanceof CommandVolumeDevice;
+    }
+
+    @Test
+    void replacingWithAnIntegrationLevelSwapsOutTheAppsAndKeepsTheRange() {
+        var other = new CommandVolumeDevice("other", false, null);
+        var result = ChooseAppAssignment.apply(dial(app("a.exe"), other), new Level("wl"), ChooseAppMode.replace, ChooseAppAssignmentTest::levels);
+        var commands = result.commands().getCommands();
+        assertEquals(1, commands.size(), "the app and the other level both go");
+        var action = assertInstanceOf(CommandVolumeDevice.class, commands.getFirst());
+        assertEquals("wl", action.getDeviceId());
+        assertEquals(INVERTED, action.getDialParams());
+    }
+
+    @Test
+    void replacingALevelWithAnAppGivesTheDialAnAppVolumeAction() {
+        var result = ChooseAppAssignment.apply(dial(new CommandVolumeDevice("wl", false, INVERTED)),
+                new AppTarget(new AudioApp("game.exe", "Game", true)), ChooseAppMode.replace, ChooseAppAssignmentTest::levels);
+        var action = assertInstanceOf(CommandVolumeProcess.class, result.commands().getCommands().getFirst());
+        assertEquals(List.of("game.exe"), action.getProcessName());
+        assertEquals(INVERTED, action.getDialParams());
+        assertEquals(1, result.commands().getCommands().size());
+    }
+
+    @Test
+    void addingALevelGivesItAnActionOfItsOwnAndAddingItAgainTakesItOff() {
+        var added = ChooseAppAssignment.apply(dial(app("a.exe")), new Level("wl"), ChooseAppMode.add, ChooseAppAssignmentTest::levels);
+        assertEquals(2, added.commands().getCommands().size());
+        assertFalse(added.removed());
+        assertTrue(ChooseAppAssignment.assigned(added.commands(), new Level("wl")));
+
+        var removed = ChooseAppAssignment.apply(added.commands(), new Level("wl"), ChooseAppMode.add, ChooseAppAssignmentTest::levels);
+        assertTrue(removed.removed());
+        assertEquals(List.of(added.commands().getCommands().getFirst()), removed.commands().getCommands());
     }
 
     @Test

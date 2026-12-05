@@ -169,7 +169,7 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: 'volume.choose-app',
-    buildEmpty: () => ({ _type: 'volume.choose-app', control: -1, mode: 'replace', step: 10 }),
+    buildEmpty: () => ({ _type: 'volume.choose-app', control: -1, mode: 'replace', step: 10, pickup: false, integrations: true }),
     fields: [
       { kind: 'control', key: 'control', label: 'Dial', defaultLabel: 'This dial' },
       { kind: 'select', key: 'mode', label: 'Choosing an app', options: [
@@ -177,6 +177,8 @@ const FIELD_DEFS: FieldDef_[] = [
         { value: 'add', label: "Adds it to the dial's apps, or removes it" },
       ] },
       { kind: 'number', key: 'step', label: 'Turn per row (%)', min: 1, max: 50 },
+      { kind: 'toggle', key: 'integrations', label: 'Also list Wave Link, Sonar, Voicemeeter and OBS levels' },
+      { kind: 'toggle', key: 'pickup', label: "Wait for the dial to reach the new app's level" },
     ],
   },
   {

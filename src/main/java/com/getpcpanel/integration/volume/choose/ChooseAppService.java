@@ -2,7 +2,6 @@ package com.getpcpanel.integration.volume.choose;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,6 +11,7 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.ButtonFeedbackEvent;
 import com.getpcpanel.commands.SoftTakeover;
+import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.InputCapture;
@@ -32,6 +32,7 @@ import com.getpcpanel.util.concurrent.Debouncer;
 import io.quarkus.runtime.ShutdownEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
@@ -47,14 +48,15 @@ import lombok.extern.log4j.Log4j2;
  * session still runs, with the overlay naming the highlighted app.
  *
  * <p>A choice rewrites the dial's actions in its device's active profile ({@link ChooseAppAssignment}) and saves, one
- * undoable step like an edit on the control page. The dial then leaves the app's volume alone until it reaches it
- * ({@link SoftTakeover#requirePickup}), since choosing left the dial wherever the highlight needed it.
+ * undoable step like an edit on the control page. With the action's <em>pickup</em> on, the dial then leaves the app's
+ * volume alone until it reaches it ({@link SoftTakeover#requirePickup}), since choosing left the dial wherever the
+ * highlight needed it. With <em>integrations</em> on, the list also offers connected integrations' levels
+ * ({@link ChooseTargetSource}).
  */
 @Log4j2
 @ApplicationScoped
 public class ChooseAppService implements InputCapture {
     static final long IDLE_TIMEOUT_S = 60;
-    private static final String PLAYING = "Playing";
 
     @Inject ISndCtrl sndCtrl;
     @Inject DeviceHolder devices;
@@ -64,6 +66,7 @@ public class ChooseAppService implements InputCapture {
     @Inject SoftTakeover takeover;
     @Inject Debouncer debouncer;
     @Inject Event<Object> eventBus;
+    @Inject Instance<ChooseTargetSource> sources;
 
     private @Nullable Session session;
     /** Buttons whose press a session took, so their release is taken too. */
@@ -71,10 +74,21 @@ public class ChooseAppService implements InputCapture {
     private final Object timeoutKey = new Object();
 
     /**
+     * How a choose-app action chooses.
+     *
+     * @param stepPercent  how far the dial turns per row
+     * @param pickup       whether the dial waits to reach a newly chosen target's level
+     * @param integrations whether connected integrations' levels are listed besides the apps
+     */
+    public record Options(ChooseAppMode mode, int stepPercent, boolean pickup, boolean integrations) {
+    }
+
+    /**
      * Opens the picker for {@code control} on device {@code serial}, run by {@code button}; when that button already
      * has a session open, chooses its highlighted app instead.
      */
-    public void open(String serial, int button, int control, ChooseAppMode mode, int stepPercent) {
+    public void open(String serial, int button, int control, Options options) {
+        var mode = options.mode();
         Session previous;
         synchronized (this) {
             previous = session;
@@ -93,25 +107,28 @@ public class ChooseAppService implements InputCapture {
             feedback(serial, button, "No dial to choose an app for");
             return;
         }
-        var assigned = ChooseAppAssignment.assigned(baseLayer.effectiveDial(serial, device.currentProfile(), control));
-        var apps = candidates(sndCtrl.audioApps(), assigned);
-        if (apps.isEmpty()) {
+        var dial = baseLayer.effectiveDial(serial, device.currentProfile(), control);
+        var targets = new ArrayList<ChooseTarget>();
+        candidates(sndCtrl.audioApps(), ChooseAppAssignment.assigned(dial)).forEach(app -> targets.add(new AppTarget(app)));
+        if (options.integrations()) {
+            targets.addAll(integrationTargets());
+        }
+        if (targets.isEmpty()) {
             feedback(serial, button, "No apps with sound");
             return;
         }
-        var marked = new LinkedHashSet<>(assigned);
         var current = -1;
         var items = new ArrayList<PickerModel.Item>();
-        for (var i = 0; i < apps.size(); i++) {
-            var app = apps.get(i);
-            var mine = ChooseAppAssignment.contains(marked, app.name());
+        for (var i = 0; i < targets.size(); i++) {
+            var target = targets.get(i);
+            var mine = ChooseAppAssignment.assigned(dial, target);
             if (mine && current < 0) {
                 current = i;
             }
-            items.add(new PickerModel.Item(app.label(), app.playing() ? PLAYING : "", mine));
+            items.add(new PickerModel.Item(target.label(), target.detail(), mine));
         }
-        var scroll = new ChooseAppScroll(apps.size(), current, device.getKnobRotation(control), stepPercent / 100f);
-        var created = new Session(serial, button, control, mode, apps, scroll);
+        var scroll = new ChooseAppScroll(targets.size(), current, device.getKnobRotation(control), options.stepPercent() / 100f);
+        var created = new Session(serial, button, control, options, targets, scroll);
         synchronized (this) {
             session = created;
         }
@@ -142,6 +159,29 @@ public class ChooseAppService implements InputCapture {
             }
         }
         return result;
+    }
+
+    /** The connected integrations' levels, each integration's in its own order; one failing lists none. */
+    private List<ChooseTarget> integrationTargets() {
+        var result = new ArrayList<ChooseTarget>();
+        for (var source : sources) {
+            try {
+                result.addAll(source.targets());
+            } catch (RuntimeException e) {
+                log.warn("Unable to list the targets of {}", source.getClass().getSimpleName(), e);
+            }
+        }
+        return result;
+    }
+
+    /** Whether choosing in replace mode swaps {@code command} out: an App volume action, or an integration's level. */
+    private boolean choosable(Command command) {
+        for (var source : sources) {
+            if (source.owns(command)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String hint(AnalogInputSpec spec, boolean ownDial) {
@@ -197,35 +237,35 @@ public class ChooseAppService implements InputCapture {
         }
         debouncer.cancel(timeoutKey);
         chosen.closeWindow();
-        if (index < 0 || index >= chosen.apps.size()) {
+        if (index < 0 || index >= chosen.targets.size()) {
             return;
         }
-        var app = chosen.apps.get(index);
+        var target = chosen.targets.get(index);
         try {
-            assign(chosen, app);
+            assign(chosen, target);
         } catch (RuntimeException e) {
-            log.error("Unable to put {} on dial {} of {}", app.name(), chosen.control, chosen.serial, e);
+            log.error("Unable to put {} on dial {} of {}", target.label(), chosen.control, chosen.serial, e);
         }
     }
 
-    private void assign(Session chosen, AudioApp app) {
+    private void assign(Session chosen, ChooseTarget target) {
         var device = devices.getDevice(chosen.serial).orElse(null);
         if (device == null) {
             return;
         }
         var profile = device.currentProfile();
         var before = baseLayer.effectiveDial(chosen.serial, profile, chosen.control);
-        var result = ChooseAppAssignment.apply(before, app.name(), chosen.mode);
+        var result = ChooseAppAssignment.apply(before, target, chosen.options.mode(), this::choosable);
         if (result.changed()) {
             profile.setDialData(chosen.control, result.commands());
             save.save();
             eventBus.fire(new AssignmentChangedEvent(chosen.serial, profile.getName(), Kinds.dial, chosen.control, result.commands()));
-            if (result.action() != null) {
+            if (result.action() != null && chosen.options.pickup()) {
                 takeover.requirePickup(chosen.serial, chosen.control, result.action());
             }
-            log.info("Dial {} of {} {} {}", chosen.control, chosen.serial, result.removed() ? "no longer controls" : "now controls", app.name());
+            log.info("Dial {} of {} {} {}", chosen.control, chosen.serial, result.removed() ? "no longer controls" : "now controls", target.label());
         }
-        feedback(chosen.serial, chosen.button, result.removed() ? "Removed " + app.label() : app.label());
+        feedback(chosen.serial, chosen.button, result.removed() ? "Removed " + target.label() : target.label());
     }
 
     /** Ends {@code ended}'s session without a choice. */
@@ -276,18 +316,18 @@ public class ChooseAppService implements InputCapture {
         private final String serial;
         private final int button;
         private final int control;
-        private final ChooseAppMode mode;
-        private final List<AudioApp> apps;
+        private final Options options;
+        private final List<ChooseTarget> targets;
         private final ChooseAppScroll scroll;
         private volatile @Nullable PickerWindowService.Picker window;
         private volatile boolean windowless;
 
-        Session(String serial, int button, int control, ChooseAppMode mode, List<AudioApp> apps, ChooseAppScroll scroll) {
+        Session(String serial, int button, int control, Options options, List<ChooseTarget> targets, ChooseAppScroll scroll) {
             this.serial = serial;
             this.button = button;
             this.control = control;
-            this.mode = mode;
-            this.apps = apps;
+            this.options = options;
+            this.targets = List.copyOf(targets);
             this.scroll = scroll;
         }
 
@@ -296,8 +336,8 @@ public class ChooseAppService implements InputCapture {
             var open = window;
             if (open != null) {
                 open.highlight(index);
-            } else if (windowless && index >= 0 && index < apps.size()) {
-                feedback(serial, button, apps.get(index).label());
+            } else if (windowless && index >= 0 && index < targets.size()) {
+                feedback(serial, button, targets.get(index).label());
             }
         }
 

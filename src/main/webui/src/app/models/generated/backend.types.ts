@@ -405,7 +405,9 @@ export interface CommandVolumeAppOutput extends CommandVolume, ButtonAction {
 export interface CommandVolumeChooseApp extends Command, DeviceAction {
     _type: "volume.choose-app";
     control: number;
+    integrations: boolean;
     mode: ChooseAppMode;
+    pickup: boolean;
     step: number;
 }
 
