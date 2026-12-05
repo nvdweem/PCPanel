@@ -8,7 +8,7 @@ import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { Command, Commands, CurveDefinition, KnobSetting } from '../../models/generated/backend.types';
+import { Command, Commands, CurveDefinition, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
 import {
   AppPickerComponent, IconComponent, SelectComponent, SelectOption, TemplateInputComponent, ToastService,
 } from '../../ui';
@@ -28,6 +28,11 @@ import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/v
 import { OverlayModule } from '@angular/cdk/overlay';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
+const SLOTS: readonly Slot[] = ['rotate', 'press', 'dblpress', 'hold', 'release'];
+/** Where each slot's actions live in a profile snapshot. */
+const SLOT_DATA = {
+  rotate: 'dialData', press: 'buttonData', dblpress: 'dblButtonData', hold: 'holdButtonData', release: 'releaseButtonData',
+} as const satisfies Record<Slot, keyof ProfileSnapshotDto>;
 
 const EMPTY: Commands = { commands: [], type: 'allAtOnce' };
 const EMPTY_KNOB: KnobSetting = {
@@ -170,9 +175,34 @@ export class ControlComponent {
         const want = this.slot();
         this.activeSlot.set(want === 'press' || want === 'dblpress' || want === 'hold' || want === 'release' ? want : 'rotate');
         this.expanded.set(0);
+        for (const slot of SLOTS) this.seen[slot] = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
+      });
+    });
+    // A slot changed somewhere else (the panel's choose-app button, another window) replaces that slot here, so the
+    // next save of this page doesn't write the old actions back. The page's own saves echo back as the same value.
+    effect(() => {
+      const s = this.snap();
+      const i = this.idx();
+      const editing = this.editProfile();
+      if (!s || !this.loadedKey) return;
+      const snapProfile = editing && s.baseLayerSnapshot?.name === editing ? s.baseLayerSnapshot : s.currentProfileSnapshot;
+      untracked(() => {
+        for (const slot of SLOTS) {
+          const value = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
+          if (sameValue(value, this.seen[slot])) continue;
+          this.seen[slot] = value;
+          const local = this.slotSignal(slot);
+          if (sameValue(value, this.sent[slot]) || sameValue(value, local())) continue;
+          local.set(clone(value) ?? { commands: [], type: 'allAtOnce' });
+          if (this.activeSlot() === slot && this.expanded() >= local().commands.length) this.expanded.set(-1);
+        }
       });
     });
   }
+
+  /** Per slot, the snapshot's value as this page last saw it, and what this page last saved. */
+  private readonly seen: Partial<Record<Slot, Commands>> = {};
+  private readonly sent: Partial<Record<Slot, Commands>> = {};
 
   // ── derived ──────────────────────────────────────────────────────────────
   readonly title = computed(() => this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`);
@@ -236,7 +266,11 @@ export class ControlComponent {
 
   // ── slot helpers ───────────────────────────────────────────────────────────
   currentSlotSignal() {
-    switch (this.activeSlot()) {
+    return this.slotSignal(this.activeSlot());
+  }
+
+  private slotSignal(slot: Slot) {
+    switch (slot) {
       case 'rotate': return this.rotate;
       case 'press': return this.press;
       case 'dblpress': return this.dblpress;
@@ -393,6 +427,7 @@ export class ControlComponent {
     this.saveTimer = undefined;
     const s = this.snap();
     if (!s) return;
+    for (const slot of SLOTS) this.sent[slot] = clone(this.slotSignal(slot)());
     // Save to the profile being edited (the active one, or the base layer when reached via its chip).
     this.deviceService.setControlAssignments(s.serial, this.targetProfile(), this.idx(), {
       analog: this.rotate(),
@@ -413,6 +448,26 @@ export class ControlComponent {
 
 function clone<T>(v: T | undefined): T | undefined {
   return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+}
+
+/**
+ * Whether two saved values are the same, as the backend round-trips them: key order aside, and a missing, null or
+ * empty entry the same as none.
+ */
+export function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
+function canonical(v: unknown): unknown {
+  if (v === null || v === undefined) return undefined;
+  if (Array.isArray(v)) return v.map(canonical);
+  if (typeof v !== 'object') return v;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(v as object).sort()) {
+    const value = canonical((v as Record<string, unknown>)[key]);
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
 }
 
 /** Read an image file and re-encode it as a PNG data-URI, scaled so its longest side is at most `max` px
