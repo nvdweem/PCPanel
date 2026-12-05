@@ -526,18 +526,28 @@ macOS). It talks a line protocol (`PickerProtocol`): the app writes `title`/`hin
 `highlight <row>`/`close`; the picker answers `highlight <row>` (keyboard moves), `chosen <row>` or `cancel`. Stderr is
 `logs/picker.log`; exit status 3 or a non-zero exit without an answer makes `ChooseAppService` run windowless, naming the
 highlighted app in the volume overlay. The backends are pure JNA over stock controls so the list looks native:
-`Win32Picker` (owner-drawn `LISTBOX` in a topmost tool window), `GtkPicker` (GTK 4, else GTK 3, picked at run time;
+`Win32Picker` (owner-drawn `LISTBOX` and Cancel button in a topmost tool window, in Windows 11 light/dark colours read
+from `AppsUseLightTheme`, themed through DWM before it is shown, taking the foreground via `AttachThreadInput` to the
+foreground window's thread so Windows doesn't flash it instead; every Win32 call goes through `Function.getFunction`, so
+nothing new needs registering), `GtkPicker` (GTK 4, else GTK 3, picked at run time;
 `GtkListBox`) and `MacPicker` (an `NSWindow` of `NSButton`s in an `NSStackView`, the highlighted row the default button,
 its own polling event loop on the first thread). Its JNA callbacks are registered by name in `NativeImageConfig`.
 `ChooseAppService` runs one session at a time and **captures input** through `device/InputCapture`, which
 `InputInterpreter` asks after debouncing: the target dial's readings move the highlight (`ChooseAppScroll`: the outer
 10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was) instead of changing
 a volume, and the opening button's next press (and its release) chooses. The app list is `ISndCtrl.audioApps()`
-(`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects). A choice
-rewrites the dial's actions in the active profile (`ChooseAppAssignment`: replace keeps the first app-volume action's
-device and dial settings; add appends, or removes an app the dial already has), saves (one undo step), fires
-`AssignmentChangedEvent` and calls `SoftTakeover.requirePickup`, which holds that action back until the dial reaches the
-app's level whether or not *No volume jumps* is on. `PickerDesktopTest` (`-Dpcpanel.pickertest=true`, a desktop
+(`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects), wrapped as
+`AppTarget`s; with the action's `integrations` (default on) every `ChooseTargetSource` bean adds its connected levels
+after them (`WaveLinkChooseTargets` channels and mixes, `SonarChooseTargets`, `VoicemeeterChooseTargets` strip/bus gain,
+`ObsChooseTargets`), each a `ChooseTarget` that says which dial action controls it and creates one. A choice rewrites
+the dial's actions in the active profile (`ChooseAppAssignment`: replace puts the target in place of the first
+*choosable* action, an App volume action or a level action a source `owns`, keeping its dial settings and dropping the
+other choosable ones; add appends an app to the App volume action, or gives an integration target its own action, and
+removes either when the dial has it already), saves (one undo step) and fires `AssignmentChangedEvent`, which the
+control page applies per slot (it keeps what it last saw and last saved per slot, so its own echo is a no-op and its
+next save doesn't write the old actions back). Only with the action's `pickup` (default off) does it call
+`SoftTakeover.requirePickup`, which holds that action back until the dial reaches the target's level whether or not
+*No volume jumps* is on. `PickerDesktopTest` (`-Dpcpanel.pickertest=true`, a desktop
 needed; `-Dpcpanel.picker.exe=<runner>` for the native executable) works a real picker window with the system's own
 input (keys, a click, Esc, close) and screenshots each step into `target/picker-desktop`; GitHub's Windows and macOS
 runners have a desktop that can run it, Linux needs `xvfb-run` and `xdotool`.
