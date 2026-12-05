@@ -4,22 +4,29 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.platform.AudioApp;
 
 /**
- * What choosing an app does to a dial's actions, the same edit a user could make on the control page: in
- * {@link ChooseAppMode#replace} the dial's App volume action controls the chosen app instead (keeping its other
- * settings, and the dial's other actions), in {@link ChooseAppMode#add} the app joins the apps it controls, or leaves
- * them when it was one already. A dial without an App volume action gets one.
+ * What choosing does to a dial's actions, the same edit a user could make on the control page.
+ *
+ * <p>In {@link ChooseAppMode#replace} the chosen target takes the place of the dial's first <em>choosable</em> action
+ * (an App volume action, or a level action of an integration the picker can list), keeping its range settings, and the
+ * dial's other choosable actions go; its other actions stay. In {@link ChooseAppMode#add} an app joins the apps of the
+ * dial's App volume action and an integration target gets an action of its own; either leaves the dial when it was
+ * on it already.
  */
 final class ChooseAppAssignment {
     private ChooseAppAssignment() {
@@ -27,11 +34,11 @@ final class ChooseAppAssignment {
 
     /**
      * @param commands the dial's actions after the choice
-     * @param action   the App volume action the dial now has for the app; null when the app was taken off
+     * @param action   the action the dial now has for the target; null when the target was taken off
      * @param changed  whether anything changed at all
-     * @param removed  whether the app was taken off the dial
+     * @param removed  whether the target was taken off the dial
      */
-    record Result(Commands commands, @Nullable CommandVolumeProcess action, boolean changed, boolean removed) {
+    record Result(Commands commands, @Nullable Command action, boolean changed, boolean removed) {
     }
 
     /** The apps the dial's App volume actions control, in order. */
@@ -45,53 +52,106 @@ final class ChooseAppAssignment {
         return List.copyOf(names);
     }
 
+    /** Whether one of the dial's actions controls {@code target}. */
+    static boolean assigned(@Nullable Commands dial, ChooseTarget target) {
+        return Commands.cmds(dial).stream().anyMatch(target::controlledBy);
+    }
+
+    /** Choosing app {@code app}, with only App volume actions choosable. */
     static Result apply(@Nullable Commands dial, String app, ChooseAppMode mode) {
+        return apply(dial, new AppTarget(new AudioApp(app, app, false)), mode, CommandVolumeProcess.class::isInstance);
+    }
+
+    static Result apply(@Nullable Commands dial, ChooseTarget target, ChooseAppMode mode, Predicate<Command> choosable) {
         var commands = new ArrayList<>(Commands.cmds(dial));
         var type = dial == null ? null : dial.getType();
-        var first = -1;
-        for (var i = 0; i < commands.size(); i++) {
-            if (commands.get(i) instanceof CommandVolumeProcess) {
-                first = i;
-                break;
-            }
+        var isChoosable = choosable.or(CommandVolumeProcess.class::isInstance);
+        var first = indexOf(commands, isChoosable);
+        var params = first < 0 ? DialCommandParams.DEFAULT : paramsOf(commands.get(first));
+        if (mode == ChooseAppMode.add) {
+            return target instanceof AppTarget app ? addApp(commands, type, app.name(), params) : toggle(commands, type, target, params);
         }
         if (first < 0) {
-            var created = create(List.of(app), null);
+            var created = target.create(params);
+            commands.add(created);
+            return new Result(new Commands(commands, type), created, true, false);
+        }
+        var existing = commands.get(first);
+        var others = commands.stream().skip(first + 1L).filter(isChoosable).count();
+        if (others == 0 && isExactly(existing, target)) {
+            return new Result(dial, existing, false, false);
+        }
+        var replaced = target instanceof AppTarget app && existing instanceof CommandVolumeProcess process
+                ? like(List.of(app.name()), process)
+                : target.create(params);
+        var result = new ArrayList<Command>();
+        for (var i = 0; i < commands.size(); i++) {
+            if (i == first) {
+                result.add(replaced);
+            } else if (!isChoosable.test(commands.get(i))) {
+                result.add(commands.get(i));
+            }
+        }
+        return new Result(new Commands(result, type), replaced, true, false);
+    }
+
+    /** Puts app {@code app} on the dial's first App volume action, or takes it off when it is there already. */
+    private static Result addApp(List<Command> commands, @Nullable CommandsType type, String app, DialCommandParams params) {
+        var first = indexOf(commands, CommandVolumeProcess.class::isInstance);
+        if (first < 0) {
+            var created = new CommandVolumeProcess(List.of(app), "", false, params);
             commands.add(created);
             return new Result(new Commands(commands, type), created, true, false);
         }
         var existing = (CommandVolumeProcess) commands.get(first);
         var names = existing.getProcessName() == null ? List.<String>of() : existing.getProcessName();
-        if (mode == ChooseAppMode.add) {
-            if (names.stream().anyMatch(name -> same(name, app))) {
-                var remaining = names.stream().filter(name -> !same(name, app)).toList();
-                if (remaining.isEmpty()) {
-                    commands.remove(first);
-                } else {
-                    commands.set(first, create(remaining, existing));
-                }
-                return new Result(new Commands(commands, type), null, true, true);
+        if (names.stream().anyMatch(name -> same(name, app))) {
+            var remaining = names.stream().filter(name -> !same(name, app)).toList();
+            if (remaining.isEmpty()) {
+                commands.remove(first);
+            } else {
+                commands.set(first, like(remaining, existing));
             }
-            var added = new ArrayList<>(names);
-            added.add(app);
-            var updated = create(added, existing);
-            commands.set(first, updated);
-            return new Result(new Commands(commands, type), updated, true, false);
+            return new Result(new Commands(commands, type), null, true, true);
         }
-        var others = commands.stream().skip(first + 1L).filter(CommandVolumeProcess.class::isInstance).count();
-        if (others == 0 && names.size() == 1 && same(names.getFirst(), app)) {
-            return new Result(dial, existing, false, false);
+        var added = new ArrayList<>(names);
+        added.add(app);
+        var updated = like(added, existing);
+        commands.set(first, updated);
+        return new Result(new Commands(commands, type), updated, true, false);
+    }
+
+    /** Gives an integration target an action of its own, or takes off every action that controls it. */
+    private static Result toggle(List<Command> commands, @Nullable CommandsType type, ChooseTarget target, DialCommandParams params) {
+        if (commands.removeIf(target::controlledBy)) {
+            return new Result(new Commands(commands, type), null, true, true);
         }
-        var replaced = create(List.of(app), existing);
-        var result = new ArrayList<Command>();
+        var created = target.create(params);
+        commands.add(created);
+        return new Result(new Commands(commands, type), created, true, false);
+    }
+
+    /** Whether {@code command} controls {@code target} and nothing else. */
+    private static boolean isExactly(Command command, ChooseTarget target) {
+        if (target instanceof AppTarget app) {
+            return command instanceof CommandVolumeProcess process && process.getProcessName() != null
+                    && process.getProcessName().size() == 1 && same(process.getProcessName().getFirst(), app.name());
+        }
+        return target.controlledBy(command);
+    }
+
+    private static int indexOf(List<Command> commands, Predicate<Command> which) {
         for (var i = 0; i < commands.size(); i++) {
-            if (i == first) {
-                result.add(replaced);
-            } else if (!(commands.get(i) instanceof CommandVolumeProcess)) {
-                result.add(commands.get(i));
+            if (which.test(commands.get(i))) {
+                return i;
             }
         }
-        return new Result(new Commands(result, type), replaced, true, false);
+        return -1;
+    }
+
+    private static DialCommandParams paramsOf(Command command) {
+        var params = command instanceof DialAction dial ? dial.getDialParams() : null;
+        return params == null ? DialCommandParams.DEFAULT : params;
     }
 
     /** Whether two app names name the same app, as an App volume action matches them (case and {@code .exe} aside). */
@@ -108,10 +168,7 @@ final class ChooseAppAssignment {
         return StringUtils.removeEndIgnoreCase(StringUtils.trimToEmpty(value), ".exe");
     }
 
-    private static CommandVolumeProcess create(List<String> names, @Nullable CommandVolumeProcess like) {
-        if (like == null) {
-            return new CommandVolumeProcess(List.copyOf(names), "", false, DialCommandParams.DEFAULT);
-        }
+    private static CommandVolumeProcess like(List<String> names, CommandVolumeProcess like) {
         return new CommandVolumeProcess(List.copyOf(names), like.getDevice(), like.isUnMuteOnVolumeChange(), like.getDialParams());
     }
 }

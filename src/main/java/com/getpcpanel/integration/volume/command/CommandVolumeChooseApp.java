@@ -35,12 +35,22 @@ public class CommandVolumeChooseApp extends Command implements DeviceAction {
     private final ChooseAppMode mode;
     /** How far (percent of the dial's range) the dial turns to move the highlight one row. */
     private final int step;
+    /**
+     * Whether the dial leaves a newly chosen app's volume alone until it reaches that app's level, whether or not
+     * "No volume jumps" is on. Off: the dial takes the app over as that setting says.
+     */
+    private final boolean pickup;
+    /** Whether the list also offers the levels of connected integrations (Wave Link channels, Voicemeeter strips, …). */
+    private final boolean integrations;
 
     @JsonCreator
-    public CommandVolumeChooseApp(@JsonProperty("control") Integer control, @JsonProperty("mode") ChooseAppMode mode, @JsonProperty("step") Integer step) {
+    public CommandVolumeChooseApp(@JsonProperty("control") Integer control, @JsonProperty("mode") ChooseAppMode mode, @JsonProperty("step") Integer step,
+            @JsonProperty("pickup") Boolean pickup, @JsonProperty("integrations") Boolean integrations) {
         this.control = control == null ? -1 : control;
         this.mode = mode == null ? ChooseAppMode.replace : mode;
         this.step = step == null || step <= 0 ? DEFAULT_STEP : Math.clamp(step, 1, 50);
+        this.pickup = Boolean.TRUE.equals(pickup);
+        this.integrations = !Boolean.FALSE.equals(integrations);
     }
 
     @Override
@@ -48,7 +58,7 @@ public class CommandVolumeChooseApp extends Command implements DeviceAction {
         var scope = TemplateContext.current();
         var button = scope.button() ? scope.control() : -1;
         var target = control >= 0 ? control : button;
-        CdiHelper.getBean(ChooseAppService.class).open(context.device(), button, target, mode, step);
+        CdiHelper.getBean(ChooseAppService.class).open(context.device(), button, target, new ChooseAppService.Options(mode, step, pickup, integrations));
     }
 
     @Override
