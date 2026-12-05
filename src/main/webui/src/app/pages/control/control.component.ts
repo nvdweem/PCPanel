@@ -8,7 +8,7 @@ import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { Command, Commands, CurveDefinition, DeviceSnapshotDto, KnobSetting } from '../../models/generated/backend.types';
+import { Command, Commands, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
 import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { SettingsService } from '../../services/settings.service';
@@ -29,6 +29,11 @@ import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/v
 import { ControlView, ControlViewService } from './control-view.service';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
+const SLOTS: readonly Slot[] = ['rotate', 'press', 'dblpress', 'hold', 'release'];
+/** Where each slot's actions live in a profile snapshot. */
+const SLOT_DATA = {
+  rotate: 'dialData', press: 'buttonData', dblpress: 'dblButtonData', hold: 'holdButtonData', release: 'releaseButtonData',
+} as const satisfies Record<Slot, keyof ProfileSnapshotDto>;
 
 interface SlotView { slot: Slot; title: string; glyph: string; }
 
@@ -222,6 +227,28 @@ export class ControlComponent {
         this.popup.set(null);
         const want = this.slot();
         if (want) setTimeout(() => this.host.nativeElement.querySelector(`[data-slot="${want}"]`)?.scrollIntoView({ block: 'start' }));
+        for (const slot of SLOTS) this.seen[slot] = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
+      });
+    });
+    // A slot changed somewhere else (the panel's choose-app button, another window) replaces that slot here, so the
+    // next save of this page doesn't write the old actions back. The page's own saves echo back as the same value.
+    effect(() => {
+      const s = this.snap();
+      const i = this.idx();
+      const editing = this.editProfile();
+      if (!s || !this.loadedKey) return;
+      const snapProfile = editing && s.baseLayerSnapshot?.name === editing ? s.baseLayerSnapshot : s.currentProfileSnapshot;
+      untracked(() => {
+        for (const slot of SLOTS) {
+          const value = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
+          if (sameValue(value, this.seen[slot])) continue;
+          this.seen[slot] = value;
+          const local = this.sig(slot);
+          if (sameValue(value, this.sent[slot]) || sameValue(value, local())) continue;
+          local.set(clone(value) ?? emptyCommands());
+          const open = this.expanded();
+          if (open?.startsWith(`${slot}:`) && Number(open.slice(slot.length + 1)) >= local().commands.length) this.expanded.set(null);
+        }
       });
     });
     // Fit the device to the rail.
@@ -253,6 +280,10 @@ export class ControlComponent {
     const next = Math.max(MIN_RAIL_DEVICE_ZOOM, Math.min(RAIL_DEVICE_ZOOM, Math.floor(fit * 100) / 100));
     if (Math.abs(next - zoom) >= 0.01) this.railZoom.set(next);
   }
+
+  /** Per slot, the snapshot's value as this page last saw it, and what this page last saved. */
+  private readonly seen: Partial<Record<Slot, Commands>> = {};
+  private readonly sent: Partial<Record<Slot, Commands>> = {};
 
   // ── derived ──────────────────────────────────────────────────────────────
   readonly title = computed(() => this.isLogo() ? 'LOGO' : this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`);
@@ -506,6 +537,7 @@ export class ControlComponent {
     this.saveTimer = undefined;
     const s = this.snap();
     if (!s || this.isLogo()) return;
+    for (const slot of SLOTS) this.sent[slot] = clone(this.sig(slot)());
     // Save to the profile being edited (the active one, or the base layer when reached via its chip).
     this.deviceService.setControlAssignments(s.serial, this.targetProfile(), this.idx(), {
       analog: this.rotate(),
@@ -524,6 +556,26 @@ function emptyCommands(): Commands {
 
 function clone<T>(v: T | undefined): T | undefined {
   return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+}
+
+/**
+ * Whether two saved values are the same, as the backend round-trips them: key order aside, and a missing, null or
+ * empty entry the same as none.
+ */
+export function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
+function canonical(v: unknown): unknown {
+  if (v === null || v === undefined) return undefined;
+  if (Array.isArray(v)) return v.map(canonical);
+  if (typeof v !== 'object') return v;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(v as object).sort()) {
+    const value = canonical((v as Record<string, unknown>)[key]);
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
 }
 
 /** Read an image file and re-encode it as a PNG data-URI, scaled so its longest side is at most `max` px
