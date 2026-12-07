@@ -67,11 +67,8 @@ class MapleSerialProviderTest {
     }
 
     @Test
-    void connectsOnTheFirstReadingAsAMiniShapedLightlessPanel() {
+    void connectsAsSoonAsThePortOpensAsAMiniShapedLightlessPanel() {
         var id = provider.addManual("COM5", null);
-        assertNull(events.first(DeviceConnectedEvent.class), "nothing connects before the Maple has said anything");
-
-        feed("b3 1");
 
         var connect = events.first(DeviceConnectedEvent.class);
         assertNotNull(connect);
@@ -158,10 +155,35 @@ class MapleSerialProviderTest {
     }
 
     @Test
-    void garbageNeitherConnectsNorFires() {
+    void garbageFiresNothing() {
         provider.addManual("COM5", null);
+        events.clear();
         feed("hello", "0|512|1023", "v9 50", "");
         assertTrue(events.all(Object.class).isEmpty());
+    }
+
+    @Test
+    void aSilentPortStillShowsTheDeviceSoItCanBeRemoved() {
+        var id = provider.addManual("COM5", null);
+        assertEquals(1, events.all(DeviceConnectedEvent.class).size());
+
+        provider.removeManual(id);
+
+        assertEquals(List.of(new DeviceDisconnectedEvent(id)), events.all(DeviceDisconnectedEvent.class));
+        assertFalse(save.getDevices().containsKey(id));
+    }
+
+    @Test
+    void theNameSurvivesTheConnectCreatingTheSave() {
+        events.onFire = e -> {
+            if (e instanceof DeviceConnectedEvent c && !save.getDevices().containsKey(c.serialNum())) {
+                save.createSaveForNewDevice(c.serialNum(), c.descriptor()); // as DeviceHolder does
+            }
+        };
+
+        var id = provider.addManual("COM5", "Desk Maple");
+
+        assertEquals("Desk Maple", save.getDevices().get(id).getDisplayName());
     }
 
     @Test
@@ -264,8 +286,9 @@ class MapleSerialProviderTest {
 
     private static final class RecordingEvent implements Event<Object> {
         private final List<Object> fired = new ArrayList<>();
+        Consumer<Object> onFire = e -> { };
 
-        @Override public void fire(Object event) { fired.add(event); }
+        @Override public void fire(Object event) { fired.add(event); onFire.accept(event); }
         @Override public <U> CompletionStage<U> fireAsync(U event) { fired.add(event); return null; }
         @Override public <U> CompletionStage<U> fireAsync(U event, NotificationOptions options) { fired.add(event); return null; }
         @Override public Event<Object> select(Annotation... qualifiers) { return this; }

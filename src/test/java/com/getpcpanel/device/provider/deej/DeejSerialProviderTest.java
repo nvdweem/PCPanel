@@ -51,8 +51,8 @@ class DeejSerialProviderTest {
         provider.addManual("COM3", 9600, "default");
         transport.feed("0|512|1023\r\n");
 
-        var connect = events.first(DeviceConnectedEvent.class);
-        assertNotNull(connect, "first valid line must fire a connect event");
+        var connect = events.last(DeviceConnectedEvent.class);
+        assertNotNull(connect, "first valid line must announce the learned sliders");
         var d = connect.descriptor();
         assertEquals("deej", d.providerId());
         assertEquals("deej", d.deviceKindId());
@@ -117,14 +117,75 @@ class DeejSerialProviderTest {
     }
 
     @Test
-    void garbageLinesAreSkippedAndDoNotConnect() {
+    void connectsWithoutSlidersAsSoonAsThePortOpens() {
+        var id = provider.addManual("COM3", 9600, "default");
+
+        var connect = events.first(DeviceConnectedEvent.class);
+        assertNotNull(connect, "a device on a silent port must still show, so it can be removed");
+        assertEquals(id, connect.serialNum());
+        assertEquals(0, connect.descriptor().analogInputs().size());
+    }
+
+    @Test
+    void garbageLinesAreSkipped() {
         provider.addManual("COM3", 9600, "default");
         transport.feed("garbage\r\n");
         transport.feed("12|ab\r\n");
         transport.feed("\r\n");
 
-        assertEquals(0, events.all(DeviceConnectedEvent.class).size());
+        assertEquals(1, events.all(DeviceConnectedEvent.class).size(), "only the connect on open");
         assertEquals(0, events.all(KnobRotateEvent.class).size());
+    }
+
+    @Test
+    void aSilentDeviceCanBeRemoved() {
+        var id = provider.addManual("COM3", 9600, "default");
+
+        provider.removeManual(id);
+
+        assertEquals(1, events.all(DeviceDisconnectedEvent.class).size());
+        assertEquals(null, save.getDeviceSave(id));
+    }
+
+    @Test
+    void reconnectShowsTheSavedSlidersAndAMatchingLineDoesNotAnnounceAgain() {
+        var id = provider.addManual("COM3", 9600, "default");
+        save.getDeviceSave(id).setCapabilities(DeejSerialProvider.buildDescriptor(id, 3)); // as DeviceHolder does
+        provider.stop();
+        transport.reset();
+        events.clear();
+
+        provider.start();
+        transport.feed("1|2|3\r\n");
+
+        var connects = events.all(DeviceConnectedEvent.class);
+        assertEquals(1, connects.size());
+        assertEquals(3, connects.get(0).descriptor().analogInputs().size());
+        assertEquals(3, events.all(KnobRotateEvent.class).size());
+    }
+
+    @Test
+    void theNameSurvivesTheConnectCreatingTheSave() {
+        events.onFire = e -> {
+            if (e instanceof DeviceConnectedEvent c && save.getDeviceSave(c.serialNum()) == null) {
+                save.createSaveForNewDevice(c.serialNum(), c.descriptor()); // as DeviceHolder does
+            }
+        };
+
+        var id = provider.addManual("COM3", 9600, "default", "Desk Mixer");
+
+        assertEquals("Desk Mixer", save.getDeviceSave(id).getDisplayName());
+    }
+
+    @Test
+    void linesAfterATransportErrorAreIgnored() {
+        provider.addManual("COM3", 9600, "default");
+        transport.fail(new RuntimeException("unplugged"));
+        events.clear();
+
+        transport.feed("1|2\r\n");
+
+        assertEquals(0, events.all(Object.class).size());
     }
 
     @Test
@@ -192,8 +253,8 @@ class DeejSerialProviderTest {
         provider.start();
         transport.feed("0|0|0|0\r\n");
 
-        var connect = events.first(DeviceConnectedEvent.class);
-        assertNotNull(connect, "persisted device should reconnect and connect on first line");
+        var connect = events.last(DeviceConnectedEvent.class);
+        assertNotNull(connect, "persisted device should reconnect and announce its sliders on the first line");
         assertEquals(4, connect.descriptor().analogInputs().size());
         assertEquals(seed, connect.serialNum());
     }
@@ -256,8 +317,9 @@ class DeejSerialProviderTest {
     /** A fake CDI Event that records everything fired, so tests can assert on emitted events. */
     private static final class RecordingEvent implements Event<Object> {
         private final List<Object> fired = new ArrayList<>();
+        Consumer<Object> onFire = e -> { };
 
-        @Override public void fire(Object event) { fired.add(event); }
+        @Override public void fire(Object event) { fired.add(event); onFire.accept(event); }
         @Override public <U> CompletionStage<U> fireAsync(U event) { fired.add(event); return null; }
         @Override public <U> CompletionStage<U> fireAsync(U event, jakarta.enterprise.event.NotificationOptions options) { fired.add(event); return null; }
         @Override public Event<Object> select(Annotation... qualifiers) { return this; }
@@ -280,6 +342,11 @@ class DeejSerialProviderTest {
         <T> T first(Class<T> type) {
             var all = all(type);
             return all.isEmpty() ? null : all.get(0);
+        }
+
+        <T> T last(Class<T> type) {
+            var all = all(type);
+            return all.isEmpty() ? null : all.getLast();
         }
     }
 }

@@ -31,8 +31,10 @@ import one.util.streamex.StreamEx;
  * strictly device-&gt;host (no lights, no buttons, no discovery), so a Deej device is a lightless
  * {@code GenericDevice} whose sliders drive the existing command layer.
  *
- * <p>On the first valid line from a port it learns the slider count, builds a {@link DeviceDescriptor}
- * (N {@code SLIDER} analog inputs, source range 0-1023) and fires a connect event. On each
+ * <p>A device connects as soon as its port opens, with the slider count saved from its last session (none for a
+ * new one), so a device on a port that sends nothing can still be seen and removed. Its first valid line gives
+ * the slider count ({@code SLIDER} analog inputs, source range 0-1023), and the device is announced again when
+ * that differs. On each
  * subsequent valid line it normalizes raw 0-1023 -&gt; 0-255 and fires a {@link KnobRotateEvent} per
  * slider — but only when the deej dead-band says the value changed, so the bus is not flooded at
  * ~100 Hz. The {@code InputInterpreter}/{@code CommandDispatcher} then handle it exactly like a
@@ -147,6 +149,8 @@ public class DeejSerialProvider implements DeviceProvider {
         if (existing != null) {
             existing.close();
         }
+        var save = saveService.get();
+        var isNew = save == null || !save.getDevices().containsKey(deviceId);
         var device = new DeejDevice(deviceId, portName, baud, noise);
         // Register before open() so the reader thread's onError() can find and remove this entry, but
         // undo the registration if open() fails (busy/unplugged port) so a dead device isn't left behind.
@@ -158,12 +162,12 @@ public class DeejSerialProvider implements DeviceProvider {
             throw e;
         }
         if (persist) {
-            persist(deviceId, portName, baud, noise, name);
+            persist(deviceId, portName, baud, noise, name, isNew);
         }
         return deviceId;
     }
 
-    private void persist(String deviceId, String portName, int baud, NoiseReduction noise, @Nullable String name) {
+    private void persist(String deviceId, String portName, int baud, NoiseReduction noise, @Nullable String name, boolean isNew) {
         var save = saveService.get();
         if (save == null) {
             return;
@@ -171,12 +175,12 @@ public class DeejSerialProvider implements DeviceProvider {
         var ds = save.getDeviceSave(deviceId);
         if (ds == null) {
             ds = new DeviceSave(save, PROVIDER_ID, () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#0065FF"));
-            // Apply the user-chosen name only for a freshly-added device, so reconnecting (or a blank name)
-            // never stomps a name the user later set via the rename endpoint.
-            if (name != null && !name.isBlank()) {
-                ds.setDisplayName(name.trim());
-            }
             save.getDevices().put(deviceId, ds);
+        }
+        // The connect on open has already created the save of a new device; only a device that had none before
+        // takes the name, so re-adding never replaces a later rename.
+        if (isNew && name != null && !name.isBlank()) {
+            ds.setDisplayName(name.trim());
         }
         ds.setProviderId(PROVIDER_ID);
         ds.setDeviceKindId(DEVICE_KIND_ID);
@@ -217,10 +221,12 @@ public class DeejSerialProvider implements DeviceProvider {
         private final NoiseReduction noise;
         @Nullable private volatile SerialConnection connection;
         @Nullable private int[] lastRaw; // null until the first valid line learns the slider count
+        private int announcedSliders; // the slider count of the last connect event
         // AtomicBoolean (not a plain volatile): close() is reachable concurrently from the serial reader
         // thread (onError) and a caller thread (removeManual/stop/connect-replace); the CAS makes the
         // "fire disconnect exactly once" decision atomic.
         private final java.util.concurrent.atomic.AtomicBoolean connectedFired = new java.util.concurrent.atomic.AtomicBoolean(false);
+        private volatile boolean closed;
 
         DeejDevice(String deviceId, String portName, int baud, NoiseReduction noise) {
             this.deviceId = deviceId;
@@ -229,15 +235,31 @@ public class DeejSerialProvider implements DeviceProvider {
             this.noise = noise;
         }
 
-        void open() {
+        /** Opens the port and connects the device with the slider count it had last time (none when new). */
+        synchronized void open() {
             connection = transport.open(portName, baud, this::onLine, this::onError);
+            if (!closed && connectedFired.compareAndSet(false, true)) {
+                announce(savedSliderCount());
+            }
+        }
+
+        private int savedSliderCount() {
+            var save = saveService.get();
+            var ds = save == null ? null : save.getDeviceSave(deviceId);
+            var caps = ds == null ? null : ds.getCapabilities();
+            return caps != null && PROVIDER_ID.equals(caps.providerId()) ? caps.analogInputs().size() : 0;
+        }
+
+        private void announce(int sliderCount) {
+            announcedSliders = sliderCount;
+            eventBus.fire(new DeviceScanner.DeviceConnectedEvent(deviceId, null, buildDescriptor(deviceId, sliderCount)));
         }
 
         /** Handles one raw inbound line. Garbage lines are skipped; one bad line never kills the reader. */
-        void onLine(String line) {
+        synchronized void onLine(String line) {
             try {
                 var values = DeejProtocol.parse(line);
-                if (values == null) {
+                if (values == null || closed) {
                     return; // garbage / partial — skip
                 }
                 if (lastRaw == null) {
@@ -250,13 +272,13 @@ public class DeejSerialProvider implements DeviceProvider {
             }
         }
 
-        private synchronized void learn(int[] values) {
+        private void learn(int[] values) {
             lastRaw = values.clone();
-            var descriptor = buildDescriptor(deviceId, values.length);
-            connectedFired.set(true);
-            // Fire connect first so DeviceHolder builds the device, then emit the initial values so
-            // the command layer/UI reflect the starting slider positions.
-            eventBus.fire(new DeviceScanner.DeviceConnectedEvent(deviceId, null, descriptor));
+            // Announce the learned shape first so DeviceHolder builds the device with every slider, then emit the
+            // initial values so the command layer/UI reflect the starting slider positions.
+            if (connectedFired.compareAndSet(false, true) || values.length != announcedSliders) {
+                announce(values.length);
+            }
             for (var i = 0; i < values.length; i++) {
                 eventBus.fire(new KnobRotateEvent(deviceId, i, DeejProtocol.normalize(values[i]), true));
             }
@@ -285,6 +307,7 @@ public class DeejSerialProvider implements DeviceProvider {
         /** Closes the port and fires a single disconnect event iff this device had connected. Returns
          *  whether it fired the disconnect, so callers don't double-fire. */
         boolean close() {
+            closed = true;
             var c = connection;
             connection = null;
             if (c != null) {

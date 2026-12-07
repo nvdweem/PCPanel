@@ -35,7 +35,8 @@ import one.util.streamex.StreamEx;
  * that talks {@link MapleProtocol} over a serial port. The Maple carries no serial number, so it is added by hand
  * by its port, which is also its identity ({@code maple:COM5}), and reconnected on startup from the save.
  *
- * <p>The device connects on its first valid line, whichever reading that is. Each dial's first position is fired
+ * <p>The device connects as soon as its port opens, since its shape is fixed; a Maple on the wrong port can then
+ * still be seen and removed. Each dial's first position is fired
  * as the startup sync ({@code initial}); after that a position passes the dial's {@link JitterFilter}. A button's
  * first state is only recorded and every change after it is a {@link ButtonPressEvent} on the dial's index, as a
  * PCPanel's dial buttons are.
@@ -132,6 +133,8 @@ public class MapleSerialProvider implements DeviceProvider {
         if (existing != null) {
             existing.close();
         }
+        var save = saveService.get();
+        var isNew = save == null || !save.getDevices().containsKey(deviceId);
         var device = new MapleDevice(deviceId, portName);
         // Registered before open() so the reader thread's onError() finds it; undone when the port cannot be opened.
         devices.put(deviceId, device);
@@ -142,12 +145,12 @@ public class MapleSerialProvider implements DeviceProvider {
             throw e;
         }
         if (persist) {
-            persist(deviceId, portName, name);
+            persist(deviceId, portName, name, isNew);
         }
         return deviceId;
     }
 
-    private void persist(String deviceId, String portName, @Nullable String name) {
+    private void persist(String deviceId, String portName, @Nullable String name, boolean isNew) {
         var save = saveService.get();
         if (save == null) {
             return;
@@ -155,11 +158,12 @@ public class MapleSerialProvider implements DeviceProvider {
         var ds = save.getDeviceSave(deviceId);
         if (ds == null) {
             ds = new DeviceSave(save, descriptor());
-            // Only a newly added device takes the name, so re-adding never replaces a later rename.
-            if (name != null && !name.isBlank()) {
-                ds.setDisplayName(name.trim());
-            }
             save.getDevices().put(deviceId, ds);
+        }
+        // The connect on open has already created the save of a new device; only a device that had none before
+        // takes the name, so re-adding never replaces a later rename.
+        if (isNew && name != null && !name.isBlank()) {
+            ds.setDisplayName(name.trim());
         }
         ds.setProviderId(PROVIDER_ID);
         ds.setDeviceKindId(DEVICE_KIND_ID);
@@ -189,8 +193,11 @@ public class MapleSerialProvider implements DeviceProvider {
             this.portName = portName;
         }
 
-        void open() {
+        synchronized void open() {
             connection = transport.open(portName, BAUD, this::onLine, this::onError);
+            if (!closed && connected.compareAndSet(false, true)) {
+                eventBus.fire(new DeviceScanner.DeviceConnectedEvent(deviceId, null, descriptor()));
+            }
         }
 
         /** Handles one line; anything that is not a Maple reading is skipped. */
@@ -199,9 +206,6 @@ public class MapleSerialProvider implements DeviceProvider {
                 var reading = MapleProtocol.parse(line);
                 if (reading == null || closed) {
                     return;
-                }
-                if (connected.compareAndSet(false, true)) {
-                    eventBus.fire(new DeviceScanner.DeviceConnectedEvent(deviceId, null, descriptor()));
                 }
                 switch (reading.kind()) {
                     case DIAL -> onDial(reading);
