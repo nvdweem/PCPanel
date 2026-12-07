@@ -9,6 +9,13 @@ import { SerialPortDto } from '../../models/generated/backend.types';
 const BAUD_OPTIONS: SelectOption<number>[] = [9600, 19200, 38400, 57600, 115200]
   .map(b => ({ value: b, label: String(b) }));
 
+type SerialKind = 'maple' | 'deej';
+
+const KIND_OPTIONS: SegmentOption<SerialKind>[] = [
+  { value: 'maple', label: 'PCPanel Maple' },
+  { value: 'deej', label: 'Deej' },
+];
+
 const NOISE_OPTIONS: SegmentOption<string>[] = [
   { value: 'low', label: 'Low' },
   { value: 'default', label: 'Default' },
@@ -16,9 +23,9 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
 ];
 
 /**
- * Modal for adding a Deej (serial mixer) device — the only MANUAL-add provider today.
- * The user picks a serial port, baud rate, noise-reduction level and an optional name,
- * then we POST it; the device shows up in the list via the WebSocket connect event.
+ * Modal for adding a serial device by hand: a PCPanel Maple (port and name) or a Deej
+ * mixer (port, baud rate, noise reduction and name). The device shows up in the list
+ * via the WebSocket connect event once it reports.
  */
 @Component({
   selector: 'app-add-device-modal',
@@ -27,8 +34,13 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
   template: `
     <pc-modal [open]="open()" heading="Add a device" [width]="380" (dismiss)="close()">
       <div class="add-body">
-        <p class="lead">Add a <strong>Deej</strong> serial mixer. Connect it over USB, then pick its
-          serial port below. PCPanel devices are detected automatically and don't need this.</p>
+        <p class="lead">Connect the device over USB, then pick its serial port below. The PCPanel Mini,
+          Pro and RGB are detected automatically.</p>
+
+        <label class="field">
+          <span class="field-label">Device</span>
+          <pc-segmented [options]="kindOptions" [(value)]="kind"></pc-segmented>
+        </label>
 
         <label class="field">
           <span class="field-label">Serial port</span>
@@ -52,19 +64,21 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
           }
         </label>
 
-        <label class="field">
-          <span class="field-label">Baud rate</span>
-          <pc-select [block]="true" [options]="baudOptions" [(value)]="baud"></pc-select>
-        </label>
+        @if (kind() === 'deej') {
+          <label class="field">
+            <span class="field-label">Baud rate</span>
+            <pc-select [block]="true" [options]="baudOptions" [(value)]="baud"></pc-select>
+          </label>
 
-        <label class="field">
-          <span class="field-label">Noise reduction</span>
-          <pc-segmented [options]="noiseOptions" [(value)]="noise"></pc-segmented>
-        </label>
+          <label class="field">
+            <span class="field-label">Noise reduction</span>
+            <pc-segmented [options]="noiseOptions" [(value)]="noise"></pc-segmented>
+          </label>
+        }
 
         <label class="field">
           <span class="field-label">Name <span class="opt">(optional)</span></span>
-          <input class="pc-input" placeholder="e.g. Deej Mixer" [value]="name()"
+          <input class="pc-input" [placeholder]="kind() === 'maple' ? 'e.g. Desk Maple' : 'e.g. Deej Mixer'" [value]="name()"
                  (input)="name.set($any($event.target).value)">
         </label>
 
@@ -100,6 +114,7 @@ export class AddDeviceModalComponent {
   readonly open = input<boolean>(false);
   readonly dismiss = output<void>();
 
+  readonly kindOptions = KIND_OPTIONS;
   readonly baudOptions = BAUD_OPTIONS;
   readonly noiseOptions = NOISE_OPTIONS;
 
@@ -107,6 +122,7 @@ export class AddDeviceModalComponent {
   readonly loadingPorts = signal(false);
   readonly saving = signal(false);
 
+  readonly kind = signal<SerialKind | undefined>('maple');
   readonly port = signal<string | undefined>(undefined);
   readonly baud = signal<number | undefined>(9600);
   readonly noise = signal<string | undefined>('default');
@@ -146,13 +162,11 @@ export class AddDeviceModalComponent {
     const port = this.port();
     if (!port || this.saving()) return;
     this.saving.set(true);
-    const name = this.name().trim();
-    this.deviceService.addDeej({
-      port,
-      baud: this.baud(),
-      noiseReduction: this.noise(),
-      name: name || undefined,
-    }).subscribe({
+    const name = this.name().trim() || undefined;
+    const add = this.kind() === 'deej'
+      ? this.deviceService.addDeej({ port, baud: this.baud(), noiseReduction: this.noise(), name })
+      : this.deviceService.addMaple({ port, name });
+    add.subscribe({
       next: () => {
         this.saving.set(false);
         this.toast.show('Device added', { kind: 'success' });

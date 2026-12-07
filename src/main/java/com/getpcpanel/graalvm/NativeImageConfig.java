@@ -141,6 +141,7 @@ import com.getpcpanel.integration.sonar.dto.SonarSettings;
 import com.getpcpanel.integration.wavelink.dto.WaveLinkSettings;
 import com.getpcpanel.rest.PlatformResource;
 import com.getpcpanel.rest.model.dto.AddDeejDeviceDto;
+import com.getpcpanel.rest.model.dto.AddMapleDeviceDto;
 import com.getpcpanel.rest.model.dto.AutostartRequestDto;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
 import com.getpcpanel.rest.model.dto.LightingTraceRequestDto;
@@ -393,9 +394,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         LightOutputSpec[].class,
         AnalogOutputSpec[].class,
 
-        // Serial (Deej) REST DTOs serialised by Jackson
+        // Serial (Deej, PCPanel Maple) REST DTOs serialised by Jackson
         SerialPortDto.class,
         AddDeejDeviceDto.class,
+        AddMapleDeviceDto.class,
 
         // MIDI REST DTO serialised by Jackson
         MidiDeviceDto.class,

@@ -69,8 +69,8 @@ export class HomeComponent {
   readonly addDeviceOpen = signal(false);
 
   /** Whether the selected device can be removed from the UI: only manual-add
-   *  (non-PCPanel/HID) providers like Deej. PCPanel devices are auto-detected
-   *  over USB and are never removable here. */
+   *  (non-HID) providers like Deej and the PCPanel Maple. HID PCPanels are
+   *  auto-detected over USB and are never removable here. */
   readonly selectedRemovable = computed(() => {
     const d = this.selected();
     return !!d && !this.isPcPanel(d);
@@ -161,7 +161,8 @@ export class HomeComponent {
   removeSelected(): void {
     const d = this.selected();
     if (!d || this.isPcPanel(d)) return;
-    this.deviceService.removeDeej(d.serial).subscribe({
+    const remove = d.descriptor?.providerId === 'maple' ? this.deviceService.removeMaple(d.serial) : this.deviceService.removeDeej(d.serial);
+    remove.subscribe({
       next: () => this.toast.show('Device removed', { kind: 'success' }),
       error: () => this.toast.show('Could not remove device', { kind: 'error' }),
     });

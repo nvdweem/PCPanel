@@ -8,6 +8,11 @@ export interface AddDeejDeviceDto {
     port: string;
 }
 
+export interface AddMapleDeviceDto {
+    name?: string;
+    port: string;
+}
+
 export interface AnalogBand {
     color?: string;
     commands?: Commands;

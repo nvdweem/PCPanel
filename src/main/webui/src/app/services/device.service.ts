@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AddDeejDeviceDto, Commands, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
+import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
 
 /**
  * Percent-encodes one URL path segment. Profile names are user-chosen free text, and the browser
@@ -23,7 +23,7 @@ export class DeviceService {
   constructor(private http: HttpClient) {
   }
 
-  // Serial / Deej (manual-add provider)
+  // Serial devices added by hand: Deej and the PCPanel Maple
   listSerialPorts(): Observable<SerialPortDto[]> {
     return this.http.get<SerialPortDto[]>(`${this.serialBase}/ports`);
   }
@@ -34,6 +34,14 @@ export class DeviceService {
 
   removeDeej(id: string): Observable<void> {
     return this.http.delete<void>(`${this.serialBase}/deej/${seg(id)}`);
+  }
+
+  addMaple(req: AddMapleDeviceDto): Observable<string> {
+    return this.http.post(`${this.serialBase}/maple`, req, {responseType: 'text'});
+  }
+
+  removeMaple(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.serialBase}/maple/${seg(id)}`);
   }
 
   listDevices(): Observable<DeviceDto[]> {
