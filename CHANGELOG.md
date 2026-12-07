@@ -2,6 +2,7 @@
 
 <!-- Releasenotes without version are included in releases -->
 
+- **PCPanel Maple** support: add it with the **+** next to your devices, pick *PCPanel Maple* and its serial port. Its four dials and their buttons take the same actions as a PCPanel Mini's, and a dial resting between two positions stays put instead of flickering between them.
 - What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.
 - (Linux, macOS) PCPanel's settings folder, which holds the passwords and tokens of your integrations (MQTT, Home Assistant, Discord, OBS), its backups and logs, can only be opened by your own account. Other accounts on the same computer could read it before.
 

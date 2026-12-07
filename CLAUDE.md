@@ -274,13 +274,14 @@ becomes a `PCPanelControlEvent` / `ButtonClickEvent` on the event bus.
 PCPanel is one `DeviceProvider` among several — providers are `@ApplicationScoped` beans discovered via
 `Instance<DeviceProvider>` (NOT build-time stereotypes; every build contains all of them).
 `DeviceScanner` is the `"pcpanel"` HID provider (`device/provider/pcpanel/`); `DeejSerialProvider`
-(serial, jSerialComm, `device/provider/deej/`) and
+(serial, jSerialComm, `device/provider/deej/`), `MapleSerialProvider` (the PCPanel Maple, a lightless
+Mini over serial, `device/provider/maple/`, reusing Deej's `SerialTransport`) and
 `MidiProvider` (`javax.sound.midi`, `device/provider/midi/`) are external providers; each provider
 absorbs its own IO transport (e.g. `SerialTransport`/`JSerialComm*` under `deej/`). A device is described by a data
 `DeviceDescriptor` (analog/digital inputs with source ranges, light/analog outputs, capabilities)
 rather than the `DeviceType` enum, which is now PCPanel-provider-internal. Each provider normalizes
-its raw analog values to the canonical **0–255** internal domain at its edge (PCPanel RGB 0–100, Deej
-0–1023, MIDI 0–127 → 0–255), so `DialValueCalculator`/`KnobSetting`/commands are untouched. Non-PCPanel
+its raw analog values to the canonical **0–255** internal domain at its edge (PCPanel RGB and Maple 0–100,
+Deej 0–1023, MIDI 0–127 → 0–255), so `DialValueCalculator`/`KnobSetting`/commands are untouched. Non-PCPanel
 devices use a lightless `GenericDevice` — `Device.deviceType()` is nullable, so guard PCPanel/HID-only
 paths (lighting, `OutputInterpreter.sendInit`) against `deviceType() == null`. `DeviceSave` persists
 `providerId`/`deviceKindId`/`capabilities` (back-filled at connect; legacy saves default to
