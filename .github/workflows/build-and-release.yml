@@ -85,6 +85,8 @@ jobs:
       # the output dir and crashes with "'other' has different root" (cross-drive). That report JSON
       # was the only artifact off the workspace drive; without it every produced artifact stays under
       # target/ on one drive and the native build is clean.
+      # Linux and macOS leave it off too: Quarkus passes its own -H:BuildOutputJSONFile on the command
+      # line, which overrides the one the action sets, so the action never finds its report there.
       - name: Set up GraalVM CE
         uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1.6.8
         with:
@@ -393,7 +395,6 @@ jobs:
         with:
           version: ${{ env.GRAALVM_VERSION }}
           distribution: 'graalvm-community'
-          native-image-job-reports: 'true'
 
       # See the Windows job.
       - name: Cache Maven repository
@@ -773,7 +774,6 @@ jobs:
           version: ${{ matrix.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
           java-version: ${{ matrix.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
           distribution: 'graalvm-community'
-          native-image-job-reports: 'true'
 
       # See the Windows job. runner.arch keeps the Apple Silicon and Intel legs apart.
       - name: Cache Maven repository

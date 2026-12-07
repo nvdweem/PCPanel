@@ -59,7 +59,6 @@ jobs:
           version: ${{ inputs.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
           java-version: ${{ inputs.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
           distribution: 'graalvm-community'
-          native-image-job-reports: 'true'
 
       - name: Cache Maven repository
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
