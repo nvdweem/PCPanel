@@ -14,6 +14,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -41,6 +42,7 @@ class HandlerStopTest {
         handler = mock(DeviceCommunicationHandler.class);
         scanner = new DeviceScanner();
         scanner.eventBus = mock(Event.class);
+        scanner.trace = mock(LightingTrace.class);
         scanner.deviceCommunicationHandlerFactory = mock(DeviceCommunicationHandlerFactory.class);
         when(scanner.deviceCommunicationHandlerFactory.build(eq(SERIAL), any(), any())).thenReturn(handler);
         device = mock(HidDevice.class);
@@ -93,8 +95,8 @@ class HandlerStopTest {
             return 64;
         });
         var connected = mock(DeviceScanner.class);
-        var stuck = new DeviceCommunicationHandler(connected, saveService, mock(Event.class), SERIAL, hid,
-                DescriptorFactory.forType(DeviceType.PCPANEL_PRO));
+        var stuck = new DeviceCommunicationHandler(connected, saveService, mock(LightingTrace.class), mock(Event.class), SERIAL, hid,
+                DescriptorFactory.forType(DeviceType.PCPANEL_PRO), Duration.ofMinutes(1));
         when(connected.getConnectedDevice(SERIAL)).thenReturn(stuck);
         stuck.start();
         stuck.sendMessage(new byte[] { 1 });
@@ -117,8 +119,8 @@ class HandlerStopTest {
         when(device.getSerialNumber()).thenReturn(SERIAL);
         when(device.read(any(byte[].class), anyInt())).thenReturn(-1); // the panel failed
         var scanner = mock(DeviceScanner.class);
-        var handler = new DeviceCommunicationHandler(scanner, saveService, mock(Event.class), SERIAL, device,
-                DescriptorFactory.forType(DeviceType.PCPANEL_PRO));
+        var handler = new DeviceCommunicationHandler(scanner, saveService, mock(LightingTrace.class), mock(Event.class), SERIAL, device,
+                DescriptorFactory.forType(DeviceType.PCPANEL_PRO), Duration.ofMinutes(1));
         when(scanner.getConnectedDevice(SERIAL)).thenReturn(handler);
 
         var stopMillis = new AtomicLong(-1);
