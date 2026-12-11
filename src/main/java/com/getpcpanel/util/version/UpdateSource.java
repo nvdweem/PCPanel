@@ -15,21 +15,25 @@ public final class UpdateSource {
     public static final String GITHUB_REPO = "nvdweem/PCPanel";
 
     /**
-     * The keys a downloaded Windows installer may be signed with: the SHA-256 of each certificate's
-     * SubjectPublicKeyInfo, as {@link AuthenticodeVerifier#publicKeySha256} computes it. The self-updater runs an
-     * installer only when its Authenticode signature is intact and made with one of these keys, so a release asset
-     * that was replaced, or a download that was tampered with, is refused even though it came from
-     * {@link #GITHUB_REPO}. Releases are signed through SignPath with its test certificate for this project, which
-     * Windows does not trust; pinning its key is what makes that signature mean something here.
+     * The update keys this build trusts: Ed25519 keys named by the SHA-256 of their SubjectPublicKeyInfo
+     * ({@link UpdateSignatures#keyId}). Every self-update installs only what a release's signed manifest lists, and
+     * that manifest must be signed by one of these keys or by a key one of them endorsed (see {@link UpdateSignatures}).
      *
-     * <p>A new signing key (a production certificate, a renewal with a new key) is added here in a release
-     * <em>before</em> any installer is signed with it, and the old key stays until no supported install still needs
-     * it: an install only ever accepts the keys of its own build. A fork signing its own releases replaces these
-     * with its own keys, alongside {@link #GITHUB_REPO}.
+     * <p>The update key is the project's own and has nothing to do with the code-signing certificate, so that
+     * certificate can be renewed or replaced (test to production) without any effect on updates. To move to a new update
+     * key, endorse it with the current one ({@code packaging/update-keys/endorse.sh}): installs that only know the old
+     * key accept releases signed with the new one from then on, however long they wait to update. Add the new key here
+     * as well, so builds made after the move trust it directly. Keys and endorsements are public; only the private keys
+     * are secret (the {@code UPDATE_SIGNING_KEY} Actions secret holds the current one).
      */
-    public static final Set<String> INSTALLER_SIGNING_KEYS = Set.of(
-            // CN=Test certificate for 'PCPanel - Community Edition [OSS]' (SignPath test-signing), valid 2026-10-08 to 2029-10-08.
-            "072e96f6d7a60c346a1cd9ddf66a7bc18d044e727aa843c025c4b566afa2f844");
+    public static final Set<String> UPDATE_KEYS = Set.of();
+
+    /**
+     * Keys that are never trusted, even when pinned or endorsed: a key that leaked goes here, together with a new key in
+     * {@link #UPDATE_KEYS}. Installs older than the build that lists it still trust it, which no signature scheme can
+     * prevent; it stops at the first update made with this list.
+     */
+    public static final Set<String> REVOKED_UPDATE_KEYS = Set.of();
 
     private UpdateSource() {
     }

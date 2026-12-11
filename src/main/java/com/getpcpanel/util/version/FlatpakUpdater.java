@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import javax.annotation.Nullable;
 
@@ -18,22 +19,30 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * Linux Flatpak self-update. Asks the host (via {@code flatpak-spawn --host}) to {@code flatpak update} the
- * install and branch this instance runs from, which pulls the newest commit from the OSTree remote that the
+ * install and branch this instance runs from to one exact commit, pulled from the OSTree remote that the
  * {@code .flatpakref} added at install time, then relaunches that same install and branch on the host.
  *
+ * <p>The commit comes from the signed manifest of the release that published it ({@link SignedReleases}): GitHub's
+ * Latest release for the {@code stable} branch, {@code latest-snapshot} for {@code snapshot}. An OSTree commit id is a
+ * hash over the whole tree, and OSTree checks every object it pulls against it, so {@code --commit} installs exactly
+ * what the release signed, whatever the (unsigned) repository on GitHub Pages serves for the branch.
+ *
  * <p>Supported whenever running inside the Flatpak sandbox ({@code $FLATPAK_ID} is set). It only relaunches when
- * the install's commit actually changed: an install from the single-file {@code .flatpak} bundle has no usable
- * remote, so {@code flatpak update} answers "Nothing to do" with exit code 0, and relaunching then would only have
- * the new instance find the same newer release and update again, in a loop. {@code reinstallCurrent()} runs the
- * same path but relaunches regardless, to smoke-test the wiring.
+ * the install ends up on the signed commit: an install from the single-file {@code .flatpak} bundle has no usable
+ * remote, and relaunching then would only have the new instance find the same newer release and update again, in a
+ * loop. {@code reinstallCurrent()} runs the same path but relaunches when already on that commit too, to smoke-test
+ * the wiring.
  */
 @Log4j2
 @ApplicationScoped
 public class FlatpakUpdater implements PlatformUpdater {
     private static final Path FLATPAK_INFO = Path.of("/.flatpak-info");
 
-    @Inject
-    ProcessHelper processes;
+    /** The OSTree branches CI publishes, and the release whose manifest signs each one's commit. */
+    static final Map<String, String> CHANNEL_RELEASES = Map.of("stable", "latest", "snapshot", "latest-snapshot");
+
+    @Inject ProcessHelper processes;
+    @Inject SignedReleases signedReleases;
 
     @Override
     public boolean isSupported() {
@@ -56,9 +65,19 @@ public class FlatpakUpdater implements PlatformUpdater {
             throw new AutoUpdateService.UpdateException("Flatpak self-update is only available inside the Flatpak sandbox.");
         }
         var install = Install.read(FLATPAK_INFO);
+        var channelRelease = install.branch() == null ? null : CHANNEL_RELEASES.get(install.branch());
+        if (channelRelease == null) {
+            throw new AutoUpdateService.UpdateException("This Flatpak follows the branch '" + install.branch() + "', which PCPanel does not publish updates for.");
+        }
+        var release = "latest".equals(channelRelease) ? signedReleases.latestRelease() : signedReleases.release(channelRelease);
+        var manifest = signedReleases.manifest(release);
+        var commit = signedCommit(manifest, install.branch());
+        if (onlyWhenChanged && commit.equals(install.commit())) {
+            throw new AutoUpdateService.UpdateException("This Flatpak is already the latest version, so PCPanel was not restarted.");
+        }
 
-        log.info("Updating Flatpak {} ({}) via the host", install.ref(appId), install);
-        var result = processes.run(UPDATE_TIMEOUT, host("update", install.scopeArgs(), "-y", install.ref(appId)));
+        log.info("Updating Flatpak {} ({}) via the host to commit {} of release {}", install.ref(appId), install, commit, manifest.tag());
+        var result = processes.run(UPDATE_TIMEOUT, host("update", install.scopeArgs(), "-y", "--commit=" + commit, install.ref(appId)));
         if (result.timedOut()) {
             throw new AutoUpdateService.UpdateException("flatpak update did not finish within " + UPDATE_TIMEOUT.toMinutes() + " minutes.");
         }
@@ -66,9 +85,10 @@ public class FlatpakUpdater implements PlatformUpdater {
             throw new AutoUpdateService.UpdateException(failureMessage(install, appId, result));
         }
 
-        if (onlyWhenChanged && install.commit() != null && install.commit().equals(installedCommit(install, appId))) {
-            log.warn("flatpak update left {} at commit {}; not relaunching", install.ref(appId), install.commit());
-            throw new AutoUpdateService.UpdateException("Flatpak found no update for this install, so PCPanel was not restarted. "
+        var installed = installedCommit(install, appId);
+        if (!commit.equals(installed)) {
+            log.warn("flatpak update left {} at commit {} instead of {}; not relaunching", install.ref(appId), installed, commit);
+            throw new AutoUpdateService.UpdateException("Flatpak did not install the update, so PCPanel was not restarted. "
                     + "An install from the single-file .flatpak has no repository to update from: install PCPanel from its "
                     + "repository instead (see the Flatpak section of linux.md).");
         }
@@ -80,7 +100,16 @@ public class FlatpakUpdater implements PlatformUpdater {
         relaunch.addAll(install.branchArgs());
         relaunch.add(appId);
         UpdaterRestart.relaunchAndExit(processes, relaunch);
-        return new AutoUpdateService.UpdateTarget("the latest version", "");
+        return new AutoUpdateService.UpdateTarget(manifest.version(), "");
+    }
+
+    /** The commit release {@code manifest} signed for {@code branch}: 64 hex digits, as OSTree names a commit. */
+    static String signedCommit(UpdateManifest manifest, String branch) {
+        var commit = manifest.flatpak().get(branch);
+        if (commit == null || !commit.matches("[0-9a-f]{64}")) {
+            throw new AutoUpdateService.UpdateException("Release " + manifest.tag() + " does not sign a Flatpak update for the " + branch + " branch.");
+        }
+        return commit;
     }
 
     private @Nullable String installedCommit(Install install, String appId) {

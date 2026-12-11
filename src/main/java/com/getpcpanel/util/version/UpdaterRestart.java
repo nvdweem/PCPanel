@@ -8,8 +8,8 @@ import io.quarkus.runtime.Quarkus;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Relaunch the app after a Linux in-place update. Unlike the Windows installer — which closes and
- * relaunches the app itself — the AppImage/Flatpak transports update the files but leave the running
+ * Relaunch the app after an in-place update on Linux or macOS. Unlike the Windows installer — which closes and
+ * relaunches the app itself — the AppImage, Flatpak and macOS transports update the files but leave the running
  * process alone, so we must restart ourselves.
  *
  * <p>The recipe: start a small <em>detached</em> relauncher that sleeps a few seconds and then launches
@@ -23,7 +23,7 @@ final class UpdaterRestart {
 
     /**
      * @param relauncher a fully-formed, self-delaying command (it must outlive this process). For an
-     *                   AppImage this is a plain {@code sh -c 'sleep …; exec …'}; for a Flatpak it must be
+     *                   AppImage or a macOS bundle this is a plain {@code sh -c 'sleep …; exec …'}; for a Flatpak it must be
      *                   host-spawned ({@code flatpak-spawn --host …}) so it survives the sandbox teardown.
      */
     static void relaunchAndExit(ProcessHelper processes, List<String> relauncher) {
