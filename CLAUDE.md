@@ -188,7 +188,15 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
   reinstall-current button — re-runs the real path against the current version to test the flow on any
   platform, no newer release needed). The three transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
-    `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. Inno keeps the
+    `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. **Before running it,
+    the installer must pass `checkInstaller`:** its sha256 must equal the asset's GitHub `digest` (when reported), and
+    `AuthenticodeVerifier` (pure Java: PE hash, PKCS#7 message digest, signer signature; strict, one signer, nothing
+    after the certificate table) must find an intact signature made with a key pinned in
+    `UpdateSource.INSTALLER_SIGNING_KEYS` (SHA-256 of the signer's SubjectPublicKeyInfo). The pin is the key, not Windows
+    trust, because every build is signed with SignPath's *test* certificate, which no root store trusts. **A new signing
+    key (a production certificate, a renewal) must be pinned in a release before any installer is signed with it**, or
+    every install refuses the update; `AuthenticodeVerifierTest` fails when the committed `SndCtrl.dll` is signed with
+    a key that is not pinned. Inno keeps the
     existing install dir (fixed `AppId`); `TrayServiceWin` handles the installer's `WM_CLOSE` to shut the
     app down cleanly; `pcpanel.iss`'s `/UPDATE`-gated `[Run]` entry relaunches it with `/updated` (the
     normal "Launch now" entry is `skipifsilent`). `/updated` (`Main` → `StartupOnboarding`) flags the

@@ -5,6 +5,7 @@
 - **PCPanel Maple** support: add it with the **+** next to your devices, pick *PCPanel Maple* and its serial port. Its four dials and their buttons take the same actions as a PCPanel Mini's, and a dial resting between two positions stays put instead of flickering between them.
 - A **Deej** mixer shows in your devices as soon as you add it, also before it sends anything, so one added on the wrong serial port can be removed again. Its sliders appear once it reports.
 - What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.
+- (Windows) **Update & restart** only runs an installer that is signed by PCPanel and exactly as it was published. A download that was changed on the way, or a release file that was replaced, is refused, and PCPanel asks you to download the update from the release page instead.
 - (Linux, macOS) PCPanel's settings folder, which holds the passwords and tokens of your integrations (MQTT, Home Assistant, Discord, OBS), its backups and logs, can only be opened by your own account. Other accounts on the same computer could read it before.
 
 ## [2.6.0]

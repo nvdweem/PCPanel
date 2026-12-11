@@ -3,6 +3,7 @@ package com.getpcpanel.util.version;
 import static com.getpcpanel.util.version.Version.SNAPSHOT_POSTFIX;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,9 +11,19 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.cert.X509Certificate;
 import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
+import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -38,6 +49,10 @@ import one.util.streamex.StreamEx;
  * directory (its {@code AppId} matches), {@code TrayServiceWin} closes the running app on the installer's
  * {@code WM_CLOSE}, and the installer relaunches it via its {@code /UPDATE} {@code [Run]} entry (see
  * {@code packaging/windows/pcpanel.iss}).
+ *
+ * <p>The downloaded installer only runs once {@link #checkInstaller} accepts it: it must match the digest its
+ * release reports and carry an intact Authenticode signature made with a key pinned in
+ * {@link UpdateSource#INSTALLER_SIGNING_KEYS}.
  */
 @Log4j2
 @ApplicationScoped
@@ -81,7 +96,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
      * release of the matching type (stable for a release build, including pre-releases for a snapshot);
      * {@code latest=false} chooses the release that matches the currently running version.
      */
-    private AutoUpdateService.UpdateTarget resolveTarget(boolean latest) throws IOException, InterruptedException {
+    private ResolvedInstaller resolveTarget(boolean latest) throws IOException, InterruptedException {
         if (!isSupported()) {
             throw new AutoUpdateService.UpdateException("Automatic updates are only available on an installed Windows build.");
         }
@@ -102,12 +117,18 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
                     : "Could not find a release matching the running version (" + versionDisplay() + ") to reinstall.");
         }
 
-        var installerUrl = findInstallerAsset(root, target.id());
-        if (installerUrl == null) {
+        var installer = findInstallerAsset(root, target.id());
+        if (installer == null) {
             throw new AutoUpdateService.UpdateException("Release " + target.versionDisplay() + " has no Windows installer to download.");
         }
-        return new AutoUpdateService.UpdateTarget(target.versionDisplay(), installerUrl);
+        return new ResolvedInstaller(new AutoUpdateService.UpdateTarget(target.versionDisplay(), installer.url()), installer.digest());
     }
+
+    /** The release to install, and the {@code sha256:<hex>} digest GitHub reports for its installer (null when it reports none). */
+    private record ResolvedInstaller(AutoUpdateService.UpdateTarget target, @Nullable String digest) {}
+
+    /** A release's installer asset: its download URL and the digest GitHub computed when it was uploaded. */
+    record InstallerAsset(String url, @Nullable String digest) {}
 
     /**
      * Pick the release to install.
@@ -146,8 +167,8 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
                        .orElse(null);
     }
 
-    /** The {@code browser_download_url} of the setup asset in the release with the given id, or null. */
-    private String findInstallerAsset(JsonNode releasesRoot, int releaseId) {
+    /** The setup asset of the release with the given id, or null. */
+    static @Nullable InstallerAsset findInstallerAsset(JsonNode releasesRoot, int releaseId) {
         for (var release : releasesRoot) {
             if (release.path("id").asInt() != releaseId) {
                 continue;
@@ -155,22 +176,82 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
             for (var asset : release.path("assets")) {
                 var name = asset.path("name").asText("");
                 if (SETUP_ASSET.matcher(name).matches()) {
-                    return asset.path("browser_download_url").asText(null);
+                    var url = asset.path("browser_download_url").asText(null);
+                    return url == null ? null : new InstallerAsset(url, asset.path("digest").asText(null));
                 }
             }
         }
         return null;
     }
 
-    private AutoUpdateService.UpdateTarget performUpdate(AutoUpdateService.UpdateTarget target) throws IOException, InterruptedException {
+    private AutoUpdateService.UpdateTarget performUpdate(ResolvedInstaller resolved) throws IOException, InterruptedException {
+        var target = resolved.target();
         var installer = downloadInstaller(URI.create(target.installerUrl()));
-        log.info("Update {} downloaded to {}; launching the silent installer", target.version(), installer);
+        try {
+            var signer = checkInstaller(installer, resolved.digest(), UpdateSource.INSTALLER_SIGNING_KEYS);
+            log.info("Update {} downloaded to {}, signed by {}; launching the silent installer", target.version(), installer, signer);
+        } catch (AutoUpdateService.UpdateException e) {
+            deleteQuietly(installer);
+            throw e;
+        }
 
         var command = StreamEx.of(installer.toString()).append(SILENT_INSTALL_ARGS).toList();
         // Start detached: the installer must outlive this process, which it closes (WM_CLOSE) and then
         // relaunches. We do not wait for it.
         processes.launch(installer.getParent().toFile(), command.toArray(String[]::new));
         return target;
+    }
+
+    /**
+     * Refuse an installer that is not exactly what the release published, signed with one of {@code trustedKeys}.
+     * The digest check catches a corrupted or swapped download; the signature check is what matters, since the
+     * digest comes from the same GitHub release as the file. Returns the signer's subject, for the log.
+     */
+    static String checkInstaller(Path installer, @Nullable String expectedDigest, Set<String> trustedKeys) throws IOException {
+        if (StringUtils.isNotBlank(expectedDigest)) {
+            var expected = expectedDigest.toLowerCase(Locale.ROOT);
+            if (!expected.startsWith("sha256:")) {
+                log.warn("Ignoring the installer digest in an unknown format: {}", expectedDigest);
+            } else if (!expected.substring("sha256:".length()).equals(sha256(installer))) {
+                log.error("Installer {} does not match the digest {} its release reports", installer, expectedDigest);
+                throw new AutoUpdateService.UpdateException("The downloaded installer does not match the release; the update was cancelled. Please try again later.");
+            }
+        }
+
+        X509Certificate signer;
+        try {
+            signer = AuthenticodeVerifier.verify(installer);
+        } catch (AuthenticodeVerifier.InvalidSignatureException e) {
+            log.error("Installer {} has no valid signature: {}", installer, e.getMessage());
+            throw new AutoUpdateService.UpdateException("The downloaded installer is not validly signed (" + e.getMessage()
+                    + "), so it was not run. Please download the update from the release page instead.");
+        }
+        var key = AuthenticodeVerifier.publicKeySha256(signer);
+        if (!trustedKeys.contains(key)) {
+            log.error("Installer {} is signed by {} (key {}), which is not a PCPanel signing key", installer, signer.getSubjectX500Principal(), key);
+            throw new AutoUpdateService.UpdateException("The downloaded installer is not signed by PCPanel, so it was not run. "
+                    + "Please download the update from the release page instead.");
+        }
+        return signer.getSubjectX500Principal().getName();
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try (var in = Files.newInputStream(file)) {
+            var digest = MessageDigest.getInstance("SHA-256");
+            in.transferTo(new DigestOutputStream(OutputStream.nullOutputStream(), digest));
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    private static void deleteQuietly(Path installer) {
+        try {
+            Files.deleteIfExists(installer);
+            Files.deleteIfExists(installer.getParent());
+        } catch (IOException e) {
+            log.debug("Could not remove {}: {}", installer, e.toString());
+        }
     }
 
     private Path downloadInstaller(URI installerUrl) throws IOException, InterruptedException {
