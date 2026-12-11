@@ -2,6 +2,7 @@
 
 <!-- Releasenotes without version are included in releases -->
 
+- Unplugging and replugging a PCPanel no longer leaves part of the old connection running in the background each time.
 - **PCPanel Maple** support: add it with the **+** next to your devices, pick *PCPanel Maple* and its serial port. Its four dials and their buttons take the same actions as a PCPanel Mini's, and a dial resting between two positions stays put instead of flickering between them.
 - A **Deej** mixer shows in your devices as soon as you add it, also before it sends anything, so one added on the wrong serial port can be removed again. Its sliders appear once it reports.
 - What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.
