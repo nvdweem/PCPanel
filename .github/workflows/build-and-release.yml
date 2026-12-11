@@ -592,6 +592,10 @@ jobs:
     name: Linux Flatpak
     needs: buildLinux
     runs-on: ubuntu-latest
+    outputs:
+      # "<branch>=<commit> ..." for the OSTree branches this run published, signed into the release's update
+      # manifest so a Flatpak install updates to exactly that commit (FlatpakUpdater). Empty when nothing was published.
+      commits: ${{ steps.commits.outputs.commits }}
     # contents: write is for pushing the updated OSTree repo to the gh-pages branch (Flatpak updates).
     permissions:
       contents: write
@@ -740,6 +744,21 @@ jobs:
           publish_dir: ./site
           publish_branch: gh-pages
           force_orphan: true
+
+      - name: Record the published commits
+        id: commits
+        if: steps.publish.outcome == 'success'
+        run: |
+          set -euo pipefail
+          commits=""
+          for branch in stable snapshot; do
+            ref=$(ostree refs --repo=site/repo | grep -E "^app/com\.getpcpanel\.PCPanel/[^/]+/${branch}$" || true)
+            if [ -n "$ref" ]; then
+              commits="$commits $branch=$(ostree rev-parse --repo=site/repo "$ref")"
+            fi
+          done
+          echo "commits=${commits# }" >> "$GITHUB_OUTPUT"
+          echo "Published Flatpak commits: ${commits# }"
 
       - name: Store Flatpak artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -959,6 +978,28 @@ jobs:
           git fetch --tags --quiet || true
           bash packaging/ci-channel.sh >> "$GITHUB_OUTPUT"
 
+      # The version the update manifests name (see the Windows job).
+      - name: Compute app version
+        id: ver
+        run: bash packaging/ci-version.sh >> "$GITHUB_OUTPUT"
+
+      # The self-updaters install only what a release's signed manifest (pcpanel-update.json) lists, so a release
+      # that feeds the channels users follow must carry one. Without the key (a fork) the build publishes unsigned
+      # and its releases are not installed by the self-updater.
+      - name: Check the update signing key
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -n "$UPDATE_SIGNING_KEY" ]; then
+            echo "SIGN_UPDATES=true" >> "$GITHUB_ENV"
+          elif [ "${{ github.repository }}" = "nvdweem/PCPanel" ] && [ "${{ steps.chan.outputs.feedsSharedChannel }}" = "true" ]; then
+            echo "::error::The UPDATE_SIGNING_KEY secret is missing; this release would not be installable by the self-updater."
+            exit 1
+          else
+            echo "::warning::No UPDATE_SIGNING_KEY secret: this release gets no update manifest, so the self-updater will not install it."
+            echo "SIGN_UPDATES=false" >> "$GITHUB_ENV"
+          fi
+
       # Two publishing modes keyed off the ref:
       #   tag vX.Y.Z    -> a STABLE release under that exact tag, NOT a pre-release. Marked Latest only
       #                    when it is the highest released version, so a maintenance patch published
@@ -1074,6 +1115,21 @@ jobs:
           fi
           gh release upload "$TAG_NAME" dist/*
 
+      # Uploaded after the assets it lists, so a client that finds the manifest finds them too.
+      - name: Sign and upload the update manifest
+        if: env.SIGN_UPDATES == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          FLATPAK_COMMITS: ${{ needs.buildFlatpak.outputs.commits }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/manifest"
+          # shellcheck disable=SC2086 # FLATPAK_COMMITS is a list of branch=commit words
+          bash packaging/update-manifest.sh "${{ github.repository }}" "$TAG_NAME" "${{ steps.ver.outputs.version }}" dist $FLATPAK_COMMITS \
+            > "$RUNNER_TEMP/manifest/pcpanel-update.json"
+          gh release upload "$TAG_NAME" "$RUNNER_TEMP/manifest/pcpanel-update.json" --clobber
+
       # A release is published to the snapshot channel as well, so an install following `latest-snapshot`
       # moves onto the final build. It carries the same asset set as the release itself, with the AppImage
       # swapped for the copy that bakes `latest-snapshot` — that is what keeps those users on the channel,
@@ -1083,6 +1139,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          FLATPAK_COMMITS: ${{ needs.buildFlatpak.outputs.commits }}
         run: |
           # Check before deleting anything: publishing the channel without its AppImage would leave
           # snapshot installs pointing at a release that has nothing for them to pull.
@@ -1110,4 +1168,12 @@ jobs:
           rm -f dist/*.AppImage dist/*.AppImage.zsync
           cp "$RUNNER_TEMP"/snapshot-channel/* dist/
           gh release upload "$SNAPSHOT_TAG" dist/*
+          # Its own manifest: it is tied to this tag, and lists the AppImage that bakes the snapshot channel.
+          if [ "$SIGN_UPDATES" = "true" ]; then
+            mkdir -p "$RUNNER_TEMP/snapshot-manifest"
+            # shellcheck disable=SC2086 # FLATPAK_COMMITS is a list of branch=commit words
+            bash packaging/update-manifest.sh "${{ github.repository }}" "$SNAPSHOT_TAG" "${{ steps.ver.outputs.version }}" dist $FLATPAK_COMMITS \
+              > "$RUNNER_TEMP/snapshot-manifest/pcpanel-update.json"
+            gh release upload "$SNAPSHOT_TAG" "$RUNNER_TEMP/snapshot-manifest/pcpanel-update.json" --clobber
+          fi
           gh release edit "$TAG_NAME" --draft=false

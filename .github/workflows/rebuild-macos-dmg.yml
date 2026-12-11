@@ -171,3 +171,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ inputs.tag }}" "${{ steps.dmg.outputs.dmg }}"
+
+  # The self-updater installs only what the release's signed manifest lists, so the added .dmg goes into it.
+  # A job of its own: macOS runners have LibreSSL, which cannot sign with Ed25519, and the script comes from the
+  # branch this workflow runs from rather than from the (older) tag.
+  signManifest:
+    name: Add the .dmg to the ${{ inputs.tag }} update manifest
+    needs: buildMac
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Download the .dmg
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: macos-dmg-*
+          path: dmg
+          merge-multiple: true
+
+      - name: Sign the manifest again with the .dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::warning::No UPDATE_SIGNING_KEY secret: the .dmg is attached but the self-updater will not install it."
+            exit 0
+          fi
+          if ! gh release download "${{ inputs.tag }}" --pattern pcpanel-update.json --dir manifest; then
+            echo "::warning::${{ inputs.tag }} has no update manifest; leaving it without one."
+            exit 0
+          fi
+          bash packaging/update-manifest-add.sh manifest/pcpanel-update.json dmg/*.dmg > pcpanel-update.json
+          gh release upload "${{ inputs.tag }}" pcpanel-update.json --clobber

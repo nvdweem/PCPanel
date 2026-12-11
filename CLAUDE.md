@@ -183,20 +183,27 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
   must not be redirectable at runtime by a stray `-D`/env/`config/application.properties`. A fork shipping
   its own releases edits this one constant. (It is not build-time-filtered from `github.repo`: a generated
   source under `target/` breaks IntelliJ and `quarkus:dev`, which build without Maven's generate-sources.) Exposed to the UI as `PlatformInfo.autoUpdate`; when no transport supports the install (a
-  `.deb`, dev/JVM, macOS) the UI links to the release page instead of offering "Update & restart". REST:
+  `.deb`, dev/JVM, a macOS bundle in a folder the app cannot write) the UI links to the release page instead of
+  offering "Update & restart". REST:
   `POST /api/system/update` (latest) and `/api/system/update/reinstall` (the Debug page's
   reinstall-current button — re-runs the real path against the current version to test the flow on any
-  platform, no newer release needed). The three transports:
+  platform, no newer release needed).
+
+  **Every transport installs only what the release's signed update manifest lists** (`SignedReleases`). Each release
+  carries `pcpanel-update.json`: an envelope (`UpdateSignatures`) around a payload (`UpdateManifest`) naming the
+  repository, the tag, the version, the SHA-256 of every release file and the OSTree commit of each Flatpak branch it
+  published. CI writes it after uploading the assets (`packaging/update-manifest.sh`, Ed25519 via OpenSSL 3, with the
+  `UPDATE_SIGNING_KEY` secret; a release feeding a shared channel fails without it), and `rebuild-macos-dmg.yml` signs
+  it again with the added `.dmg` (`packaging/update-manifest-add.sh`). The app trusts the Ed25519 keys pinned in
+  `UpdateSource.UPDATE_KEYS` plus any key a trusted key **endorsed** (`packaging/update-keys/endorsements.json`,
+  copied into every envelope), minus `REVOKED_UPDATE_KEYS`. That is how the key rotates without a release in between:
+  installs that only know the old key follow the endorsement. The update key is deliberately independent of the
+  code-signing certificate (SignPath test today), which can change without touching updates. Setup, rotation and a
+  leaked key: `packaging/update-keys/README.md`. `UpdateKeysPinnedTest` fails while no key is pinned (such a build
+  refuses every update); `UpdateManifestScriptTest` runs the CI scripts against the Java verifier. The four transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
-    `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. **Before running it,
-    the installer must pass `checkInstaller`:** its sha256 must equal the asset's GitHub `digest` (when reported), and
-    `AuthenticodeVerifier` (pure Java: PE hash, PKCS#7 message digest, signer signature; strict, one signer, nothing
-    after the certificate table) must find an intact signature made with a key pinned in
-    `UpdateSource.INSTALLER_SIGNING_KEYS` (SHA-256 of the signer's SubjectPublicKeyInfo). The pin is the key, not Windows
-    trust, because every build is signed with SignPath's *test* certificate, which no root store trusts. **A new signing
-    key (a production certificate, a renewal) must be pinned in a release before any installer is signed with it**, or
-    every install refuses the update; `AuthenticodeVerifierTest` fails when the committed `SndCtrl.dll` is signed with
-    a key that is not pinned. Inno keeps the
+    `PCPanel-*-setup.exe` (`DownloadingUpdater`, shared with macOS: picks the release, downloads, checks it
+    against the manifest) and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. Inno keeps the
     existing install dir (fixed `AppId`); `TrayServiceWin` handles the installer's `WM_CLOSE` to shut the
     app down cleanly; `pcpanel.iss`'s `/UPDATE`-gated `[Run]` entry relaunches it with `/updated` (the
     normal "Launch now" entry is `skipifsilent`). `/updated` (`Main` → `StartupOnboarding`) flags the
@@ -215,8 +222,12 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
     `ProcessBuilder` rejects as an argument on Windows) — no JNA, so nothing to register for the native
     image beyond the two DTOs. Supported only in an installed Windows build (the value points at the
     running exe); refused while the elevated task exists, so the two registrations never coexist.
-  - **AppImage** (`AppImageUpdater`, `$APPIMAGE` set): runs the bundled `appimageupdatetool -O -r
-    "$APPIMAGE"` (zsync delta, in place) then relaunches via `UpdaterRestart`. The AppImage carries
+  - **AppImage** (`AppImageUpdater`, `$APPIMAGE` set): copies `$APPIMAGE` to a hidden sibling, runs the bundled
+    `appimageupdatetool -O -r` on the copy (zsync delta), and renames the copy over `$APPIMAGE` only when its SHA-256
+    is the AppImage the manifest lists, so no unverified file ever sits at the launch path; then relaunches via
+    `UpdaterRestart`. The manifest comes from the release the baked update information names (read from the
+    AppImage's `.upd_info` ELF section, `AppImageUpdater.UpdateInfo`; `latest` = GitHub's Latest release), which is
+    the release zsync pulls from. The AppImage carries
     `gh-releases-zsync` update-info baked at build time (`appimagetool -u`) and the companion `.zsync` is
     uploaded next to it. `packaging/linux/fetch-appimageupdatetool.sh` pins the tool (MIT) by sha256,
     same model as kdotool. The baked tag *is* the channel — `latest` is a magic value in the updater
@@ -225,8 +236,11 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
     release and one baking `latest-snapshot` for the snapshot channel. Without the second copy the
     snapshot users it pulls onto the release build would carry `latest` and silently become
     stable-channel users.
-  - **Flatpak** (`FlatpakUpdater`, `$FLATPAK_ID` set): `flatpak-spawn --host flatpak update` then relaunch
-    on the host. Updates only work for installs from the hosted OSTree repo (the `.flatpakref` adds the
+  - **Flatpak** (`FlatpakUpdater`, `$FLATPAK_ID` set): `flatpak-spawn --host flatpak update --commit=<signed>`
+    then relaunch on the host. The commit is the one the manifest signs for the install's branch (`stable` → the
+    Latest release, `snapshot` → `latest-snapshot`; the Flatpak job hands its published commits to the publish job
+    as `commits`). An OSTree commit id hashes the whole tree and OSTree checks every pulled object against it, so the
+    unsigned Pages repository cannot substitute other content; it only relaunches once the install is on that commit. Updates only work for installs from the hosted OSTree repo (the `.flatpakref` adds the
     remote); the one-shot `.flatpak` bundle has none. CI publishes that repo to the **gh-pages** branch /
     GitHub Pages with exactly two rolling refs — `stable` (from a release) and `snapshot` (from the
     development line) — each pruned to its latest commit to stay under the ~1 GB Pages limit; each run
@@ -234,8 +248,14 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
     no second build is needed: a release commits to `stable` and then `flatpak build-commit-from` copies
     those same commits onto `snapshot`. Only a build that owns a channel is published at all — a feature
     branch still produces its `.flatpak` bundle but must not take one of the two refs over.
+  - **macOS** (`MacAppUpdater`, native image run from an `.app` whose folder is writable): downloads the
+    architecture's `.dmg` (`DownloadingUpdater`), mounts it read-only (`hdiutil`), `ditto`s `PCPanel.app` to a hidden
+    sibling of the running bundle, swaps the two by renames (undoing the first if the second fails) and reopens it
+    with `open`. A file the app downloads itself carries no quarantine flag. The ad-hoc signature differs per build,
+    so macOS asks again for granted permissions after an update, as after a manual one. Untested on a real Mac as of
+    its introduction: test with the Debug page's reinstall on a snapshot.
 
-  `UpdaterRestart` (Linux) starts a detached, self-delaying relauncher and then `Quarkus.asyncExit` — the
+  `UpdaterRestart` (Linux, macOS) starts a detached, self-delaying relauncher and then `Quarkus.asyncExit` — the
   sleep lets the HTTP response flush and the single-instance `FileChecker` lock release before the new
   process starts (the Flatpak relauncher is host-spawned so it survives the sandbox teardown).
   Settings (`Save`): `autoUpdate` (off by default) makes `VersionChecker` install on startup instead of
