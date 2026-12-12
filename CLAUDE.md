@@ -483,7 +483,7 @@ every 3 s, so the next source gets its turn. `BandAnalyzer` (pure, allocation-fr
 all-off — calls `sendLightingConfig` directly and is never substituted. Like `AlertService`, it stops on the priority-1 `ShutdownEvent` (a step in progress finishes, nothing is sent after), so it can't relight a panel after `SleepDetector`'s lights-off at exit, and `PanelsDarkEvent` wakes it to park (or carry on, see dark frames above). `VisualizerBenchmark` (test scope, a `main`) times
 the per-frame work; about 9 µs per frame in the native image.
 
-**Sensor lights (`sensors/`):** the *Sensor* light mode (`SENSOR` on knob, slider and logo, configured by a nested
+**Sensor lights (`sensors/`):** the *Sensor* light mode (`SENSOR` on knob, slider, slider label and logo, configured by a nested
 `SensorLightConfig`: sensor id, min/max, low/mid/high colours) blends a hardware reading into a colour. `SensorService` reads
 every `SensorSource` on demand (`current()` re-reads at most every 900 ms): `SensorLightService` asks once a second only while a
 connected device shows such a light, and the UI's sensor picker polls `GET /api/sensors` while it is open. Sources are
@@ -495,6 +495,9 @@ stable across HWiNFO restarts) and `LinuxSystemSensors` (`/proc`, an AMD GPU's `
 Temperatures on Windows come only from HWiNFO on purpose: reading CPU or motherboard sensors directly needs a kernel driver,
 which we neither ship nor sign. A light whose sensor has no reading gets no override and so is off (`OutputInterpreter` renders
 `SENSOR` as off). A source lists only what it can read now, so the picker never shows an unreadable sensor.
+A slider label set to *Follow slider* holds a copy of what its slider shows (`lighting-util.ts` `labelFollows`/
+`followingLabel`): the slider's colour, or for a Sensor slider the same `SENSOR` setup; the editors rewrite the copy
+whenever the slider changes, as there is no link in the save.
 In the save file a Sensor light is spelled as `STATIC` with `"sensor": {…, "active": true}` (`profile/SensorLightStorage`,
 applied by `SaveService` to every text it writes or reads, so file, undo history and comparisons agree): a version from
 before the mode ignores the `sensor` object and shows the static colour, where an unknown `SENSOR` would fail the whole file.

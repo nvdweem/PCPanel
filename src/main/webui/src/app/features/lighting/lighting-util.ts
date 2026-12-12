@@ -1,4 +1,5 @@
-import { LightingConfig } from '../../models/generated/backend.types';
+import { LightingConfig, SensorLightConfig, SingleSliderLabelLightingConfig, SingleSliderLightingConfig } from '../../models/generated/backend.types';
+import { SENSOR_LIGHT_DEFAULT } from './sensor-light-field.component';
 
 /**
  * Animated logo modes (RAINBOW/BREATH) need a non-zero brightness/speed to light
@@ -10,4 +11,26 @@ export function normalizeLogo(cfg: LightingConfig): LightingConfig {
   if (!l || (l.mode !== 'RAINBOW' && l.mode !== 'BREATH')) return cfg;
   if (l.brightness && l.speed) return cfg;
   return { ...cfg, logoConfig: { ...l, brightness: l.brightness || -1, speed: l.speed || 32 } };
+}
+
+function sameSensor(a: SensorLightConfig | undefined, b: SensorLightConfig | undefined): boolean {
+  return !!a && !!b && (a.sensor ?? '') === (b.sensor ?? '') && a.min === b.min && a.max === b.max
+    && a.low === b.low && a.mid === b.mid && a.high === b.high;
+}
+
+/**
+ * A slider label "follows" its slider by holding what the slider shows: the same sensor setup when the slider shows a
+ * sensor, else the slider's colour. There is no link in the save; the editors keep the copy in step whenever the
+ * slider changes.
+ */
+export function labelFollows(label: SingleSliderLabelLightingConfig, slider: SingleSliderLightingConfig): boolean {
+  if (slider.mode === 'SENSOR') return label.mode === 'SENSOR' && sameSensor(label.sensor, slider.sensor);
+  return label.mode === 'STATIC' && label.color === slider.color1;
+}
+
+/** {@code label} turned into a copy of what {@code slider} shows; {@code color} is the colour a static slider gives it. */
+export function followingLabel(label: SingleSliderLabelLightingConfig, slider: SingleSliderLightingConfig, color: string): SingleSliderLabelLightingConfig {
+  return slider.mode === 'SENSOR'
+    ? { ...label, mode: 'SENSOR', sensor: { ...(slider.sensor ?? SENSOR_LIGHT_DEFAULT) } }
+    : { ...label, mode: 'STATIC', color };
 }

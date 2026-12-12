@@ -342,7 +342,7 @@ public final class OutputInterpreter {
         for (var sliderLabelConfig : sliderLabelConfigs) {
             sliderLabelData.mark();
             var ignored = switch (sliderLabelConfig.getMode()) {
-                case NONE -> sliderLabelData.append(COLOR_STATIC)
+                case NONE, SENSOR -> sliderLabelData.append(COLOR_STATIC)
                                             .appendHex(OFF);
                 case STATIC -> {
                     var c1 = sliderLabelConfig.getColor();

@@ -22,6 +22,8 @@ import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.profile.dto.SensorLightConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
+import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig;
+import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig.SINGLE_SLIDER_LABEL_MODE;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.util.io.FileUtil;
 
@@ -86,6 +88,26 @@ class SaveServiceSensorLightTest {
     }
 
     @Test
+    void aSensorSliderLabelIsSpelledAndReloadedTheSameWay() throws Exception {
+        var sut = saveService();
+        sut.load();
+        sut.get().createSaveForNewDevice("dev", DeviceType.PCPANEL_PRO);
+        label(sut).set(new SingleSliderLabelLightingConfig().setMode(SINGLE_SLIDER_LABEL_MODE.SENSOR).setColor("#123456")
+                                                            .setSensor(new SensorLightConfig().setSensor("cpu")));
+        sut.save();
+
+        var file = new ObjectMapper().readTree(Files.readString(tmp.resolve("profiles.json")));
+        var stored = file.at("/devices/dev/profiles/0/lightingConfig/sliderLabelConfigs/0");
+        assertEquals("STATIC", stored.path("mode").asText());
+        assertTrue(stored.at("/sensor/active").asBoolean());
+
+        var reloaded = saveService();
+        reloaded.load();
+        assertEquals(SINGLE_SLIDER_LABEL_MODE.SENSOR, label(reloaded).getMode());
+        assertEquals("cpu", label(reloaded).getSensor().getSensor());
+    }
+
+    @Test
     void aStaticLightKeepingSettingsFromAnEarlierSensorStaysStatic() throws Exception {
         var sut = saveService();
         sut.load();
@@ -112,6 +134,10 @@ class SaveServiceSensorLightTest {
 
     private static SingleKnobLightingConfig knob(SaveService sut) {
         return sut.get().getDeviceSave("dev").getProfiles().getFirst().lightingConfig().knobConfigs()[0];
+    }
+
+    private static SingleSliderLabelLightingConfig label(SaveService sut) {
+        return sut.get().getDeviceSave("dev").getProfiles().getFirst().lightingConfig().sliderLabelConfigs()[0];
     }
 
     private JsonNode fileKnob() throws Exception {

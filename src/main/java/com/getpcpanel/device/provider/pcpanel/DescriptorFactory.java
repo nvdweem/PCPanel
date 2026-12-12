@@ -27,7 +27,7 @@ public final class DescriptorFactory {
 
     private static final List<String> ELEMENT_MODES_DIAL = List.of("NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR");
     private static final List<String> ELEMENT_MODES_SLIDER = List.of("NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR");
-    private static final List<String> ELEMENT_MODES_SLIDER_LABEL = List.of("NONE", "STATIC");
+    private static final List<String> ELEMENT_MODES_SLIDER_LABEL = List.of("NONE", "STATIC", "SENSOR");
     private static final List<String> ELEMENT_MODES_LOGO = List.of("NONE", "STATIC", "RAINBOW", "BREATH", "AUDIO_LEVEL", "SENSOR");
 
     // Index at which Pro analog inputs switch from dials to sliders (dials 0..4, sliders 5..8).

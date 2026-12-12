@@ -184,7 +184,7 @@ public class ProVisualColorsService {
             return BLACK;
         }
         return switch (config.getMode()) {
-            case NONE -> BLACK;
+            case NONE, SENSOR -> BLACK;
             case STATIC -> colorOrDefault(config.getColor());
         };
     }

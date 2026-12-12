@@ -18,6 +18,8 @@ import com.getpcpanel.profile.dto.SensorLightConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
 import com.getpcpanel.profile.dto.SingleLogoLightingConfig;
+import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig;
+import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig.SINGLE_SLIDER_LABEL_MODE;
 import com.getpcpanel.profile.dto.SingleLogoLightingConfig.SINGLE_LOGO_MODE;
 import com.getpcpanel.profile.dto.SingleSliderLightingConfig;
 import com.getpcpanel.profile.dto.SingleSliderLightingConfig.SINGLE_SLIDER_MODE;
@@ -37,7 +39,7 @@ import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * The "Sensor" light mode: a knob, slider or logo light that shows a hardware reading (a temperature, a load) as a
+ * The "Sensor" light mode: a knob, slider, slider label or logo light that shows a hardware reading (a temperature, a load) as a
  * colour, from its low colour at its minimum through its middle colour to its high colour at its maximum.
  *
  * <p>One thread reads the sensors once a second, only while a connected device shows such a light, and feeds the
@@ -101,7 +103,7 @@ public class SensorLightService implements IOverrideColorProviderProvider {
         Map<String, Sensor> readings = null;
         for (var device : devices.all()) {
             var lc = lighting(device);
-            var wanted = lc == null ? Map.<Integer, SensorLightConfig>of() : sensorLights(device, lc);
+            var wanted = lc == null ? Lights.NONE : sensorLights(device, lc);
             if (!wanted.isEmpty() && readings == null) {
                 readings = sensors.current();
             }
@@ -121,10 +123,22 @@ public class SensorLightService implements IOverrideColorProviderProvider {
         }
     }
 
-    /** The lights showing a sensor, by combined analog index; the logo is {@link #LOGO}. */
-    private Map<Integer, SensorLightConfig> sensorLights(Device device, LightingConfig lc) {
+    /**
+     * A device's lights showing a sensor: knobs, sliders and the logo by combined analog index (the logo is
+     * {@link #LOGO}), slider labels by slider.
+     */
+    private record Lights(Map<Integer, SensorLightConfig> controls, Map<Integer, SensorLightConfig> labels) {
+        static final Lights NONE = new Lights(Map.of(), Map.of());
+
+        boolean isEmpty() {
+            return controls.isEmpty() && labels.isEmpty();
+        }
+    }
+
+    private Lights sensorLights(Device device, LightingConfig lc) {
         var effective = baseLayer.effectiveLighting(device.getSerialNumber(), lc);
         var result = new HashMap<Integer, SensorLightConfig>();
+        var labels = new HashMap<Integer, SensorLightConfig>();
         var knobs = effective.knobConfigs();
         for (var i = 0; i < knobs.length; i++) {
             var k = knobs[i];
@@ -139,23 +153,28 @@ public class SensorLightService implements IOverrideColorProviderProvider {
                 result.put(knobs.length + j, sl.getSensor());
             }
         }
+        var sliderLabels = effective.sliderLabelConfigs();
+        for (var j = 0; j < sliderLabels.length; j++) {
+            var label = sliderLabels[j];
+            if (label != null && label.getMode() == SINGLE_SLIDER_LABEL_MODE.SENSOR && label.getSensor() != null) {
+                labels.put(j, label.getSensor());
+            }
+        }
         var logo = effective.logoConfig();
         if (logo != null && logo.getMode() == SINGLE_LOGO_MODE.SENSOR && logo.getSensor() != null) {
             result.put(LOGO, logo.getSensor());
         }
-        return result;
+        return new Lights(result, labels);
     }
 
     /** Updates this device's overrides; returns whether any colour changed. */
-    private boolean apply(Device device, @Nullable LightingConfig lc, Map<Integer, SensorLightConfig> lights, Map<String, Sensor> readings) {
+    private boolean apply(Device device, @Nullable LightingConfig lc, Lights lights, Map<String, Sensor> readings) {
         var serial = device.getSerialNumber();
         var knobLen = lc == null ? 0 : lc.knobConfigs().length;
         var count = knobLen + (lc == null ? 0 : lc.sliderConfigs().length);
         var changed = false;
         for (var i = LOGO; i < count; i++) {
-            var light = lights.get(i);
-            var reading = light == null ? null : readings.get(StringUtils.trimToEmpty(light.getSensor()));
-            var color = reading == null ? null : color(light, reading.value());
+            var color = colorOf(lights.controls().get(i), readings);
             if (i == LOGO) {
                 changed |= setLogo(serial, color);
             } else if (i < knobLen) {
@@ -164,7 +183,18 @@ public class SensorLightService implements IOverrideColorProviderProvider {
                 changed |= setSlider(serial, i - knobLen, color);
             }
         }
+        var labelLen = lc == null ? 0 : lc.sliderLabelConfigs().length;
+        for (var j = 0; j < labelLen; j++) {
+            changed |= setLabel(serial, j, colorOf(lights.labels().get(j), readings));
+        }
         return changed;
+    }
+
+    /** The colour a light shows now, or null when it shows no sensor or its sensor has no reading. */
+    @Nullable
+    private static String colorOf(@Nullable SensorLightConfig light, Map<String, Sensor> readings) {
+        var reading = light == null ? null : readings.get(StringUtils.trimToEmpty(light.getSensor()));
+        return reading == null ? null : color(light, reading.value());
     }
 
     /** The colour a reading shows: low at min, mid halfway, high at max, blended in between and clamped outside. */
@@ -207,6 +237,15 @@ public class SensorLightService implements IOverrideColorProviderProvider {
             return false;
         }
         holder.setSliderOverride(serial, idx, color == null ? null : new SingleSliderLightingConfig().setMode(SINGLE_SLIDER_MODE.STATIC).setColor1(color));
+        return true;
+    }
+
+    private boolean setLabel(String serial, int idx, @Nullable String color) {
+        var current = holder.getSliderLabelOverride(serial, idx).map(SingleSliderLabelLightingConfig::getColor).orElse(null);
+        if (Objects.equals(current, color)) {
+            return false;
+        }
+        holder.setSliderLabelOverride(serial, idx, color == null ? null : new SingleSliderLabelLightingConfig().setMode(SINGLE_SLIDER_LABEL_MODE.STATIC).setColor(color));
         return true;
     }
 

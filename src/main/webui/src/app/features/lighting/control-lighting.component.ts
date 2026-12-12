@@ -9,7 +9,7 @@ import { ColorPickerComponent, SelectComponent, SelectOption, ToastService } fro
 import { LightTargetComponent } from './light-target.component';
 import { MuteOverrideFieldComponent } from './mute-override-field.component';
 import { SENSOR_LIGHT_DEFAULT, SensorLightFieldComponent } from './sensor-light-field.component';
-import { normalizeLogo } from './lighting-util';
+import { followingLabel, labelFollows, normalizeLogo } from './lighting-util';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 
 const BLACK = '#000000';
@@ -82,6 +82,9 @@ const LABEL_DEFAULT: SingleSliderLabelLightingConfig = { mode: 'STATIC', color: 
           @if (labelUi() === 'static') {
             <pc-color-picker label="Color" [value]="label().color" (valueChange)="setLabel('color', $event)"></pc-color-picker>
           }
+          @if (labelUi() === 'sensor') {
+            <pc-sensor-light-field [value]="label().sensor" (valueChange)="setLabel('sensor', $event)"></pc-sensor-light-field>
+          }
           @if (labelUi() !== 'off') {
             <pc-mute-override-field [color]="label().muteOverrideColor" (colorChange)="setLabel('muteOverrideColor', $event)"
                                     [target]="label().muteOverrideDeviceOrFollow" (targetChange)="setLabel('muteOverrideDeviceOrFollow', $event)"></pc-mute-override-field>
@@ -130,6 +133,7 @@ export class ControlLightingComponent {
   ];
   readonly labelModes: SelectOption[] = [
     { value: 'off', label: 'Off' }, { value: 'follow', label: 'Follow slider' }, { value: 'static', label: 'Static color' },
+    { value: 'sensor', label: 'Sensor' },
   ];
 
   constructor() {
@@ -207,37 +211,44 @@ export class ControlLightingComponent {
     else if (ui === 'level') arr[j] = { ...cur, mode: 'AUDIO_LEVEL', color1: c1, color2: BLACK };
     else if (ui === 'sensor') arr[j] = { ...cur, mode: 'SENSOR', sensor: cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } };
     else arr[j] = { ...cur, mode: 'STATIC', color1: c1 };
-    this.patch({ sliderConfigs: arr });
+    this.patch(this.withFollowingLabel({ sliderConfigs: arr }, arr[j]));
   }
   setSlider<K extends keyof SingleSliderLightingConfig>(key: K, value: SingleSliderLightingConfig[K]): void {
     const j = this.sliderIdx(); const arr = this.padSliders(j + 1);
     arr[j] = { ...arr[j], [key]: value };
-    const part: Partial<LightingConfig> = { sliderConfigs: arr };
-    if (key === 'color1' && this.labelUi() === 'follow') {
-      const lArr = this.padLabels(j + 1); lArr[j] = { ...lArr[j], mode: 'STATIC', color: value as string };
-      part.sliderLabelConfigs = lArr;
-    }
-    this.patch(part);
+    this.patch(this.withFollowingLabel({ sliderConfigs: arr }, arr[j]));
+  }
+
+  /** A label following the slider (judged before the change) takes over what {@code next} shows. */
+  private withFollowingLabel(part: Partial<LightingConfig>, next: SingleSliderLightingConfig): Partial<LightingConfig> {
+    if (this.labelUi() !== 'follow') return part;
+    const j = this.sliderIdx(); const lArr = this.padLabels(j + 1);
+    lArr[j] = followingLabel(lArr[j], next, next.color1 || '#FFB020');
+    return { ...part, sliderLabelConfigs: lArr };
   }
 
   // ── slider label ──────────────────────────────────────────────────────────
   private padLabels(len: number): SingleSliderLabelLightingConfig[] {
     const arr = [...(this.config()?.sliderLabelConfigs ?? [])];
-    while (arr.length < len) arr.push({ ...LABEL_DEFAULT, mode: 'STATIC', color: this.slider().color1 || '#FFB020' });
+    while (arr.length < len) arr.push(this.followLabel(LABEL_DEFAULT));
     return arr;
   }
-  label(): SingleSliderLabelLightingConfig { return this.config()?.sliderLabelConfigs?.[this.sliderIdx()] ?? { ...LABEL_DEFAULT, mode: 'STATIC', color: this.slider().color1 || '#FFB020' }; }
+  private followLabel(cur: SingleSliderLabelLightingConfig): SingleSliderLabelLightingConfig {
+    return followingLabel(cur, this.slider(), this.slider().color1 || '#FFB020');
+  }
+  label(): SingleSliderLabelLightingConfig { return this.config()?.sliderLabelConfigs?.[this.sliderIdx()] ?? this.followLabel(LABEL_DEFAULT); }
   labelUi(): string {
     const c = this.config()?.sliderLabelConfigs?.[this.sliderIdx()];
     if (!c || c.mode === 'NONE') return this.sliderIdx() < (this.config()?.sliderLabelConfigs?.length ?? 0) ? 'off' : 'follow';
     if (c.mode === 'STATIC' && isBlackHex(c.color)) return 'off';
-    if (c.mode === 'STATIC' && c.color === this.slider().color1) return 'follow';
-    return 'static';
+    if (labelFollows(c, this.slider())) return 'follow';
+    return c.mode === 'SENSOR' ? 'sensor' : 'static';
   }
   setLabelUi(ui: string): void {
     const j = this.sliderIdx(); const arr = this.padLabels(j + 1); const cur = arr[j];
     if (ui === 'off') arr[j] = { ...cur, mode: 'STATIC', color: BLACK };
-    else if (ui === 'follow') arr[j] = { ...cur, mode: 'STATIC', color: this.slider().color1 || '#FFB020' };
+    else if (ui === 'follow') arr[j] = this.followLabel(cur);
+    else if (ui === 'sensor') arr[j] = { ...cur, mode: 'SENSOR', sensor: cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } };
     else arr[j] = { ...cur, mode: 'STATIC', color: isBlackHex(cur.color) ? '#FFB020' : cur.color };
     this.patch({ sliderLabelConfigs: arr });
   }

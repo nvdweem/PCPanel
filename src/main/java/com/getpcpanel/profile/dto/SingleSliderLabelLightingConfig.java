@@ -11,6 +11,8 @@ public class SingleSliderLabelLightingConfig {
     private String color;
     private String muteOverrideDeviceOrFollow;
     private String muteOverrideColor;
+    /** What a {@code SENSOR} light shows. */
+    @javax.annotation.Nullable private SensorLightConfig sensor;
 
     public SingleSliderLabelLightingConfig() {
         mode = SINGLE_SLIDER_LABEL_MODE.NONE;
@@ -19,11 +21,12 @@ public class SingleSliderLabelLightingConfig {
     public enum SINGLE_SLIDER_LABEL_MODE {
         /** Also what a mode from a newer version reads as, so its light is off rather than the file unreadable. */
         @JsonEnumDefaultValue
-        NONE, STATIC
+        NONE, STATIC, SENSOR
     }
 
     public void set(SingleSliderLabelLightingConfig c) {
         color = c.color;
+        sensor = c.sensor == null ? null : c.sensor.copy();
         mode = c.mode;
     }
 }

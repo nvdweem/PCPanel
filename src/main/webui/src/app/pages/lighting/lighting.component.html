@@ -219,13 +219,16 @@
                     <div class="grp-head">Slider labels</div>
                     @for (j of sliderIndexes(); track j) {
                       <div class="ctrl-row">
-                        <span class="led-swatch" [style.background]="sliderLabelAt(j).color"></span>
+                        <span class="led-swatch" [style.background]="sliderLabelSwatch(j)"></span>
                         <span class="ctrl-name mono">L{{ j + 1 }}</span>
                         <div class="ctrl-fields">
                           <pc-select [options]="sliderLabelModeOptions" [value]="sliderLabelUiMode(j)" [block]="true"
                                      (valueChange)="setSliderLabelUiMode(j, $any($event))"></pc-select>
                           @if (sliderLabelUiMode(j) === 'static') {
                             <pc-color-picker label="Color" [value]="sliderLabelAt(j).color" (valueChange)="setSliderLabel(j, 'color', $event)"></pc-color-picker>
+                          }
+                          @if (sliderLabelUiMode(j) === 'sensor') {
+                            <pc-sensor-light-field [value]="sliderLabelAt(j).sensor" (valueChange)="setSliderLabel(j, 'sensor', $event)"></pc-sensor-light-field>
                           }
                           @if (sliderLabelUiMode(j) !== 'off') {
                             <pc-mute-override-field [color]="sliderLabelAt(j).muteOverrideColor" (colorChange)="setSliderLabel(j, 'muteOverrideColor', $event)"

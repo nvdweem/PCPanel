@@ -1056,6 +1056,7 @@ export interface SingleSliderLabelLightingConfig {
     mode: SINGLE_SLIDER_LABEL_MODE;
     muteOverrideColor: string;
     muteOverrideDeviceOrFollow: string;
+    sensor?: SensorLightConfig;
 }
 
 export interface SingleSliderLightingConfig {
@@ -1353,7 +1354,7 @@ export type SINGLE_KNOB_MODE = "NONE" | "STATIC" | "VOLUME_GRADIENT" | "AUDIO_LE
 
 export type SINGLE_LOGO_MODE = "NONE" | "STATIC" | "RAINBOW" | "BREATH" | "AUDIO_LEVEL" | "SENSOR";
 
-export type SINGLE_SLIDER_LABEL_MODE = "NONE" | "STATIC";
+export type SINGLE_SLIDER_LABEL_MODE = "NONE" | "STATIC" | "SENSOR";
 
 export type SINGLE_SLIDER_MODE = "NONE" | "STATIC" | "STATIC_GRADIENT" | "VOLUME_GRADIENT" | "AUDIO_LEVEL" | "SENSOR";
 
