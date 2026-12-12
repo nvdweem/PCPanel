@@ -1,5 +1,7 @@
 package com.getpcpanel.profile.dto;
 
+import com.fasterxml.jackson.annotation.JsonEnumDefaultValue;
+
 import lombok.Data;
 
 @Data
@@ -15,6 +17,8 @@ public class SingleSliderLabelLightingConfig {
     }
 
     public enum SINGLE_SLIDER_LABEL_MODE {
+        /** Also what a mode from a newer version reads as, so its light is off rather than the file unreadable. */
+        @JsonEnumDefaultValue
         NONE, STATIC
     }
 

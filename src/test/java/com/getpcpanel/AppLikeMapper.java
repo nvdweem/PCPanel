@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.CommandModule;
 import com.getpcpanel.commands.CommandSubtypeRegistrar;
+import com.getpcpanel.profile.UnknownEnumDefaults;
 
 /**
  * Builds an {@link ObjectMapper} shaped like the one the running app uses, without booting Quarkus.
@@ -19,7 +20,8 @@ import com.getpcpanel.commands.CommandSubtypeRegistrar;
  * {@code %test} config gate for it.
  *
  * <p>The shape that matters for JSON compatibility is the registered datatype modules,
- * {@code quarkus.jackson.fail-on-unknown-properties=false} (see {@code application.properties}), and
+ * {@code quarkus.jackson.fail-on-unknown-properties=false} (see {@code application.properties}), the
+ * {@link UnknownEnumDefaults} customizer, and
  * the {@link CommandSubtypeRegistrar} customizer wired with every {@link CommandModule} on the
  * classpath — the real customizer instance, so the legacy-id aliases it installs are exercised
  * rather than re-implemented.
@@ -35,6 +37,7 @@ public final class AppLikeMapper {
     public static ObjectMapper build(List<Class<?>> projectClasses) {
         var mapper = new ObjectMapper().findAndRegisterModules()
                                        .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        new UnknownEnumDefaults().customize(mapper);
         var modules = new ArrayList<CommandModule>();
         for (var clazz : projectClasses) {
             if (CommandModule.class.isAssignableFrom(clazz) && !clazz.isInterface() && !java.lang.reflect.Modifier.isAbstract(clazz.getModifiers())) {

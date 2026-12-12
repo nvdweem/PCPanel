@@ -1,5 +1,6 @@
 package com.getpcpanel.profile.dto;
 
+import com.fasterxml.jackson.annotation.JsonEnumDefaultValue;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.Data;
@@ -26,6 +27,8 @@ public class SingleSliderLightingConfig {
     }
 
     public enum SINGLE_SLIDER_MODE {
+        /** Also what a mode from a newer version reads as, so its light is off rather than the file unreadable. */
+        @JsonEnumDefaultValue
         NONE, STATIC, STATIC_GRADIENT, VOLUME_GRADIENT, AUDIO_LEVEL, SENSOR
     }
 

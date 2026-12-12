@@ -141,6 +141,7 @@ public class SaveService {
 
     private Save read(String text) {
         var document = json.readTree(text);
+        SensorLightStorage.fromFile(document);
         var migratedTemplates = templateMigration.migrate(document);
         var read = json.read(document, Save.class);
         var migratedProviderIds = migrateProviderIds(read);
@@ -153,6 +154,16 @@ public class SaveService {
             encounterOldVersion("2.1");
         }
         return read;
+    }
+
+    /**
+     * The configuration as the file holds it, also the text of the undo history and of every comparison with the file.
+     * Sensor lights are spelled so an older version still reads the file ({@link SensorLightStorage}).
+     */
+    private String fileText(Save s) {
+        var document = json.readTree(json.write(s));
+        SensorLightStorage.toFile(document);
+        return json.writePretty(document);
     }
 
     public List<SaveBackup> backups() {
@@ -171,7 +182,7 @@ public class SaveService {
         }
         var restored = read(file.get());
         backups.snapshot(fileUtil.getFile(saveFileName));
-        push(undo, json.writePretty(save));
+        push(undo, fileText(save));
         redo.clear();
         apply(restored);
         log.info("Restored configuration from backup {}", name);
@@ -189,7 +200,7 @@ public class SaveService {
     public boolean replaceIds(Map<String, String> replacements) {
         synchronized (this) {
             writePending();
-            var now = json.writePretty(save);
+            var now = fileText(save);
             var next = now;
             for (var replacement : replacements.entrySet()) {
                 next = next.replace(replacement.getKey(), replacement.getValue());
@@ -221,7 +232,7 @@ public class SaveService {
     public boolean rewrite(Predicate<JsonNode> rewriter) {
         synchronized (this) {
             writePending();
-            var now = json.writePretty(save);
+            var now = fileText(save);
             var document = json.readTree(now);
             if (!rewriter.test(document)) {
                 return false;
@@ -296,7 +307,7 @@ public class SaveService {
         }
         try {
             var written = FileUtils.readFileToString(saveFile, Charset.defaultCharset());
-            return !withoutCurrentProfiles(written).equals(withoutCurrentProfiles(json.writePretty(save)));
+            return !withoutCurrentProfiles(written).equals(withoutCurrentProfiles(fileText(save)));
         } catch (IOException | RuntimeException e) {
             return false;
         }
@@ -308,7 +319,7 @@ public class SaveService {
         if (target == null) {
             return false;
         }
-        var now = json.writePretty(save);
+        var now = fileText(save);
         push(to, now);
         groupOpen = false;
         try {
@@ -341,7 +352,7 @@ public class SaveService {
         oldVersionEncountered = null; // the file is rewritten below in the current format
         save = restored;
         loadFailed = false;
-        FileUtils.writeStringToFile(fileUtil.getFile(saveFileName), json.writePretty(save), Charset.defaultCharset());
+        FileUtils.writeStringToFile(fileUtil.getFile(saveFileName), fileText(save), Charset.defaultCharset());
         for (var device : List.copyOf(devices.all())) {
             eventBus.fire(new DeviceScanner.DeviceConnectedEvent(device.getSerialNumber(), device.deviceType(), device.descriptor()));
         }
@@ -480,7 +491,7 @@ public class SaveService {
             return;
         }
         try {
-            var next = json.writePretty(save);
+            var next = fileText(save);
             if (!next.equals(FileUtils.readFileToString(saveFile, Charset.defaultCharset()))) {
                 writeToFile();
             }
@@ -493,7 +504,7 @@ public class SaveService {
         var saveFile = fileUtil.getFile(saveFileName);
         backups.snapshotIfDue(saveFile);
         try {
-            var next = json.writePretty(save);
+            var next = fileText(save);
             recordHistory(saveFile, next);
             FileUtils.writeStringToFile(saveFile, next, Charset.defaultCharset());
             unwritten = false;

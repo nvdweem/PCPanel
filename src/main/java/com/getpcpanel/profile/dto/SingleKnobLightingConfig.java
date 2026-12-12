@@ -2,6 +2,7 @@ package com.getpcpanel.profile.dto;
 
 import javax.annotation.Nullable;
 
+import com.fasterxml.jackson.annotation.JsonEnumDefaultValue;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.Data;
@@ -28,6 +29,8 @@ public class SingleKnobLightingConfig {
     }
 
     public enum SINGLE_KNOB_MODE {
+        /** Also what a mode from a newer version reads as, so its light is off rather than the file unreadable. */
+        @JsonEnumDefaultValue
         NONE, STATIC, VOLUME_GRADIENT, AUDIO_LEVEL, SENSOR
     }
 

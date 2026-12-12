@@ -495,6 +495,11 @@ stable across HWiNFO restarts) and `LinuxSystemSensors` (`/proc`, an AMD GPU's `
 Temperatures on Windows come only from HWiNFO on purpose: reading CPU or motherboard sensors directly needs a kernel driver,
 which we neither ship nor sign. A light whose sensor has no reading gets no override and so is off (`OutputInterpreter` renders
 `SENSOR` as off). A source lists only what it can read now, so the picker never shows an unreadable sensor.
+In the save file a Sensor light is spelled as `STATIC` with `"sensor": {…, "active": true}` (`profile/SensorLightStorage`,
+applied by `SaveService` to every text it writes or reads, so file, undo history and comparisons agree): a version from
+before the mode ignores the `sensor` object and shows the static colour, where an unknown `SENSOR` would fail the whole file.
+From now on an unknown light mode reads as `NONE` instead (`@JsonEnumDefaultValue` on the four per-light mode enums, enabled
+by `profile/UnknownEnumDefaults`), so the next new mode needs no such spelling.
 
 **Input gating:** `InputInterpreter` is where a reading becomes actions. A button's raw edges first pass a per-button
 `device/ButtonDebouncer` (the first edge at once, bounces within the window absorbed; window from
