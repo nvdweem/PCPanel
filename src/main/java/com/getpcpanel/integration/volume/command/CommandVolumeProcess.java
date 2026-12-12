@@ -13,6 +13,7 @@ import com.getpcpanel.commands.meta.CommandMeta;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.commands.command.LevelReadable;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.MuteType;
 import javax.annotation.Nullable;
@@ -83,6 +84,6 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
 
     @Override
     public String buildLabel() {
-        return processName + (unMuteOnVolumeChange ? "(unmute)" : "");
+        return AppRef.labels(processName) + (unMuteOnVolumeChange ? "(unmute)" : "");
     }
 }

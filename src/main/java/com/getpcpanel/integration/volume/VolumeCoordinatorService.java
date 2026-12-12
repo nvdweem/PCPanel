@@ -9,6 +9,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.profile.Profile;
@@ -135,7 +136,7 @@ public class VolumeCoordinatorService {
         if (!(cmd instanceof CommandVolumeProcess p)) {
             return false;
         }
-        return StreamEx.of(p.getProcessName()).nonNull().anyMatch(n -> n.equalsIgnoreCase(basename));
+        return StreamEx.of(p.getProcessName()).nonNull().anyMatch(n -> AppRef.nameOf(n).equalsIgnoreCase(basename));
     }
 
     /**

@@ -17,6 +17,7 @@ import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.integration.volume.AppOutputRouter;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.util.CdiHelper;
 
@@ -63,6 +64,6 @@ public class CommandVolumeAppOutput extends CommandVolume implements ButtonActio
     }
 
     static String label(List<String> apps, @Nullable String deviceName) {
-        return String.join(", ", apps) + " → " + StringUtils.defaultIfBlank(deviceName, "Default");
+        return String.join(", ", AppRef.labels(apps)) + " → " + StringUtils.defaultIfBlank(deviceName, "Default");
     }
 }

@@ -28,6 +28,15 @@ class AppRefTest {
     }
 
     @Test
+    void aRoleIsShownByWhatItPlaysWhereThatIsKnown() {
+        assertEquals("Discord.exe · voice", AppRef.label("Discord.exe|renderer"));
+        assertEquals("DiscordCanary.exe · app sounds", AppRef.label("DiscordCanary.exe|audio"));
+        assertEquals("chrome.exe · audio", AppRef.label("chrome.exe|audio"));
+        assertEquals("Spotify.exe", AppRef.label("Spotify.exe"));
+        assertEquals(java.util.List.of("Discord.exe · voice", "game.exe"), AppRef.labels(java.util.List.of("Discord.exe|renderer", "game.exe")));
+    }
+
+    @Test
     void aSessionWithoutARoleAnswersToItsPlainNameOnly() {
         var session = new AudioSession(null, 7, new File("Discord.exe"), "Discord", null, 1f, false);
 

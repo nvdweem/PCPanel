@@ -1,5 +1,8 @@
 package com.getpcpanel.integration.volume.platform;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
@@ -16,6 +19,7 @@ public record AppRef(String name, @Nullable String role) {
     public static final char SEPARATOR = '|';
     /** What a role looks like, so a name that happens to contain the separator ("News | Browser") is left whole. */
     private static final Pattern ROLE = Pattern.compile("[a-z][a-z0-9-]*");
+    private static final Map<String, String> DISCORD_ROLES = Map.of("renderer", "voice", "audio", "app sounds");
 
     public static AppRef parse(@Nullable String ref) {
         var text = StringUtils.defaultString(ref);
@@ -27,6 +31,24 @@ public record AppRef(String name, @Nullable String role) {
             }
         }
         return new AppRef(text, null);
+    }
+
+    /**
+     * The reference as shown to the user: {@code Discord.exe · voice} for {@code Discord.exe|renderer}, a reference
+     * without a role as it is. Discord's roles go by what they play; other apps show the role itself. The settings
+     * UI names them the same way ({@code features/commands/app-ref.ts}).
+     */
+    public static String label(@Nullable String ref) {
+        var parsed = parse(ref);
+        if (parsed.role() == null) {
+            return parsed.name();
+        }
+        var known = StringUtils.startsWithIgnoreCase(parsed.name(), "discord") ? DISCORD_ROLES.get(parsed.role()) : null;
+        return parsed.name() + " · " + StringUtils.defaultString(known, parsed.role());
+    }
+
+    public static List<String> labels(@Nullable Collection<String> refs) {
+        return refs == null ? List.of() : refs.stream().map(AppRef::label).toList();
     }
 
     /** The app's name without a role. */

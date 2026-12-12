@@ -16,6 +16,7 @@ import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.MuteFeedback;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.MuteType;
 import com.getpcpanel.util.CdiHelper;
@@ -65,6 +66,6 @@ public class CommandVolumeProcessMute extends CommandVolume implements ButtonAct
 
     @Override
     public String buildLabel() {
-        return muteType + " - " + processName;
+        return muteType + " - " + AppRef.labels(processName);
     }
 }

@@ -5,7 +5,7 @@ import {
   DiscordStatusDto, DiscordUserDto, DiscordVoiceChannelDto, DisplayDto, HomeAssistantServerStatus, InstalledAppDto, ProcessDto, SonarStatusDto, WaveLinkResponseDto,
 } from '../../models/generated/backend.types';
 import { PickerItem } from '../../ui';
-import { roleLabel } from './app-ref';
+import { knownRoles, roleLabel } from './app-ref';
 
 export interface VoiceMeeterParams { name: string; params: string[]; }
 
@@ -119,7 +119,8 @@ export class IntegrationDataService {
 
   /** One target per process role of an app that plays sound from several (the backend matches `name|role`, AppRef). */
   private roleItems(item: PickerItem): PickerItem[] {
-    const roles = Object.entries(this.sessionRoles.value() ?? {}).find(([name]) => name.toLowerCase() === item.key.toLowerCase())?.[1] ?? [];
+    const seen = Object.entries(this.sessionRoles.value() ?? {}).find(([name]) => name.toLowerCase() === item.key.toLowerCase())?.[1] ?? [];
+    const roles = [...new Set([...knownRoles(item.key), ...seen])];
     return roles.map(role => ({ key: `${item.key}|${role}`, label: item.label, icon: item.icon, sub: roleLabel(item.key, role).toUpperCase() }));
   }
 

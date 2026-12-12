@@ -4,6 +4,11 @@ const ROLE = /^(.+)\|([a-z][a-z0-9-]*)$/;
 /** What Discord's processes play, by role; other apps show the role itself. */
 const DISCORD_ROLES: Record<string, string> = { renderer: 'voice', audio: 'app sounds' };
 
+/** The roles an app is known to play sound from, so they are offered before it has been heard from each. */
+export function knownRoles(app: string): string[] {
+  return /^discord/i.test(app) ? Object.keys(DISCORD_ROLES) : [];
+}
+
 /** The name a role goes by for this app. */
 export function roleLabel(app: string, role: string): string {
   return (/^discord/i.test(app) ? DISCORD_ROLES[role] : undefined) ?? role;
