@@ -7,6 +7,7 @@ import { CommandPickerComponent } from './command-picker.component';
 import { mappingCurve, TrimRange } from './mapping-curve.util';
 import { deviceSelectOptions, NamedDevice } from './device-options.util';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
+import { appRefLabel } from './app-ref';
 import { CurveDefinition } from '../../models/generated/backend.types';
 import {
   AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, SegmentedComponent,
@@ -130,7 +131,7 @@ type Cmd = Record<string, any>;
               <div class="chips" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="reorder($any(f).key, $event)">
                 @for (p of asArray($any(f).key); track p) {
                   <span class="pc-chip drag" cdkDrag title="Drag to reorder">
-                    <pc-icon class="grip" name="grip" [size]="12"></pc-icon>{{ p }}<span class="x" (click)="removeFromArray($any(f).key, p)"><pc-icon name="x" [size]="11" [strokeWidth]="2.5"></pc-icon></span>
+                    <pc-icon class="grip" name="grip" [size]="12"></pc-icon>{{ appLabel(p) }}<span class="x" (click)="removeFromArray($any(f).key, p)"><pc-icon name="x" [size]="11" [strokeWidth]="2.5"></pc-icon></span>
                   </span>
                 }
                 <button class="pc-chip dashed" cdkOverlayOrigin #ao="cdkOverlayOrigin" (click)="appsOpen.set($any(f).key); data.refreshProcesses()">
@@ -527,6 +528,8 @@ export class CommandFieldsComponent {
   }
 
   val(key: string): any { return this.command()[key]; }
+  /** An app target as shown on its chip. */
+  appLabel(ref: string): string { return appRefLabel(ref); }
   asArray(key: string): string[] { const v = this.command()[key]; return Array.isArray(v) ? v : []; }
 
   /** Adds {@code item} to the list under {@code key}, or takes it out. */
