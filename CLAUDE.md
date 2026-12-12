@@ -47,7 +47,7 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
 - macOS-only behaviour can be checked without a Mac: the manual `macOS native tests` workflow
   (`.github/workflows/macos-lsappinfo.yml`) runs the `-Dpcpanel.mactest=true` tests for the process lookup
   (`OsxProcessHelperMacTest`, printing the raw `lsappinfo` output of each image), the media-key NSEvents
-  (`OsxSystemMediaKeysMacTest`) and the Accessibility check (`OsxPermissionHelperMacTest`) on GitHub's macOS images.
+  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`) on GitHub's macOS images.
 - `package` produces a native executable at `target/*-runner` (Linux) / `target/*-runner.exe` (Windows).
 - CI (`.github/workflows/build-and-release.yml`) builds the native image on Windows, Linux and macOS
   (Apple Silicon and Intel) via `mvn -B package -Pnative`, wraps it in installers (Windows Inno Setup
@@ -407,6 +407,14 @@ new command or `Save` property is missing from it. Provenance and the regenerati
 README next to the fixtures. The main thing this guards is the `_type` discriminator: 1.7.x/1.8 wrote
 fully-qualified class names (`JsonTypeInfo.Id.CLASS`), which today are accepted only because each
 command lists them in `@CommandMeta.legacyIds`.
+
+**macOS sleep and wake (`sleepdetection/Mac*`):** IOKit power notifications and the clock watchdog report sleeps and
+wakes (`MacSleepEvents` passes one resume per reported sleep). With Power Nap the Mac also wakes in the background every
+15 minutes or so with the displays off, and IOKit reports some of those wakes but never the sleep after them, so
+`MacWakeDisplays` checks the displays (`CGDisplayIsAsleep`) on every resume: with all of them off it becomes
+`wokeWithDisplaysOff` (the panels stay dark for `DarkReasonGate.Reason.darkWake`, which counts as asleep, so no dark
+frames show), and a check every 2 s, running only until then, reports `displayOn` once one comes on, which also
+catches the wake after sleeps nobody reported.
 
 **Light overrides and light shows:** per-control colours that change at runtime are `IOverrideColorProvider`s
 aggregated by `OverrideColorService` (`@Priority` descending, first hit wins): notification lights

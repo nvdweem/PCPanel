@@ -32,6 +32,15 @@ public interface MacPowerLib {
         void IONotificationPortDestroy(Pointer notifyPort);
     }
 
+    interface CoreGraphics extends Library {
+        CoreGraphics INSTANCE = Native.load("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", CoreGraphics.class);
+
+        /** Returns a {@code CGError}, 0 on success. */
+        int CGGetOnlineDisplayList(int maxDisplays, int[] onlineDisplays, IntByReference displayCount);
+
+        boolean CGDisplayIsAsleep(int display);
+    }
+
     interface CoreFoundation extends Library {
         CoreFoundation INSTANCE = Native.load("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", CoreFoundation.class);
 

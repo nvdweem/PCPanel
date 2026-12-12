@@ -15,7 +15,8 @@ import lombok.extern.log4j.Log4j2;
  * wake, however short, as {@link SystemEventType#goingToSuspend} and {@link SystemEventType#resumedFromSuspend}.
  * The clock-based {@link SuspendResumeWatchdog} runs alongside as a fallback that sees only longer sleeps; a wake
  * both report reaches the listeners once ({@link MacSleepEvents}). If IOKit registration fails the watchdog
- * stands alone. There is no native lock/unlock source here.
+ * stands alone. A wake with every display off is a maintenance wake and leaves the panels dark until a display comes
+ * on ({@link MacWakeDisplays}). There is no native lock/unlock source here.
  */
 @Log4j2
 @Startup
@@ -25,7 +26,8 @@ public class MacSystemEventService {
     @Inject
     Event<Object> eventBus;
 
-    private final MacSleepEvents events = new MacSleepEvents(this::fire);
+    private final MacWakeDisplays displays = new MacWakeDisplays(this::fire);
+    private final MacSleepEvents events = new MacSleepEvents(displays::deliver);
     private final SuspendResumeWatchdog watchdog = new SuspendResumeWatchdog(events::fromWatchdog);
     private MacPowerNotifications power;
 
@@ -54,6 +56,7 @@ public class MacSystemEventService {
             power.close();
         }
         events.close();
+        displays.close();
     }
 
     private void fire(SystemEventType type) {

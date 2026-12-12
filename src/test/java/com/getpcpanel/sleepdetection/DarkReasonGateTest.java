@@ -166,6 +166,35 @@ class DarkReasonGateTest {
     }
 
     @Test
+    void wakingWithTheDisplaysOffStaysDarkAsAsleepUntilTheyComeOn() {
+        gate.add(Reason.suspend);
+        gate.wakeWithDisplaysOff();
+        assertTrue(gate.isDark());
+        assertFalse(gate.isDarkButAwake()); // no dark frames during a maintenance wake
+        gate.wakeWithDisplaysOff(); // a later maintenance wake: nothing changes
+        gate.clear(Reason.darkWake);
+        assertFalse(gate.isDark());
+        assertEquals(List.of("asleep", "light"), events);
+    }
+
+    @Test
+    void wakingWithTheDisplaysOffAfterAnUnreportedSuspendGoesDark() {
+        gate.wakeWithDisplaysOff();
+        assertFalse(gate.isDarkButAwake());
+        assertEquals(List.of("asleep"), events);
+    }
+
+    @Test
+    void wakingWithTheDisplaysOffWhileDarkButAwakeGoesDarkAsAsleep() {
+        gate.add(Reason.display);
+        gate.wakeWithDisplaysOff();
+        assertFalse(gate.isDarkButAwake());
+        gate.clear(Reason.darkWake);
+        assertTrue(gate.isDarkButAwake());
+        assertEquals(List.of("dark", "asleep", "dark"), events);
+    }
+
+    @Test
     void litIsNotDarkButAwake() {
         assertFalse(gate.isDarkButAwake());
     }
