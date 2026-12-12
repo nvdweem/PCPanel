@@ -14,6 +14,11 @@ export function roleLabel(app: string, role: string): string {
   return (/^discord/i.test(app) ? DISCORD_ROLES[role] : undefined) ?? role;
 }
 
+/** The app a target names, without its role. */
+export function appRefName(ref: string): string {
+  return ROLE.exec(ref ?? '')?.[1] ?? ref;
+}
+
 /** An app target for display: `Discord.exe · voice` for `Discord.exe|renderer`, anything without a role as it is. */
 export function appRefLabel(ref: string): string {
   const match = ROLE.exec(ref ?? '');

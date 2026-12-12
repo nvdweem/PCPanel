@@ -1,6 +1,7 @@
 import { Command, Commands, LightingConfig } from '../../models/generated/backend.types';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
+import { appRefLabel, appRefName } from '../../features/commands/app-ref';
 import {
   ColorVisual, knobRingColor, lightingAnimClass, lightingAnimDuration, lightingBreathMin, resolveColorVisual,
 } from '../pcpanel/lighting-animation';
@@ -77,6 +78,12 @@ export function knobColor(dialColors: string[] | undefined, i: number, total: nu
   return knobRingColor(config, i, total, fallback);
 }
 
+/** The first app of an action's app list, as shown to the user. */
+function appName(arr: unknown): string | undefined {
+  const first = firstName(arr);
+  return first ? appRefLabel(first) : first;
+}
+
 function firstName(arr: unknown): string | undefined {
   return Array.isArray(arr) && arr.length ? String(arr[0]) : undefined;
 }
@@ -129,8 +136,8 @@ export function describeCommand(cmd: Command | undefined, data: IntegrationDataS
   // survives the class-name → id rename. Returns '' when there's no target to name; shortLabel then uses
   // the command's catalog label.
   switch (c._type as string) {
-    case 'volume.process': { const n = firstName(c.processName); return n ? `${n} — Volume` : ''; }
-    case 'volume.process-mute': { const n = firstName(c.processName); return n ? `${mutePrefix(cmd)}${n}` : ''; }
+    case 'volume.process': { const n = appName(c.processName); return n ? `${n} — Volume` : ''; }
+    case 'volume.process-mute': { const n = appName(c.processName); return n ? `${mutePrefix(cmd)}${n}` : ''; }
     case 'volume.device': { const n = deviceNameOf(data, c.deviceId); return n ? `${n} — Volume` : ''; }
     case 'volume.device-mute': { const n = deviceNameOf(data, c.deviceId); return n ? `${mutePrefix(cmd)}${n}` : ''; }
     case 'volume.default-device': { const n = deviceNameOf(data, c.deviceId); return n ? `${n} — Default device` : ''; }
@@ -160,7 +167,7 @@ export function describeCommand(cmd: Command | undefined, data: IntegrationDataS
 /** The process name a control's first command targets (for app-icon lookup), if any. */
 export function processNameOf(cmds: Commands | null | undefined): string | undefined {
   const pn = (cmds?.commands?.[0] as any)?.processName;
-  return Array.isArray(pn) && pn.length ? String(pn[0]) : undefined;
+  return Array.isArray(pn) && pn.length ? appRefName(String(pn[0])) : undefined;
 }
 
 /** Short human label for a control's command list (for chips / labels). When the live integration

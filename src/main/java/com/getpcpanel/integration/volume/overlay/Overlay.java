@@ -19,8 +19,10 @@ import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDeviceToggle;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
+import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.meta.CommandMeta;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.descriptor.AnalogKind;
@@ -419,6 +421,9 @@ public class Overlay {
             // use the executable's base name without its extension (e.g. msedge.exe → msedge).
             var app = sndCtrl.isResolvable() ? sndCtrl.get().getFocusApplication() : null;
             return app == null ? "" : StringUtils.removeEndIgnoreCase(new File(app).getName(), ".exe");
+        }
+        if (command instanceof CommandVolumeProcess apps && apps.getProcessName() != null) {
+            return String.join(", ", AppRef.labels(apps.getProcessName()));
         }
         return command.buildLabel();
     }
