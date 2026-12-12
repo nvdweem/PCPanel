@@ -218,9 +218,19 @@ public class DeviceScanner implements HidServicesListener, DeviceProvider {
             throw new IllegalArgumentException("serialNum or device cannot be null serialNum: " + key + " device: " + device);
         // Stop retrying a panel that has been unplugged (it may never have opened, so it is not in connectedDeviceMap).
         failedToOpen.remove(key);
-        if (connectedDeviceMap.remove(key) != null) {
+        var handler = connectedDeviceMap.get(key);
+        // Only the handler of this device: a late removal of an earlier connection leaves its replacement alone.
+        if (handler != null && handler.isFor(device)) {
+            handlerFailed(key, handler);
+        }
+    }
+
+    /** Removes {@code handler}, whose device failed, unless another connection has replaced it meanwhile. */
+    void handlerFailed(String key, DeviceCommunicationHandler handler) {
+        if (connectedDeviceMap.remove(key, handler)) {
             trace.device(key, "disconnected");
             fireEvent(new DeviceDisconnectedEvent(key));
+            handler.stopGracefully(HANDLER_JOIN_TIMEOUT_MS);
         }
     }
 

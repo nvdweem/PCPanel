@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -97,12 +98,8 @@ public class DeviceCommunicationHandler {
         }
 
         output.clear();
-        if (readerThread != null) {
-            readerThread.interrupt();
-        }
-        if (writerThread != null) {
-            writerThread.interrupt();
-        }
+        interruptThread(readerThread);
+        interruptThread(writerThread);
 
         joinThread(readerThread, joinTimeoutMs);
         joinThread(writerThread, joinTimeoutMs);
@@ -110,6 +107,39 @@ public class DeviceCommunicationHandler {
         debouncer.shutdown();
         rollingAverageSetter.shutdown();
 
+        // hidapi frees the device on close, so it is closed only once no reader or writer can still be inside a call.
+        if (stillRunning(readerThread) || stillRunning(writerThread)) {
+            log.warn("HID device {} is still in a read or write after {} ms; closing it once that returns", key, joinTimeoutMs);
+            AppThreads.named("HIDClose " + key, true, () -> {
+                joinThread(readerThread, 0);
+                joinThread(writerThread, 0);
+                closeDevice();
+            }).start();
+            return;
+        }
+        closeDevice();
+    }
+
+    /** Whether {@code hid} is the device this handler talks to: the same object, or the same HID path. */
+    public boolean isFor(HidDevice hid) {
+        return hid == device || Objects.equals(hid.getPath(), device.getPath());
+    }
+
+    private static boolean stillRunning(@Nullable Thread thread) {
+        return thread != null && thread != Thread.currentThread() && thread.isAlive();
+    }
+
+    /**
+     * The reader stops its own handler when its device fails ({@link DeviceScanner#deviceRemoved}) and returns right
+     * after, so it is neither interrupted (the disconnect observers run on it) nor waited for.
+     */
+    private static void interruptThread(@Nullable Thread thread) {
+        if (thread != null && thread != Thread.currentThread()) {
+            thread.interrupt();
+        }
+    }
+
+    private void closeDevice() {
         try {
             device.close();
         } catch (Exception e) {
@@ -118,7 +148,7 @@ public class DeviceCommunicationHandler {
     }
 
     private void joinThread(@Nullable Thread thread, long timeoutMs) {
-        if (thread == null) {
+        if (thread == null || thread == Thread.currentThread()) {
             return;
         }
         try {
@@ -156,7 +186,7 @@ public class DeviceCommunicationHandler {
                             var error = device.getLastErrorMessage();
                             log.error("DCH ERR: {}", error);
                             trace.device(key, "read error, dropping the device: " + error);
-                            deviceScanner.deviceRemoved(key, device);
+                            deviceScanner.handlerFailed(key, this);
                         }
                         return;
                     }
