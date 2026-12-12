@@ -130,7 +130,7 @@ public class DeviceCommunicationHandler {
     }
 
     /**
-     * The reader stops its own handler when its device fails ({@link DeviceScanner#deviceRemoved}) and returns right
+     * The reader stops its own handler when its device fails ({@link DeviceScanner#handlerFailed}) and returns right
      * after, so it is neither interrupted (the disconnect observers run on it) nor waited for.
      */
     private static void interruptThread(@Nullable Thread thread) {
