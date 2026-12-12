@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { HttpClient } from '@angular/common/http';
 import { Sensor, SensorLightConfig } from '../../models/generated/backend.types';
 import { ColorPickerComponent, SelectComponent, SelectOption } from '../../ui';
+import { PlatformService } from '../../services/platform.service';
 
 /** A new sensor light: a 0–100 scale (loads are percentages) from green through yellow to red. */
 export const SENSOR_LIGHT_DEFAULT: SensorLightConfig = { sensor: '', min: 0, max: 100, low: '#00FF00', mid: '#FFFF00', high: '#FF0000' };
@@ -30,6 +31,9 @@ export function formatReading(s: Sensor): string {
       @if (current(); as s) {
         <div class="now mono">Now {{ format(s) }}</div>
       }
+      @if (platform.os() === 'windows') {
+        <div class="hint">More sensors (temperatures, fans): run HWiNFO with <em>Shared Memory Support</em> switched on in its settings.</div>
+      }
       <div class="range">
         <label class="fld"><span class="lbl">Low at</span>
           <input class="pc-input mono" type="number" [value]="cfg().min" (input)="setNumber('min', $event)"></label>
@@ -45,6 +49,7 @@ export function formatReading(s: Sensor): string {
     .sl { display: flex; flex-direction: column; gap: 6px; }
     .lbl { font-size: 11.5px; color: var(--text-2); }
     .now { font-size: 11px; color: var(--text-3); }
+    .hint { font-size: 11px; line-height: 1.4; color: var(--text-3); }
     .range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .fld { display: flex; flex-direction: column; gap: 4px; }
     .fld input { width: 100%; box-sizing: border-box; }
@@ -53,6 +58,7 @@ export function formatReading(s: Sensor): string {
 })
 export class SensorLightFieldComponent {
   private readonly http = inject(HttpClient);
+  readonly platform = inject(PlatformService);
 
   readonly value = input<SensorLightConfig | null | undefined>();
   readonly valueChange = output<SensorLightConfig>();
