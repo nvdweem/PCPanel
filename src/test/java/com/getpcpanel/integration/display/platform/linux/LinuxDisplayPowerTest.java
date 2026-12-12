@@ -42,7 +42,7 @@ class LinuxDisplayPowerTest {
                 var line = String.join(" ", command);
                 issued.add(line);
                 var answer = answers.get(line);
-                return super.builder(answer == null ? FakeProcess.command("fail", "1", "") : FakeProcess.command("print-file", answer));
+                return super.builder(answer == null ? FakeProcess.exit(1) : FakeProcess.printFile(answer));
             }
         };
     }

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -23,8 +24,12 @@ import java.util.Objects;
  *     <li>{@code daemonize} - starts an {@code idle} that inherits this process's stdout and stderr, prints its
  *     pid, and exits 0 - the way {@code xclip} and {@code wl-copy} leave a clipboard server holding the pipes</li>
  * </ul>
+ * {@link #printFile} and {@link #exit} are the same real subprocess as an operating-system command, for tests that
+ * run many canned answers: it starts in a few milliseconds where a JVM takes a few hundred.
  */
 public final class FakeProcess {
+    private static final boolean WINDOWS = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
+
     private FakeProcess() {
     }
 
@@ -80,5 +85,15 @@ public final class FakeProcess {
                 FakeProcess.class.getName()));
         command.addAll(List.of(args));
         return command.toArray(String[]::new);
+    }
+
+    /** A command line that prints the contents of {@code file} and exits 0 (a canned tool answer). */
+    public static String[] printFile(String file) {
+        return WINDOWS ? new String[] { "cmd.exe", "/c", "type", file } : new String[] { "cat", file };
+    }
+
+    /** A command line that exits with {@code code} without output (a tool that found nothing). */
+    public static String[] exit(int code) {
+        return WINDOWS ? new String[] { "cmd.exe", "/c", "exit", String.valueOf(code) } : new String[] { "sh", "-c", "exit " + code };
     }
 }

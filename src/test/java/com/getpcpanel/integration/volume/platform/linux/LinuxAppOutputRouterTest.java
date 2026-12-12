@@ -77,7 +77,7 @@ class LinuxAppOutputRouterTest {
                     case "pactl info" -> info;
                     default -> empty;
                 };
-                return super.builder(FakeProcess.command("print-file", answer.toString()));
+                return super.builder(FakeProcess.printFile(answer.toString()));
             }
         };
         sut = new LinuxAppOutputRouter();
