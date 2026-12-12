@@ -118,7 +118,7 @@ public final class OutputInterpreter {
             lightBrightness[i] = knob == null ? null : knob.getOverrideBrightness();
             var mode = knob == null || knob.getMode() == null ? SingleKnobLightingConfig.SINGLE_KNOB_MODE.NONE : knob.getMode();
             switch (mode) {
-                case NONE -> colors[i] = OFF;
+                case NONE, SENSOR -> colors[i] = OFF;
                 case STATIC, AUDIO_LEVEL -> colors[i] = knob.getColor1();
                 case VOLUME_GRADIENT -> {
                     colors[i] = knob.getColor2();
@@ -305,7 +305,8 @@ public final class OutputInterpreter {
         for (var knobConfig : knobConfigs) {
             knobData.light(knobConfig.getOverrideBrightness()).mark();
             var ignored = switch (knobConfig.getMode()) {
-                case NONE -> knobData.append(COLOR_STATIC)
+                // A sensor light shows its reading as an override; without one it is off.
+                case NONE, SENSOR -> knobData.append(COLOR_STATIC)
                                      .appendHex(OFF);
                 // An audio-level light without a live level (no meter here) shows its loud colour.
                 case STATIC, AUDIO_LEVEL -> {
@@ -369,7 +370,7 @@ public final class OutputInterpreter {
         for (var sliderConfig : sliderConfigs) {
             sliderData.light(sliderConfig.getOverrideBrightness()).mark();
             var ignored = switch (sliderConfig.getMode()) {
-                case NONE -> sliderData.append(COLOR_STATIC)
+                case NONE, SENSOR -> sliderData.append(COLOR_STATIC)
                                        .appendHex(OFF)
                                        .appendHex(OFF);
                 case STATIC, AUDIO_LEVEL -> {
@@ -398,7 +399,7 @@ public final class OutputInterpreter {
     static byte[] buildLogoData(int brightness, SingleLogoLightingConfig logoConfig) {
         var logoData = new ByteWriter(brightness).light(logoConfig.getOverrideBrightness()).append(PREFIX_PRO, CUSTOM_LOGO);
         var ignored = switch (logoConfig.getMode()) {
-            case NONE -> logoData.append(COLOR_STATIC).appendHex(OFF);
+            case NONE, SENSOR -> logoData.append(COLOR_STATIC).appendHex(OFF);
             case STATIC, AUDIO_LEVEL -> {
                 var c1 = logoConfig.getColor();
                 yield logoData.append(COLOR_STATIC).appendHex(c1);

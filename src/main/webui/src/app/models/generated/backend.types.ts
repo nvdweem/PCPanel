@@ -939,6 +939,23 @@ export interface SaveBackup {
     timestamp: number;
 }
 
+export interface Sensor {
+    group: string;
+    id: string;
+    name: string;
+    unit: string;
+    value: number;
+}
+
+export interface SensorLightConfig {
+    high: string;
+    low: string;
+    max: number;
+    mid: string;
+    min: number;
+    sensor?: string;
+}
+
 export interface SerialPortDto {
     description: string;
     port: string;
@@ -1021,6 +1038,7 @@ export interface SingleKnobLightingConfig {
     mode: SINGLE_KNOB_MODE;
     muteOverrideColor?: string;
     muteOverrideDeviceOrFollow?: string;
+    sensor?: SensorLightConfig;
 }
 
 export interface SingleLogoLightingConfig {
@@ -1029,6 +1047,7 @@ export interface SingleLogoLightingConfig {
     color: string;
     hue: number;
     mode: SINGLE_LOGO_MODE;
+    sensor?: SensorLightConfig;
     speed: number;
 }
 
@@ -1046,6 +1065,7 @@ export interface SingleSliderLightingConfig {
     mode: SINGLE_SLIDER_MODE;
     muteOverrideColor: string;
     muteOverrideDeviceOrFollow: string;
+    sensor?: SensorLightConfig;
 }
 
 export interface SonarChannelDto {
@@ -1329,13 +1349,13 @@ export type ObsActionType = "START_STREAM" | "STOP_STREAM" | "TOGGLE_STREAM" | "
 
 export type OverlayPosition = "topLeft" | "topMiddle" | "topRight" | "middleLeft" | "middleMiddle" | "middleRight" | "bottomLeft" | "bottomMiddle" | "bottomRight";
 
-export type SINGLE_KNOB_MODE = "NONE" | "STATIC" | "VOLUME_GRADIENT" | "AUDIO_LEVEL";
+export type SINGLE_KNOB_MODE = "NONE" | "STATIC" | "VOLUME_GRADIENT" | "AUDIO_LEVEL" | "SENSOR";
 
-export type SINGLE_LOGO_MODE = "NONE" | "STATIC" | "RAINBOW" | "BREATH" | "AUDIO_LEVEL";
+export type SINGLE_LOGO_MODE = "NONE" | "STATIC" | "RAINBOW" | "BREATH" | "AUDIO_LEVEL" | "SENSOR";
 
 export type SINGLE_SLIDER_LABEL_MODE = "NONE" | "STATIC";
 
-export type SINGLE_SLIDER_MODE = "NONE" | "STATIC" | "STATIC_GRADIENT" | "VOLUME_GRADIENT" | "AUDIO_LEVEL";
+export type SINGLE_SLIDER_MODE = "NONE" | "STATIC" | "STATIC_GRADIENT" | "VOLUME_GRADIENT" | "AUDIO_LEVEL" | "SENSOR";
 
 export type SonarChannel = "Game" | "Chat" | "Mic" | "Media" | "Aux" | "Master";
 

@@ -94,6 +94,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         "com.sun.jna.platform.win32.WinNT$HANDLE",
         "com.sun.jna.platform.win32.WinNT$HANDLEByReference",
         "com.sun.jna.platform.win32.WinBase$FILETIME",
+        // The sensor lights' memory use (WindowsSystemSensors): JNA reads the struct's fields and builds its
+        // DWORDLONG members reflectively.
+        "com.sun.jna.platform.win32.WinBase$MEMORYSTATUSEX",
+        "com.sun.jna.platform.win32.WinDef$DWORDLONG",
         // NB: IntByReference (the JNA out-parameter for EnumProcesses/GetWindowThreadProcessId here, and
         // for CoreAudio/X11/keyboard on macOS/Linux) is registered centrally in NativeImageConfig, not
         // here — it is cross-platform, so it must not depend on this Windows-named config.

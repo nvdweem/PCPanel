@@ -263,7 +263,7 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
     }
 
     /** {@code quiet} to {@code loud} at {@code t}; a blank quiet colour is off (black). */
-    static String blend(@Nullable String quiet, @Nullable String loud, float t) {
+    public static String blend(@Nullable String quiet, @Nullable String loud, float t) {
         var a = parse(quiet, 0x000000);
         var b = parse(loud, 0xFFFFFF);
         var out = 0;

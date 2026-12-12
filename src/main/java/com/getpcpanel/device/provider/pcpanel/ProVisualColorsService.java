@@ -169,7 +169,7 @@ public class ProVisualColorsService {
             return BLACK;
         }
         return switch (config.getMode()) {
-            case NONE -> BLACK;
+            case NONE, SENSOR -> BLACK;
             case STATIC -> firstColor(config.getColor1(), config.getColor2());
             case AUDIO_LEVEL -> colorOrDefault(config.getColor1());
             // A volume-gradient knob shows a single LED colour interpolated between color1 (at value 0)
@@ -195,7 +195,7 @@ public class ProVisualColorsService {
         }
 
         return switch (config.getMode()) {
-            case NONE -> nCopies(PRO_SLIDER_SEGMENT_COUNT, BLACK);
+            case NONE, SENSOR -> nCopies(PRO_SLIDER_SEGMENT_COUNT, BLACK);
             case STATIC, AUDIO_LEVEL -> nCopies(PRO_SLIDER_SEGMENT_COUNT, colorOrDefault(config.getColor1()));
             case STATIC_GRADIENT, VOLUME_GRADIENT -> gradient(config.getColor1(), config.getColor2(), PRO_SLIDER_SEGMENT_COUNT);
         };
@@ -207,7 +207,7 @@ public class ProVisualColorsService {
         }
 
         return switch (config.getMode()) {
-            case NONE -> BLACK;
+            case NONE, SENSOR -> BLACK;
             case STATIC, AUDIO_LEVEL -> colorOrDefault(config.getColor());
             case RAINBOW -> "$RAINBOW!";
             case BREATH -> "$BREATH";

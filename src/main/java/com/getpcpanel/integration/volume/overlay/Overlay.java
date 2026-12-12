@@ -379,16 +379,17 @@ public class Overlay {
         };
     }
 
-    /** The base colour of a static/gradient knob config, or null when the knob light is off. */
+    /** The base colour of a static/gradient knob config, or null when the knob light is off or shows a sensor (whose colour is an override). */
     @Nullable
     private static String staticColor(SingleKnobLightingConfig config) {
-        return config.getMode() == SINGLE_KNOB_MODE.NONE ? null : config.getColor1();
+        return config.getMode() == SINGLE_KNOB_MODE.NONE || config.getMode() == SINGLE_KNOB_MODE.SENSOR ? null : config.getColor1();
     }
 
     /** The base colour of a static/gradient slider config, or null when the slider light is off. */
     @Nullable
     private static String sliderStaticColor(SingleSliderLightingConfig config) {
-        return config.getMode() == SingleSliderLightingConfig.SINGLE_SLIDER_MODE.NONE ? null : config.getColor1();
+        var mode = config.getMode();
+        return mode == SingleSliderLightingConfig.SINGLE_SLIDER_MODE.NONE || mode == SingleSliderLightingConfig.SINGLE_SLIDER_MODE.SENSOR ? null : config.getColor1();
     }
 
     @Nullable

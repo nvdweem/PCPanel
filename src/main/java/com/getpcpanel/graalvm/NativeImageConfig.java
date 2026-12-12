@@ -128,6 +128,7 @@ import com.getpcpanel.integration.osc.dto.OSCConnectionInfo;
 import com.getpcpanel.integration.volume.overlay.OverlayPosition;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
+import com.getpcpanel.profile.dto.SensorLightConfig;
 import com.getpcpanel.profile.dto.SingleLogoLightingConfig;
 import com.getpcpanel.profile.dto.SingleLogoLightingConfig.SINGLE_LOGO_MODE;
 import com.getpcpanel.profile.dto.VisualizerConfig;
@@ -435,6 +436,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         SingleSliderLabelLightingConfig.class,
         SINGLE_SLIDER_LABEL_MODE.class,
         SingleLogoLightingConfig.class,
+        SensorLightConfig.class,
         SINGLE_LOGO_MODE.class,
         VisualizerConfig.class,
         VisualizerConfig.VisualizerWhen.class,

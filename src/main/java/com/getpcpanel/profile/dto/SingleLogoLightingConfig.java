@@ -13,6 +13,8 @@ public class SingleLogoLightingConfig {
     private byte hue;
     /** What an {@code AUDIO_LEVEL} light meters: blank follows the control (or the default output), else an audio-device name or {@code app:<exe>}. */
     @javax.annotation.Nullable private String audioLevelSource;
+    /** What a {@code SENSOR} light shows. */
+    @javax.annotation.Nullable private SensorLightConfig sensor;
     /**
      * The brightness (1–100) this light shows at instead of the panel's; null follows the panel. Only a colour override
      * sets it (a notification light with a brightness of its own), so it is never saved.
@@ -24,7 +26,7 @@ public class SingleLogoLightingConfig {
     }
 
     public enum SINGLE_LOGO_MODE {
-        NONE, STATIC, RAINBOW, BREATH, AUDIO_LEVEL
+        NONE, STATIC, RAINBOW, BREATH, AUDIO_LEVEL, SENSOR
     }
 
     /**
