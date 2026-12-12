@@ -14,6 +14,7 @@ import { DeviceRendererComponent } from '../../devices/visual/device-renderer.co
 import { MuteOverrideFieldComponent } from '../../features/lighting/mute-override-field.component';
 import { LightTargetComponent } from '../../features/lighting/light-target.component';
 import { VisualizerCardComponent } from '../../features/lighting/visualizer-card.component';
+import { SENSOR_LIGHT_DEFAULT, SensorLightFieldComponent } from '../../features/lighting/sensor-light-field.component';
 import { normalizeLogo } from '../../features/lighting/lighting-util';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import {
@@ -38,7 +39,7 @@ const isBlackHex = (c: string | undefined): boolean => !c || /^#?0{3,8}$/i.test(
   imports: [HistoryButtonsComponent, 
     IconComponent, StatusDotComponent, SliderComponent, ToggleComponent, SegmentedComponent,
     SelectComponent, ColorPickerComponent, DeviceRendererComponent, BottomBarComponent, MuteOverrideFieldComponent,
-    LightTargetComponent, VisualizerCardComponent,
+    LightTargetComponent, VisualizerCardComponent, SensorLightFieldComponent,
   ],
   templateUrl: './lighting.component.html',
   styleUrl: './lighting.component.scss',
@@ -84,6 +85,7 @@ export class LightingComponent {
     { value: 'static', label: 'Static color' },
     { value: 'gradient', label: 'Volume gradient' },
     { value: 'level', label: 'Audio level' },
+    { value: 'sensor', label: 'Sensor' },
   ];
   readonly sliderModeOptions: SelectOption[] = [
     { value: 'off', label: 'Off' },
@@ -91,6 +93,7 @@ export class LightingComponent {
     { value: 'static-gradient', label: 'Static gradient' },
     { value: 'gradient', label: 'Volume gradient' },
     { value: 'level', label: 'Audio level' },
+    { value: 'sensor', label: 'Sensor' },
   ];
   readonly sliderLabelModeOptions: SelectOption[] = [
     { value: 'off', label: 'Off' },
@@ -103,6 +106,7 @@ export class LightingComponent {
     { value: 'RAINBOW', label: 'Rainbow' },
     { value: 'BREATH', label: 'Breath' },
     { value: 'AUDIO_LEVEL', label: 'Audio level' },
+    { value: 'SENSOR', label: 'Sensor' },
   ];
 
   constructor() {
@@ -203,13 +207,14 @@ export class LightingComponent {
   knobUiMode(i: number): string {
     const c = this.knobAt(i);
     if (c.mode === 'NONE' || (c.mode === 'STATIC' && isBlackHex(c.color1))) return 'off';
-    return c.mode === 'VOLUME_GRADIENT' ? 'gradient' : c.mode === 'AUDIO_LEVEL' ? 'level' : 'static';
+    return c.mode === 'VOLUME_GRADIENT' ? 'gradient' : c.mode === 'AUDIO_LEVEL' ? 'level' : c.mode === 'SENSOR' ? 'sensor' : 'static';
   }
   setKnobUiMode(i: number, ui: string): void {
     const arr = this.padKnobs(i + 1); const cur = arr[i];
     if (ui === 'off') arr[i] = { ...cur, mode: 'STATIC', color1: BLACK, color2: BLACK };
     else if (ui === 'gradient') arr[i] = { ...cur, mode: 'VOLUME_GRADIENT', color1: isBlackHex(cur.color1) ? '#FFB020' : cur.color1, color2: isBlackHex(cur.color2) ? '#3B6BFF' : cur.color2 };
     else if (ui === 'level') arr[i] = { ...cur, mode: 'AUDIO_LEVEL', color1: isBlackHex(cur.color1) ? '#FFB020' : cur.color1, color2: BLACK };
+    else if (ui === 'sensor') arr[i] = { ...cur, mode: 'SENSOR', sensor: cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } };
     else arr[i] = { ...cur, mode: 'STATIC', color1: isBlackHex(cur.color1) ? '#FFB020' : cur.color1 };
     this.patch({ knobConfigs: arr });
   }
@@ -234,7 +239,7 @@ export class LightingComponent {
   sliderUiMode(i: number): string {
     const c = this.sliderAt(i);
     if (c.mode === 'NONE' || (c.mode === 'STATIC' && isBlackHex(c.color1))) return 'off';
-    return c.mode === 'STATIC_GRADIENT' ? 'static-gradient' : c.mode === 'VOLUME_GRADIENT' ? 'gradient' : c.mode === 'AUDIO_LEVEL' ? 'level' : 'static';
+    return c.mode === 'STATIC_GRADIENT' ? 'static-gradient' : c.mode === 'VOLUME_GRADIENT' ? 'gradient' : c.mode === 'AUDIO_LEVEL' ? 'level' : c.mode === 'SENSOR' ? 'sensor' : 'static';
   }
   setSliderUiMode(i: number, ui: string): void {
     const arr = this.padSliders(i + 1); const cur = arr[i];
@@ -245,6 +250,7 @@ export class LightingComponent {
     else if (ui === 'static-gradient') arr[i] = { ...cur, mode: 'STATIC_GRADIENT', color1: c1, color2: c2 };
     else if (ui === 'gradient') arr[i] = { ...cur, mode: 'VOLUME_GRADIENT', color1: c1, color2: c2 };
     else if (ui === 'level') arr[i] = { ...cur, mode: 'AUDIO_LEVEL', color1: c1, color2: BLACK };
+    else if (ui === 'sensor') arr[i] = { ...cur, mode: 'SENSOR', sensor: cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } };
     else arr[i] = { ...cur, mode: 'STATIC', color1: c1 };
     this.patch(this.withFollowingLabel({ sliderConfigs: arr }, i, oldColor1, arr[i].color1));
   }
@@ -333,7 +339,8 @@ export class LightingComponent {
     // Ensure brightness/speed are lit for animated modes (signed byte -1 = full).
     const next: SingleLogoLightingConfig = mode === 'NONE'
       ? { ...cur, mode }
-      : { ...cur, mode, color: cur.color || '#FFB020', brightness: cur.brightness || -1, speed: cur.speed || 32 };
+      : { ...cur, mode, color: cur.color || '#FFB020', brightness: cur.brightness || -1, speed: cur.speed || 32,
+          sensor: mode === 'SENSOR' ? cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } : cur.sensor };
     this.patch({ logoConfig: next });
   }
   setLogo<K extends keyof SingleLogoLightingConfig>(key: K, value: SingleLogoLightingConfig[K]): void {

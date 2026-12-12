@@ -161,8 +161,12 @@
                       <div class="ctrl-fields">
                         <pc-select [options]="knobModeOptions" [value]="knobUiMode(i)" [block]="true"
                                    (valueChange)="setKnobUiMode(i, $any($event))"></pc-select>
-                        @if (knobUiMode(i) !== 'off') {
+                        @if (knobUiMode(i) === 'sensor') {
+                          <pc-sensor-light-field [value]="knobAt(i).sensor" (valueChange)="setKnob(i, 'sensor', $event)"></pc-sensor-light-field>
+                        } @else if (knobUiMode(i) !== 'off') {
                           <pc-color-picker label="Color" [value]="knobAt(i).color1" (valueChange)="setKnob(i, 'color1', $event)"></pc-color-picker>
+                        }
+                        @if (knobUiMode(i) !== 'off') {
                           @if (knobUiMode(i) === 'gradient' || knobUiMode(i) === 'level') {
                             <pc-color-picker [label]="knobUiMode(i) === 'level' ? 'Quiet color' : 'Color 2'" [value]="knobAt(i).color2" (valueChange)="setKnob(i, 'color2', $event)"></pc-color-picker>
                           }
@@ -189,8 +193,12 @@
                         <div class="ctrl-fields">
                           <pc-select [options]="sliderModeOptions" [value]="sliderUiMode(j)" [block]="true"
                                      (valueChange)="setSliderUiMode(j, $any($event))"></pc-select>
-                          @if (sliderUiMode(j) !== 'off') {
+                          @if (sliderUiMode(j) === 'sensor') {
+                            <pc-sensor-light-field [value]="sliderAt(j).sensor" (valueChange)="setSlider(j, 'sensor', $event)"></pc-sensor-light-field>
+                          } @else if (sliderUiMode(j) !== 'off') {
                             <pc-color-picker label="Color" [value]="sliderAt(j).color1" (valueChange)="setSlider(j, 'color1', $event)"></pc-color-picker>
+                          }
+                          @if (sliderUiMode(j) !== 'off') {
                             @if (sliderUiMode(j) === 'static-gradient' || sliderUiMode(j) === 'gradient' || sliderUiMode(j) === 'level') {
                               <pc-color-picker [label]="sliderUiMode(j) === 'level' ? 'Quiet color' : 'Color 2'" [value]="sliderAt(j).color2" (valueChange)="setSlider(j, 'color2', $event)"></pc-color-picker>
                             }
@@ -240,6 +248,9 @@
                                    (valueChange)="setLogoMode($any($event))"></pc-select>
                         @if (logo().mode === 'STATIC' || logo().mode === 'AUDIO_LEVEL') {
                           <pc-color-picker label="Color" [value]="logo().color" (valueChange)="setLogo('color', $event)"></pc-color-picker>
+                        }
+                        @if (logo().mode === 'SENSOR') {
+                          <pc-sensor-light-field [value]="logo().sensor" (valueChange)="setLogo('sensor', $event)"></pc-sensor-light-field>
                         }
                         @if (logo().mode === 'AUDIO_LEVEL') {
                           <pc-light-target label="Level of" followLabel="Default speakers"

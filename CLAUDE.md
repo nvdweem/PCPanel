@@ -419,7 +419,8 @@ catches the wake after sleeps nobody reported.
 **Light overrides and light shows:** per-control colours that change at runtime are `IOverrideColorProvider`s
 aggregated by `OverrideColorService` (`@Priority` descending, first hit wins): notification lights
 (`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above mute colours (`MuteColorService`, 0) above stepped-switch positions (-100) above the
-*Audio level* light mode (`integration/volume/level/AudioLevelLightService`, -200). They are only consulted in
+*Audio level* light mode (`integration/volume/level/AudioLevelLightService`, -200) above the *Sensor* light mode
+(`sensors/SensorLightService`, -210). They are only consulted in
 `CUSTOM` lighting. An override config may carry `overrideBrightness` (`@JsonIgnore`, never saved): `OutputInterpreter`
 then scales that one light by it instead of the panel's brightness (`ByteWriter.light`) — how a notification light with
 its own brightness shows bright on a dimmed panel; every other override follows the panel. A lit notification light
@@ -481,6 +482,18 @@ every 3 s, so the next source gets its turn. `BandAnalyzer` (pure, allocation-fr
 `OutputInterpreter.sendDeviceLighting`, which `Device` uses); lighting that overrules the device — `SleepDetector`'s
 all-off — calls `sendLightingConfig` directly and is never substituted. Like `AlertService`, it stops on the priority-1 `ShutdownEvent` (a step in progress finishes, nothing is sent after), so it can't relight a panel after `SleepDetector`'s lights-off at exit, and `PanelsDarkEvent` wakes it to park (or carry on, see dark frames above). `VisualizerBenchmark` (test scope, a `main`) times
 the per-frame work; about 9 µs per frame in the native image.
+
+**Sensor lights (`sensors/`):** the *Sensor* light mode (`SENSOR` on knob, slider and logo, configured by a nested
+`SensorLightConfig`: sensor id, min/max, low/mid/high colours) blends a hardware reading into a colour. `SensorService` reads
+every `SensorSource` on demand (`current()` re-reads at most every 900 ms): `SensorLightService` asks once a second only while a
+connected device shows such a light, and the UI's sensor picker polls `GET /api/sensors` while it is open. Sources are
+build-OS beans: `WindowsSystemSensors` (CPU load from `GetSystemTimes`, memory from `GlobalMemoryStatusEx`),
+`HwInfoSensors` (everything HWiNFO shares, through the `dev.niels.hwinfo` reader of its `Global\\HWiNFO_SENS_SM2`
+shared memory, opened and copied per read so a restarted HWiNFO is found; ids are `hwinfo:<sensorId>:<instance>:<readingId>`,
+stable across HWiNFO restarts) and `LinuxSystemSensors` (`/proc`, an AMD GPU's `gpu_busy_percent`, every hwmon `temp*`/`fan*`).
+Temperatures on Windows come only from HWiNFO on purpose: reading CPU or motherboard sensors directly needs a kernel driver,
+which we neither ship nor sign. A light whose sensor has no reading gets no override and so is off (`OutputInterpreter` renders
+`SENSOR` as off). A source lists only what it can read now, so the picker never shows an unreadable sensor.
 
 **Input gating:** `InputInterpreter` is where a reading becomes actions. A button's raw edges first pass a per-button
 `device/ButtonDebouncer` (the first edge at once, bounces within the window absorbed; window from
