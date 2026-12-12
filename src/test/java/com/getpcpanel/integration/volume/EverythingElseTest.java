@@ -25,6 +25,23 @@ class EverythingElseTest {
     }
 
     @Test
+    void oneProcessOfAnAppCanHaveAControlWhileTheOtherHasNone() {
+        var sessions = List.of(session("Discord.exe", "renderer"), session("Discord.exe", "audio"), session("game.exe", "main"));
+
+        assertEquals(Set.of("Discord.exe|audio", "game.exe|main"), EverythingElse.unclaimed(sessions, List.of("Discord.exe|renderer")));
+        assertEquals(Set.of("game.exe|main"), EverythingElse.unclaimed(sessions, List.of("Discord.exe")));
+    }
+
+    private static AudioSession session(String exe, String role) {
+        return new AudioSession(null, 1234, new File(exe), exe, null, 1f, false) {
+            @Override
+            public String role() {
+                return role;
+            }
+        };
+    }
+
+    @Test
     void nothingClaimedIsEverything() {
         assertEquals(Set.of("a.exe", "b.exe"), EverythingElse.unclaimed(List.of(session("a.exe"), session("b.exe")), List.of()));
     }

@@ -5,6 +5,7 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.integration.volume.AppOutputRouter;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.DataFlow;
 import com.getpcpanel.platform.WindowsBuild;
@@ -36,7 +37,7 @@ class WindowsAppOutputRouter implements AppOutputRouter {
             return null;
         }
         var pids = StreamEx.of(sndCtrl.getAllSessions())
-                           .filter(s -> s.executable() != null && !s.isSystemSounds() && AppOutputRouter.namesApp(exeNames, s.executable().getPath()))
+                           .filter(s -> s.executable() != null && !s.isSystemSounds() && (AppOutputRouter.namesApp(exeNames, s.executable().getPath()) || namedByRole(exeNames, s)))
                            .map(AudioSession::pid)
                            .toSet();
         if (pids.isEmpty()) {
@@ -44,6 +45,11 @@ class WindowsAppOutputRouter implements AppOutputRouter {
         }
         pids.forEach(pid -> sndCtrl.setDeviceForProcess(pid, DataFlow.dfRender, deviceId));
         return device != null ? device.name() : defaultOutputName();
+    }
+
+    /** Whether a {@code name|role} reference among {@code names} is this session's. */
+    private static boolean namedByRole(Set<String> names, AudioSession session) {
+        return StreamEx.of(names).anyMatch(name -> AppRef.parse(name).role() != null && session.matches(name));
     }
 
     private String defaultOutputName() {

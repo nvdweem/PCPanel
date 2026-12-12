@@ -15,6 +15,7 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.profile.Profile;
@@ -104,12 +105,15 @@ public class EverythingElse {
                        .toCollection(LinkedHashSet::new);
     }
 
-    /** Executables of the sessions none of {@code claimed} names; system sounds are a target of their own. */
+    /**
+     * The sessions none of {@code claimed} names, each by its executable and, where it has one, its process role: an
+     * app can have one process with its own control and another without. System sounds are a target of their own.
+     */
     static Set<String> unclaimed(Collection<AudioSession> sessions, Collection<String> claimed) {
         return StreamEx.of(sessions)
                        .filter(s -> s.executable() != null && !s.isSystemSounds())
                        .filter(s -> claimed.stream().noneMatch(s::matches))
-                       .map(s -> s.executable().getName())
+                       .map(s -> s.role() == null ? s.executable().getName() : s.executable().getName() + AppRef.SEPARATOR + s.role())
                        .toCollection(LinkedHashSet::new);
     }
 
