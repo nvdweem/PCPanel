@@ -418,7 +418,7 @@ catches the wake after sleeps nobody reported.
 
 **Light overrides and light shows:** per-control colours that change at runtime are `IOverrideColorProvider`s
 aggregated by `OverrideColorService` (`@Priority` descending, first hit wins): notification lights
-(`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above mute colours (`MuteColorService`, 0) above stepped-switch positions (-100) above the
+(`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above mute colours (`MuteColorService`, 0) above stepped-switch positions (-100, only for a position with a colour: a blank one leaves the light's own mode) above the
 *Audio level* light mode (`integration/volume/level/AudioLevelLightService`, -200) above the *Sensor* light mode
 (`sensors/SensorLightService`, -210). They are only consulted in
 `CUSTOM` lighting. An override config may carry `overrideBrightness` (`@JsonIgnore`, never saved): `OutputInterpreter`

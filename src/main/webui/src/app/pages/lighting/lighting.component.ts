@@ -197,6 +197,17 @@ export class LightingComponent {
   setOrientation(v: string | undefined): void { this.set('rainbowVertical', v === 'v' ? 1 : 0); }
   readonly orientation = computed(() => (this.config()?.rainbowVertical === 1 ? 'v' : 'h'));
 
+  // ── swatches: a sensor light shows its live colour (the panel's), other modes their configured one ──
+  knobSwatch(i: number): string {
+    return this.knobAt(i).mode === 'SENSOR' ? this.snapshot()?.dialColors?.[i] ?? BLACK : this.knobAt(i).color1;
+  }
+  sliderSwatch(j: number): string {
+    return this.sliderAt(j).mode === 'SENSOR' ? this.snapshot()?.sliderColors?.[j]?.[0] ?? BLACK : this.sliderAt(j).color1;
+  }
+  logoSwatch(): string {
+    return this.logo().mode === 'SENSOR' ? this.snapshot()?.logoColor ?? BLACK : this.logo().color;
+  }
+
   // ── per-control: knobs ───────────────────────────────────────────────────────
   private padKnobs(len: number): SingleKnobLightingConfig[] {
     const arr = [...(this.config()?.knobConfigs ?? [])];

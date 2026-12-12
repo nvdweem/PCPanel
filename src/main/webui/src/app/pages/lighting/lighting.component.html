@@ -156,7 +156,7 @@
                   <div class="grp-head">Knobs</div>
                   @for (i of knobIndexes(); track i) {
                     <div class="ctrl-row">
-                      <span class="led-swatch" [style.background]="knobAt(i).color1"></span>
+                      <span class="led-swatch" [style.background]="knobSwatch(i)"></span>
                       <span class="ctrl-name mono">K{{ i + 1 }}</span>
                       <div class="ctrl-fields">
                         <pc-select [options]="knobModeOptions" [value]="knobUiMode(i)" [block]="true"
@@ -188,7 +188,7 @@
                     <div class="grp-head">Sliders</div>
                     @for (j of sliderIndexes(); track j) {
                       <div class="ctrl-row">
-                        <span class="led-swatch" [style.background]="sliderAt(j).color1"></span>
+                        <span class="led-swatch" [style.background]="sliderSwatch(j)"></span>
                         <span class="ctrl-name mono">S{{ j + 1 }}</span>
                         <div class="ctrl-fields">
                           <pc-select [options]="sliderModeOptions" [value]="sliderUiMode(j)" [block]="true"
@@ -241,7 +241,7 @@
                   <div class="pc-card-group">
                     <div class="grp-head">Logo</div>
                     <div class="ctrl-row">
-                      <span class="led-swatch" [style.background]="logo().color"></span>
+                      <span class="led-swatch" [style.background]="logoSwatch()"></span>
                       <span class="ctrl-name mono">LOGO</span>
                       <div class="ctrl-fields">
                         <pc-select [options]="logoModeOptions" [value]="logo().mode" [block]="true"

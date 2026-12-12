@@ -82,6 +82,15 @@ class AnalogBandColorServiceTest {
     }
 
     @Test
+    void positionWithColourSwitchedOffAppliesNoOverride() {
+        var service = new AnalogBandColorService();
+        var changed = service.applyOverrides("serial", proCustom(), Map.of(2, steppedSwitchOn("")));
+
+        assertFalse(changed, "the editor writes '' when the feedback colour is switched off");
+        assertTrue(service.getOverrideColorProvider().getDialOverride("serial", 2).isEmpty());
+    }
+
+    @Test
     void movingToAColourlessPositionClearsThePreviousOverride() {
         var service = new AnalogBandColorService();
         var lc = proCustom();

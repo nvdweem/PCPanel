@@ -263,7 +263,13 @@ type Cmd = Record<string, any>;
                       <input class="pc-field-input" type="number" min="0" max="100" [value]="b.end" (input)="setBand(bi, 'end', +$any($event.target).value)">
                     </div>
                   </div>
-                  <pc-color-picker label="Feedback colour" [value]="b.color || '#FFB020'" (valueChange)="setBand(bi, 'color', $event)"></pc-color-picker>
+                  <div class="row-between">
+                    <span class="rlabel">Feedback colour</span>
+                    <pc-toggle [value]="!!b.color?.trim()" (valueChange)="setBandColorOn(bi, $event)"></pc-toggle>
+                  </div>
+                  @if (b.color?.trim()) {
+                    <pc-color-picker label="Colour" [value]="b.color!" (valueChange)="setBand(bi, 'color', $event)"></pc-color-picker>
+                  }
                   <div class="field-block">
                     <div class="flabel">Actions when entering this position</div>
                     @if (bandCmds(b).length) {
@@ -706,6 +712,12 @@ export class CommandFieldsComponent {
 
   setBand(i: number, key: 'start' | 'end' | 'color', value: any): void {
     this.updateBand(i, { [key]: key === 'color' ? value : clamp(value) });
+  }
+
+  /** A band's colour shows on the control's light while it is selected, over the light's own mode; without one the
+   *  light keeps its own mode. Switching it on brings back the band's palette colour. */
+  setBandColorOn(i: number, on: boolean): void {
+    this.updateBand(i, { color: on ? this.bandPalette[i % this.bandPalette.length] : '' });
   }
 
   removeBand(i: number): void {
