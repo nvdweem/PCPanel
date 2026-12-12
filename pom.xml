@@ -632,6 +632,8 @@
                  X11/XTest JNA libraries). Use a GraalVM JDK on a host that has the relevant native
                  libraries (and, for keystrokes, a live display):
                    mvn -Pnative-config-gen test -Dquarkus.native.enabled=false
+                 Test classes run one at a time here: the agent is what limits the run, so running
+                 them concurrently gains nothing under it.
                  Then strip any captured *Test infrastructure entries. See README. -->
             <id>native-config-gen</id>
             <build>
@@ -640,7 +642,7 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
-                            <argLine>-agentlib:native-image-agent=config-merge-dir=${project.basedir}/src/main/resources/META-INF/native-image/ -Djava.awt.headless=false -Dpcpanel.generate-native-config=true</argLine>
+                            <argLine>-agentlib:native-image-agent=config-merge-dir=${project.basedir}/src/main/resources/META-INF/native-image/ -Djava.awt.headless=false -Dpcpanel.generate-native-config=true -Djunit.jupiter.execution.parallel.enabled=false</argLine>
                         </configuration>
                     </plugin>
                 </plugins>

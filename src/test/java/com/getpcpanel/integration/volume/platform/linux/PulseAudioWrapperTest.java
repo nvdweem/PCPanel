@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.volume.platform.linux;
 
+import org.junit.jupiter.api.parallel.Isolated;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -24,6 +25,7 @@ import com.getpcpanel.integration.volume.platform.linux.PulseAudioWrapper.PulseA
 import com.getpcpanel.util.os.FakeProcess;
 import com.getpcpanel.util.os.ProcessHelper;
 
+@Isolated
 class PulseAudioWrapperTest {
     /** Generous upper bound for one call: the deadline itself plus starting a JVM for the fake pactl. */
     private static final Duration CALL_BUDGET = Duration.ofSeconds(20);

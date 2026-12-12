@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.sonar;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -39,6 +40,7 @@ import com.getpcpanel.integration.volume.platform.MuteType;
  * the HTTP writes Sonar would receive.
  */
 @DisplayName("Sonar: the Both mix selection")
+@ResourceLock("cdi")
 class SonarBothMixesTest {
     private static final class RecordingClient extends SonarClient {
         final List<String> writes = new ArrayList<>();

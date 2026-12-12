@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.sonar.command;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,6 +22,7 @@ import com.getpcpanel.integration.volume.platform.MuteType;
  * it is unknown (see the class javadoc on {@link CommandSonarMute} for why).
  */
 @DisplayName("CommandSonarMute: execute behaviour")
+@ResourceLock("cdi")
 class CommandSonarMuteTest {
     private FakeSonarService sonar;
 

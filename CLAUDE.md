@@ -41,6 +41,9 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
 ./mvnw test -Dtest=ClassName#method   # single test (tests run with a PER_CLASS instance lifecycle, see
                                       # src/test/resources/junit-platform.properties: a test class's instance fields
                                       # are shared by all its tests, so create per-test state in @BeforeEach)
+                                      # Test classes run concurrently (the tests of one class in order). A test that
+                                      # uses a JVM-wide global takes a lock: @ResourceLock("cdi") for FakeCdi/StubBeans,
+                                      # @Isolated for one that counts child processes or measures a deadline.
 ./mvnw verify -Pnative      # native build + failsafe integration tests against the runner binary
 ```
 

@@ -1,5 +1,6 @@
 package com.getpcpanel.rest.model.dto;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,7 @@ import com.getpcpanel.StubBeans;
 import com.getpcpanel.profile.Save;
 
 /** Keeping the visualizer and notification lights going while locked: saved both ways, off in older files. */
+@ResourceLock("cdi")
 class SettingsDtoWhileLockedTest {
     @Test
     void bothTogglesGoThroughTheSettingsBothWays() {

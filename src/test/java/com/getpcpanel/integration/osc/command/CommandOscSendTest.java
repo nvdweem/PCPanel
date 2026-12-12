@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.osc.command;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -30,6 +31,7 @@ import com.getpcpanel.commands.curve.Curve;
  * hand-written recording stub served through {@link FakeCdi}.
  */
 @DisplayName("CommandOscSend: JSON round-trip + value mapping")
+@ResourceLock("cdi")
 class CommandOscSendTest {
     private final ObjectMapper mapper = CommandMapperTestFactory.mapperFor(new OscCommandModule());
     private final RecordingOscService osc = new RecordingOscService();

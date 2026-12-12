@@ -1,5 +1,6 @@
 package com.getpcpanel.util.os;
 
+import org.junit.jupiter.api.parallel.Isolated;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+@Isolated
 class ProcessHelperTest {
     /** Generous upper bound for one call: the deadline itself plus starting a JVM for the fake process. */
     private static final Duration CALL_BUDGET = Duration.ofSeconds(20);

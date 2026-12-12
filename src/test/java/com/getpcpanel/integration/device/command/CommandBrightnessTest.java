@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.device.command;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -26,6 +27,7 @@ import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.testutil.FakeCdi;
 
 /** Brightness set from a button ("Run dial actions at a level") against the brightness dial, through the real command paths. */
+@ResourceLock("cdi")
 class CommandBrightnessTest {
     private BrightnessService brightness;
 

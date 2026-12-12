@@ -1,5 +1,6 @@
 package com.getpcpanel.profile.compat;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -46,6 +47,7 @@ import com.getpcpanel.profile.Save;
  * trusting the annotation to be present.
  */
 @DisplayName("Older profiles.json files still load")
+@ResourceLock("cdi")
 class LegacySaveCompatibilityTest {
     private static final String FIXTURES = "/legacy-saves/";
     /** The fixture written by this version — the one that gains new properties and commands. */

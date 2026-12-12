@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.volume.platform.windows;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,6 +40,7 @@ import jakarta.enterprise.event.NotificationOptions;
 import jakarta.enterprise.util.TypeLiteral;
 
 /** The recovery end to end: a configuration keyed to a replaced endpoint id ends up keyed to its replacement. */
+@ResourceLock("cdi")
 class EndpointRecoveryTest {
     private static final String OLD = "{0.0.0.00000000}.{23f7633c-2cd8-44ee-9518-6fa31ed81f28}";
     private static final String NEW = "{0.0.0.00000000}.{11111111-2222-3333-4444-555555555555}";

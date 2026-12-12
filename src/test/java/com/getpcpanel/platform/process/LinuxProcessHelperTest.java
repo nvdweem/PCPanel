@@ -1,5 +1,6 @@
 package com.getpcpanel.platform.process;
 
+import org.junit.jupiter.api.parallel.Isolated;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,6 +20,7 @@ import com.getpcpanel.platform.process.LinuxProcessHelper.CommandOutput;
 import com.getpcpanel.util.os.FakeProcess;
 import com.getpcpanel.util.os.ProcessHelper;
 
+@Isolated
 class LinuxProcessHelperTest {
 
     /** The app id lives under the [Application] section; a top-level name= (in [Instance]) must be ignored. */

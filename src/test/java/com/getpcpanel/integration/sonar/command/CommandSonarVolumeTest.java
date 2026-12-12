@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.sonar.command;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,6 +24,7 @@ import com.getpcpanel.integration.testutil.FakeCdi;
  * pattern {@code CommandOscSendTest} uses.
  */
 @DisplayName("CommandSonarVolume: execute behaviour")
+@ResourceLock("cdi")
 class CommandSonarVolumeTest {
     private FakeSonarService sonar;
 

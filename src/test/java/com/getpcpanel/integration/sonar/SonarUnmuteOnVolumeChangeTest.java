@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.sonar;
 
+import org.junit.jupiter.api.parallel.ResourceLock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Path;
@@ -32,6 +33,7 @@ import com.getpcpanel.integration.testutil.FakeCdi;
  * → flush path against a recording client, so the assertions are on the HTTP writes Sonar would receive.
  */
 @DisplayName("Sonar: unmute on volume change")
+@ResourceLock("cdi")
 class SonarUnmuteOnVolumeChangeTest {
     private static final class RecordingClient extends SonarClient {
         final List<String> writes = new ArrayList<>();
