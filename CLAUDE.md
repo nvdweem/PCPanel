@@ -487,7 +487,8 @@ the per-frame work; about 9 µs per frame in the native image.
 `SensorLightConfig`: sensor id, min/max, low/mid/high colours) blends a hardware reading into a colour. `SensorService` reads
 every `SensorSource` on demand (`current()` re-reads at most every 900 ms): `SensorLightService` asks once a second only while a
 connected device shows such a light, and the UI's sensor picker polls `GET /api/sensors` while it is open. Sources are
-build-OS beans: `WindowsSystemSensors` (CPU load from `GetSystemTimes`, memory from `GlobalMemoryStatusEx`),
+build-OS beans: `WindowsSystemSensors` (CPU load from `GetSystemTimes`, memory from `GlobalMemoryStatusEx`, GPU load from the
+`GPU Engine(*)` performance counters through `WinPdh`: per engine summed over processes, busiest engine wins, as Task Manager),
 `HwInfoSensors` (everything HWiNFO shares, through the `dev.niels.hwinfo` reader of its `Global\\HWiNFO_SENS_SM2`
 shared memory, opened and copied per read so a restarted HWiNFO is found; ids are `hwinfo:<sensorId>:<instance>:<readingId>`,
 stable across HWiNFO restarts) and `LinuxSystemSensors` (`/proc`, an AMD GPU's `gpu_busy_percent`, every hwmon `temp*`/`fan*`).

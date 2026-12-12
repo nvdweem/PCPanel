@@ -11,18 +11,19 @@ import com.sun.jna.platform.win32.WinBase;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** CPU load and memory use, from the Win32 API (no driver, no admin rights). */
+/** CPU load, memory use and GPU load, from the Win32 API and performance counters (no driver, no admin rights). */
 @WindowsBuild
 @ApplicationScoped
 public class WindowsSystemSensors implements SensorSource {
     static final String GROUP = "System";
 
+    private final WindowsGpuLoad gpu = new WindowsGpuLoad();
     private long lastIdle = -1;
     private long lastTotal = -1;
 
     @Override
     public List<Sensor> read() {
-        var result = new ArrayList<Sensor>(2);
+        var result = new ArrayList<Sensor>(3);
         var cpu = cpuLoad();
         if (cpu >= 0) {
             result.add(new Sensor("cpu", "CPU load", GROUP, "%", cpu));
@@ -33,6 +34,10 @@ public class WindowsSystemSensors implements SensorSource {
             if (total > 0) {
                 result.add(new Sensor("memory", "Memory used", GROUP, "%", 100.0 * (total - memory.ullAvailPhys.longValue()) / total));
             }
+        }
+        var gpuLoad = gpu.read();
+        if (gpuLoad >= 0) {
+            result.add(new Sensor("gpu", "GPU load", GROUP, "%", gpuLoad));
         }
         return result;
     }

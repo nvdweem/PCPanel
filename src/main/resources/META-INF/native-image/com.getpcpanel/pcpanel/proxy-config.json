@@ -15,6 +15,7 @@
   {"interfaces": ["com.getpcpanel.alerts.platform.windows.WinSqlite3"]},
   {"interfaces": ["com.getpcpanel.integration.display.platform.windows.WinDisplayUser32"]},
   {"interfaces": ["com.getpcpanel.integration.display.platform.windows.WinDxva2"]},
+  {"interfaces": ["com.getpcpanel.sensors.platform.windows.WinPdh"]},
   {"interfaces": ["com.getpcpanel.sleepdetection.LinuxX11$LibX11"]},
   {"interfaces": ["com.getpcpanel.sleepdetection.LinuxX11$LibXext"]},
   {"interfaces": ["com.getpcpanel.alerts.platform.linux.LinuxXcb$X11"]},

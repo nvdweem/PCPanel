@@ -6,6 +6,7 @@ import com.getpcpanel.integration.clipboard.platform.windows.WinClipboardUser32;
 import com.getpcpanel.integration.display.platform.windows.WinDisplayUser32;
 import com.getpcpanel.integration.display.platform.windows.WinDxva2;
 import com.getpcpanel.integration.program.platform.windows.WinDwmapi;
+import com.getpcpanel.sensors.platform.windows.WinPdh;
 import com.getpcpanel.sleepdetection.Win32Desktop;
 import com.getpcpanel.sleepdetection.Win32PowerNotify;
 import com.getpcpanel.util.tray.win.WinShell32;
@@ -39,6 +40,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WinDwmapi.class,
         WinDisplayUser32.class,
         WinDxva2.class,
+        WinPdh.class,
         WinSqlite3.class,
 }, classNames = {
         "com.sun.jna.platform.win32.WinDef$HMODULE",
