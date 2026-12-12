@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.AudioSessionEvent;
 import com.getpcpanel.integration.volume.platform.EventType;
@@ -64,7 +65,7 @@ class NewSessionVolumeService implements IFocusRedirector {
 
         var session = event.session();
         // Force volume is its own switch: it does not depend on "new apps start at their control's level".
-        if (session.executable() == null || !forced && !applies(session)) {
+        if (session.executable() == null || !forced && !applies(session) && !namedByRole(session)) {
             return false;
         }
 
@@ -94,6 +95,16 @@ class NewSessionVolumeService implements IFocusRedirector {
         var s = save.get();
         var excepted = StreamEx.of(s.getNewAppsAtDialLevelExceptions()).anyMatch(session::matches);
         return s.effectiveNewAppsAtDialLevel() != excepted;
+    }
+
+    /**
+     * Whether an App-volume control names this session by its process role. Such a session always starts at its
+     * control's level: Windows keeps one volume per app and gives it to each of the app's sessions as they start, so
+     * without this a role would come up at the level last set for the app's other role.
+     */
+    boolean namedByRole(AudioSession session) {
+        return devices.hasCommandsOf(CommandVolumeProcess.class,
+                c -> StreamEx.of(c.getProcessName()).anyMatch(name -> AppRef.parse(name).role() != null && session.matches(name)));
     }
 
     /**

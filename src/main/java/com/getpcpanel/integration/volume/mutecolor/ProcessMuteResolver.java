@@ -11,6 +11,7 @@ import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocusMute;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 
@@ -78,6 +79,12 @@ class ProcessMuteResolver implements MuteStateResolver {
         var title = session.title();
         for (var name : names) {
             if (StringUtils.isBlank(name)) {
+                continue;
+            }
+            if (AppRef.parse(name).role() != null) {
+                if (session.matches(name)) {
+                    return true;
+                }
                 continue;
             }
             if (StringUtils.equalsIgnoreCase(title, name)) {

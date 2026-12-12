@@ -3,10 +3,13 @@ package com.getpcpanel.integration.volume.platform.windows;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -16,10 +19,12 @@ import javax.annotation.concurrent.GuardedBy;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
 import com.getpcpanel.integration.volume.platform.AudioDeviceEvent;
 import com.getpcpanel.integration.volume.platform.AudioReadyEvent;
 import com.getpcpanel.integration.volume.platform.AudioSession;
+import com.getpcpanel.integration.volume.platform.AudioSessionEvent;
 import com.getpcpanel.integration.volume.platform.DataFlow;
 import com.getpcpanel.integration.volume.platform.EventType;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
@@ -32,9 +37,11 @@ import com.getpcpanel.util.io.ExtractUtil;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import one.util.streamex.EntryStream;
 import one.util.streamex.StreamEx;
 
 @Log4j2
@@ -51,6 +58,8 @@ public class SndCtrlWindows implements ISndCtrl {
      * its global audio lock, so observers must not run on that thread — see {@link CallbackEventBus}.
      */
     @Nullable private CallbackEventBus callbackEvents;
+    /** Executable name -&gt; the process roles it has had a session in, see {@link #sessionRoles}. */
+    @GuardedBy("rolesSeen") private final Map<String, Set<String>> rolesSeen = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
     @PostConstruct
     public void init() {
@@ -233,7 +242,7 @@ public class SndCtrlWindows implements ISndCtrl {
                     // while the machine has no default playback device; no device matches either way.
                     .filter(d -> (everywhere && d.dataflow() == DataFlow.dfRender) || !everywhere && StringUtils.equals(deviceId, d.id()))
                     .flatCollection(d -> d.getSessions().values())
-                    .filter(s -> (StringUtils.equalsIgnoreCase(fileName, AudioSession.SYSTEM) && s.isSystemSounds()) || (s.executable() != null && StringUtils.equalsIgnoreCase(fileName, s.executable().getName())))
+                    .filter(s -> names(s, List.of(fileName), false))
                     .toList();
         }
         callNativeForEach(targets, s -> setProcessVolume(s, volume));
@@ -256,19 +265,91 @@ public class SndCtrlWindows implements ISndCtrl {
 
     @Override
     public void muteProcesses(Set<String> fileName, @Nullable String device, MuteType mute) {
-        var lcFileNames = StreamEx.of(fileName).map(String::toLowerCase).toImmutableSet();
-        var systemSounds = lcFileNames.contains(AudioSession.SYSTEM.toLowerCase());
         // No device is every device; "default" (as App volume saves it) is the current default output.
         var everywhere = StringUtils.isBlank(device) || "*".equals(device);
         var deviceId = everywhere ? null : defaultDeviceOnEmpty(device);
         List<WindowsAudioSession> targets;
         synchronized (devices) {
             targets = StreamEx.ofValues(devices).filter(d -> everywhere || StringUtils.equals(deviceId, d.id())).flatCollection(d -> d.getSessions().values())
-                    .filter(s -> (systemSounds && s.isSystemSounds())
-                            || (s.executable() != null && (lcFileNames.contains(s.executable().getName().toLowerCase()) || lcFileNames.contains(s.executable().getAbsolutePath().toLowerCase()))))
+                    .filter(s -> names(s, fileName, true))
                     .toList();
         }
         callNativeForEach(targets, s -> muteProcess(s, mute));
+    }
+
+    /**
+     * Whether one of {@code refs} names the session: "System Sounds" for that session, else the executable's file name
+     * (or its full path, where {@code paths}), narrowed to a process role by a {@code name|role} reference.
+     */
+    private static boolean names(WindowsAudioSession session, Collection<String> refs, boolean paths) {
+        for (var text : refs) {
+            var ref = AppRef.parse(text);
+            if (StringUtils.equalsIgnoreCase(ref.name(), AudioSession.SYSTEM)) {
+                if (session.isSystemSounds()) {
+                    return true;
+                }
+                continue;
+            }
+            var executable = session.executable();
+            if (executable != null
+                    && (StringUtils.equalsIgnoreCase(ref.name(), executable.getName()) || paths && StringUtils.equalsIgnoreCase(ref.name(), executable.getAbsolutePath()))
+                    && ref.accepts(session.role())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The roles each app has played sound from since PCPanel started, by executable name, for the apps with more than
+     * one: those can be targeted per role. Kept after a session ends, as an app's sessions come and go (a call ends,
+     * a sound has played) while an action is being set up.
+     */
+    @Override
+    public Map<String, List<String>> sessionRoles() {
+        rememberRoles();
+        synchronized (rolesSeen) {
+            return EntryStream.of(rolesSeen).filterValues(roles -> roles.size() > 1).mapValues(roles -> List.copyOf(roles)).toMap();
+        }
+    }
+
+    public void onSession(@Observes AudioSessionEvent event) {
+        if (event.eventType() == EventType.ADDED) {
+            rememberRoles();
+        }
+    }
+
+    private void rememberRoles() {
+        List<WindowsAudioSession> sessions;
+        synchronized (devices) {
+            sessions = StreamEx.ofValues(devices).flatCollection(d -> d.getSessions().values()).toList();
+        }
+        for (var session : sessions) {
+            if (session.executable() == null || session.isSystemSounds()) {
+                continue;
+            }
+            var role = session.role();
+            synchronized (rolesSeen) {
+                rolesSeen.computeIfAbsent(session.executable().getName(), name -> new TreeSet<>()).add(role);
+            }
+        }
+    }
+
+    @Override
+    public Map<String, String> audioDiagnostics() {
+        var out = new LinkedHashMap<String, String>();
+        List<WindowsAudioSession> sessions;
+        synchronized (devices) {
+            out.put("audio devices", String.valueOf(devices.size()));
+            sessions = StreamEx.ofValues(devices).flatCollection(d -> d.getSessions().values()).toList();
+        }
+        out.put("audio sessions", String.valueOf(sessions.size()));
+        for (var session : StreamEx.of(sessions).sortedBy(s -> s.title() + s.pid())) {
+            var executable = session.executable() == null ? session.title() : session.executable().getName();
+            out.put("session " + executable + " pid " + session.pid() + " on " + session.device().name(),
+                    "role " + session.role() + ", volume " + Math.round(session.volume() * 100) + (session.muted() ? ", muted" : ""));
+        }
+        return out;
     }
 
     public void muteProcess(WindowsAudioSession session, MuteType muted) {

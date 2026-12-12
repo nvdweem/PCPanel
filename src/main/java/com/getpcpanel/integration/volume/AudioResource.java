@@ -59,6 +59,12 @@ public class AudioResource {
         return sndCtrl.getRunningApplications();
     }
 
+    @GET
+    @Path("/session-roles")
+    public Map<String, List<String>> listSessionRoles() {
+        return sndCtrl.sessionRoles();
+    }
+
     /**
      * Diagnostic probe that exercises the volume/mute <em>write</em> path on the default output device.
      * The read endpoints above (devices/sessions/applications) only cover enumeration, so they cannot

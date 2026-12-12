@@ -87,6 +87,15 @@ public interface ISndCtrl {
         return Map.of();
     }
 
+    /**
+     * The apps that play sound from more than one of their processes, by executable name, with those processes' roles:
+     * each role can be targeted on its own as {@code name|role}, see {@link AppRef}. Empty where the platform does
+     * not tell an app's processes apart.
+     */
+    default Map<String, List<String>> sessionRoles() {
+        return Map.of();
+    }
+
     String defaultDeviceOnEmpty(String deviceId);
 
     String defaultPlayer();

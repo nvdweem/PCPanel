@@ -93,8 +93,18 @@ public class AudioSession {
      * about which streams an App-volume binding owns.
      */
     public boolean matches(@Nullable String query) {
-        var normalized = stripExe(query);
-        return StringUtils.isNotBlank(normalized) && matchKeys().stream().anyMatch(key -> StringUtils.equalsIgnoreCase(normalized, stripExe(key)));
+        var ref = AppRef.parse(query);
+        var normalized = stripExe(ref.name());
+        return ref.accepts(role()) && StringUtils.isNotBlank(normalized) && matchKeys().stream().anyMatch(key -> StringUtils.equalsIgnoreCase(normalized, stripExe(key)));
+    }
+
+    /**
+     * Which of its app's processes plays this session, where the platform can tell ({@code main}, {@code renderer},
+     * {@code audio}, …); null otherwise. An app target can name one role, see {@link AppRef}.
+     */
+    @Nullable
+    public String role() {
+        return null;
     }
 
     /**

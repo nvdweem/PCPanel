@@ -27,6 +27,8 @@ export class IntegrationDataService {
   readonly inputDevices = httpResource<AudioDevice[]>(() => '/api/audio/devices/input');
   readonly sessions = httpResource<AudioSession[]>(() => '/api/audio/sessions');
   readonly processes = httpResource<ProcessDto[]>(() => '/api/processes');
+  /** Apps that play sound from more than one of their processes: executable name → those processes' roles. */
+  readonly sessionRoles = httpResource<Record<string, string[]>>(() => '/api/audio/session-roles');
   /** The installed apps, read once something asks for them ({@link loadInstalledApps}): listing them walks the disk. */
   private readonly installedAppsWanted = signal(false);
   readonly installedApps = httpResource<InstalledAppDto[]>(() => this.installedAppsWanted() ? '/api/apps/installed' : undefined);
@@ -112,7 +114,13 @@ export class IntegrationDataService {
   /** App targets for App volume / App mute: the app groups (must match EverythingElse.TOKEN, FOCUS_TOKEN and ALL_TOKEN) and the running apps. */
   readonly volumeTargetItems = computed<PickerItem[]>(() =>
     [{ key: ALL_APPS, label: ALL_APPS, sub: 'GROUP' }, { key: UNCONTROLLED_APPS, label: UNCONTROLLED_APPS, sub: 'GROUP' }, { key: ALL_BUT_FOCUSED, label: ALL_BUT_FOCUSED, sub: 'GROUP' },
-     ...this.processItems()]);
+     ...this.processItems().flatMap(item => [item, ...this.roleItems(item)])]);
+
+  /** One target per process role of an app that plays sound from several (the backend matches `name|role`, AppRef). */
+  private roleItems(item: PickerItem): PickerItem[] {
+    const roles = Object.entries(this.sessionRoles.value() ?? {}).find(([name]) => name.toLowerCase() === item.key.toLowerCase())?.[1] ?? [];
+    return roles.map(role => ({ key: `${item.key}|${role}`, label: item.label, icon: item.icon, sub: role.toUpperCase() }));
+  }
 
   /** Audio devices as picker items, tagged OUTPUT/INPUT. */
   readonly deviceItems = computed<PickerItem[]>(() =>
@@ -139,6 +147,7 @@ export class IntegrationDataService {
     if (now - this.lastProcessRefresh < 1000) return;
     this.lastProcessRefresh = now;
     this.processes.reload();
+    this.sessionRoles.reload();
   }
 
   /** Fetches the installed apps unless they already are. */
@@ -177,6 +186,7 @@ export class IntegrationDataService {
     this.inputDevices.reload();
     this.sessions.reload();
     this.processes.reload();
+    this.sessionRoles.reload();
     this.installedApps.reload();
     this.displays.reload();
     this.obsScenes.reload();

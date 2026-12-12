@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.platform.windows;
 import java.io.File;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntFunction;
 
 import javax.annotation.Nullable;
 
@@ -41,6 +42,8 @@ class WindowsAudioDevice extends AudioDevice {
     @Nullable private final transient CallbackEventBus callbackEvents;
     /** The name the driver gives the hardware ("Schiit Modi 3+"); null when the DLL does not report it. */
     @Nullable private final transient String interfaceName;
+    /** pid -&gt; the role of that process, see {@link ProcessRoles}. */
+    transient IntFunction<String> roles = ProcessRoles::of;
 
     public WindowsAudioDevice(Event<Object> eventBus, @Nullable CallbackEventBus callbackEvents, String name, String id) {
         this(eventBus, callbackEvents, name, id, null);
@@ -65,7 +68,7 @@ class WindowsAudioDevice extends AudioDevice {
 
     public synchronized AudioSession addSession(long pointer, int pid, String name, String title, String icon, float volume, boolean muted) {
         log.debug("Add device session: {} {} {} {} {} {} {}", pointer, pid, name, title, icon, volume, muted);
-        var result = sessions.computeIfAbsent(pid, p -> new WindowsAudioSession(this, eventBus, pid, new File(name), title, icon, volume, muted));
+        var result = sessions.computeIfAbsent(pid, p -> new WindowsAudioSession(this, eventBus, pid, new File(name), title, icon, volume, muted, p2 -> roles.apply(p2)));
         result.pointers().add(pointer);
         publish(new AudioSessionEvent(result, EventType.ADDED));
         return result;

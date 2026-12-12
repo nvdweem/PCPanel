@@ -28,6 +28,7 @@ import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDeviceToggl
 import com.getpcpanel.integration.volume.command.CommandVolumeDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.iconextract.IIconService;
 import com.getpcpanel.profile.dto.KnobSetting;
@@ -207,7 +208,8 @@ public class IconService {
     }
 
     @Nullable
-    private BufferedImage resolveProcessNameIcon(String name) {
+    private BufferedImage resolveProcessNameIcon(String ref) {
+        var name = AppRef.nameOf(ref);
         if (StringUtils.equalsIgnoreCase(name, SYSTEM)) {
             return SYSTEM_SOUND;
         }
@@ -249,7 +251,8 @@ public class IconService {
 
     private BufferedImage getRunningProcessIcon(CommandVolumeProcess commandIcon) {
         var allProcesses = sndCtrl.getRunningApplications();
-        for (var process : commandIcon.getProcessName()) {
+        for (var ref : commandIcon.getProcessName()) {
+            var process = AppRef.nameOf(ref);
             if (StringUtils.equalsIgnoreCase(process, SYSTEM)) {
                 return SYSTEM_SOUND;
             }
