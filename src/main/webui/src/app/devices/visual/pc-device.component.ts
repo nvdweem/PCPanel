@@ -54,7 +54,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
  */
 @Component({
   selector: 'pc-device',
-  host: { '[class.picking]': 'selectedKind() !== null' },
+  host: { '[class.picking]': 'selectedKind() !== null', '[style.--knob-size.px]': 'knobSize()' },
   standalone: true,
   imports: [NgTemplateOutlet, PcKnobComponent, PcFaderComponent, PcLogoComponent],
   template: `
@@ -156,8 +156,12 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
     .logo-wrap { outline: none; border-radius: 10px; }
     /* Picking a control (the control page's rail): the selected one is boxed, the others outlined on hover. */
     :host(.picking) .knob-slot.picked, :host(.picking) .knob-slot:hover {
-      border-radius: 14px; padding: 10px 26px 12px; margin: -10px -26px -12px;
+      border-radius: 14px; padding: 10px 30px 12px; margin: -10px -30px -12px;
     }
+    /* While picking, a chip stays inside its control's box: the knob's plus its side padding, the slider's 65px
+       plus its 8px outline offset on either side. */
+    :host(.picking) .knob-slot .chip { max-width: calc(var(--knob-size) + 52px); box-sizing: border-box; }
+    :host(.picking) .fader-slot .chip { max-width: 77px; box-sizing: border-box; }
     :host(.picking) .knob-slot.picked { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-tint); }
     :host(.picking) .knob-slot.picked .k-label { color: var(--accent-text); }
     :host(.picking) .fader-slot.picked { box-shadow: 0 0 0 8px var(--accent-tint); outline: 2px solid var(--accent); outline-offset: 8px; background: var(--accent-tint); border-radius: 8px; }
