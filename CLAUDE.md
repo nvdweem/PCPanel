@@ -259,10 +259,10 @@ sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collaps
 Advanced page: the device's lighting is edited through one `LightingEditor` provided per page (the music
 visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colors). The control
 page's rail holds the LIGHTING row and the device; its main column has an Actions | Color switch (one choice for every
-control, kept in `localStorage` by `ControlViewService`): Actions stacks every action slot as a card, each with its own
-settings popup, and Color shows the control's per-control colors, or the mode's parameters outside Per-control mode.
-Right-clicking a control on the device (Home or the rail) opens it on Color, and an action chip opens it on Actions
-(`ControlViewService.openFor`). Popups (`PopupFitDirective`) end above the bottom bar.
+control while clicking through them, held by `ControlViewService`): Actions stacks every action slot as a card, each
+with its own settings popup, and Color shows the control's per-control colors, or the mode's parameters outside
+Per-control mode. Opening a control from Home starts on Actions, or on Color for a right-click; on the rail a
+right-click opens Color, an action chip Actions, and a plain click keeps the choice. Popups (`PopupFitDirective`) end above the bottom bar.
 
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every

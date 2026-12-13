@@ -96,7 +96,7 @@ export class HomeComponent {
   onControlClick(e: ControlClick): void {
     const serial = this.selectedSerial();
     if (!serial) return;
-    this.views.openFor(e);
+    this.views.open(e);
     if (e.kind === 'logo') { this.router.navigate(['/control', serial, 'logo']); return; }
     const queryParams: Record<string, string> = {};
     if (e.slot) queryParams['slot'] = e.slot;            // open a specific press/double-press tab

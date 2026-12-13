@@ -475,7 +475,7 @@ export class ControlComponent {
   // ── navigation ──────────────────────────────────────────────────────────────
   /** Another control picked on the rail's device: open it in place of this one. */
   pickControl(e: ControlClick): void {
-    this.views.openFor(e);
+    this.views.pick(e);
     if (e.kind !== 'logo' && e.slot === undefined && e.profile === undefined && `${e.index}` === this.index()) return;
     const queryParams: Record<string, string> = {};
     if (e.slot) queryParams['slot'] = e.slot;
