@@ -55,7 +55,7 @@
                            [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                            [cdkConnectedOverlayPositions]="popupBelowStart" [cdkConnectedOverlayWidth]="440"
                            (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
-                <div class="pc-popup">
+                <div class="pc-popup" [pcPopupFit]="ctlGear">
                   <ng-container *ngTemplateOutlet="overlayBlock; context: { $implicit: defaultOverlay(), placeholder: 'Automatic' }"></ng-container>
                 </div>
               </ng-template>
@@ -99,7 +99,7 @@
                                    [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                                    [cdkConnectedOverlayPositions]="popupBelowEnd" [cdkConnectedOverlayWidth]="440"
                                    (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
-                        <div class="pc-popup">
+                        <div class="pc-popup" [pcPopupFit]="gear">
                           @if (slot === 'rotate') {
                             <div class="trim">
                               <div class="pc-field">
@@ -150,7 +150,7 @@
                                            [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                                            [cdkConnectedOverlayPositions]="popupBelowStart" [cdkConnectedOverlayWidth]="440"
                                            (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
-                                <div class="pc-popup map-pop">
+                                <div class="pc-popup map-pop" [pcPopupFit]="map">
                                   <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)"
                                                      [mappingOnly]="true" [responseCurve]="activeCurve()" [trim]="knob()"
                                                      [profiles]="s.profiles" [templateContext]="templateContext(slot)"></pc-command-fields>

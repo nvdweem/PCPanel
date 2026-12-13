@@ -8,6 +8,7 @@ import { IntegrationDataService } from '../../features/commands/integration-data
 import { ProfileSettingsDto } from '../../models/generated/backend.types';
 import { AppPickerComponent } from '../app-picker/app-picker.component';
 import { IconComponent } from '../icon/icon.component';
+import { PopupFitDirective } from '../popup-fit.directive';
 import { ModalComponent } from '../modal/modal.component';
 import { ToastService } from '../toast/toast.service';
 import { ToggleComponent } from '../toggle/toggle.component';
@@ -20,7 +21,7 @@ import { ToggleComponent } from '../toggle/toggle.component';
 @Component({
   selector: 'pc-profile-select',
   standalone: true,
-  imports: [OverlayModule, DragDropModule, IconComponent, ToggleComponent, AppPickerComponent, ModalComponent],
+  imports: [OverlayModule, DragDropModule, IconComponent, ToggleComponent, AppPickerComponent, ModalComponent, PopupFitDirective],
   template: `
     <button type="button" class="trigger" role="combobox" [attr.aria-expanded]="listOpen()" [disabled]="!serial()"
             [attr.title]="serial() ? null : 'No device connected'"
@@ -35,7 +36,7 @@ import { ToggleComponent } from '../toggle/toggle.component';
                  [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                  [cdkConnectedOverlayPositions]="above" [cdkConnectedOverlayWidth]="290"
                  (backdropClick)="listOpen.set(false)" (detach)="listOpen.set(false)">
-      <div class="pc-popup list" role="listbox">
+      <div class="pc-popup list" role="listbox" [pcPopupFit]="trigger" pcPopupFitSide="above">
         <div class="opts" cdkDropList (cdkDropListDropped)="drop($event)">
           @for (p of profiles(); track p) {
             <div class="opt" cdkDrag cdkDragLockAxis="y" role="option" [attr.aria-selected]="p === current()" [class.selected]="p === current()"
@@ -64,7 +65,7 @@ import { ToggleComponent } from '../toggle/toggle.component';
                  [cdkConnectedOverlayPositions]="above" [cdkConnectedOverlayWidth]="460"
                  (backdropClick)="closeSettings()" (detach)="closeSettings()">
       @if (editing(); as ps) {
-        <div class="pc-popup settings">
+        <div class="pc-popup settings" [pcPopupFit]="trigger" pcPopupFitSide="above">
           <div class="ps-head">
             @if (renaming()) {
               <input class="pc-inline-name name-input" [value]="ps.name" autofocus

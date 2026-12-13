@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
-import { IconComponent, SelectComponent } from '../../ui';
+import { IconComponent, PopupFitDirective, SelectComponent } from '../../ui';
 import { LightingEditor, MODE_CHIPS } from './lighting-editor.service';
 import { VisualizerCardComponent } from './visualizer-card.component';
 
@@ -11,7 +11,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
 @Component({
   selector: 'pc-lighting-bar',
   standalone: true,
-  imports: [OverlayModule, IconComponent, SelectComponent, VisualizerCardComponent],
+  imports: [OverlayModule, IconComponent, PopupFitDirective, SelectComponent, VisualizerCardComponent],
   template: `
     @if (editor.config(); as cfg) {
       <div class="bar">
@@ -25,7 +25,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
                        [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                        [cdkConnectedOverlayPositions]="leftPositions" [cdkConnectedOverlayWidth]="420"
                        (backdropClick)="vizOpen.set(false)" (detach)="vizOpen.set(false)">
-            <div class="pc-popup pop">
+            <div class="pc-popup pop" [pcPopupFit]="viz">
               <pc-visualizer-card [config]="cfg.visualizer" [knobCount]="editor.knobCount()" [sliderCount]="editor.sliderCount()"
                                   [hasLabels]="editor.isPro()" [hasLogo]="editor.hasLogo()" [perControl]="editor.isCustom()"
                                   (configChange)="editor.setVisualizer($event)"></pc-visualizer-card>
@@ -49,7 +49,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
                        [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                        [cdkConnectedOverlayPositions]="rightPositions" [cdkConnectedOverlayWidth]="420"
                        (backdropClick)="modeOpen.set(false)" (detach)="modeOpen.set(false)">
-            <div class="pc-popup pop">
+            <div class="pc-popup pop" [pcPopupFit]="mode">
               <div class="block">
                 <span class="micro-label">MODE</span>
                 <div class="mode-grid">
