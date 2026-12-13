@@ -7,6 +7,7 @@ import { IconComponent } from '../icon/icon.component';
 import { SliderComponent } from '../slider/slider.component';
 import { ToastService } from '../toast/toast.service';
 import { ProfileSelectComponent } from '../profile-select/profile-select.component';
+import { LightingEditor } from '../../features/lighting/lighting-editor.service';
 
 /**
  * The bottom bar of the app frame: the device's brightness, its profile and the Settings button. Without a device
@@ -62,6 +63,10 @@ export class BottomBarComponent {
   private readonly capsService = inject(DeviceCapabilitiesService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  /** The page's lighting editor: brightness is part of the lighting, so it is saved through the same copy, or the
+   *  two would overwrite each other's edits. */
+  private readonly lighting = inject(LightingEditor, { optional: true });
+  private readonly editorOwns = computed(() => !!this.lighting && this.lighting.serial() === this.serial() && !!this.lighting.config());
 
   readonly serial = input<string | null>(null);
   /** The device's name while it is disconnected, for the brightness slider's tooltip. */
@@ -74,7 +79,9 @@ export class BottomBarComponent {
   /** Brightness slider shown only when the device has a global brightness control. */
   readonly showBrightness = this.caps.hasGlobalBrightness;
 
-  readonly level = computed(() => this.pendingBrightness() ?? this.snap()?.lightingConfig?.globalBrightness ?? 0);
+  readonly level = computed(() => this.editorOwns()
+    ? (this.lighting!.config()?.globalBrightness ?? 0)
+    : (this.pendingBrightness() ?? this.snap()?.lightingConfig?.globalBrightness ?? 0));
   /**
    * Whether the slider changes nothing, and why (its tooltip). A brightness dial always wins; a button's brightness
    * wins until its dial moves, or, without a dial, until the slider moves, so the slider stays usable then.
@@ -99,10 +106,12 @@ export class BottomBarComponent {
   });
 
   onBrightnessInput(v: number): void {
+    if (this.editorOwns()) { this.lighting!.set('globalBrightness', v); return; }
     this.pendingBrightness.set(v);
   }
 
   commitBrightness(v: number): void {
+    if (this.editorOwns()) { this.lighting!.set('globalBrightness', v); return; }
     const s = this.snap();
     if (!s) return;
     this.deviceService.setLighting(s.serial, { ...s.lightingConfig, globalBrightness: v })

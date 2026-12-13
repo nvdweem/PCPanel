@@ -18,7 +18,7 @@
         <pc-lighting-bar class="rail-row"></pc-lighting-bar>
         <div class="rail-device">
           <div #railDevice class="rail-device-zoom" [style.zoom]="railZoom()">
-            <pc-device-renderer [serial]="s.serial" [showLabels]="true" [showChips]="true"
+            <pc-device-renderer [serial]="s.serial" [showLabels]="true" [showChips]="showAssignments()"
                                 [selectedKind]="selectedKind()" [selectedIndex]="idx()"
                                 (controlClick)="pickControl($event)"></pc-device-renderer>
           </div>

@@ -44,7 +44,7 @@ import { DeviceSidebarComponent } from './device-sidebar.component';
             <span class="no-device">No device</span>
           }
           <span class="spacer"></span>
-          @if (removable()) {
+          @if (sidebar() && removable()) {
             <button class="pc-btn ghost danger-text" (click)="remove()" title="Remove this device">
               <pc-icon name="trash" [size]="14"></pc-icon> Remove
             </button>

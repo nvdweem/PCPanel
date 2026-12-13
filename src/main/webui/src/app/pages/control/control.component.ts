@@ -124,7 +124,11 @@ export class ControlComponent {
   /** True when editing a profile other than the active one (so the UI can flag it). */
   readonly editingOtherProfile = computed(() => !!this.editProfile() && this.editProfile() !== (this.snap()?.currentProfile ?? ''));
 
-  private readonly caps = this.capsService.forSerial(this.serial);
+  /** Capabilities from the shown snapshot, so a disconnected device keeps its layout (a slider stays a slider). */
+  private readonly liveCaps = this.capsService.forSerial(this.serial);
+  private readonly caps = this.capsService.forDescriptor(computed(() => this.snap()?.descriptor ?? this.liveCaps.descriptor()));
+  /** "Show control assignments in UI" setting — gates the device-visual chips, as on Home. */
+  readonly showAssignments = computed(() => this.settings.settings.value()?.mainUIIcons ?? true);
   readonly processItems = computed(() => this.integrations.processItems());
   /**
    * Re-reads the running-application list before the picker shows it: the list is fetched once per page
