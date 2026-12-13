@@ -5,6 +5,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { CommandCategory, CommandDef, CommandKind, COMMANDS, categoryLabel, Integration } from './command-catalog';
 import { IntegrationDataService } from './integration-data.service';
 import { PlatformService } from '../../services/platform.service';
+import { SettingsService } from '../../services/settings.service';
 import { IconComponent, PopupFitDirective, StatusDotComponent } from '../../ui';
 
 type Status = 'ok' | 'idle' | 'connecting';
@@ -85,7 +86,8 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
     .menu { width: 100%; box-sizing: border-box; background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg); padding: 8px; display: flex; flex-direction: column; min-height: 0; }
     .rows { overflow: auto; min-height: 0; }
     /* The popup's height is capped at the room below the trigger (PopupFitDirective); the rows scroll within it. */
-    .popup { display: flex; flex-direction: column; }
+    /* Fills the overlay pane: a menu narrower than its pane leaves a strip that is neither menu nor backdrop. */
+    .popup { display: flex; flex-direction: column; width: 100%; }
     .popup .menu { box-shadow: var(--sh-pop); }
     /* Inline: fills its column; the filter stays put and the rows scroll. */
     :host(.inline-host) { height: 100%; }
@@ -109,6 +111,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
 export class CommandPickerComponent {
   private readonly integrations = inject(IntegrationDataService);
   private readonly platform = inject(PlatformService);
+  private readonly settings = inject(SettingsService);
 
   /** Which control slot the picker is choosing for: 'dial' (rotate) or 'button' (press / band action). */
   readonly kind = input.required<CommandKind>();
@@ -161,8 +164,9 @@ export class CommandPickerComponent {
       const rows = COMMANDS.filter(d => d.category === cat && match(d));
       if (rows.length) groups.push({ label: categoryLabel(cat), offline: false, rows });
     }
-    // Then one group per integration, with the live connection status on the group header.
+    // Then one group per enabled integration, with the live connection status on the group header.
     for (const ig of CommandPickerComponent.INTEGRATIONS) {
+      if (!this.enabled(ig.id)) continue;
       const rows = COMMANDS.filter(d => d.category === 'integration' && d.integration === ig.id && match(d));
       if (rows.length) groups.push({ label: ig.label, rows, ...this.integrationStatus(ig.id) });
     }
@@ -173,6 +177,21 @@ export class CommandPickerComponent {
     this.pick.emit(def);
     this.open.set(false);
     this.query.set('');
+  }
+
+  /** Whether the user has switched an integration on (Home Assistant: has a server). Unknown while its settings
+   *  load, which counts as on, so a group does not flash out and back in. */
+  private enabled(integration: Integration): boolean {
+    const s = this.settings.current();
+    switch (integration) {
+      case 'obs': return s?.obsEnabled ?? true;
+      case 'voicemeeter': return s?.voicemeeterEnabled ?? true;
+      case 'homeassistant': return s ? s.homeAssistantServers.length > 0 : true;
+      case 'wavelink': return this.integrations.waveLinkSettings.hasValue() ? this.integrations.waveLinkSettings.value().enabled : true;
+      case 'discord': return this.integrations.discordStatus.hasValue() ? this.integrations.discordStatus.value().enabled : true;
+      case 'sonar': return this.integrations.sonarStatus.hasValue() ? this.integrations.sonarStatus.value().enabled : true;
+      default: return true;
+    }
   }
 
   /** Live connection status for an integration, shown once on its group header. */

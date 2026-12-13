@@ -921,7 +921,8 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
   unconditionally within its proper scope. A *scope* boundary (a press-slot feature doesn't belong on a
   dial slot) is fine; an *applicability* gate (count > 1, "only matters when…") is not. One decided
   exception: the control page shows a press slot's all-at-once / in-sequence toggle once it has 2+ actions,
-  as the redesign specified.
+  as the redesign specified. And the "Add action" picker leaves out the commands of an integration the user has
+  switched off (one switched on but not connected stays, greyed out).
 - **Never describe what is absent.** No UI copy, docs, or prose about what is unavailable or "not
   possible" ("X isn't available", "Discord exposes no API for it"). Only describe what IS there. If
   something can't be done, add no control and say nothing. Keep settings copy terse — a short label, not
