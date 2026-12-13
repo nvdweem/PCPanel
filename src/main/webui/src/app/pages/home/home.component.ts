@@ -80,7 +80,10 @@ export class HomeComponent {
     const hintHeight = (hint ? hint.offsetHeight + parseFloat(getComputedStyle(hint).marginTop) : 0)
       + (bar ? bar.offsetHeight + parseFloat(getComputedStyle(bar).marginBottom) : 0);
     const availableWidth = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const availableHeight = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - hintHeight;
+    // The stage's own height, not its client height: a horizontal scrollbar (a chip sticking out past the stage) must
+    // not change the room the fit measures, or the fit would show and hide that scrollbar in turn.
+    const height = stage.offsetHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+    const availableHeight = height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - hintHeight;
     const fit = Math.min(availableWidth / (rect.width / zoom), availableHeight / (rect.height / zoom));
     const next = Math.max(MIN_DEVICE_ZOOM, Math.min(MAX_DEVICE_ZOOM, Math.floor(fit * 100) / 100));
     if (Math.abs(next - zoom) >= 0.01) this.deviceZoom.set(next);

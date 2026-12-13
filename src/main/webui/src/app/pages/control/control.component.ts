@@ -235,7 +235,9 @@ export class ControlComponent {
     const availableWidth = rail.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const row = device.parentElement!;
     const rowTop = row.getBoundingClientRect().top - rail.getBoundingClientRect().top - rail.clientTop + rail.scrollTop;
-    const availableHeight = rail.clientHeight - rowTop - parseFloat(getComputedStyle(row).marginBottom) - parseFloat(style.paddingBottom);
+    // The rail's own height, not its client height: a horizontal scrollbar must not change the room the fit measures.
+    const height = rail.offsetHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+    const availableHeight = height - rowTop - parseFloat(getComputedStyle(row).marginBottom) - parseFloat(style.paddingBottom);
     const fit = Math.min(availableWidth / (rect.width / zoom), availableHeight / (rect.height / zoom));
     const next = Math.max(MIN_RAIL_DEVICE_ZOOM, Math.min(RAIL_DEVICE_ZOOM, Math.floor(fit * 100) / 100));
     if (Math.abs(next - zoom) >= 0.01) this.railZoom.set(next);
