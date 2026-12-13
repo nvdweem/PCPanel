@@ -1,5 +1,7 @@
 import { LightingConfig, SensorLightConfig, SingleSliderLabelLightingConfig, SingleSliderLightingConfig } from '../../models/generated/backend.types';
-import { SENSOR_LIGHT_DEFAULT } from './sensor-light-field.component';
+
+/** A new sensor light: a 0–100 scale (loads are percentages) from green through yellow to red. */
+export const SENSOR_LIGHT_DEFAULT: SensorLightConfig = { sensor: '', min: 0, max: 100, low: '#00FF00', mid: '#FFFF00', high: '#FF0000' };
 
 /**
  * Animated logo modes (RAINBOW/BREATH) need a non-zero brightness/speed to light

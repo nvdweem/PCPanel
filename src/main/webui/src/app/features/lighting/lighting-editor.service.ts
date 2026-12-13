@@ -7,8 +7,7 @@ import { DeviceCapabilitiesService } from '../../services/device-capabilities.se
 import { SettingsService } from '../../services/settings.service';
 import { SelectOption, ToastService } from '../../ui';
 import { LINEAR_ID } from '../curves/curve.util';
-import { SENSOR_LIGHT_DEFAULT } from './sensor-light-field.component';
-import { followingLabel, labelFollows, normalizeLogo } from './lighting-util';
+import { followingLabel, labelFollows, normalizeLogo, SENSOR_LIGHT_DEFAULT } from './lighting-util';
 import {
   LightingConfig, LightingMode, SingleKnobLightingConfig, SingleLogoLightingConfig,
   SingleSliderLabelLightingConfig, SingleSliderLightingConfig, SINGLE_LOGO_MODE, VisualizerConfig,

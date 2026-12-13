@@ -3,9 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Sensor, SensorLightConfig } from '../../models/generated/backend.types';
 import { ColorPickerComponent, SelectComponent, SelectOption } from '../../ui';
 import { PlatformService } from '../../services/platform.service';
-
-/** A new sensor light: a 0–100 scale (loads are percentages) from green through yellow to red. */
-export const SENSOR_LIGHT_DEFAULT: SensorLightConfig = { sensor: '', min: 0, max: 100, low: '#00FF00', mid: '#FFFF00', high: '#FF0000' };
+import { SENSOR_LIGHT_DEFAULT } from './lighting-util';
 
 const REFRESH_MS = 2000;
 

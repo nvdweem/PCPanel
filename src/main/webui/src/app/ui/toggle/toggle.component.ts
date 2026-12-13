@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 /** Amber pill toggle switch. Two-way bind with [(value)]. */
 @Component({
@@ -32,12 +32,14 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToggleComponent {
-  readonly value = model<boolean>(false);
+  /** The state shown; a click is only emitted, so the toggle always shows what the page holds. */
+  readonly value = input<boolean>(false);
+  readonly valueChange = output<boolean>();
   readonly disabled = input<boolean>(false);
   readonly size = input<'sm' | 'md' | 'lg'>('md');
 
   toggle(): void {
     if (this.disabled()) return;
-    this.value.set(!this.value());
+    this.valueChange.emit(!this.value());
   }
 }

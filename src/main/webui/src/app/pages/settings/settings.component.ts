@@ -30,6 +30,7 @@ import { CurveGraphComponent } from '../../features/curves/curve-graph.component
 import { BUILT_IN_DEFAULTS, isBuiltIn } from '../../features/curves/curve.util';
 import { OverlayPreviewRenderer, overlayPreviewStyle } from './overlay-preview';
 import { PanelTestComponent } from '../../features/panel-test/panel-test.component';
+import { safeResource } from '../../services/safe-resource';
 
 type Cmd = Record<string, any>;
 /** Mirror SonarSettings' DEFAULT/MIN/MAX_UPDATES_PER_SECOND (6–25); the backend clamps as well. */
@@ -200,11 +201,11 @@ export class SettingsComponent {
   ];
 
   // Wave Link settings (not part of SettingsDto): enable + focus-control + controlled-volume options.
-  readonly wavelinkSettings = httpResource<WaveLinkSettings>(() => '/api/settings/wavelink');
+  readonly wavelinkSettings = safeResource(httpResource<WaveLinkSettings>(() => '/api/settings/wavelink'));
 
   // SteelSeries Sonar settings (not part of SettingsDto): an enable switch and the update rate. Live connection
   // status comes from the shared integrations status endpoint, same as OBS/Wave Link/Discord.
-  readonly sonarSettings = httpResource<SonarSettings>(() => '/api/settings/sonar');
+  readonly sonarSettings = safeResource(httpResource<SonarSettings>(() => '/api/settings/sonar'));
   /** The rate the slider shows: follows the saved value, and the drag in progress until it is released. */
   readonly sonarRate = linkedSignal(() => this.sonarSettings.value()?.updatesPerSecond ?? SONAR_DEFAULT_RATE);
   /** Follows the drag in progress, so the warning shows as soon as the slider passes the threshold. */
@@ -218,7 +219,7 @@ export class SettingsComponent {
 
   // Discord settings (not part of SettingsDto): enable + client id/secret. Edited in a local draft and
   // saved explicitly (credentials shouldn't PUT on every keystroke); status comes from the live endpoint.
-  readonly discordSettings = httpResource<DiscordSettings>(() => '/api/settings/discord');
+  readonly discordSettings = safeResource(httpResource<DiscordSettings>(() => '/api/settings/discord'));
   readonly discordDraft = signal<DiscordSettings | null>(null);
   readonly discordDirty = signal(false);
   readonly discordAuthorizing = signal(false);
@@ -230,7 +231,7 @@ export class SettingsComponent {
   readonly discordConnOpen = signal(false); // expander for the client id/secret/uri once connected
 
   // Font families the backend (Java2D) can actually render — the overlay font picker only offers these.
-  readonly overlayFonts = httpResource<string[]>(() => '/api/overlay/fonts');
+  readonly overlayFonts = safeResource(httpResource<string[]>(() => '/api/overlay/fonts'));
   readonly fontOptions = computed<SelectOption<string>[]>(() => {
     const fonts = this.overlayFonts.value() ?? [];
     // Render each option's label in its own family so the picker previews the font (the local browser
@@ -327,7 +328,7 @@ export class SettingsComponent {
   }
 
   /** What this desktop can't detect (screens off, locking, notifications), shown next to the options that rely on it. */
-  readonly limits = httpResource<PlatformLimitsDto>(() => '/api/platform/limits');
+  readonly limits = safeResource(httpResource<PlatformLimitsDto>(() => '/api/platform/limits'));
 
   /** Browser refresh / tab close: warn if there are unsaved edits (in-app nav is guarded by back()). */
   @HostListener('window:beforeunload', ['$event'])
@@ -984,7 +985,7 @@ export class SettingsComponent {
   }
 
   // ── Backups ────────────────────────────────────────────────────────────────
-  readonly backups = httpResource<SaveBackup[]>(() => '/api/settings/backups');
+  readonly backups = safeResource(httpResource<SaveBackup[]>(() => '/api/settings/backups'));
   /** The backup waiting on a confirmed restore; null when nothing is pending. */
   readonly backupPendingRestore = signal<SaveBackup | null>(null);
 

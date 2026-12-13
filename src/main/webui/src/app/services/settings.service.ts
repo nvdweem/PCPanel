@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable } from '@angular/core';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { SettingsDto } from '../models/generated/backend.types';
+import { safeResource } from './safe-resource';
 
 /** How long a failed settings load waits before it is tried again. */
 const RETRY_MS = 2000;
@@ -10,9 +11,8 @@ const RETRY_MS = 2000;
 export class SettingsService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/settings';
-  settings = httpResource<SettingsDto>(() => '/api/settings');
-  /** The loaded settings, or undefined while they load or after a failed load. Unlike `settings.value()`, which
-   *  throws while the resource is in error, this is safe to read from any template or computed. */
+  settings = safeResource(httpResource<SettingsDto>(() => '/api/settings'));
+  /** The loaded settings, or undefined while they load or after a failed load. */
   readonly current = computed(() => this.settings.hasValue() ? this.settings.value() : undefined);
 
   constructor() {

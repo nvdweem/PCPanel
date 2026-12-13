@@ -136,7 +136,10 @@ class ManagedOption<T> implements Highlightable {
 })
 export class SelectComponent<T = string> {
   readonly options = input.required<SelectOption<T>[]>();
-  readonly value = model<T>();
+  /** The selected value. The select shows what it is given; a pick is only emitted, so a page that keeps or
+   *  normalizes its value is always what shows. */
+  readonly value = input<T>();
+  readonly valueChange = output<T>();
   readonly placeholder = input<string>('Select…');
   readonly microLabel = input<string>('');
   readonly block = input<boolean>(false);
@@ -272,12 +275,12 @@ export class SelectComponent<T = string> {
     if (!opts.length) return;
     const cur = opts.findIndex(o => o.value === this.value());
     const next = cur < 0 ? (delta > 0 ? 0 : opts.length - 1) : clamp(cur + delta, 0, opts.length - 1);
-    this.value.set(opts[next].value);
+    this.valueChange.emit(opts[next].value);
   }
 
   pick(opt: SelectOption<T>): void {
     if (opt.disabled) return;
-    this.value.set(opt.value);
+    this.valueChange.emit(opt.value);
     this.open.set(false);
   }
 }

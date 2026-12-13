@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { IconComponent, IconName } from '../icon/icon.component';
 
 export interface SegmentOption<T = string> { value: T; label: string; icon?: IconName; disabled?: boolean; }
@@ -50,12 +50,14 @@ export interface SegmentOption<T = string> { value: T; label: string; icon?: Ico
 })
 export class SegmentedComponent<T = string> {
   readonly options = input.required<SegmentOption<T>[]>();
-  readonly value = model<T>();
+  /** The chosen value. A click is only emitted, so the control always shows what the page holds. */
+  readonly value = input<T>();
+  readonly valueChange = output<T>();
   readonly disabled = input<boolean>(false);
   readonly variant = input<'inset' | 'switch'>('inset');
 
   select(opt: SegmentOption<T>): void {
     if (this.disabled() || opt.disabled) return;
-    this.value.set(opt.value);
+    this.valueChange.emit(opt.value);
   }
 }

@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { AutostartRequestDto, AutostartStateDto } from '../models/generated/backend.types';
 import { ToastService } from '../ui/toast/toast.service';
+import { safeResource } from './safe-resource';
 
 /**
  * The "Start with Windows" registration, read from and written to the backend (the registry is the
@@ -14,7 +15,7 @@ import { ToastService } from '../ui/toast/toast.service';
 export class AutostartService {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
-  private readonly state = httpResource<AutostartStateDto>(() => '/api/platform/autostart');
+  private readonly state = safeResource(httpResource<AutostartStateDto>(() => '/api/platform/autostart'));
 
   /** False until the backend answers, so the switch never flashes on a platform that has none. */
   readonly supported = computed(() => this.state.value()?.supported ?? false);

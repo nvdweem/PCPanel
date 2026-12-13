@@ -1,5 +1,6 @@
 import { computed, Injectable } from '@angular/core';
 import { httpResource } from '@angular/common/http';
+import { safeResource } from './safe-resource';
 
 interface PlatformInfo { os: string; voicemeeter: boolean; waveLink: boolean; sonar: boolean; flatpak: boolean; autoUpdate: boolean; version: string; branch?: string | null; commit?: string | null; }
 
@@ -11,7 +12,7 @@ interface PlatformInfo { os: string; voicemeeter: boolean; waveLink: boolean; so
  */
 @Injectable({ providedIn: 'root' })
 export class PlatformService {
-  private readonly info = httpResource<PlatformInfo>(() => '/api/platform');
+  private readonly info = safeResource(httpResource<PlatformInfo>(() => '/api/platform'));
 
   readonly os = computed(() => this.info.value()?.os ?? '');
   /** Running app version reported by the backend (e.g. "2.0-SNAPSHOT"); avoids hardcoding it. */

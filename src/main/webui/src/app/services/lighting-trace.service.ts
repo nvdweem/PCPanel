@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { LightingTraceRequestDto, LightingTraceStateDto } from '../models/generated/backend.types';
 import { ToastService } from '../ui/toast/toast.service';
+import { safeResource } from './safe-resource';
 
 /**
  * The lighting trace (Settings > Debug): a record of every report the app sends to a PCPanel, kept by the
@@ -12,7 +13,7 @@ import { ToastService } from '../ui/toast/toast.service';
 export class LightingTraceService {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
-  private readonly state = httpResource<LightingTraceStateDto>(() => '/api/lighting-trace');
+  private readonly state = safeResource(httpResource<LightingTraceStateDto>(() => '/api/lighting-trace'));
 
   readonly enabled = computed(() => this.state.value()?.enabled ?? false);
   readonly file = computed(() => this.state.value()?.file ?? '');

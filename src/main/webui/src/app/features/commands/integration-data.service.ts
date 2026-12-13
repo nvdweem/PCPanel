@@ -6,6 +6,7 @@ import {
 } from '../../models/generated/backend.types';
 import { PickerItem } from '../../ui';
 import { knownRoles, roleLabel } from './app-ref';
+import { safeResource } from '../../services/safe-resource';
 
 export interface VoiceMeeterParams { name: string; params: string[]; }
 
@@ -23,55 +24,55 @@ const ALL_BUT_FOCUSED = 'All apps except the focused one';
 @Injectable({ providedIn: 'root' })
 export class IntegrationDataService {
   // Audio
-  readonly audioDevices = httpResource<AudioDevice[]>(() => '/api/audio/devices');
-  readonly outputDevices = httpResource<AudioDevice[]>(() => '/api/audio/devices/output');
-  readonly inputDevices = httpResource<AudioDevice[]>(() => '/api/audio/devices/input');
-  readonly sessions = httpResource<AudioSession[]>(() => '/api/audio/sessions');
-  readonly processes = httpResource<ProcessDto[]>(() => '/api/processes');
+  readonly audioDevices = safeResource(httpResource<AudioDevice[]>(() => '/api/audio/devices'));
+  readonly outputDevices = safeResource(httpResource<AudioDevice[]>(() => '/api/audio/devices/output'));
+  readonly inputDevices = safeResource(httpResource<AudioDevice[]>(() => '/api/audio/devices/input'));
+  readonly sessions = safeResource(httpResource<AudioSession[]>(() => '/api/audio/sessions'));
+  readonly processes = safeResource(httpResource<ProcessDto[]>(() => '/api/processes'));
   /** Apps that play sound from more than one of their processes: executable name → those processes' roles. */
-  readonly sessionRoles = httpResource<Record<string, string[]>>(() => '/api/audio/session-roles');
+  readonly sessionRoles = safeResource(httpResource<Record<string, string[]>>(() => '/api/audio/session-roles'));
   /** The installed apps, read once something asks for them ({@link loadInstalledApps}): listing them walks the disk. */
   private readonly installedAppsWanted = signal(false);
-  readonly installedApps = httpResource<InstalledAppDto[]>(() => this.installedAppsWanted() ? '/api/apps/installed' : undefined);
+  readonly installedApps = safeResource(httpResource<InstalledAppDto[]>(() => this.installedAppsWanted() ? '/api/apps/installed' : undefined));
 
   // Monitors Turn displays off can switch on their own (DDC/CI)
-  readonly displays = httpResource<DisplayDto[]>(() => '/api/displays');
+  readonly displays = safeResource(httpResource<DisplayDto[]>(() => '/api/displays'));
 
   // OBS
-  readonly obsScenes = httpResource<string[]>(() => '/api/obs/scenes');
-  readonly obsSources = httpResource<string[]>(() => '/api/obs/sources');
+  readonly obsScenes = safeResource(httpResource<string[]>(() => '/api/obs/scenes'));
+  readonly obsSources = safeResource(httpResource<string[]>(() => '/api/obs/sources'));
 
   // Voicemeeter
-  readonly vmBasic = httpResource<VoiceMeeterParams[]>(() => '/api/voicemeeter/basic');
-  readonly vmAdvanced = httpResource<VoiceMeeterParams[]>(() => '/api/voicemeeter/advanced');
-  readonly vmAdvancedButtons = httpResource<VoiceMeeterParams[]>(() => '/api/voicemeeter/advanced-buttons');
+  readonly vmBasic = safeResource(httpResource<VoiceMeeterParams[]>(() => '/api/voicemeeter/basic'));
+  readonly vmAdvanced = safeResource(httpResource<VoiceMeeterParams[]>(() => '/api/voicemeeter/advanced'));
+  readonly vmAdvancedButtons = safeResource(httpResource<VoiceMeeterParams[]>(() => '/api/voicemeeter/advanced-buttons'));
 
   // OSC / MQTT live status (the backend only reports a positive state when actually connected/listening)
-  readonly oscStatus = httpResource<{ enabled: boolean; listening: boolean }>(() => '/api/osc/status');
-  readonly mqttStatus = httpResource<{ connected: boolean }>(() => '/api/settings/mqtt/status');
+  readonly oscStatus = safeResource(httpResource<{ enabled: boolean; listening: boolean }>(() => '/api/osc/status'));
+  readonly mqttStatus = safeResource(httpResource<{ connected: boolean }>(() => '/api/settings/mqtt/status'));
 
   // Wave Link
-  readonly waveLink = httpResource<WaveLinkResponseDto>(() => '/api/wavelink/devices');
-  readonly waveLinkSettings = httpResource<{ enabled: boolean }>(() => '/api/settings/wavelink');
+  readonly waveLink = safeResource(httpResource<WaveLinkResponseDto>(() => '/api/wavelink/devices'));
+  readonly waveLinkSettings = safeResource(httpResource<{ enabled: boolean }>(() => '/api/settings/wavelink'));
   readonly wlChannels = computed(() => this.waveLink.value()?.channels ?? []);
   readonly wlInputs = computed(() => this.waveLink.value()?.inputs ?? []);
   readonly wlMixes = computed(() => this.waveLink.value()?.mixes ?? []);
   readonly wlOutputs = computed(() => this.waveLink.value()?.outputs ?? []);
 
   // Discord (users = current voice-channel members + persisted "seen users" roster)
-  readonly discordUsers = httpResource<DiscordUserDto[]>(() => '/api/discord/users');
-  readonly discordChannels = httpResource<DiscordVoiceChannelDto[]>(() => '/api/discord/voice-channels');
-  readonly discordStatus = httpResource<DiscordStatusDto>(() => '/api/discord/status');
+  readonly discordUsers = safeResource(httpResource<DiscordUserDto[]>(() => '/api/discord/users'));
+  readonly discordChannels = safeResource(httpResource<DiscordVoiceChannelDto[]>(() => '/api/discord/voice-channels'));
+  readonly discordStatus = safeResource(httpResource<DiscordStatusDto>(() => '/api/discord/status'));
   /** Green only when authenticated — that's when the voice commands actually work. */
   readonly discordConnected = computed(() => this.discordStatus.value()?.authenticated ?? false);
 
   // Home Assistant (servers carry their url so the action editor can link to HA's action builder)
-  readonly haServers = httpResource<HomeAssistantServerStatus[]>(() => '/api/homeassistant/servers');
-  readonly haStatus = httpResource<{ connected: boolean }>(() => '/api/homeassistant/status');
+  readonly haServers = safeResource(httpResource<HomeAssistantServerStatus[]>(() => '/api/homeassistant/servers'));
+  readonly haStatus = safeResource(httpResource<{ connected: boolean }>(() => '/api/homeassistant/status'));
   readonly haConnected = computed(() => this.haStatus.value()?.connected ?? false);
 
   // SteelSeries Sonar (ready = the backend's poll found Sonar and read its mode, which it does while Sonar is enabled)
-  readonly sonarStatus = httpResource<SonarStatusDto>(() => '/api/sonar/status');
+  readonly sonarStatus = safeResource(httpResource<SonarStatusDto>(() => '/api/sonar/status'));
   readonly sonarConnected = computed(() => this.sonarStatus.value()?.ready ?? false);
   /** First fetch only: a re-fetch keeps the last answer on screen instead of flashing "connecting". */
   readonly sonarLoading = computed(() => this.sonarStatus.status() === 'loading');
