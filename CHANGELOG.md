@@ -13,6 +13,7 @@
 - What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.
 - (Linux, macOS) PCPanel's settings folder, which holds the passwords and tokens of your integrations (MQTT, Home Assistant, Discord, OBS), its backups and logs, can only be opened by your own account. Other accounts on the same computer could read it before.
 - (macOS) The panel lights up again when you wake the Mac, also after a night in which it woke briefly in the background (Power Nap), and stays dark during those background wakes instead of lighting up in the middle of the night.
+- PCPanel takes about 10 MB less disk space, and uses a little less memory after you close its window or browser tab.
 
 ## [2.6.0]
 

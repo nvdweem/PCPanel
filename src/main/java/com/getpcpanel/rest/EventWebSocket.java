@@ -24,6 +24,7 @@ import lombok.extern.log4j.Log4j2;
 @WebSocket(path = "/ws/events")
 public class EventWebSocket {
     private static final CopyOnWriteArraySet<WebSocketConnection> connections = new CopyOnWriteArraySet<>();
+    private static final Duration UI_CLOSED_GC_DELAY = Duration.ofSeconds(5);
 
     @Inject ObjectMapper objectMapper;
     @Inject DeviceHolder deviceHolder;
@@ -65,6 +66,27 @@ public class EventWebSocket {
     public void onClose(WebSocketConnection connection) {
         connections.remove(connection);
         log.debug("WebSocket client disconnected: {} (remaining connections: {})", connection.id(), connections.size());
+        if (connections.isEmpty()) {
+            Thread.ofPlatform().daemon().name("ui-closed-gc").start(EventWebSocket::collectOnceUiStaysClosed);
+        }
+    }
+
+    /**
+     * Serving the UI leaves a few MB of garbage on the heap that the collector has no reason to pick up
+     * while the app idles in the tray, so it is collected once the last client has been gone for a while.
+     * The wait keeps a page reload, which closes one connection and opens the next, from collecting.
+     */
+    @SuppressWarnings("CallToSystemGC")
+    private static void collectOnceUiStaysClosed() {
+        try {
+            Thread.sleep(UI_CLOSED_GC_DELAY);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        if (connections.isEmpty() && !AppShutdownState.isShuttingDown()) {
+            System.gc();
+        }
     }
 
     /**
