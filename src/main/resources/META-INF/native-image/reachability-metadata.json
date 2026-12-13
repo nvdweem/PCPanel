@@ -9533,9 +9533,6 @@
       "glob": "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"
     },
     {
-      "glob": "SndCtrl.dll"
-    },
-    {
       "glob": "application-test.properties"
     },
     {
@@ -9560,9 +9557,6 @@
       "glob": "assets/voicemeeter.png"
     },
     {
-      "glob": "com/sun/jna/win32-x86-64/jnidispatch.dll"
-    },
-    {
       "glob": "junit-platform.properties"
     },
     {
@@ -9576,9 +9570,6 @@
     },
     {
       "glob": "org/jboss/threads/Version.properties"
-    },
-    {
-      "glob": "win32-x86-64/hidapi.dll"
     },
     {
       "module": "java.desktop",

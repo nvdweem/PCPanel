@@ -750,7 +750,10 @@ Key constraints baked into those args, change with care:
 - JNA, hid4java, dbus and Voicemeeter classes are `--initialize-at-run-time`.
 - **No native image has AWT** (`java.awt`, `javax.swing`, `javax.imageio`, Java2D): there is no `libawt` in any
   of them and no `quarkus-awt` dependency, and `${native.awt.args}` defers the whole subsystem to run-time so a
-  class a dependency merely references is never initialized. So nothing may *call* AWT, in main code or in
+  class a dependency merely references is never initialized. A handful of AWT classes are still compiled in
+  that way: JNA's signatures name them (`WinDef.RECT.toRectangle()`, `Native.getWindowID(Window)`), which is
+  also why the Windows image builder still emits an `awt.dll`. Only `java.awt.Toolkit`'s initializer would load
+  it, nothing reaches that, and packaging leaves the file out. So nothing may *call* AWT, in main code or in
   tests: CI runs the tests under the tracing agent, and an AWT class a test touches lands in the metadata and
   pulls AWT (and on Windows its companion DLLs) back into the image. What stands in for it: images are
   `util/image/ArgbImage` (plain pixels) with the pure-Java `PngDecoder`/`PngEncoder`, the Windows overlay is
