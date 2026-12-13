@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
@@ -7,15 +7,11 @@ import { IconComponent } from '../icon/icon.component';
 import { SliderComponent } from '../slider/slider.component';
 import { SelectComponent, SelectOption } from '../select/select.component';
 import { ToastService } from '../toast/toast.service';
+import { ModalComponent } from '../modal/modal.component';
 
 /**
- * Shared bottom bar for the device-scoped screens (Home / Lighting / Advanced): global brightness,
- * an optional profile selector, and contextual navigation. The profile selector is only shown on
- * the main (Home) screen; the nav buttons hide the page you're already on.
- *
- * Brightness has two modes: uncontrolled (default) writes the device snapshot directly (Home /
- * Advanced); controlled (bind `brightness` + listen to the outputs) lets the parent own it — the
- * Lighting editor uses this so brightness flows through its local config instead of fighting it.
+ * The bottom bar of the app frame: the device's brightness, its profile and the Settings button. Without a device
+ * the brightness and profile are disabled.
  *
  * While a brightness dial sets the brightness, or a button does until that dial turns, the saved value the slider
  * edits has no effect, so the slider is disabled and its tooltip names what sets it. A button's brightness on a device
@@ -24,10 +20,10 @@ import { ToastService } from '../toast/toast.service';
 @Component({
   selector: 'pc-bottom-bar',
   standalone: true,
-  imports: [IconComponent, SliderComponent, SelectComponent],
+  imports: [IconComponent, SliderComponent, SelectComponent, ModalComponent],
   template: `
     <footer class="strip">
-      @if (showBrightness()) {
+      @if (showBrightness() || !serial()) {
         <div class="brightness" [class.locked]="brightnessLock().locked" [attr.title]="brightnessLock().reason">
           <pc-icon name="sun" [size]="17" [strokeWidth]="1.8" class="sun"></pc-icon>
           <div class="bright">
@@ -40,31 +36,36 @@ import { ToastService } from '../toast/toast.service';
 
       <span class="spacer"></span>
 
-      @if (showProfile()) {
-        <pc-select microLabel="PROFILE" [options]="profileOptions()" [value]="currentProfile()"
-                   (valueChange)="switchProfile($any($event))" footerLabel="New profile"
-                   (footerAction)="newProfile.emit()"></pc-select>
-      }
-      @if (active() !== 'lighting' && hasLighting()) {
-        <button class="pc-btn ghost" (click)="go('lighting')">
-          <pc-icon name="ring" [size]="14" class="amber"></pc-icon> Lighting
-        </button>
-      }
-      @if (active() !== 'advanced') {
-        <button class="pc-btn primary" (click)="go('advanced')">Advanced</button>
-      }
+      <pc-select microLabel="PROFILE" [options]="profileOptions()" [value]="currentProfile()"
+                 (valueChange)="switchProfile($any($event))" footerLabel="New profile"
+                 (footerAction)="newProfileOpen.set(true)"></pc-select>
+      <button class="pc-btn primary icon" title="Settings" aria-label="Settings" (click)="openSettings()">
+        <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon>
+      </button>
     </footer>
+
+    <pc-modal [open]="newProfileOpen()" heading="New profile" (dismiss)="newProfileOpen.set(false)">
+      <div class="np-body">
+        <input class="pc-input" placeholder="Profile name" [value]="newProfileName()"
+               (input)="newProfileName.set($any($event.target).value)" (keydown.enter)="createProfile()" autofocus>
+        <div class="np-actions">
+          <button class="pc-btn ghost" (click)="newProfileOpen.set(false)">Cancel</button>
+          <button class="pc-btn primary" (click)="createProfile()">Create</button>
+        </div>
+      </div>
+    </pc-modal>
   `,
   styles: [`
     :host { display: block; flex: none; }
-    .strip { height: 74px; display: flex; align-items: center; gap: 20px; padding: 0 24px; border-top: 1px solid var(--line-soft); background: #0D0E12; }
+    .strip { height: 74px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 24px; border-top: 1px solid var(--line-soft); background: #0D0E12; }
     .brightness { display: flex; align-items: center; gap: 20px; }
     .brightness.locked .sun, .brightness.locked .bright-val { opacity: .5; }
     .sun { color: var(--accent); }
     .bright { width: 200px; }
     .bright-val { font-size: 12.5px; color: var(--accent); min-width: 34px; }
     .spacer { flex: 1; }
-    .amber { color: var(--accent); }
+    .np-body { width: 280px; }
+    .np-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -75,32 +76,19 @@ export class BottomBarComponent {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
-  readonly serial = input.required<string>();
-  /** Show the profile selector (Home only). */
-  readonly showProfile = input<boolean>(false);
-  /** Current screen, so its own nav button is hidden. */
-  readonly active = input<'home' | 'lighting' | 'advanced' | ''>('');
-  /** Controlled brightness value. When non-null the parent owns it (emits below, no device write). */
-  readonly brightness = input<number | null>(null);
-  /** Fired when the user picks "New profile" in the selector footer. */
-  readonly newProfile = output<void>();
-  /** Controlled-mode brightness: live drag and commit (changeEnd). */
-  readonly brightnessChange = output<number>();
-  readonly brightnessCommit = output<number>();
+  readonly serial = input<string | null>(null);
+
+  readonly newProfileOpen = signal(false);
+  readonly newProfileName = signal('');
 
   private readonly snap = this.state.snapshotFor(this.serial);
   private readonly caps = this.capsService.forSerial(this.serial);
   private readonly pendingBrightness = signal<number | null>(null);
-  private readonly controlled = computed(() => this.brightness() !== null);
 
   /** Brightness slider shown only when the device has a global brightness control. */
   readonly showBrightness = this.caps.hasGlobalBrightness;
-  /** "Lighting" nav shown only when the device supports global lighting. */
-  readonly hasLighting = this.caps.hasGlobalLighting;
 
-  readonly level = computed(() => this.controlled()
-    ? (this.brightness() ?? 0)
-    : (this.pendingBrightness() ?? this.snap()?.lightingConfig?.globalBrightness ?? 0));
+  readonly level = computed(() => this.pendingBrightness() ?? this.snap()?.lightingConfig?.globalBrightness ?? 0);
   /**
    * Whether the slider changes nothing, and why (its tooltip). A brightness dial always wins; a button's brightness
    * wins until its dial moves, or, without a dial, until the slider moves, so the slider stays usable then.
@@ -108,7 +96,8 @@ export class BottomBarComponent {
   readonly brightnessLock = computed<{ locked: boolean; reason: string | null }>(() => {
     const s = this.snap();
     const owner = s?.brightnessOwner;
-    if (!s || !owner) return { locked: false, reason: null };
+    if (!s) return { locked: true, reason: null };
+    if (!owner) return { locked: false, reason: null };
     if (owner.analogIndex == null) {
       return { locked: false, reason: 'Set by a button (Run dial actions at a level) until you move this slider' };
     }
@@ -123,12 +112,10 @@ export class BottomBarComponent {
   readonly currentProfile = computed(() => this.snap()?.currentProfile ?? '');
 
   onBrightnessInput(v: number): void {
-    if (this.controlled()) { this.brightnessChange.emit(v); return; }
     this.pendingBrightness.set(v);
   }
 
   commitBrightness(v: number): void {
-    if (this.controlled()) { this.brightnessCommit.emit(v); return; }
     const s = this.snap();
     if (!s) return;
     this.deviceService.setLighting(s.serial, { ...s.lightingConfig, globalBrightness: v })
@@ -145,7 +132,22 @@ export class BottomBarComponent {
     });
   }
 
-  go(where: 'lighting' | 'advanced'): void {
-    this.router.navigate([where === 'lighting' ? '/lighting' : '/device', this.serial()]);
+  openSettings(): void { this.router.navigate(['/settings']); }
+
+  createProfile(): void {
+    const serial = this.serial();
+    const name = this.newProfileName().trim();
+    this.newProfileOpen.set(false);
+    this.newProfileName.set('');
+    if (!serial || !name) return;
+    this.deviceService.createProfile(serial, name).subscribe({
+      next: () => {
+        this.state.patchProfiles(serial, ps => ps.includes(name) ? ps : [...ps, name]);
+        this.deviceService.switchProfile(serial, name).subscribe({
+          error: () => this.toast.show('Profile created, but switching to it failed', { kind: 'error' }),
+        });
+      },
+      error: () => this.toast.show('Could not create profile', { kind: 'error' }),
+    });
   }
 }

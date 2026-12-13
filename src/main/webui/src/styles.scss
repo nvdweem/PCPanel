@@ -233,3 +233,13 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   background: var(--accent-tint-soft); border: 1px solid rgba(255,176,32,0.18); border-radius: var(--r-md);
   padding: 12px 14px; font-size: 12px; color: #C7A86B; line-height: 1.5;
 }
+
+/* A popup anchored to its trigger (CDK connected overlay): the select panel's look, for settings popups. */
+.pc-popup {
+  background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg);
+  box-shadow: var(--sh-pop); display: flex; flex-direction: column; gap: 12px; padding: 12px;
+  width: 100%; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; color: var(--text-1);
+}
+/* An icon button whose popup is open, or whose settings differ from the defaults. */
+.pc-icon-btn.open { color: var(--accent-text); background: var(--accent-tint); }
+.pc-icon-btn.accent { color: var(--accent-text); }

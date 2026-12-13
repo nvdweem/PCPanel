@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal } from '@angular/core';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -28,8 +29,13 @@ type Cmd = Record<string, any>;
   selector: 'pc-command-fields',
   standalone: true,
   // Self-referenced (CommandFieldsComponent) so each stepped-switch band can host a nested action editor.
-  imports: [OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent],
+  imports: [NgTemplateOutlet, OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent],
   template: `
+    @if (mappingOnly()) {
+      @if (command()['dialParams']) {
+        <div class="fields"><ng-container [ngTemplateOutlet]="mappingTpl" [ngTemplateOutletContext]="{ only: true }"></ng-container></div>
+      }
+    } @else {
     <div class="fields">
       @for (f of visibleFields(); track f.kind + ($any(f).key || '')) {
         @switch (f.kind) {
@@ -365,7 +371,16 @@ type Cmd = Record<string, any>;
       }
 
       @if (showMapping() && command()['dialParams']) {
-        <div class="mapping">
+        <ng-container [ngTemplateOutlet]="mappingTpl"></ng-container>
+      }
+
+      @if (!def().fields.length && !(showMapping() && command()['dialParams'])) {
+        <div class="no-fields">No options for this action.</div>
+      }
+    </div>
+    }
+    <ng-template #mappingTpl let-only="only">
+        <div class="mapping" [class.only]="only">
           <div class="flabel">Input mapping</div>
           <div class="map-row">
             <svg width="150" height="100" viewBox="0 0 150 100">
@@ -404,12 +419,7 @@ type Cmd = Record<string, any>;
             </div>
           </div>
         </div>
-      }
-
-      @if (!def().fields.length && !(showMapping() && command()['dialParams'])) {
-        <div class="no-fields">No options for this action.</div>
-      }
-    </div>
+    </ng-template>
   `,
   styles: [`
     .fields { display: flex; flex-direction: column; gap: 16px; }
@@ -430,6 +440,7 @@ type Cmd = Record<string, any>;
     .ha-hint { flex-basis: 100%; font-size: 11.5px; color: var(--text-3); }
     .ha-hint code { font-family: var(--font-mono, monospace); color: var(--text-2); }
     .mapping { border-top: 1px solid var(--line-hair); padding-top: 16px; }
+    .mapping.only { border-top: none; padding-top: 0; }
     .map-row { display: flex; gap: 18px; align-items: flex-start; }
     .map-controls { flex: 1; display: flex; flex-direction: column; gap: 11px; padding-top: 8px; }
     .map-fields { display: flex; gap: 8px; }
@@ -472,6 +483,9 @@ export class CommandFieldsComponent {
 
   readonly def = input.required<CommandDef>();
   readonly command = model.required<Cmd>();
+  /** Show only the input mapping (graph, invert, start/end): the control page opens it in a popup from the action's
+   *  mapping preview. */
+  readonly mappingOnly = input<boolean>(false);
   readonly showMapping = input<boolean>(false);
   /** The control's response curve, so the mapping graph plots the shape the dial actually applies. */
   readonly responseCurve = input<CurveDefinition | null>(null);

@@ -1,77 +1,5 @@
 :host { display: block; height: 100vh; }
 
-.home { display: flex; height: 100%; background: var(--canvas); color: var(--text-1); }
-
-/* ── Sidebar ──────────────────────────────────────────────────────────────── */
-.sidebar {
-  width: var(--rail-width); flex: none; background: var(--sidebar); border-right: 1px solid var(--line-soft);
-  display: flex; flex-direction: column;
-}
-.brand { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--line-soft); }
-.logo-tile { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(145deg, var(--accent), var(--accent-deep)); display: flex; align-items: center; justify-content: center; }
-.logo-ring { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--accent-ink); }
-.brand-name { font-family: var(--font-display); font-weight: 600; font-size: 14px; }
-
-.dev-head { display: flex; align-items: center; gap: 8px; padding: 18px 18px 10px; }
-.dev-head .count { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
-.dev-head .spacer { flex: 1; }
-.add-dev {
-  display: flex; align-items: center; justify-content: center; width: 24px; height: 24px;
-  border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel);
-  color: var(--text-2); cursor: pointer; padding: 0;
-}
-.add-dev:hover { color: var(--text-1); border-color: var(--line-2); }
-
-.danger-text { color: var(--err-text); }
-.danger-text:hover { color: var(--err-text); }
-
-.dev-list { padding: 0 12px; display: flex; flex-direction: column; gap: 6px; }
-.dev-row {
-  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-lg);
-  background: transparent; border: 1px solid transparent; cursor: pointer; text-align: left; width: 100%;
-}
-.dev-row:hover { background: #16181D; }
-.dev-row.active { background: var(--accent-tint); border-color: var(--accent-border); }
-.dev-icon { width: 36px; height: 36px; border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
-.dev-row.active .dev-icon { border-color: var(--raised-line); }
-.dev-meta { display: flex; flex-direction: column; min-width: 0; }
-.dev-name { font-size: 13.5px; font-weight: 500; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dev-row.active .dev-name { color: var(--accent-text); }
-.dev-type { font-size: 11px; color: var(--text-3); }
-.dev-empty { padding: 8px 16px; color: var(--text-3); font-size: 12.5px; }
-
-.integrations { padding: 14px 14px 4px; }
-.integrations .micro-label { display: block; padding: 0 4px 10px; }
-.int-list { display: flex; flex-direction: column; gap: 2px; }
-.int-row { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px; }
-.int-name { font-size: 12.5px; color: var(--text-soft); flex: 1; }
-.int-state { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
-.int-state.ok { color: var(--ok-text); }
-
-/* Bottom-left footer — aligned to the main bottom bar (.strip, 74px) so they read as one
-   continuous bar. min-height (not height) so it can grow for the update notification it also hosts. */
-.foot {
-  min-height: 74px; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 5px;
-  padding: 12px 18px; border-top: 1px solid var(--line-soft); background: #0D0E12;
-}
-.ver { font-size: 10.5px; color: var(--text-3); }
-/* Local (SNAPSHOT) builds show their git branch so several running instances are distinguishable. */
-.branch-badge {
-  align-self: flex-start; font-size: 10.5px; line-height: 1; color: var(--accent-text);
-  background: var(--accent-tint-strong); border: 1px solid var(--accent-tint-strong);
-  border-radius: var(--r-sm, 5px); padding: 3px 7px; max-width: 100%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-/* ── Main ─────────────────────────────────────────────────────────────────── */
-.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-
-.topbar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-bottom: 1px solid var(--line-soft); }
-.name { font-family: var(--font-display); font-weight: 600; font-size: 16px; border-bottom: 1.5px dashed var(--raised-line); padding-bottom: 1px; cursor: pointer; }
-.name-input { font-size: 16px; }
-.pencil { border: none; background: transparent; color: var(--text-3); cursor: pointer; display: flex; padding: 2px; }
-.pencil:hover { color: var(--text-1); }
-
 /* `safe` centering + auto overflow: a device that cannot shrink enough to fit scrolls from its top-left
    edge instead of being cut off on both sides. */
 .stage {
@@ -79,6 +7,8 @@
   padding: 20px; min-height: 0; overflow: auto;
 }
 /* Zoomed from HomeComponent to fit the stage — see MAX_DEVICE_ZOOM. */
+.device-col { flex: none; display: flex; flex-direction: column; }
+.light-row { margin-bottom: 12px; }
 .device-stage { flex: none; }
 .hint { flex: none; font-size: 12.5px; color: var(--text-3); margin-top: 20px; text-align: center; }
 
@@ -104,6 +34,3 @@
 .empty-hint-link { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--accent); text-decoration: none; }
 .empty-hint-link:hover { text-decoration: underline; }
 
-/* ── New profile modal ──────────────────────────────────────────────────────── */
-.np-body { width: 280px; }
-.np-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

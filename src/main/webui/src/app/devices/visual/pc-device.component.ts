@@ -54,6 +54,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
  */
 @Component({
   selector: 'pc-device',
+  host: { '[class.picking]': 'selectedKind() !== null' },
   standalone: true,
   imports: [NgTemplateOutlet, PcKnobComponent, PcFaderComponent, PcLogoComponent],
   template: `
@@ -75,12 +76,12 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
           </div>
           <div class="sliders">
             @for (f of faders(); track f.index) {
-              <div class="slot fader-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + f.label"
+              <div class="slot fader-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + f.label" [class.picked]="f.selected"
                    (click)="emit('slider', f.index, false, $event)" (contextmenu)="emit('slider', f.index, true, $event)"
                    (keydown.enter)="emit('slider', f.index, false, $event)" (keydown.space)="emit('slider', f.index, false, $event); $event.preventDefault()">
                 <span class="s-label" [style.color]="f.off ? 'var(--text-3)' : f.labelColor"
                       [style.text-shadow]="f.off ? 'none' : '0 0 9px ' + f.labelColor + 'AA'">{{ f.label }}</span>
-                <pc-fader [value]="f.pct" [colors]="f.colors" [off]="f.off" [selected]="f.selected"
+                <pc-fader [value]="f.pct" [colors]="f.colors" [off]="f.off"
                           [height]="faderHeight()" [animClass]="f.anim" [animDuration]="f.dur" [breathMin]="f.bmin"></pc-fader>
                 @if (showChips() && f.chips.length) {
                   <div class="chips">
@@ -97,7 +98,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
             }
           </div>
           @if (hasLogo()) {
-            <div class="logo-wrap" role="button" tabindex="0" aria-label="Configure logo lighting"
+            <div class="logo-wrap" role="button" tabindex="0" aria-label="Configure logo lighting" [class.picked]="selectedKind() === 'logo'"
                  (click)="emit('logo', 0, false, $event)" (contextmenu)="emit('logo', 0, true, $event)"
                  (keydown.enter)="emit('logo', 0, false, $event)" (keydown.space)="emit('logo', 0, false, $event); $event.preventDefault()">
               <pc-logo [color]="logo().color" [off]="logo().off" [animClass]="logo().anim"
@@ -116,10 +117,10 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
     }
 
     <ng-template #knobTpl let-k>
-      <div class="slot knob-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + k.label"
+      <div class="slot knob-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + k.label" [class.picked]="k.selected"
            (click)="emit('dial', k.index, false, $event)" (contextmenu)="emit('dial', k.index, true, $event)"
            (keydown.enter)="emit('dial', k.index, false, $event)" (keydown.space)="emit('dial', k.index, false, $event); $event.preventDefault()">
-        <pc-knob [value]="k.pct" [color]="k.color" [off]="k.off" [selected]="k.selected" [size]="knobSize()"
+        <pc-knob [value]="k.pct" [color]="k.color" [off]="k.off" [size]="knobSize()"
                  [animClass]="k.anim" [animDuration]="k.dur" [breathMin]="k.bmin"></pc-knob>
         @if (showLabels()) { <span class="k-label">{{ k.label }}</span> }
         @if (showChips() && k.chips.length) {
@@ -153,6 +154,20 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
     .slot { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; outline: none; border-radius: 10px; }
     .slot:focus-visible, .logo-wrap:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-border-2); }
     .logo-wrap { outline: none; border-radius: 10px; }
+    /* Picking a control (the control page's rail): the selected one is boxed, the others outlined on hover. */
+    :host(.picking) .knob-slot.picked, :host(.picking) .knob-slot:hover {
+      border-radius: 14px; padding: 10px 26px 12px; margin: -10px -26px -12px;
+    }
+    :host(.picking) .knob-slot.picked { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-tint); }
+    :host(.picking) .knob-slot.picked .k-label { color: var(--accent-text); }
+    :host(.picking) .fader-slot.picked { box-shadow: 0 0 0 8px var(--accent-tint); outline: 2px solid var(--accent); outline-offset: 8px; background: var(--accent-tint); border-radius: 8px; }
+    :host(.picking) .logo-wrap.picked, :host(.picking) .logo-wrap:hover { border-radius: 14px; padding: 8px; margin: -8px; }
+    :host(.picking) .logo-wrap.picked { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-tint); }
+    :host(.picking) .knob-slot:not(.picked):hover, :host(.picking) .logo-wrap:not(.picked):hover {
+      box-shadow: 0 0 0 1px var(--line-2); background: rgba(255,255,255,0.04);
+    }
+    :host(.picking) .fader-slot:not(.picked):hover { box-shadow: 0 0 0 8px rgba(255,255,255,0.04); outline: 1px solid var(--line-2); outline-offset: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; }
+    :host(.picking) .knob-slot:not(.picked):hover .k-label { color: var(--text-1); }
     .fader-slot { gap: 9px; width: 65px; }
     .k-label, .s-label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: #8A909B; }
     /* Zero width so a wide chip overflows symmetrically into the inter-control gaps

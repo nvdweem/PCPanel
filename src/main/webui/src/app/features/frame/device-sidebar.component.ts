@@ -1,0 +1,269 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DeviceStateService } from '../../services/device-state.service';
+import { SelectedDeviceService } from '../../services/selected-device.service';
+import { SettingsService } from '../../services/settings.service';
+import { PlatformService } from '../../services/platform.service';
+import { IntegrationDataService } from '../commands/integration-data.service';
+import { IconComponent, StatusDotComponent } from '../../ui';
+import { AddDeviceModalComponent } from '../../pages/home/add-device-modal.component';
+import { DeviceSnapshotDto } from '../../models/generated/backend.types';
+import { SIDEBAR_RAIL, SidebarLayoutService } from './sidebar-layout.service';
+
+interface IntegrationRow { name: string; dot: 'ok' | 'idle' | 'connecting'; stateLabel: string; connected: boolean; }
+
+/** Longest label a collapsed tile or integration row shows: the start of the name, as fits the 84px rail. */
+const SHORT_LABEL = 4;
+
+/**
+ * The Home screen's left sidebar: devices, the enabled integrations and the version. It can be dragged wider or
+ * narrower by its right border and collapses to a rail of device tiles; both are remembered.
+ */
+@Component({
+  selector: 'app-device-sidebar',
+  standalone: true,
+  imports: [IconComponent, StatusDotComponent, AddDeviceModalComponent],
+  template: `
+    <aside class="sidebar" [class.collapsed]="collapsed()" [class.resizing]="resizing()"
+           [style.width.px]="collapsed() ? railWidth : layout.width()">
+      @if (!collapsed()) {
+        <div class="dev-head">
+          <span class="micro-label">DEVICES</span>
+          <span class="count">{{ devices().length }}</span>
+          <span class="spacer"></span>
+          <button class="add-dev" title="Add a device" aria-label="Add a device" (click)="addDeviceOpen.set(true)">
+            <pc-icon name="plus" [size]="14" [strokeWidth]="2.2"></pc-icon>
+          </button>
+        </div>
+
+        <div class="dev-list">
+          @for (d of devices(); track d.serial) {
+            <button class="dev-row" [class.active]="d.serial === selectedSerial()" (click)="select(d.serial)">
+              <span class="dev-icon"><pc-status-dot kind="ok" [size]="7"></pc-status-dot></span>
+              <span class="dev-meta">
+                <span class="dev-name" [attr.title]="d.displayName">{{ d.displayName }}</span>
+                <span class="dev-type">{{ typeLabel(d) }}</span>
+              </span>
+            </button>
+          }
+          @if (!devices().length) {
+            <div class="dev-empty">No devices</div>
+          }
+        </div>
+      } @else {
+        <div class="dev-head rail-head"></div>
+        <div class="dev-list rail-list">
+          @for (d of devices(); track d.serial) {
+            <button class="dev-row tile" [class.active]="d.serial === selectedSerial()" (click)="select(d.serial)"
+                    [attr.title]="d.displayName + ' · Connected'" [attr.aria-label]="d.displayName">
+              <span class="dev-icon tile-icon">
+                <span class="code">{{ shortLabel(d.displayName) }}</span>
+                <span class="tile-dot"><pc-status-dot kind="ok" [size]="7"></pc-status-dot></span>
+              </span>
+            </button>
+          }
+        </div>
+      }
+
+      <span class="spacer"></span>
+
+      @if (integrationRows().length) {
+        <div class="integrations">
+          @if (!collapsed()) { <span class="micro-label">INTEGRATIONS</span> }
+          <div class="int-list">
+            @for (r of integrationRows(); track r.name) {
+              <div class="int-row" [attr.title]="collapsed() ? r.name + ' · ' + r.stateLabel : null">
+                <pc-status-dot [kind]="r.dot" [size]="collapsed() ? 7 : 6"></pc-status-dot>
+                @if (collapsed()) {
+                  <span class="code">{{ shortLabel(r.name) }}</span>
+                } @else {
+                  <span class="int-name">{{ r.name }}</span>
+                  <span class="int-state" [class.ok]="r.connected">{{ r.stateLabel }}</span>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="foot">
+        <div class="ver mono" [attr.title]="collapsed() ? fullVersion() : null">{{ collapsed() ? (appVersion() ? 'v' + appVersion() : '') : fullVersion() }}</div>
+        @if (buildBranch() && !collapsed()) {
+          <div class="branch-badge mono" [title]="'Local build · branch ' + buildBranch() + (buildCommit() ? ' · commit ' + buildCommit() : '')">⎇ {{ buildBranch() }}@if (buildCommit()) { · {{ buildCommit() }} }</div>
+        }
+      </div>
+
+      <!-- The right border: drag to resize (expanded only), with the collapse handle in its middle. -->
+      <div class="edge" [class.can-resize]="!collapsed()" (pointerdown)="startResize($event)">
+        <button class="handle" (pointerdown)="$event.stopPropagation()" (click)="layout.toggleCollapsed()"
+                [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+                [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'">
+          <pc-icon [name]="collapsed() ? 'chevrons-right' : 'chevrons-left'" [size]="12" [strokeWidth]="2.2"></pc-icon>
+        </button>
+      </div>
+    </aside>
+
+    <app-add-device-modal [open]="addDeviceOpen()" (dismiss)="addDeviceOpen.set(false)"></app-add-device-modal>
+  `,
+  styles: [`
+    :host { display: flex; flex: none; }
+    .sidebar {
+      position: relative; flex: none; background: var(--sidebar); border-right: 1px solid var(--line-soft);
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .dev-head {
+      height: 56px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 8px;
+      padding: 0 18px 0 24px; margin-bottom: 10px; border-bottom: 1px solid var(--line-soft);
+    }
+    .dev-head .count { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
+    .rail-head { justify-content: center; padding: 0; }
+    .spacer { flex: 1; }
+    .add-dev {
+      display: flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+      border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel);
+      color: var(--text-2); cursor: pointer; padding: 0;
+    }
+    .add-dev:hover { color: var(--text-1); border-color: var(--line-2); }
+
+    .dev-list { padding: 0 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+    .dev-row {
+      display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-lg);
+      background: transparent; border: 1px solid transparent; cursor: pointer; text-align: left; width: 100%;
+    }
+    .dev-row:hover { background: #16181D; }
+    .dev-row.active { background: var(--accent-tint); border-color: var(--accent-border); }
+    .dev-icon { width: 36px; height: 36px; border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
+    .dev-row.active .dev-icon { border-color: var(--raised-line); }
+    .dev-meta { display: flex; flex-direction: column; min-width: 0; }
+    .dev-name { font-size: 13.5px; font-weight: 500; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dev-row.active .dev-name { color: var(--accent-text); }
+    .dev-type { font-size: 11px; color: var(--text-3); }
+    .dev-empty { padding: 8px 16px; color: var(--text-3); font-size: 12.5px; }
+
+    .rail-head { justify-content: center; padding: 0; }
+    .rail-list { padding: 0 10px; }
+    .tile { position: relative; justify-content: center; padding: 8px; }
+    .tile-icon { position: relative; width: 44px; height: 36px; }
+    .tile-dot { position: absolute; top: 4px; right: 4px; display: inline-flex; }
+    .code { font-family: var(--font-mono); font-size: 9px; letter-spacing: .04em; color: var(--text-2); overflow: hidden; white-space: nowrap; max-width: 100%; }
+    .tile.active .code { color: var(--accent-text); }
+    .integrations { padding: 14px 14px 4px; }
+    .integrations .micro-label { display: block; padding: 0 4px 10px; }
+    .int-list { display: flex; flex-direction: column; gap: 2px; }
+    .int-row { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px; }
+    .int-name { font-size: 12.5px; color: var(--text-soft); flex: 1; }
+    .int-state { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
+    .int-state.ok { color: var(--ok-text); }
+    .collapsed .integrations { padding: 10px 10px 4px; border-top: 1px solid var(--line-soft); }
+    .collapsed .int-row { justify-content: flex-start; gap: 6px; padding: 7px 4px 7px 12px; }
+    .collapsed .int-row:hover { background: #16181D; }
+
+    /* Aligned to the main bottom bar (74px) so the two read as one bar; min-height so it can grow. */
+    .foot {
+      min-height: 74px; flex: none; box-sizing: border-box; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center;
+      justify-content: center; gap: 4px 8px; padding: 12px 18px; border-top: 1px solid var(--line-soft); background: #0D0E12;
+    }
+    .collapsed .foot { padding: 12px 0; }
+    .ver { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+    .collapsed .ver { font-size: 9.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; box-sizing: border-box; }
+    .branch-badge {
+      font-size: 10.5px; line-height: 1; color: var(--accent-text);
+      background: var(--accent-tint-strong); border: 1px solid var(--accent-tint-strong);
+      border-radius: var(--r-sm, 5px); padding: 3px 7px; max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* Right border: a 7px hit area over the 1px line, with the collapse handle in its middle. */
+    .edge { position: absolute; top: 0; bottom: 0; right: -4px; width: 7px; z-index: 20; }
+    .edge.can-resize { cursor: col-resize; }
+    .edge::before { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 3px; background: transparent; transition: background .12s; }
+    .edge.can-resize:hover::before { background: var(--line-2); left: 3px; width: 1px; }
+    .resizing .edge::before, .resizing .edge.can-resize:hover::before { background: var(--accent); left: 2px; width: 3px; }
+    .handle {
+      position: absolute; top: 50%; left: -7px; transform: translateY(-50%); width: 22px; height: 44px; padding: 0;
+      display: flex; align-items: center; justify-content: center; border-radius: 11px; border: 1px solid var(--line-2);
+      background: var(--panel); color: var(--text-1); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      opacity: 0; transition: opacity .12s;
+    }
+    .sidebar:hover .handle, .handle:focus-visible { opacity: 1; }
+    .handle:hover { border-color: var(--text-3); }
+    .resizing .handle { opacity: 0; }
+  `],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DeviceSidebarComponent {
+  private readonly state = inject(DeviceStateService);
+  private readonly facade = inject(SelectedDeviceService);
+  private readonly settings = inject(SettingsService);
+  private readonly integrations = inject(IntegrationDataService);
+  private readonly platform = inject(PlatformService);
+  readonly layout = inject(SidebarLayoutService);
+
+  readonly railWidth = SIDEBAR_RAIL;
+  readonly devices = this.facade.devices;
+  readonly selectedSerial = this.facade.selectedSerial;
+  readonly collapsed = this.layout.collapsed;
+  readonly resizing = signal(false);
+  readonly addDeviceOpen = signal(false);
+
+  readonly appVersion = computed(() => this.platform.version());
+  /** Git branch and commit of a local (SNAPSHOT) build, so several running instances can be told apart. */
+  readonly buildBranch = computed(() => this.platform.branch());
+  readonly buildCommit = computed(() => this.platform.commit());
+  readonly fullVersion = computed(() => 'PCPanel Editor' + (this.appVersion() ? ' · v' + this.appVersion() : ''));
+
+  readonly integrationRows = computed<IntegrationRow[]>(() => {
+    const s = this.settings.settings.value();
+    if (!s) return [];
+    const rows: IntegrationRow[] = [];
+    // Green "connected" only with positive evidence of a live connection; otherwise
+    // an enabled integration is shown neutrally as "enabled" (never a false green).
+    if (s.obsEnabled) rows.push(row('OBS Studio', this.integrations.obsConnected(), this.integrations.obsScenes.isLoading()));
+    if (s.voicemeeterEnabled && this.platform.voicemeeterSupported()) rows.push(row('Voicemeeter', this.integrations.voicemeeterConnected(), this.integrations.vmAdvanced.isLoading()));
+    if (this.platform.waveLinkSupported() && this.integrations.waveLinkSettings.value()?.enabled) {
+      rows.push(row('Wave Link', this.integrations.waveLinkConnected(), this.integrations.waveLink.isLoading()));
+    }
+    if (s.oscEnabled) rows.push(row('OSC', this.integrations.oscListening(), this.integrations.oscStatus.isLoading()));
+    if (s.mqtt?.enabled) rows.push(row('MQTT', this.integrations.mqttConnected(), this.integrations.mqttStatus.isLoading()));
+    return rows;
+  });
+
+  select(serial: string): void { this.facade.select(serial); }
+
+  typeLabel(d: DeviceSnapshotDto): string {
+    return d.descriptor?.displayName || this.facade.friendlyType(d.deviceType);
+  }
+
+  /** The start of a name, uppercase, as a collapsed tile shows it. */
+  shortLabel(name: string): string {
+    const words = name.trim().split(/\s+/);
+    // "PCPanel Mini" → "MINI": a name that starts with the brand is told apart by what follows it.
+    const word = words.length > 1 && /^pcpanel$/i.test(words[0]) ? words[1] : words[0];
+    return (word ?? '').slice(0, SHORT_LABEL).toUpperCase();
+  }
+
+  startResize(ev: PointerEvent): void {
+    if (this.collapsed() || ev.button !== 0) return;
+    ev.preventDefault();
+    const startX = ev.clientX;
+    const startWidth = this.layout.width();
+    this.resizing.set(true);
+    const prevCursor = document.body.style.cursor;
+    document.body.style.cursor = 'col-resize';
+    const move = (e: PointerEvent) => this.layout.setWidth(startWidth + e.clientX - startX);
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.style.cursor = prevCursor;
+      this.resizing.set(false);
+      this.layout.commitWidth();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+}
+
+function row(name: string, connected: boolean, loading: boolean): IntegrationRow {
+  if (connected) return { name, dot: 'ok', stateLabel: 'connected', connected: true };
+  if (loading) return { name, dot: 'connecting', stateLabel: 'connecting', connected: false };
+  return { name, dot: 'idle', stateLabel: 'enabled', connected: false };
+}

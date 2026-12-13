@@ -30,6 +30,7 @@ const isOff = (c: string | undefined): boolean => !c || !c.trim();
     }
   `,
   styles: [`
+    :host { display: flex; flex-direction: column; gap: 8px; }
     .mute-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .mute-lbl { font-size: 11.5px; color: var(--text-2); }
   `],

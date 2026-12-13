@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { OverlayModule } from '@angular/cdk/overlay';
+import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { A11yModule } from '@angular/cdk/a11y';
 import { CommandCategory, CommandDef, CommandKind, COMMANDS, categoryLabel, Integration } from './command-catalog';
 import { IntegrationDataService } from './integration-data.service';
@@ -31,13 +31,14 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
         <ng-container [ngTemplateOutlet]="menu"></ng-container>
       </div>
     } @else {
-      <button #trigBtn class="pc-btn trigger" [class.primary]="variant() === 'primary'" [class.subtle]="variant() === 'subtle'"
+      <button #trigBtn [class]="variant() === 'chip' ? 'pc-chip dashed chip-trigger' : 'pc-btn trigger'"
+              [class.primary]="variant() === 'primary'" [class.subtle]="variant() === 'subtle'"
               cdkOverlayOrigin #trig="cdkOverlayOrigin" (click)="toggle(trigBtn)">
-        <pc-icon name="plus" [size]="variant() === 'subtle' ? 13 : 16" [strokeWidth]="2.4"></pc-icon> {{ triggerLabel() }}
+        <pc-icon name="plus" [size]="variant() === 'chip' ? 12 : variant() === 'subtle' ? 13 : 16" [strokeWidth]="variant() === 'chip' ? 2 : 2.4"></pc-icon> {{ triggerLabel() }}
       </button>
       <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="trig" [cdkConnectedOverlayOpen]="open()"
                    [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-                   [cdkConnectedOverlayWidth]="menuWidth()" [cdkConnectedOverlayOffsetY]="6"
+                   [cdkConnectedOverlayWidth]="menuWidth()" [cdkConnectedOverlayPositions]="positions()"
                    (backdropClick)="open.set(false)" (detach)="open.set(false)">
         <div class="popup" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
           <ng-container [ngTemplateOutlet]="menu"></ng-container>
@@ -72,6 +73,8 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
   styles: [`
     :host { display: block; }
     .trigger { padding: 11px; }
+    .chip-trigger { font: inherit; font-size: 12px; white-space: nowrap; }
+    .chip-trigger:hover { border-color: var(--accent); color: var(--text-1); }
     .trigger.primary { width: 100%; }
     /* Subtle variant: a small, low-emphasis "+ Add action" used inside dense editors (stepped-switch
        bands) so the actions themselves stay the focus, not the add button. */
@@ -112,7 +115,11 @@ export class CommandPickerComponent {
   readonly exclude = input<string[]>([]);
   readonly triggerLabel = input<string>('Add action');
   /** 'primary' = the prominent full-width CTA (control page); 'subtle' = a small dashed button (band editor). */
-  readonly variant = input<'primary' | 'subtle'>('primary');
+  /** chip: a small dashed "add action" chip whose menu opens right-aligned under it (the control page's slot rows). */
+  readonly variant = input<'primary' | 'subtle' | 'chip'>('primary');
+  readonly positions = computed<ConnectedPosition[]>(() => this.variant() === 'chip'
+    ? [{ originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 }, { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 }]
+    : [{ originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 }, { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 }]);
   /** Always show the list under a {@link triggerLabel} heading instead of a button that opens it. */
   readonly inline = input(false);
   readonly pick = output<CommandDef>();
@@ -125,7 +132,7 @@ export class CommandPickerComponent {
   /** Toggle the picker, sizing the overlay to the trigger button's current width. */
   toggle(trigger: HTMLElement): void {
     if (!this.open()) {
-      this.menuWidth.set(Math.max(240, Math.round(trigger.getBoundingClientRect().width)));
+      this.menuWidth.set(this.variant() === 'chip' ? 340 : Math.max(240, Math.round(trigger.getBoundingClientRect().width)));
       this.integrations.refreshSonarStatus();
     }
     this.open.set(!this.open());

@@ -54,7 +54,7 @@ export const VISUALIZER_PRESETS: Preset[] = [
 ];
 
 /**
- * The "Music visualizer" block of the Lighting page: when it shows, what it listens to, on which lights, and how it looks.
+ * The music visualizer popup: when it shows, what it listens to, on which lights, and how it looks.
  * Edits the profile's {@link VisualizerConfig}; the page saves it with the rest of the lighting.
  */
 @Component({
@@ -117,10 +117,16 @@ export const VISUALIZER_PRESETS: Preset[] = [
 
         <span class="lbl">Lights</span>
         @if (perControl()) {
-          <div class="chips">
-            <button class="pc-chip toggle" [class.on]="!cfg().lights.length" (click)="patch({ lights: [] })">All</button>
-            @for (chip of lightChips(); track chip.key) {
-              <button class="pc-chip toggle" [class.on]="cfg().lights.includes(chip.key)" (click)="toggleLight(chip.key)">{{ chip.label }}</button>
+          <div class="chip-rows">
+            <div class="chips">
+              <button class="pc-chip toggle" [class.on]="!cfg().lights.length" (click)="patch({ lights: [] })">All</button>
+            </div>
+            @for (row of lightRows(); track $index) {
+              <div class="chips">
+                @for (chip of row; track chip.key) {
+                  <button class="pc-chip toggle" [class.on]="cfg().lights.includes(chip.key)" (click)="toggleLight(chip.key)">{{ chip.label }}</button>
+                }
+              </div>
             }
           </div>
           <span class="hint">Lights you leave out keep their own look.</span>
@@ -137,8 +143,9 @@ export const VISUALIZER_PRESETS: Preset[] = [
     .lbl { font-size: 13px; color: var(--text-2); margin-top: 4px; }
     .hint { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
     .hint.warn { color: var(--warn, #FFB020); }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .pc-chip.toggle { cursor: pointer; border: 1px solid var(--line); background: var(--input); color: var(--text-2); font: inherit; font-size: 12px; }
+    .chip-rows { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+    .chips { display: flex; flex-wrap: nowrap; gap: 6px; }
+    .pc-chip.toggle { min-width: 48px; justify-content: center; cursor: pointer; border: 1px solid var(--line); background: var(--input); color: var(--text-2); font: inherit; font-size: 12px; }
     .pc-chip.toggle.on { background: var(--accent-tint); border-color: var(--accent-border-2); color: var(--accent-text); }
     .sources { display: flex; flex-direction: column; gap: 6px; }
     .src {
@@ -208,13 +215,16 @@ export class VisualizerCardComponent {
     };
   });
 
-  readonly lightChips = computed<LightChip[]>(() => {
-    const chips: LightChip[] = [];
-    for (let i = 0; i < this.knobCount(); i++) chips.push({ key: `knob:${i}`, label: `K${i + 1}` });
-    for (let i = 0; i < this.sliderCount(); i++) chips.push({ key: `slider:${i}`, label: `S${i + 1}` });
-    if (this.hasLabels()) for (let i = 0; i < this.sliderCount(); i++) chips.push({ key: `label:${i}`, label: `L${i + 1}` });
-    if (this.hasLogo()) chips.push({ key: 'logo', label: 'Logo' });
-    return chips;
+  /** The lights in device order, one row per kind: knobs, slider labels, sliders, the logo. */
+  readonly lightRows = computed<LightChip[][]>(() => {
+    const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+    const rows: LightChip[][] = [
+      range(this.knobCount()).map(i => ({ key: `knob:${i}`, label: `K${i + 1}` })),
+      this.hasLabels() ? range(this.sliderCount()).map(i => ({ key: `label:${i}`, label: `L${i + 1}` })) : [],
+      range(this.sliderCount()).map(i => ({ key: `slider:${i}`, label: `S${i + 1}` })),
+      this.hasLogo() ? [{ key: 'logo', label: 'Logo' }] : [],
+    ];
+    return rows.filter(r => r.length);
   });
 
   patch(part: Partial<VisualizerConfig>): void {

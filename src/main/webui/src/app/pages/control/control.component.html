@@ -1,199 +1,209 @@
-@if (snap(); as s) {
-  <div class="control-screen">
-    <!-- ── Context rail ──────────────────────────────────────────────────── -->
-    <aside class="rail">
-      <button class="back" (click)="back()">
-        <span class="pc-icon-btn sm"><pc-icon name="chevron-left" [size]="15"></pc-icon></span>
-        <span>Back</span>
-      </button>
-      <pc-history-buttons [corner]="true"></pc-history-buttons>
+<app-frame [serial]="serial()" [showBack]="true" (back)="back()">
+  @if (disconnected()) {
+    <div frameBanner class="banner warn" role="status">
+      <span class="banner-dot"></span>
+      <span><b>{{ snap()!.displayName }} is disconnected.</b> You can keep editing; changes are sent when it reconnects.</span>
+    </div>
+  }
+  @if (editingOtherProfile()) {
+    <div frameBanner class="banner" role="status">
+      <span>Editing the <b>base layer</b> profile “{{ targetProfile() }}” — the fallback used when “{{ snap()?.currentProfile }}” leaves this control empty.</span>
+    </div>
+  }
 
-      <div class="micro-label">CONFIGURING</div>
-      <div class="config-card">
-        @if (isSlider()) {
-          <pc-fader [value]="valuePct()" [colors]="[ledColor()]" [height]="120" [width]="40"></pc-fader>
-        } @else {
-          <pc-knob [value]="valuePct()" [color]="ledColor()" [size]="120"></pc-knob>
-        }
-        <div class="cc-title">
-          <div class="cc-name">{{ title() }} · {{ controlTypeLabel() }}</div>
-        </div>
-        <div class="cc-stats">
-          <div class="stat value"><div class="stat-val">{{ valuePct() }}%</div><div class="stat-label">VALUE</div></div>
-          @if (curveIsShaped()) {
-            <div class="stat actual"><div class="stat-val">{{ actualPct() }}%</div><div class="stat-label">ACTUAL</div></div>
-          }
-          <div class="stat actions"><div class="stat-val">{{ actionCount() }}</div><div class="stat-label">ACTIONS</div></div>
-        </div>
-      </div>
-
-      <!-- Per-control LED color (only meaningful in CUSTOM lighting mode) -->
-      <div class="micro-label">PER-CONTROL COLOR</div>
-      @if (isCustomLighting()) {
-        <pc-control-lighting [serial]="s.serial" [index]="idx()" [isSlider]="isSlider()"></pc-control-lighting>
-      } @else {
-        <div class="no-colors">
-          Per-control colors need <strong>Per-control</strong> lighting — this device is set to
-          <strong>{{ lightingModeLabel() }}</strong>.
-          <a [routerLink]="['/lighting', s.serial]">Open lighting editor →</a>
-        </div>
-      }
-
-      <span class="spacer"></span>
-
-      <div class="micro-label">CONTROL SETTINGS</div>
-      <div class="settings-block">
-        <div class="setting-row">
-          <span class="curve-row-label">Response curve</span>
-          <div class="curve-pick">
-            <pc-curve-graph class="peek" [curve]="activeCurve()" [size]="34"></pc-curve-graph>
-            <pc-select [options]="curveOptions()" [value]="activeCurve().id"
-                       (valueChange)="setCurve($any($event))"></pc-select>
+  @if (snap(); as s) {
+    <div class="control-screen">
+      <!-- ── Rail: lighting row, the device (pick another control), this control's lighting ─────────── -->
+      <aside class="rail" #rail>
+        <pc-lighting-bar class="rail-row"></pc-lighting-bar>
+        <div class="rail-device">
+          <div #railDevice class="rail-device-zoom" [style.zoom]="railZoom()">
+            <pc-device-renderer [serial]="s.serial" [showLabels]="true" [showChips]="true"
+                                [selectedKind]="selectedKind()" [selectedIndex]="idx()"
+                                (controlClick)="pickControl($event)"></pc-device-renderer>
           </div>
         </div>
-        <div class="trim">
-          <div class="pc-field">
-            <div class="pc-field-label">Trim min</div>
-            <input class="pc-field-input" type="number" min="0" max="100" [value]="knob().minTrim"
-                   (input)="setKnob('minTrim', +$any($event.target).value)">
-          </div>
-          <div class="pc-field">
-            <div class="pc-field-label">Trim max</div>
-            <input class="pc-field-input" type="number" min="0" max="100" [value]="knob().maxTrim"
-                   (input)="setKnob('maxTrim', +$any($event.target).value)">
-          </div>
-        </div>
-        <div class="pc-field">
-          <div class="pc-field-label">Debounce (ms)</div>
-          <input class="pc-field-input" type="number" min="0" max="200" [value]="knob().buttonDebounce"
-                 (input)="setKnob('buttonDebounce', clampDebounce(+$any($event.target).value))">
-        </div>
-        @if (defaultOverlay(); as f) {
-          <div class="setting-row overlay-icon">
-            <div>
-              <div class="oi-title">Overlay icon</div>
-              <div class="oi-sub">{{ isSlider() ? 'shown in the pop-up' : 'default for every action' }}</div>
+        @if (lighting.hasGlobalLighting()) {
+          @if (lightingMode() === 'CUSTOM') {
+            <div class="rail-block">
+              <div class="micro-label">PER-CONTROL COLOR</div>
+              <pc-control-lighting [kind]="selectedKind()" [index]="idx()"></pc-control-lighting>
             </div>
-            <ng-container *ngTemplateOutlet="iconPicker; context: { $implicit: f }"></ng-container>
-          </div>
-          <div class="pc-field">
-            <div class="pc-field-label">Overlay name</div>
-            <pc-template-input [mono]="false" placeholder="Automatic" [context]="f.context"
-                               [value]="knob()[f.name] || ''" (valueChange)="setKnob(f.name, $event)"></pc-template-input>
-          </div>
-        }
-      </div>
-
-      @if (!isSlider()) {
-        <div class="pc-hint">Knobs have five independent slots: turn, single press, double press, hold and on release.</div>
-      }
-    </aside>
-
-    <!-- ── Main config ───────────────────────────────────────────────────── -->
-    <main class="config-main">
-      @if (editingOtherProfile()) {
-        <div class="edit-banner">
-          Editing the <strong>base layer</strong> profile “{{ targetProfile() }}” — the fallback used when “{{ s.currentProfile }}” leaves this control empty.
-        </div>
-      }
-      <div class="tabs">
-        @if (isSlider()) {
-          <span class="tab active">↕ Slide</span>
-        } @else {
-          <button class="tab" [class.active]="activeSlot() === 'rotate'" (click)="setSlot('rotate')">↻ Rotate</button>
-          <button class="tab" [class.active]="activeSlot() === 'press'" (click)="setSlot('press')">Single press</button>
-          <button class="tab" [class.active]="activeSlot() === 'dblpress'" (click)="setSlot('dblpress')">Double press</button>
-          <button class="tab" [class.active]="activeSlot() === 'hold'" (click)="setSlot('hold')">Hold</button>
-          <button class="tab" [class.active]="activeSlot() === 'release'" (click)="setSlot('release')">On release</button>
-        }
-      </div>
-
-      <div class="config-body">
-        <!-- Action list -->
-        <div class="action-list">
-          <div class="al-head">
-            <span class="al-head-left">
-              <span class="micro-label">{{ activeSlot() === 'release' ? 'BUTTON ACTIONS · ON RELEASE' : activeSlot() === 'hold' ? 'BUTTON ACTIONS · ON HOLD' : activeSlot() !== 'rotate' ? 'BUTTON ACTIONS · ON PRESS' : isSlider() ? 'FADER ACTIONS · 0–100%' : 'DIAL ACTIONS · 0–100%' }}</span>
-              @if (showSeqToggle()) {
-                <button class="seq-toggle" (click)="toggleSlotMode()"
-                        [title]="currentSlotSignal()().type === 'sequential' ? 'One action per press, advancing each time. Click to run every action at once.' : 'Every action runs on each press. Click to advance one action per press instead.'">
-                  <span class="dash">—</span>{{ currentSlotSignal()().type === 'sequential' ? 'in sequence' : 'all at once' }}
-                  <pc-icon name="pencil" [size]="12"></pc-icon>
-                </button>
-              }
-            </span>
-            <span class="hint-sm">drag to reorder</span>
-          </div>
-
-          @if (!activeCommands().length) {
-            <div class="al-empty">
-              <pc-icon name="plus" [size]="18"></pc-icon>
-              <span>No actions yet — pick one on the right.</span>
-            </div>
+          } @else {
+            <pc-lighting-params></pc-lighting-params>
           }
+        }
+      </aside>
 
-          <div cdkDropList (cdkDropListDropped)="drop($event)" class="al-items">
-            @for (cmd of activeCommands(); track $index) {
-              <div class="action-item" cdkDrag [class.expanded]="expanded() === $index"
-                   (cdkDragStarted)="onDragStarted()" (cdkDragEnded)="onDragEnded()">
-                <div class="ai-head" cdkDragHandle (click)="onHeadClick($index)">
-                  <span class="grip"><pc-icon name="grip" [size]="14"></pc-icon></span>
-                  <span class="ai-icon"><pc-icon [name]="iconFor(cmd)" [size]="14"></pc-icon></span>
-                  @if (mapParams(cmd); as mp) {
-                    <pc-mapping-preview class="ai-map" [dialParams]="mp"
-                                        [responseCurve]="activeCurve()" [trim]="knob()"></pc-mapping-preview>
-                  }
-                  <span class="ai-name">{{ labelFor(cmd) }}</span>
-                  <pc-icon [name]="expanded() === $index ? 'chevron-up' : 'chevron-down'" [size]="14" [strokeWidth]="2.5" class="chev"></pc-icon>
-                  <button class="del" (click)="$event.stopPropagation(); removeCommand($index)"><pc-icon name="trash" [size]="14"></pc-icon></button>
+      <!-- ── Main column: the control's slots, stacked ──────────────────────────────────────────── -->
+      <main class="config-main">
+        <div class="slots">
+          @if (isLogo()) {
+            <div class="micro-label">LOGO</div>
+            <section class="slot-card logo-card">
+              <span class="logo-note">The logo cannot have actions</span>
+            </section>
+          } @else {
+            <div class="control-head">
+              <div class="micro-label">{{ title() }} · {{ controlTypeLabel() }}</div>
+              <button class="pc-icon-btn" [class.accent]="controlSettingsChanged()" [class.open]="popup() === 'control'"
+                      [attr.title]="title() + ' settings'" [attr.aria-label]="title() + ' settings'"
+                      cdkOverlayOrigin #ctlGear="cdkOverlayOrigin" (click)="togglePopup('control')">
+                <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon>
+              </button>
+              <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="ctlGear" [cdkConnectedOverlayOpen]="popup() === 'control'"
+                           [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                           [cdkConnectedOverlayPositions]="popupBelowStart" [cdkConnectedOverlayWidth]="440"
+                           (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
+                <div class="pc-popup">
+                  <ng-container *ngTemplateOutlet="overlayBlock; context: { $implicit: defaultOverlay(), placeholder: 'Automatic' }"></ng-container>
                 </div>
-                @if (expanded() === $index && defFor(cmd)) {
-                  <div class="ai-body">
-                    <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand($index, $event)"
-                                       [showMapping]="activeSlot() === 'rotate'" [responseCurve]="activeCurve()"
-                                       [trim]="knob()" [profiles]="s.profiles" [templateContext]="templateContext()"></pc-command-fields>
+              </ng-template>
+            </div>
+
+            @for (v of slots(); track v.slot) {
+              @let slot = v.slot;
+              @let cmds = sig(slot)().commands;
+              <section class="slot-card" [attr.data-slot]="slot">
+                <div class="slot-head">
+                  <span class="slot-glyph">{{ v.glyph }}</span>
+                  <span class="slot-meta">
+                    <span class="slot-name">{{ v.title }}</span>
+                    <span class="slot-count" [class.none]="!cmds.length">{{ countLabel(slot) }}</span>
+                  </span>
+                  @if (slot !== 'rotate' && cmds.length >= 2) {
+                    <button class="seq-toggle" (click)="toggleSlotMode(slot)" title="Run the actions all at once or one after another">
+                      <span class="dash">—</span>{{ sig(slot)().type === 'sequential' ? 'in sequence' : 'all at once' }}
+                      <pc-icon name="pencil" [size]="12"></pc-icon>
+                    </button>
+                  }
+                  <span class="spacer"></span>
+                  <div class="slot-tools">
+                    @if (slot === 'rotate') {
+                      <span class="pill" title="Where the control is now"><span class="pill-label">VALUE</span><span class="pill-val value">{{ valuePct() }}%</span></span>
+                      @if (curveIsShaped()) {
+                        <span class="pill" title="What the actions receive, after the response curve"><span class="pill-label">ACTUAL</span><span class="pill-val actual">{{ actualPct() }}%</span></span>
+                      }
+                      <pc-select class="curve-select" title="Response curve" [options]="curveOptions()" [value]="activeCurve().id"
+                                 (valueChange)="setCurve($any($event))">
+                        <pc-mapping-preview selectPrefix class="curve-peek" [dialParams]="fullRange" [responseCurve]="activeCurve()"></pc-mapping-preview>
+                      </pc-select>
+                    }
+                    @if (showGear(slot)) {
+                      <button class="pc-icon-btn" [class.accent]="slotSettingsChanged(slot)" [class.open]="popup() === 'gear:' + slot"
+                              [attr.title]="v.title + ' settings'" [attr.aria-label]="v.title + ' settings'"
+                              cdkOverlayOrigin #gear="cdkOverlayOrigin" (click)="togglePopup('gear:' + slot)">
+                        <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon>
+                      </button>
+                      <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="gear" [cdkConnectedOverlayOpen]="popup() === 'gear:' + slot"
+                                   [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                                   [cdkConnectedOverlayPositions]="popupBelowEnd" [cdkConnectedOverlayWidth]="440"
+                                   (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
+                        <div class="pc-popup">
+                          @if (slot === 'rotate') {
+                            <div class="trim">
+                              <div class="pc-field">
+                                <div class="pc-field-label">Trim min</div>
+                                <input class="pc-field-input" type="number" min="0" max="100" [value]="knob().minTrim"
+                                       (input)="setKnob('minTrim', +$any($event.target).value)">
+                              </div>
+                              <div class="pc-field">
+                                <div class="pc-field-label">Trim max</div>
+                                <input class="pc-field-input" type="number" min="0" max="100" [value]="knob().maxTrim"
+                                       (input)="setKnob('maxTrim', +$any($event.target).value)">
+                              </div>
+                            </div>
+                          } @else {
+                            <div class="pc-field" title="Ignores extra presses that come in faster than this">
+                              <div class="pc-field-label">Debounce (ms)</div>
+                              <input class="pc-field-input" type="number" min="0" max="200" [value]="knob().buttonDebounce"
+                                     (input)="setKnob('buttonDebounce', clampDebounce(+$any($event.target).value))">
+                            </div>
+                          }
+                          @if (slotOverlay(slot); as f) {
+                            <ng-container *ngTemplateOutlet="overlayBlock; context: { $implicit: f, placeholder: knob().overlayName || 'Automatic', divided: true }"></ng-container>
+                          }
+                        </div>
+                      </ng-template>
+                    }
+                    <pc-command-picker [kind]="kindOf(slot)" variant="chip" triggerLabel="add action" (pick)="addCommand(slot, $event)"></pc-command-picker>
+                  </div>
+                </div>
+
+                @if (cmds.length) {
+                  <div cdkDropList (cdkDropListDropped)="drop(slot, $event)" class="al-items">
+                    @for (cmd of cmds; track $index; let i = $index) {
+                      @let key = slot + ':' + i;
+                      <div class="action-item" cdkDrag [class.expanded]="expanded() === key"
+                           (cdkDragStarted)="onDragStarted()" (cdkDragEnded)="onDragEnded()">
+                        <div class="ai-head" cdkDragHandle (click)="onHeadClick(slot, i)">
+                          <span class="grip" title="Drag to reorder"><pc-icon name="grip" [size]="14"></pc-icon></span>
+                          <span class="ai-icon"><pc-icon [name]="iconFor(cmd)" [size]="14"></pc-icon></span>
+                          @if (mapParams(slot, cmd); as mp) {
+                            <span class="map-wrap" (click)="$event.stopPropagation()">
+                              <button type="button" class="map-btn" title="Input mapping" aria-label="Input mapping"
+                                      [class.open]="popup() === 'map:' + key"
+                                      cdkOverlayOrigin #map="cdkOverlayOrigin" (click)="togglePopup('map:' + key)">
+                                <pc-mapping-preview class="ai-map" [dialParams]="mp" [responseCurve]="activeCurve()" [trim]="knob()"></pc-mapping-preview>
+                              </button>
+                              <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="map" [cdkConnectedOverlayOpen]="popup() === 'map:' + key"
+                                           [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                                           [cdkConnectedOverlayPositions]="popupBelowStart" [cdkConnectedOverlayWidth]="440"
+                                           (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
+                                <div class="pc-popup map-pop">
+                                  <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)"
+                                                     [mappingOnly]="true" [responseCurve]="activeCurve()" [trim]="knob()"
+                                                     [profiles]="s.profiles" [templateContext]="templateContext(slot)"></pc-command-fields>
+                                </div>
+                              </ng-template>
+                            </span>
+                          }
+                          <span class="ai-name">{{ labelFor(cmd) }}</span>
+                          <pc-icon [name]="expanded() === key ? 'chevron-up' : 'chevron-down'" [size]="14" [strokeWidth]="2.5" class="chev"></pc-icon>
+                          <button class="del" title="Remove" aria-label="Remove this action" (click)="$event.stopPropagation(); removeCommand(slot, i)"><pc-icon name="trash" [size]="14"></pc-icon></button>
+                        </div>
+                        @if (expanded() === key && defFor(cmd)) {
+                          <div class="ai-body">
+                            <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)"
+                                               [responseCurve]="activeCurve()" [trim]="knob()" [profiles]="s.profiles"
+                                               [templateContext]="templateContext(slot)"></pc-command-fields>
+                          </div>
+                        }
+                      </div>
+                    }
                   </div>
                 }
-              </div>
+              </section>
             }
-          </div>
-
-          @if (slotOverlay(); as f) {
-            <div class="slot-overlay">
-              <div class="micro-label">OVERLAY · {{ slotOverlayLabel() }}</div>
-              <div class="so-row">
-                <ng-container *ngTemplateOutlet="iconPicker; context: { $implicit: f }"></ng-container>
-                <pc-template-input class="so-name" [mono]="false" [placeholder]="knob().overlayName || 'Automatic'" [context]="f.context"
-                                   [value]="knob()[f.name] || ''" (valueChange)="setKnob(f.name, $event)"></pc-template-input>
-              </div>
-            </div>
           }
         </div>
+      </main>
+    </div>
+  } @else {
+    <div class="loading-screen"><span class="micro-label">Loading control…</span></div>
+  }
+</app-frame>
 
-        <!-- Add column -->
-        <div class="add-col">
-          <pc-command-picker [kind]="slotKind()" [inline]="true" (pick)="addCommand($event)"></pc-command-picker>
-        </div>
-      </div>
-    </main>
+<!-- An overlay icon and name: the control's default, or a slot's own. -->
+<ng-template #overlayBlock let-f let-placeholder="placeholder" let-divided="divided">
+  <div class="slot-overlay" [class.divided]="divided">
+    <div class="micro-label">OVERLAY</div>
+    <div class="so-row">
+      <button class="oi-pick" cdkOverlayOrigin #oi="cdkOverlayOrigin" (click)="iconPickerOpen.set(f.icon); refreshProcesses()"
+              [title]="knob()[f.icon] || f.icon === 'overlayIcon' ? 'Overlay icon' : 'Same as the default overlay icon'">
+        <span class="oi-tile" [class.inherited]="!knob()[f.icon] && f.icon !== 'overlayIcon'">
+          @if (overlayIconPreview(f.icon); as src) {
+            <img [src]="src" alt="">
+          } @else {
+            {{ (knob()[f.icon] || (f.icon !== 'overlayIcon' && knob().overlayIcon) || '?').charAt(0).toUpperCase() }}
+          }
+        </span>
+        <pc-icon name="pencil" [size]="13"></pc-icon>
+      </button>
+      <pc-template-input class="so-name" [mono]="false" [placeholder]="placeholder" [context]="f.context"
+                         [value]="knob()[f.name] || ''" (valueChange)="setKnob(f.name, $event)"></pc-template-input>
+    </div>
   </div>
-} @else {
-  <div class="loading-screen"><span class="micro-label">Loading control…</span></div>
-}
-
-<!-- The overlay icon picker of one field: the control's default, or a button slot's own. -->
-<ng-template #iconPicker let-f>
-  <button class="oi-pick" cdkOverlayOrigin #oi="cdkOverlayOrigin" (click)="iconPickerOpen.set(f.icon); refreshProcesses()"
-          [title]="knob()[f.icon] || f.icon === 'overlayIcon' ? 'Overlay icon' : 'Same as the default overlay icon'">
-    <span class="oi-tile" [class.inherited]="!knob()[f.icon] && f.icon !== 'overlayIcon'">
-      @if (overlayIconPreview(f.icon); as src) {
-        <img [src]="src" alt="">
-      } @else {
-        {{ (knob()[f.icon] || (f.icon !== 'overlayIcon' && knob().overlayIcon) || '?').charAt(0).toUpperCase() }}
-      }
-    </span>
-    <pc-icon name="pencil" [size]="13"></pc-icon>
-  </button>
   <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="oi" [cdkConnectedOverlayOpen]="iconPickerOpen() === f.icon"
                [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                [cdkConnectedOverlayWidth]="280" [cdkConnectedOverlayOffsetY]="6"

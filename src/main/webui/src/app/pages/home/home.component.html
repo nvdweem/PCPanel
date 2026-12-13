@@ -1,144 +1,39 @@
-<div class="home">
-  <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="logo-tile"><span class="logo-ring"></span></span>
-      <span class="brand-name">PCPanel</span>
-    </div>
-
-    <div class="dev-head">
-      <span class="micro-label">DEVICES</span>
-      <span class="count">{{ devices().length }}</span>
-      <span class="spacer"></span>
-      <button class="add-dev" title="Add a device" aria-label="Add a device" (click)="openAddDevice()">
-        <pc-icon name="plus" [size]="14" [strokeWidth]="2.2"></pc-icon>
-      </button>
-    </div>
-
-    <div class="dev-list">
-      @for (d of devices(); track d.serial) {
-        <button class="dev-row" [class.active]="d.serial === selectedSerial()" (click)="select(d.serial)">
-          <span class="dev-icon">
-            <pc-status-dot [kind]="statusFor(d.serial)" [size]="7"></pc-status-dot>
-          </span>
-          <span class="dev-meta">
-            <span class="dev-name">{{ d.displayName }}</span>
-            <span class="dev-type">{{ deviceTypeLabel(d) }}</span>
-          </span>
-        </button>
-      }
-      @if (!devices().length) {
-        <div class="dev-empty">No devices</div>
-      }
-    </div>
-
-    <span class="spacer"></span>
-
-    @if (integrationRows().length) {
-      <div class="integrations">
-        <span class="micro-label">INTEGRATIONS</span>
-        <div class="int-list">
-          @for (r of integrationRows(); track r.name) {
-            <div class="int-row">
-              <pc-status-dot [kind]="r.dot" [size]="6"></pc-status-dot>
-              <span class="int-name">{{ r.name }}</span>
-              <span class="int-state" [class.ok]="r.connected">{{ r.stateLabel }}</span>
-            </div>
-          }
-        </div>
+<app-frame [serial]="selectedSerial()" [sidebar]="true">
+  <section class="stage" #stage>
+    @if (!ready()) {
+      <div class="loading">
+        <pc-spinner [size]="26"></pc-spinner>
+        <div class="skeleton"><span></span><span></span></div>
       </div>
-    }
+    } @else if (!hasDevices()) {
+      <div class="empty">
+        <div class="empty-icon"><pc-icon name="usb" [size]="30" [strokeWidth]="1.5"></pc-icon></div>
+        <div class="empty-title">No PCPanel connected</div>
+        <div class="empty-sub">Plug a device in over USB — it's detected automatically.</div>
+        <div class="empty-scan mono"><pc-spinner [size]="11" [thickness]="2"></pc-spinner> scanning for devices…</div>
 
-    <div class="foot">
-      <div class="ver mono">PCPanel Editor@if (appVersion()) { · v{{ appVersion() }} }</div>
-      @if (buildBranch()) {
-        <div class="branch-badge mono" [title]="'Local build · branch ' + buildBranch() + (buildCommit() ? ' · commit ' + buildCommit() : '')">⎇ {{ buildBranch() }}@if (buildCommit()) { · {{ buildCommit() }} }</div>
-      }
-    </div>
-  </aside>
-
-  <!-- ── Main ─────────────────────────────────────────────────────────────── -->
-  <main class="main">
-    <header class="topbar">
-      @if (selected()) {
-        @if (editingName()) {
-          <input class="pc-inline-name name-input" [value]="selected()!.displayName" autofocus
-                 (keydown.enter)="commitRename($any($event.target).value)"
-                 (blur)="commitRename($any($event.target).value)">
-        } @else {
-          <span class="name" (click)="startRename()">{{ selected()!.displayName }}</span>
-          <button class="pencil" (click)="startRename()"><pc-icon name="pencil" [size]="13"></pc-icon></button>
+        @if (os() === 'linux') {
+          <div class="empty-hint">
+            <div class="empty-hint-title">Plugged in but not showing up?</div>
+            <div class="empty-hint-body">Linux needs a one-time udev rule so PCPanel can open the device — without it the device is detected but won't connect. The <strong>.deb</strong> installs it automatically; for the <strong>Flatpak</strong> or <strong>AppImage</strong> add the rule from the setup guide yourself, then simply <strong>unplug the PCPanel and plug it back in</strong> — no restart needed.</div>
+            <a class="empty-hint-link" href="https://github.com/nvdweem/PCPanel/blob/main/linux.md" target="_blank" rel="noopener noreferrer">Linux setup guide <pc-icon name="external-link" [size]="12"></pc-icon></a>
+          </div>
         }
-      }
-      <span class="spacer"></span>
-      @if (selectedRemovable()) {
-        <button class="pc-btn ghost danger-text" (click)="removeSelected()" title="Remove this device">
-          <pc-icon name="trash" [size]="14"></pc-icon> Remove
-        </button>
-      }
-      <pc-connection-badge [state]="connState()"></pc-connection-badge>
-      <button class="pc-icon-btn" title="Report a problem" aria-label="Report a problem" (click)="openReport()">
-        <pc-icon name="bug" [size]="17" [strokeWidth]="1.8"></pc-icon>
-      </button>
-      <button class="pc-btn primary icon" title="Settings" aria-label="Settings" (click)="openSettings()">
-        <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon>
-      </button>
-      <pc-history-buttons></pc-history-buttons>
-    </header>
-
-    <section class="stage" #stage>
-      @if (!ready()) {
-        <div class="loading">
-          <pc-spinner [size]="26"></pc-spinner>
-          <div class="skeleton"><span></span><span></span></div>
-        </div>
-      } @else if (!hasDevices()) {
-        <div class="empty">
-          <div class="empty-icon"><pc-icon name="usb" [size]="30" [strokeWidth]="1.5"></pc-icon></div>
-          <div class="empty-title">No PCPanel connected</div>
-          <div class="empty-sub">Plug a device in over USB — it's detected automatically.</div>
-          <div class="empty-scan mono"><pc-spinner [size]="11" [thickness]="2"></pc-spinner> scanning for devices…</div>
-
-          @if (os() === 'linux') {
-            <div class="empty-hint">
-              <div class="empty-hint-title">Plugged in but not showing up?</div>
-              <div class="empty-hint-body">Linux needs a one-time udev rule so PCPanel can open the device — without it the device is detected but won't connect. The <strong>.deb</strong> installs it automatically; for the <strong>Flatpak</strong> or <strong>AppImage</strong> add the rule from the setup guide yourself, then simply <strong>unplug the PCPanel and plug it back in</strong> — no restart needed.</div>
-              <a class="empty-hint-link" href="https://github.com/nvdweem/PCPanel/blob/main/linux.md" target="_blank" rel="noopener noreferrer">Linux setup guide <pc-icon name="external-link" [size]="12"></pc-icon></a>
-            </div>
-          }
-          @if (os() === 'mac') {
-            <div class="empty-hint">
-              <div class="empty-hint-title">Plugged in but not showing up?</div>
-              <div class="empty-hint-body">macOS needs the <strong>Input Monitoring</strong> permission: System Settings → Privacy &amp; Security → Input Monitoring → enable PCPanel, then quit and reopen PCPanel. Also click <strong>Allow</strong> on the USB-device prompt the first time you plug it in.</div>
-            </div>
-          }
-        </div>
-      } @else if (selected()) {
+        @if (os() === 'mac') {
+          <div class="empty-hint">
+            <div class="empty-hint-title">Plugged in but not showing up?</div>
+            <div class="empty-hint-body">macOS needs the <strong>Input Monitoring</strong> permission: System Settings → Privacy &amp; Security → Input Monitoring → enable PCPanel, then quit and reopen PCPanel. Also click <strong>Allow</strong> on the USB-device prompt the first time you plug it in.</div>
+          </div>
+        }
+      </div>
+    } @else if (selected()) {
+      <div class="device-col">
+        <pc-lighting-bar #bar class="light-row"></pc-lighting-bar>
         <div class="device-stage" #deviceStage [style.zoom]="deviceZoom()">
           <pc-device-renderer [serial]="selected()!.serial" [showLabels]="true" [showChips]="showAssignments()" (controlClick)="onControlClick($event)"></pc-device-renderer>
         </div>
-        <div class="hint" #hint>Click a knob or slider to configure it · press a knob for its button action</div>
-      }
-    </section>
-
-    @if (selected()) {
-      <pc-bottom-bar [serial]="selected()!.serial" [showProfile]="true" active="home"
-                     (newProfile)="newProfileOpen.set(true)"></pc-bottom-bar>
-    }
-  </main>
-
-  <!-- New profile modal -->
-  <pc-modal [open]="newProfileOpen()" heading="New profile" (dismiss)="newProfileOpen.set(false)">
-    <div class="np-body">
-      <input class="pc-input" placeholder="Profile name" [value]="newProfileName()"
-             (input)="newProfileName.set($any($event.target).value)" (keydown.enter)="createProfile()" autofocus>
-      <div class="np-actions">
-        <button class="pc-btn ghost" (click)="newProfileOpen.set(false)">Cancel</button>
-        <button class="pc-btn primary" (click)="createProfile()">Create</button>
       </div>
-    </div>
-  </pc-modal>
-
-  <!-- Add device (Deej / serial) modal -->
-  <app-add-device-modal [open]="addDeviceOpen()" (dismiss)="addDeviceOpen.set(false)"></app-add-device-modal>
-</div>
+      <div class="hint" #hint>Click a knob or slider to configure it · press a knob for its button action</div>
+    }
+  </section>
+</app-frame>

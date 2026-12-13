@@ -41,6 +41,7 @@ class ManagedOption<T> implements Highlightable {
     <button type="button" class="trigger" [class.block]="block()" cdkOverlayOrigin #trigger="cdkOverlayOrigin"
             role="combobox" [attr.aria-expanded]="open()" (click)="toggle()" (keydown)="onKey($event)">
       @if (microLabel()) { <span class="micro-label">{{ microLabel() }}</span> }
+      <ng-content select="[selectPrefix]"></ng-content>
       @if (selectedIcon(); as icon) { <img class="ico" [src]="icon" alt=""> }
       <span class="val" [style.font-family]="selectedFont()">{{ selectedLabel() }}</span>
       <pc-icon name="chevron-down" [size]="13" [strokeWidth]="2.5"></pc-icon>

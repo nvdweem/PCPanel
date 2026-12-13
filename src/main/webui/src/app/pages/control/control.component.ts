@@ -1,41 +1,43 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { HistoryButtonsComponent } from '../../features/history/history-buttons.component';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { HistoryService } from '../../services/history.service';
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
+import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { Command, Commands, CurveDefinition, KnobSetting } from '../../models/generated/backend.types';
-import {
-  AppPickerComponent, IconComponent, SelectComponent, SelectOption, TemplateInputComponent, ToastService,
-} from '../../ui';
+import { Command, Commands, CurveDefinition, DeviceSnapshotDto, KnobSetting } from '../../models/generated/backend.types';
+import { AppPickerComponent, IconComponent, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { SettingsService } from '../../services/settings.service';
-import { CurveGraphComponent } from '../../features/curves/curve-graph.component';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
-import { PcKnobComponent } from '../../devices/visual/pc-knob.component';
-import { PcFaderComponent } from '../../devices/visual/pc-fader.component';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
 import { CommandFieldsComponent } from '../../features/commands/command-fields.component';
 import { CommandPickerComponent } from '../../features/commands/command-picker.component';
 import { MappingPreviewComponent } from '../../features/commands/mapping-preview.component';
 import { DialParams } from '../../features/commands/mapping-curve.util';
 import { ControlLightingComponent } from '../../features/lighting/control-lighting.component';
+import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
+import { LightingParamsComponent } from '../../features/lighting/lighting-params.component';
+import { LightingEditor } from '../../features/lighting/lighting-editor.service';
+import { AppFrameComponent } from '../../features/frame/app-frame.component';
+import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
+import { ControlClick } from '../../devices/visual/control-click';
 import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
-import { OverlayModule } from '@angular/cdk/overlay';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
 
-const EMPTY: Commands = { commands: [], type: 'allAtOnce' };
+interface SlotView { slot: Slot; title: string; glyph: string; }
+
 const EMPTY_KNOB: KnobSetting = {
   minTrim: 0, maxTrim: 100, logarithmic: false, overlayIcon: '', overlayName: '', buttonDebounce: 50,
   turnOverlayIcon: '', turnOverlayName: '',
   pressOverlayIcon: '', pressOverlayName: '', dblPressOverlayIcon: '', dblPressOverlayName: '',
   holdOverlayIcon: '', holdOverlayName: '', releaseOverlayIcon: '', releaseOverlayName: '',
 };
+const DEFAULT_DEBOUNCE = EMPTY_KNOB.buttonDebounce;
 
 type OverlayIconKey = 'overlayIcon' | 'turnOverlayIcon' | 'pressOverlayIcon' | 'dblPressOverlayIcon' | 'holdOverlayIcon' | 'releaseOverlayIcon';
 type OverlayNameKey = 'overlayName' | 'turnOverlayName' | 'pressOverlayName' | 'dblPressOverlayName' | 'holdOverlayName' | 'releaseOverlayName';
@@ -47,26 +49,40 @@ interface OverlayField {
   context: TemplateContext;
 }
 
-/** The overlay fields of each action slot, and the caption of its overlay block. */
-const SLOT_OVERLAY: Record<Slot, { icon: OverlayIconKey; name: OverlayNameKey; label: string }> = {
-  rotate: { icon: 'turnOverlayIcon', name: 'turnOverlayName', label: 'ON ROTATE' },
-  press: { icon: 'pressOverlayIcon', name: 'pressOverlayName', label: 'ON PRESS' },
-  dblpress: { icon: 'dblPressOverlayIcon', name: 'dblPressOverlayName', label: 'ON DOUBLE PRESS' },
-  hold: { icon: 'holdOverlayIcon', name: 'holdOverlayName', label: 'ON HOLD' },
-  release: { icon: 'releaseOverlayIcon', name: 'releaseOverlayName', label: 'ON RELEASE' },
+/** The overlay fields of each action slot. */
+const SLOT_OVERLAY: Record<Slot, { icon: OverlayIconKey; name: OverlayNameKey }> = {
+  rotate: { icon: 'turnOverlayIcon', name: 'turnOverlayName' },
+  press: { icon: 'pressOverlayIcon', name: 'pressOverlayName' },
+  dblpress: { icon: 'dblPressOverlayIcon', name: 'dblPressOverlayName' },
+  hold: { icon: 'holdOverlayIcon', name: 'holdOverlayName' },
+  release: { icon: 'releaseOverlayIcon', name: 'releaseOverlayName' },
 };
+const KNOB_SLOTS: SlotView[] = [
+  { slot: 'rotate', title: 'Rotate', glyph: '↻' },
+  { slot: 'press', title: 'Single press', glyph: '●' },
+  { slot: 'dblpress', title: 'Double press', glyph: '●●' },
+  { slot: 'hold', title: 'Hold', glyph: '━' },
+  { slot: 'release', title: 'On release', glyph: '○' },
+];
+const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
 /** Last entry of the curve picker: opens the library rather than selecting a curve. */
 const EDIT_CURVES = '__edit-curves__';
+/** Largest zoom of the device in the rail; it shrinks to fit a narrower rail. */
+const RAIL_DEVICE_ZOOM = 1.1;
 
+/**
+ * One control of a device: every action slot as a stacked card in the main column, and in the rail the device itself
+ * (to pick another control), its lighting row and the control's own lighting. The logo has lighting only.
+ */
 @Component({
   selector: 'app-control',
   standalone: true,
-  imports: [HistoryButtonsComponent, 
-    DragDropModule, OverlayModule, RouterLink, IconComponent, SelectComponent,
-    AppPickerComponent, PcKnobComponent, PcFaderComponent, CommandFieldsComponent,
-    ControlLightingComponent, MappingPreviewComponent, CommandPickerComponent,
-    CurveGraphComponent, TemplateInputComponent, NgTemplateOutlet,
+  imports: [
+    AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
+    AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
+    MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent,
   ],
+  providers: [LightingEditor],
   templateUrl: './control.component.html',
   styleUrl: './control.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,19 +97,33 @@ export class ControlComponent {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  readonly lighting = inject(LightingEditor);
 
   readonly serial = input.required<string>();
-  readonly index = input.required<string>();           // analog index as string
-  readonly idx = computed(() => +this.index());
-  readonly slot = input<string>('');                   // optional ?slot= query param: open that tab
+  /** The analog index as a string, or "logo". */
+  readonly index = input.required<string>();
+  readonly isLogo = computed(() => this.index() === 'logo');
+  readonly idx = computed(() => this.isLogo() ? -1 : +this.index());
+  readonly slot = input<string>('');                   // optional ?slot= query param: scroll to that slot
   readonly editProfile = input<string>('', { alias: 'profile' }); // optional ?profile=: edit this profile (e.g. the base layer) instead of the active one
+
+  /** The live snapshot, else the last one seen: a device that disconnects stays editable until it is back. */
+  private readonly liveSnap = this.state.snapshotFor(this.serial);
+  private lastSnap: DeviceSnapshotDto | null = null;
+  readonly snap = computed(() => {
+    const live = this.liveSnap();
+    if (live) this.lastSnap = live;
+    else if (this.lastSnap && this.lastSnap.serial !== this.serial()) this.lastSnap = null;
+    return live ?? this.lastSnap;
+  });
+  readonly disconnected = computed(() => !this.liveSnap() && !!this.snap());
 
   /** The profile actually being edited: the ?profile= override, else the device's active profile. */
   readonly targetProfile = computed(() => this.editProfile() || this.snap()?.currentProfile || '');
   /** True when editing a profile other than the active one (so the UI can flag it). */
   readonly editingOtherProfile = computed(() => !!this.editProfile() && this.editProfile() !== (this.snap()?.currentProfile ?? ''));
 
-  readonly snap = this.state.snapshotFor(this.serial);
   private readonly caps = this.capsService.forSerial(this.serial);
   readonly processItems = computed(() => this.integrations.processItems());
   /**
@@ -101,46 +131,48 @@ export class ControlComponent {
    * load and cached, so without this it shows whatever was running when the page opened (#151).
    */
   refreshProcesses(): void { this.integrations.refreshProcesses(); }
-  readonly isPro = this.caps.isProLayout;
-  readonly knobCount = this.caps.knobCount;
-  readonly isSlider = computed(() => this.caps.isSlider(this.idx()));
+  readonly isSlider = computed(() => !this.isLogo() && this.caps.isSlider(this.idx()));
   /** Position of this control among the device's sliders (S(n)), or -1 if it isn't one. */
   readonly sliderNum = computed(() => this.caps.sliderNumber(this.idx()));
+  readonly slots = computed(() => this.isLogo() ? [] : this.isSlider() ? SLIDER_SLOTS : KNOB_SLOTS);
 
-  readonly activeSlot = signal<Slot>('rotate');
-  /** Template fields of the active slot's actions render against this control. */
-  readonly templateContext = computed<TemplateContext>(() => ({ serial: this.serial(), control: +this.index(), slot: this.activeSlot() }));
-  /** The control's default overlay icon and name: shown for any action slot without its own, and for a slider.
-   *  The name renders against the turn actions and the current percentage. */
+  /** The control's default overlay icon and name: shown for any action slot without its own, and for a slider. */
   readonly defaultOverlay = computed<OverlayField>(() => ({ icon: 'overlayIcon', name: 'overlayName', context: this.overlayContext('overlay') }));
-  /** The active slot's own overlay icon and name; null on a slider, whose only slot is the default above. */
-  readonly slotOverlay = computed<OverlayField | null>(() => {
-    if (this.isSlider()) return null;
-    const slot = this.activeSlot();
-    return { icon: SLOT_OVERLAY[slot].icon, name: SLOT_OVERLAY[slot].name, context: this.overlayContext(slot === 'rotate' ? 'overlay' : slot) };
-  });
-  readonly slotOverlayLabel = computed(() => SLOT_OVERLAY[this.activeSlot()].label);
-  readonly expanded = signal<number>(0);
-  readonly lightingMode = computed(() => this.snap()?.lightingConfig?.lightingMode ?? null);
-  readonly isCustomLighting = computed(() => this.lightingMode() === 'CUSTOM');
-  readonly lightingModeLabel = computed(() => ({
-    ALL_COLOR: 'Solid color', ALL_RAINBOW: 'Rainbow', ALL_WAVE: 'Wave',
-    ALL_BREATH: 'Breath', SINGLE_COLOR: 'Per-LED color', CUSTOM: 'Per-control',
-  }[this.lightingMode() ?? ''] ?? 'a global'));
+
+  /** The open popup: 'control' (the control's gear), 'gear:<slot>' or 'map:<slot>:<i>'; null when none is open. */
+  readonly popup = signal<string | null>(null);
+  /** The expanded action, as '<slot>:<i>'. */
+  readonly expanded = signal<string | null>(null);
+  readonly lightingMode = computed(() => this.lighting.config()?.lightingMode ?? null);
   /** The overlay icon whose picker is open. */
   readonly iconPickerOpen = signal<OverlayIconKey | null>(null);
 
   // Local editable state, seeded once per (serial,index).
-  readonly rotate = signal<Commands>(EMPTY);
-  readonly press = signal<Commands>(EMPTY);
-  readonly dblpress = signal<Commands>(EMPTY);
-  readonly release = signal<Commands>(EMPTY);
-  readonly hold = signal<Commands>(EMPTY);
+  readonly rotate = signal<Commands>(emptyCommands());
+  readonly press = signal<Commands>(emptyCommands());
+  readonly dblpress = signal<Commands>(emptyCommands());
+  readonly release = signal<Commands>(emptyCommands());
+  readonly hold = signal<Commands>(emptyCommands());
   readonly knob = signal<KnobSetting>(EMPTY_KNOB);
   private loadedKey = '';
   private saveTimer?: ReturnType<typeof setTimeout>;
 
+  private readonly railEl = viewChild<ElementRef<HTMLElement>>('rail');
+  private readonly railDeviceEl = viewChild<ElementRef<HTMLElement>>('railDevice');
+  /** Zoom of the device in the rail: {@link RAIL_DEVICE_ZOOM}, or less where the rail is narrower than the device. */
+  readonly railZoom = signal(RAIL_DEVICE_ZOOM);
+
+  readonly popupBelowEnd: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 8 },
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -8 },
+  ];
+  readonly popupBelowStart: ConnectedPosition[] = [
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 8 },
+    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -8 },
+  ];
+
   constructor() {
+    effect(() => this.lighting.serial.set(this.serial()));
     const unregister = this.history.registerPending(() => this.saveNow());
     inject(DestroyRef).onDestroy(() => {
       unregister();
@@ -154,33 +186,55 @@ export class ControlComponent {
       const i = this.idx();
       const editing = this.editProfile();
       // An undo or redo (history.applied) re-seeds from the restored snapshot, dropping any pending save.
-      const key = `${this.serial()}:${i}:${editing}:${this.history.applied()}`;
+      const key = `${this.serial()}:${this.index()}:${editing}:${this.history.applied()}`;
       if (!s || key === this.loadedKey) return;
       this.loadedKey = key;
       if (this.saveTimer) clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
       // Seed from the profile being edited: the base-layer snapshot when ?profile= targets it, else the active one.
       const snapProfile = editing && s.baseLayerSnapshot?.name === editing ? s.baseLayerSnapshot : s.currentProfileSnapshot;
       untracked(() => {
-        this.rotate.set(clone(snapProfile?.dialData?.[String(i)]) ?? { commands: [], type: 'allAtOnce' });
-        this.press.set(clone(snapProfile?.buttonData?.[String(i)]) ?? { commands: [], type: 'allAtOnce' });
-        this.dblpress.set(clone(snapProfile?.dblButtonData?.[String(i)]) ?? { commands: [], type: 'allAtOnce' });
-        this.release.set(clone(snapProfile?.releaseButtonData?.[String(i)]) ?? { commands: [], type: 'allAtOnce' });
-        this.hold.set(clone(snapProfile?.holdButtonData?.[String(i)]) ?? { commands: [], type: 'allAtOnce' });
+        this.rotate.set(clone(snapProfile?.dialData?.[String(i)]) ?? emptyCommands());
+        this.press.set(clone(snapProfile?.buttonData?.[String(i)]) ?? emptyCommands());
+        this.dblpress.set(clone(snapProfile?.dblButtonData?.[String(i)]) ?? emptyCommands());
+        this.release.set(clone(snapProfile?.releaseButtonData?.[String(i)]) ?? emptyCommands());
+        this.hold.set(clone(snapProfile?.holdButtonData?.[String(i)]) ?? emptyCommands());
         this.knob.set({ ...EMPTY_KNOB, ...(snapProfile?.knobSettings?.[String(i)] ?? {}) });
+        this.expanded.set(null);
+        this.popup.set(null);
         const want = this.slot();
-        this.activeSlot.set(want === 'press' || want === 'dblpress' || want === 'hold' || want === 'release' ? want : 'rotate');
-        this.expanded.set(0);
+        if (want) setTimeout(() => this.host.nativeElement.querySelector(`[data-slot="${want}"]`)?.scrollIntoView({ block: 'start' }));
       });
+    });
+    // Fit the device to the rail's width.
+    effect(onCleanup => {
+      const rail = this.railEl()?.nativeElement;
+      const device = this.railDeviceEl()?.nativeElement;
+      if (!rail || !device) return;
+      const observer = new ResizeObserver(() => untracked(() => this.fitRailDevice(rail, device)));
+      observer.observe(rail);
+      observer.observe(device);
+      onCleanup(() => observer.disconnect());
     });
   }
 
+  private fitRailDevice(rail: HTMLElement, device: HTMLElement): void {
+    const zoom = this.railZoom();
+    const width = device.getBoundingClientRect().width / zoom;
+    if (!width) return;
+    const style = getComputedStyle(rail);
+    const available = rail.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const next = Math.min(RAIL_DEVICE_ZOOM, Math.floor((available / width) * 100) / 100);
+    if (Math.abs(next - zoom) >= 0.01) this.railZoom.set(next);
+  }
+
   // ── derived ──────────────────────────────────────────────────────────────
-  readonly title = computed(() => this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`);
-  readonly controlTypeLabel = computed(() => this.isSlider() ? 'Slider' : 'Knob');
+  readonly title = computed(() => this.isLogo() ? 'LOGO' : this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`);
+  readonly controlTypeLabel = computed(() => this.isSlider() ? 'SLIDER' : 'KNOB');
+  /** The control kind the rail's device boxes. */
+  readonly selectedKind = computed<ControlClick['kind']>(() => this.isLogo() ? 'logo' : this.isSlider() ? 'slider' : 'dial');
   readonly valuePct = computed(() =>
-    // The WS snapshot normalizes every provider's analog value to the canonical
-    // 0–255 domain at the backend edge, so display scales against 0–255 — NOT the
-    // descriptor's raw sourceMin/sourceMax (which is the pre-normalization range).
+    // The WS snapshot normalizes every provider's analog value to the canonical 0–255 domain at the backend edge.
     Math.round(analogPct(this.snap()?.analogValues?.[this.idx()])));
   /** The curve library, so this page can plot and evaluate exactly what the backend will apply. */
   private readonly curveLibrary = computed(() => this.settings.settings.value()?.curves ?? []);
@@ -198,6 +252,8 @@ export class ControlComponent {
       ?? library.find(curve => curve.id === LINEAR_ID)
       ?? BUILT_IN_DEFAULTS[0];
   });
+  /** A full-range mapping, to preview the response curve alone in the curve select. */
+  readonly fullRange: DialParams = { moveStart: 0, moveEnd: 0, invert: false } as DialParams;
 
   /** Whether the ACTUAL readout is worth showing — a straight-through curve just repeats VALUE. */
   readonly curveIsShaped = computed(() => {
@@ -205,38 +261,22 @@ export class ControlComponent {
     return curve.mode === 'points' ? (curve.points ?? []).length >= 2 : curve.amount !== 0;
   });
 
-  /** Output after the control's curve, as a %. Mirrors the backend DialValueCalculator in the
-   *  canonical 0–255 domain. */
+  /** Output after the control's curve, as a %. Mirrors the backend DialValueCalculator in the canonical 0–255 domain. */
   readonly actualPct = computed(() => {
-    const raw = this.snap()?.analogValues?.[this.idx()] ?? 0;        // 0–255
+    const raw = this.snap()?.analogValues?.[this.idx()] ?? 0;
     return Math.round(curveFn(this.activeCurve())(raw / 255) * 100);
   });
-  readonly ledColor = computed(() => {
-    const s = this.snap();
-    if (this.isSlider()) return s?.sliderColors?.[this.sliderNum()]?.[0] ?? '#FFB020';
-    return s?.dialColors?.[this.idx()] ?? '#FFB020';
-  });
-  readonly actionCount = computed(() => this.rotate().commands.length + this.press().commands.length + this.dblpress().commands.length + this.hold().commands.length + this.release().commands.length);
-
-  readonly slotKind = computed<CommandKind>(() => this.activeSlot() === 'rotate' ? 'dial' : 'button');
-
-  readonly activeCommands = computed<Command[]>(() => this.currentSlotSignal()().commands);
-
-  /** The all-at-once / in-sequence mode applies to the press/double/release slots (a dial runs its
-   *  mapped value). Always shown there, regardless of how many actions exist, so users discover it. */
-  readonly showSeqToggle = computed(() => this.activeSlot() !== 'rotate');
 
   defFor(cmd: Command): CommandDef | undefined { return COMMAND_BY_TYPE.get(cmd._type); }
   labelFor(cmd: Command): string {
-    // Prefer a label that names the actual target ("Music — Wave Link"); fall back to the generic
-    // catalog label for commands with nothing meaningful to name yet.
+    // Prefer a label that names the actual target ("Music — Wave Link"); fall back to the generic catalog label.
     return describeCommand(cmd, this.integrations) || this.defFor(cmd)?.label || cmd._type.split('.').pop() || '?';
   }
   iconFor(cmd: Command) { return this.defFor(cmd)?.icon ?? 'zap'; }
 
-  // ── slot helpers ───────────────────────────────────────────────────────────
-  currentSlotSignal() {
-    switch (this.activeSlot()) {
+  // ── slots ──────────────────────────────────────────────────────────────────
+  sig(slot: Slot) {
+    switch (slot) {
       case 'rotate': return this.rotate;
       case 'press': return this.press;
       case 'dblpress': return this.dblpress;
@@ -244,40 +284,70 @@ export class ControlComponent {
       case 'release': return this.release;
     }
   }
+  kindOf(slot: Slot): CommandKind { return slot === 'rotate' ? 'dial' : 'button'; }
+  templateContext(slot: Slot): TemplateContext { return { serial: this.serial(), control: this.idx(), slot }; }
+  countLabel(slot: Slot): string {
+    const n = this.sig(slot)().commands.length;
+    return n === 0 ? 'No actions' : n === 1 ? '1 action' : `${n} actions`;
+  }
 
-  setSlot(slot: Slot): void { this.endEdit(); this.activeSlot.set(slot); this.expanded.set(0); }
+  /** A slot's own overlay; null on a slider, whose only overlay is the control's default. */
+  slotOverlay(slot: Slot): OverlayField | null {
+    if (this.isSlider()) return null;
+    return { ...SLOT_OVERLAY[slot], context: this.overlayContext(slot === 'rotate' ? 'overlay' : slot) };
+  }
 
-  /** Flip the active slot between firing every action at once and firing one per press (rotating). */
-  toggleSlotMode(): void {
-    const sig = this.currentSlotSignal();
+  /** Whether a slot's gear settings differ from the defaults: trim (rotate), debounce (presses) and its overlay. */
+  slotSettingsChanged(slot: Slot): boolean {
+    const k = this.knob();
+    const overlay = this.slotOverlay(slot);
+    const overlaySet = !!overlay && (!!k[overlay.icon] || !!k[overlay.name]);
+    if (slot === 'rotate') return overlaySet || k.minTrim !== 0 || k.maxTrim !== 100;
+    return overlaySet || (k.buttonDebounce ?? DEFAULT_DEBOUNCE) !== DEFAULT_DEBOUNCE;
+  }
+  /** A slot without actions has no gear, unless its settings were changed (so they stay reachable). */
+  showGear(slot: Slot): boolean { return this.sig(slot)().commands.length > 0 || this.slotSettingsChanged(slot); }
+  readonly controlSettingsChanged = computed(() => !!this.knob().overlayIcon || !!this.knob().overlayName);
+
+  togglePopup(key: string): void { this.popup.set(this.popup() === key ? null : key); }
+
+  /** Flip a slot between firing every action at once and firing one per press (rotating). */
+  toggleSlotMode(slot: Slot): void {
+    const sig = this.sig(slot);
     sig.set({ ...sig(), type: sig().type === 'sequential' ? 'allAtOnce' : 'sequential' });
     this.save();
   }
 
   // ── mutations ────────────────────────────────────────────────────────────
-  addCommand(def: CommandDef): void {
-    const sig = this.currentSlotSignal();
+  addCommand(slot: Slot, def: CommandDef): void {
+    this.endEdit();
+    const sig = this.sig(slot);
     const next = { ...sig(), commands: [...sig().commands, def.buildEmpty() as Command] };
     sig.set(next);
-    this.expanded.set(next.commands.length - 1);
+    this.expanded.set(`${slot}:${next.commands.length - 1}`);
     this.save();
   }
 
-  removeCommand(i: number): void {
-    const sig = this.currentSlotSignal();
+  removeCommand(slot: Slot, i: number): void {
+    const sig = this.sig(slot);
     sig.set({ ...sig(), commands: sig().commands.filter((_, k) => k !== i) });
+    if (this.expanded() === `${slot}:${i}`) this.expanded.set(null);
     this.save();
   }
 
-  updateCommand(i: number, cmd: Record<string, any>): void {
-    const sig = this.currentSlotSignal();
+  updateCommand(slot: Slot, i: number, cmd: Record<string, any>): void {
+    const sig = this.sig(slot);
     const cmds = [...sig().commands];
     cmds[i] = cmd as unknown as Command;
     sig.set({ ...sig(), commands: cmds });
     this.save();
   }
 
-  toggleExpand(i: number): void { this.endEdit(); this.expanded.set(this.expanded() === i ? -1 : i); }
+  toggleExpand(slot: Slot, i: number): void {
+    this.endEdit();
+    const key = `${slot}:${i}`;
+    this.expanded.set(this.expanded() === key ? null : key);
+  }
 
   /**
    * Moving away from an action ends its edit: save what is pending, then mark an undo checkpoint, so all changes to
@@ -298,19 +368,19 @@ export class ControlComponent {
   private dragging = false;
   onDragStarted(): void { this.dragging = true; }
   onDragEnded(): void { setTimeout(() => (this.dragging = false)); }
-  onHeadClick(i: number): void { if (this.dragging) return; this.toggleExpand(i); }
+  onHeadClick(slot: Slot, i: number): void { if (this.dragging) return; this.toggleExpand(slot, i); }
 
-  /** dialParams to preview in the action header — rotate slot only, and only for
-   *  commands that actually map a range (those carry a dialParams object). */
-  mapParams(cmd: Command): DialParams | null {
-    return this.activeSlot() === 'rotate' ? ((cmd as Record<string, any>)['dialParams'] ?? null) : null;
+  /** dialParams to preview in the action header: rotate slot only, for commands that map a range. */
+  mapParams(slot: Slot, cmd: Command): DialParams | null {
+    return slot === 'rotate' ? ((cmd as Record<string, any>)['dialParams'] ?? null) : null;
   }
 
-  drop(ev: CdkDragDrop<Command[]>): void {
-    const sig = this.currentSlotSignal();
+  drop(slot: Slot, ev: CdkDragDrop<Command[]>): void {
+    const sig = this.sig(slot);
     const cmds = [...sig().commands];
     moveItemInArray(cmds, ev.previousIndex, ev.currentIndex);
     sig.set({ ...sig(), commands: cmds });
+    if (this.expanded()?.startsWith(slot + ':')) this.expanded.set(null);
     this.save();
   }
 
@@ -336,15 +406,15 @@ export class ControlComponent {
     this.save();
   }
 
-  /** A stored overlay icon (else the default one) as an <img> src when it is a renderable image (custom upload data-URI, app-icon
-   *  snapshot, a bundled classpath asset, or a local image file) rather than a bare letter fallback. */
+  /** A stored overlay icon (else the default one) as an <img> src when it is a renderable image rather than a bare
+   *  letter fallback. */
   overlayIconPreview(field: OverlayIconKey): string | null {
     const k = this.knob();
     return overlayIconImageSrc(k[field] || k.overlayIcon) ?? null;
   }
 
   private overlayContext(slot: string): TemplateContext {
-    return { serial: this.serial(), control: +this.index(), slot };
+    return { serial: this.serial(), control: this.idx(), slot };
   }
 
   setOverlayIcon(field: OverlayIconKey, key: string): void {
@@ -376,6 +446,22 @@ export class ControlComponent {
     }
   }
 
+  // ── navigation ──────────────────────────────────────────────────────────────
+  /** Another control picked on the rail's device: open it in place of this one. */
+  pickControl(e: ControlClick): void {
+    if (e.kind !== 'logo' && e.slot === undefined && e.profile === undefined && `${e.index}` === this.index()) return;
+    const queryParams: Record<string, string> = {};
+    if (e.slot) queryParams['slot'] = e.slot;
+    if (e.profile) queryParams['profile'] = e.profile;
+    this.router.navigate(['/control', this.serial(), e.kind === 'logo' ? 'logo' : e.index], { queryParams, replaceUrl: true });
+  }
+
+  /** Return to wherever we came from. */
+  back(): void {
+    if (history.length > 1) this.location.back();
+    else this.router.navigate(['/']);
+  }
+
   // ── persistence ──────────────────────────────────────────────────────────
   private save(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer);
@@ -392,7 +478,7 @@ export class ControlComponent {
   private flush(then?: () => void, failed?: () => void): void {
     this.saveTimer = undefined;
     const s = this.snap();
-    if (!s) return;
+    if (!s || this.isLogo()) return;
     // Save to the profile being edited (the active one, or the base layer when reached via its chip).
     this.deviceService.setControlAssignments(s.serial, this.targetProfile(), this.idx(), {
       analog: this.rotate(),
@@ -403,12 +489,10 @@ export class ControlComponent {
       knobSetting: this.knob(),
     }).subscribe({ next: () => then?.(), error: () => { this.toast.show('Could not save assignment', { kind: 'error' }); failed?.(); } });
   }
+}
 
-  /** Return to wherever we came from (Home or Advanced), not always Advanced. */
-  back(): void {
-    if (history.length > 1) this.location.back();
-    else this.router.navigate(['/']);
-  }
+function emptyCommands(): Commands {
+  return { commands: [], type: 'allAtOnce' };
 }
 
 function clone<T>(v: T | undefined): T | undefined {
