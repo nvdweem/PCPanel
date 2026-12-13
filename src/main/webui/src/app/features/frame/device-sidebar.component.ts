@@ -7,7 +7,7 @@ import { IntegrationDataService } from '../commands/integration-data.service';
 import { IconComponent, StatusDotComponent } from '../../ui';
 import { AddDeviceModalComponent } from '../../pages/home/add-device-modal.component';
 import { DeviceSnapshotDto } from '../../models/generated/backend.types';
-import { SIDEBAR_RAIL, SidebarLayoutService } from './sidebar-layout.service';
+import { SIDEBAR_RAIL, SIDEBAR_SNAP, SidebarLayoutService } from './sidebar-layout.service';
 
 interface IntegrationRow { name: string; dot: 'ok' | 'idle' | 'connecting'; stateLabel: string; connected: boolean; }
 
@@ -92,9 +92,10 @@ const SHORT_LABEL = 4;
         }
       </div>
 
-      <!-- The right border: drag to resize (expanded only), with the collapse handle in its middle. -->
-      <div class="edge" [class.can-resize]="!collapsed()" (pointerdown)="startResize($event)">
-        <button class="handle" (pointerdown)="$event.stopPropagation()" (click)="layout.toggleCollapsed()"
+      <!-- The right border: drag to resize, or narrower than the snap point to collapse; the handle in its middle
+           drags the same way, and a click on it toggles. -->
+      <div class="edge can-resize" (pointerdown)="startResize($event)">
+        <button class="handle" (click)="handleClick()"
                 [attr.title]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
                 [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'">
           <pc-icon [name]="collapsed() ? 'chevrons-right' : 'chevrons-left'" [size]="12" [strokeWidth]="2.2"></pc-icon>
@@ -240,20 +241,39 @@ export class DeviceSidebarComponent {
     return (word ?? '').slice(0, SHORT_LABEL).toUpperCase();
   }
 
+  /** Set by a drag that moved, so the click ending it on the handle does not toggle as well. */
+  private dragged = false;
+
+  handleClick(): void {
+    if (this.dragged) return;
+    this.layout.toggleCollapsed();
+  }
+
   startResize(ev: PointerEvent): void {
-    if (this.collapsed() || ev.button !== 0) return;
+    if (ev.button !== 0) return;
     ev.preventDefault();
     const startX = ev.clientX;
-    const startWidth = this.layout.width();
-    this.resizing.set(true);
+    const startWidth = this.collapsed() ? SIDEBAR_RAIL : this.layout.width();
+    this.dragged = false;
     const prevCursor = document.body.style.cursor;
-    document.body.style.cursor = 'col-resize';
-    const move = (e: PointerEvent) => this.layout.setWidth(startWidth + e.clientX - startX);
+    const move = (e: PointerEvent) => {
+      if (!this.dragged) {
+        if (Math.abs(e.clientX - startX) < 3) return;
+        this.dragged = true;
+        this.resizing.set(true);
+        document.body.style.cursor = 'col-resize';
+      }
+      const width = startWidth + e.clientX - startX;
+      this.layout.setCollapsed(width < SIDEBAR_SNAP);
+      if (width >= SIDEBAR_SNAP) this.layout.setWidth(width);
+    };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       document.body.style.cursor = prevCursor;
       this.resizing.set(false);
+      // The click that may follow on the handle comes before this timer, so it still sees the drag.
+      setTimeout(() => this.dragged = false);
       this.layout.commitWidth();
     };
     window.addEventListener('pointermove', move);

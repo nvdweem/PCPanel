@@ -4,6 +4,8 @@ export const SIDEBAR_MIN = 220;
 export const SIDEBAR_MAX = 400;
 export const SIDEBAR_DEFAULT = 260;
 export const SIDEBAR_RAIL = 84;
+/** A drag that leaves the sidebar narrower than this collapses it to the rail. */
+export const SIDEBAR_SNAP = (SIDEBAR_RAIL + SIDEBAR_MIN) / 2;
 
 const STORAGE_KEY = 'pcpanel.sidebar';
 
@@ -22,7 +24,10 @@ export class SidebarLayoutService {
     this.width.set(clampWidth(width));
   }
 
-  /** Saves the width once a drag ends, rather than on every pointer move. */
+  /** Collapses or expands while a drag moves, saved by {@link commitWidth} when it ends. */
+  setCollapsed(collapsed: boolean): void { this.collapsed.set(collapsed); }
+
+  /** Saves the layout once a drag ends, rather than on every pointer move. */
   commitWidth(): void { this.persist(); }
 
   toggleCollapsed(): void {
