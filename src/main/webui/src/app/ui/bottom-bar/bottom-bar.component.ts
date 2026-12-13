@@ -5,13 +5,12 @@ import { DeviceService } from '../../services/device.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { IconComponent } from '../icon/icon.component';
 import { SliderComponent } from '../slider/slider.component';
-import { SelectComponent, SelectOption } from '../select/select.component';
 import { ToastService } from '../toast/toast.service';
-import { ModalComponent } from '../modal/modal.component';
+import { ProfileSelectComponent } from '../profile-select/profile-select.component';
 
 /**
  * The bottom bar of the app frame: the device's brightness, its profile and the Settings button. Without a device
- * the brightness and profile are disabled.
+ * (none, or disconnected) the brightness and profile are disabled.
  *
  * While a brightness dial sets the brightness, or a button does until that dial turns, the saved value the slider
  * edits has no effect, so the slider is disabled and its tooltip names what sets it. A button's brightness on a device
@@ -20,11 +19,12 @@ import { ModalComponent } from '../modal/modal.component';
 @Component({
   selector: 'pc-bottom-bar',
   standalone: true,
-  imports: [IconComponent, SliderComponent, SelectComponent, ModalComponent],
+  imports: [IconComponent, SliderComponent, ProfileSelectComponent],
   template: `
     <footer class="strip">
-      @if (showBrightness() || !serial()) {
-        <div class="brightness" [class.locked]="brightnessLock().locked" [attr.title]="brightnessLock().reason">
+      @if (showBrightness() || !snap()) {
+        <div class="brightness" [class.locked]="brightnessLock().locked" [class.off]="!snap()"
+             [attr.aria-disabled]="!snap() || null" [attr.title]="brightnessLock().reason">
           <pc-icon name="sun" [size]="17" [strokeWidth]="1.8" class="sun"></pc-icon>
           <div class="bright">
             <pc-slider [value]="level()" [disabled]="brightnessLock().locked"
@@ -36,36 +36,23 @@ import { ModalComponent } from '../modal/modal.component';
 
       <span class="spacer"></span>
 
-      <pc-select microLabel="PROFILE" [options]="profileOptions()" [value]="currentProfile()"
-                 (valueChange)="switchProfile($any($event))" footerLabel="New profile"
-                 (footerAction)="newProfileOpen.set(true)"></pc-select>
+      <pc-profile-select [serial]="serial()"></pc-profile-select>
       <button class="pc-btn primary icon" title="Settings" aria-label="Settings" (click)="openSettings()">
         <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon>
       </button>
     </footer>
 
-    <pc-modal [open]="newProfileOpen()" heading="New profile" (dismiss)="newProfileOpen.set(false)">
-      <div class="np-body">
-        <input class="pc-input" placeholder="Profile name" [value]="newProfileName()"
-               (input)="newProfileName.set($any($event.target).value)" (keydown.enter)="createProfile()" autofocus>
-        <div class="np-actions">
-          <button class="pc-btn ghost" (click)="newProfileOpen.set(false)">Cancel</button>
-          <button class="pc-btn primary" (click)="createProfile()">Create</button>
-        </div>
-      </div>
-    </pc-modal>
   `,
   styles: [`
     :host { display: block; flex: none; }
     .strip { height: 74px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 24px; border-top: 1px solid var(--line-soft); background: #0D0E12; }
     .brightness { display: flex; align-items: center; gap: 20px; }
     .brightness.locked .sun, .brightness.locked .bright-val { opacity: .5; }
+    .brightness.off { opacity: .4; }
     .sun { color: var(--accent); }
     .bright { width: 200px; }
     .bright-val { font-size: 12.5px; color: var(--accent); min-width: 34px; }
     .spacer { flex: 1; }
-    .np-body { width: 280px; }
-    .np-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -77,11 +64,10 @@ export class BottomBarComponent {
   private readonly router = inject(Router);
 
   readonly serial = input<string | null>(null);
+  /** The device's name while it is disconnected, for the brightness slider's tooltip. */
+  readonly disconnectedName = input<string | null>(null);
 
-  readonly newProfileOpen = signal(false);
-  readonly newProfileName = signal('');
-
-  private readonly snap = this.state.snapshotFor(this.serial);
+  readonly snap = this.state.snapshotFor(this.serial);
   private readonly caps = this.capsService.forSerial(this.serial);
   private readonly pendingBrightness = signal<number | null>(null);
 
@@ -96,7 +82,10 @@ export class BottomBarComponent {
   readonly brightnessLock = computed<{ locked: boolean; reason: string | null }>(() => {
     const s = this.snap();
     const owner = s?.brightnessOwner;
-    if (!s) return { locked: true, reason: null };
+    if (!s) {
+      const name = this.disconnectedName();
+      return { locked: true, reason: name ? `${name} is disconnected` : 'No device connected' };
+    }
     if (!owner) return { locked: false, reason: null };
     if (owner.analogIndex == null) {
       return { locked: false, reason: 'Set by a button (Run dial actions at a level) until you move this slider' };
@@ -108,8 +97,6 @@ export class BottomBarComponent {
       : `Set by the Brightness action on ${control}${where}`;
     return { locked: true, reason };
   });
-  readonly profileOptions = computed<SelectOption[]>(() => (this.snap()?.profiles ?? []).map(p => ({ value: p, label: p })));
-  readonly currentProfile = computed(() => this.snap()?.currentProfile ?? '');
 
   onBrightnessInput(v: number): void {
     this.pendingBrightness.set(v);
@@ -123,31 +110,5 @@ export class BottomBarComponent {
     setTimeout(() => this.pendingBrightness.set(null), 500);
   }
 
-  switchProfile(name: string): void {
-    const s = this.snap();
-    if (!s || name === s.currentProfile) return;
-    this.deviceService.switchProfile(s.serial, name).subscribe({
-      next: () => this.toast.show(`Switched to ${name}`, { kind: 'success' }),
-      error: () => this.toast.show('Profile switch failed', { kind: 'error' }),
-    });
-  }
-
   openSettings(): void { this.router.navigate(['/settings']); }
-
-  createProfile(): void {
-    const serial = this.serial();
-    const name = this.newProfileName().trim();
-    this.newProfileOpen.set(false);
-    this.newProfileName.set('');
-    if (!serial || !name) return;
-    this.deviceService.createProfile(serial, name).subscribe({
-      next: () => {
-        this.state.patchProfiles(serial, ps => ps.includes(name) ? ps : [...ps, name]);
-        this.deviceService.switchProfile(serial, name).subscribe({
-          error: () => this.toast.show('Profile created, but switching to it failed', { kind: 'error' }),
-        });
-      },
-      error: () => this.toast.show('Could not create profile', { kind: 'error' }),
-    });
-  }
 }

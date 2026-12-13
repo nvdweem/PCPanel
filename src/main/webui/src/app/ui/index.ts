@@ -24,3 +24,4 @@ export { TemplateInputComponent } from './template-input/template-input.componen
 export { ToastService } from './toast/toast.service';
 export type { Toast, ToastKind } from './toast/toast.service';
 export { ToastHostComponent } from './toast/toast-host.component';
+export { ProfileSelectComponent } from './profile-select/profile-select.component';

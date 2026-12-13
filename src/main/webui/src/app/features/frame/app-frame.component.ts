@@ -25,7 +25,7 @@ import { DeviceSidebarComponent } from './device-sidebar.component';
             </button>
           }
           @if (device(); as d) {
-            <pc-connection-dot [state]="connState()"></pc-connection-dot>
+            <pc-connection-dot [state]="dotState()"></pc-connection-dot>
             @if (editingName()) {
               <input class="pc-inline-name name-input" [value]="d.displayName" autofocus
                      (keydown.enter)="commitRename($any($event.target).value)"
@@ -37,6 +37,11 @@ import { DeviceSidebarComponent } from './device-sidebar.component';
                 <pc-icon name="pencil" [size]="13"></pc-icon>
               </button>
             }
+          } @else if (fallbackName(); as name) {
+            <pc-connection-dot state="reconnecting"></pc-connection-dot>
+            <span class="name static" [attr.title]="name">{{ name }}</span>
+          } @else {
+            <span class="no-device">No device</span>
           }
           <span class="spacer"></span>
           @if (removable()) {
@@ -48,7 +53,7 @@ import { DeviceSidebarComponent } from './device-sidebar.component';
         </header>
         <ng-content select="[frameBanner]"></ng-content>
         <div class="content"><ng-content></ng-content></div>
-        <pc-bottom-bar [serial]="serial()"></pc-bottom-bar>
+        <pc-bottom-bar [serial]="device() ? serial() : null" [disconnectedName]="fallbackName()"></pc-bottom-bar>
       </main>
     </div>
   `,
@@ -63,6 +68,8 @@ import { DeviceSidebarComponent } from './device-sidebar.component';
       font-family: var(--font-display); font-weight: 600; font-size: 16px; border-bottom: 1.5px dashed var(--raised-line);
       padding-bottom: 1px; cursor: pointer; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+    .name.static { cursor: default; border-bottom-color: transparent; }
+    .no-device { font-family: var(--font-display); font-weight: 600; font-size: 16px; color: var(--text-3); }
     .name-input { font-size: 16px; }
     .pencil { border: none; background: transparent; color: var(--text-3); cursor: pointer; display: flex; padding: 2px; }
     .pencil:hover { color: var(--text-1); }
@@ -84,6 +91,8 @@ export class AppFrameComponent {
   /** Show a Back button before the device name (control page). */
   readonly showBack = input(false);
   readonly back = output<void>();
+  /** The device's name while it is disconnected: the frame keeps showing it, with the reconnecting dot. */
+  readonly fallbackName = input<string | null>(null);
 
   readonly editingName = signal(false);
   readonly device = computed(() => {
@@ -91,7 +100,7 @@ export class AppFrameComponent {
     return serial ? this.state.devices()[serial] ?? null : null;
   });
 
-  readonly connState = computed<ConnState>(() => {
+  readonly dotState = computed<ConnState>(() => {
     if (this.state.reconnecting()) return 'reconnecting';
     if (!this.state.connected()) return 'connecting';
     return 'connected';

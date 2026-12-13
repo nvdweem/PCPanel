@@ -1,4 +1,4 @@
-<app-frame [serial]="serial()" [showBack]="true" (back)="back()">
+<app-frame [serial]="serial()" [showBack]="true" (back)="back()" [fallbackName]="disconnected() ? snap()!.displayName : null">
   @if (disconnected()) {
     <div frameBanner class="banner warn" role="status">
       <span class="banner-dot"></span>
