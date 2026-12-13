@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
 import { SettingsService } from '../../services/settings.service';
@@ -9,7 +10,8 @@ import { AddDeviceModalComponent } from '../../pages/home/add-device-modal.compo
 import { DeviceSnapshotDto } from '../../models/generated/backend.types';
 import { SIDEBAR_RAIL, SIDEBAR_SNAP, SidebarLayoutService } from './sidebar-layout.service';
 
-interface IntegrationRow { name: string; dot: 'ok' | 'idle' | 'connecting'; stateLabel: string; connected: boolean; }
+/** `tab` is the integration's section in Settings, which a click on the row opens. */
+interface IntegrationRow { name: string; tab: string; dot: 'ok' | 'idle' | 'connecting'; stateLabel: string; connected: boolean; }
 
 /** Longest label a collapsed tile or integration row shows: the start of the name, as fits the 84px rail. */
 const SHORT_LABEL = 4;
@@ -71,7 +73,8 @@ const SHORT_LABEL = 4;
           @if (!collapsed()) { <span class="micro-label">INTEGRATIONS</span> }
           <div class="int-list">
             @for (r of integrationRows(); track r.name) {
-              <div class="int-row" [attr.title]="collapsed() ? r.name + ' · ' + r.stateLabel : null">
+              <button type="button" class="int-row" [attr.title]="collapsed() ? r.name + ' · ' + r.stateLabel : r.name + ' settings'"
+                      (click)="openSettings(r.tab)">
                 <pc-status-dot [kind]="r.dot" [size]="collapsed() ? 7 : 6"></pc-status-dot>
                 @if (collapsed()) {
                   <span class="code">{{ shortLabel(r.name) }}</span>
@@ -79,7 +82,7 @@ const SHORT_LABEL = 4;
                   <span class="int-name">{{ r.name }}</span>
                   <span class="int-state" [class.ok]="r.connected">{{ r.stateLabel }}</span>
                 }
-              </div>
+              </button>
             }
           </div>
         </div>
@@ -150,13 +153,17 @@ const SHORT_LABEL = 4;
     .integrations { padding: 14px 14px 4px; }
     .integrations .micro-label { display: block; padding: 0 4px 10px; }
     .int-list { display: flex; flex-direction: column; gap: 2px; }
-    .int-row { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px; }
+    .int-row {
+      display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px; width: 100%;
+      background: transparent; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .int-row:hover { background: #16181D; }
+    .int-row:hover .int-name { color: var(--text-1); }
     .int-name { font-size: 12.5px; color: var(--text-soft); flex: 1; }
     .int-state { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
     .int-state.ok { color: var(--ok-text); }
     .collapsed .integrations { padding: 10px 10px 4px; border-top: 1px solid var(--line-soft); }
     .collapsed .int-row { justify-content: flex-start; gap: 6px; padding: 7px 4px 7px 12px; }
-    .collapsed .int-row:hover { background: #16181D; }
 
     /* Aligned to the main bottom bar (74px) so the two read as one bar; min-height so it can grow. */
     .foot {
@@ -198,6 +205,7 @@ export class DeviceSidebarComponent {
   private readonly integrations = inject(IntegrationDataService);
   private readonly platform = inject(PlatformService);
   readonly layout = inject(SidebarLayoutService);
+  private readonly router = inject(Router);
 
   readonly railWidth = SIDEBAR_RAIL;
   readonly devices = this.facade.devices;
@@ -217,17 +225,19 @@ export class DeviceSidebarComponent {
     const rows: IntegrationRow[] = [];
     // Green "connected" only with positive evidence of a live connection; otherwise
     // an enabled integration is shown neutrally as "enabled" (never a false green).
-    if (s.obsEnabled) rows.push(row('OBS Studio', this.integrations.obsConnected(), this.integrations.obsScenes.isLoading()));
-    if (s.voicemeeterEnabled && this.platform.voicemeeterSupported()) rows.push(row('Voicemeeter', this.integrations.voicemeeterConnected(), this.integrations.vmAdvanced.isLoading()));
+    if (s.obsEnabled) rows.push(row('OBS Studio', 'obs', this.integrations.obsConnected(), this.integrations.obsScenes.isLoading()));
+    if (s.voicemeeterEnabled && this.platform.voicemeeterSupported()) rows.push(row('Voicemeeter', 'voicemeeter', this.integrations.voicemeeterConnected(), this.integrations.vmAdvanced.isLoading()));
     if (this.platform.waveLinkSupported() && this.integrations.waveLinkSettings.value()?.enabled) {
-      rows.push(row('Wave Link', this.integrations.waveLinkConnected(), this.integrations.waveLink.isLoading()));
+      rows.push(row('Wave Link', 'wavelink', this.integrations.waveLinkConnected(), this.integrations.waveLink.isLoading()));
     }
-    if (s.oscEnabled) rows.push(row('OSC', this.integrations.oscListening(), this.integrations.oscStatus.isLoading()));
-    if (s.mqtt?.enabled) rows.push(row('MQTT', this.integrations.mqttConnected(), this.integrations.mqttStatus.isLoading()));
+    if (s.oscEnabled) rows.push(row('OSC', 'osc', this.integrations.oscListening(), this.integrations.oscStatus.isLoading()));
+    if (s.mqtt?.enabled) rows.push(row('MQTT', 'mqtt', this.integrations.mqttConnected(), this.integrations.mqttStatus.isLoading()));
     return rows;
   });
 
   select(serial: string): void { this.facade.select(serial); }
+
+  openSettings(tab: string): void { this.router.navigate(['/settings'], { queryParams: { tab } }); }
 
   typeLabel(d: DeviceSnapshotDto): string {
     return d.descriptor?.displayName || this.facade.friendlyType(d.deviceType);
@@ -284,8 +294,8 @@ export class DeviceSidebarComponent {
   }
 }
 
-function row(name: string, connected: boolean, loading: boolean): IntegrationRow {
-  if (connected) return { name, dot: 'ok', stateLabel: 'connected', connected: true };
-  if (loading) return { name, dot: 'connecting', stateLabel: 'connecting', connected: false };
-  return { name, dot: 'idle', stateLabel: 'enabled', connected: false };
+function row(name: string, tab: string, connected: boolean, loading: boolean): IntegrationRow {
+  if (connected) return { name, tab, dot: 'ok', stateLabel: 'connected', connected: true };
+  if (loading) return { name, tab, dot: 'connecting', stateLabel: 'connecting', connected: false };
+  return { name, tab, dot: 'idle', stateLabel: 'enabled', connected: false };
 }
