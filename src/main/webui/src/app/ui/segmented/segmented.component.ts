@@ -37,7 +37,7 @@ export interface SegmentOption<T = string> { value: T; label: string; icon?: Ico
     }
     .seg-item:hover:not(:disabled) { color: var(--text-1); }
     .seg-item.active { background: var(--line); color: var(--text-1); }
-    .seg-item:disabled { opacity: .4; cursor: default; }
+    .seg:not(.disabled) .seg-item:disabled { opacity: .4; cursor: default; }
     .seg.disabled { opacity: .5; pointer-events: none; }
     .seg.switch { display: flex; width: 100%; height: 38px; box-sizing: border-box; }
     .seg.switch .seg-item { flex: 1; gap: 8px; height: 30px; padding: 0 18px; font-size: 14px; font-weight: 600; }
