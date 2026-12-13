@@ -76,7 +76,7 @@ import { ToggleComponent } from '../toggle/toggle.component';
               <button class="pencil" title="Rename profile" aria-label="Rename profile" (click)="renaming.set(true)"><pc-icon name="pencil" [size]="13"></pc-icon></button>
             }
             <span class="spacer"></span>
-            <button class="pc-icon-btn sm del" [disabled]="profiles().length <= 1"
+            <button class="prof-del" [disabled]="profiles().length <= 1"
                     [title]="profiles().length > 1 ? 'Delete profile' : 'The last profile cannot be deleted'" aria-label="Delete profile"
                     (click)="pendingDelete.set(ps.name)">
               <pc-icon name="trash" [size]="14"></pc-icon>
@@ -121,12 +121,12 @@ import { ToggleComponent } from '../toggle/toggle.component';
           </div>
 
           <div class="ps-buttons">
-            <button class="pc-btn ghost" [class.on]="ps.isMainProfile" [attr.aria-pressed]="ps.isMainProfile" [disabled]="ps.isMainProfile"
+            <button class="pc-btn ghost" [disabled]="ps.isMainProfile"
                     title="The fallback profile when no app-specific profile is active."
-                    (click)="save({ isMainProfile: true })">{{ ps.isMainProfile ? 'Main profile' : 'Make main profile' }}</button>
-            <button class="pc-btn ghost" [class.on]="ps.isBaseLayer" [attr.aria-pressed]="ps.isBaseLayer"
+                    (click)="save({ isMainProfile: true })">Make main profile</button>
+            <button class="pc-btn ghost" [disabled]="ps.isBaseLayer"
                     title="Fallback for any control other profiles leave unconfigured or unlit — actions and mute colours included."
-                    (click)="save({ isBaseLayer: !ps.isBaseLayer })">{{ ps.isBaseLayer ? 'Base layer' : 'Make base layer' }}</button>
+                    (click)="save({ isBaseLayer: true })">Make base layer</button>
           </div>
         </div>
       }
@@ -193,6 +193,12 @@ import { ToggleComponent } from '../toggle/toggle.component';
     .footer pc-icon { color: var(--accent); }
 
     .settings { padding: 14px; gap: 12px; max-height: none; }
+    .prof-del {
+      width: 30px; height: 30px; flex: none; border-radius: 7px; border: 1px dashed var(--line-2);
+      background: transparent; color: var(--text-2); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .prof-del:hover:not(:disabled) { border-color: var(--err-border, var(--err-text)); color: var(--err-text); }
+    .prof-del:disabled { opacity: .4; cursor: not-allowed; }
     .ps-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
     .name {
       font-family: var(--font-display); font-weight: 600; font-size: 16px; border-bottom: 1.5px dashed var(--raised-line);
@@ -202,7 +208,6 @@ import { ToggleComponent } from '../toggle/toggle.component';
     .pencil { border: none; background: transparent; color: var(--text-3); cursor: pointer; display: flex; padding: 2px; }
     .pencil:hover { color: var(--text-1); }
     .spacer { flex: 1; }
-    .del { color: var(--err-text); }
     .ps-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
     .ps-block { display: flex; flex-direction: column; gap: 6px; }
     .ps-row { display: flex; align-items: center; gap: 12px; }
@@ -220,7 +225,6 @@ import { ToggleComponent } from '../toggle/toggle.component';
     .ps-pick { flex: none; gap: 6px; }
     .ps-manual { flex: 1; min-width: 0; }
     .ps-buttons { display: flex; gap: 8px; }
-    .ps-buttons .pc-btn.on { color: var(--accent-text); border-color: var(--accent-border-2); background: var(--accent-tint); opacity: 1; }
     .np-body { width: 280px; }
     .np-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     .del-msg { font-size: 13px; color: var(--text-2); margin: 0; }
