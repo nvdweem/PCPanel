@@ -745,7 +745,7 @@ Key constraints baked into those args, change with care:
 
 - `-J-XX:-UseCompressedOops` is required so `Unsafe.arrayIndexScale` matches the runtime (8-byte
   refs); omitting it segfaults jctools.
-- JNA, hid4java, jnativehook, dbus, AWT-dependent, and Voicemeeter classes are
+- JNA, hid4java, dbus, AWT-dependent, and Voicemeeter classes are
   `--initialize-at-run-time`; certain AWT font/hint classes are `--initialize-at-build-time`.
 - **macOS has no `libawt` in the native image at all** (GraalVM/Quarkus reject AWT there:
   `quarkus-awt` is dropped via the `os-non-mac` profile, and the `os-mac` profile defers the whole
@@ -758,6 +758,13 @@ Key constraints baked into those args, change with care:
 - Windows-only GUI-subsystem linker flags (`/SUBSYSTEM:WINDOWS`, `/ENTRY:mainCRTStartup`) are MSVC
   flags injected only via the `os-windows` profile (`native.platform.linker.args`); they break
   GNU ld / ld64, so never add them to the shared block.
+- **Only the build OS's native libraries are embedded.** The jars of JNA, hid4java, jSerialComm and brotli4j
+  carry a library per platform (about 9 MB together); `quarkus.native.resources.includes` takes them through
+  `${native.platform.resources}`, a per-OS list of the directory names those jars use (the Linux default and
+  the `os-windows`/`os-mac` profiles in `pom.xml`). A dependency that loads a library from a directory not in
+  that list finds nothing in the native image while working on the JVM, so add its directory there. To see
+  what an image embeds, build with `-H:+GenerateEmbeddedResourcesFile` (experimental option) and read
+  `target/*-native-image-source-jar/embedded-resources.json`.
 - Reachability metadata lives under `src/main/resources/META-INF/native-image/`. Regenerate it with
   the tracing agent via `generate-native-configs.cmd` (Windows) or the commands in README.md.
 - **The unit tests also run under the tracing agent.** CI's metadata step (`mvn -Pnative-config-gen test`) runs the

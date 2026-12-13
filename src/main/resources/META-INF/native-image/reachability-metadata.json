@@ -3322,9 +3322,6 @@
       "type": "com.getpcpanel.util.os.ProcessHelper"
     },
     {
-      "type": "com.getpcpanel.profile.ShortcutHook"
-    },
-    {
       "type": "com.getpcpanel.util.coloroverride.IOverrideColorProvider"
     },
     {
@@ -3674,9 +3671,6 @@
           "name": "refreshes"
         }
       ]
-    },
-    {
-      "type": "com.github.kwhat.jnativehook.keyboard.NativeKeyListener"
     },
     {
       "type": "com.hivemq.client.internal.mqtt.codec.decoder.MqttDecoder"
@@ -11785,9 +11779,6 @@
     },
     {
       "glob": "assets/voicemeeter.png"
-    },
-    {
-      "glob": "com/sun/jna/linux-x86-64/libjnidispatch.so"
     },
     {
       "glob": "com/sun/jna/win32-x86-64/jnidispatch.dll"
