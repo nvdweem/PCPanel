@@ -13,6 +13,11 @@ public class SingleSliderLabelLightingConfig {
     private String muteOverrideColor;
     /** What a {@code SENSOR} light shows. */
     @javax.annotation.Nullable private SensorLightConfig sensor;
+    /**
+     * Whether the label follows its slider, holding a copy of what the slider shows that the editors keep in step. Only
+     * the editors read it; {@code null} in a save from before it, where a copy equal to the slider counts as following.
+     */
+    @javax.annotation.Nullable private Boolean followSlider;
 
     public SingleSliderLabelLightingConfig() {
         mode = SINGLE_SLIDER_LABEL_MODE.NONE;
@@ -28,5 +33,6 @@ public class SingleSliderLabelLightingConfig {
         color = c.color;
         sensor = c.sensor == null ? null : c.sensor.copy();
         mode = c.mode;
+        followSlider = c.followSlider;
     }
 }

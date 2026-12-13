@@ -22,10 +22,11 @@ function sameSensor(a: SensorLightConfig | undefined, b: SensorLightConfig | und
 
 /**
  * A slider label "follows" its slider by holding what the slider shows: the same sensor setup when the slider shows a
- * sensor, else the slider's color. There is no link in the save; the editors keep the copy in step whenever the
- * slider changes.
+ * sensor, else the slider's color. The editors keep the copy in step whenever the slider changes. `followSlider` says
+ * whether it follows; a label saved before it follows when its copy equals the slider.
  */
 export function labelFollows(label: SingleSliderLabelLightingConfig, slider: SingleSliderLightingConfig): boolean {
+  if (label.followSlider != null) return label.followSlider;
   if (slider.mode === 'SENSOR') return label.mode === 'SENSOR' && sameSensor(label.sensor, slider.sensor);
   return label.mode === 'STATIC' && label.color === slider.color1;
 }
@@ -33,6 +34,6 @@ export function labelFollows(label: SingleSliderLabelLightingConfig, slider: Sin
 /** {@code label} turned into a copy of what {@code slider} shows; {@code color} is the color a static slider gives it. */
 export function followingLabel(label: SingleSliderLabelLightingConfig, slider: SingleSliderLightingConfig, color: string): SingleSliderLabelLightingConfig {
   return slider.mode === 'SENSOR'
-    ? { ...label, mode: 'SENSOR', sensor: { ...(slider.sensor ?? SENSOR_LIGHT_DEFAULT) } }
-    : { ...label, mode: 'STATIC', color };
+    ? { ...label, mode: 'SENSOR', sensor: { ...(slider.sensor ?? SENSOR_LIGHT_DEFAULT) }, followSlider: true }
+    : { ...label, mode: 'STATIC', color, followSlider: true };
 }

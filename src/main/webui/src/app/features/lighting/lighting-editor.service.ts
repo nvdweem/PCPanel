@@ -272,22 +272,24 @@ export class LightingEditor {
   }
   sliderLabelUiMode(j: number): string {
     const c = this.config()?.sliderLabelConfigs?.[j];
-    if (!c || c.mode === 'NONE') return 'follow';
+    if (!c || c.mode === 'NONE' || c.followSlider === true) return 'follow';
     if (c.mode === 'STATIC' && isBlackHex(c.color)) return 'off';
     if (labelFollows(c, this.sliderAt(j))) return 'follow';
     return c.mode === 'SENSOR' ? 'sensor' : 'static';
   }
   setSliderLabelUiMode(j: number, ui: string): void {
     const arr = this.padSliderLabels(j + 1); const cur = arr[j];
-    if (ui === 'off') arr[j] = { ...cur, mode: 'STATIC', color: BLACK };
+    if (ui === 'off') arr[j] = { ...cur, mode: 'STATIC', color: BLACK, followSlider: false };
     else if (ui === 'follow') arr[j] = this.followLabel(cur, j);
-    else if (ui === 'sensor') arr[j] = { ...cur, mode: 'SENSOR', sensor: cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } };
-    else arr[j] = { ...cur, mode: 'STATIC', color: isBlackHex(cur.color) ? '#FFB020' : cur.color };
+    else if (ui === 'sensor') arr[j] = { ...cur, mode: 'SENSOR', sensor: cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT }, followSlider: false };
+    else arr[j] = { ...cur, mode: 'STATIC', color: isBlackHex(cur.color) ? '#FFB020' : cur.color, followSlider: false };
     this.patch({ sliderLabelConfigs: arr });
   }
   setSliderLabel<K extends keyof SingleSliderLabelLightingConfig>(j: number, key: K, value: SingleSliderLabelLightingConfig[K]): void {
     const arr = this.padSliderLabels(j + 1);
-    arr[j] = { ...arr[j], [key]: value };
+    // A label's own color or sensor is shown only while it does not follow its slider; setting one keeps it its own.
+    const own = key === 'color' || key === 'sensor' ? { followSlider: false } : {};
+    arr[j] = { ...arr[j], [key]: value, ...own };
     this.patch({ sliderLabelConfigs: arr });
   }
 
@@ -348,7 +350,7 @@ export class LightingEditor {
     let changed = false;
     for (let i = 0; i < this.caps.sliderCount(); i++) {
       if (!labels[i] || labels[i].mode === 'NONE') {
-        labels[i] = { ...SLIDER_LABEL_DEFAULT, mode: 'STATIC', color: this.followColor(sliders[i]) };
+        labels[i] = { ...SLIDER_LABEL_DEFAULT, mode: 'STATIC', color: this.followColor(sliders[i]), followSlider: true };
         changed = true;
       }
     }

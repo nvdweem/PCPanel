@@ -1053,6 +1053,7 @@ export interface SingleLogoLightingConfig {
 
 export interface SingleSliderLabelLightingConfig {
     color: string;
+    followSlider?: boolean;
     mode: SINGLE_SLIDER_LABEL_MODE;
     muteOverrideColor: string;
     muteOverrideDeviceOrFollow: string;

@@ -514,7 +514,8 @@ which we neither ship nor sign. A light whose sensor has no reading gets no over
 `SENSOR` as off). A source lists only what it can read now, so the picker never shows an unreadable sensor.
 A slider label set to *Follow slider* holds a copy of what its slider shows (`lighting-util.ts` `labelFollows`/
 `followingLabel`): the slider's color, or for a Sensor slider the same `SENSOR` setup; the editors rewrite the copy
-whenever the slider changes, as there is no link in the save.
+whenever the slider changes. `followSlider` on the label's config records the choice (only the editors read it); a
+label saved before it follows when its copy equals the slider.
 In the save file a Sensor light is spelled as `STATIC` with `"sensor": {…, "active": true}` (`profile/SensorLightStorage`,
 applied by `SaveService` to every text it writes or reads, so file, undo history and comparisons agree): a version from
 before the mode ignores the `sensor` object and shows the static color, where an unknown `SENSOR` would fail the whole file.
