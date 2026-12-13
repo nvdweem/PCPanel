@@ -2,26 +2,24 @@ package com.getpcpanel.util.tray.wayland;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 
-import javax.imageio.ImageIO;
-
 import org.junit.jupiter.api.Test;
+
+import com.getpcpanel.util.image.ArgbImage;
+import com.getpcpanel.util.image.PngDecoder;
 
 class WaylandTrayIconTest {
     /**
      * The tray pixmap is generated from app-icon.png by packaging/make-icon-assets.py, and an icon change that skips
      * the script leaves the Linux tray showing the old artwork (#181). Compares the largest frame with app-icon.png
      * box-filtered down to the same size: resampling differences stay well below the threshold, other artwork does not.
-     *
-     * <p>Only {@code ImageIO} decoding and pixel reads: CI runs the tests under the native-image tracing agent with AWT
-     * not headless, and anything that starts the AWT toolkit (such as {@code Image.getScaledInstance}) gets recorded
-     * into the native-image metadata - on macOS that pulls {@code com.apple.eawt} into the image and breaks the build.
      */
     @Test
     void pixmapMatchesTheAppIcon() throws IOException {
@@ -30,10 +28,11 @@ class WaylandTrayIconTest {
         var largest = frames.stream().max(Comparator.comparingInt(IconPixmap::getWidth)).orElseThrow();
         var size = largest.getWidth();
 
-        var source = ImageIO.read(Path.of("app-icon.png").toFile());
-        var factor = source.getWidth() / size;
-        assertEquals(source.getWidth(), factor * size, "app-icon.png is not a whole multiple of the largest frame");
-        assertEquals(source.getWidth(), source.getHeight(), "app-icon.png is not square");
+        var source = PngDecoder.decode(Files.readAllBytes(Path.of("app-icon.png")));
+        assertNotNull(source, "app-icon.png is not a PNG the decoder reads");
+        var factor = source.width() / size;
+        assertEquals(source.width(), factor * size, "app-icon.png is not a whole multiple of the largest frame");
+        assertEquals(source.width(), source.height(), "app-icon.png is not square");
 
         var data = largest.getData();
         long difference = 0;
@@ -52,7 +51,7 @@ class WaylandTrayIconTest {
     }
 
     /** The A, R, G and B averages of a {@code factor} x {@code factor} block, color weighted by alpha. */
-    private static int[] average(BufferedImage image, int left, int top, int factor) {
+    private static int[] average(ArgbImage image, int left, int top, int factor) {
         long a = 0, r = 0, g = 0, b = 0;
         for (var y = top; y < top + factor; y++) {
             for (var x = left; x < left + factor; x++) {

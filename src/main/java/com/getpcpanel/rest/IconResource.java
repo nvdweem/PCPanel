@@ -53,8 +53,6 @@ public class IconResource {
         if (img == null) {
             throw new NotFoundException();
         }
-        // Encode with the pure-Java PngEncoder, not ImageIO (which loads the AWT Toolkit and crashes
-        // the native image — see PngEncoder).
         var png = PngEncoder.encode(img);
         if (png == null) {
             log.error("Failed to encode icon for {}", filePath);

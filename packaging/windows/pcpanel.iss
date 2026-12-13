@@ -6,8 +6,8 @@
 ; tray/background app that the user starts on login.
 ;
 ; The GraalVM native image is NOT a single self-contained file: native-image emits
-; the executable plus a set of companion DLLs (awt.dll, fontmanager.dll, jvm.dll,
-; lcms.dll, ...) that the binary loads from its own directory at runtime via
+; the executable plus a set of companion DLLs (jSerialComm.dll, jaas.dll, jvm.dll,
+; ...) that the binary loads from its own directory at runtime via
 ; java.library.path. The whole `dist` folder therefore has to be installed together.
 ;
 ; Build:
@@ -79,6 +79,16 @@ Name: "startup"; Description: "Start {#MyAppName} automatically when I sign in t
 ; dontinheritcheck: ticking the parent leaves this one alone, so the two toggle independently.
 Name: "startup\admin"; Description: "Run it as administrator (needed to control apps that run elevated; you'll be asked to confirm)"; GroupDescription: "Startup:"; Flags: unchecked dontinheritcheck
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+
+[InstallDelete]
+; Libraries of the Java2D drawing that earlier versions shipped; an upgrade would otherwise leave them behind.
+Type: files; Name: "{app}\awt.dll"
+Type: files; Name: "{app}\xawt.dll"
+Type: files; Name: "{app}\fontmanager.dll"
+Type: files; Name: "{app}\freetype.dll"
+Type: files; Name: "{app}\javajpeg.dll"
+Type: files; Name: "{app}\lcms.dll"
+Type: files; Name: "{app}\mlib_image.dll"
 
 [Files]
 ; Recursively copy the entire native-image distribution (exe + companion DLLs).

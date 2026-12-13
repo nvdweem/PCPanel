@@ -4,15 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
 import java.util.Base64;
 
-import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import com.getpcpanel.util.image.ArgbImage;
+import com.getpcpanel.util.image.PngEncoder;
 
 /**
  * Unit tests for {@link IconService#decodeImageDataUri(String)} — the path that lets a user's custom
@@ -27,8 +28,8 @@ class IconServiceDataUriTest {
         var decoded = IconService.decodeImageDataUri(dataUri);
 
         assertNotNull(decoded, "a valid base64 PNG data-URI should decode to an image");
-        assertEquals(6, decoded.getWidth());
-        assertEquals(4, decoded.getHeight());
+        assertEquals(6, decoded.width());
+        assertEquals(4, decoded.height());
     }
 
     @Test
@@ -50,15 +51,9 @@ class IconServiceDataUriTest {
         assertNull(IconService.decodeImageDataUri(uri));
     }
 
-    private static byte[] pngBytes(int w, int h) throws Exception {
-        var img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        for (var x = 0; x < w; x++) {
-            for (var y = 0; y < h; y++) {
-                img.setRGB(x, y, 0xFF3366CC);
-            }
-        }
-        var out = new ByteArrayOutputStream();
-        ImageIO.write(img, "png", out);
-        return out.toByteArray();
+    private static byte[] pngBytes(int w, int h) {
+        var img = new ArgbImage(w, h);
+        Arrays.fill(img.argb(), 0xFF3366CC);
+        return PngEncoder.encode(img);
     }
 }

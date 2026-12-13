@@ -1,6 +1,5 @@
 package com.getpcpanel.util.image;
 
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -11,15 +10,8 @@ import java.util.zip.InflaterInputStream;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Minimal, dependency-free PNG decoder that produces an ARGB {@link BufferedImage} without touching
- * {@code javax.imageio.ImageIO} or the AWT {@code Toolkit}.
- *
- * <p>ImageIO's static initialization reaches {@code java.awt.Toolkit} (which loads {@code awt.dll}).
- * That native toolkit is unavailable / unreliable in the Windows GraalVM native image and throws
- * {@code NoClassDefFoundError: Could not initialize class java.awt.Toolkit}, which previously crashed
- * the input-handling thread when an overlay icon was loaded. Building a {@code TYPE_INT_ARGB}
- * {@link BufferedImage} via {@code setRGB} is pure Java and behaves identically on the JVM and on the
- * Windows/Linux/macOS native images (it is the same approach the Win32 icon extractor already uses).
+ * Minimal, dependency-free PNG decoder that produces an {@link ArgbImage}. It is pure Java, so it behaves
+ * the same on the JVM and in every native image, none of which has {@code javax.imageio} or AWT.
  *
  * <p>Supports the case used by the bundled icons: 8-bit, non-interlaced, color types 0/2/3/4/6
  * (grayscale, RGB, palette, grayscale+alpha, RGBA) with optional {@code tRNS} transparency. Returns
@@ -41,7 +33,7 @@ public final class PngDecoder {
     }
 
     /** Decodes a PNG byte array to an ARGB image, or returns {@code null} if it is not a supported PNG. */
-    public static BufferedImage decode(byte[] data) {
+    public static ArgbImage decode(byte[] data) {
         if (data == null || data.length < SIGNATURE.length) {
             return null;
         }
@@ -58,7 +50,7 @@ public final class PngDecoder {
         }
     }
 
-    private static BufferedImage doDecode(byte[] data) throws IOException {
+    private static ArgbImage doDecode(byte[] data) throws IOException {
         int width = 0;
         int height = 0;
         int bitDepth = 0;
@@ -143,9 +135,7 @@ public final class PngDecoder {
             cur = tmp;
         }
 
-        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        image.setRGB(0, 0, width, height, argb, 0, width);
-        return image;
+        return new ArgbImage(width, height, argb);
     }
 
     private static byte[] inflate(byte[] compressed) throws IOException {

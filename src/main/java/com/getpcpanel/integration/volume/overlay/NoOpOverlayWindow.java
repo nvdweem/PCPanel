@@ -3,12 +3,8 @@ package com.getpcpanel.integration.volume.overlay;
 import com.getpcpanel.profile.Save;
 
 /**
- * Overlay implementation that does nothing, used on macOS and Linux. The on-screen volume overlay is
- * drawn with a Win32 layered window (Windows) via JNA; macOS and Linux native images have no AWT-free
- * overlay yet, so the overlay is simply disabled there rather than pulling in the AWT windowing toolkit.
- *
- * <p>Returns a plain {@link ScreenSize} value and never touches an AWT type, so it is safe in the
- * libawt-less native images on macOS and Linux.
+ * Overlay implementation that does nothing, used where PCPanel draws no overlay of its own. The on-screen volume
+ * overlay is a Win32 layered window on Windows, and the desktop's own OSD on Linux.
  */
 class NoOpOverlayWindow implements OverlayWindow {
     @Override

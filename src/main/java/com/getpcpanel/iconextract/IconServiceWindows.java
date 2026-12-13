@@ -1,6 +1,6 @@
 package com.getpcpanel.iconextract;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.io.File;
 
 import com.getpcpanel.platform.WindowsBuild;
@@ -11,7 +11,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 @WindowsBuild
 public class IconServiceWindows implements IIconService {
     @Override
-    public BufferedImage getIconForFile(int width, int height, File file) {
+    public ArgbImage getIconForFile(int width, int height, File file) {
         return JIconExtract.getIconForFile(width, height, file);
     }
 }

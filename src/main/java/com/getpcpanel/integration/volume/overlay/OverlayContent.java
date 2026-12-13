@@ -1,6 +1,6 @@
 package com.getpcpanel.integration.volume.overlay;
 
-import java.awt.Image;
+import com.getpcpanel.util.image.ArgbImage;
 
 import javax.annotation.Nullable;
 
@@ -10,8 +10,8 @@ import javax.annotation.Nullable;
  * string, or {@code null} to use the configured bar color — set only when "bar follows light" is on), and the
  * soft-takeover point (0..1) a line marks on the bar, or a negative value for none.
  */
-public record OverlayContent(float value, @Nullable Image icon, String name, @Nullable String barColorCss, float marker) {
-    public OverlayContent(float value, @Nullable Image icon, String name, @Nullable String barColorCss) {
+public record OverlayContent(float value, @Nullable ArgbImage icon, String name, @Nullable String barColorCss, float marker) {
+    public OverlayContent(float value, @Nullable ArgbImage icon, String name, @Nullable String barColorCss) {
         this(value, icon, name, barColorCss, -1);
     }
 

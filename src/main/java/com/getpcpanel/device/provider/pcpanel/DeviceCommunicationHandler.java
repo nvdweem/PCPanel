@@ -262,8 +262,8 @@ public class DeviceCommunicationHandler {
             try {
                 triggerOrDebounce(new KnobRotateEvent(key, knob, value, initial));
             } catch (Throwable ex) {
-                // Catch Throwable, not just Exception: a single bad event (e.g. a NoClassDefFoundError from
-                // the AWT/overlay path in the native image) must never propagate out and kill this reader
+                // Catch Throwable, not just Exception: a single bad event (e.g. a NoClassDefFoundError
+                // in the native image) must never propagate out and kill this reader
                 // thread, which would silently brick ALL hardware input for the device.
                 log.error("Unable to handle knob rotate", ex);
             }

@@ -1,6 +1,6 @@
 package com.getpcpanel.rest;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.io.File;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -91,12 +91,10 @@ public class ProcessResource {
         }
     }
 
-    static String encodeIcon(BufferedImage img) {
+    static String encodeIcon(ArgbImage img) {
         if (img == null) {
             return null;
         }
-        // Encode with the pure-Java PngEncoder, not ImageIO (which loads the AWT Toolkit and crashes
-        // the native image — see PngEncoder).
         var png = PngEncoder.encode(img);
         if (png == null) {
             log.debug("Failed to encode process icon");

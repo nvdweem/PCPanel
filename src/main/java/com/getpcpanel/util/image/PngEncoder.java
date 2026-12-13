@@ -1,6 +1,5 @@
 package com.getpcpanel.util.image;
 
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
@@ -8,15 +7,8 @@ import java.util.zip.Deflater;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Minimal, dependency-free PNG encoder that turns a {@link BufferedImage} into PNG bytes without
- * touching {@code javax.imageio.ImageIO} or the AWT {@code Toolkit}.
- *
- * <p>{@code ImageIO.write} triggers the same trap as {@code ImageIO.read}: its static initialization
- * reaches {@code java.awt.Toolkit.loadLibraries} → {@code System.loadLibrary("awt")}, which throws
- * {@code UnsatisfiedLinkError} in the GraalVM native image (even on Windows, which bundles only
- * headless Java2D, not the full AWT windowing toolkit). Reading pixels via {@code getRGB} and
- * deflating them by hand is pure Java and behaves identically on the JVM and on every native image —
- * the counterpart to {@link PngDecoder}.
+ * Minimal, dependency-free PNG encoder that turns an {@link ArgbImage} into PNG bytes: the counterpart to
+ * {@link PngDecoder}, pure Java for the same reason.
  *
  * <p>Always emits a non-interlaced, 8-bit, color-type-6 (RGBA) image with the {@code None} row
  * filter, which {@link PngDecoder} (and every PNG reader) understands.
@@ -32,15 +24,12 @@ public final class PngEncoder {
     }
 
     /** Encodes an image to PNG bytes, or returns {@code null} if it cannot be encoded. */
-    public static byte[] encode(BufferedImage image) {
+    public static byte[] encode(ArgbImage image) {
         if (image == null) {
             return null;
         }
-        var width = image.getWidth();
-        var height = image.getHeight();
-        if (width <= 0 || height <= 0) {
-            return null;
-        }
+        var width = image.width();
+        var height = image.height();
         try {
             return doEncode(image, width, height);
         } catch (RuntimeException e) {
@@ -49,15 +38,14 @@ public final class PngEncoder {
         }
     }
 
-    private static byte[] doEncode(BufferedImage image, int width, int height) {
+    private static byte[] doEncode(ArgbImage image, int width, int height) {
         // Raw, unfiltered scanlines: each row is a 0x00 filter byte followed by RGBA pixels.
         var raw = new ByteArrayOutputStream(height * (1 + width * 4));
-        var row = new int[width];
+        var pixels = image.argb();
         for (var y = 0; y < height; y++) {
-            image.getRGB(0, y, width, 1, row, 0, width); // returns 0xAARRGGBB regardless of image type
             raw.write(0); // filter: None
             for (var x = 0; x < width; x++) {
-                var argb = row[x];
+                var argb = pixels[y * width + x];
                 raw.write((argb >> 16) & 0xFF); // R
                 raw.write((argb >> 8) & 0xFF);  // G
                 raw.write(argb & 0xFF);         // B

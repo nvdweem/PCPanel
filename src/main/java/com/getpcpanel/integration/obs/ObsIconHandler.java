@@ -1,6 +1,6 @@
 package com.getpcpanel.integration.obs;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.util.Optional;
 
 import com.getpcpanel.commands.IIconHandler;
@@ -22,7 +22,7 @@ class ObsIconHandler implements IIconHandler<CommandObs> {
     }
 
     @Override
-    public Optional<BufferedImage> supplyImage(CommandObs cmd) {
+    public Optional<ArgbImage> supplyImage(CommandObs cmd) {
         return Optional.ofNullable(iconService.OBS);
     }
 }

@@ -1,7 +1,5 @@
 package com.getpcpanel.integration.volume.overlay;
 
-import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -9,7 +7,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 import com.getpcpanel.profile.Save;
-import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.GDI32;
 import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.User32;
@@ -32,15 +29,8 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Win32 layered-window implementation of the volume overlay, used on Windows.
  *
- * <p>The Quarkus/GraalVM native image does not support the AWT windowing toolkit
- * ({@code sun.awt.windows.WToolkit}); showing a Swing {@code JWindow} segfaults the native AWT
- * event loop on Windows. This implementation sidesteps AWT entirely:
- * <ul>
- *   <li>the overlay content is drawn with <em>headless</em> Java2D into a
- *       {@code TYPE_INT_ARGB_PRE} {@link BufferedImage} (fully supported in native image), and</li>
- *   <li>it is presented through a Win32 layered window via JNA
- *       ({@code CreateWindowEx} + {@code UpdateLayeredWindow}).</li>
- * </ul>
+ * <p>The overlay content is drawn with GDI+ onto a {@link GdiCanvas} and presented through a Win32 layered window
+ * via JNA ({@code CreateWindowEx} + {@code UpdateLayeredWindow}).
  *
  * <p><b>No JNA {@code Callback} is used.</b> JNA callbacks (native→Java upcalls) crash the native
  * image (they segfault in {@code JNIJavaCallTrampolineHolder.varargsJavaCallTrampoline}). So instead
@@ -229,17 +219,12 @@ class Win32VolumeOverlay implements OverlayWindow {
 
         try {
             // Render and present OUTSIDE the lock: show() runs on the HID input thread and takes the same
-            // lock, so a slow render must never hold it. And catch Throwable: the AWT/Java2D image pipeline
-            // is fragile in the native image (e.g. BufferedImage class init can fail to load native awt), so
-            // a failure here must only skip a frame, never kill this thread.
-            var image = new BufferedImage(w, ht, BufferedImage.TYPE_INT_ARGB_PRE);
-            var g2 = image.createGraphics();
-            try {
-                renderer.render(g2, w, ht);
-            } finally {
-                g2.dispose();
+            // lock, so a slow render must never hold it. And catch Throwable: a failure here must only skip
+            // a frame, never kill this thread.
+            try (var canvas = new GdiCanvas(w, ht)) {
+                renderer.render(canvas);
+                pushBitmap(hWnd, canvas, w, ht, posX, posY);
             }
-            pushBitmap(hWnd, image, w, ht, posX, posY);
             if (!visible) {
                 User32.INSTANCE.ShowWindow(hWnd, WinUser.SW_SHOWNA);
                 visible = true;
@@ -256,8 +241,8 @@ class Win32VolumeOverlay implements OverlayWindow {
         }
     }
 
-    /** Pushes the premultiplied-ARGB image into the layered window via {@code UpdateLayeredWindow}. */
-    private void pushBitmap(HWND hWnd, BufferedImage image, int w, int ht, int posX, int posY) {
+    /** Pushes the canvas's premultiplied pixels into the layered window via {@code UpdateLayeredWindow}. */
+    private void pushBitmap(HWND hWnd, GdiCanvas canvas, int w, int ht, int posX, int posY) {
         var user32 = User32.INSTANCE;
         var gdi32 = GDI32.INSTANCE;
 
@@ -268,7 +253,7 @@ class Win32VolumeOverlay implements OverlayWindow {
         try {
             var bmi = new BITMAPINFO();
             bmi.bmiHeader.biWidth = w;
-            bmi.bmiHeader.biHeight = -ht;            // negative → top-down DIB (matches BufferedImage row order)
+            bmi.bmiHeader.biHeight = -ht;            // negative → top-down DIB (the canvas's row order)
             bmi.bmiHeader.biPlanes = 1;
             bmi.bmiHeader.biBitCount = 32;
             bmi.bmiHeader.biCompression = WinGDI.BI_RGB;
@@ -280,11 +265,8 @@ class Win32VolumeOverlay implements OverlayWindow {
                 return;
             }
 
-            var pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
-            Pointer bits = ppvBits.getValue();
-            // Java TYPE_INT_ARGB_PRE int 0xAARRGGBB → little-endian bytes B,G,R,A, which is exactly the
-            // premultiplied BGRA layout Windows expects for ULW_ALPHA.
-            bits.write(0, pixels, 0, pixels.length);
+            // Premultiplied BGRA, the layout Windows expects for ULW_ALPHA.
+            canvas.copyPremultipliedTo(ppvBits.getValue());
 
             oldBitmap = gdi32.SelectObject(memDC, bitmap);
 

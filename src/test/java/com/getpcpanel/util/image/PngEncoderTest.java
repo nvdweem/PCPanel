@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.awt.image.BufferedImage;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +19,7 @@ class PngEncoderTest {
     void roundTripPreservesPixels() {
         var width = 7;
         var height = 5;
-        var source = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        var source = new ArgbImage(width, height);
         for (var y = 0; y < height; y++) {
             for (var x = 0; x < width; x++) {
                 // Spread values across all four channels, including fully/partly transparent pixels.
@@ -28,7 +27,7 @@ class PngEncoderTest {
                 var r = (x * 23 + 5) & 0xFF;
                 var g = (y * 51 + 9) & 0xFF;
                 var b = (x * y * 13) & 0xFF;
-                source.setRGB(x, y, (a << 24) | (r << 16) | (g << 8) | b);
+                source.argb()[y * width + x] = (a << 24) | (r << 16) | (g << 8) | b;
             }
         }
 
@@ -37,8 +36,8 @@ class PngEncoderTest {
 
         var decoded = PngDecoder.decode(png);
         assertNotNull(decoded, "PngDecoder should read the encoder's output");
-        assertEquals(width, decoded.getWidth());
-        assertEquals(height, decoded.getHeight());
+        assertEquals(width, decoded.width());
+        assertEquals(height, decoded.height());
         for (var y = 0; y < height; y++) {
             for (var x = 0; x < width; x++) {
                 assertEquals(source.getRGB(x, y), decoded.getRGB(x, y), "pixel mismatch at " + x + "," + y);

@@ -4,14 +4,14 @@
     matches the renamed, shipped executable.
 
 .DESCRIPTION
-    On Windows, GraalVM bundles the JDK's awt.dll/fontmanager.dll and generates tiny java.dll/jvm.dll
-    "shim" libraries that re-export the JVM/JNI symbols those libraries import. Crucially, the shims
+    On Windows, GraalVM puts the JDK libraries the image may load (jaas.dll) next to the executable and
+    generates tiny java.dll/jvm.dll "shim" libraries that re-export the JVM/JNI symbols those libraries import. Crucially, the shims
     resolve those symbols FROM THE MAIN EXECUTABLE, referenced by its build-time file name
     (e.g. pcpanel-2.0-SNAPSHOT-runner.exe) hard-coded into the shims' PE import tables.
 
     The installer ships the executable under a friendly name (PCPanel.exe), so at runtime the shims
-    look for an executable that no longer exists, fail to load, and awt.dll fails with
-    "UnsatisfiedLinkError: Can't load library: awt" — silently disabling the overlay and font picker.
+    look for an executable that no longer exists and fail to load, and the JDK library that needs them
+    fails with "UnsatisfiedLinkError: Can't load library".
     The native integration test does not catch this because it runs the un-renamed runner.
 
     Since the packaging already post-processes the binary (rcedit sets the icon), this rewrites the
@@ -65,7 +65,7 @@ foreach ($dll in Get-ChildItem (Join-Path $DistDir '*.dll')) {
 }
 
 if ($total -eq 0) {
-    Write-Warning "No '$OldName' import found under $DistDir - nothing patched. Did the runner name change, or is this not a GraalVM AWT build?"
+    Write-Warning "No '$OldName' import found under $DistDir - nothing patched. Did the runner name change?"
 } else {
     Write-Host "Patched $total shim import(s) to '$NewName'."
 }

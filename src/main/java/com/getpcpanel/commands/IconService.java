@@ -2,7 +2,7 @@ package com.getpcpanel.commands;
 
 import static com.getpcpanel.integration.volume.platform.AudioSession.SYSTEM;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.io.File;
 import java.net.URI;
 import java.nio.file.FileSystemNotFoundException;
@@ -45,24 +45,19 @@ import one.util.streamex.StreamEx;
 @Log4j2
 @ApplicationScoped
 public class IconService {
-    public BufferedImage DEFAULT;
-    public BufferedImage OBS;
-    public BufferedImage VOICEMEETER;
-    public BufferedImage DEVICE;
-    public BufferedImage SYSTEM_SOUND;
-    public BufferedImage BRIGHTNESS;
+    public ArgbImage DEFAULT;
+    public ArgbImage OBS;
+    public ArgbImage VOICEMEETER;
+    public ArgbImage DEVICE;
+    public ArgbImage SYSTEM_SOUND;
+    public ArgbImage BRIGHTNESS;
 
     @Nullable
-    private static BufferedImage loadImage(String path) {
-        // Only the Windows native image bundles libawt (headless Java2D). On macOS and Linux there is no
-        // libawt, so even constructing a BufferedImage fails (its Java2D class initializer throws); icons
-        // are simply not shown there, so return null and never touch AWT.
+    private static ArgbImage loadImage(String path) {
+        // Icons are only shown on Windows.
         if (!SystemUtils.IS_OS_WINDOWS) {
             return null;
         }
-        // On Windows, decode without ImageIO: ImageIO's initialization reaches java.awt.Toolkit (awt.dll),
-        // which is dead in the native image and throws NoClassDefFoundError — which would kill the input
-        // thread on the first overlay icon. PngDecoder is pure Java and never touches AWT.
         try {
             var url = IconService.class.getResource(path);
             if (url != null) {
@@ -113,15 +108,14 @@ public class IconService {
         // Other handlers
         iconHandlers.forEach(ih -> {
             IIconHandler untyped = ih;
-            imageHandlers.put(ih.getCommandClass(), (is, cmd) -> (BufferedImage) untyped.supplyImage(cmd).orElse(null));
+            imageHandlers.put(ih.getCommandClass(), (is, cmd) -> (ArgbImage) untyped.supplyImage(cmd).orElse(null));
         });
     }
 
     @CacheResult(cacheName = "command-icon")
     @Nonnull
-    public BufferedImage getImageFrom(@Nullable Commands commands, @Nullable String overrideIcon) {
-        // Icon extraction/decoding (ImageIO, JIconExtract) needs libawt, which only the Windows native
-        // image bundles. On macOS and Linux short-circuit to the blank default to keep the path libawt-free.
+    public ArgbImage getImageFrom(@Nullable Commands commands, @Nullable String overrideIcon) {
+        // Icons are only shown on Windows.
         if (!SystemUtils.IS_OS_WINDOWS) {
             return DEFAULT;
         }
@@ -141,7 +135,7 @@ public class IconService {
                        .orElse(DEFAULT);
     }
 
-    public boolean isDefault(BufferedImage img) {
+    public boolean isDefault(ArgbImage img) {
         //noinspection ObjectEquality
         return img == DEFAULT;
     }
@@ -162,7 +156,7 @@ public class IconService {
      * command-derived icon.
      */
     @Nullable
-    private BufferedImage resolveOverrideIcon(@Nullable String iconStr) {
+    private ArgbImage resolveOverrideIcon(@Nullable String iconStr) {
         if (StringUtils.isBlank(iconStr)) {
             return null;
         }
@@ -208,7 +202,7 @@ public class IconService {
     }
 
     @Nullable
-    private BufferedImage resolveProcessNameIcon(String ref) {
+    private ArgbImage resolveProcessNameIcon(String ref) {
         var name = AppRef.nameOf(ref);
         if (StringUtils.equalsIgnoreCase(name, SYSTEM)) {
             return SYSTEM_SOUND;
@@ -226,12 +220,11 @@ public class IconService {
 
     /**
      * Decode a {@code data:} URI into an image. Only base64-encoded PNG payloads are supported: the frontend
-     * always re-encodes uploaded/snapshotted overlay icons to PNG via a canvas, and {@link PngDecoder} is
-     * AWT-free so it is safe in the native image (see {@link #loadImage}). Returns {@code null} for anything
+     * always re-encodes uploaded/snapshotted overlay icons to PNG via a canvas. Returns {@code null} for anything
      * it cannot parse.
      */
     @Nullable
-    static BufferedImage decodeImageDataUri(String uri) {
+    static ArgbImage decodeImageDataUri(String uri) {
         var comma = uri.indexOf(',');
         if (comma < 0) {
             return null;
@@ -249,7 +242,7 @@ public class IconService {
         }
     }
 
-    private BufferedImage getRunningProcessIcon(CommandVolumeProcess commandIcon) {
+    private ArgbImage getRunningProcessIcon(CommandVolumeProcess commandIcon) {
         var allProcesses = sndCtrl.getRunningApplications();
         for (var ref : commandIcon.getProcessName()) {
             var process = AppRef.nameOf(ref);
@@ -268,7 +261,7 @@ public class IconService {
         return DEFAULT;
     }
 
-    private BufferedImage getFocusProcessIcon(CommandVolumeFocus command) {
+    private ArgbImage getFocusProcessIcon(CommandVolumeFocus command) {
         if (sndCtrl.getFocusApplication() == null) {
             return DEFAULT;
         }
@@ -279,34 +272,34 @@ public class IconService {
         return image;
     }
 
-    private BufferedImage getDeviceIcon(Command command) {
+    private ArgbImage getDeviceIcon(Command command) {
         return DEVICE;
     }
 
 
 
-    private class SafeMap extends HashMap<Class<? extends Command>, BiFunction<IconService, ? extends Command, BufferedImage>> {
+    private class SafeMap extends HashMap<Class<? extends Command>, BiFunction<IconService, ? extends Command, ArgbImage>> {
 
-        public <T extends Command> void put(Class<T> key, BiFunction<IconService, T, BufferedImage> value) {
+        public <T extends Command> void put(Class<T> key, BiFunction<IconService, T, ArgbImage> value) {
             super.put(key, value);
         }
 
-        public <T extends Command> BufferedImage handle(T icon) {
+        public <T extends Command> ArgbImage handle(T icon) {
             if (icon == null)
                 return DEFAULT;
 
             //noinspection unchecked
-            return ((BiFunction<IconService, T, BufferedImage>) ensureHandler(icon.getClass())).apply(IconService.this, icon);
+            return ((BiFunction<IconService, T, ArgbImage>) ensureHandler(icon.getClass())).apply(IconService.this, icon);
         }
 
         @SuppressWarnings("unchecked")
-        private <T> BiFunction<IconService, T, BufferedImage> ensureHandler(Class<T> icon) {
+        private <T> BiFunction<IconService, T, ArgbImage> ensureHandler(Class<T> icon) {
             if (imageHandlers.containsKey(icon)) {
-                return (BiFunction<IconService, T, BufferedImage>) imageHandlers.get(icon);
+                return (BiFunction<IconService, T, ArgbImage>) imageHandlers.get(icon);
             }
 
-            var handler = (BiFunction<IconService, T, BufferedImage>) ensureHandler(icon.getSuperclass());
-            imageHandlers.put((Class<? extends Command>) icon, (BiFunction<IconService, ? extends Command, BufferedImage>) handler);
+            var handler = (BiFunction<IconService, T, ArgbImage>) ensureHandler(icon.getSuperclass());
+            imageHandlers.put((Class<? extends Command>) icon, (BiFunction<IconService, ? extends Command, ArgbImage>) handler);
             return handler;
         }
     }

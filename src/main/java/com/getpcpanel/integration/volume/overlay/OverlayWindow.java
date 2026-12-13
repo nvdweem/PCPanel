@@ -7,11 +7,8 @@ import com.getpcpanel.profile.Save;
  *
  * <p>Two implementations exist:
  * <ul>
- *   <li>{@link Win32VolumeOverlay} – a JNA-backed Win32 layered window, used on Windows. This
- *       avoids the AWT windowing toolkit ({@code sun.awt.windows.WToolkit}), which is unsupported
- *       in the Quarkus/GraalVM native image and crashes its native event loop.</li>
- *   <li>{@link NoOpOverlayWindow} – a disabled overlay, used on macOS and Linux, which have no
- *       AWT-free overlay implementation yet.</li>
+ *   <li>{@link Win32VolumeOverlay} – a JNA-backed Win32 layered window drawn with GDI+, used on Windows.</li>
+ *   <li>{@link NoOpOverlayWindow} – a disabled overlay, used where there is no overlay of our own.</li>
  * </ul>
  *
  * Implementations are responsible for marshaling work onto their own UI thread.

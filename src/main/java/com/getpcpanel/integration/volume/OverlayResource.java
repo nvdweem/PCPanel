@@ -1,6 +1,5 @@
 package com.getpcpanel.integration.volume;
 
-import java.awt.GraphicsEnvironment;
 import java.util.Arrays;
 import java.util.List;
 
@@ -35,16 +34,15 @@ public class OverlayResource {
         return Response.ok().build();
     }
 
-    /** Font families the JVM/Java2D can actually render, so the overlay font picker only offers valid ones. */
+    /** The font families the overlay can draw with, so its font picker only offers valid ones. */
     @GET
     @Path("/fonts")
     public List<String> fonts() {
         if (!Platform.isWindows()) {
-            return List.of(); // overlay text only renders on Windows (headless Java2D)
+            return List.of(); // the overlay only draws its own text on Windows
         }
         try {
-            return Arrays.stream(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames())
-                         .sorted(String.CASE_INSENSITIVE_ORDER).toList();
+            return OverlayPreviewRenderer.fontFamilies();
         } catch (Throwable t) {
             log.warn("Could not enumerate fonts", t);
             return List.of();

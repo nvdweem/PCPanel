@@ -75,11 +75,9 @@ missing.
   focus volume. Turn that app's mixer off and the rest of it keeps working alongside PCPanel.
 - Voicemeeter is Windows-only.
 - The Media button's `mute` action has no AppleScript equivalent and is ignored.
-- **No AWT/Swing-based UI features.** GraalVM/Quarkus cannot bundle AWT (`libawt`) in a macOS native
-  image, so anything that relied on it is disabled on macOS: the on-screen volume **overlay**, the
-  per-application **icons** in the configuration UI. These could be reimplemented later with native
-  Cocoa/Quartz via JNA (the way the Windows overlay uses a Win32 layered window, and the menu bar icon
-  uses AppKit). Audio control and keystrokes are unaffected.
+- **No on-screen volume overlay and no per-application icons** in the configuration UI. These could be
+  implemented with native Cocoa/Quartz via JNA (the way the Windows overlay uses a Win32 layered window, and
+  the menu bar icon uses AppKit). Audio control and keystrokes are unaffected.
 
 ## The menu bar icon and opening the window
 

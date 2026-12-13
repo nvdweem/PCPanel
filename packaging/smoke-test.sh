@@ -8,8 +8,8 @@
 # JNA proxy/pointer registration). It costs a few seconds on top of the multi-minute native compile.
 #
 # Shared by the Linux and macOS CI jobs so they don't copy-paste the curl loop (#102). Windows keeps
-# its own PowerShell step: its primary check (the overlay font list, which proves AWT/Java2D loaded
-# through the exe-rename path) is shell-specific, and Git Bash process control for a native .exe is
+# its own PowerShell step: its primary check (the overlay font list, which proves the GDI+ binding works
+# in the assembled exe) is shell-specific, and Git Bash process control for a native .exe is
 # less reliable than pwsh — so on Windows the endpoint assertions are inlined there instead.
 #
 # Usage:

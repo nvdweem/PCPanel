@@ -1,6 +1,6 @@
 package com.getpcpanel.integration.volume.overlay;
 
-import java.awt.Image;
+import com.getpcpanel.util.image.ArgbImage;
 import java.io.File;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -65,10 +65,7 @@ public class Overlay {
     private final OverrideColorService overrideColorService;
     private final TemplateService templates;
     private final BaseLayerService baseLayer;
-    // The AWT/Swing windowing toolkit is unsupported in the GraalVM native image (it segfaults the
-    // native WToolkit event loop), so neither overlay uses it: Windows draws a JNA layered window and
-    // Linux/Wayland asks the desktop to draw it over D-Bus (KDE volume OSD, else a notification).
-    // macOS still has no AWT-free overlay.
+    // Windows draws a JNA layered window; Linux asks the desktop to draw it over D-Bus (KDE volume OSD).
     private final OverlayWindow overlay;
 
     @Inject
@@ -133,8 +130,8 @@ public class Overlay {
         // The overlay is purely cosmetic, but this observer runs synchronously on the same event
         // notification as CommandDispatcher (the bean that actually performs the volume/mute/etc. action),
         // on the HID input thread. An uncaught Throwable here would abort the notification (so the command
-        // never runs) and kill the input thread, freezing ALL hardware control. The icon path depends on
-        // AWT/Java2D, which is fragile in the native image, so isolate it: on any failure, log and move on.
+        // never runs) and kill the input thread, freezing ALL hardware control. So isolate it: on any failure,
+        // log and move on.
         try {
             var value = barValue(event.vol());
             showDebounced(value, () -> determineIconImage(event), this::shouldShow);
@@ -204,7 +201,7 @@ public class Overlay {
             if (hasTypedOverlayText(commands) || OverlaySlot.hasOwnName(setting, slot)) {
                 return;
             }
-            // Icon decoding needs libawt (Windows only), as in determineIconImage.
+            // Only the Windows overlay shows an icon, as in determineIconImage.
             var icon = Platform.isWindows() && commands != null && iconService != null ? iconService.getImageFrom(commands, OverlaySlot.icon(setting, slot)) : null;
             var name = overlayName(setting, slot, event::text,
                     (template, derived) -> templates.render(template, TemplateContext.current().withName(derived), () -> template));
@@ -269,8 +266,7 @@ public class Overlay {
             var data = event.cmd();
             var slot = event.vol() != null ? OverlaySlot.TURN : slotOf(event.serialNum(), profile, event.knob(), data);
             var setting = baseLayer.effectiveKnobSetting(event.serialNum(), profile, event.knob());
-            // Icon decoding needs libawt (Windows only); elsewhere the overlay is a no-op that ignores
-            // the icon, so skip the BufferedImage lookup entirely to stay libawt-free.
+            // Only the Windows overlay shows an icon, so the lookup is skipped elsewhere.
             var icon = Platform.isWindows() ? iconService.getImageFrom(data, OverlaySlot.icon(setting, slot)) : null;
             Supplier<String> detected = () -> targetName(data);
             var name = overlayName(setting, slot, detected, (template, derived) -> {
@@ -429,7 +425,7 @@ public class Overlay {
     }
 
     /** {@code named}: the name is one the user typed for the control, which shows the overlay on its own. */
-    private record CommandAndIcon(Commands command, Image icon, String name, boolean named, @Nullable String barColorCss) {
+    private record CommandAndIcon(Commands command, ArgbImage icon, String name, boolean named, @Nullable String barColorCss) {
         static final CommandAndIcon DEFAULT = new CommandAndIcon(Commands.EMPTY, null, "", false, null);
     }
 }

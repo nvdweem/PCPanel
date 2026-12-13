@@ -1,6 +1,6 @@
 package com.getpcpanel.integration.voicemeeter;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.util.Optional;
 
 import com.getpcpanel.commands.IIconHandler;
@@ -22,7 +22,7 @@ class VoiceMeeterIconHandler implements IIconHandler<CommandVoiceMeeter> {
     }
 
     @Override
-    public Optional<BufferedImage> supplyImage(CommandVoiceMeeter cmd) {
+    public Optional<ArgbImage> supplyImage(CommandVoiceMeeter cmd) {
         return Optional.ofNullable(iconService.VOICEMEETER);
     }
 }

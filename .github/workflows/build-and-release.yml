@@ -3,10 +3,9 @@
 #
 # Why installers instead of the bare executable: the GraalVM native image is NOT a
 # single self-contained file. native-image emits the executable PLUS a set of companion
-# shared libraries (awt/fontmanager/lcms/jvm/... as *.dll on Windows, *.so on Linux) that
+# shared libraries (jvm/java/jaas/jSerialComm/... as *.dll on Windows, *.so on Linux) that
 # the binary loads from its own directory at runtime via java.library.path. Shipping just
-# the *-runner(.exe) — as the previous workflow did — produces a binary that crashes on
-# first AWT/tray use. Every artifact below bundles the executable together with its libs.
+# the *-runner(.exe) produces a binary that fails the first time it needs one of them. Every artifact below bundles the executable together with its libs.
 #
 #   Windows : per-user Inno Setup installer (no admin, installs under %LOCALAPPDATA%,
 #             optional autostart on sign-in, launches after install)
@@ -154,9 +153,8 @@ jobs:
         shell: pwsh
         # `verify` (not `package`) so the native integration tests (failsafe, NativeTestIT) run against
         # the produced binary and fail the release on native-image-only breakage that JVM unit tests
-        # cannot see — most importantly NativeTestIT#fontEnumerationProvesAwtLoads, which catches a
-        # native image whose awt.dll won't load (empty GraalVM java.dll/jvm.dll shim → dead overlay and
-        # font picker). Bake the build-numbered version (<baseversion>.<run>) so the UI footer reports
+        # cannot see — such as NativeTestIT#fontEnumerationProvesGdiPlusLoads, which catches an image
+        # whose GDI+ binding does not work (dead overlay and font picker). Bake the build-numbered version (<baseversion>.<run>) so the UI footer reports
         # it instead of the bare ${project.version} (2.0-SNAPSHOT). Quote the -D so PowerShell doesn't split it.
         # The unit tests already ran (and passed) in the metadata step, so they are skipped here unless
         # that step failed; skipUnitTests leaves the failsafe integration tests running.
@@ -173,8 +171,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
           $runner = Get-ChildItem target/*-runner.exe | Select-Object -First 1
           Copy-Item $runner.FullName "$dist/PCPanel.exe"
-          # native-image drops the companion DLLs next to the runner in target/.
-          Copy-Item target/*.dll $dist/ -ErrorAction SilentlyContinue
+          # native-image drops the companion DLLs next to the runner in target/. awt.dll is left out: the
+          # image builder emits it because a dependency's classes mention AWT, and nothing ever loads it.
+          Copy-Item target/*.dll $dist/ -Exclude awt.dll -ErrorAction SilentlyContinue
           # Licenses of bundled third-party binaries that ask for their notice to travel with them.
           Copy-Item -Recurse packaging/windows/licenses "$dist/licenses"
           Write-Host "Distribution contents:"
@@ -183,7 +182,8 @@ jobs:
             Write-Warning "No companion DLLs found next to the executable - the installer may be incomplete."
           }
           # GraalVM's java.dll/jvm.dll shims import the JVM/JNI symbols from the exe by its build-time
-          # name; renaming the exe to PCPanel.exe (above) breaks that, so awt.dll can't load at runtime.
+          # name; renaming the exe to PCPanel.exe (above) breaks that, so a JDK library next to it
+          # (jaas.dll) can't load at runtime.
           # Rewrite the shim import name to match the renamed exe.
           & packaging/windows/patch-shim-imports.ps1 -DistDir $dist -OldName $runner.Name -NewName "PCPanel.exe"
           # native-image produces the exe without an icon or version info; embed the app icon so the
@@ -242,11 +242,11 @@ jobs:
           Write-Host "PCPanel.exe signature: $($sig.Status) by $($sig.SignerCertificate.Subject)"
           if (-not $sig.SignerCertificate) { throw "PCPanel.exe came back from SignPath without a signature" }
 
-      - name: Smoke-test the assembled exe (AWT loads)
+      - name: Smoke-test the assembled exe (overlay drawing works)
         shell: pwsh
         # The native IT runs the un-renamed runner, so it cannot see breakage introduced by the
         # rename/DLL-copy/icon-embed packaging. Run the EXACT shipped exe and assert the overlay font
-        # list is non-empty (a broken AWT image returns []), failing the build before it ships.
+        # list is non-empty (a broken GDI+ binding returns []), failing the build before it ships.
         run: |
           $exe = (Resolve-Path target/windows-dist/PCPanel.exe).Path
           # -Dpcpanel.http.require-session=false: this smoke test hits the API to catch native-image
@@ -254,8 +254,8 @@ jobs:
           $p = Start-Process $exe -ArgumentList "skipfilecheck","-Dquarkus.http.port=7799","-Dpcpanel.http.require-session=false" -PassThru -RedirectStandardOutput smoke.out -RedirectStandardError smoke.err
           $up = $false
           for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:7799/q/health).StatusCode -eq 200) { $up = $true; break } } catch {}; Start-Sleep 1 }
-          # Poll the font list: a broken AWT image returns [] (count 0), a working one returns the system
-          # fonts (~100+). Retry because the first call cold-loads awt.dll and Java2D, which can lag the
+          # Poll the font list: a broken GDI+ binding returns [] (count 0), a working one returns the system
+          # fonts (~100+). Retry because the first call cold-loads GDI+, which can lag the
           # health check; measure from the parsed body (not @(Invoke-RestMethod).Count, which collapses a
           # null/empty response to 1 and masked a broken build once already).
           $count = 0; $rawLen = 0
@@ -270,7 +270,7 @@ jobs:
               Start-Sleep 1
             }
           }
-          # Beyond the AWT/fonts check, exercise the real REST API on the same running exe (#102): on
+          # Beyond the fonts check, exercise the real REST API on the same running exe (#102): on
           # Windows audio and HID fully work, so these must return 200. A 5xx here is the "compiles
           # fine, 500s at runtime" native-image class (missing List<DTO> array reflection,
           # FileSerializer, JNA proxy/pointer registration) on the primary platform.
@@ -298,7 +298,7 @@ jobs:
           Write-Host "Assembled PCPanel.exe font families: $count (raw body $rawLen bytes)"
           if ($count -lt 10) {
             if (Test-Path smoke.out) { Get-Content smoke.out | Select-Object -Last 40 | ForEach-Object { Write-Host $_ } }
-            throw "Assembled PCPanel.exe enumerated only $count font families - AWT did not load; the shipped installer would have a dead overlay and font picker."
+            throw "Assembled PCPanel.exe enumerated only $count font families - GDI+ did not answer; the shipped installer would have a dead overlay and font picker."
           }
           if ($endpointFail) {
             if (Test-Path smoke.out) { Get-Content smoke.out | Select-Object -Last 40 | ForEach-Object { Write-Host $_ } }

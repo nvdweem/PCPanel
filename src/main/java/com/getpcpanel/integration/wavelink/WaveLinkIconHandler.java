@@ -1,6 +1,6 @@
 package com.getpcpanel.integration.wavelink;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.util.Optional;
 
 import javax.annotation.Nullable;
@@ -36,7 +36,7 @@ class WaveLinkIconHandler implements IIconHandler<CommandWaveLink> {
 
     @Override
     @Nullable
-    public Optional<BufferedImage> supplyImage(CommandWaveLink cmd) {
+    public Optional<ArgbImage> supplyImage(CommandWaveLink cmd) {
         if (cmd instanceof CommandWaveLinkMainOutput) {
             return Optional.of(outputImage());
         } else if (cmd instanceof CommandWaveLinkChannelEffect ce) {
@@ -50,7 +50,7 @@ class WaveLinkIconHandler implements IIconHandler<CommandWaveLink> {
     }
 
     @Nullable
-    private Optional<BufferedImage> fromChange(CommandWaveLinkChange change) {
+    private Optional<ArgbImage> fromChange(CommandWaveLinkChange change) {
         switch (change.getCommandType()) {
             case Channel, Mix -> {
                 return channelImage(change.getId1());
@@ -65,21 +65,21 @@ class WaveLinkIconHandler implements IIconHandler<CommandWaveLink> {
         return Optional.empty();
     }
 
-    private Optional<BufferedImage> channelImage(@Nullable String id) {
+    private Optional<ArgbImage> channelImage(@Nullable String id) {
         return Optional.ofNullable(waveLinkService.getChannels().get(id))
                        .map(WaveLinkChannel::image)
                        .map(WaveLinkImage::pngBytes)
                        .map(PngDecoder::decode);
     }
 
-    private Optional<BufferedImage> mixImage(@Nullable String id) {
+    private Optional<ArgbImage> mixImage(@Nullable String id) {
         return Optional.ofNullable(waveLinkService.getMixes().get(id))
                        .map(WaveLinkMix::image)
                        .map(WaveLinkImage::pngBytes)
                        .map(PngDecoder::decode);
     }
 
-    private BufferedImage outputImage() {
+    private ArgbImage outputImage() {
         return iconService.DEVICE;
     }
 }

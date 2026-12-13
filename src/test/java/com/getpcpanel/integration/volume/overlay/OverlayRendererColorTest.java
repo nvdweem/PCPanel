@@ -3,8 +3,6 @@ package com.getpcpanel.integration.volume.overlay;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.awt.Color;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -13,15 +11,36 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import com.getpcpanel.profile.Save;
 
-/**
- * Exercises {@link OverlayRenderer#parseColor(String, Color)}, the headless color parser shared by
- * the overlay renderer. This uses only headless Java2D ({@link Color}), never the AWT windowing
- * toolkit, so it is safe to run everywhere without a display.
- */
+/** Exercises {@link OverlayRenderer#parseColor(String, int)}, the parser of the overlay's CSS color settings. */
 @DisplayName("OverlayRenderer color parsing")
 class OverlayRendererColorTest {
+    /** A parsed color, read channel by channel. */
+    private record Color(int argb) {
+        static final Color BLACK = new Color(0xFF000000);
+        static final Color RED = new Color(0xFFFF0000);
+        static final Color GREEN = new Color(0xFF00FF00);
+        static final Color BLUE = new Color(0xFF0000FF);
+        static final Color YELLOW = new Color(0xFFFFFF00);
+
+        int getAlpha() {
+            return argb >>> 24;
+        }
+
+        int getRed() {
+            return argb >> 16 & 0xFF;
+        }
+
+        int getGreen() {
+            return argb >> 8 & 0xFF;
+        }
+
+        int getBlue() {
+            return argb & 0xFF;
+        }
+    }
+
     private Color parseColor(String value, Color fallback) {
-        return OverlayRenderer.parseColor(value, fallback);
+        return new Color(OverlayRenderer.parseColor(value, fallback.argb()));
     }
 
     // ── Color parsing – hex formats ──────────────────────────────────────────

@@ -1,14 +1,12 @@
 package com.getpcpanel.integration.volume.overlay;
 
-import java.awt.Color;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
+import java.util.List;
 
 import javax.annotation.Nullable;
 
-import javax.imageio.ImageIO;
-
 import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.image.ArgbImage;
+import com.getpcpanel.util.image.PngEncoder;
 import com.sun.jna.Platform;
 
 import lombok.extern.log4j.Log4j2;
@@ -18,8 +16,7 @@ import lombok.extern.log4j.Log4j2;
  * PNG, so the settings page can show a pixel-identical preview instead of a hand-maintained CSS mock
  * that can drift from the actual rendering.
  *
- * <p>Windows only: the headless Java2D pipeline (BufferedImage) needs libawt, which only the Windows
- * native image bundles. Returns {@code null} elsewhere (the UI falls back to its note/mock).
+ * <p>Windows only, as the overlay it previews. Returns {@code null} elsewhere (the UI falls back to its note/mock).
  */
 @Log4j2
 public final class OverlayPreviewRenderer {
@@ -43,38 +40,34 @@ public final class OverlayPreviewRenderer {
             }
             renderer.setIcon(sampleIcon(save.getOverlayIconSize()));
 
-            var img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
-            var g = img.createGraphics();
-            try {
-                renderer.render(g, w, h);
-            } finally {
-                g.dispose();
+            try (var canvas = new GdiCanvas(w, h)) {
+                renderer.render(canvas);
+                return PngEncoder.encode(canvas.toImage());
             }
-            var out = new ByteArrayOutputStream();
-            ImageIO.write(img, "png", out);
-            return out.toByteArray();
         } catch (Throwable t) {
             log.warn("Overlay preview render failed", t);
             return null;
         }
     }
 
+    /** The installed font families, sorted: the ones the overlay can draw with. */
+    public static List<String> fontFamilies() {
+        return GdiCanvas.fontFamilies().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
     /** A clearly-visible rounded-square stand-in for the app icon, sized like the real one. */
-    private static BufferedImage sampleIcon(int size) {
+    @Nullable
+    private static ArgbImage sampleIcon(int size) {
         if (size <= 0) {
             return null;
         }
-        var img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        var g = img.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-        var arc = Math.max(4, size / 4);
-        g.setColor(new Color(120, 170, 235));
-        g.fillRoundRect(0, 0, size, size, arc, arc);
-        // a small inner glyph so it reads as an icon
-        g.setColor(new Color(255, 255, 255, 220));
-        var inset = Math.max(2, size / 4);
-        g.fillOval(inset, inset, size - 2 * inset, size - 2 * inset);
-        g.dispose();
-        return img;
+        try (var canvas = new GdiCanvas(size, size)) {
+            var arc = Math.max(4, size / 4);
+            canvas.fillRoundRect(0, 0, size, size, arc, OverlayRenderer.argb(120, 170, 235, 255));
+            // a small inner glyph so it reads as an icon
+            var inset = Math.max(2, size / 4);
+            canvas.fillEllipse(inset, inset, size - 2 * inset, size - 2 * inset, OverlayRenderer.argb(255, 255, 255, 220));
+            return canvas.toImage();
+        }
     }
 }

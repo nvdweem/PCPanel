@@ -20,8 +20,8 @@ class BundledOverlayIconsTest {
             assertNotNull(in, path);
             var image = PngDecoder.decode(in.readAllBytes());
             assertNotNull(image, path);
-            assertEquals(64, image.getWidth());
-            assertEquals(64, image.getHeight());
+            assertEquals(64, image.width());
+            assertEquals(64, image.height());
         }
     }
 }

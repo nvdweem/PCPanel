@@ -15,10 +15,8 @@ import io.quarkus.test.junit.QuarkusIntegrationTest;
 
 /**
  * Runs against the built native binary (failsafe, {@code mvn verify -Pnative}). These tests catch
- * native-image-only regressions that JVM-mode unit tests cannot see — most importantly that the
- * AWT/Java2D subsystem actually loads in the image. A broken GraalVM shim leaves {@code awt.dll}
- * unloadable, which silently kills the overlay and the font picker; that is exactly the kind of
- * Windows-only breakage that must fail the build rather than ship.
+ * native-image-only regressions that JVM-mode unit tests cannot see, such as a JNA binding or a REST
+ * DTO that works on the JVM and is not registered for the image.
  */
 @QuarkusIntegrationTest
 public class NativeTestIT {
@@ -28,16 +26,13 @@ public class NativeTestIT {
     }
 
     /**
-     * Guards the AWT-in-native-image contract. On Windows the overlay renders with headless Java2D, so
-     * {@code GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()} must
-     * succeed and return at least one family. When the native image ships an empty {@code java.dll}/
-     * {@code jvm.dll} shim, {@code awt.dll} fails to load, {@code OverlayResource.fonts()} catches the
-     * {@code UnsatisfiedLinkError} and returns an empty list — which this assertion turns into a build
-     * failure instead of a broken installer.
+     * The overlay is drawn with GDI+ through JNA, and the font list is the cheapest call that goes all the way into
+     * it: the library loads, its proxy and by-reference types are registered, and it answers. A binding that does
+     * not work in the image makes {@code OverlayResource.fonts()} return an empty list, which fails here.
      */
     @Test
     @EnabledOnOs(OS.WINDOWS)
-    public void fontEnumerationProvesAwtLoads() {
+    public void fontEnumerationProvesGdiPlusLoads() {
         given()
                 .when().get("/api/overlay/fonts")
                 .then().statusCode(200)

@@ -4,7 +4,7 @@
  */
 package com.getpcpanel.iconextract;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.io.File;
 
 import com.sun.jna.Memory;
@@ -25,7 +25,7 @@ final class JIconExtract {
     private JIconExtract() {
     }
 
-    public static BufferedImage getIconForFile(int width, int height, File file) {
+    public static ArgbImage getIconForFile(int width, int height, File file) {
         return getIconForFile(width, height, file.getAbsolutePath());
     }
 
@@ -34,7 +34,7 @@ final class JIconExtract {
      * it returns — the bitmap, the screen DC, the shell item and the COM initialization — because the process list
      * runs this for every running process each time it is read.
      */
-    public static BufferedImage getIconForFile(int width, int height, String fileName) {
+    public static ArgbImage getIconForFile(int width, int height, String fileName) {
         var hbitmap = getHBITMAPForFile(width, height, fileName);
         if (hbitmap == null) {
             return null;
@@ -46,7 +46,7 @@ final class JIconExtract {
         }
     }
 
-    private static BufferedImage toImage(HBITMAP hbitmap) {
+    private static ArgbImage toImage(HBITMAP hbitmap) {
         var bitmap = new BITMAP();
         if (GDI32.INSTANCE.GetObject(hbitmap, bitmap.size(), bitmap.getPointer()) <= 0) {
             return null;
@@ -66,10 +66,7 @@ final class JIconExtract {
                 bitmapinfo.bmiHeader.biHeight = -h;
                 if (0 == GDI32.INSTANCE.GetDIBits(hdc, hbitmap, 0, bitmapinfo.bmiHeader.biHeight, lpPixels, bitmapinfo, 0))
                     throw new IllegalArgumentException("GetDIBits should not return 0");
-                var colorArray = lpPixels.getIntArray(0L, w * h);
-                var bi = new BufferedImage(w, h, 2);
-                bi.setRGB(0, 0, w, h, colorArray, 0, w);
-                return bi;
+                return new ArgbImage(w, h, lpPixels.getIntArray(0L, w * h));
             }
         } finally {
             User32.INSTANCE.ReleaseDC(null, hdc);

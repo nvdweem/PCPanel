@@ -4,10 +4,10 @@ import java.util.Optional;
 
 import com.getpcpanel.commands.command.Command;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 
 public interface IIconHandler<C extends Command> {
     Class<C> getCommandClass();
 
-    Optional<BufferedImage> supplyImage(C cmd);
+    Optional<ArgbImage> supplyImage(C cmd);
 }

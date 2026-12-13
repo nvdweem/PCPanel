@@ -1,11 +1,11 @@
 package com.getpcpanel.iconextract;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.io.File;
 
 import jakarta.annotation.Nullable;
 
 public interface IIconService {
     @Nullable
-    BufferedImage getIconForFile(int width, int height, File file);
+    ArgbImage getIconForFile(int width, int height, File file);
 }

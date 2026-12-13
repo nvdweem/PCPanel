@@ -3,38 +3,37 @@ package com.getpcpanel.integration.volume.overlay;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.image.ArgbImage;
 
 /**
  * The bar fills from its left end to its share of the whole bar; the round knob rides on the end of the fill, solid,
  * standing out above and below the bar when it is the taller of the two.
  */
-// Drawing into an image starts AWT's desktop integration on macOS when a display is present, as in the release build's
-// native-image metadata run: com.apple.eawt then lands in the metadata and the macOS native image (no AWT, no overlay)
-// refuses it.
-@DisabledOnOs(value = OS.MAC, disabledReason = "the overlay is drawn on Windows only")
+@EnabledOnOs(value = OS.WINDOWS, disabledReason = "the overlay is drawn with GDI+, on Windows only")
 class OverlayRendererBarTest {
     private static final int BAR_X = 10;
     private static final int BAR_WIDTH = 180;
     private static final int BAR_Y = 10; // the default bar is 10 px high: y 10..19
     private static final int MID = BAR_Y + 5;
 
-    private static BufferedImage bar(int percent) {
+    /** The renderer's bar drawn at its usual place on a 200 x 30 image. */
+    private static ArgbImage drawBar(OverlayRenderer renderer, boolean antialias) {
+        try (var canvas = new GdiCanvas(200, 30)) {
+            canvas.antialias(antialias);
+            renderer.drawBar(canvas, BAR_X, BAR_Y, BAR_WIDTH);
+            return canvas.toImage();
+        }
+    }
+
+    private static ArgbImage bar(int percent) {
         var renderer = new OverlayRenderer();
         renderer.setValue(percent);
-        var image = new BufferedImage(200, 30, BufferedImage.TYPE_INT_ARGB);
-        var g2 = image.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        renderer.drawBar(g2, BAR_X, BAR_Y, BAR_WIDTH);
-        g2.dispose();
-        return image;
+        return drawBar(renderer, false);
     }
 
     private static int alpha(int argb) {
@@ -73,16 +72,13 @@ class OverlayRendererBarTest {
         var renderer = new OverlayRenderer();
         renderer.setStyles(save);
         renderer.setValue(50);
-        var image = new BufferedImage(200, 30, BufferedImage.TYPE_INT_ARGB);
-        var g2 = image.createGraphics();
-        renderer.drawBar(g2, BAR_X, BAR_Y, BAR_WIDTH);
-        g2.dispose();
+        var image = drawBar(renderer, true);
         assertEquals(0, alpha(image.getRGB(100, BAR_Y - 1)), "nothing above the bar");
         assertNotEquals(image.getRGB(BAR_X + 85, MID), image.getRGB(BAR_X + 95, MID), "the fill ends at half the bar");
     }
 
     /** A bar at {@code percent} with no knob, a green takeover line {@code markerWidth} wide at {@code marker}. */
-    private static BufferedImage marked(int percent, int marker, int markerWidth) {
+    private static ArgbImage marked(int percent, int marker, int markerWidth) {
         var save = new Save();
         save.setOverlayBarHeight(10);
         save.setOverlayKnobSize(0);
@@ -92,12 +88,7 @@ class OverlayRendererBarTest {
         renderer.setStyles(save);
         renderer.setValue(percent);
         renderer.setMarker(marker);
-        var image = new BufferedImage(200, 30, BufferedImage.TYPE_INT_ARGB);
-        var g2 = image.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        renderer.drawBar(g2, BAR_X, BAR_Y, BAR_WIDTH);
-        g2.dispose();
-        return image;
+        return drawBar(renderer, false);
     }
 
     @Test
@@ -110,7 +101,7 @@ class OverlayRendererBarTest {
     }
 
     /** A green takeover line at 60% (x = 118) with the given look, on a 10 px bar without a knob. */
-    private static BufferedImage shaped(int width, int height, int rounding) {
+    private static ArgbImage shaped(int width, int height, int rounding) {
         var save = new Save();
         save.setOverlayBarHeight(10);
         save.setOverlayKnobSize(0);
@@ -122,12 +113,7 @@ class OverlayRendererBarTest {
         renderer.setStyles(save);
         renderer.setValue(20);
         renderer.setMarker(60);
-        var image = new BufferedImage(200, 30, BufferedImage.TYPE_INT_ARGB);
-        var g2 = image.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        renderer.drawBar(g2, BAR_X, BAR_Y, BAR_WIDTH);
-        g2.dispose();
-        return image;
+        return drawBar(renderer, false);
     }
 
     @Test
@@ -168,7 +154,7 @@ class OverlayRendererBarTest {
     }
 
     /** A whole overlay with a red bar and knob, a 4 px padding and a knob much wider than that. */
-    private static BufferedImage overlay(boolean showAppName, boolean showNumber, int percent) {
+    private static ArgbImage overlay(boolean showAppName, boolean showNumber, int percent) {
         var save = new Save();
         save.setOverlayShowAppName(showAppName);
         save.setOverlayShowNumber(showNumber);
@@ -182,18 +168,17 @@ class OverlayRendererBarTest {
         var renderer = new OverlayRenderer();
         var h = renderer.setStyles(save);
         renderer.setValue(percent);
-        var image = new BufferedImage(renderer.width(), h, BufferedImage.TYPE_INT_ARGB);
-        var g2 = image.createGraphics();
-        renderer.render(g2, image.getWidth(), image.getHeight());
-        g2.dispose();
-        return image;
+        try (var canvas = new GdiCanvas(renderer.width(), h)) {
+            renderer.render(canvas);
+            return canvas.toImage();
+        }
     }
 
     /** Whether any pixel within {@code pad} of the image's edges is reddish: the bar or knob (text and gloss are gray). */
-    private static boolean redNearTheEdge(BufferedImage image, int pad) {
-        for (var y = 0; y < image.getHeight(); y++) {
-            for (var x = 0; x < image.getWidth(); x++) {
-                var nearEdge = x < pad || y < pad || x >= image.getWidth() - pad || y >= image.getHeight() - pad;
+    private static boolean redNearTheEdge(ArgbImage image, int pad) {
+        for (var y = 0; y < image.height(); y++) {
+            for (var x = 0; x < image.width(); x++) {
+                var nearEdge = x < pad || y < pad || x >= image.width() - pad || y >= image.height() - pad;
                 var rgb = image.getRGB(x, y);
                 if (nearEdge && ((rgb >> 16) & 0xFF) > ((rgb >> 8) & 0xFF) + 16) {
                     return true;
@@ -215,7 +200,7 @@ class OverlayRendererBarTest {
         }
     }
 
-    private static BufferedImage styled(int barRounding, int knob, int percent) {
+    private static ArgbImage styled(int barRounding, int knob, int percent) {
         var save = new Save();
         save.setOverlayBarHeight(10);
         save.setOverlayBarCornerRounding(barRounding);
@@ -223,11 +208,7 @@ class OverlayRendererBarTest {
         var renderer = new OverlayRenderer();
         renderer.setStyles(save);
         renderer.setValue(percent);
-        var image = new BufferedImage(200, 30, BufferedImage.TYPE_INT_ARGB);
-        var g2 = image.createGraphics();
-        renderer.drawBar(g2, BAR_X, BAR_Y, BAR_WIDTH);
-        g2.dispose();
-        return image;
+        return drawBar(renderer, true);
     }
 
     /** The track's own color, from the middle of an empty square bar. */

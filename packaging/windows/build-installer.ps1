@@ -94,7 +94,7 @@ if (-not $SkipBuild) {
     Write-Step "Building native image with JAVA_HOME=$JavaHome"
 
     # `verify` (not `package`) so the native integration tests run against the produced binary, exactly
-    # as CI does — NativeTestIT catches a native image whose awt.dll won't load before it ships.
+    # as CI does — NativeTestIT catches native-image-only breakage before it ships.
     $mvnArgs = @('-B', 'verify', '-Pnative', '--file', (Join-Path $repoRoot 'pom.xml'))
     if ($SkipTests) { $mvnArgs += '-DskipTests' }
     & (Join-Path $repoRoot 'mvnw.cmd') @mvnArgs
@@ -112,8 +112,9 @@ if (-not $runner) {
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item $runner.FullName (Join-Path $dist 'PCPanel.exe')
-# native-image drops the companion DLLs next to the runner in target\.
-$dlls = Get-ChildItem (Join-Path $target '*.dll') -ErrorAction SilentlyContinue
+# native-image drops the companion DLLs next to the runner in target\. awt.dll is left out: the image
+# builder emits it because a dependency's classes mention AWT, and nothing ever loads it.
+$dlls = Get-ChildItem (Join-Path $target '*.dll') -Exclude 'awt.dll' -ErrorAction SilentlyContinue
 $dlls | ForEach-Object { Copy-Item $_.FullName $dist }
 Write-Host "Distribution contents:"
 Get-ChildItem $dist | ForEach-Object { Write-Host "  $($_.Name)" }
@@ -122,7 +123,7 @@ if (-not $dlls) {
 }
 
 # GraalVM's java.dll/jvm.dll shims import the JVM/JNI symbols from the exe by its build-time name;
-# renaming it to PCPanel.exe breaks that, so awt.dll can't load (dead overlay + fonts). Rewrite the
+# renaming it to PCPanel.exe breaks that, so a JDK library next to it (jaas.dll) can't load. Rewrite the
 # shim import name to match. Same step CI runs.
 & (Join-Path $PSScriptRoot 'patch-shim-imports.ps1') -DistDir $dist -OldName $runner.Name -NewName 'PCPanel.exe'
 

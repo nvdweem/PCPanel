@@ -650,8 +650,10 @@ Wave Link RPC client), `osc/`, `mqtt/` (Eclipse Paho mqttv5), `homeassistant/`, 
 feature families `volume/`, `keyboard/`, `program/`, `analogbands/`, `display/`, `profile/`, `dialvalue/` (the *Set dial
 value* button action), and `device/` (the brightness command only). Each owns its `command/` + `CommandModule` and (where applicable) its REST,
 SPI impls, and service. The on-screen volume overlay lives in `integration/volume/overlay/`: a Win32 JNA
-layered window on Windows (`Win32VolumeOverlay`) and a
-desktop-drawn OSD over D-Bus on Linux/Wayland (`LinuxOverlay`, AWT-free) — KDE Plasma's native volume
+layered window on Windows (`Win32VolumeOverlay`), drawn with **GDI+** over JNA (`GdiPlus` is the binding of
+`gdiplus.dll`'s flat API, `GdiCanvas` the drawing surface, `OverlayRenderer` the layout; the settings preview and
+the font picker's list come from the same code, so tests of it run on Windows only), and a
+desktop-drawn OSD over D-Bus on Linux/Wayland (`LinuxOverlay`) — KDE Plasma's native volume
 OSD (`org.kde.osdService.volumeChanged`, the same real-time bar as Plasma's own volume keys) when
 plasmashell is on the bus, **else no overlay** (clean no-op). A notification fallback was deliberately
 rejected: the freedesktop notification protocol can't guarantee in-place replacement across daemons, so
@@ -738,21 +740,22 @@ the classpath where its `additional-build-args` **outranks** the pom property �
 native images locally vs. in CI — `NativeBuildArgsParityTest` enforces this and fails the build if the
 two `additional-build-args` lists drift apart (the per-OS `${native.awt.args}`/
 `${native.platform.linker.args}` placeholders are ignored since they are identical references in both).
-The OS-specific AWT init policy is shared between them via the
-Maven-filtered `${native.awt.args}` placeholder (default vs. the `os-mac` profile in `pom.xml`);
+The AWT init policy is shared between them via the
+Maven-filtered `${native.awt.args}` placeholder from `pom.xml`;
 `src/main/resources` has `<filtering>true</filtering>`, which is what makes that substitution work.
 Key constraints baked into those args, change with care:
 
 - `-J-XX:-UseCompressedOops` is required so `Unsafe.arrayIndexScale` matches the runtime (8-byte
   refs); omitting it segfaults jctools.
-- JNA, hid4java, dbus, AWT-dependent, and Voicemeeter classes are
-  `--initialize-at-run-time`; certain AWT font/hint classes are `--initialize-at-build-time`.
-- **macOS has no `libawt` in the native image at all** (GraalVM/Quarkus reject AWT there:
-  `quarkus-awt` is dropped via the `os-non-mac` profile, and the `os-mac` profile defers the whole
-  AWT/Java2D/Swing/ImageIO subsystem to run-time). So macOS must never *call* AWT: the overlay is a
-  no-op (`NoOpOverlayWindow`), icons are disabled, keystrokes use CoreGraphics `CGEvent`
-  (`com.getpcpanel.integration.keyboard.platform.osx.OsxKeyboard`, the macOS `Keyboard` impl), the tray
-  is AppKit over JNA (`MacMenuBar`, below) and `java.awt.Desktop` is skipped. JNA classes
+- JNA, hid4java, dbus and Voicemeeter classes are `--initialize-at-run-time`.
+- **No native image has AWT** (`java.awt`, `javax.swing`, `javax.imageio`, Java2D): there is no `libawt` in any
+  of them and no `quarkus-awt` dependency, and `${native.awt.args}` defers the whole subsystem to run-time so a
+  class a dependency merely references is never initialized. So nothing may *call* AWT, in main code or in
+  tests: CI runs the tests under the tracing agent, and an AWT class a test touches lands in the metadata and
+  pulls AWT (and on Windows its companion DLLs) back into the image. What stands in for it: images are
+  `util/image/ArgbImage` (plain pixels) with the pure-Java `PngDecoder`/`PngEncoder`, the Windows overlay is
+  drawn with GDI+, keystrokes use `SendInput` / X11 XTEST / CoreGraphics `CGEvent`, the trays are
+  Win32 `Shell_NotifyIcon`, D-Bus and AppKit over JNA. JNA classes
   that run `Native.load` in their initializer must be `--initialize-at-run-time` (narrowly, by class —
   a package-wide directive would wrongly catch Quarkus's build-time CDI `_Bean` objects).
 - Windows-only GUI-subsystem linker flags (`/SUBSYSTEM:WINDOWS`, `/ENTRY:mainCRTStartup`) are MSVC

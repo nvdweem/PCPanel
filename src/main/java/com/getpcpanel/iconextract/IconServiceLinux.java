@@ -1,6 +1,6 @@
 package com.getpcpanel.iconextract;
 
-import java.awt.image.BufferedImage;
+import com.getpcpanel.util.image.ArgbImage;
 import java.io.File;
 
 import com.getpcpanel.platform.LinuxBuild;
@@ -11,7 +11,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 @LinuxBuild
 public class IconServiceLinux implements IIconService {
     @Override
-    public BufferedImage getIconForFile(int width, int height, File file) {
+    public ArgbImage getIconForFile(int width, int height, File file) {
         return null;
     }
 }
