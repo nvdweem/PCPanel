@@ -9,7 +9,7 @@ import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { Command, Commands, CurveDefinition, DeviceSnapshotDto, KnobSetting } from '../../models/generated/backend.types';
-import { AppPickerComponent, IconComponent, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
+import { AppPickerComponent, IconComponent, PopupFitDirective, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
@@ -69,6 +69,8 @@ const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕'
 const EDIT_CURVES = '__edit-curves__';
 /** Largest zoom of the device in the rail; it shrinks to fit a narrower rail. */
 const RAIL_DEVICE_ZOOM = 1.1;
+/** The smallest the rail's device gets on a short window; below it, the rail scrolls. */
+const MIN_RAIL_DEVICE_ZOOM = 0.5;
 
 /**
  * One control of a device: every action slot as a stacked card in the main column, and in the rail the device itself
@@ -78,6 +80,7 @@ const RAIL_DEVICE_ZOOM = 1.1;
   selector: 'app-control',
   standalone: true,
   imports: [
+    PopupFitDirective,
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
     MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent,
@@ -210,7 +213,7 @@ export class ControlComponent {
         if (want) setTimeout(() => this.host.nativeElement.querySelector(`[data-slot="${want}"]`)?.scrollIntoView({ block: 'start' }));
       });
     });
-    // Fit the device to the rail's width.
+    // Fit the device to the rail.
     effect(onCleanup => {
       const rail = this.railEl()?.nativeElement;
       const device = this.railDeviceEl()?.nativeElement;
@@ -222,13 +225,19 @@ export class ControlComponent {
     });
   }
 
+  /** Fits the device in the rail: within its width, and within the height left below the lighting row, so the whole
+   *  device shows without scrolling; this control's lighting settings below it scroll. */
   private fitRailDevice(rail: HTMLElement, device: HTMLElement): void {
     const zoom = this.railZoom();
-    const width = device.getBoundingClientRect().width / zoom;
-    if (!width) return;
+    const rect = device.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     const style = getComputedStyle(rail);
-    const available = rail.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const next = Math.min(RAIL_DEVICE_ZOOM, Math.floor((available / width) * 100) / 100);
+    const availableWidth = rail.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const row = device.parentElement!;
+    const rowTop = row.getBoundingClientRect().top - rail.getBoundingClientRect().top - rail.clientTop + rail.scrollTop;
+    const availableHeight = rail.clientHeight - rowTop - parseFloat(getComputedStyle(row).marginBottom) - parseFloat(style.paddingBottom);
+    const fit = Math.min(availableWidth / (rect.width / zoom), availableHeight / (rect.height / zoom));
+    const next = Math.max(MIN_RAIL_DEVICE_ZOOM, Math.min(RAIL_DEVICE_ZOOM, Math.floor(fit * 100) / 100));
     if (Math.abs(next - zoom) >= 0.01) this.railZoom.set(next);
   }
 

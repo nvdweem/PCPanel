@@ -11,9 +11,11 @@
 .banner-dot { width: 7px; height: 7px; border-radius: 50%; background: #FFB020; flex: none; }
 
 /* ── Rail ───────────────────────────────────────────────────────────────────── */
+/* The scrollbar's gutter is always reserved, so the width the device is fitted to does not change when a
+   scrollbar comes or goes. */
 .rail {
   width: 520px; flex: none; box-sizing: border-box; background: var(--sidebar); border-right: 1px solid var(--line-soft);
-  display: flex; flex-direction: column; padding: 22px; overflow-y: auto;
+  display: flex; flex-direction: column; padding: 22px; overflow-y: auto; scrollbar-gutter: stable;
 }
 .rail-row { position: relative; z-index: 2; margin-bottom: 16px; }
 .rail-device { display: flex; justify-content: center; margin-bottom: 18px; }

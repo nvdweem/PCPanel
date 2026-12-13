@@ -1,10 +1,11 @@
 :host { display: block; height: 100vh; }
 
 /* `safe` centering + auto overflow: a device that cannot shrink enough to fit scrolls from its top-left
-   edge instead of being cut off on both sides. */
+   edge instead of being cut off on both sides. The scrollbar's gutter is always reserved, so the space
+   the device is fitted to does not change when a scrollbar comes or goes. */
 .stage {
   flex: 1; display: flex; flex-direction: column; align-items: safe center; justify-content: safe center;
-  padding: 20px; min-height: 0; overflow: auto;
+  padding: 20px; min-height: 0; overflow: auto; scrollbar-gutter: stable;
 }
 /* Zoomed from HomeComponent to fit the stage — see MAX_DEVICE_ZOOM. */
 .device-col { flex: none; display: flex; flex-direction: column; }
