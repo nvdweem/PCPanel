@@ -5,7 +5,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { CommandCategory, CommandDef, CommandKind, COMMANDS, categoryLabel, Integration } from './command-catalog';
 import { IntegrationDataService } from './integration-data.service';
 import { PlatformService } from '../../services/platform.service';
-import { IconComponent, StatusDotComponent } from '../../ui';
+import { IconComponent, PopupFitDirective, StatusDotComponent } from '../../ui';
 
 type Status = 'ok' | 'idle' | 'connecting';
 interface PickerGroup { label: string; status?: Status; statusText?: string; offline: boolean; unsupported?: boolean; rows: CommandDef[]; }
@@ -23,7 +23,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
 @Component({
   selector: 'pc-command-picker',
   standalone: true,
-  imports: [NgTemplateOutlet, OverlayModule, A11yModule, IconComponent, StatusDotComponent],
+  imports: [NgTemplateOutlet, OverlayModule, A11yModule, IconComponent, PopupFitDirective, StatusDotComponent],
   template: `
     @if (inline()) {
       <div class="inline">
@@ -40,7 +40,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
                    [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                    [cdkConnectedOverlayWidth]="menuWidth()" [cdkConnectedOverlayPositions]="positions()"
                    (backdropClick)="open.set(false)" (detach)="open.set(false)">
-        <div class="popup" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+        <div class="popup" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" [pcPopupFit]="trig">
           <ng-container [ngTemplateOutlet]="menu"></ng-container>
         </div>
       </ng-template>
@@ -84,7 +84,9 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
        ancestor (e.g. a nested .ai-body action body). Width is matched to the trigger via the overlay. */
     .menu { width: 100%; box-sizing: border-box; background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg); padding: 8px; display: flex; flex-direction: column; min-height: 0; }
     .rows { overflow: auto; min-height: 0; }
-    .popup .menu { box-shadow: var(--sh-pop); max-height: 360px; }
+    /* The popup's height is capped at the room below the trigger (PopupFitDirective); the rows scroll within it. */
+    .popup { display: flex; flex-direction: column; }
+    .popup .menu { box-shadow: var(--sh-pop); }
     /* Inline: fills its column; the filter stays put and the rows scroll. */
     :host(.inline-host) { height: 100%; }
     .inline { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
