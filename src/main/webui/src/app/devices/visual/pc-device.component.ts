@@ -86,7 +86,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
                 @if (showChips() && f.chips.length) {
                   <div class="chips">
                     @for (c of f.chips; track $index) {
-                      <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? 'From base layer — click to edit there' : null" (click)="chipClick(f.index, c, $event)">
+                      <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.label + ' · from base layer — click to edit there' : c.label" (click)="chipClick(f.index, c, $event)">
                         @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
                         @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
                         <span class="chip-txt">{{ c.label }}</span>
@@ -126,7 +126,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
         @if (showChips() && k.chips.length) {
           <div class="chips">
             @for (c of k.chips; track $index) {
-              <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? 'From base layer — click to edit there' : null" (click)="chipClick(k.index, c, $event)">
+              <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.label + ' · from base layer — click to edit there' : c.label" (click)="chipClick(k.index, c, $event)">
                 @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
                 @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
                 <span class="chip-txt">{{ c.label }}</span>

@@ -30,7 +30,7 @@ const SHORT_LABEL = 4;
           <span class="micro-label">DEVICES</span>
           <span class="count">{{ devices().length }}</span>
           <span class="spacer"></span>
-          <button class="add-dev" title="Add a device" aria-label="Add a device" (click)="addDeviceOpen.set(true)">
+          <button class="add-dev" title="Add a device" aria-label="Add a device" (click)="layout.addDeviceOpen.set(true)">
             <pc-icon name="plus" [size]="14" [strokeWidth]="2.2"></pc-icon>
           </button>
         </div>
@@ -46,7 +46,7 @@ const SHORT_LABEL = 4;
             </button>
           }
           @if (!devices().length) {
-            <div class="dev-empty">No devices</div>
+            <div class="dev-empty">No devices yet. Plug in a PCPanel, or add one with +.</div>
           }
         </div>
       } @else {
@@ -102,7 +102,7 @@ const SHORT_LABEL = 4;
       </div>
     </aside>
 
-    <app-add-device-modal [open]="addDeviceOpen()" (dismiss)="addDeviceOpen.set(false)"></app-add-device-modal>
+    <app-add-device-modal [open]="layout.addDeviceOpen()" (dismiss)="layout.addDeviceOpen.set(false)"></app-add-device-modal>
   `,
   styles: [`
     :host { display: flex; flex: none; }
@@ -137,7 +137,7 @@ const SHORT_LABEL = 4;
     .dev-name { font-size: 13.5px; font-weight: 500; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dev-row.active .dev-name { color: var(--accent-text); }
     .dev-type { font-size: 11px; color: var(--text-3); }
-    .dev-empty { padding: 8px 16px; color: var(--text-3); font-size: 12.5px; }
+    .dev-empty { padding: 10px 12px; color: var(--text-3); font-size: 12.5px; line-height: 1.5; }
 
     .rail-head { justify-content: center; padding: 0; }
     .rail-list { padding: 0 10px; }
@@ -203,7 +203,6 @@ export class DeviceSidebarComponent {
   readonly selectedSerial = this.facade.selectedSerial;
   readonly collapsed = this.layout.collapsed;
   readonly resizing = signal(false);
-  readonly addDeviceOpen = signal(false);
 
   readonly appVersion = computed(() => this.platform.version());
   /** Git branch and commit of a local (SNAPSHOT) build, so several running instances can be told apart. */

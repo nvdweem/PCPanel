@@ -3,9 +3,14 @@
 <div class="settings">
   <!-- ── Left tab rail ──────────────────────────────────────────────────────── -->
   <aside class="rail">
-    <button class="back" (click)="back()">
-      <pc-icon name="chevron-left" [size]="15"></pc-icon> Back
-    </button>
+    <div class="back-row">
+      <button class="back" (click)="back()">
+        <pc-icon name="chevron-left" [size]="15"></pc-icon> Back
+      </button>
+      <button class="pc-icon-btn" title="Report a problem" aria-label="Report a problem" (click)="openReport()">
+        <pc-icon name="bug" [size]="17" [strokeWidth]="1.8"></pc-icon>
+      </button>
+    </div>
     <pc-history-buttons [corner]="true"></pc-history-buttons>
 
     <div class="rail-title">Settings</div>

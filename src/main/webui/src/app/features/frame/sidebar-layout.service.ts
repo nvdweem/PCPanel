@@ -15,6 +15,8 @@ export class SidebarLayoutService {
   private readonly stored = read();
   readonly width = signal(clampWidth(this.stored.width ?? SIDEBAR_DEFAULT));
   readonly collapsed = signal(!!this.stored.collapsed);
+  /** The Add a device dialog, opened from the sidebar's + or Home's empty state. */
+  readonly addDeviceOpen = signal(false);
 
   setWidth(width: number): void {
     this.width.set(clampWidth(width));

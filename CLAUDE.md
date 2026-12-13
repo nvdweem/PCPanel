@@ -251,6 +251,15 @@ Quinoa uses the system Node (`package-manager-install=false`), and Angular CLI 2
 `com.getpcpanel.rest.model.**`, the command classes, and any `**.dto.**`. When you change a DTO or
 command shape, recompile so the frontend contract regenerates — don't edit the generated file.
 
+**Pages and frame.** Routes: Home (`''`), the control page (`control/:serial/:index`, where `:index` is an analog
+index or `logo`) and Settings. Home and the control page share `features/frame/AppFrameComponent`: the device
+sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collapsible to an 84 px rail, both kept in
+`localStorage` by `SidebarLayoutService`), the top bar (connection dot, device name, undo/redo) and the bottom bar
+(brightness, `ProfileSelectComponent` with every profile's settings, Settings). There is no separate Lighting or
+Advanced page: the device's lighting is edited through one `LightingEditor` provided per page (the music
+visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colours), and the
+control page stacks every action slot as a card, each with its own settings popup.
+
 ## Architecture
 
 Quarkus CDI (Arc) app. Entry point is `com.getpcpanel.Main` (`@QuarkusMain`); beans are wired by
@@ -910,7 +919,9 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
   isn't currently "applicable" (e.g. only showing a sequential-vs-all-at-once toggle when there are 2+
   actions) — users can't discover a feature that only appears once a precondition is met. Render it
   unconditionally within its proper scope. A *scope* boundary (a press-slot feature doesn't belong on a
-  dial slot) is fine; an *applicability* gate (count > 1, "only matters when…") is not.
+  dial slot) is fine; an *applicability* gate (count > 1, "only matters when…") is not. One decided
+  exception: the control page shows a press slot's all-at-once / in-sequence toggle once it has 2+ actions,
+  as the redesign specified.
 - **Never describe what is absent.** No UI copy, docs, or prose about what is unavailable or "not
   possible" ("X isn't available", "Discord exposes no API for it"). Only describe what IS there. If
   something can't be done, add no control and say nothing. Keep settings copy terse — a short label, not

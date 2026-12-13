@@ -12,6 +12,8 @@
   color: var(--text-2); cursor: pointer; font-size: 13px; padding: 0 10px 14px;
 }
 .back:hover { color: var(--text-1); }
+.back-row { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; margin-top: -8px; }
+.back-row .back { padding-bottom: 0; }
 
 .rail-title { font-family: var(--font-display); font-weight: 600; font-size: 17px; padding: 0 10px 18px; }
 

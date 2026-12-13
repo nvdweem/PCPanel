@@ -18,11 +18,16 @@
 .skeleton span:first-child { width: 160px; }
 .skeleton span:last-child { width: 110px; }
 
-.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
-.empty-icon { width: 60px; height: 60px; border-radius: 15px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--text-3); }
-.empty-title { font-size: 15px; font-weight: 500; }
-.empty-sub { font-size: 12.5px; color: var(--text-2); max-width: 34ch; line-height: 1.5; }
-.empty-scan { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--accent); }
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; max-width: 420px; }
+.empty-art {
+  width: 132px; height: 84px; box-sizing: border-box; border-radius: 16px; border: 1.5px dashed var(--line-2);
+  display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px;
+}
+.empty-art .dial { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line-2); }
+.empty-art .bar { width: 8px; height: 34px; border-radius: 4px; border: 1.5px solid var(--line-2); }
+.empty-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--text-1); }
+.empty-sub { font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.empty-add { margin-top: 6px; gap: 8px; }
 .empty-hint {
   margin-top: 6px; max-width: 44ch; padding: 14px 16px; text-align: left;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg);

@@ -11,6 +11,7 @@ import { ControlClick } from '../../devices/visual/control-click';
 import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
 import { LightingEditor } from '../../features/lighting/lighting-editor.service';
+import { SidebarLayoutService } from '../../features/frame/sidebar-layout.service';
 
 /** Size of the device on the main stage when there is room for it. 1 = native, 1.5 = 50% larger. */
 const MAX_DEVICE_ZOOM = 1.5;
@@ -34,6 +35,7 @@ export class HomeComponent {
   private readonly debug = inject(DebugService);
   private readonly router = inject(Router);
   private readonly lighting = inject(LightingEditor);
+  private readonly layout = inject(SidebarLayoutService);
 
   readonly ready = this.state.ready;
   /** Real device presence, unless the debug "force no-device state" toggle overrides it to empty. */
@@ -83,6 +85,8 @@ export class HomeComponent {
     const next = Math.max(MIN_DEVICE_ZOOM, Math.min(MAX_DEVICE_ZOOM, Math.floor(fit * 100) / 100));
     if (Math.abs(next - zoom) >= 0.01) this.deviceZoom.set(next);
   }
+
+  addDevice(): void { this.layout.addDeviceOpen.set(true); }
 
   onControlClick(e: ControlClick): void {
     const serial = this.selectedSerial();

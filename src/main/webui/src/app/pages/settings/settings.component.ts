@@ -1,3 +1,4 @@
+import { ReportService } from '../../services/report.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { HistoryButtonsComponent } from '../../features/history/history-buttons.component';
 import { OverlayModule } from '@angular/cdk/overlay';
@@ -59,6 +60,7 @@ export class SettingsComponent {
   private readonly integrations = inject(IntegrationDataService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly report = inject(ReportService);
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   readonly platform = inject(PlatformService);
@@ -1045,6 +1047,8 @@ export class SettingsComponent {
     if (this.dirty()) { this.confirmLeaveOpen.set(true); return; }
     this.router.navigate(['/']);
   }
+
+  openReport(): void { this.report.open(); }
 
   saveAndLeave(): void { this.save(true); }
 

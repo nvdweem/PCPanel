@@ -7,10 +7,12 @@
       </div>
     } @else if (!hasDevices()) {
       <div class="empty">
-        <div class="empty-icon"><pc-icon name="usb" [size]="30" [strokeWidth]="1.5"></pc-icon></div>
+        <div class="empty-art" aria-hidden="true"><span class="dial"></span><span class="dial"></span><span class="bar"></span></div>
         <div class="empty-title">No PCPanel connected</div>
-        <div class="empty-sub">Plug a device in over USB — it's detected automatically.</div>
-        <div class="empty-scan mono"><pc-spinner [size]="11" [thickness]="2"></pc-spinner> scanning for devices…</div>
+        <div class="empty-sub">Plug in your PCPanel with USB and it shows up here on its own. For a Deej or MIDI device, add it by hand.</div>
+        <button class="pc-btn primary empty-add" (click)="addDevice()">
+          <pc-icon name="plus" [size]="14" [strokeWidth]="2.2"></pc-icon> Add a device
+        </button>
 
         @if (os() === 'linux') {
           <div class="empty-hint">
