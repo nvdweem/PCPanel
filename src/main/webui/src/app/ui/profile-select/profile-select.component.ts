@@ -186,7 +186,9 @@ import { ToggleComponent } from '../toggle/toggle.component';
       background: var(--accent-tint); border: 1px solid var(--accent-border);
     }
     .opt-gear { display: inline-flex; padding: 3px; border-radius: 6px; border: none; background: transparent; color: var(--text-3); cursor: pointer; }
-    .opt-gear:hover { color: var(--text-1); background: #16181D; }
+    /* Raised and outlined: the row under it already has a hover background of its own. */
+    .opt-gear:hover { color: var(--text-1); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-2); }
+    .opt-gear.accent:hover { color: var(--accent-text); }
     .opt-gear.accent { color: var(--accent-text); }
     .divider { height: 1px; background: var(--line-hair); margin: 6px 4px; }
     .footer { gap: 8px; padding: 9px 11px; }
