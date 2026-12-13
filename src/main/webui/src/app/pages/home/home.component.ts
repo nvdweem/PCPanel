@@ -12,6 +12,7 @@ import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
 import { LightingEditor } from '../../features/lighting/lighting-editor.service';
 import { SidebarLayoutService } from '../../features/frame/sidebar-layout.service';
+import { ControlViewService } from '../control/control-view.service';
 
 /** Size of the device on the main stage when there is room for it. 1 = native, 1.5 = 50% larger. */
 const MAX_DEVICE_ZOOM = 1.5;
@@ -34,6 +35,7 @@ export class HomeComponent {
   private readonly platform = inject(PlatformService);
   private readonly debug = inject(DebugService);
   private readonly router = inject(Router);
+  private readonly views = inject(ControlViewService);
   private readonly lighting = inject(LightingEditor);
   private readonly layout = inject(SidebarLayoutService);
 
@@ -94,6 +96,7 @@ export class HomeComponent {
   onControlClick(e: ControlClick): void {
     const serial = this.selectedSerial();
     if (!serial) return;
+    this.views.openFor(e);
     if (e.kind === 'logo') { this.router.navigate(['/control', serial, 'logo']); return; }
     const queryParams: Record<string, string> = {};
     if (e.slot) queryParams['slot'] = e.slot;            // open a specific press/double-press tab

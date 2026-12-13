@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { ControlClick } from '../../devices/visual/control-click';
 
 /** What the control page's right pane shows: the control's actions, or its color. */
 export type ControlView = 'actions' | 'color';
@@ -12,6 +13,13 @@ const STORAGE_KEY = 'pcpanel.controlView';
 @Injectable({ providedIn: 'root' })
 export class ControlViewService {
   readonly view = signal<ControlView>(read());
+
+  /** A click on the device that opens a control: a right-click opens its Color, an action chip its Actions; a plain
+   *  click keeps the choice. */
+  openFor(click: ControlClick): void {
+    if (click.contextClicked) this.set('color');
+    else if (click.slot || click.profile) this.set('actions');
+  }
 
   set(view: ControlView): void {
     this.view.set(view);

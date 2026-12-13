@@ -261,7 +261,14 @@ visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, t
 page's rail holds the LIGHTING row and the device; its main column has an Actions | Color switch (one choice for every
 control, kept in `localStorage` by `ControlViewService`): Actions stacks every action slot as a card, each with its own
 settings popup, and Color shows the control's per-control colors, or the mode's parameters outside Per-control mode.
-Popups (`PopupFitDirective`) end above the bottom bar.
+Right-clicking a control on the device (Home or the rail) opens it on Color, and an action chip opens it on Actions
+(`ControlViewService.openFor`). Popups (`PopupFitDirective`) end above the bottom bar.
+
+Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
+is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every
+`httpResource` is wrapped in `safeResource` (`services/safe-resource.ts`), because a bare `value()` throws while the
+request has failed and a throw in a template aborts the change-detection pass; and a component must not import, even
+through the `ui` barrel, a module that imports it back (NG0919 in the unbundled dev server).
 
 ## Architecture
 
