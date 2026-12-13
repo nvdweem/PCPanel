@@ -212,7 +212,7 @@ export class DeviceSidebarComponent {
   readonly fullVersion = computed(() => 'PCPanel Editor' + (this.appVersion() ? ' · v' + this.appVersion() : ''));
 
   readonly integrationRows = computed<IntegrationRow[]>(() => {
-    const s = this.settings.settings.value();
+    const s = this.settings.current();
     if (!s) return [];
     const rows: IntegrationRow[] = [];
     // Green "connected" only with positive evidence of a live connection; otherwise
@@ -253,7 +253,8 @@ export class DeviceSidebarComponent {
     if (ev.button !== 0) return;
     ev.preventDefault();
     const startX = ev.clientX;
-    const startWidth = this.collapsed() ? SIDEBAR_RAIL : this.layout.width();
+    const expandedWidth = this.layout.width();
+    const startWidth = this.collapsed() ? SIDEBAR_RAIL : expandedWidth;
     this.dragged = false;
     const prevCursor = document.body.style.cursor;
     const move = (e: PointerEvent) => {
@@ -264,8 +265,10 @@ export class DeviceSidebarComponent {
         document.body.style.cursor = 'col-resize';
       }
       const width = startWidth + e.clientX - startX;
-      this.layout.setCollapsed(width < SIDEBAR_SNAP);
-      if (width >= SIDEBAR_SNAP) this.layout.setWidth(width);
+      const collapse = width < SIDEBAR_SNAP;
+      this.layout.setCollapsed(collapse);
+      // Collapsing keeps the width from before the drag, so expanding again returns to it.
+      this.layout.setWidth(collapse ? expandedWidth : width);
     };
     const up = () => {
       window.removeEventListener('pointermove', move);

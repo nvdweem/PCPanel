@@ -168,7 +168,7 @@ export class LightingEditor {
       || c.logoConfig?.mode === 'AUDIO_LEVEL');
   });
   readonly curveOptions = computed<SelectOption<string>[]>(() => [
-    ...(this.settings.settings.value()?.curves ?? []).map(curve => ({ value: curve.id, label: curve.name || curve.id })),
+    ...(this.settings.current()?.curves ?? []).map(curve => ({ value: curve.id, label: curve.name || curve.id })),
     { value: EDIT_CURVES, label: 'Edit curves…' },
   ]);
   setAudioLevelCurve(id: string): void {

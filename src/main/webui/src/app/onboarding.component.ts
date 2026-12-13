@@ -139,8 +139,8 @@ export class OnboardingComponent {
 
   readonly version = computed(() => this.info()?.version ?? '');
   readonly changelogUrl = computed(() => this.info()?.changelogUrl ?? '');
-  readonly openOnStartup = computed(() => this.settings.settings.value()?.openBrowserOnStartup ?? false);
-  readonly appWindow = computed(() => this.settings.settings.value()?.appWindow ?? false);
+  readonly openOnStartup = computed(() => this.settings.current()?.openBrowserOnStartup ?? false);
+  readonly appWindow = computed(() => this.settings.current()?.appWindow ?? false);
 
   /** Which dialog to show, or null. A Debug-page preview wins; otherwise the backend onboarding intent
    *  (until dismissed). */
@@ -173,7 +173,7 @@ export class OnboardingComponent {
   }
 
   setOpenOnStartup(on: boolean): void {
-    const cur = this.settings.settings.value();
+    const cur = this.settings.current();
     if (!cur) return;
     this.settings.updateSettings({ ...cur, openBrowserOnStartup: on }).subscribe({
       next: () => this.settings.settings.reload(),
@@ -181,7 +181,7 @@ export class OnboardingComponent {
   }
 
   setAppWindow(on: boolean): void {
-    const cur = this.settings.settings.value();
+    const cur = this.settings.current();
     if (!cur) return;
     this.settings.updateSettings({ ...cur, appWindow: on }).subscribe({
       next: () => {

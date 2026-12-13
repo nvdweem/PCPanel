@@ -131,7 +131,7 @@ export class ControlComponent {
   private readonly liveCaps = this.capsService.forSerial(this.serial);
   private readonly caps = this.capsService.forDescriptor(computed(() => this.snap()?.descriptor ?? this.liveCaps.descriptor()));
   /** "Show control assignments in UI" setting — gates the device-visual chips, as on Home. */
-  readonly showAssignments = computed(() => this.settings.settings.value()?.mainUIIcons ?? true);
+  readonly showAssignments = computed(() => this.settings.current()?.mainUIIcons ?? true);
   readonly processItems = computed(() => this.integrations.processItems());
   /**
    * Re-reads the running-application list before the picker shows it: the list is fetched once per page
@@ -250,7 +250,7 @@ export class ControlComponent {
     // The WS snapshot normalizes every provider's analog value to the canonical 0–255 domain at the backend edge.
     Math.round(analogPct(this.snap()?.analogValues?.[this.idx()])));
   /** The curve library, so this page can plot and evaluate exactly what the backend will apply. */
-  private readonly curveLibrary = computed(() => this.settings.settings.value()?.curves ?? []);
+  private readonly curveLibrary = computed(() => this.settings.current()?.curves ?? []);
 
   readonly curveOptions = computed<SelectOption[]>(() => [
     ...this.curveLibrary().map(curve => ({ value: curve.id, label: curve.name || curve.id })),

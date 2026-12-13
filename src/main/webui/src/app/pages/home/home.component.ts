@@ -53,7 +53,7 @@ export class HomeComponent {
   readonly deviceZoom = signal(MAX_DEVICE_ZOOM);
 
   /** "Show control assignments in UI" setting — gates the device-visual chips. */
-  readonly showAssignments = computed(() => this.settings.settings.value()?.mainUIIcons ?? true);
+  readonly showAssignments = computed(() => this.settings.current()?.mainUIIcons ?? true);
 
   constructor() {
     effect(() => this.lighting.serial.set(this.selectedSerial()));
