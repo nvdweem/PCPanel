@@ -77,7 +77,7 @@ class CommandSonarTest {
     }
 
     @Test
-    @DisplayName("a missing channel or mix defaults rather than deserialising to null")
+    @DisplayName("a missing channel or mix defaults rather than deserializing to null")
     void missingChannelOrMixDefaults() throws Exception {
         var loaded = assertInstanceOf(CommandSonarVolume.class,
                 mapper.readValue("{\"_type\":\"sonar.volume\"}", Command.class));
@@ -96,7 +96,7 @@ class CommandSonarTest {
     }
 
     @Test
-    @DisplayName("a Both command is labelled for both mixes")
+    @DisplayName("a Both command is labeled for both mixes")
     void bothIsLabelledForBothMixes() {
         assertEquals("Game (Both mixes) — SteelSeries Sonar",
                 new CommandSonarVolume(SonarChannel.Game, SonarMixSelection.both, false, null).buildLabel());

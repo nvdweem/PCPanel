@@ -10,7 +10,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
  * ({@code a(iiay)}). The pixel data is 32-bit ARGB stored in network (big-endian) byte order.
  *
  * <p>dbus-java marshals a {@link Struct} by reading its {@link Position}-annotated fields
- * reflectively, so the fields must be registered for reflection; without it the struct serialises
+ * reflectively, so the fields must be registered for reflection; without it the struct serializes
  * empty in a native image and the malformed reply makes the D-Bus daemon drop the connection.
  *
  * @see <a href="https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/">StatusNotifierItem spec</a>

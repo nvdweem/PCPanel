@@ -25,7 +25,7 @@ class GenericDeviceTest {
     }
 
     private static GenericDevice device(DeviceDescriptor descriptor) {
-        // Null collaborators are fine for the behaviour under test: no DeviceType is required, and
+        // Null collaborators are fine for the behavior under test: no DeviceType is required, and
         // the lightless path never touches the OutputInterpreter.
         return new GenericDevice(null, null, null, null, "deej:COM3", new DeviceSave(), descriptor);
     }

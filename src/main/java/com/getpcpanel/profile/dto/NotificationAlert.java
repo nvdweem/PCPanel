@@ -15,7 +15,7 @@ import org.apache.commons.lang3.StringUtils;
  * @param app              the app (exe name); blank for {@link AlertTrigger#MIC_IN_USE} and
  *                         {@link AlertTrigger#WINDOW_TITLE} means any app
  * @param target           the light: {@code knob:<n>}, {@code slider:<n>} (0-based) or {@code logo}
- * @param color            the alert colour
+ * @param color            the alert color
  * @param blink            blink instead of a steady light; read when {@code effect} is not set (older saves)
  * @param stopAfterSeconds a taskbar-flash or notification alert clears after this long even if the app is not
  *                         opened; null or 0 keeps it until the app is focused
@@ -29,7 +29,7 @@ import org.apache.commons.lang3.StringUtils;
  * @param source           where the trigger comes from when that is not the app itself: for
  *                         {@link AlertTrigger#NOTIFICATION}, the notification sender (a Windows handler id such as
  *                         {@code Microsoft.Teams}, or a Linux app name), compared ignoring case; blank uses the app
- * @param blinkColor       for {@link AlertEffect#BLINK}, the colour of the second half of each period; null shows black
+ * @param blinkColor       for {@link AlertEffect#BLINK}, the color of the second half of each period; null shows black
  * @param brightness       how bright the light shows, 1–100, whatever the panel's brightness is; null follows the panel
  */
 public record NotificationAlert(
@@ -54,7 +54,7 @@ public record NotificationAlert(
     public static final int MAX_PERIOD_MS = 10_000;
     public static final int MIN_BRIGHTNESS = 1;
     public static final int MAX_BRIGHTNESS = 100;
-    /** The colour of a blink's second half when it has none of its own. */
+    /** The color of a blink's second half when it has none of its own. */
     public static final String BLINK_OFF_COLOR = "#000000";
     /** The wildcard in a window-title pattern: any text, including none. */
     public static final char TITLE_WILDCARD = '*';
@@ -76,7 +76,7 @@ public record NotificationAlert(
         this(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, null, null);
     }
 
-    /** The colour of a blink's second half: {@code blinkColor}, or black. */
+    /** The color of a blink's second half: {@code blinkColor}, or black. */
     public String blinkColorOrOff() {
         return StringUtils.isBlank(blinkColor) ? BLINK_OFF_COLOR : blinkColor;
     }
@@ -150,11 +150,11 @@ public record NotificationAlert(
     }
 
     public enum AlertEffect {
-        /** On at full colour. */
+        /** On at full color. */
         STEADY,
         /** On for the first half of each period, off for the second. */
         BLINK,
-        /** Fades between dim and full colour once per period. */
+        /** Fades between dim and full color once per period. */
         PULSE
     }
 }

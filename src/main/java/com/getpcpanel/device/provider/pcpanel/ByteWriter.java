@@ -26,7 +26,7 @@ class ByteWriter {
         brightnessMultiplier = brightness;
     }
 
-    /** Colours appended from here on show at {@code brightness} (0-100), or at the panel's when null. */
+    /** Colors appended from here on show at {@code brightness} (0-100), or at the panel's when null. */
     public ByteWriter light(@Nullable Integer brightness) {
         brightnessMultiplier = brightness == null ? panelBrightness : Math.clamp(brightness, 0, 100);
         return this;
@@ -56,7 +56,7 @@ class ByteWriter {
             try {
                 String hex = hexColor.startsWith("#") ? hexColor.substring(1) : hexColor;
                 // Parse into temporaries and commit only if all three succeed, so a malformed string
-                // (e.g. "#ff") falls back to black rather than leaking a partially-parsed colour.
+                // (e.g. "#ff") falls back to black rather than leaking a partially-parsed color.
                 var pr = Integer.parseInt(hex.substring(0, 2), 16) & 0xFF;
                 var pg = Integer.parseInt(hex.substring(2, 4), 16) & 0xFF;
                 var pb = Integer.parseInt(hex.substring(4, 6), 16) & 0xFF;

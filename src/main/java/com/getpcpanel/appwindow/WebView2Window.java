@@ -439,7 +439,7 @@ final class WebView2Window implements WindowBackend, WindowProc {
                 return new LRESULT(0);
             }
             default -> {
-                // Everything else is the default window behaviour.
+                // Everything else is the default window behavior.
             }
         }
         return User32.INSTANCE.DefWindowProc(window, uMsg, wParam, lParam);

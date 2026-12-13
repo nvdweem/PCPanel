@@ -7,6 +7,6 @@
 # script kdotool generates). Without this override LinuxProcessHelper.bundledSibling would resolve the
 # raw /app/pcpanel/kdotool sitting next to the executable and bypass the wrapper, leaving kdotool's
 # script in the sandbox-private /tmp where the host KWin can't read it (#88 symptom). An explicit path
-# (contains '/') is honoured verbatim, so this beats the bundled-sibling lookup. LINUX_COMMANDS_KDOTOOL
+# (contains '/') is honored verbatim, so this beats the bundled-sibling lookup. LINUX_COMMANDS_KDOTOOL
 # maps to the `linux.commands.kdotool` config property.
 exec env LINUX_COMMANDS_KDOTOOL=/app/bin/kdotool /app/pcpanel/PCPanel "$@"

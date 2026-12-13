@@ -16,7 +16,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
  * control page's "Add action" and the stepped-switch band editor). Generic commands are grouped by
  * category (Audio, Device & System); integration commands are grouped by integration (OBS, Voicemeeter,
  * Wave Link, Discord, Home Assistant, Sonar) with the live connection status shown once on the group header. Emits the
- * chosen {@link CommandDef}. Reusing it keeps those affordances (and their behaviour) in one place.
+ * chosen {@link CommandDef}. Reusing it keeps those affordances (and their behavior) in one place.
  *
  * <p>{@code inline}: the list is always shown under a heading instead of opening from a button (the control
  * page's add column, where it has room); the nested editors keep the small button.

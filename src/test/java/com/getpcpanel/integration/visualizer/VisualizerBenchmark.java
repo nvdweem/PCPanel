@@ -4,7 +4,7 @@ import java.util.Random;
 
 /**
  * Times the visualizer's per-frame work on 60 s of synthetic music, as Windows will run it: 48 kHz stereo, downmixed
- * and halved to 24 kHz mono, then analysed, 20 frames a second. Run it on the JVM and as a native image built with the
+ * and halved to 24 kHz mono, then analyzed, 20 frames a second. Run it on the JVM and as a native image built with the
  * app's flags (-Os, 64 MB heap) to see what one frame costs. Not a test.
  */
 public final class VisualizerBenchmark {

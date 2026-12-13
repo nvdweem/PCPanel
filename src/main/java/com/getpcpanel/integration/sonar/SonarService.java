@@ -160,9 +160,9 @@ public class SonarService implements IntegrationConnection {
 
     /**
      * The level-read gate is derived from the save file, not from which controls happen to be asked to
-     * resolve a mute colour: {@link SonarMuteResolver} only runs for a control that already has a
-     * mute-override colour configured, so gating on it would leave the levels permanently unread for a
-     * control with no such colour (or before the mute-colour layer ever consults
+     * resolve a mute color: {@link SonarMuteResolver} only runs for a control that already has a
+     * mute-override color configured, so gating on it would leave the levels permanently unread for a
+     * control with no such color (or before the mute-color layer ever consults
      * Sonar at all). Recomputing from the save instead is correct in both directions — a freshly
      * added Sonar control opens the gate, and removing the last one closes it — and fires whenever
      * {@link SaveService} fires {@link SaveEvent}: on startup (the initial load) and after every save,
@@ -272,7 +272,7 @@ public class SonarService implements IntegrationConnection {
         setVolumeAt(channel, mix, value, System.currentTimeMillis());
     }
 
-    /** Updates the cache and fires at once, so the mute colour follows; the HTTP write is queued. No-op until a mode is known. */
+    /** Updates the cache and fires at once, so the mute color follows; the HTTP write is queued. No-op until a mode is known. */
     public void setMute(SonarChannel channel, SonarMix mix, boolean muted) {
         setMuteAt(channel, mix, muted, System.currentTimeMillis());
     }
@@ -286,12 +286,12 @@ public class SonarService implements IntegrationConnection {
     }
 
     /**
-     * Fires only when the route's mute flag changed: the one observer, the mute-colour layer, recomputes
+     * Fires only when the route's mute flag changed: the one observer, the mute-color layer, recomputes
      * every control under a lock, which a dial sweep must not trigger on every tick of the command thread.
      *
      * <p>A route with no cached level (Sonar found, levels not read yet) still gets its HTTP write, but
      * the cache is left alone: filling in the half the write does not carry would invent a mute state,
-     * which the mute colour would show and a toggle would flip. The next poll supplies the real level.
+     * which the mute color would show and a toggle would flip. The next poll supplies the real level.
      */
     private void write(SonarChannel channel, SonarMix mix, @Nullable Double volume, @Nullable Boolean muted, long now) {
         var muteChanged = false;

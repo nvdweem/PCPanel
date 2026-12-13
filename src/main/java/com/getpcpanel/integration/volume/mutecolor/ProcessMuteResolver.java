@@ -54,7 +54,7 @@ class ProcessMuteResolver implements MuteStateResolver {
         return Optional.empty();
     }
 
-    /** The focused-app controls act on whatever has focus, so the colour tracks that same moving target
+    /** The focused-app controls act on whatever has focus, so the color tracks that same moving target
      *  ({@code MuteColorService} recomputes on a focus change). */
     private Optional<Boolean> muteForFocusedApplication() {
         var focused = sndCtrl.getFocusApplication();

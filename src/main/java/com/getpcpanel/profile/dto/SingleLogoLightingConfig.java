@@ -17,7 +17,7 @@ public class SingleLogoLightingConfig {
     /** What a {@code SENSOR} light shows. */
     @javax.annotation.Nullable private SensorLightConfig sensor;
     /**
-     * The brightness (1–100) this light shows at instead of the panel's; null follows the panel. Only a colour override
+     * The brightness (1–100) this light shows at instead of the panel's; null follows the panel. Only a color override
      * sets it (a notification light with a brightness of its own), so it is never saved.
      */
     @JsonIgnore @javax.annotation.Nullable private Integer overrideBrightness;

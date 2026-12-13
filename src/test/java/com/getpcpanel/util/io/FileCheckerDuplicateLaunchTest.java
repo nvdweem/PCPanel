@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
  * <p>Exercises the pure {@code signalRunningInstance(userLaunch, reopenFile)} overload so no process
  * state or real data directory is touched.
  */
-@DisplayName("FileChecker duplicate-launch signalling")
+@DisplayName("FileChecker duplicate-launch signaling")
 class FileCheckerDuplicateLaunchTest {
     @TempDir
     Path root;

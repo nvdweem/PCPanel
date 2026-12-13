@@ -45,7 +45,7 @@ public class NativeTestIT {
     }
 
     /**
-     * Serialises the {@code PlatformInfo} record, which is always populated regardless of hardware. A
+     * Serializes the {@code PlatformInfo} record, which is always populated regardless of hardware. A
      * record reached only through a REST return type is exactly the shape that throws
      * {@code MissingReflectionRegistrationError} in the image while working in JVM/dev, so asserting a
      * real field is non-blank proves Jackson could actually read it reflectively.
@@ -71,7 +71,7 @@ public class NativeTestIT {
      * Jackson {@code StdSerializer} for a field type, a platform bean that fails to resolve in the
      * image), and it catches the array gap too on any runner that does have audio state.
      *
-     * <p>Serialisation of a <em>populated</em> instance of every one of these DTOs is already covered at
+     * <p>Serialization of a <em>populated</em> instance of every one of these DTOs is already covered at
      * unit level by {@code RestDtoSerializationSmokeTest}, which builds non-empty collections on purpose.
      * What only a native IT adds is the real image: that the registrations actually resolve and the
      * platform beans wire up in a binary with no runtime reflection to fall back on.

@@ -2,7 +2,7 @@
 ;
 ; This produces a **per-user** installer: it requires no administrator rights and
 ; installs into the user profile (%LOCALAPPDATA%\PCPanel). That mirrors the old
-; jpackage `--win-per-user-install` behaviour and is the friendliest option for a
+; jpackage `--win-per-user-install` behavior and is the friendliest option for a
 ; tray/background app that the user starts on login.
 ;
 ; The GraalVM native image is NOT a single self-contained file: native-image emits

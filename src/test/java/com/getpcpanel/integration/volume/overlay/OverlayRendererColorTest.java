@@ -14,11 +14,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import com.getpcpanel.profile.Save;
 
 /**
- * Exercises {@link OverlayRenderer#parseColor(String, Color)}, the headless colour parser shared by
+ * Exercises {@link OverlayRenderer#parseColor(String, Color)}, the headless color parser shared by
  * the overlay renderer. This uses only headless Java2D ({@link Color}), never the AWT windowing
  * toolkit, so it is safe to run everywhere without a display.
  */
-@DisplayName("OverlayRenderer colour parsing")
+@DisplayName("OverlayRenderer color parsing")
 class OverlayRendererColorTest {
     private Color parseColor(String value, Color fallback) {
         return OverlayRenderer.parseColor(value, fallback);

@@ -44,7 +44,7 @@ public final class OutputInterpreter {
     static final byte ANIMATION_RAINBOW_VERTICAL = 2;
     static final byte ANIMATION_WAVE = 3;
     static final byte ANIMATION_BREATH = 4;
-    /** The second byte of a whole-panel colour report, per model. */
+    /** The second byte of a whole-panel color report, per model. */
     static final byte STATIC_COLOR_PRO = 2;
     static final byte STATIC_COLOR_MINI = 5;
     static final byte COLOR_STATIC = 1;
@@ -57,7 +57,7 @@ public final class OutputInterpreter {
     static final byte LOGO_RAINBOW = 2;
     static final byte LOGO_BREATH = 3;
     static final byte MODE_LIGHT_ANIMATION = 4;
-    /** Bytes per light in a per-control report: its mode, then up to two colours. */
+    /** Bytes per light in a per-control report: its mode, then up to two colors. */
     static final int SLOT_LENGTH = 7;
     private static final byte OUTPUT_CODE_RGB_RGB = 1;
     private static final byte OUTPUT_CODE_RGB = 2;
@@ -68,7 +68,7 @@ public final class OutputInterpreter {
     static final byte PREFIX_PRO = 5;
     private static final int MAX_BYTE = 255;
     /**
-     * What a light that is off shows. The panel keeps a light's last colour for an empty (all-zero) entry, so a light
+     * What a light that is off shows. The panel keeps a light's last color for an empty (all-zero) entry, so a light
      * set to off is sent as static black.
      */
     private static final String OFF = "#000000";
@@ -96,7 +96,7 @@ public final class OutputInterpreter {
 
     /**
      * Per-knob lighting on the RGB. Its firmware has no per-knob gradient, so each knob is sent as a single
-     * colour: static knobs as their colour, volume-gradient knobs as their end colour with the LED brightness
+     * color: static knobs as their color, volume-gradient knobs as their end color with the LED brightness
      * following the knob position, and off/unset knobs as black.
      */
     private void sendRGBCustom(String serialNumber, LightingConfig config, boolean priority) {
@@ -155,7 +155,7 @@ public final class OutputInterpreter {
 
     /**
      * A device's own lighting (its profile, a light show frame): like {@link #sendLightingConfig}, but while the music
-     * visualizer shows on a profile whose lighting is a single colour or animation, sent as the per-control lighting
+     * visualizer shows on a profile whose lighting is a single color or animation, sent as the per-control lighting
      * the visualizer paints, and while the panels show dark frames ({@link SleepDetector#showsDarkFrames()}: locked,
      * with the visualizer or notification lights kept going), the device's dark frame instead. Lighting that overrules
      * the device's (lights off while locked, the dark frame) goes through {@link #sendLightingConfig} and is never
@@ -253,7 +253,7 @@ public final class OutputInterpreter {
         handler.sendLighting(new byte[][] { allBreathReport(prefix, config) });
     }
 
-    /** The Mini/Pro whole-panel colour report; {@code secondPrefix} is the model's static-colour code. */
+    /** The Mini/Pro whole-panel color report; {@code secondPrefix} is the model's static-color code. */
     static byte[] allColorReport(byte prefix, byte secondPrefix, LightingConfig config) {
         return new ByteWriter(config.getGlobalBrightness()).append(prefix, MODE_LIGHT_ANIMATION, secondPrefix).appendHex(config.allColor()).get();
     }
@@ -308,7 +308,7 @@ public final class OutputInterpreter {
                 // A sensor light shows its reading as an override; without one it is off.
                 case NONE, SENSOR -> knobData.append(COLOR_STATIC)
                                      .appendHex(OFF);
-                // An audio-level light without a live level (no meter here) shows its loud colour.
+                // An audio-level light without a live level (no meter here) shows its loud color.
                 case STATIC, AUDIO_LEVEL -> {
                     var c1 = knobConfig.getColor1();
                     yield knobData.append(COLOR_STATIC)

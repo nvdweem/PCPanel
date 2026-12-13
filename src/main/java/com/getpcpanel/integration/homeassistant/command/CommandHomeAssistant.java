@@ -11,7 +11,7 @@ import lombok.Getter;
 /**
  * Base for the Home Assistant commands. Holds the selected {@code server} id (blank means
  * auto-select the single configured server) and resolves the {@link HomeAssistantService} lazily so
- * the polymorphic, JSON-deserialised command instances stay plain data objects.
+ * the polymorphic, JSON-deserialized command instances stay plain data objects.
  */
 @Getter
 public abstract class CommandHomeAssistant extends Command {

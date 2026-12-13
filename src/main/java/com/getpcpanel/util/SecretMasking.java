@@ -13,7 +13,7 @@ import com.getpcpanel.integration.mqtt.dto.MqttSettings;
 
 /**
  * Makes stored secrets (OBS/MQTT passwords, MQTT username, Discord client secret, Home Assistant
- * long-lived tokens) <b>write-only</b> over the settings REST API. This is defence in depth: the API
+ * long-lived tokens) <b>write-only</b> over the settings REST API. This is defense in depth: the API
  * is local-only, but the real secret bytes should still never be handed back to a browser.
  *
  * <p>The convention is a fixed sentinel {@link #MASK}:

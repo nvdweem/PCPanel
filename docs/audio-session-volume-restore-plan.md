@@ -91,7 +91,7 @@ onNewAudioSession(event):
 
 **Methods:**
 
-| Signature | Behaviour |
+| Signature | Behavior |
 |-----------|-----------|
 | `addFocusToChannel(String channelId)` | Calls `sndCtrl.getFocusApplication()`, stores `channelId → exe.toLowerCase()`. |
 | `Optional<String> getChannelForProcess(String exe)` | Returns the channelId mapped to `exe` (case-insensitive), or `Optional.empty()`. |
@@ -192,5 +192,5 @@ STEP 4 – OS focus volume
 ## Further Considerations
 
 - **`WaveLinkFocusState` persistence** – The map is in-memory only and is lost on restart. Consider whether assignments should be persisted in the save file (`WaveLinkSettings`) or re-populated from WaveLink's own state on reconnect.
-- **Multi-device interaction** – `triggerCommandsOf(CommandVolumeFocus, …)` fires for *every* dial configured as focus volume across all devices. This is consistent with the existing `CommandVolumeProcess` behaviour.
+- **Multi-device interaction** – `triggerCommandsOf(CommandVolumeFocus, …)` fires for *every* dial configured as focus volume across all devices. This is consistent with the existing `CommandVolumeProcess` behavior.
 - **Null-guard for `getFocusApplication()`** – On Linux, `ISndCtrl.noOp()` returns `null` for `getFocusApplication()`. The coordinator null-checks this before using it.

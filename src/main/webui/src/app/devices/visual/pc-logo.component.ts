@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 /**
  * Pro lit-logo tile: stacked "PC" / "Panel" wordmark with an amber glow and a
- * breathing animation. Colour follows the logo LED; off = unlit.
+ * breathing animation. Color follows the logo LED; off = unlit.
  */
 @Component({
   selector: 'pc-logo',

@@ -170,9 +170,9 @@ public class SimulationTools {
 
     @Tool(description = "Simulate a Wave Link channel state update (incl. mute) through the REAL listener "
             + "path - injects the channel into the live Wave Link model and fires channelChanged, exactly "
-            + "as an incoming Wave Link push would. Drives the mute-override colour for any control bound "
+            + "as an incoming Wave Link push would. Drives the mute-override color for any control bound "
             + "to this channel's volume. channelId must match the id the control's command targets. Then "
-            + "poll pcpanel_get_device for the control's colour, or pcpanel_recent_logs for the decision.")
+            + "poll pcpanel_get_device for the control's color, or pcpanel_recent_logs for the decision.")
     public Ack pcpanel_simulate_wavelink_mute(
             @ToolArg(description = "Wave Link channel id (must match the bound command's id1)") String channelId,
             @ToolArg(description = "Channel display name (cosmetic, e.g. 'Music')") String name,
@@ -183,9 +183,9 @@ public class SimulationTools {
 
     @Tool(description = "Simulate an OBS source mute state without a real OBS connection: records the "
             + "source's mute state and fires OBSMuteEvent through the normal path, exactly as OBS's "
-            + "InputMuteStateChanged would. Drives the mute-override colour for any control bound to this "
+            + "InputMuteStateChanged would. Drives the mute-override color for any control bound to this "
             + "OBS source (volume dial or mute button). The source name must match the control's command. "
-            + "Then poll pcpanel_get_device for the control's resolved colour.")
+            + "Then poll pcpanel_get_device for the control's resolved color.")
     public Ack pcpanel_simulate_obs_mute(
             @ToolArg(description = "OBS source/input name (must match the bound command's source)") String source,
             @ToolArg(description = "true = muted, false = unmuted") boolean muted) {

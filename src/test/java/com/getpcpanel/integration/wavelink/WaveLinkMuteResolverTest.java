@@ -73,7 +73,7 @@ class WaveLinkMuteResolverTest {
     @Test
     void mutedChannelViaMuteButtonResolvesTrue() {
         // A control whose turn command is the Wave Link mute *button* (not the level dial) must also
-        // drive the mute-override colour — both carry the same CommandWaveLinkChange target.
+        // drive the mute-override color — both carry the same CommandWaveLinkChange target.
         var resolver = new WaveLinkMuteResolver(waveLinkWithChannel("music", true));
         assertEquals(Optional.of(true), resolver.resolve(channelMuteButton("music"), MuteStateResolver.FOLLOW));
     }

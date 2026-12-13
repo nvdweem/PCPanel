@@ -431,7 +431,7 @@ public class SaveService {
     /**
      * Blanks any per-control mute-override target still spelled as {@link LightingConfig#LEGACY_FOLLOW_TARGET}.
      * A blank target is what "follow this control" is written as, so leaving the wording in place would
-     * name a device that does not exist — both to the mute-colour resolvers and to the lighting UI.
+     * name a device that does not exist — both to the mute-color resolvers and to the lighting UI.
      * Pure (no I/O); returns {@code true} if anything changed so the caller can trigger the rewrite.
      */
     static boolean migrateMuteOverrideFollow(Save save) {

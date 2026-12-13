@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 /**
  * "Modern" style knob graphic: LED ring + brushed cap + value pointer.
  * value is 0–100; pointer angle = -135° + value × 2.7 (a 270° sweep, gap at
- * the bottom). Colour is the resolved LED hex; `selected` overrides to red,
- * `off` to an unlit grey. Animated modes are driven by the anim* inputs.
+ * the bottom). Color is the resolved LED hex; `selected` overrides to red,
+ * `off` to an unlit gray. Animated modes are driven by the anim* inputs.
  */
 @Component({
   selector: 'pc-knob',

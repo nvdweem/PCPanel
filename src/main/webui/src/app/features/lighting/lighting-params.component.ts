@@ -3,7 +3,7 @@ import { ColorPickerComponent, SegmentedComponent, SegmentOption, SliderComponen
 import { LightingEditor } from './lighting-editor.service';
 
 /** The parameters of a whole-device lighting mode (Solid, Rainbow, Wave, Breath), shown in the control page's rail
- *  where per-control colours show in Per-control mode. */
+ *  where per-control colors show in Per-control mode. */
 @Component({
   selector: 'pc-lighting-params',
   standalone: true,

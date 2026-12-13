@@ -48,19 +48,19 @@ import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Drives the per-control "mute override" colour: when the audio target a dial/slider/label controls is
- * muted, its LED switches to the configured muted colour, and reverts when unmuted. Works for anything
+ * Drives the per-control "mute override" color: when the audio target a dial/slider/label controls is
+ * muted, its LED switches to the configured muted color, and reverts when unmuted. Works for anything
  * mutable, via a registry of {@link MuteStateResolver}s (process, audio device, Wave Link, OBS,
  * VoiceMeeter, …).
  *
  * <p>On any mute-relevant event the whole set of override-configured controls is recomputed by pulling
  * the current mute state from the resolvers — a simpler and more robust model than matching each event
  * to specific controls. Overrides are stored in a {@link ColorOverrideHolder} consulted by the lighting
- * output path ({@code OutputInterpreter}) and the UI colour service ({@code ProVisualColorsService});
+ * output path ({@code OutputInterpreter}) and the UI color service ({@code ProVisualColorsService});
  * after applying them this service both re-sends lighting to the hardware and fires
  * {@link VisualColorsChangedEvent} so the on-screen device re-renders.
  *
- * <p>The override is active whenever a control has a muted colour set at all (black is a colour; only a
+ * <p>The override is active whenever a control has a muted color set at all (black is a color; only a
  * blank one means "off"). The target it follows is the control's {@code muteOverrideDeviceOrFollow}:
  * blank — or the equivalent {@link LightingConfig#LEGACY_FOLLOW_TARGET} wording — means
  * {@link MuteStateResolver#FOLLOW} (follow the control's own command), and any other value names a fixed
@@ -98,8 +98,8 @@ class MuteColorService implements IOverrideColorProviderProvider {
     }
 
     public void onLightingChanged(@Observes LightingChangedEvent event) {
-        // The user edited lighting (incl. the muted colour or the follow target) — re-evaluate so a
-        // changed muted colour previews immediately even while the target is already muted.
+        // The user edited lighting (incl. the muted color or the follow target) — re-evaluate so a
+        // changed muted color previews immediately even while the target is already muted.
         recomputeAll();
     }
 
@@ -132,7 +132,7 @@ class MuteColorService implements IOverrideColorProviderProvider {
     }
 
     public void onWindowFocusChanged(@Observes WindowFocusChangedEvent event) {
-        // A focused-app control acts on a moving target, so its muted colour has to be re-evaluated
+        // A focused-app control acts on a moving target, so its muted color has to be re-evaluated
         // against the application that now has focus.
         recomputeAll();
     }
@@ -142,7 +142,7 @@ class MuteColorService implements IOverrideColorProviderProvider {
     }
 
     public synchronized void recomputeAll() {
-        log.debug("Mute-colour recompute triggered");
+        log.debug("Mute-color recompute triggered");
         for (var serial : saveService.get().getDevices().keySet()) {
             devices.getDevice(serial).ifPresent(device -> recomputeDevice(serial, device));
         }
@@ -166,7 +166,7 @@ class MuteColorService implements IOverrideColorProviderProvider {
             return;
         }
         // Resolve over the base-layer-merged view so a control configured only in the base layer (its
-        // command and its muted colour) still gets a mute override. The re-send below merges on output.
+        // command and its muted color) still gets a mute override. The re-send below merges on output.
         var effectiveLc = baseLayer.effectiveLighting(serial, lc);
         var commandsByControl = controlCommandsForMute(serial, profile);
         if (applyOverrides(serial, effectiveLc, commandsByControl)) {
@@ -181,9 +181,9 @@ class MuteColorService implements IOverrideColorProviderProvider {
     }
 
     /**
-     * Per-control command list the mute-override colour follows: the control's volume dial merged with
+     * Per-control command list the mute-override color follows: the control's volume dial merged with
      * its mute button (same control index), so a control configured with an OBS/Wave Link mute
-     * <em>button</em> drives its LED just like a volume dial does. Base-layer fallbacks are honoured for
+     * <em>button</em> drives its LED just like a volume dial does. Base-layer fallbacks are honored for
      * each half (dial via {@code effectiveDialData}, button via {@code effectiveButton}).
      */
     private Map<Integer, Commands> controlCommandsForMute(String serial, Profile profile) {
@@ -204,7 +204,7 @@ class MuteColorService implements IOverrideColorProviderProvider {
     }
 
     /** Applies/clears overrides for every control from its lighting config + per-control
-     *  (dial + mute-button) assignments; returns whether any control's override colour changed.
+     *  (dial + mute-button) assignments; returns whether any control's override color changed.
      *  Package-visible for unit testing. */
     boolean applyOverrides(String serial, LightingConfig lc, Map<Integer, Commands> dialData) {
         var knobConfigs = lc.knobConfigs();
@@ -213,7 +213,7 @@ class MuteColorService implements IOverrideColorProviderProvider {
         var knobLen = knobConfigs.length;
         var changed = false;
 
-        // Every control, not only those with an action: a muted colour that follows a fixed device or app needs none.
+        // Every control, not only those with an action: a muted color that follows a fixed device or app needs none.
         var count = knobLen + Math.max(sliderConfigs.length, labelConfigs.length);
         for (var idx = 0; idx < count; idx++) {
             var command = dialData.getOrDefault(idx, Commands.EMPTY);
@@ -308,8 +308,8 @@ class MuteColorService implements IOverrideColorProviderProvider {
         return false;
     }
 
-    /** Only a blank/absent muted colour means "no mute override configured". Off is its own state (the
-     *  UI toggle clears the colour to blank), so an explicit colour — including black — is honoured. */
+    /** Only a blank/absent muted color means "no mute override configured". Off is its own state (the
+     *  UI toggle clears the color to blank), so an explicit color — including black — is honored. */
     private static boolean isOff(String color) {
         return StringUtils.isBlank(color);
     }

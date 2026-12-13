@@ -18,7 +18,7 @@ import lombok.extern.log4j.Log4j2;
  * deflating them by hand is pure Java and behaves identically on the JVM and on every native image —
  * the counterpart to {@link PngDecoder}.
  *
- * <p>Always emits a non-interlaced, 8-bit, colour-type-6 (RGBA) image with the {@code None} row
+ * <p>Always emits a non-interlaced, 8-bit, color-type-6 (RGBA) image with the {@code None} row
  * filter, which {@link PngDecoder} (and every PNG reader) understands.
  */
 @Log4j2
@@ -72,7 +72,7 @@ public final class PngEncoder {
         writeInt(ihdr, width);
         writeInt(ihdr, height);
         ihdr.write(8); // bit depth
-        ihdr.write(6); // colour type: RGBA
+        ihdr.write(6); // color type: RGBA
         ihdr.write(0); // compression: deflate
         ihdr.write(0); // filter method: adaptive (per-row filter bytes)
         ihdr.write(0); // interlace: none

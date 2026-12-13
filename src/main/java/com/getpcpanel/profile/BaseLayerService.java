@@ -35,7 +35,7 @@ import one.util.streamex.StreamEx;
  *       profile that supplies its command, so a dial running the base layer's command uses the settings
  *       configured alongside it.</li>
  *   <li><b>Lighting</b> — in per-control (CUSTOM) mode, any control whose active per-control lighting is
- *       {@code NONE} (off) falls back to the base layer's per-control lighting, mute-override colour
+ *       {@code NONE} (off) falls back to the base layer's per-control lighting, mute-override color
  *       included. Global lighting modes have no per-control "off" to fill, so they pass through.</li>
  * </ul>
  *

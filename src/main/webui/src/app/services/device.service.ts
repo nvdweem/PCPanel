@@ -9,7 +9,7 @@ import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, ControlAssignmentsUpdate
  * server), a `?` starts the query, and a `/` invents a path segment — so an unencoded name silently
  * addresses a different endpoint than the one intended, and the request 404s (issue #150). Every
  * interpolated segment goes through this, including the serial, so the rule needs no case-by-case
- * judgement about which values "can" contain such a character.
+ * judgment about which values "can" contain such a character.
  */
 function seg(value: string | number): string {
   return encodeURIComponent(String(value));

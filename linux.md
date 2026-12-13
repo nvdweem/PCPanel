@@ -141,7 +141,7 @@ one is available. Whether the popup can update in place depends on how you insta
   `$APPIMAGE`); running an extracted copy falls back to the download link. You can also update by hand:
   `appimageupdatetool PCPanel-*.AppImage`.
 - **Flatpak** — self-updating **when installed from the `.flatpakref`** (which adds the hosted remote). **Update &
-  restart** runs `flatpak update` on the host and relaunches; your desktop's software centre (GNOME Software / KDE
+  restart** runs `flatpak update` on the host and relaunches; your desktop's software center (GNOME Software / KDE
   Discover) also updates it automatically in the background. An install from the one-shot `.flatpak` bundle has no
   remote and cannot update — reinstall from the `.flatpakref` to switch. A system-wide install (made without
   `--user`) can only be updated as root, because the PCPanel repository is not GPG-signed: run

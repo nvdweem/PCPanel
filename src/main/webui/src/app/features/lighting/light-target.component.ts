@@ -16,7 +16,7 @@ export function voicemeeterMuteTarget(param: string): string | null {
 
 /**
  * Picks what a light reacts to: the control's own target, an audio device (by name) or an app. Shared by the
- * muted colour ("follows") and the audio-level light ("level of"), so both offer the same choices. With
+ * muted color ("follows") and the audio-level light ("level of"), so both offer the same choices. With
  * `[voicemeeter]` it also lists Voicemeeter's strips and buses, whose own Mute button is then followed.
  */
 @Component({
@@ -43,7 +43,7 @@ export class LightTargetComponent {
   /** Caption of the "follow this control" choice. */
   readonly followLabel = input<string>('This control');
   readonly value = input<string | null | undefined>('');
-  /** Also offer Voicemeeter's strips and buses (only the muted colour can follow those). */
+  /** Also offer Voicemeeter's strips and buses (only the muted color can follow those). */
   readonly voicemeeter = input(false);
   readonly valueChange = output<string>();
 

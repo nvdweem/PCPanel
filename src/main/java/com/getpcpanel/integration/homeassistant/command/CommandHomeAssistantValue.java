@@ -21,7 +21,7 @@ import lombok.ToString;
 /**
  * Dial action that performs a Home Assistant action with a numeric value derived from the analog
  * position. The user pastes the action YAML (from HA's Developer Tools → Actions) and writes
- * <code>{{ value }}</code> wherever the mapped number should go. The dial's normalised position
+ * <code>{{ value }}</code> wherever the mapped number should go. The dial's normalized position
  * {@code x} (0..1, after trim/invert/range) is translated to that number either linearly between
  * {@code min} and {@code max}, or via the {@code formula} (with {@code x} the 0..1 position), then
  * substituted into the YAML before it is sent.
@@ -58,11 +58,11 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
         if (StringUtils.isBlank(action)) {
             return;
         }
-        var x = context.dial().getValue(this, 0f, 1f); // normalised 0..1, honouring trim/invert/range
+        var x = context.dial().getValue(this, 0f, 1f); // normalized 0..1, honoring trim/invert/range
         var yaml = Templates.renderValue(action, TemplateContext.current(), ValueInterpolator.translate(x, min, max, formula));
         // A moving dial fires a stream of events; the throttle (configurable on the HA settings page)
         // sends the first instantly, gates the middle, and guarantees the final value. Keyed by a stable
-        // value (server + action) rather than `this`: a fresh command instance is deserialised on every
+        // value (server + action) rather than `this`: a fresh command instance is deserialized on every
         // profile edit/reload, so an identity key would strand a dead entry in the shared Debouncer map.
         // (A plain String, not a record — a nested record here would be scraped into the generated TS.)
         service().callActionThrottled("ha " + server + ' ' + action, server, yaml);

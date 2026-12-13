@@ -13,7 +13,7 @@ import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig.SINGLE_SLIDER_
 import com.getpcpanel.profile.dto.SingleSliderLightingConfig;
 import com.getpcpanel.profile.dto.SingleSliderLightingConfig.SINGLE_SLIDER_MODE;
 
-/** A light that is off goes out as static black: the panel keeps a light's last colour for an empty entry. */
+/** A light that is off goes out as static black: the panel keeps a light's last color for an empty entry. */
 class OutputInterpreterOffTest {
     private static final int PANEL = 100;
 

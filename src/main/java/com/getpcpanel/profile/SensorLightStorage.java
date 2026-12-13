@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 /**
  * How a {@code SENSOR} light is spelled in the save file: as a {@code STATIC} light whose {@code sensor} object carries
  * {@code "active": true}. A PCPanel from before the Sensor mode cannot read an unknown mode (the whole file would fail
- * to load), but it ignores the {@code sensor} object and shows the light's static colour, so a save with sensor lights
+ * to load), but it ignores the {@code sensor} object and shows the light's static color, so a save with sensor lights
  * still opens in an older version. Only the file uses this spelling; in memory and over the API the mode is
  * {@code SENSOR}.
  *

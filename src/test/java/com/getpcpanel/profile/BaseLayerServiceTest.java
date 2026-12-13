@@ -127,7 +127,7 @@ class BaseLayerServiceTest {
         var merged = BaseLayerService.mergeLighting(active, base);
 
         assertEquals(SINGLE_KNOB_MODE.STATIC, merged.knobConfigs()[0].getMode());
-        assertEquals("#0000FF", merged.knobConfigs()[0].getColor1(), "off knob takes the base-layer colour");
+        assertEquals("#0000FF", merged.knobConfigs()[0].getColor1(), "off knob takes the base-layer color");
         assertEquals("#FF0000", merged.knobConfigs()[1].getColor1(), "configured knob is untouched");
         assertEquals(SINGLE_KNOB_MODE.NONE, active.knobConfigs()[0].getMode(), "merge must not mutate the active config");
     }

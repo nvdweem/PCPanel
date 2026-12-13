@@ -31,7 +31,7 @@ import lombok.extern.log4j.Log4j2;
  * appears when {@code /postinstall} is given AND a save already existed.
  *
  * <p>The browser is otherwise NOT opened on startup (PCPanel is a tray app), preserving the
- * fire-and-forget behaviour for normal launches.
+ * fire-and-forget behavior for normal launches.
  */
 @Log4j2
 @ApplicationScoped

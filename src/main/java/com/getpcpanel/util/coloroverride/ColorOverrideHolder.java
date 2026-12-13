@@ -17,7 +17,7 @@ import com.getpcpanel.profile.dto.SingleSliderLightingConfig;
 
 public class ColorOverrideHolder implements IOverrideColorProvider {
     // All access is synchronized on this holder: the per-device OverrideColors hold plain HashMaps that
-    // the mute-colour recompute mutates (setX) while the HID output / UI colour threads read them (getX).
+    // the mute-color recompute mutates (setX) while the HID output / UI color threads read them (getX).
     // The new recompute-on-every-audio-event path makes that read/write race frequent, so serialize it.
     private final Map<String, OverrideColors> overrides = Collections.synchronizedMap(new HashMap<>());
 

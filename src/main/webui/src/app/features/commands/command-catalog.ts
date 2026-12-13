@@ -38,12 +38,12 @@ export type FieldDef = (
   | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; nameKey?: string }
   | { kind: 'mute'; key: string; label: string }
   | { kind: 'keystroke' }                       // CommandKeystroke: KEY/TEXT toggle + combo/text
-  | { kind: 'open-or-focus' }                   // CommandShortcut: App / Website / File or folder; for an app, don't-start-twice and minimise toggles
+  | { kind: 'open-or-focus' }                   // CommandShortcut: App / Website / File or folder; for an app, don't-start-twice and minimize toggles
   | { kind: 'wavelink-target' }                 // id1 (+id2 for Mix), with the source driven by commandType
   | { kind: 'ha-help'; withValue?: boolean }    // links to HA's action builder + server config (+ {{ value }} hint)
   | { kind: 'devices-list'; key: string; label: string }  // cycle list of device ids
   | { kind: 'displays'; key: string }          // CommandDisplaysOff: "All displays" (empty list) or monitor ids from /api/displays
-  | { kind: 'analog-bands' }                    // CommandAnalogBands: ordered ranges, each with a colour + nested action
+  | { kind: 'analog-bands' }                    // CommandAnalogBands: ordered ranges, each with a color + nested action
   | { kind: 'step-actions' }                    // CommandStepActions: step size + nested up/down actions
   | { kind: 'nested-commands'; key: string; label: string; commandKind: CommandKind }  // a Commands list of actions of one kind
 ) & { showWhen?: { key: string; equals: string } };

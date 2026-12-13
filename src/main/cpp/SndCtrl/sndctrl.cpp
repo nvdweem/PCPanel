@@ -471,7 +471,7 @@ SDeviceNameId SndCtrl::DeviceNameId(IMMDevice& device) {
  * Looks the endpoint up on a thread of its own, in a multithreaded apartment it sets up and tears down itself, so the
  * calling (Java) thread's COM state is never touched and SndCtrl need not be running. Windows keeps an endpoint it
  * has replaced (a driver reinstalled, the device moved to another port) as not present, properties and all, which is
- * what lets the app recognise the replacement.
+ * what lets the app recognize the replacement.
  */
 wstring DescribeEndpoint(const wstring& id) {
     wstring result;

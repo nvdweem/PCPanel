@@ -26,7 +26,7 @@ public final class Animations {
 
     /**
      * Start-up: a white-hot spark runs across the knobs and up the sliders to the logo, each light it passes cooling
-     * into its own colour of the rainbow, then everything fades out and the panel's own lighting takes over.
+     * into its own color of the rainbow, then everything fades out and the panel's own lighting takes over.
      */
     public static Animation ignition() {
         return (t, layout) -> {
@@ -38,14 +38,14 @@ public final class Animations {
                 if (behind < 0) {
                     return "#000000";
                 }
-                var saturation = Math.min(1, behind / 1.8); // white at the head, full colour a little behind it
+                var saturation = Math.min(1, behind / 1.8); // white at the head, full color a little behind it
                 var value = Math.min(1, behind * 2) * fade;
                 return hsv(p / (double) n, saturation, value);
             });
         };
     }
 
-    /** Length of {@link #selfTest()}: 0.6 s per colour, the rest for lighting each light on its own. */
+    /** Length of {@link #selfTest()}: 0.6 s per color, the rest for lighting each light on its own. */
     public static final long SELF_TEST_MS = Math.round(TEST_COLORS.length * 600 / TEST_COLOR_SHARE);
 
     /**

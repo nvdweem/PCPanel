@@ -47,13 +47,13 @@ import one.util.streamex.StreamEx;
 
 /**
  * The "Audio level" light mode: a knob, slider or logo light that follows how loud something is playing, blending
- * from its quiet colour to its loud colour. What it meters is the light's {@code audioLevelSource}: an audio-device
+ * from its quiet color to its loud color. What it meters is the light's {@code audioLevelSource}: an audio-device
  * name, {@code app:<exe>}, or blank to follow what the control's dial actions drive (the apps of an App-volume
  * action, the device of a Device-volume action, the focused app of a focus dial), else the default output.
  *
  * <p>One thread samples the {@link AudioLevelMeter} ({@link #INTERVAL_MS}) only while a connected device shows such a
- * light, and feeds the result in as a colour override, below the mute colours. Without a meter the light shows its
- * loud colour (see {@code OutputInterpreter}).
+ * light, and feeds the result in as a color override, below the mute colors. Without a meter the light shows its
+ * loud color (see {@code OutputInterpreter}).
  */
 @Log4j2
 @Startup
@@ -152,7 +152,7 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
         }
     }
 
-    /** An audio-level light: the control's dial actions, what it meters, and its quiet and loud colours. */
+    /** An audio-level light: the control's dial actions, what it meters, and its quiet and loud colors. */
     private record Light(Commands commands, @Nullable String source, @Nullable String quiet, @Nullable String loud) {
     }
 
@@ -184,7 +184,7 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
         return result;
     }
 
-    /** Updates this device's overrides; returns whether any colour changed. */
+    /** Updates this device's overrides; returns whether any color changed. */
     private boolean apply(Device device, @Nullable LightingConfig lc, Map<Integer, Light> lights, @Nullable AudioLevelMeter.Levels levels) {
         var serial = device.getSerialNumber();
         var knobLen = lc == null ? 0 : lc.knobConfigs().length;
@@ -262,7 +262,7 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
         return next;
     }
 
-    /** {@code quiet} to {@code loud} at {@code t}; a blank quiet colour is off (black). */
+    /** {@code quiet} to {@code loud} at {@code t}; a blank quiet color is off (black). */
     public static String blend(@Nullable String quiet, @Nullable String loud, float t) {
         var a = parse(quiet, 0x000000);
         var b = parse(loud, 0xFFFFFF);

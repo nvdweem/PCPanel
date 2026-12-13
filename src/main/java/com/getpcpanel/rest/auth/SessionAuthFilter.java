@@ -92,7 +92,7 @@ public class SessionAuthFilter {
      *
      * <p>Normalization alone is not enough: the path is gated if <em>either</em> its normalized form or its
      * {@linkplain #withoutMatrixParams matrix-parameter-stripped} form names the API/WS surface, so a form
-     * that only one of the two recognises still fails closed. The exemption keys off the stripped form —
+     * that only one of the two recognizes still fails closed. The exemption keys off the stripped form —
      * the endpoint a request actually reaches — so it cannot be widened by decorating the path.
      */
     static boolean requiresSession(String path) {

@@ -65,7 +65,7 @@ public class CommandChangeActions extends Command implements DialAction, NestedC
             event.buildRunnable().run();
             return;
         }
-        // Keyed by the control, not by `this`: a fresh instance is deserialised on every profile edit.
+        // Keyed by the control, not by `this`: a fresh instance is deserialized on every profile edit.
         CdiHelper.getBean(Debouncer.class).throttleLeading("change " + context.device() + ' ' + control, event.buildRunnable(), throttleMs, TimeUnit.MILLISECONDS);
     }
 

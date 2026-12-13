@@ -9,7 +9,7 @@ import lombok.ToString;
 
 /**
  * Base for the Discord voice-control commands. Resolves the {@link DiscordService} lazily via
- * {@link CdiHelper} so a deserialised command stays a plain data object (never holds a bean reference).
+ * {@link CdiHelper} so a deserialized command stays a plain data object (never holds a bean reference).
  */
 @Getter
 @ToString(callSuper = true)

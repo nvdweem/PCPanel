@@ -63,7 +63,7 @@ class OsxKeyboardKeystrokeTest {
     }
 
     @Test
-    @DisplayName("unrecognised keys all return the same UNKNOWN sentinel, distinct from real keys")
+    @DisplayName("unrecognized keys all return the same UNKNOWN sentinel, distinct from real keys")
     void unknownKeysShareSentinel() {
         var s1 = OsxKeyboard.keyCode("NOPE");
         var s2 = OsxKeyboard.keyCode("ALSO_NOT_A_KEY");

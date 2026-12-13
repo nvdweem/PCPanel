@@ -28,7 +28,7 @@ import lombok.extern.log4j.Log4j2;
  * <p>Loopback delivers no packets while nothing plays; that reads as silence. When the default device changes or the
  * device goes away, {@link #read} reports the capture broken so the caller starts it again.
  *
- * <p>Use from one thread only; it initialises COM (MTA) on it.
+ * <p>Use from one thread only; it initializes COM (MTA) on it.
  */
 @Log4j2
 @WindowsBuild
@@ -134,7 +134,7 @@ class WindowsLoopbackCapture implements LoopbackCapture {
             }
             floats = tag == WAVE_FORMAT_IEEE_FLOAT && bits == 32;
             if (!floats && !(tag == WAVE_FORMAT_PCM && bits == 16) || channels < 1) {
-                log.warn("The device's mix format ({} bit, tag {}, {} channels) can't be visualised", bits, tag, channels);
+                log.warn("The device's mix format ({} bit, tag {}, {} channels) can't be visualized", bits, tag, channels);
                 return false;
             }
             // IAudioClient::Initialize(shared, loopback for an output, 200 ms, 0, mix format, no session)

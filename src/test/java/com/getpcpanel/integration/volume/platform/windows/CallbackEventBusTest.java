@@ -23,7 +23,7 @@ import jakarta.enterprise.util.TypeLiteral;
  *
  * <p>{@code SndCtrl.dll} calls {@code deviceAdded} / {@code addSession} / {@code removeSession} while
  * holding its global {@code g_audioMutex}, which every volume, mute and default-device call has to
- * take. Delivering the CDI event on that thread runs arbitrary observers under that lock — mute-colour
+ * take. Delivering the CDI event on that thread runs arbitrary observers under that lock — mute-color
  * recomputes, hardware lighting writes, a blocking websocket push to the browser. One that blocks
  * strands the lock, and since all dials and buttons run on the single command thread, the next volume
  * action queues behind it and takes every control on every device with it until a restart.

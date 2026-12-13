@@ -26,7 +26,7 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Button action that opens a program, shortcut, folder, document or website. With {@link #focusIfRunning} a running
  * app is brought to the front instead of being started again, and with {@link #minimizeIfFocused} an app already in
- * front is minimised.
+ * front is minimized.
  */
 @Getter
 @Log4j2

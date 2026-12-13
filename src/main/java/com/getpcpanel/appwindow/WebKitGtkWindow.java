@@ -90,10 +90,10 @@ final class WebKitGtkWindow implements WindowBackend {
         gio = NativeLibrary.getInstance("libgio-2.0.so.0");
 
         call(glib, "g_set_prgname", APP_ID);
-        var initialised = kit.gtkMajor() == 4
+        var initialized = kit.gtkMajor() == 4
                 ? kit.gtk().getFunction("gtk_init_check").invokeInt(new Object[0])
                 : kit.gtk().getFunction("gtk_init_check").invokeInt(new Object[] { null, null });
-        if (initialised == 0) {
+        if (initialized == 0) {
             AppWindowMain.log("GTK could not open the display");
             return AppWindowMain.EXIT_UNAVAILABLE;
         }
@@ -240,7 +240,7 @@ final class WebKitGtkWindow implements WindowBackend {
         var maximized = gtk.getFunction("gtk_window_is_maximized").invokeInt(new Object[] { window }) != 0;
         var previous = WindowPlacement.load(dataDir);
         if (maximized && previous != null) {
-            // A maximised window reports the screen's size; keep the size it had before it was maximised.
+            // A maximized window reports the screen's size; keep the size it had before it was maximized.
             new WindowPlacement(0, 0, previous.width(), previous.height(), true).save(dataDir);
         } else if (width.getValue() > 0 && height.getValue() > 0) {
             new WindowPlacement(0, 0, width.getValue(), height.getValue(), maximized).save(dataDir);

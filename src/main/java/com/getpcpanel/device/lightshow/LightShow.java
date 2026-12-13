@@ -15,7 +15,7 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Plays a short {@link Animation} on a device's lights, then puts its lighting back. Frames are shown as temporary
  * per-control lighting ({@link Device#showTemporaryLighting}); the device's lighting stays what it was. While a show
- * runs, colour overrides (mute colours, notification lights, audio levels) are held back for that device, so they don't
+ * runs, color overrides (mute colors, notification lights, audio levels) are held back for that device, so they don't
  * paint over the frames, and the show is the device's {@link Device.LightingPainter}: lighting set meanwhile becomes
  * the device's lighting without being sent, and whatever painted before (notification lights) paints again when the
  * show ends. One show per device at a time; a new one replaces the one running.

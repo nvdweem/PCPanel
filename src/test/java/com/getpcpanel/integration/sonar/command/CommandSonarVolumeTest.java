@@ -23,7 +23,7 @@ import com.getpcpanel.integration.testutil.FakeCdi;
  * unscaled. The service is a hand-written recording stub served through {@link FakeCdi}, the same
  * pattern {@code CommandOscSendTest} uses.
  */
-@DisplayName("CommandSonarVolume: execute behaviour")
+@DisplayName("CommandSonarVolume: execute behavior")
 @ResourceLock("cdi")
 class CommandSonarVolumeTest {
     private FakeSonarService sonar;

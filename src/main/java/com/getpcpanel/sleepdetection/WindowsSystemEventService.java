@@ -31,7 +31,7 @@ import lombok.extern.log4j.Log4j2;
  *
  * <p>The power-event source uses a window-procedure {@link com.sun.jna.Callback}; that once segfaulted
  * the native image because of the non-headless AWT toolkit, which the Windows build no longer
- * initialises ({@code -Djava.awt.headless=true}). Resume is left to the watchdog, so
+ * initializes ({@code -Djava.awt.headless=true}). Resume is left to the watchdog, so
  * {@link WindowsPowerEventMonitor} only needs the suspend half of the suspend/resume notification.
  */
 @Log4j2

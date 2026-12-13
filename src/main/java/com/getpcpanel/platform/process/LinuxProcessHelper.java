@@ -431,7 +431,7 @@ public class LinuxProcessHelper implements IProcessHelper {
             out.put(tool.tool + " result", toolStatus.getOrDefault(tool, "not tried"));
         }
         out.put("focused window", window.map(ActiveWindow::describe).orElse("could not be resolved"));
-        // Own line, and labelled for what it is, so a reporter reviewing the zip before attaching it to a
+        // Own line, and labeled for what it is, so a reporter reviewing the zip before attaching it to a
         // public issue can see the window title rather than missing it inside a list of identifiers.
         out.put("focused window title", window.map(ActiveWindow::reportableTitle).orElse("n/a"));
         return out;
@@ -581,7 +581,7 @@ public class LinuxProcessHelper implements IProcessHelper {
          * The window's identifying names, minus the window title. The title is reported separately by
          * {@link #reportableTitle()} rather than folded in here: a bug-report bundle is meant to be attached
          * to a public issue, and a title names whatever document, page or conversation happened to be focused.
-         * Keeping it on its own labelled line means someone reviewing the zip can actually see it.
+         * Keeping it on its own labeled line means someone reviewing the zip can actually see it.
          */
         public String describe() {
             return "pid " + pid + " "

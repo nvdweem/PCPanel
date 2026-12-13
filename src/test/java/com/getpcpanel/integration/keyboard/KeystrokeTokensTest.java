@@ -22,7 +22,7 @@ import com.getpcpanel.integration.keyboard.KeystrokeTokens.Modifier;
 import com.getpcpanel.integration.keyboard.KeystrokeTokens.Wheel;
 
 /** Functional tests for the keystroke token vocabulary shared by the three platform backends. */
-@DisplayName("Keystroke token canonicalisation")
+@DisplayName("Keystroke token canonicalization")
 class KeystrokeTokensTest {
 
     @Nested

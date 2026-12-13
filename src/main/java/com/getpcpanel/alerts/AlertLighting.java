@@ -27,7 +27,7 @@ import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Lets notification lights show over whole-panel lighting. Colour overrides only show in per-control lighting, so
+ * Lets notification lights show over whole-panel lighting. Color overrides only show in per-control lighting, so
  * while an alert is lit on a device with solid, per-light, rainbow, wave or breath lighting, that lighting is drawn
  * in software ({@link SoftwareAnimation}) and shown as temporary per-control frames
  * ({@link Device#showTemporaryLighting}), 20 a second while it moves, with the overrides painted on top. Once no alert
@@ -39,7 +39,7 @@ import lombok.extern.log4j.Log4j2;
  * {@link LightShow} wins: nothing is drawn while one plays, and drawing resumes when it ends. Nothing is drawn while
  * the panels are dark for sleep, lock or displays off, and drawing stops before the lights-off at shutdown. Nor while
  * the music visualizer shows on the device: it already sends whole-panel lighting as per-control lighting, which shows
- * the alert above its own colours. One thread per device that is being drawn.
+ * the alert above its own colors. One thread per device that is being drawn.
  */
 @Log4j2
 @ApplicationScoped

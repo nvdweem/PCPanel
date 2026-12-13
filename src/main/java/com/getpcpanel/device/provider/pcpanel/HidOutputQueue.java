@@ -13,7 +13,7 @@ import javax.annotation.Nullable;
 /**
  * The reports waiting to be written to one PCPanel. Messages ({@link #enqueue}) are all written, in order. Lighting
  * ({@link #replaceLighting}) is always a complete description of the LED state, so a newer one replaces one that
- * has not been written yet: a fast brightness sweep or a burst of colour changes can't build a backlog of stale
+ * has not been written yet: a fast brightness sweep or a burst of color changes can't build a backlog of stale
  * states that the panel then plays back late. Lighting holds a single place in the order, so the panel always
  * ends on the newest state and still gets the init message before the lighting that follows it.
  *

@@ -13,7 +13,7 @@ jstring JThread::jstr(const char* str) {
 
 jstring JThread::jstr(const WCHAR* str) {
     // Convert the wide string to the system code page, matching the previous
-    // ATL _bstr_t(const wchar_t*) behaviour, then hand it to NewStringUTF. This
+    // ATL _bstr_t(const wchar_t*) behavior, then hand it to NewStringUTF. This
     // drops the <comdef.h>/_bstr_t dependency (MSVC's COM support layer) so the
     // DLL builds without Visual Studio.
     if (str == nullptr) {

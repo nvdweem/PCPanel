@@ -34,8 +34,8 @@ import lombok.extern.log4j.Log4j2;
  * input thread and must never block it. A transient D-Bus error doesn't kill the overlay (that was the
  * old "shows once then never again" bug) — it only gives up after a run of consecutive failures.
  *
- * <p>Position/colour/size settings ({@link Save}) are <em>not</em> honoured: the desktop owns the
- * OSD's appearance and placement. The settings UI greys those out on Linux.
+ * <p>Position/color/size settings ({@link Save}) are <em>not</em> honored: the desktop owns the
+ * OSD's appearance and placement. The settings UI grays those out on Linux.
  */
 @Log4j2
 class LinuxOverlay implements OverlayWindow {

@@ -32,24 +32,24 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * Discovery guard: finds missing native-image <em>reflection</em> registrations <em>without being told
- * which to look for</em>. It walks the Jackson-serialised property graph from two root sets — the
- * {@link Command} hierarchy (serialised into the profile and the WebSocket device snapshots) and the
+ * which to look for</em>. It walks the Jackson-serialized property graph from two root sets — the
+ * {@link Command} hierarchy (serialized into the profile and the WebSocket device snapshots) and the
  * return types of every JAX-RS resource method — and fails on any reachable project type the native
  * image is not told it needs reflective access to.
  *
- * <p>Every {@link Command} subtype is serialised to/from JSON via {@code @JsonTypeInfo(use=Id.NAME)}
+ * <p>Every {@link Command} subtype is serialized to/from JSON via {@code @JsonTypeInfo(use=Id.NAME)}
  * with an explicit subtype allowlist — each command package contributes a {@code CommandModule} bean,
  * and {@code CommandSubtypeRegistrar} registers the listed subclasses on the ObjectMapper (the
  * per-control command maps in the profile, and the device snapshots pushed over the WebSocket).
  * In a native image Jackson invokes each type's accessors reflectively, so every concrete subtype —
- * and every project type it transitively serialises — must be registered for reflection or the first
- * serialisation throws {@code MissingReflectionRegistrationError}, which kills the WebSocket
+ * and every project type it transitively serializes — must be registered for reflection or the first
+ * serialization throws {@code MissingReflectionRegistrationError}, which kills the WebSocket
  * {@code @OnOpen} handler and leaves the UI stuck on "Connecting" (works fine in JVM/dev, which always
  * has reflection).
  *
  * <p>This is the test that would have <b>caught the {@code CommandAnalogBands}/{@code AnalogBand} bug
  * before it shipped</b>: it scans the compiled {@code com.getpcpanel.**} classes for concrete
- * {@link Command} subtypes, walks the Jackson-serialised property graph reachable from each, and fails
+ * {@link Command} subtypes, walks the Jackson-serialized property graph reachable from each, and fails
  * if any reachable project type is absent from the metadata — so it surfaces a forgotten command (or a
  * forgotten record nested inside one) that nobody knew about, unlike a hand-written test that only
  * re-asserts known type names.
@@ -57,14 +57,14 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
  * <h2>Rules it encodes (mirroring the GraalVM notes in CLAUDE.md)</h2>
  * <ul>
  *   <li>Every concrete {@link Command} subtype must be registered.</li>
- *   <li>Every <em>concrete</em> project class/record reachable as a Jackson-serialised property must be
+ *   <li>Every <em>concrete</em> project class/record reachable as a Jackson-serialized property must be
  *       registered.</li>
  *   <li>A {@code List}/{@code Set}/array of a <em>concrete</em> project element type additionally needs
  *       its array type registered ({@code Foo[].class}) — Jackson reflectively instantiates the array
- *       per collection during serialisation. Polymorphic element types (abstract {@link Command}) do
+ *       per collection during serialization. Polymorphic element types (abstract {@link Command}) do
  *       <b>not</b> need an array form; their concrete subtypes are covered as roots.</li>
  * </ul>
- * Enums and interfaces/abstract types are not themselves required here (enums serialise by name; the
+ * Enums and interfaces/abstract types are not themselves required here (enums serialize by name; the
  * concrete leaves of abstract hierarchies are discovered separately as roots).
  */
 @DisplayName("native-image reflection registration coverage (Command hierarchy + REST responses)")
@@ -74,7 +74,7 @@ class ReflectionRegistrationCoverageTest {
     private static final Set<String> PROJECT_PACKAGES = Set.of("com.getpcpanel.", "dev.niels.");
 
     @Test
-    @DisplayName("every Command subtype and the project types it serialises are registered for reflection")
+    @DisplayName("every Command subtype and the project types it serializes are registered for reflection")
     void everySerialisedCommandTypeIsRegistered() throws Exception {
         var registered = readRegisteredReflectionTypeNames();
         assertTrue(registered.contains(Command.class.getName()),
@@ -98,10 +98,10 @@ class ReflectionRegistrationCoverageTest {
 
         if (!missing.isEmpty()) {
             fail("""
-                    These project types are reachable through Jackson serialisation of the Command \
+                    These project types are reachable through Jackson serialization of the Command \
                     hierarchy but are NOT registered for native-image reflection. They will throw \
                     MissingReflectionRegistrationError in the native image (e.g. when the WebSocket pushes \
-                    the initial device snapshot), even though serialisation works in JVM/dev mode. \
+                    the initial device snapshot), even though serialization works in JVM/dev mode. \
                     Add each to the @RegisterForReflection targets in NativeImageConfig — and for a List/Set \
                     of a concrete type, add BOTH the element type AND its array form (Foo.class, Foo[].class):
 
@@ -121,7 +121,7 @@ class ReflectionRegistrationCoverageTest {
      * nothing at runtime, and it turns "hopefully Quarkus covers this" into an invariant the build checks.
      *
      * <p>Complements {@code RestDtoSerializationSmokeTest}, which discovers the same endpoints but answers
-     * a different question: it serialises a populated instance to prove Jackson <em>can</em> write the
+     * a different question: it serializes a populated instance to prove Jackson <em>can</em> write the
      * shape, which fails identically in JVM and native. This one proves the native image is <em>told</em>
      * it may do so reflectively — a gap that is invisible in JVM mode, where reflection always works.
      * Neither subsumes the other, and hitting the live endpoints answers neither: those lists are
@@ -147,12 +147,12 @@ class ReflectionRegistrationCoverageTest {
 
         if (!missing.isEmpty()) {
             fail("""
-                    These project types are reachable through Jackson serialisation of a REST response but \
+                    These project types are reachable through Jackson serialization of a REST response but \
                     are NOT declared for native-image reflection. Add each to the @RegisterForReflection \
                     targets in NativeImageConfig (or on the response DTO) — and for a List/Set of a concrete \
                     type, add BOTH the element type AND its array form (Foo.class, Foo[].class). Declare them \
                     even if Quarkus would register them anyway: it costs nothing and keeps the requirement \
-                    checkable rather than resting on framework behaviour.
+                    checkable rather than resting on framework behavior.
 
                     Missing:
                     %s""".formatted(missing.stream().map(n -> "  " + n).reduce((a, b) -> a + "\n" + b).orElse("")));
@@ -160,7 +160,7 @@ class ReflectionRegistrationCoverageTest {
     }
 
     /**
-     * Breadth-first walk of the Jackson-serialised property graph reachable from the queued roots,
+     * Breadth-first walk of the Jackson-serialized property graph reachable from the queued roots,
      * recording every concrete project type that is not registered.
      */
     private static void walkSerialisedGraph(Deque<Class<?>> queue, ObjectMapper mapper,
@@ -180,7 +180,7 @@ class ReflectionRegistrationCoverageTest {
     /**
      * Generic return types of every JAX-RS resource method in the project. Verbs are found via the
      * {@link HttpMethod} meta-annotation, so this covers {@code @GET}/{@code @POST}/{@code @PUT}/
-     * {@code @DELETE} alike. {@code void} and {@link Response} say nothing about the serialised body, so
+     * {@code @DELETE} alike. {@code void} and {@link Response} say nothing about the serialized body, so
      * they are skipped — an endpoint that hand-builds a {@code Response} is outside what this can see.
      */
     private static Set<Type> findRestResponseTypes() throws Exception {
@@ -256,7 +256,7 @@ class ReflectionRegistrationCoverageTest {
         if (needsArrayForm) {
             requireType(raw.arrayType(), registered, missing);
         }
-        queue.add(raw); // recurse into its own serialised properties
+        queue.add(raw); // recurse into its own serialized properties
     }
 
     /** Canonical, human-readable name ({@code com.foo.Bar[]} rather than {@code [Lcom.foo.Bar;}). */

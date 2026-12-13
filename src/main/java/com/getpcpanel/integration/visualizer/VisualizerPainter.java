@@ -11,10 +11,10 @@ import com.getpcpanel.profile.dto.VisualizerConfig;
 import com.getpcpanel.profile.dto.VisualizerConfig.VisualizerStyle;
 
 /**
- * Turns one frame of the music into a colour per light. Pure: everything it needs comes in as arguments.
+ * Turns one frame of the music into a color per light. Pure: everything it needs comes in as arguments.
  *
  * <p>Five knobs show bass, low mids, the whole mix, high mids and treble; four knobs the four bands. Sliders fill from
- * the bottom with the four bands (a slider strip takes two colours, so the bottom half lights first and the top half
+ * the bottom with the four bands (a slider strip takes two colors, so the bottom half lights first and the top half
  * past 50%); their labels brighten with the same band. The logo follows the whole mix. A beat flashes the knobs and
  * logo towards white. A control that was just moved shows its position instead of the music.
  */
@@ -37,7 +37,7 @@ final class VisualizerPainter {
         static final Music QUIET = new Music(new float[BandAnalyzer.BANDS], 0, 0);
     }
 
-    /** The colours of one frame, {@code #RRGGBB}; null where the visualizer doesn't drive that light. */
+    /** The colors of one frame, {@code #RRGGBB}; null where the visualizer doesn't drive that light. */
     record Paint(String[] knobs, String[] sliderBottoms, String[] sliderTops, String[] labels, @Nullable String logo) {
         @Override
         public boolean equals(Object o) {
@@ -167,7 +167,7 @@ final class VisualizerPainter {
         return band * 75 + seconds * 12;
     }
 
-    /** A fully saturated, full-value colour at {@code degrees}. */
+    /** A fully saturated, full-value color at {@code degrees}. */
     static int hsv(double degrees) {
         var h = ((degrees % 360) + 360) % 360 / 60;
         var x = 1 - Math.abs(h % 2 - 1);

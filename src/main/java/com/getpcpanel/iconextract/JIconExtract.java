@@ -31,7 +31,7 @@ final class JIconExtract {
 
     /**
      * The shell's icon for {@code fileName} at the given size, or null. Everything it acquires is given back before
-     * it returns — the bitmap, the screen DC, the shell item and the COM initialisation — because the process list
+     * it returns — the bitmap, the screen DC, the shell item and the COM initialization — because the process list
      * runs this for every running process each time it is read.
      */
     public static BufferedImage getIconForFile(int width, int height, String fileName) {
@@ -78,7 +78,7 @@ final class JIconExtract {
 
     /** The shell's bitmap for {@code fileName}, which the caller deletes, or null. */
     public static HBITMAP getHBITMAPForFile(int width, int height, String fileName) {
-        // S_OK or S_FALSE: this call initialised COM on the thread and must be balanced. A thread that already runs
+        // S_OK or S_FALSE: this call initialized COM on the thread and must be balanced. A thread that already runs
         // COM multithreaded answers RPC_E_CHANGED_MODE, and the shell calls below work there too.
         var init = Ole32.INSTANCE.CoInitialize(null);
         try {

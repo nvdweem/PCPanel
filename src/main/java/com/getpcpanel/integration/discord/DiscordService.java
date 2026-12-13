@@ -66,7 +66,7 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     // Discord is picked up within ~30s instead of minutes. The log stays quiet (INFO once per outage, DEBUG
     // after), so frequent attempts don't spam.
     private final ReconnectBackoff backoff = new ReconnectBackoff(10_000, 30_000);
-    /** Serialises the scheduled check with one started by {@link #reconnectOnUse}, so they never connect at once. */
+    /** Serializes the scheduled check with one started by {@link #reconnectOnUse}, so they never connect at once. */
     private final Object connectionCheckLock = new Object();
     /** Only a missing connection: a connected but unauthenticated client is authenticated by the next scheduled check. */
     private final ReconnectOnUse reconnectOnUse = new ReconnectOnUse("discord", ReconnectOnUse.DEFAULT_COOLDOWN_MS,
@@ -199,7 +199,7 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
             lastAuthError = "Set the Discord Client ID and Client Secret first";
             return CompletableFuture.failedFuture(new IllegalStateException(lastAuthError));
         }
-        // Hold the same gate the health-check honours, so a scheduled authenticateWithStoredToken can't fire
+        // Hold the same gate the health-check honors, so a scheduled authenticateWithStoredToken can't fire
         // AUTHENTICATE on the connection mid-authorize ("Already authenticating"), and a double-click is a no-op.
         if (!authInProgress.compareAndSet(false, true)) {
             return CompletableFuture.failedFuture(new IllegalStateException("Discord authorization already in progress"));

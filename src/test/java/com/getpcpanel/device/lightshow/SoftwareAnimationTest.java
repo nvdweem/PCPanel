@@ -77,7 +77,7 @@ class SoftwareAnimationTest {
         var frame = SoftwareAnimation.frame(base, PRO, 0);
         assertTrue("#ff0000".equalsIgnoreCase(frame.knobConfigs()[0].getColor1()), frame.knobConfigs()[0].getColor1());
         var all = colors(frame);
-        assertEquals(all.size(), new HashSet<>(all).size(), "every light has its own colour: " + all);
+        assertEquals(all.size(), new HashSet<>(all).size(), "every light has its own color: " + all);
     }
 
     @Test
@@ -102,7 +102,7 @@ class SoftwareAnimationTest {
         var base = LightingConfig.createBreathAnimation((byte) 0, (byte) -1, speed);
         assertTrue(colors(SoftwareAnimation.frame(base, PRO, 0)).stream().allMatch("#000000"::equals), "dark at the start");
         var half = SoftwareAnimation.frame(base, PRO, SoftwareAnimation.periodMs(speed) / 2);
-        assertTrue(colors(half).stream().allMatch("#FF0000"::equalsIgnoreCase), "full colour halfway: " + colors(half));
+        assertTrue(colors(half).stream().allMatch("#FF0000"::equalsIgnoreCase), "full color halfway: " + colors(half));
     }
 
     @Test

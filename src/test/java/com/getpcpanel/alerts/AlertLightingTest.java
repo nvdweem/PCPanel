@@ -166,7 +166,7 @@ class AlertLightingTest {
         var base = rainbow();
         var device = new FakeDevice(DeviceType.PCPANEL_PRO, base);
         sut.update(device, true);
-        var other = new Thread(() -> { // a relight, a brightness change, a mute-colour refresh...
+        var other = new Thread(() -> { // a relight, a brightness change, a mute-color refresh...
             var until = System.currentTimeMillis() + 200;
             while (System.currentTimeMillis() < until) {
                 device.setLighting(device.lightingConfig(), true);

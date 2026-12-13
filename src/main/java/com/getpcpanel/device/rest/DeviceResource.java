@@ -214,7 +214,7 @@ public class DeviceResource {
         saveService.save();
         // Changing the base layer alters how the active profile renders AND which fallbacks the UI shows.
         // Re-apply lighting and re-broadcast the active profile (the snapshot now carries the new
-        // base-layer snapshot); the profile-switched observers also recompute mute / band colours.
+        // base-layer snapshot); the profile-switched observers also recompute mute / band colors.
         if (baseLayerChanged) {
             deviceHolder.getDevice(serial).ifPresent(device -> device.setLighting(device.getSavedLightingConfig(), true));
             eventBus.fire(new ProfileSwitchedEvent(serial, deviceSave.getCurrentProfileName()));

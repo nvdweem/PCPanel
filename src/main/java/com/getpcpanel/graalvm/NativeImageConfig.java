@@ -207,9 +207,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 /**
  * GraalVM native image reflection hints.
  *
- * <p>Jackson deserialises {@link Command} subtypes via {@code @JsonTypeInfo(use = ID.CLASS)}, so
+ * <p>Jackson deserializes {@link Command} subtypes via {@code @JsonTypeInfo(use = ID.CLASS)}, so
  * every concrete subtype must be registered for reflection.  All profile/command model classes that
- * are serialised/deserialised by Jackson are collected here.
+ * are serialized/deserialized by Jackson are collected here.
  *
  * <p>hid4java JNA structures and library interfaces are also registered here for JNA reflective
  * instantiation and field access.
@@ -228,7 +228,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         LibusbHidApiLibrary.class,
         WideStringBuffer.class,
 
-        // MQTT button-click event + Home Assistant discovery payloads (Jackson-serialised). Public so
+        // MQTT button-click event + Home Assistant discovery payloads (Jackson-serialized). Public so
         // they are referenced here by .class — compiler-checked — instead of fragile String class names.
         MqttDeviceService.MqttEvent.class,
         MqttHomeAssistantHelper.HomeAssistantAvailability.class,
@@ -238,7 +238,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         MqttHomeAssistantHelper.HomeAssistantLightConfig.class,
         MqttHomeAssistantHelper.HomeAssistantNumberConfig.class,
 
-        // GitHub release version model – deserialised by a plain ObjectMapper in VersionChecker
+        // GitHub release version model – deserialized by a plain ObjectMapper in VersionChecker
         // (records need their canonical creator registered).
         Version.class,
         Version.SemVer.class,
@@ -319,7 +319,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WaveLinkCommandTarget.class,
 
         // Sonar command hierarchy (also extends Command → ID.CLASS polymorphism). SonarChannel/SonarMixSelection
-        // are enums, which serialise by name and need no registration of their own.
+        // are enums, which serialize by name and need no registration of their own.
         CommandSonar.class,
         CommandSonarVolume.class,
         CommandSonarMute.class,
@@ -363,7 +363,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WaveLinkAddToChannelCommand.class,
         WaveLinkUnknownCommand.class,
 
-        // WaveLink model classes (deserialised from WaveLink JSON API)
+        // WaveLink model classes (deserialized from WaveLink JSON API)
         WaveLinkApp.class,
         WaveLinkChannel.class,
         WaveLinkEffect.class,
@@ -376,7 +376,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WaveLinkOutput.class,
         WaveLinkOutputDevice.class,
 
-        // Device capability descriptor (serialised in DeviceDto / DeviceSnapshotDto, sent to the UI)
+        // Device capability descriptor (serialized in DeviceDto / DeviceSnapshotDto, sent to the UI)
         DeviceDescriptor.class,
         AnalogInputSpec.class,
         DigitalInputSpec.class,
@@ -387,7 +387,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         LightColorModel.class,
         LightGroupKind.class,
         DiscoveryMode.class,
-        // Array forms of the descriptor's List<record> elements: Jackson serialising a List<record>
+        // Array forms of the descriptor's List<record> elements: Jackson serializing a List<record>
         // over REST/WS in the native image needs the element's array type reachable too, and these
         // records were not present when reachability-metadata.json was last traced.
         AnalogInputSpec[].class,
@@ -395,25 +395,25 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         LightOutputSpec[].class,
         AnalogOutputSpec[].class,
 
-        // Serial (Deej, PCPanel Maple) REST DTOs serialised by Jackson
+        // Serial (Deej, PCPanel Maple) REST DTOs serialized by Jackson
         SerialPortDto.class,
         AddDeejDeviceDto.class,
         AddMapleDeviceDto.class,
 
-        // MIDI REST DTO serialised by Jackson
+        // MIDI REST DTO serialized by Jackson
         MidiDeviceDto.class,
 
-        // Onboarding hint REST DTO (GET /api/system/onboarding), serialised by Jackson
+        // Onboarding hint REST DTO (GET /api/system/onboarding), serialized by Jackson
         OnboardingDto.class,
 
         // Home Assistant: server config persisted in the save file + REST DTOs (List<record> needs the
-        // element AND its array type reachable for Jackson serialisation in the native image).
+        // element AND its array type reachable for Jackson serialization in the native image).
         HomeAssistantServer.class,
         HomeAssistantServer[].class,
         HomeAssistantServerStatus.class,
         HomeAssistantServerStatus[].class,
 
-        // Command support types serialised by Jackson
+        // Command support types serialized by Jackson
         Commands.class,
         CommandsType.class,
         DeviceSet.class,
@@ -462,7 +462,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 
         // Focus-volume override rules persisted in the save file + sent in SettingsDto. Each is a List on
         // its container (Save.focusVolumeOverrides, FocusVolumeOverride.targets), so Jackson needs the
-        // element record AND its array form reachable for native serialisation.
+        // element record AND its array form reachable for native serialization.
         FocusVolumeOverride.class,
         FocusVolumeOverride[].class,
         FocusVolumeTarget.class,
@@ -490,7 +490,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 
         // Types a JAX-RS resource method returns. Quarkus registers REST signature types itself, so
         // several of these are redundant today — they are declared anyway, because relying on that
-        // leaves the project's correctness resting on framework behaviour nothing here asserts, and it
+        // leaves the project's correctness resting on framework behavior nothing here asserts, and it
         // has already proven insufficient for array forms (see WaveLinkResponseDto). Declaring them is
         // free at runtime (GraalVM unions the registrations) and makes the requirement explicit and
         // checkable: ReflectionRegistrationCoverageTest walks every resource method return type and
@@ -523,7 +523,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         SaveBackup[].class,
         HistoryDto.class,
 }, classNames = {
-        // Jackson selects FileSerializer at runtime to serialise a java.io.File field (e.g.
+        // Jackson selects FileSerializer at runtime to serialize a java.io.File field (e.g.
         // ISndCtrl.RunningApplication.file, returned by GET /api/audio/applications). Its no-arg
         // constructor must be reflectively instantiable, or the endpoint 500s in the native image with
         // "FileSerializer has no default constructor" the moment the list is non-empty (works in JVM/dev).
@@ -578,7 +578,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         "com.getpcpanel.appwindow.WebKitGtkWindow$SignalProc",
         "com.getpcpanel.appwindow.WebKitGtkWindow$SourceProc",
         // JNA by-reference pointer types that appear in project Library method signatures. JNA
-        // reflectively instantiates these via their public no-arg constructor when marshalling the
+        // reflectively instantiates these via their public no-arg constructor when marshaling the
         // call, so each must be registered or the call throws IllegalArgumentException /
         // MissingReflectionRegistrationError in the native image (works fine in JVM/dev).
         //   - ByteByReference: CoreAudioLib.AudioObjectIsPropertySettable — reached by every macOS

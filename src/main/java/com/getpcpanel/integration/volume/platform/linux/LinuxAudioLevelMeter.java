@@ -48,7 +48,7 @@ class LinuxAudioLevelMeter implements AudioLevelMeter {
         var available = recorder.available();
         if (!available && !unavailableLogged) {
             unavailableLogged = true;
-            log.info("parec is not available; audio-level lights show their loud colour (install pulseaudio-utils)");
+            log.info("parec is not available; audio-level lights show their loud color (install pulseaudio-utils)");
         }
         return available;
     }

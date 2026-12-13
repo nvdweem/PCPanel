@@ -33,7 +33,7 @@ import one.util.streamex.StreamEx;
  * {@code User32.SendInput}, replacing {@link java.awt.Robot} so the native image never needs the AWT
  * windowing toolkit.
  *
- * <p>The keystroke input is the cross-platform "{@code modifier+modifier+key}" format, canonicalised by
+ * <p>The keystroke input is the cross-platform "{@code modifier+modifier+key}" format, canonicalized by
  * {@link KeystrokeTokens} and mapped here to Win32 virtual-key codes, then posted as keydown/keyup
  * {@code KEYBDINPUT} events. A combo ending in a {@code scroll_*} token posts a {@code MOUSEINPUT} wheel notch
  * between the modifier presses and releases instead, and {@code lock} calls {@code LockWorkStation} (the

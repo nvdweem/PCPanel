@@ -54,7 +54,7 @@ export const LOGO_MODES: SelectOption<SINGLE_LOGO_MODE>[] = [
 
 /**
  * The editable lighting of one device, shared by everything on a page that edits it: the LIGHTING and music
- * visualizer popups, the mode parameters and the per-control colours. Provided per page, so one page has one copy and
+ * visualizer popups, the mode parameters and the per-control colors. Provided per page, so one page has one copy and
  * one debounced save. Seeded from the snapshot per device and profile, and again after an undo or redo.
  */
 @Injectable()
@@ -138,8 +138,8 @@ export class LightingEditor {
     const next = { ...cur, lightingMode: value };
     this.config.set(next);
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = undefined; }
-    // Clear every LED first so colours from the previous mode don't linger (CUSTOM 'off' entries don't re-send a
-    // colour), then apply the new mode.
+    // Clear every LED first so colors from the previous mode don't linger (CUSTOM 'off' entries don't re-send a
+    // color), then apply the new mode.
     const black: LightingConfig = { ...cur, lightingMode: 'ALL_COLOR', allColor: BLACK };
     const applyNew = () => this.deviceService.setLighting(serial, this.normalize(next))
       .subscribe({ error: () => this.toast.show('Could not save lighting', { kind: 'error' }) });
@@ -213,7 +213,7 @@ export class LightingEditor {
     return arr;
   }
   sliderAt(j: number): SingleSliderLightingConfig { return this.config()?.sliderConfigs?.[j] ?? SLIDER_DEFAULT; }
-  /** The colour a "follow" label mirrors: the slider's colour, or black when the slider is off. */
+  /** The color a "follow" label mirrors: the slider's color, or black when the slider is off. */
   private followColor(slider: SingleSliderLightingConfig | undefined): string {
     if (!slider || slider.mode === 'NONE' || (slider.mode === 'STATIC' && isBlackHex(slider.color1))) return BLACK;
     return slider.color1 || '#FFB020';
@@ -258,7 +258,7 @@ export class LightingEditor {
   // ── slider labels ──────────────────────────────────────────────────────────────
   private padSliderLabels(len: number): SingleSliderLabelLightingConfig[] {
     const arr = [...(this.config()?.sliderLabelConfigs ?? [])];
-    // New labels default to "follow": STATIC mirroring their slider's colour (black if the slider is off).
+    // New labels default to "follow": STATIC mirroring their slider's color (black if the slider is off).
     while (arr.length < len) arr.push(this.followLabel({ ...SLIDER_LABEL_DEFAULT }, arr.length));
     return arr;
   }
@@ -340,7 +340,7 @@ export class LightingEditor {
 
   /**
    * Slider labels default to following their slider: an unset or NONE label (Pro, CUSTOM mode) is persisted as STATIC
-   * in its slider's colour, so the panel follows too, not just the editor.
+   * in its slider's color, so the panel follows too, not just the editor.
    */
   private withDefaultFollowingLabels(cfg: LightingConfig): LightingConfig {
     if (!this.isPro() || cfg.lightingMode !== 'CUSTOM') return cfg;

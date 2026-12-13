@@ -9,7 +9,7 @@ import com.getpcpanel.util.ValueInterpolator;
 
 /**
  * The dial half of {@link com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantValue}:
- * the normalised 0..1 position is translated to a number ({@link ValueInterpolator#translate} — linear
+ * the normalized 0..1 position is translated to a number ({@link ValueInterpolator#translate} — linear
  * min/max or an exp4j formula with variable {@code x}) and substituted for the {@code {{ value }}}
  * token in the pasted action YAML before it is parsed and sent. The tests run that exact pipeline
  * (translate → interpolate → {@link HaActionYaml#parse}) without a server.

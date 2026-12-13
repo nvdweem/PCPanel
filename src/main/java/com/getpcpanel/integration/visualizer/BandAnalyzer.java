@@ -53,7 +53,7 @@ public final class BandAnalyzer {
         return (float) (1 - Math.exp(-2 * Math.PI * hz / sampleRate));
     }
 
-    /** Analyses {@code count} samples (0 is a silent frame) and returns the reused frame. */
+    /** Analyzes {@code count} samples (0 is a silent frame) and returns the reused frame. */
     public Frame analyze(float[] samples, int count) {
         double s0 = 0;
         double s1 = 0;

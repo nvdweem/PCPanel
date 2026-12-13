@@ -20,9 +20,9 @@ import jakarta.inject.Inject;
 
 /**
  * Mute state of the Discord target a control's button drives, so its LED can show the mute-override
- * colour: self-mute follows your mic mute, self-deafen follows your deafen, and user-mute follows that
+ * color: self-mute follows your mic mute, self-deafen follows your deafen, and user-mute follows that
  * user's local mute. Discord pushes state as a {@code DiscordChangedEvent}, which {@link MuteColorService}
- * observes to recompute — so the colour tracks the live state however it changed (a dial, a button, or the
+ * observes to recompute — so the color tracks the live state however it changed (a dial, a button, or the
  * Discord client itself).
  */
 @ApplicationScoped
@@ -49,7 +49,7 @@ class DiscordMuteResolver implements MuteStateResolver {
         if (command.getCommand(CommandDiscordSelfDeafen.class).isPresent()) {
             return Optional.of(discord.getVoiceSettings().deaf());
         }
-        // Legacy commands kept so saves made before the mute/volume consolidation still drive the LED colour.
+        // Legacy commands kept so saves made before the mute/volume consolidation still drive the LED color.
         if (command.getCommand(CommandDiscordSelfMute.class).isPresent()) {
             return Optional.of(discord.getVoiceSettings().mute());
         }

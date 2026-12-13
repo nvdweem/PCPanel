@@ -225,11 +225,11 @@ type Cmd = Record<string, any>;
                 </div>
                 <div class="bands-hint focus-hint">When {{ appName() }} is already running, a press brings its window to the front instead of starting it again.</div>
                 <div class="row-between">
-                  <span class="rlabel">Minimise when in front</span>
+                  <span class="rlabel">Minimize when in front</span>
                   <pc-toggle [value]="!!val('minimizeIfFocused')" [disabled]="!val('focusIfRunning')"
                              (valueChange)="set('minimizeIfFocused', $event)"></pc-toggle>
                 </div>
-                <div class="bands-hint focus-hint">When its window is already in front, a press minimises it, so the button toggles {{ appName() }}.</div>
+                <div class="bands-hint focus-hint">When its window is already in front, a press minimizes it, so the button toggles {{ appName() }}.</div>
               }
               @case ('website') {
                 <div class="field-block">
@@ -271,11 +271,11 @@ type Cmd = Record<string, any>;
                     </div>
                   </div>
                   <div class="row-between">
-                    <span class="rlabel">Feedback colour</span>
+                    <span class="rlabel">Feedback color</span>
                     <pc-toggle [value]="!!b.color?.trim()" (valueChange)="setBandColorOn(bi, $event)"></pc-toggle>
                   </div>
                   @if (b.color?.trim()) {
-                    <pc-color-picker label="Colour" [value]="b.color!" (valueChange)="setBand(bi, 'color', $event)"></pc-color-picker>
+                    <pc-color-picker label="Color" [value]="b.color!" (valueChange)="setBand(bi, 'color', $event)"></pc-color-picker>
                   }
                   <div class="field-block">
                     <div class="flabel">Actions when entering this position</div>
@@ -731,8 +731,8 @@ export class CommandFieldsComponent {
     this.updateBand(i, { [key]: key === 'color' ? value : clamp(value) });
   }
 
-  /** A band's colour shows on the control's light while it is selected, over the light's own mode; without one the
-   *  light keeps its own mode. Switching it on brings back the band's palette colour. */
+  /** A band's color shows on the control's light while it is selected, over the light's own mode; without one the
+   *  light keeps its own mode. Switching it on brings back the band's palette color. */
   setBandColorOn(i: number, on: boolean): void {
     this.updateBand(i, { color: on ? this.bandPalette[i % this.bandPalette.length] : '' });
   }

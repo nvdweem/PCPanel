@@ -51,8 +51,8 @@ class VisualizerPainterTest {
     void twoColorsBlendWithTheBandAndDimWhenQuiet() {
         var music = new Music(new float[] { 1, 0, 0.5f, 0 }, 0.5f, 0);
         var paint = VisualizerPainter.paint(config(VisualizerStyle.TWO_COLORS), PRO, music, NO_POSITIONS, 0, false);
-        assertEquals("#FF0000", paint.knobs()[0], "a full band is the loud colour at full brightness");
-        assertEquals("#00000F", paint.knobs()[1], "a quiet band is the quiet colour, nearly dark");
+        assertEquals("#FF0000", paint.knobs()[0], "a full band is the loud color at full brightness");
+        assertEquals("#00000F", paint.knobs()[1], "a quiet band is the quiet color, nearly dark");
         assertEquals("#800080", VisualizerPainter.hex(VisualizerPainter.mix(0x0000FF, 0xFF0000, 0.5f)));
     }
 

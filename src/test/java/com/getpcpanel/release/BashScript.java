@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Runs one of the {@code packaging/*.sh} CI scripts and parses its {@code KEY=VALUE} output, so the
- * tests that guard them assert on behaviour rather than on how bash is located.
+ * tests that guard them assert on behavior rather than on how bash is located.
  *
  * <p>Script paths are deliberately RELATIVE. On Windows the first {@code bash} on PATH is usually WSL's
  * ({@code C:\Windows\System32\bash.exe}), which cannot open a {@code D:\...} argument; given a relative

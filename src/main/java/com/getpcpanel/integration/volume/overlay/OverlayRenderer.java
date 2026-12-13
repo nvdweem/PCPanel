@@ -45,7 +45,7 @@ class OverlayRenderer {
     private int value;
     private Image icon;
     private String name = "";
-    private Color barColorOverride;      // bar colour sourced from the control's light, or null to use barColor
+    private Color barColorOverride;      // bar color sourced from the control's light, or null to use barColor
     private boolean showNumber = true;
     private boolean showIcon = true;
     // Showing the app name drives the whole layout: on → two rows (name + bar), off → a compact single row.
@@ -92,8 +92,8 @@ class OverlayRenderer {
     }
 
     /**
-     * Overrides the bar colour with the control's current light colour (a CSS/hex string), or clears the
-     * override when {@code null}/blank so the configured bar colour is used.
+     * Overrides the bar color with the control's current light color (a CSS/hex string), or clears the
+     * override when {@code null}/blank so the configured bar color is used.
      */
     void setBarColorOverride(String css) {
         this.barColorOverride = css == null || css.isBlank() ? null : parseColor(css, null);
@@ -160,7 +160,7 @@ class OverlayRenderer {
         return Math.max(0, (tallest - barHeight + 1) / 2);
     }
 
-    /** The bar colour actually used: the control-light override when present, otherwise the configured one. */
+    /** The bar color actually used: the control-light override when present, otherwise the configured one. */
     private Color effectiveBarColor() {
         return barColorOverride != null ? barColorOverride : barColor;
     }
@@ -280,7 +280,7 @@ class OverlayRenderer {
         g2.fill(track);
 
         // The fill runs from the bar's left end to its share of the whole bar, in the bar's own outline; the knob is
-        // centred on the fill's end, so at 0% and 100% it sits half past the bar's ends.
+        // centered on the fill's end, so at 0% and 100% it sits half past the bar's ends.
         var fillEnd = x + barWidth * (value / 100f);
         if (fillEnd > x) {
             var fill = new Area(track);
@@ -295,7 +295,7 @@ class OverlayRenderer {
             g2.fill(new Ellipse2D.Float(fillEnd - knobSize / 2f, y + (barHeight - knobSize) / 2f, knobSize, knobSize));
         }
 
-        // The soft-takeover point: a line centred on the bar, over the knob so it stays visible.
+        // The soft-takeover point: a line centered on the bar, over the knob so it stays visible.
         if (marker >= 0 && markerWidth > 0) {
             var markX = x + barWidth * (marker / 100f);
             var arc = Math.min(markerRounding, Math.min(markerWidth, markerHeight));

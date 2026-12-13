@@ -11,7 +11,7 @@ import jakarta.inject.Inject;
 
 /**
  * Mute state of the Sonar channel a control acts on. Both the volume dial and the mute button carry the
- * same {@link CommandSonar} target, so either drives the mute-override colour. Reads the cached snapshot
+ * same {@link CommandSonar} target, so either drives the mute-override color. Reads the cached snapshot
  * only — this runs on LED updates and must never block on HTTP, and never mutates {@link SonarService}'s
  * poll gate: that gate is derived from the save file (see {@link SonarService#onSaveChanged}), not from
  * which controls happen to be asked about.

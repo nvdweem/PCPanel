@@ -24,7 +24,7 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Finds an app's windows by window class with the desktop's window tool ({@link LinuxProcessHelper#windowTool()}).
  * xdotool and kdotool share their commands: {@code search --class}, {@code getactivewindow}, {@code windowactivate} and
- * {@code windowminimize}. Hyprland focuses with {@code hyprctl dispatch focuswindow} and has no minimised state, so
+ * {@code windowminimize}. Hyprland focuses with {@code hyprctl dispatch focuswindow} and has no minimized state, so
  * there an app in front stays in front.
  *
  * <p>A window whose class is the app's name, ignoring case, is preferred ({@code steam} must not raise

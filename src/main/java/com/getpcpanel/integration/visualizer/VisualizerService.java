@@ -70,15 +70,15 @@ import lombok.extern.log4j.Log4j2;
  *     <li><b>watching</b> a few times a second whether one of its sources has sound ({@link PlaybackGate}, no
  *     capture);</li>
  *     <li><b>capturing</b> the first source with sound ({@link LoopbackCapture}: an output by loopback, an input
- *     directly) at {@link #FRAME_MS}, analysing it ({@link BandAnalyzer}) and painting ({@link VisualizerPainter}), until
+ *     directly) at {@link #FRAME_MS}, analyzing it ({@link BandAnalyzer}) and painting ({@link VisualizerPainter}), until
  *     it has been quiet for {@link #HOLD_MS}.</li>
  * </ul>
  *
  * <p>Each profile's {@link VisualizerConfig#getSources()} is an ordered list; it listens to the first that has sound
  * ({@link #pick}). With several devices showing it, the first device with a source that has sound decides.
  *
- * <p>The colours go out as colour overrides, below notification lights and above mute colours. A profile whose
- * lighting is a single colour or an animation is sent as per-control lighting while the visualizer shows (see
+ * <p>The colors go out as color overrides, below notification lights and above mute colors. A profile whose
+ * lighting is a single color or an animation is sent as per-control lighting while the visualizer shows (see
  * {@link #substitute}), since an animation can't be mixed with single lights; then every light is the visualizer's.
  */
 @Log4j2
@@ -124,7 +124,7 @@ public class VisualizerService implements IOverrideColorProviderProvider {
     private boolean wakeRequested;
     private volatile boolean running;
     private volatile boolean shutDown;
-    /** Set when the panels light up again: the wake relight sent the device's lighting without the colours. */
+    /** Set when the panels light up again: the wake relight sent the device's lighting without the colors. */
     private volatile boolean repaint;
     private final Object stepping = new Object();
     @Nullable private Thread thread;
@@ -601,7 +601,7 @@ public class VisualizerService implements IOverrideColorProviderProvider {
         }
     }
 
-    /** Sends a device's lighting with the colours on it; while the panels are dark, its dark frame (or nothing, asleep). */
+    /** Sends a device's lighting with the colors on it; while the panels are dark, its dark frame (or nothing, asleep). */
     private void relight(Device device, long now, boolean forceUi) {
         var serial = device.getSerialNumber();
         try {

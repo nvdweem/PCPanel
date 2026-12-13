@@ -21,7 +21,7 @@ import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.curve.Curve;
 
 /**
- * Routing behaviour of {@link CommandDispatcher} and the {@link Command#toRunnable} action-selection
+ * Routing behavior of {@link CommandDispatcher} and the {@link Command#toRunnable} action-selection
  * contract it relies on:
  * <ul>
  *     <li>a control event's configured command executes on the handler thread;</li>

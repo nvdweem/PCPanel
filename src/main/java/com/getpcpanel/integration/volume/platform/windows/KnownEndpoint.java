@@ -12,7 +12,7 @@ import com.getpcpanel.integration.volume.platform.DataFlow;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
- * What an audio endpoint was, kept so the endpoint can be recognised once Windows has replaced it with a new id.
+ * What an audio endpoint was, kept so the endpoint can be recognized once Windows has replaced it with a new id.
  *
  * <p>Windows names an endpoint "{@code <label> (<hardware>)}": the label is "Speakers" or whatever the user renamed
  * it to, the hardware name comes from the driver ("Schiit Modi 3+", "2- USB Audio Device"). A replaced endpoint

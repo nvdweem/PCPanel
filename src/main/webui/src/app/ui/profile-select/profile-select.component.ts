@@ -125,7 +125,7 @@ import { ToggleComponent } from '../toggle/toggle.component';
                     title="The fallback profile when no app-specific profile is active."
                     (click)="save({ isMainProfile: true })">Make main profile</button>
             <button class="pc-btn ghost" [disabled]="ps.isBaseLayer"
-                    title="Fallback for any control other profiles leave unconfigured or unlit — actions and mute colours included."
+                    title="Fallback for any control other profiles leave unconfigured or unlit — actions and mute colors included."
                     (click)="save({ isBaseLayer: true })">Make base layer</button>
           </div>
         </div>

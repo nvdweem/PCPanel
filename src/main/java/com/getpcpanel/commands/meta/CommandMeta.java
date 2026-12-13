@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Declares a command as user-assignable and carries the picker/registry metadata that used to be
  * hand-maintained in the frontend {@code command-catalog.ts}. A build step generates the frontend
  * command registry from these annotations (see {@code docs/feature-module-structure.md}), so the
- * authoritative list of which commands exist and how they are labelled/categorised/iconified lives
+ * authoritative list of which commands exist and how they are labeled/categorized/iconified lives
  * in Java, next to each command, in its own feature package.
  *
  * <p>Only the registry-level metadata is here; the per-command <em>field editors</em> remain in the

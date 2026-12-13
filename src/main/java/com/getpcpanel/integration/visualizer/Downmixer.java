@@ -5,7 +5,7 @@ package com.getpcpanel.integration.visualizer;
  * frames becomes one sample. A group split across two calls is finished in the next. Allocates nothing.
  */
 public final class Downmixer {
-    /** The rate the visualizer analyses at, roughly. */
+    /** The rate the visualizer analyzes at, roughly. */
     static final double TARGET_RATE = 22_050;
 
     private final int channels;

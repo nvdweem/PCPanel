@@ -34,7 +34,7 @@ class VoicemeeterControlTypeTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "strip", "bus", "", "nonsense" })
-    @DisplayName("unrecognised display names map to null")
+    @DisplayName("unrecognized display names map to null")
     void unknownIsNull(String in) {
         assertNull(ControlType.fromDn(in));
     }

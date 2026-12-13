@@ -54,7 +54,7 @@ real changes on your system in real time:
   position into the request via `{{ value }}`.
 - **Discord voice** — mute/deafen yourself or locally mute another member, set your mic or output
   volume (or how loud you hear a specific person), join or leave a voice channel, share your screen
-  and toggle your camera — all from your knobs and buttons, with the mute colour following your live
+  and toggle your camera — all from your knobs and buttons, with the mute color following your live
   Discord state. You register your own free Discord app once (the settings page walks you through it).
 
 An optional on-screen **overlay** briefly shows the level as you turn a knob, and the app lives in

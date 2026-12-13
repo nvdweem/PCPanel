@@ -165,7 +165,7 @@ public class Save {
     @Nullable private Integer overlayWidth = DEFAULT_OVERLAY_WIDTH;
     /** Inner padding between the overlay's edges and its content in px (shrinks the whole overlay). */
     @Nullable private Integer overlayContentPadding = DEFAULT_OVERLAY_CONTENT_PADDING;
-    /** Use the control's current light colour as the bar colour (falls back to the bar colour). */
+    /** Use the control's current light color as the bar color (falls back to the bar color). */
     private boolean overlayBarFollowsLight;
     /** Overlay text font family; null/blank = the default ("Segoe UI"). Must be a family the JVM has. */
     @Nullable private String overlayFontFamily;
@@ -297,7 +297,7 @@ public class Save {
         return Objects.requireNonNullElseGet(focusVolumeOverrides, List::of);
     }
 
-    /** {@link #newAppsAtDialLevel} with the platform default filled in. Not a bean getter, so it is not serialised. */
+    /** {@link #newAppsAtDialLevel} with the platform default filled in. Not a bean getter, so it is not serialized. */
     public boolean effectiveNewAppsAtDialLevel() {
         return newAppsAtDialLevel != null ? newAppsAtDialLevel : Platform.isLinux();
     }

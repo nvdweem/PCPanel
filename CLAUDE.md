@@ -47,7 +47,7 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
 ./mvnw verify -Pnative      # native build + failsafe integration tests against the runner binary
 ```
 
-- macOS-only behaviour can be checked without a Mac: the manual `macOS native tests` workflow
+- macOS-only behavior can be checked without a Mac: the manual `macOS native tests` workflow
   (`.github/workflows/macos-lsappinfo.yml`) runs the `-Dpcpanel.mactest=true` tests for the process lookup
   (`OsxProcessHelperMacTest`, printing the raw `lsappinfo` output of each image), the media-key NSEvents
   (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`) on GitHub's macOS images.
@@ -257,7 +257,7 @@ sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collaps
 `localStorage` by `SidebarLayoutService`), the top bar (connection dot, device name, undo/redo) and the bottom bar
 (brightness, `ProfileSelectComponent` with every profile's settings, Settings). There is no separate Lighting or
 Advanced page: the device's lighting is edited through one `LightingEditor` provided per page (the music
-visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colours), and the
+visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colors), and the
 control page stacks every action slot as a card, each with its own settings popup.
 
 ## Architecture
@@ -277,7 +277,7 @@ asked whether its lights are on (the descriptor declares a 1-byte feature report
 with `ERROR_GEN_FAILURE`), so the writer re-sends the last lighting state it wrote after
 `pcpanel.lighting.refresh-interval` (default `5m`, `0s` off) without one. Every lighting write is a complete
 state, so the repeat restores exactly what the panel was last told (dark frames included). A refresh never
-overrides a newer state. Re-sending an unchanged static colour shows no flicker (watched on a Pro at 10 s); whether
+overrides a newer state. Re-sending an unchanged static color shows no flicker (watched on a Pro at 10 s); whether
 a firmware animation (rainbow, wave, breath) restarts on a repeat is unmeasured. `Device` subclasses (`PCPanelMini/Pro/RGB`, in `device/`)
 model each hardware variant; `DeviceHolder` (in `device/`) is the cross-provider registry. Physical input
 becomes a `PCPanelControlEvent` / `ButtonClickEvent` on the event bus.
@@ -430,9 +430,9 @@ wakes (`MacSleepEvents` passes one resume per reported sleep). With Power Nap th
 frames show), and a check every 2 s, running only until then, reports `displayOn` once one comes on, which also
 catches the wake after sleeps nobody reported.
 
-**Light overrides and light shows:** per-control colours that change at runtime are `IOverrideColorProvider`s
+**Light overrides and light shows:** per-control colors that change at runtime are `IOverrideColorProvider`s
 aggregated by `OverrideColorService` (`@Priority` descending, first hit wins): notification lights
-(`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above mute colours (`MuteColorService`, 0) above stepped-switch positions (-100, only for a position with a colour: a blank one leaves the light's own mode) above the
+(`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above mute colors (`MuteColorService`, 0) above stepped-switch positions (-100, only for a position with a color: a blank one leaves the light's own mode) above the
 *Audio level* light mode (`integration/volume/level/AudioLevelLightService`, -200) above the *Sensor* light mode
 (`sensors/SensorLightService`, -210). They are only consulted in
 `CUSTOM` lighting. An override config may carry `overrideBrightness` (`@JsonIgnore`, never saved): `OutputInterpreter`
@@ -491,14 +491,14 @@ one further down only once the current capture is quiet. Saves from before the l
 `@JsonAnySetter` and migrated by `getSources()` (apps → one `APP` each, none → `ANY_APP`); new configs default to the
 default output. A source that stays silent while it counts as having sound is skipped for 30 s rather than reopened
 every 3 s, so the next source gets its turn. `BandAnalyzer` (pure, allocation-free; needs ≥ ~22 kHz for its 3 kHz crossover) and
-`VisualizerPainter` (pure) turn a frame into colours. A profile whose lighting isn't `CUSTOM` is sent as a substituted
+`VisualizerPainter` (pure) turn a frame into colors. A profile whose lighting isn't `CUSTOM` is sent as a substituted
 `CUSTOM` config while the visualizer shows (`VisualizerService.substitute`, applied in
 `OutputInterpreter.sendDeviceLighting`, which `Device` uses); lighting that overrules the device — `SleepDetector`'s
 all-off — calls `sendLightingConfig` directly and is never substituted. Like `AlertService`, it stops on the priority-1 `ShutdownEvent` (a step in progress finishes, nothing is sent after), so it can't relight a panel after `SleepDetector`'s lights-off at exit, and `PanelsDarkEvent` wakes it to park (or carry on, see dark frames above). `VisualizerBenchmark` (test scope, a `main`) times
 the per-frame work; about 9 µs per frame in the native image.
 
 **Sensor lights (`sensors/`):** the *Sensor* light mode (`SENSOR` on knob, slider, slider label and logo, configured by a nested
-`SensorLightConfig`: sensor id, min/max, low/mid/high colours) blends a hardware reading into a colour. `SensorService` reads
+`SensorLightConfig`: sensor id, min/max, low/mid/high colors) blends a hardware reading into a color. `SensorService` reads
 every `SensorSource` on demand (`current()` re-reads at most every 900 ms): `SensorLightService` asks once a second only while a
 connected device shows such a light, and the UI's sensor picker polls `GET /api/sensors` while it is open. Sources are
 build-OS beans: `WindowsSystemSensors` (CPU load from `GetSystemTimes`, memory from `GlobalMemoryStatusEx`, GPU load from the
@@ -510,11 +510,11 @@ Temperatures on Windows come only from HWiNFO on purpose: reading CPU or motherb
 which we neither ship nor sign. A light whose sensor has no reading gets no override and so is off (`OutputInterpreter` renders
 `SENSOR` as off). A source lists only what it can read now, so the picker never shows an unreadable sensor.
 A slider label set to *Follow slider* holds a copy of what its slider shows (`lighting-util.ts` `labelFollows`/
-`followingLabel`): the slider's colour, or for a Sensor slider the same `SENSOR` setup; the editors rewrite the copy
+`followingLabel`): the slider's color, or for a Sensor slider the same `SENSOR` setup; the editors rewrite the copy
 whenever the slider changes, as there is no link in the save.
 In the save file a Sensor light is spelled as `STATIC` with `"sensor": {…, "active": true}` (`profile/SensorLightStorage`,
 applied by `SaveService` to every text it writes or reads, so file, undo history and comparisons agree): a version from
-before the mode ignores the `sensor` object and shows the static colour, where an unknown `SENSOR` would fail the whole file.
+before the mode ignores the `sensor` object and shows the static color, where an unknown `SENSOR` would fail the whole file.
 From now on an unknown light mode reads as `NONE` instead (`@JsonEnumDefaultValue` on the four per-light mode enums, enabled
 by `profile/UnknownEnumDefaults`), so the next new mode needs no such spelling.
 
@@ -558,7 +558,7 @@ compiled for this (the signing certificate is why): `WebView2Window` is a Win32 
 by vtable index (`ComHandler` implements the completion/event handler objects as JNA callbacks; the indices and IIDs
 come from `WebView2.h`), loaded through Microsoft's own signed `WebView2Loader.dll`, committed at
 `src/main/resources/win32-x86-64/` (NuGet `Microsoft.Web.WebView2` 1.0.4258.31, `runtimes/win-x64/native`, sha256
-`3426dcc5…8abee`; BSD-3 licence shipped from `packaging/windows/licenses/`) and extracted by JNA like hidapi.
+`3426dcc5…8abee`; BSD-3 license shipped from `packaging/windows/licenses/`) and extracted by JNA like hidapi.
 `WebKitGtkWindow` picks **at run time** WebKitGTK 6.0 + GTK 4, else 4.1 + GTK 3 (never both: GTK 3 and 4 cannot
 share a process); the `.deb` recommends either and the Flatpak uses the GNOME runtime, which has both. Links away from
 the app's origin open in the default browser (`Links`). macOS has no backend, so the UI hides the option there.
@@ -572,7 +572,7 @@ Reachable from the bug button in the main header, the tray, and the "Report this
 toast. The dialog is mounted at the app root rather than on a page of its own, so the tray's
 `ShowMainEvent.REPORT_PATH` is the start page carrying `?report=1`, which `AppComponent` consumes and
 then strips from the URL. Two rules to keep:
-- **`ProfileRedactor` blanks credentials by field NAME across the whole serialised `Save` tree**, and
+- **`ProfileRedactor` blanks credentials by field NAME across the whole serialized `Save` tree**, and
   its notion of "secret" must stay in step with `util/SecretMasking` — which is why the MQTT *username*
   is redacted despite not being named like a credential. `ProfileRedactionTest` forces every string
   reachable from the settings side of `Save` to be classified (redacted, or listed as reviewed), so a
@@ -621,7 +621,7 @@ decide on the same path form the router dispatches on**, or it is a full auth by
 `ctx.normalizedPath()` (which collapses `.`/`..` segments and repeated slashes) with matrix parameters
 (`;name=value`) stripped, because RESTEasy Reactive drops those before matching a resource. Both
 `//api/system/quit` and `/api;x=1/system/quit` reached the endpoint ungated until each discrepancy was
-closed, so a path is gated when *either* form names the API/WS surface (unrecognised forms fail closed),
+closed, so a path is gated when *either* form names the API/WS surface (unrecognized forms fail closed),
 and a new protected prefix must go through the same normalization. All session state
 is in-memory, so a restart forces re-auth (the frontend `AuthGateComponent` shows a 401 gate pointing
 the user back to the tray, or the menu bar icon on macOS). The cookie is host-only on the bootstrap URL's
@@ -645,7 +645,7 @@ OSD (`org.kde.osdService.volumeChanged`, the same real-time bar as Plasma's own 
 plasmashell is on the bus, **else no overlay** (clean no-op). A notification fallback was deliberately
 rejected: the freedesktop notification protocol can't guarantee in-place replacement across daemons, so
 it risks spamming one notification per knob tick — worse than nothing. The desktop owns placement/styling,
-so those `Save` settings don't apply on Linux (the settings UI greys them out). macOS stays a no-op.
+so those `Save` settings don't apply on Linux (the settings UI grays them out). macOS stays a no-op.
 Selection is the runtime `Platform` check in `Overlay.createOverlay()`.
 `util/tray/` is the system tray (Wayland uses the D-Bus StatusNotifierItem protocol via dbus-java).
 On macOS it is the menu bar icon (`util/tray/mac/`): AppKit (`NSStatusItem`) over JNA, its own Objective-C
@@ -762,7 +762,7 @@ Key constraints baked into those args, change with care:
   Don't rely on tracing for this: register them explicitly on the response DTO with
   `@RegisterForReflection(targets = { Foo.class, Foo[].class, ... })`, listing every nested element
   record and its `[].class` form (see `rest/wavelink/dto/WaveLinkResponseDto`).
-- A serialised field of a JDK type Jackson handles via a **built-in `StdSerializer`** needs that
+- A serialized field of a JDK type Jackson handles via a **built-in `StdSerializer`** needs that
   serializer class registered too — e.g. a `java.io.File` field uses
   `com.fasterxml.jackson.databind.ser.std.FileSerializer`, whose no-arg ctor must be reflectively
   instantiable or the endpoint 500s with "FileSerializer has no default constructor" once the value is
@@ -773,7 +773,7 @@ Key constraints baked into those args, change with care:
 - **Template views** (anything a `{{ }}` template can reach) need `@TemplateData` + `@RegisterForReflection`;
   `TemplateDataCoverageTest` walks every `TemplateNamespace` root and fails on a gap (see *Templates* above).
 - **Discovery guards catch the above automatically — keep them green.** `ReflectionRegistrationCoverageTest`
-  walks the Jackson-serialised property graph from **two root sets** — the `Command` hierarchy and the
+  walks the Jackson-serialized property graph from **two root sets** — the `Command` hierarchy and the
   return type of every JAX-RS resource method — and fails if any concrete subtype, or any concrete project
   record/class it reaches (plus the `Foo[]` array form for `List`/`Set` of a concrete element), is missing
   from the `@RegisterForReflection`/reachability-metadata registrations. So neither a new command, a record
@@ -787,7 +787,7 @@ Key constraints baked into those args, change with care:
   regardless. Auto-registration is an implementation detail nothing in this repo asserts, it has already
   proven insufficient for array forms (`WaveLinkResponseDto`), and a redundant registration costs nothing
   at runtime (GraalVM unions them). Declaring it is what makes the requirement checkable by the guard
-  above instead of resting on framework behaviour. Do not "fix" a guard failure by deleting the assertion.
+  above instead of resting on framework behavior. Do not "fix" a guard failure by deleting the assertion.
 - **jSerialComm (the Deej serial provider) is pinned to 2.10.2** — the last release before it bundled
   an Android USB-serial driver (2.10.3+), whose `android.*` references fail the native build under
   `--link-at-build-time` (we never run on Android). It also can't self-extract its bundled native lib
@@ -829,8 +829,8 @@ JDK's (whose `jni_md.h` would make `jlong` 32-bit and skip the `__declspec(dllex
 What used to make it Visual-Studio-only and how it was removed: ATL `CComPtr`/`CComQIPtr` →
 portable `comptr_compat.h` shim; `_bstr_t`/`<comdef.h>` → `WideCharToMultiByte`; `__uuidof` on the
 custom COM interfaces → explicit `__CRT_UUID_DECL` (guarded by `__MINGW32__`); MSVC's implicit
-transitive includes → explicit ones in `pch.h`. All MSVC-path behaviour is preserved (changes are
-`#ifdef`-guarded or behaviour-identical). The MinGW DLL statically links libstdc++/libgcc/winpthread
+transitive includes → explicit ones in `pch.h`. All MSVC-path behavior is preserved (changes are
+`#ifdef`-guarded or behavior-identical). The MinGW DLL statically links libstdc++/libgcc/winpthread
 so it has no extra runtime-DLL dependencies (it is ~1 MB stripped vs MSVC's ~70 KB — expected).
 
 The legacy Visual Studio solution (`SndCtrl.sln`/`.vcxproj`) and the `SndCtrlTest` harness (JNI
@@ -870,6 +870,8 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
 
 ## Conventions
 
+- **US English spelling everywhere**: UI text, CHANGELOG, docs, comments and log messages (color, behavior,
+  normalize, gray, canceled), matching the code's own names. The bundled third-party licenses keep their own text.
 - Lombok is used throughout (`@Data`, `@Log4j2`, `@RequiredArgsConstructor`, etc.). `@Log4j2` is the
   logging annotation (backed by jboss-logmanager). Note the audio-facade package overrides this with
   **fluent** accessors (`src/main/java/com/getpcpanel/integration/volume/platform/lombok.config`):
@@ -922,7 +924,7 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
   dial slot) is fine; an *applicability* gate (count > 1, "only matters when…") is not. One decided
   exception: the control page shows a press slot's all-at-once / in-sequence toggle once it has 2+ actions,
   as the redesign specified. And the "Add action" picker leaves out the commands of an integration the user has
-  switched off (one switched on but not connected stays, greyed out).
+  switched off (one switched on but not connected stays, grayed out).
 - **Never describe what is absent.** No UI copy, docs, or prose about what is unavailable or "not
   possible" ("X isn't available", "Discord exposes no API for it"). Only describe what IS there. If
   something can't be done, add no control and say nothing. Keep settings copy terse — a short label, not
@@ -931,7 +933,7 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
   editor, check `src/main/webui/src/app/ui` and `features/commands` for an existing one; if it's inline
   in a page, extract it into a standalone component and use it in both places (e.g. `CommandPickerComponent`
   was extracted from the control page's "Add action" menu and reused for band actions). A bespoke control
-  loses behaviour (filtering, live status) the shared one already has and diverges over time.
+  loses behavior (filtering, live status) the shared one already has and diverges over time.
 
 ## Git workflow
 

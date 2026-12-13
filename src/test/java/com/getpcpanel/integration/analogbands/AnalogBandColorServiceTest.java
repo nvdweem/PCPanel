@@ -17,9 +17,9 @@ import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
 
 /**
- * Verifies that the selected band's feedback colour is mapped to the right control override — a knob
+ * Verifies that the selected band's feedback color is mapped to the right control override — a knob
  * override for analog indices below the knob count, a slider + slider-label override above it — and
- * that a position with no colour clears any previous override.
+ * that a position with no color clears any previous override.
  */
 class AnalogBandColorServiceTest {
     /** Raw 0-255 reading that lands at the given percentage of travel. */
@@ -27,7 +27,7 @@ class AnalogBandColorServiceTest {
         return (int) Math.round(pct / 100.0 * 255.0);
     }
 
-    /** A stepped switch resting on a band of the given colour (or no colour when null). */
+    /** A stepped switch resting on a band of the given color (or no color when null). */
     private static Commands steppedSwitchOn(String color) {
         var cmd = new CommandAnalogBands(List.of(new AnalogBand(0, 100, color, Commands.EMPTY)));
         cmd.advance(raw(50), true); // select the only band
@@ -47,7 +47,7 @@ class AnalogBandColorServiceTest {
 
         assertTrue(changed);
         var override = service.getOverrideColorProvider().getDialOverride("serial", 2);
-        assertTrue(override.isPresent(), "knob 2 should show its band colour");
+        assertTrue(override.isPresent(), "knob 2 should show its band color");
         assertEquals("#00FF00", override.get().getColor1());
     }
 
@@ -68,7 +68,7 @@ class AnalogBandColorServiceTest {
         var service = new AnalogBandColorService();
         var changed = service.applyOverrides("serial", proCustom(), Map.of(2, steppedSwitchOn("#000000")));
 
-        assertTrue(changed, "black is an explicit feedback colour, not the off state");
+        assertTrue(changed, "black is an explicit feedback color, not the off state");
         assertEquals("#000000", service.getOverrideColorProvider().getDialOverride("serial", 2).orElseThrow().getColor1());
     }
 
@@ -86,7 +86,7 @@ class AnalogBandColorServiceTest {
         var service = new AnalogBandColorService();
         var changed = service.applyOverrides("serial", proCustom(), Map.of(2, steppedSwitchOn("")));
 
-        assertFalse(changed, "the editor writes '' when the feedback colour is switched off");
+        assertFalse(changed, "the editor writes '' when the feedback color is switched off");
         assertTrue(service.getOverrideColorProvider().getDialOverride("serial", 2).isEmpty());
     }
 
@@ -99,7 +99,7 @@ class AnalogBandColorServiceTest {
         assertTrue(service.getOverrideColorProvider().getDialOverride("serial", 2).isPresent());
 
         var changed = service.applyOverrides("serial", lc, Map.of(2, steppedSwitchOn(null)));
-        assertTrue(changed, "losing the band colour should clear the override");
+        assertTrue(changed, "losing the band color should clear the override");
         assertTrue(service.getOverrideColorProvider().getDialOverride("serial", 2).isEmpty());
     }
 }

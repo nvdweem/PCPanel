@@ -16,7 +16,7 @@ export function formatReading(s: Sensor): string {
 }
 
 /**
- * Edits a "Sensor" light: which hardware reading it shows, the range it spans and its low, middle and high colours.
+ * Edits a "Sensor" light: which hardware reading it shows, the range it spans and its low, middle and high colors.
  * The sensor list (with live values) refreshes while the field is shown.
  */
 @Component({

@@ -60,7 +60,7 @@ class LightingFramesTest {
         assertEquals(DARK, LightingFrames.classify(OutputInterpreter.allRainbowReport(PREFIX_PRO, LightingConfig.createRainbowAnimation((byte) 0, (byte) 0, (byte) 0, false))));
     }
 
-    /** A Pro vertical rainbow starts like a Pro whole-panel colour; it must never read as dark. */
+    /** A Pro vertical rainbow starts like a Pro whole-panel color; it must never read as dark. */
     @Test
     void proVerticalRainbowIsNeverTakenForDark() {
         var rainbow = LightingConfig.createRainbowAnimation((byte) 0, (byte) 0, (byte) 0, false, true);

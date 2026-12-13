@@ -112,9 +112,9 @@ class ProfileRedactionTest {
             "host", "baseTopic",
             // HomeAssistantServer
             "id", "name", "url",
-            // DiscordSettings / DiscordAuth — identity, not authorisation
+            // DiscordSettings / DiscordAuth — identity, not authorization
             "clientId", "redirectUri", "scope", "userId", "userName",
-            // NotificationAlert — an app name, a light, colours, text to match and a notification sender id
+            // NotificationAlert — an app name, a light, colors, text to match and a notification sender id
             "app", "target", "color", "pattern", "source", "blinkColor");
 
     /**

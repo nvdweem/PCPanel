@@ -99,7 +99,7 @@ class CommandAnalogBandsTest {
         var bands = threeBands();
         bands.advance(raw(50), false);
         assertEquals("#00ff00", bands.getCurrentColor());
-        bands.advance(raw(15), false); // gap keeps last colour
+        bands.advance(raw(15), false); // gap keeps last color
         assertEquals("#00ff00", bands.getCurrentColor());
         bands.advance(raw(90), false);
         assertEquals("#0000ff", bands.getCurrentColor());

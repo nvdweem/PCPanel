@@ -28,7 +28,7 @@ import one.util.streamex.StreamEx;
 /**
  * Turns a single analog control (dial or slider) into a multi-position rotary switch. The control's
  * 0-255 travel is partitioned into ordered {@link AnalogBand}s; each band fires its own commands the
- * moment the control <em>enters</em> that band and can show its own LED feedback colour.
+ * moment the control <em>enters</em> that band and can show its own LED feedback color.
  *
  * <p>Firing is edge-triggered on position change: moving from band 1 into band 2 runs band 2's
  * commands once, and continued movement <em>within</em> band 2 does nothing. Bands may leave gaps,
@@ -110,7 +110,7 @@ public class CommandAnalogBands extends Command implements DialAction, NestedCom
         return -1;
     }
 
-    /** The LED feedback colour of the currently selected position, or null when none is set / selected. */
+    /** The LED feedback color of the currently selected position, or null when none is set / selected. */
     @JsonIgnore
     public @Nullable String getCurrentColor() {
         return currentBand >= 0 && currentBand < bands.size() ? bands.get(currentBand).color() : null;

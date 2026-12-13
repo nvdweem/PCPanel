@@ -181,9 +181,9 @@ export class SettingsComponent {
 
   /**
    * On Linux the overlay is drawn as a system notification (the notification daemon owns its
-   * appearance and placement), so the position/size/colour settings have no effect there and are
+   * appearance and placement), so the position/size/color settings have no effect there and are
    * shown disabled. Enable / Show number / Scale still apply. Defaults to supported until the
-   * backend platform answers, so the controls aren't briefly greyed out on load.
+   * backend platform answers, so the controls aren't briefly grayed out on load.
    */
   readonly overlayStylingSupported = computed(() => this.platform.os() !== 'linux');
 
@@ -888,10 +888,10 @@ export class SettingsComponent {
 
   readonly alertBlinkOptions: SegmentOption<'OFF' | 'COLOR'>[] = [
     { value: 'OFF', label: 'Off' },
-    { value: 'COLOR', label: 'Colour' },
+    { value: 'COLOR', label: 'Color' },
   ];
 
-  /** Off leaves a blink's second half dark; a colour starts at white, to be picked next. */
+  /** Off leaves a blink's second half dark; a color starts at white, to be picked next. */
   setAlertBlinkColor(i: number, mode: 'OFF' | 'COLOR'): void {
     const alert = this.alerts()[i];
     if (!alert) return;

@@ -114,7 +114,7 @@ class WindowsKeyboardKeystrokeTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "UNDEFINED", "NOPE", "F25", "scroll_up", "lock" })
-    @DisplayName("unrecognised keys resolve to 0")
+    @DisplayName("unrecognized keys resolve to 0")
     void unknownKeysAreZero(String token) {
         assertEquals(0, WindowsKeyboard.keyVk(token));
     }

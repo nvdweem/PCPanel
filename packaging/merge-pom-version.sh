@@ -6,8 +6,8 @@
 # after every release. That makes it a guaranteed conflict on every forward merge, always with the
 # same correct answer: main is the newer line, so main's value stays.
 #
-# Resolving the whole file in main's favour would be wrong — it would silently drop a dependency
-# bump or plugin change made on the maintenance line. So this neutralises only that one line: it is
+# Resolving the whole file in main's favor would be wrong — it would silently drop a dependency
+# bump or plugin change made on the maintenance line. So this neutralizes only that one line: it is
 # rewritten to main's value in both the merge base and the incoming side, so git sees the line as
 # unchanged on their side and keeps ours. Every other difference in pom.xml merges — or conflicts —
 # exactly as it would have.

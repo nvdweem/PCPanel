@@ -9,10 +9,10 @@ import com.getpcpanel.commands.Commands;
 /**
  * One position of a {@link CommandAnalogBands} stepped switch: a sub-range of the dial/slider travel
  * (expressed as percentages 0-100 of the full range), the commands fired when the control enters that
- * range, and an optional LED feedback colour shown while the control rests on this position.
+ * range, and an optional LED feedback color shown while the control rests on this position.
  *
  * <p>Bands may leave gaps between them; a gap acts as a dead zone (entering it neither fires anything
- * nor changes the displayed colour), which keeps a noisy analog reading from oscillating between two
+ * nor changes the displayed color), which keeps a noisy analog reading from oscillating between two
  * adjacent positions.
  */
 public record AnalogBand(double start, double end, @Nullable String color, @Nullable Commands commands) {

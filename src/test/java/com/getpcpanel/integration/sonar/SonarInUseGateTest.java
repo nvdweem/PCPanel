@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The in-use gate on the level read is derived from the save file (any profile of any device), not from which
- * controls the mute-colour layer happens to ask {@link SonarMuteResolver} to resolve — see
+ * controls the mute-color layer happens to ask {@link SonarMuteResolver} to resolve — see
  * {@link SonarService#onSaveChanged}.
  */
 class SonarInUseGateTest {

@@ -23,7 +23,7 @@ public class Profile {
     @JsonProperty("isMainProfile") private boolean isMainProfile;
     /**
      * Marks this profile as the device's "base layer": a fallback consulted for any control the active
-     * profile leaves unconfigured (no command) or unlit (per-control lighting NONE), mute-colours
+     * profile leaves unconfigured (no command) or unlit (per-control lighting NONE), mute-colors
      * included. At most one profile per device should carry this flag.
      */
     @JsonProperty("isBaseLayer") private boolean isBaseLayer;
@@ -70,7 +70,7 @@ public class Profile {
 
     /**
      * A control's settings, created on first use. The map is concurrent because that first use can come from the
-     * input thread while a device snapshot is being serialised on another; a map read from the save file is
+     * input thread while a device snapshot is being serialized on another; a map read from the save file is
      * swapped for a concurrent copy before the first insert.
      */
     public KnobSetting getKnobSettings(int knob) {

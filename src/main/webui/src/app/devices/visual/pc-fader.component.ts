@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
  * and a brushed thumb. `colors` is the per-segment color list from the snapshot
  * (`sliderColors[i]`); a single distinct color renders the led→led88 design
  * gradient, multiple distinct colors render a vertical gradient (static gradient
- * lighting). `selected` adds a red thumb ring; `off` greys it out.
+ * lighting). `selected` adds a red thumb ring; `off` grays it out.
  */
 @Component({
   selector: 'pc-fader',

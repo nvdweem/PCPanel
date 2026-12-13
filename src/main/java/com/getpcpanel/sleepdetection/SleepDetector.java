@@ -106,7 +106,7 @@ public final class SleepDetector {
 
     /**
      * Whether the panels show dark frames: they are dark with the PC awake and a feature that keeps showing on dark
-     * panels (music visualizer, notification lights) is switched on. Only those features' colour overrides show
+     * panels (music visualizer, notification lights) is switched on. Only those features' color overrides show
      * meanwhile, and lighting sent for a device shows its dark frame instead.
      */
     public boolean showsDarkFrames() {
@@ -142,7 +142,7 @@ public final class SleepDetector {
     }
 
     /**
-     * The panel may show something other than what was sent while dark (it was initialised on connect, a temporary
+     * The panel may show something other than what was sent while dark (it was initialized on connect, a temporary
      * frame such as a light show went out), so the next {@link #showDarkFrame} sends in full.
      */
     public void panelChanged(String serial) {

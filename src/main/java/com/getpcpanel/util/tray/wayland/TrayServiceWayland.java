@@ -82,7 +82,7 @@ public class TrayServiceWayland implements ITrayService {
         // never target a hyphen-delimited per-pid tail (it is all one final name element). PCPanel is
         // single-instance (FileChecker), so the per-pid uniqueness buys nothing here; D-Bus releases the
         // name automatically when the process exits. Keep the conventional org.kde.StatusNotifierItem-
-        // prefix so SNI hosts recognise it exactly as before.
+        // prefix so SNI hosts recognize it exactly as before.
         var wkn = SNI_BUS_NAME + "-PCPanel";
         try {
             connection.requestBusName(wkn);

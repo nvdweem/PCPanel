@@ -51,7 +51,7 @@ class WaylandTrayIconTest {
                 + "); run packaging/make-icon-assets.py");
     }
 
-    /** The A, R, G and B averages of a {@code factor} x {@code factor} block, colour weighted by alpha. */
+    /** The A, R, G and B averages of a {@code factor} x {@code factor} block, color weighted by alpha. */
     private static int[] average(BufferedImage image, int left, int top, int factor) {
         long a = 0, r = 0, g = 0, b = 0;
         for (var y = top; y < top + factor; y++) {

@@ -29,7 +29,7 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Per-process volume and mute on macOS via CoreAudio process taps (macOS 14.4+). Keeps one
  * {@link ProcessTap} per adjusted process so a volume sticks while the user works in other apps, mirroring
- * the Windows per-session behaviour. A volume at the top of the dial removes the tap entirely, handing
+ * the Windows per-session behavior. A volume at the top of the dial removes the tap entirely, handing
  * the audio path back to the OS (no re-render overhead, no lingering permission use).
  *
  * <p>A tap renders to the output that was default when it was created, so {@link #defaultOutputChanged()}

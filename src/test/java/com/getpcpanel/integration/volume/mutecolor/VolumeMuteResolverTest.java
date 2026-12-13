@@ -27,7 +27,7 @@ import com.getpcpanel.integration.volume.platform.MuteType;
 
 /**
  * A control can be muted by a dedicated mute <em>button</em> ("Device mute", "App mute",
- * "Focused-app mute") without any volume dial on the same control. The mute-override colour follows
+ * "Focused-app mute") without any volume dial on the same control. The mute-override color follows
  * those buttons' own targets, so pressing the button changes the LED just like a volume dial does.
  */
 class VolumeMuteResolverTest {
@@ -81,7 +81,7 @@ class VolumeMuteResolverTest {
                 new CommandVolumeDeviceMute("id-button", MuteType.toggle)), MuteStateResolver.FOLLOW);
 
         assertTrue(muted.isPresent());
-        assertEquals(true, muted.get(), "the dial's device (muted) drives the colour, not the button's");
+        assertEquals(true, muted.get(), "the dial's device (muted) drives the color, not the button's");
     }
 
     // ── app mute button ─────────────────────────────────────────────────────────

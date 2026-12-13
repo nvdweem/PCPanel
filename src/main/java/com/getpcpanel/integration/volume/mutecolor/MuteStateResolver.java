@@ -5,9 +5,9 @@ import java.util.Optional;
 import com.getpcpanel.commands.Commands;
 
 /**
- * Resolves the current mute state of the thing a control's mute-override colour should track.
+ * Resolves the current mute state of the thing a control's mute-override color should track.
  *
- * <p>The mute-colour layer is open for extension through this interface: every integration that can
+ * <p>The mute-color layer is open for extension through this interface: every integration that can
  * be muted contributes one {@code @ApplicationScoped} resolver, discovered by {@link MuteColorService}
  * via {@code @All List<MuteStateResolver>}. To support a new mutable integration, add a resolver — no
  * change to the orchestrator is needed for the resolution itself.

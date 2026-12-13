@@ -27,7 +27,7 @@ import jakarta.enterprise.event.NotificationOptions;
 import jakarta.enterprise.util.TypeLiteral;
 
 /**
- * A VoiceMeeter strip can be muted from a button as well as from a dial, so the muted colour has to
+ * A VoiceMeeter strip can be muted from a button as well as from a dial, so the muted color has to
  * follow either (issue #155).
  */
 class VoiceMeeterMuteResolverTest {
@@ -72,7 +72,7 @@ class VoiceMeeterMuteResolverTest {
                 new CommandVoiceMeeterBasicButton(ControlType.STRIP, 3, ButtonType.MUTE)), MuteStateResolver.FOLLOW);
 
         assertTrue(muted.isPresent());
-        assertEquals(true, muted.get(), "the dial's strip (muted) drives the colour, not the button's");
+        assertEquals(true, muted.get(), "the dial's strip (muted) drives the color, not the button's");
     }
 
     @Test

@@ -78,8 +78,8 @@ class DialValueCalculatorTest {
         assertEquals(0f, calculator.calcValue(cmd, 63, 0, 100), 0.01f);
         assertEquals(100f, calculator.calcValue(cmd, 192, 0, 100), 0.01f);
         for (var raw = 64; raw <= 191; raw++) {
-            var travelled = Util.map(raw, windowStart, windowEnd, 0, 255) / 255d;
-            assertEquals((float) (shape.apply(travelled) * 100), calculator.calcValue(cmd, raw, 0, 100), 0.01f, "at " + raw);
+            var traveled = Util.map(raw, windowStart, windowEnd, 0, 255) / 255d;
+            assertEquals((float) (shape.apply(traveled) * 100), calculator.calcValue(cmd, raw, 0, 100), 0.01f, "at " + raw);
         }
     }
 

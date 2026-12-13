@@ -10,7 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 import net.objecthunter.exp4j.ExpressionBuilder;
 
 /**
- * Maps a normalised dial position (0..1) to a target number and substitutes it for the
+ * Maps a normalized dial position (0..1) to a target number and substitutes it for the
  * <code>{{ value }}</code> token in user-supplied templates (HTTP url/headers/body, MQTT payload, …).
  *
  * <p>The number is either a linear interpolation between {@code min} and {@code max}, or the result of

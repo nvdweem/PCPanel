@@ -106,7 +106,7 @@ class LinuxKeyboardKeystrokeTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "UNDEFINED", "NOPE", "F25", "F0", "??" })
-    @DisplayName("unrecognised keys resolve to 0 so executeKeyStroke skips them instead of injecting garbage")
+    @DisplayName("unrecognized keys resolve to 0 so executeKeyStroke skips them instead of injecting garbage")
     void unknownKeysAreZero(String token) {
         assertEquals(0L, LinuxKeyboard.keysym(token));
     }

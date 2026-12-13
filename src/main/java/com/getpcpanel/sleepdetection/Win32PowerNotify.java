@@ -15,7 +15,7 @@ import com.sun.jna.win32.W32APIOptions;
  * {@link com.sun.jna.Callback}.
  *
  * <p>Window-proc callbacks used to segfault the GraalVM native image; that was tied to the
- * non-headless AWT toolkit, which the Windows build no longer initialises ({@code
+ * non-headless AWT toolkit, which the Windows build no longer initializes ({@code
  * -Djava.awt.headless=true}). Must be {@code --initialize-at-run-time} (it calls {@code Native.load})
  * and registered for reflection/proxy in the native image (see {@code JnaWin32ReflectionConfig} and
  * {@code proxy-config.json}).

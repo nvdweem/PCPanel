@@ -25,7 +25,7 @@ import com.getpcpanel.integration.keyboard.KeystrokeTokens.Modifier;
  * hand-maintained on opposite sides of the REST boundary, so this test fails the build the moment they
  * drift.
  *
- * <p>Drift is silent and destructive rather than merely cosmetic: a spelling the backend honours but the
+ * <p>Drift is silent and destructive rather than merely cosmetic: a spelling the backend honors but the
  * recorder does not is read as part of the key rather than as a modifier, so opening that combo shows the
  * modifier switched off and saving it drops the modifier from a shortcut that used to work.
  */
@@ -56,7 +56,7 @@ class KeyComboVocabularyParityTest {
             var backend = KeystrokeTokens.modifier(alias);
             assertNotNull(backend, () -> "backend does not accept '" + alias + "'");
             assertEquals(LABELS.get(backend), label,
-                    () -> "'" + alias + "' is " + backend + " on the backend but labelled '" + label + "' in the recorder");
+                    () -> "'" + alias + "' is " + backend + " on the backend but labeled '" + label + "' in the recorder");
         });
     }
 

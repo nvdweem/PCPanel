@@ -31,8 +31,8 @@ import one.util.streamex.StreamEx;
  * <ul>
  *   <li>"All apps without their own control": every app playing sound that no App-volume or App-mute control on a connected device's
  *       active profile names. On an App-mute button it mutes all but the apps that have their own control.</li>
- *   <li>"All apps except the focused one": every app playing sound except the one with focus, recognised the way a
- *       focus-volume dial recognises it.</li>
+ *   <li>"All apps except the focused one": every app playing sound except the one with focus, recognized the way a
+ *       focus-volume dial recognizes it.</li>
  *   <li>"All apps": every app playing sound.</li>
  * </ul>
  * System sounds are a target of their own and in none of them.

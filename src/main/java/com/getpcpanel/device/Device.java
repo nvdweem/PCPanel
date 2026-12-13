@@ -142,7 +142,7 @@ public abstract class Device {
     }
 
     /**
-     * Shows {@code frame} on the hardware (colour overrides applied as for any lighting) without making it this
+     * Shows {@code frame} on the hardware (color overrides applied as for any lighting) without making it this
      * device's lighting: {@link #lightingConfig()} keeps returning the lighting set last.
      */
     public void showTemporaryLighting(LightingConfig frame) {

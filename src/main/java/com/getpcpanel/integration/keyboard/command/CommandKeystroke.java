@@ -18,7 +18,7 @@ import lombok.ToString;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Button action that synthesises keyboard input. Two flavours, selected by {@link #type}:
+ * Button action that synthesises keyboard input. Two flavors, selected by {@link #type}:
  * <ul>
  *     <li>{@link KeystrokeType#KEY} — presses a single key combination such as {@code ctrl+shift+A}
  *     (the cross-platform "{@code modifier+modifier+key}" format the {@link Keyboard} backend parses).</li>

@@ -26,7 +26,7 @@ import jakarta.inject.Inject;
 /**
  * Mute state of a VoiceMeeter strip/bus. VoiceMeeter pushes mute changes as {@link VoiceMeeterMuteEvent};
  * this resolver caches the last-seen state per control and, after updating the cache, fires a
- * {@link MuteOverridesDirtyEvent} so the override colours recompute against fresh state. Supports a
+ * {@link MuteOverridesDirtyEvent} so the override colors recompute against fresh state. Supports a
  * control following its own basic/advanced VoiceMeeter command — dial or button, the dial winning when
  * it has both — and the legacy {@code VoiceMeeter: …} named-target pattern.
  */

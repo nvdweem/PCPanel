@@ -35,13 +35,13 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Surfaces the <em>resolved</em> per-control state of the base-layer + stepped-switch features, which is
  * otherwise invisible to the harness: which profile a control's command/lighting actually came from
- * (active vs base layer), and a stepped switch's live selected band + feedback colour. It computes
+ * (active vs base layer), and a stepped switch's live selected band + feedback color. It computes
  * directly from persistence via {@link BaseLayerService}, so it works for offline persisted devices too
  * (the PCPanel lighting/visual path needs real hardware, but this resolution is pure logic).
  *
  * <p>Typical loop: configure a control via the REST API, drive it with {@code pcpanel_simulate_analog} /
  * {@code pcpanel_simulate_button}, then read this tool to assert the band advanced / the fallback fired /
- * the colour resolved.
+ * the color resolved.
  */
 @Log4j2
 @ApplicationScoped
@@ -54,7 +54,7 @@ public class DebugResolveTools {
 
     @Tool(description = "Resolve a device's controls through the base-layer + stepped-switch logic: per "
             + "control, which profile its command and lighting came from (active|baseLayer|none), and for "
-            + "a stepped switch (CommandAnalogBands) its live selected band index + feedback colour. Works "
+            + "a stepped switch (CommandAnalogBands) its live selected band index + feedback color. Works "
             + "for offline persisted devices. Use it to assert base-layer fallback and stepped-switch "
             + "transitions after pcpanel_simulate_analog / _button. Returns found=false for an unknown serial.")
     public DebugResolve pcpanel_debug_resolve(@ToolArg(description = "Device serial / id") String serial) {

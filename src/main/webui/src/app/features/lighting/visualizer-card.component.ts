@@ -41,7 +41,7 @@ export function sourceOf(key: string): VisualizerSource {
   return { kind: 'ANY_APP' };
 }
 
-/** The visualizer's presets: they set the style and colours, nothing else. */
+/** The visualizer's presets: they set the style and colors, nothing else. */
 export const VISUALIZER_PRESETS: Preset[] = [
   { name: 'Party', style: 'RAINBOW' },
   { name: 'Neon Club', style: 'TWO_COLORS', low: '#6A00FF', high: '#00FFF0' },
@@ -235,7 +235,7 @@ export class VisualizerCardComponent {
 
   readonly sourceKey = sourceKey;
 
-  /** The add menu: outputs, inputs, running apps, and whatever plays loudest; what is already listed is greyed. */
+  /** The add menu: outputs, inputs, running apps, and whatever plays loudest; what is already listed is grayed. */
   readonly addOptions = computed<SelectOption[]>(() => {
     const taken = new Set(this.cfg().sources.map(sourceKey));
     const st = this.status();

@@ -32,7 +32,7 @@ import lombok.extern.log4j.Log4j2;
  * its virtual devices from its faders, so a device's peak is scaled by its volume (and is silent while muted).
  *
  * <p>One instance per thread: {@link #sample()} must always be called from the thread that made the first call; it
- * initialises COM on it. The session meters are re-enumerated every {@link #SESSION_REFRESH_MS} (apps start and stop
+ * initializes COM on it. The session meters are re-enumerated every {@link #SESSION_REFRESH_MS} (apps start and stop
  * playing), the device meters are kept until a read fails.
  */
 @Log4j2
@@ -75,7 +75,7 @@ final class CoreAudioMeterReader {
     }
 
     boolean supported() {
-        return !failed; // after a failure the lights show their loud colour rather than reading silence
+        return !failed; // after a failure the lights show their loud color rather than reading silence
     }
 
     CoreAudioMeterReader() {
@@ -161,7 +161,7 @@ final class CoreAudioMeterReader {
             }
             return new Snapshot(byPid, byDevice, Math.max(0, devicePeak("")));
         } catch (Throwable t) {
-            log.warn("Audio level metering failed; audio-level lights show their loud colour from now on", t);
+            log.warn("Audio level metering failed; audio-level lights show their loud color from now on", t);
             failed = true;
             return Levels.NONE;
         }
@@ -199,7 +199,7 @@ final class CoreAudioMeterReader {
             var resolved = id != null ? id : defaultId(input ? E_CAPTURE : E_RENDER);
             return resolved == null || resolved.isEmpty() ? -1 : devicePeak(resolved);
         } catch (Throwable t) {
-            log.warn("Audio level metering failed; audio-level lights show their loud colour from now on", t);
+            log.warn("Audio level metering failed; audio-level lights show their loud color from now on", t);
             failed = true;
             return -1;
         }

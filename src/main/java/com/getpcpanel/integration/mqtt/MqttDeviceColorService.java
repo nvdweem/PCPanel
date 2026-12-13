@@ -217,7 +217,7 @@ class MqttDeviceColorService implements IOverrideColorProviderProvider {
 
     /**
      * Neutralizes an untrusted MQTT payload for logging: strips CR/LF and other control characters (so a
-     * broker publisher cannot forge or split log lines) and caps the length. The MQTT command/colour topics
+     * broker publisher cannot forge or split log lines) and caps the length. The MQTT command/color topics
      * are an external control surface, so their payloads must never reach the log verbatim.
      */
     private static String forLog(@Nullable String payload) {

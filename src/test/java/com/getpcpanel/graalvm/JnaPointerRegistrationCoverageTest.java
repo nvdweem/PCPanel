@@ -66,7 +66,7 @@ class JnaPointerRegistrationCoverageTest {
             var snippet = missing.stream().map(n -> "        \"" + n + "\",").reduce((a, b) -> a + "\n" + b).orElse("");
             fail("""
                     These com.sun.jna.ptr.*ByReference types appear in a project JNA Library method signature \
-                    but are NOT registered for reflection. JNA instantiates them reflectively while marshalling \
+                    but are NOT registered for reflection. JNA instantiates them reflectively while marshaling \
                     the native call, so the call throws "Can't create an instance of class …ByReference, requires \
                     a public no-arg constructor" in the native image (works in JVM/dev). Register each in \
                     NativeImageConfig.classNames:
@@ -98,8 +98,8 @@ class JnaPointerRegistrationCoverageTest {
 
     /**
      * Discovers every {@code com.getpcpanel.**} interface assignable to {@link Library} (the same scan as
-     * {@link ProxyRegistrationCoverageTest}). Classes are loaded WITHOUT initialisation so {@code Native.load}
-     * static initialisers never run.
+     * {@link ProxyRegistrationCoverageTest}). Classes are loaded WITHOUT initialization so {@code Native.load}
+     * static initializers never run.
      */
     private static Set<Class<?>> findProjectJnaLibraryInterfaces() throws Exception {
         var mainClassesRoot = projectMainClassesRoot();

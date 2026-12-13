@@ -21,7 +21,7 @@ import lombok.extern.log4j.Log4j2;
  * {@link BufferedImage} via {@code setRGB} is pure Java and behaves identically on the JVM and on the
  * Windows/Linux/macOS native images (it is the same approach the Win32 icon extractor already uses).
  *
- * <p>Supports the case used by the bundled icons: 8-bit, non-interlaced, colour types 0/2/3/4/6
+ * <p>Supports the case used by the bundled icons: 8-bit, non-interlaced, color types 0/2/3/4/6
  * (grayscale, RGB, palette, grayscale+alpha, RGBA) with optional {@code tRNS} transparency. Returns
  * {@code null} for anything it does not understand (16-bit, interlaced, non-PNG) so callers can fall
  * back to a blank image.

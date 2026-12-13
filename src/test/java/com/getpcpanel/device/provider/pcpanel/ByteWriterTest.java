@@ -78,7 +78,7 @@ class ByteWriterTest {
     }
 
     @Test
-    @DisplayName("append advances the write position so colours pack sequentially")
+    @DisplayName("append advances the write position so colors pack sequentially")
     void appendAdvancesPosition() {
         var out = new ByteWriter(100, 8).appendRGB(1, 2, 3).appendRGB(4, 5, 6).get();
         assertEquals(1, u(out[0]));

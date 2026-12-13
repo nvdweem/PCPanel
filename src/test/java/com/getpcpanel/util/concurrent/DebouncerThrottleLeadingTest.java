@@ -17,7 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Behaviour of {@link Debouncer#throttleLeading}: the first call runs immediately (synchronously on
+ * Behavior of {@link Debouncer#throttleLeading}: the first call runs immediately (synchronously on
  * the caller), bursts inside the window are gated, and the most recent call is flushed once the
  * window elapses so the final value is never dropped.
  *

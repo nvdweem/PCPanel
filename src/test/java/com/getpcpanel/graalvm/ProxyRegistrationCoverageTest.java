@@ -117,8 +117,8 @@ class ProxyRegistrationCoverageTest {
 
     /**
      * Discovers every {@code com.getpcpanel.**} interface assignable to {@link Library} by walking the
-     * compiled main-class output. Classes are loaded WITHOUT initialisation so that {@code Native.load}
-     * static initialisers never run (loading the real native library here would be flaky or impossible).
+     * compiled main-class output. Classes are loaded WITHOUT initialization so that {@code Native.load}
+     * static initializers never run (loading the real native library here would be flaky or impossible).
      */
     private static Set<String> findProjectJnaLibraryInterfaces() throws Exception {
         var mainClassesRoot = projectMainClassesRoot();

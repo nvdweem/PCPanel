@@ -3,7 +3,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 /**
  * Lucide-style line icons rendered as inline SVG. `name` selects from the
- * curated registry below; `size` and `strokeWidth` tune the glyph. Colour comes
+ * curated registry below; `size` and `strokeWidth` tune the glyph. Color comes
  * from `currentColor`, so set `color` on the host/parent to recolour.
  */
 export type IconName =
@@ -75,7 +75,7 @@ const PATHS: Record<string, string> = {
   template: `<span class="pc-icon" [innerHTML]="svg()"></span>`,
   styles: [`
     /* inline-flex host (not the default inline) so the glyph isn't pushed up by the parent's
-       inherited line-height leading — keeps icons optically centred inside icon buttons. */
+       inherited line-height leading — keeps icons optically centered inside icon buttons. */
     :host { display: inline-flex; line-height: 0; }
     .pc-icon { display: inline-flex; line-height: 0; }
     .pc-icon ::ng-deep svg { display: block; }

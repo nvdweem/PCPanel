@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
 /**
  * Linux/macOS transport over the Discord Unix domain socket. Uses the JDK 16+ {@code UnixDomainSocketAddress}
  * + {@code SocketChannel} (pure Java, no junixsocket/JNI). Reads run blocking on the read thread; writes are
- * serialised so concurrent writers can't interleave a frame.
+ * serialized so concurrent writers can't interleave a frame.
  */
 final class UnixSocketConnection implements DiscordIpcConnection {
     private final SocketChannel channel;

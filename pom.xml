@@ -52,7 +52,7 @@
         <quarkus.native.add-all-charsets>true</quarkus.native.add-all-charsets>
         <!-- Bundle all native DLLs/SOs: SndCtrl.dll (root), hidapi (win32-x86-64/), jnidispatch (com/sun/jna/...) plus runtime icon assets -->
         <quarkus.native.resources.includes>SndCtrl.dll,**/*.dll,**/*.so,**/*.dylib,**/*.jnilib,assets/**,META-INF/services/javax.sound.midi.spi.MidiDeviceProvider</quarkus.native.resources.includes>
-        <!-- JNA, hid4java, jnativehook, and AWT-dependent classes must initialise at run time -->
+        <!-- JNA, hid4java, jnativehook, and AWT-dependent classes must initialize at run time -->
         <!-- Disable compressed oops in build JVM so Unsafe.arrayIndexScale(Object[].class) = 8, matching native image runtime.
              Without this, jctools stores scale=4 (compressed oops) but native image uses 8-byte refs → segfault. -->
         <!-- KEEP IN SYNC with application.properties' quarkus.native.additional-build-args.

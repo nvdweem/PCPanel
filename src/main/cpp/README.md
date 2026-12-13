@@ -106,7 +106,7 @@ choice here.
 
 ## How it was made VS-independent
 
-All changes are `#ifdef`-guarded or behaviour-preserving, so the MSVC build is
+All changes are `#ifdef`-guarded or behavior-preserving, so the MSVC build is
 functionally unchanged:
 
 | Was (VS-only) | Now |

@@ -165,7 +165,7 @@ class SonarFlushThreadTest {
         return SonarRoute.of(SonarMode.stream, SonarMix.monitoring, SonarChannel.Chat).volumePath(value);
     }
 
-    /** Every interval from 40 ms (25/s) to 167 ms (6/s) is honoured to within one tick. */
+    /** Every interval from 40 ms (25/s) to 167 ms (6/s) is honored to within one tick. */
     @Test
     void theFlushTicksEveryTenMilliseconds() {
         var scheduler = new ManualScheduler();

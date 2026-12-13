@@ -12,13 +12,13 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 /**
- * Canonicalises the tokens of the cross-platform "{@code modifier+modifier+key}" keystroke format, so
+ * Canonicalizes the tokens of the cross-platform "{@code modifier+modifier+key}" keystroke format, so
  * every platform backend keys its virtual-key table on one vocabulary.
  *
  * <p>Combos reach the backend written two ways. The Angular key recorder reports display-cased
  * modifier labels and DOM {@code KeyboardEvent.key} names ({@code "Ctrl+Shift+ArrowLeft"}); saved
  * profiles and hand-written values use lowercase modifiers and AWT {@code VK_}-suffix key names
- * ({@code "ctrl+shift+LEFT"}). Both normalise here to the AWT names, so a combo behaves the same
+ * ({@code "ctrl+shift+LEFT"}). Both normalize here to the AWT names, so a combo behaves the same
  * however it was authored.
  *
  * <p>Punctuation is resolved against the US layout, matching the platform tables: a shifted character

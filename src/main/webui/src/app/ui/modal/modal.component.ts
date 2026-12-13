@@ -25,7 +25,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, effect, i
     .scrim {
       position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center;
       background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); padding: 24px;
-      /* Undo the popover's own box: no margin, border or size limits, inherit the page's colour. */
+      /* Undo the popover's own box: no margin, border or size limits, inherit the page's color. */
       margin: 0; border: 0; width: auto; height: auto; max-width: none; max-height: none; overflow: visible; color: inherit;
     }
     .card {

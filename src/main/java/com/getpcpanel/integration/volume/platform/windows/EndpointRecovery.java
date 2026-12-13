@@ -29,7 +29,7 @@ import one.util.streamex.EntryStream;
 
 /**
  * Keeps actions pointing at an audio device after Windows gives it a new endpoint id (see
- * {@link EndpointReplacements} for when that happens and how a replacement is recognised).
+ * {@link EndpointReplacements} for when that happens and how a replacement is recognized).
  *
  * <p>Every endpoint seen present is remembered in {@value #FILE}, with when it was first and last seen. Once the
  * audio backend is ready, and after each device change, the configuration's endpoint ids are checked: one that is

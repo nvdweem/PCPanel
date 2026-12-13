@@ -22,7 +22,7 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class ProVisualColorsService {
     private static final String BLACK = "#000000";
-    /** Marker for a volume-gradient knob colour the frontend interpolates per live value: {@code $VOLGRAD!<c1>!<c2>}. */
+    /** Marker for a volume-gradient knob color the frontend interpolates per live value: {@code $VOLGRAD!<c1>!<c2>}. */
     private static final String VOLGRAD_TOKEN = "$VOLGRAD!";
     private static final int PRO_DIAL_COUNT = 5;
     private static final int PRO_SLIDER_COUNT = 4;
@@ -172,9 +172,9 @@ public class ProVisualColorsService {
             case NONE, SENSOR -> BLACK;
             case STATIC -> firstColor(config.getColor1(), config.getColor2());
             case AUDIO_LEVEL -> colorOrDefault(config.getColor1());
-            // A volume-gradient knob shows a single LED colour interpolated between color1 (at value 0)
+            // A volume-gradient knob shows a single LED color interpolated between color1 (at value 0)
             // and color2 (at value 100). The live knob value lives only on the frontend (a knob turn
-            // pushes a value event, not recomputed colours), so emit a token the UI resolves per value.
+            // pushes a value event, not recomputed colors), so emit a token the UI resolves per value.
             case VOLUME_GRADIENT -> VOLGRAD_TOKEN + colorOrDefault(config.getColor1()) + "!" + colorOrDefault(config.getColor2());
         };
     }
@@ -266,7 +266,7 @@ public class ProVisualColorsService {
 
     /**
      * Pure-Java HSB→RGB conversion (the standard algorithm, identical to {@code java.awt.Color.HSBtoRGB}),
-     * so LED colour computation does not depend on AWT/libawt in the native image.
+     * so LED color computation does not depend on AWT/libawt in the native image.
      */
     private static int hsbToRgb(float hue, float saturation, float brightness) {
         int r;

@@ -47,8 +47,8 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Notification lights ({@link com.getpcpanel.profile.dto.NotificationAlert}): a knob, slider or the logo lights up,
  * blinks or pulses while an app flashes its taskbar button, shows a notification, uses the microphone or has a window
- * title that matches, or for a few seconds on request ({@link #preview}). Shown as a colour override above the mute
- * colours, on every device and profile, at the alert's own brightness when it has one; over whole-panel lighting {@link AlertLighting} draws that lighting as
+ * title that matches, or for a few seconds on request ({@link #preview}). Shown as a color override above the mute
+ * colors, on every device and profile, at the alert's own brightness when it has one; over whole-panel lighting {@link AlertLighting} draws that lighting as
  * per-control frames while an alert is lit, so the override shows there too. Nothing is sent to a panel while the panels
  * are dark ({@link PanelsDarkEvent}), except, with {@code Save.notificationLightsWhileLocked} on and the PC awake, the
  * sleep detector's dark frame with the lit lights on it ({@link SleepDetector#showDarkFrame}); nor once the app shuts
@@ -62,7 +62,7 @@ import lombok.extern.log4j.Log4j2;
 @Priority(50)
 @ApplicationScoped
 public class AlertService implements IOverrideColorProviderProvider {
-    /** How often a pulsing light's colours go to the UI at most (the panel itself gets every frame). */
+    /** How often a pulsing light's colors go to the UI at most (the panel itself gets every frame). */
     private static final long PULSE_UI_MS = 200;
     private static final long PREVIEW_MS = 5_000;
     private static final long MIC_POLL_MS = 1_000;
@@ -99,7 +99,7 @@ public class AlertService implements IOverrideColorProviderProvider {
     private Map<String, String> shown = Map.of();
     private Map<String, Integer> shownBrightness = Map.of();
     private Set<Integer> shownIndexes = Set.of();
-    /** Per device serial, when the UI was last told its colours changed. */
+    /** Per device serial, when the UI was last told its colors changed. */
     private final Map<String, Long> uiNotifiedAt = new HashMap<>();
 
     @PostConstruct

@@ -58,7 +58,7 @@ class RGBCustomLightingTest {
         assertEquals(22, data.length);
         assertArrayEquals(new int[] { 1, 0, 0, 0 }, Arrays.copyOfRange(data, 2, 6), "NONE is off");
         assertArrayEquals(new int[] { 1, 0, 0, 0 }, Arrays.copyOfRange(data, 6, 10), "an unset knob is off");
-        assertArrayEquals(new int[] { 1, 0, 0, 0xFF }, Arrays.copyOfRange(data, 10, 14), "gradient shows its end colour");
+        assertArrayEquals(new int[] { 1, 0, 0, 0xFF }, Arrays.copyOfRange(data, 10, 14), "gradient shows its end color");
         assertArrayEquals(new int[] { 1, 0, 0, 0 }, Arrays.copyOfRange(data, 14, 18), "static black is off");
         assertArrayEquals(new int[] { 0, 0, 1, 0 }, Arrays.copyOfRange(data, 18, 22), "only the gradient knob tracks volume");
     }

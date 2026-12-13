@@ -46,15 +46,15 @@ class OverlayRendererBarTest {
         var image = bar(50); // fill ends at x = 100
         assertEquals(image.getRGB(97, MID), image.getRGB(103, MID), "the thumb spans both sides of the fill's end");
         assertEquals(0xFF, alpha(image.getRGB(103, MID)), "solid, not the see-through track");
-        assertEquals(image.getRGB(98, MID), image.getRGB(100, MID), "one colour across it: the fill does not show through");
+        assertEquals(image.getRGB(98, MID), image.getRGB(100, MID), "one color across it: the fill does not show through");
     }
 
     @Test
     void theKnobRidesOnTheEndOfTheFillAtBothEnds() {
-        var full = bar(100); // centred on the bar's end, x = 190
+        var full = bar(100); // centered on the bar's end, x = 190
         assertEquals(full.getRGB(BAR_X + BAR_WIDTH - 3, MID), full.getRGB(BAR_X + BAR_WIDTH + 3, MID), "half past the end");
 
-        var empty = bar(0); // centred on the bar's start, x = 10
+        var empty = bar(0); // centered on the bar's start, x = 10
         assertEquals(empty.getRGB(BAR_X - 3, MID), empty.getRGB(BAR_X + 3, MID), "half before the start");
     }
 
@@ -102,7 +102,7 @@ class OverlayRendererBarTest {
 
     @Test
     void theTakeoverLineMarksItsPointOnTheBar() {
-        var image = marked(20, 60, 4); // the line is centred on x = 10 + 180 * 0.6 = 118
+        var image = marked(20, 60, 4); // the line is centered on x = 10 + 180 * 0.6 = 118
         assertEquals(0xFF00FF00, image.getRGB(118, MID), "the line");
         assertEquals(0xFF00FF00, image.getRGB(117, BAR_Y), "across the bar's height");
         assertNotEquals(0xFF00FF00, image.getRGB(125, MID), "only that wide");
@@ -189,7 +189,7 @@ class OverlayRendererBarTest {
         return image;
     }
 
-    /** Whether any pixel within {@code pad} of the image's edges is reddish: the bar or knob (text and gloss are grey). */
+    /** Whether any pixel within {@code pad} of the image's edges is reddish: the bar or knob (text and gloss are gray). */
     private static boolean redNearTheEdge(BufferedImage image, int pad) {
         for (var y = 0; y < image.getHeight(); y++) {
             for (var x = 0; x < image.getWidth(); x++) {
@@ -230,7 +230,7 @@ class OverlayRendererBarTest {
         return image;
     }
 
-    /** The track's own colour, from the middle of an empty square bar. */
+    /** The track's own color, from the middle of an empty square bar. */
     private static int track() {
         return styled(0, 0, 0).getRGB(BAR_X + BAR_WIDTH / 2, MID);
     }

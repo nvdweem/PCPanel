@@ -27,7 +27,7 @@ import lombok.ToString;
  * none are running is the global media key posted — so a browser can't hijack the key from Spotify.
  * Per-app targeting is a Windows feature, with Spotify also supported on macOS. Default play/pause
  * and track actions use the platform's global media keys (see {@link Keyboard#sendMediaKey}).
- * All platform behaviour lives in the {@link Keyboard} backend.
+ * All platform behavior lives in the {@link Keyboard} backend.
  */
 @Getter
 @ToString(callSuper = true)

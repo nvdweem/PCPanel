@@ -63,7 +63,7 @@ class SonarDisableTest {
         assertFalse(service.isReady());
         assertEquals(SonarState.UNKNOWN, service.snapshot());
         assertEquals(List.of(), client.writes);
-        assertEquals(firedBefore + 1, changed.fired.get(), "the mute-colour layer must hear that Sonar is gone");
+        assertEquals(firedBefore + 1, changed.fired.get(), "the mute-color layer must hear that Sonar is gone");
     }
 
     @Test

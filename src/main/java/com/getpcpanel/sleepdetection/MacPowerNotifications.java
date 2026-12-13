@@ -47,7 +47,7 @@ final class MacPowerNotifications implements AutoCloseable {
     private final MacPowerMessages messages;
     private final CountDownLatch started = new CountDownLatch(1);
     private final CountDownLatch finished = new CountDownLatch(1);
-    private volatile boolean cancelled;
+    private volatile boolean canceled;
     private volatile boolean registered;
     private Thread thread;
 
@@ -91,7 +91,7 @@ final class MacPowerNotifications implements AutoCloseable {
                 log.warn("Registering for macOS power notifications failed; relying on the clock watchdog for wake detection");
                 return;
             }
-            if (cancelled) {
+            if (canceled) {
                 return;
             }
             registered = true;
@@ -109,7 +109,7 @@ final class MacPowerNotifications implements AutoCloseable {
             } finally {
                 started.countDown();
                 finished.countDown();
-                if (wasRegistered && !cancelled) {
+                if (wasRegistered && !canceled) {
                     log.warn("macOS power notifications stopped; relying on the clock watchdog for wake detection");
                     onStopped.run();
                 }
@@ -118,7 +118,7 @@ final class MacPowerNotifications implements AutoCloseable {
     }
 
     private void cancel() {
-        cancelled = true;
+        canceled = true;
         backend.stopLoop();
     }
 

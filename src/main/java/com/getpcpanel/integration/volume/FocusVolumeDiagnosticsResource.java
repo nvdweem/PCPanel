@@ -24,7 +24,7 @@ import one.util.streamex.StreamEx;
 
 /**
  * Always-on diagnostic for the focus-volume decision (redirect / "skip controlled apps"). It lets the
- * behaviour be inspected on the shipped native build — where the dev MCP harness is compiled out — for
+ * behavior be inspected on the shipped native build — where the dev MCP harness is compiled out — for
  * an arbitrary app path, so the focused window doesn't have to be the thing under test.
  *
  * <p>{@code GET /api/focus-volume/diagnostics} reports the live focus app; {@code ?app=<exe path>}

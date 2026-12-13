@@ -20,16 +20,16 @@ import java.util.zip.CRC32;
 
 /**
  * Reads a lighting state (the reports {@link OutputInterpreter} hands to a device in one go) back into whether it
- * tells the panel to show any light at all. Colours are already scaled by brightness when they are written
- * ({@link ByteWriter}), so a zero colour is a dark light whatever made it zero: a black colour, a brightness of
+ * tells the panel to show any light at all. Colors are already scaled by brightness when they are written
+ * ({@link ByteWriter}), so a zero color is a dark light whatever made it zero: a black color, a brightness of
  * zero or an override. Only the Mini/Pro reports are read; anything else is {@link Darkness#UNKNOWN}.
  *
- * <p>A Pro whole-panel colour report starts with the same three bytes as a Pro vertical-rainbow report. It is read
- * as a colour: a rainbow report carries a {@code 0xFF} byte where the colour would be, so it always reads lit and is
+ * <p>A Pro whole-panel color report starts with the same three bytes as a Pro vertical-rainbow report. It is read
+ * as a color: a rainbow report carries a {@code 0xFF} byte where the color would be, so it always reads lit and is
  * never taken for dark.
  */
 final class LightingFrames {
-    /** Index of the colour in a whole-panel colour report, and of the colour in a static logo report. */
+    /** Index of the color in a whole-panel color report, and of the color in a static logo report. */
     private static final int COLOR_OFFSET = 3;
     private static final int RGB_LENGTH = 3;
     /** Index of the brightness byte in a whole-panel rainbow, wave or breath report and in a logo breath report. */

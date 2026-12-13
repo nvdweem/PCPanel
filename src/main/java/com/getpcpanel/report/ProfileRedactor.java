@@ -14,7 +14,7 @@ import jakarta.inject.Inject;
 
 /**
  * Renders the user's configuration as JSON with every credential blanked, so a profile attached to a
- * public bug report cannot carry one. Redaction is by field name over the whole serialised tree rather
+ * public bug report cannot carry one. Redaction is by field name over the whole serialized tree rather
  * than by a list of known paths: a credential added to a nested integration record, or moved between
  * records, is covered the moment it is named like one.
  *

@@ -18,7 +18,7 @@ import javax.annotation.Nullable;
  * {@link AsynchronousFileChannel} — pure JDK (Windows overlapped I/O under the hood), no JNI.
  *
  * <p>This must NOT use {@code RandomAccessFile}: that is a single <em>synchronous</em> handle, and on a
- * synchronous handle Windows serialises I/O — a blocking {@code readFully} on the read thread starves
+ * synchronous handle Windows serializes I/O — a blocking {@code readFully} on the read thread starves
  * every concurrent write until the handle frees. On a quiet RPC connection (no incoming frames) that is a
  * hard deadlock: the write waits for the handle, the read waits for a frame, and Discord waits for the
  * write it never receives — so voice commands silently time out. Overlapped I/O lets reads and writes

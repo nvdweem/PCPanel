@@ -32,7 +32,7 @@ std::wstring str(JNIEnv* env, jstring string) {
 JNIEXPORT void JNICALL Java_com_getpcpanel_integration_volume_platform_windows_SndCtrlNative_start(JNIEnv* env, jclass, jobject obj) {
     // Build SndCtrl on a dedicated thread so this JNI call returns immediately. Its constructor
     // enumerates every audio endpoint (InitDevices) with synchronous COM calls that can block
-    // indefinitely on an endpoint that is slow or stuck re-initialising (e.g. a virtual device right
+    // indefinitely on an endpoint that is slow or stuck re-initializing (e.g. a virtual device right
     // after the machine resumes from sleep). Running that inline would block the @PostConstruct of the
     // @ApplicationScoped ISndCtrl bean, so a stuck endpoint would hang every thread that touches audio
     // (via Arc's bean-creation lock) and drain the web worker pool. Off-thread, a stuck endpoint only

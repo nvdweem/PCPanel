@@ -12,7 +12,7 @@ import com.getpcpanel.util.app.ShowMainEvent;
 @DisplayName("Bootstrap redirect (in-app paths only)")
 class AuthRedirectTest {
     @Test
-    @DisplayName("an in-app path is honoured, so a tray entry can open the screen it names")
+    @DisplayName("an in-app path is honored, so a tray entry can open the screen it names")
     void allowsInAppPaths() {
         // The literal the tray actually sends, so retargeting it cannot silently start falling back to "/".
         assertEquals(ShowMainEvent.REPORT_PATH, AuthResource.safeRedirect(ShowMainEvent.REPORT_PATH));

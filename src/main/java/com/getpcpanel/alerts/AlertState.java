@@ -58,7 +58,7 @@ final class AlertState {
 
     /**
      * Takes a new list. An alert that is still the same alert (same position, trigger and app, or else the same
-     * trigger, app and light elsewhere in the list) stays lit through a change of colour, effect or the like;
+     * trigger, app and light elsewhere in the list) stays lit through a change of color, effect or the like;
      * switched-off and removed alerts go dark. Returns whether the list changed.
      */
     synchronized boolean configure(List<NotificationAlert> next) {
@@ -270,7 +270,7 @@ final class AlertState {
         return lit(litIndexes(now), now);
     }
 
-    /** What is showing at {@code now}: which alerts, their colours, and when to redraw. */
+    /** What is showing at {@code now}: which alerts, their colors, and when to redraw. */
     synchronized Frame frame(long now) {
         var indexes = litIndexes(now);
         var targets = indexes.stream().map(i -> alerts.get(i).target()).collect(Collectors.toUnmodifiableSet());
@@ -285,8 +285,8 @@ final class AlertState {
     }
 
     /**
-     * The colour each target of {@code indexes} shows at {@code now}: a blink shows its colour for the first half of
-     * the period and its second colour (black when it has none) for the other, a pulse its colour scaled.
+     * The color each target of {@code indexes} shows at {@code now}: a blink shows its color for the first half of
+     * the period and its second color (black when it has none) for the other, a pulse its color scaled.
      */
     private Map<String, String> lit(Set<Integer> indexes, long now) {
         var result = new LinkedHashMap<String, String>();
@@ -297,7 +297,7 @@ final class AlertState {
         return result;
     }
 
-    /** The colour {@code alert} shows at {@code now}. */
+    /** The color {@code alert} shows at {@code now}. */
     static String color(NotificationAlert alert, long now) {
         var effect = alert.effectOrDefault();
         if (effect == AlertEffect.BLINK) {
@@ -337,8 +337,8 @@ final class AlertState {
     }
 
     /**
-     * How bright an effect is at {@code now}, from 0 to 1 (full colour). A blink is at 1 in its first half and 0 in its
-     * second, which shows its second colour ({@link #color}).
+     * How bright an effect is at {@code now}, from 0 to 1 (full color). A blink is at 1 in its first half and 0 in its
+     * second, which shows its second color ({@link #color}).
      */
     static double intensity(AlertEffect effect, long now, int periodMs) {
         var phase = (double) Math.floorMod(now, periodMs) / periodMs;

@@ -76,7 +76,7 @@ limitations rather than vulnerabilities, and expect some reluctance to change th
 
 ## Dependency advisories (Dependabot and similar scanners)
 
-The scope above also decides how advisories against dependencies are prioritised. Per that scope
+The scope above also decides how advisories against dependencies are prioritized. Per that scope
 the attacker positions that matter are a **remote host**, a **website the user visits**, and
 content arriving from a **connected integration or device**. The machine's own user is not an
 attacker: they are already trusted to configure the app to launch programs and send keystrokes, and

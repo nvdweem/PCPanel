@@ -49,7 +49,7 @@ public final class CommandDispatcher {
 
     /**
      * Reports the in-flight command when it has outlived {@link #STUCK_COMMAND_THRESHOLD_MS}, once per
-     * execution. Nothing is cancelled: a command wedged in a native call cannot be interrupted safely,
+     * execution. Nothing is canceled: a command wedged in a native call cannot be interrupted safely,
      * so the only useful action is to say so.
      */
     boolean reportIfStuck(long nowMs) {

@@ -40,9 +40,9 @@ public class VisualizerConfig {
     /** The lights it drives, as {@code knob:N}, {@code slider:N}, {@code label:N} or {@code logo}; empty is all. */
     private String[] lights = {};
     private VisualizerStyle style = VisualizerStyle.RAINBOW;
-    /** {@link VisualizerStyle#TWO_COLORS}: the quiet colour. */
+    /** {@link VisualizerStyle#TWO_COLORS}: the quiet color. */
     @Nullable private String lowColor = DEFAULT_LOW;
-    /** {@link VisualizerStyle#TWO_COLORS}: the loud colour; {@link VisualizerStyle#PULSE}: the colour. */
+    /** {@link VisualizerStyle#TWO_COLORS}: the loud color; {@link VisualizerStyle#PULSE}: the color. */
     @Nullable private String highColor = DEFAULT_HIGH;
 
     public enum VisualizerWhen {

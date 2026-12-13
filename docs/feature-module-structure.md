@@ -10,7 +10,7 @@ We are **not** supporting dynamically-loaded third-party plugins (no separate cl
 "Plugin-style" here means *internal modularity*: features are discovered through CDI + a handful of
 annotations rather than hand-wired into central lists.
 
-## The organising principle
+## The organizing principle
 
 > **A package under `com.getpcpanel.integration.*` is a feature that provides commands.**
 > If a piece of code provides no `Command`, it is not an integration — it is the engine, the hardware
@@ -20,7 +20,7 @@ This single rule decides where everything goes, and resolves the cases that were
 
 - A **device provider** (the PCPanel HID scanner, Deej, MIDI) supplies hardware *input*, not commands —
   so it belongs in the device HAL (`com.getpcpanel.device.provider.*`), **never** under `integration/`.
-- **Sleep/wake detection**, the **device-management REST**, and the **device colour services** provide
+- **Sleep/wake detection**, the **device-management REST**, and the **device color services** provide
   no commands — they are device-subsystem infrastructure, not integrations.
 - The **OS audio facade** and the **keyboard/media backends** are what the volume/keyboard *commands*
   drive, so they live inside those features (`integration/volume`, `integration/keyboard`).
@@ -97,7 +97,7 @@ The frontend registry is **generated from Java**: `CommandRegistryGeneratorTest`
 `command-catalog.ts` consumes it and keeps only the hand-written field editors.
 
 ### Build-selected platform interfaces (no caller-side OS branching)
-Platform behaviour sits behind an interface with one implementation per OS, chosen by the
+Platform behavior sits behind an interface with one implementation per OS, chosen by the
 `@WindowsBuild`/`@MacBuild`/`@LinuxBuild` CDI stereotypes (which wrap `@IfBuildProperty` on
 `pcpanel.build.os`). Callers inject the interface and never check the OS; the impls are package-private.
 Examples: `ISndCtrl` (audio) and `Keyboard` (keystroke + media — the per-OS `WindowsKeyboard`/

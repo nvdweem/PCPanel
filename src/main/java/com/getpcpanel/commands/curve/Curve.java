@@ -1,7 +1,7 @@
 package com.getpcpanel.commands.curve;
 
 /**
- * A resolved response curve: maps a normalised dial position (0..1) to a normalised output (0..1).
+ * A resolved response curve: maps a normalized dial position (0..1) to a normalized output (0..1).
  *
  * <p>This is the shape only. Trim, move start/end and invert are applied around it by
  * {@link com.getpcpanel.commands.DialValueCalculator}, so a curve never needs to know the target range.

@@ -100,7 +100,7 @@ class SndCtrlPulseAudio implements ISndCtrl {
                               .map(d -> new AudioDeviceEvent(d, EventType.CHANGED))
                               .toList();
         }
-        // Fired outside the lock, like the session events below; the mute colours and "no volume jumps" read these.
+        // Fired outside the lock, like the session events below; the mute colors and "no volume jumps" read these.
         changed.forEach(e -> eventBus.fire(e));
     }
 

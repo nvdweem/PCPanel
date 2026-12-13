@@ -63,7 +63,7 @@ dependency, no endpoint, nothing reaches end users.
 | `pcpanel_runtime_info` · `GET /api/mcp/runtime-info` | version, build (`native`\|`jvm`), OS, data root, HTTP port, loaded device providers, integration status (OBS/WaveLink/Voicemeeter/MQTT). |
 | `pcpanel_list_devices` · `GET /api/mcp/devices` | live + persisted-offline devices, each with its capability descriptor. |
 | `pcpanel_get_device` · `GET /api/mcp/devices/{serial}` | full snapshot: descriptor, current profile + assignments, live analog values, lighting, visual colors. |
-| `pcpanel_debug_resolve` · `GET /api/mcp/debug/resolve/{serial}` | the **resolved** per-control view of the base-layer + stepped-switch logic: per control, which profile its command and lighting came from (`active`\|`baseLayer`\|`none`), and a stepped switch's (`CommandAnalogBands`) live selected band + feedback colour. Works for offline persisted devices too — use it to assert base-layer fallback and stepped-switch transitions after `simulate_analog`/`_button`. |
+| `pcpanel_debug_resolve` · `GET /api/mcp/debug/resolve/{serial}` | the **resolved** per-control view of the base-layer + stepped-switch logic: per control, which profile its command and lighting came from (`active`\|`baseLayer`\|`none`), and a stepped switch's (`CommandAnalogBands`) live selected band + feedback color. Works for offline persisted devices too — use it to assert base-layer fallback and stepped-switch transitions after `simulate_analog`/`_button`. |
 | `pcpanel_list_serial_ports` · `GET /api/mcp/serial-ports` | serial ports; `available:false` + error string instead of throwing. |
 | `pcpanel_list_midi_devices` · `GET /api/mcp/midi-devices` | MIDI inputs; `midiSubsystemAvailable:false` + note makes the "empty in native image" case explicit. |
 
@@ -80,8 +80,8 @@ dependency, no endpoint, nothing reaches end users.
 | `pcpanel_simulate_button` · `POST /api/mcp/simulate/button` | fire `ButtonPressEvent` (a press also runs the configured click action). |
 | `pcpanel_simulate_deej_line` · `POST /api/mcp/simulate/deej` | run a raw Deej line (`"0\|512\|1023"`) through the real `DeejProtocol` parse + normalize, then fire per slider. |
 | `pcpanel_simulate_midi` · `POST /api/mcp/simulate/midi` | run a raw MIDI message through `MidiProtocol` decode + normalize, then fire. |
-| `pcpanel_simulate_wavelink_mute` · `POST /api/mcp/simulate/wavelink-mute` | inject a Wave Link channel state (incl. mute) through the real listener path; drives the mute-override colour for a control bound to that channel. `channelId` must match the bound command's `id1`. |
-| `pcpanel_simulate_obs_mute` · `POST /api/mcp/simulate/obs-mute` | report an OBS source as muted/unmuted and fire `OBSMuteEvent` through the real path, without a live OBS connection; drives the mute-override colour for a control bound to that OBS source (volume dial or mute button). |
+| `pcpanel_simulate_wavelink_mute` · `POST /api/mcp/simulate/wavelink-mute` | inject a Wave Link channel state (incl. mute) through the real listener path; drives the mute-override color for a control bound to that channel. `channelId` must match the bound command's `id1`. |
+| `pcpanel_simulate_obs_mute` · `POST /api/mcp/simulate/obs-mute` | report an OBS source as muted/unmuted and fire `OBSMuteEvent` through the real path, without a live OBS connection; drives the mute-override color for a control bound to that OBS source (volume dial or mute button). |
 | `pcpanel_create_virtual_device` · `POST /api/mcp/virtual-device` | register a synthetic device from a `DeviceDescriptor` JSON with no hardware (use a non-`pcpanel` providerId + null `globalLighting`, e.g. a fake Deej). It appears in `list_devices` and renders in the UI. |
 | `pcpanel_remove_virtual_device` · `DELETE /api/mcp/virtual-device/{serial}` | disconnect it and purge its persisted entry. |
 | `pcpanel_get_audio_state` · `GET /api/mcp/audio-state?filter=` | per-device + per-process volume/mute, defaults, focused app. |

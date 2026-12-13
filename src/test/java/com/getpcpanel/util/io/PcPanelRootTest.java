@@ -14,7 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Resolution rules for {@link PcPanelRoot}, the per-user data-directory resolver. Exercises the pure
  * {@code resolve(home, osName, PCPANEL_ROOT, XDG_CONFIG_HOME)} overload so no process environment is
- * touched. The Linux XDG behaviour is what lets the Flatpak (sandbox {@code $HOME}) and immutable
+ * touched. The Linux XDG behavior is what lets the Flatpak (sandbox {@code $HOME}) and immutable
  * distros persist settings, so it is the part worth pinning down.
  */
 @DisplayName("PcPanelRoot data-directory resolution")

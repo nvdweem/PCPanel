@@ -60,7 +60,7 @@ export interface KeySuggestion {
  */
 export const KEY_SUGGESTIONS: KeySuggestion[] = [
   { group: 'System', label: 'Show desktop', value: 'Win+D' },
-  { group: 'System', label: 'Minimise all windows', value: 'Win+M' },
+  { group: 'System', label: 'Minimize all windows', value: 'Win+M' },
   { group: 'System', label: 'Task view', value: 'Win+Tab' },
   { group: 'System', label: 'Switch window', value: 'Alt+Tab' },
   { group: 'System', label: 'Close window', value: 'Alt+F4' },

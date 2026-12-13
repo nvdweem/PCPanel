@@ -27,7 +27,7 @@ class OverrideColorServiceDarkTest {
     private Provider darkShowing;
     private Provider other;
 
-    /** A colour override provider that may or may not show on dark panels. */
+    /** A color override provider that may or may not show on dark panels. */
     static final class Provider extends ColorOverrideHolder {
         boolean dark;
 

@@ -14,7 +14,7 @@ import com.getpcpanel.profile.Save;
  *       AWT-free overlay implementation yet.</li>
  * </ul>
  *
- * Implementations are responsible for marshalling work onto their own UI thread.
+ * Implementations are responsible for marshaling work onto their own UI thread.
  */
 public interface OverlayWindow {
     /** Render the overlay for the given content and make it visible (auto-hides). */

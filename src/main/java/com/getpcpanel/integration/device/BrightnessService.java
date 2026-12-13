@@ -36,7 +36,7 @@ import lombok.extern.log4j.Log4j2;
  * newly-activated profile's stored value.
  *
  * <p>When several brightness controls exist, one is chosen deterministically — preferring a logarithmic
- * curve (finer low-end control), then the lowest analog index — so the behaviour is predictable.
+ * curve (finer low-end control), then the lowest analog index — so the behavior is predictable.
  *
  * <p>A button can set the brightness too ({@link #setButtonBrightness}, from "Run dial actions at a level"): that value wins
  * until the brightness dial on the same device moves again, or, on a device without one, until the saved brightness is
@@ -46,7 +46,7 @@ import lombok.extern.log4j.Log4j2;
  * {@code globalBrightness} is used as before.
  *
  * <p>{@link #owner} says which of the two sets it; a {@link BrightnessOwnerChangedEvent} follows every change of it,
- * so the UI can grey out a brightness slider that would change nothing.
+ * so the UI can gray out a brightness slider that would change nothing.
  */
 @Log4j2
 @ApplicationScoped

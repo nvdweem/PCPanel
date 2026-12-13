@@ -16,7 +16,7 @@ import jakarta.inject.Inject;
  * Mute state of a Wave Link control — channel, input, mix or output — followed by either a level dial
  * ({@code CommandWaveLinkChangeLevel}) or a mute button ({@code CommandWaveLinkChangeMute}). Both
  * carry the same {@link CommandWaveLinkChange} target (command type + id1/id2), so either drives the
- * mute-override colour.
+ * mute-override color.
  */
 @ApplicationScoped
 class WaveLinkMuteResolver implements MuteStateResolver {

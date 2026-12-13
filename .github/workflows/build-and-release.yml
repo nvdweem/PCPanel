@@ -45,7 +45,7 @@ on:
 # One run per rolling release that a build publishes to, so two runs can never race on the same
 # release: every dev-line ref (main, releases/**) publishes to `latest-snapshot` and therefore shares
 # one group, while any other branch owns its own `latest-<branch>` and is keyed on its ref. A newer
-# run supersedes an in-flight one instead of queueing behind it. A run cancelled mid-publish
+# run supersedes an in-flight one instead of queueing behind it. A run canceled mid-publish
 # self-heals: the next run's scoped delete+create rebuilds the release cleanly.
 concurrency:
   group: release-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/')) && 'latest-snapshot' || github.ref }}
@@ -175,7 +175,7 @@ jobs:
           Copy-Item $runner.FullName "$dist/PCPanel.exe"
           # native-image drops the companion DLLs next to the runner in target/.
           Copy-Item target/*.dll $dist/ -ErrorAction SilentlyContinue
-          # Licences of bundled third-party binaries that ask for their notice to travel with them.
+          # Licenses of bundled third-party binaries that ask for their notice to travel with them.
           Copy-Item -Recurse packaging/windows/licenses "$dist/licenses"
           Write-Host "Distribution contents:"
           Get-ChildItem $dist | ForEach-Object { Write-Host "  $($_.Name)" }
@@ -677,7 +677,7 @@ jobs:
 
           # Start from the currently published repo so we don't drop the other channel's ref. A shallow
           # clone still contains every file at HEAD (depth limits history, not content). First publish
-          # (no gh-pages yet) starts empty; flatpak-builder --repo initialises the OSTree repo.
+          # (no gh-pages yet) starts empty; flatpak-builder --repo initializes the OSTree repo.
           git config --global --add safe.directory "$PWD"
           if git clone --depth 1 --branch gh-pages \
                "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site 2>/dev/null; then
@@ -947,7 +947,7 @@ jobs:
     runs-on: ubuntu-latest
     # Every build must succeed: Windows, Linux, the Flatpak and macOS. macOS may be skipped by a manual
     # run's skip-macos input, but a failed macOS leg blocks the release like any other.
-    if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || needs.buildMac.result == 'skipped') }}
+    if: ${{ !canceled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || needs.buildMac.result == 'skipped') }}
     steps:
       - name: Fetch Sources
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3

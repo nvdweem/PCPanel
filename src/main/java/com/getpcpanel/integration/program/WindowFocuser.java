@@ -11,14 +11,14 @@ public interface WindowFocuser {
         NOT_RUNNING,
         /** A window of the app is now in front. */
         FOCUSED,
-        /** The app was already in front and has been minimised. */
+        /** The app was already in front and has been minimized. */
         MINIMIZED,
     }
 
     /**
      * @param exe               the app's executable, as a path or a name; compared without path, case or a trailing
      *                          {@code .exe}
-     * @param minimizeIfFocused minimise the app instead when one of its windows is already in front
+     * @param minimizeIfFocused minimize the app instead when one of its windows is already in front
      */
     Result focusOrMinimize(String exe, boolean minimizeIfFocused);
 }

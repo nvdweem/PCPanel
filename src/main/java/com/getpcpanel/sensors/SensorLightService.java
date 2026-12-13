@@ -40,10 +40,10 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * The "Sensor" light mode: a knob, slider, slider label or logo light that shows a hardware reading (a temperature, a load) as a
- * colour, from its low colour at its minimum through its middle colour to its high colour at its maximum.
+ * color, from its low color at its minimum through its middle color to its high color at its maximum.
  *
  * <p>One thread reads the sensors once a second, only while a connected device shows such a light, and feeds the
- * colours in as overrides, below the mute colours. A light whose sensor has no reading gets no override, so it is off.
+ * colors in as overrides, below the mute colors. A light whose sensor has no reading gets no override, so it is off.
  */
 @Log4j2
 @Startup
@@ -167,7 +167,7 @@ public class SensorLightService implements IOverrideColorProviderProvider {
         return new Lights(result, labels);
     }
 
-    /** Updates this device's overrides; returns whether any colour changed. */
+    /** Updates this device's overrides; returns whether any color changed. */
     private boolean apply(Device device, @Nullable LightingConfig lc, Lights lights, Map<String, Sensor> readings) {
         var serial = device.getSerialNumber();
         var knobLen = lc == null ? 0 : lc.knobConfigs().length;
@@ -190,14 +190,14 @@ public class SensorLightService implements IOverrideColorProviderProvider {
         return changed;
     }
 
-    /** The colour a light shows now, or null when it shows no sensor or its sensor has no reading. */
+    /** The color a light shows now, or null when it shows no sensor or its sensor has no reading. */
     @Nullable
     private static String colorOf(@Nullable SensorLightConfig light, Map<String, Sensor> readings) {
         var reading = light == null ? null : readings.get(StringUtils.trimToEmpty(light.getSensor()));
         return reading == null ? null : color(light, reading.value());
     }
 
-    /** The colour a reading shows: low at min, mid halfway, high at max, blended in between and clamped outside. */
+    /** The color a reading shows: low at min, mid halfway, high at max, blended in between and clamped outside. */
     static String color(SensorLightConfig light, double value) {
         var t = (float) position(light.getMin(), light.getMax(), value);
         return t < 0.5f

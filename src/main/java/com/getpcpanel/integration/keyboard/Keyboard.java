@@ -24,7 +24,7 @@ public interface Keyboard {
      * Sends a multimedia key (play/pause, next, prev, stop, mute). {@code apps} is an ordered list of
      * preferred target executables (e.g. {@code "Spotify.exe"}): on Windows the first one that is
      * running receives the action directly via {@code WM_APPCOMMAND}, and only if none are running is
-     * the global media key posted — so a browser can't steal the key from Spotify. macOS honours a
+     * the global media key posted — so a browser can't steal the key from Spotify. macOS honors a
      * Spotify preference through AppleScript; on Linux the desktop routes the global media key to the
      * active player regardless, so the list is ignored. An empty list always posts the global key.
      */

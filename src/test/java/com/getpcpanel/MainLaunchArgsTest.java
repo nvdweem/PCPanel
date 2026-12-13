@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Main launch-argument classification")
 class MainLaunchArgsTest {
     @Test
-    @DisplayName("the autostart entries are recognised")
+    @DisplayName("the autostart entries are recognized")
     void quietIsAutostart() {
         assertTrue(Main.isAutostartLaunch(Set.of("quiet")));
         assertTrue(Main.isAutostartLaunch(Set.of("quiet", "console")));

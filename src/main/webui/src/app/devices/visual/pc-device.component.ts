@@ -20,7 +20,7 @@ interface ChipVM { tag?: string; icon?: string; label: string; slot?: 'press' | 
 interface KnobVM { index: number; label: string; pct: number; color: string; off: boolean; selected: boolean; chips: ChipVM[]; anim: string; dur: string; bmin: number; }
 interface FaderVM { index: number; label: string; pct: number; colors: string[]; labelColor: string; off: boolean; selected: boolean; chips: ChipVM[]; anim: string; dur: string; bmin: number; }
 
-/** Whether a screen colour (already through `ledScreenColor`) is dark enough to draw the control as unlit. */
+/** Whether a screen color (already through `ledScreenColor`) is dark enough to draw the control as unlit. */
 function nearBlack(hex: string): boolean {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
   if (!m) return false;
@@ -313,9 +313,9 @@ export class PcDeviceComponent {
     const out: KnobVM[] = [];
     for (let i = 0; i < total; i++) {
       const pct = analogPct(s.analogValues?.[i]);
-      // A volume-gradient knob's colour is a $VOLGRAD! token resolved against the live value here;
-      // a plain colour (static / mute-override) passes through unchanged. No light colour leaves it empty, so
-      // controlVisual uses the UI fallback as is rather than converting it like a light colour.
+      // A volume-gradient knob's color is a $VOLGRAD! token resolved against the live value here;
+      // a plain color (static / mute-override) passes through unchanged. No light color leaves it empty, so
+      // controlVisual uses the UI fallback as is rather than converting it like a light color.
       const raw = knobColor(s.dialColors, i, total, cfg, '');
       const color = resolveVolGrad(raw, pct) ?? raw;
       const vis = controlVisual(color || undefined, cfg, '#2A2E37');

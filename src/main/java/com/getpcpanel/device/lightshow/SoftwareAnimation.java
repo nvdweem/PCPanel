@@ -8,8 +8,8 @@ import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
 
 /**
- * A device's whole-panel lighting (solid colour, a colour per light, rainbow, wave, breath) drawn in software as
- * per-control frames, so colour overrides can be painted on top of it. Lights are numbered knobs first, then sliders,
+ * A device's whole-panel lighting (solid color, a color per light, rainbow, wave, breath) drawn in software as
+ * per-control frames, so color overrides can be painted on top of it. Lights are numbered knobs first, then sliders,
  * then the logo. A frame keeps the lighting's global brightness; per-control lighting is returned as it is.
  */
 public final class SoftwareAnimation {
@@ -49,7 +49,7 @@ public final class SoftwareAnimation {
         return frame;
     }
 
-    /** A still frame; knobs set to follow the volume keep doing so, in their colour. */
+    /** A still frame; knobs set to follow the volume keep doing so, in their color. */
     private static LightingConfig solid(Layout layout, LightingConfig base, IntFunction<String> colorOf) {
         var frame = Animations.frame(layout, colorOf);
         var tracking = base.volumeBrightnessTrackingEnabled();
@@ -66,8 +66,8 @@ public final class SoftwareAnimation {
 
     private static LightingConfig rainbow(LightingConfig base, Layout layout, long nowMs) {
         var n = layout.count();
-        var travelled = HUES * nowMs / periodMs(base.rainbowSpeed());
-        var shift = base.rainbowReverse() != 0 ? -travelled : travelled;
+        var traveled = HUES * nowMs / periodMs(base.rainbowSpeed());
+        var shift = base.rainbowReverse() != 0 ? -traveled : traveled;
         var value = (base.rainbowBrightness() & 0xFF) / 255.0;
         return Animations.frame(layout, p -> Animations.hsv(wrap(((base.rainbowPhaseShift() & 0xFF) + p * HUES / n + shift) / HUES), 1, value));
     }

@@ -45,7 +45,7 @@ const STEPS = 32;
 
 /**
  * Transfer curve on an input(x) -> output(y) graph: the extreme below Start and above End, with the
- * control's whole response curve travelled in between. That is the mapping the dial engine applies — it
+ * control's whole response curve traveled in between. That is the mapping the dial engine applies — it
  * rescales the live position onto the full range before the curve sees it, so Start 25 / End 75 fits the
  * entire curve into that half of the throw. `ghost` is the same curve without that squeeze, so the two
  * together show what the window costs.
@@ -72,7 +72,7 @@ export function mappingCurve(
   const trimmed = (t: number): number => minTrim + shape(t) * (maxTrim - minTrim);
 
   const at = (x: number, y: number): string => `${x.toFixed(2)} ${y.toFixed(2)}`;
-  /** The curve travelled across a span of the throw, as path points. */
+  /** The curve traveled across a span of the throw, as path points. */
   const travel = (from: number, to: number): string[] => {
     const points: string[] = [];
     for (let i = 0; i <= STEPS; i++) {

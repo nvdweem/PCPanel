@@ -39,10 +39,10 @@ function localPathOf(value: string): string | undefined {
   }
 }
 
-/** The colour a screen shows for a light set to `color`. The panel drives each LED channel in proportion to its
+/** The color a screen shows for a light set to `color`. The panel drives each LED channel in proportion to its
  *  value, so a light set to `#1a0000` glows a clearly visible red, while a screen treats channel values as
  *  sRGB-encoded and draws the same hex as near black. Encoding each channel as sRGB makes the preview show what
- *  the panel shows. Anything other than a `#rrggbb` colour (an animation token) is returned unchanged. */
+ *  the panel shows. Anything other than a `#rrggbb` color (an animation token) is returned unchanged. */
 export function ledScreenColor(color: string): string {
   const m = /^#([0-9a-f]{6})$/i.exec(color);
   if (!m) return color;
@@ -57,7 +57,7 @@ function srgbEncode(linear: number): number {
 }
 
 /** Resolve a backend light color (possibly a $RAINBOW!/$BREATH token) + the device's
- *  global animation context into an SVG/CSS-ready {fill, animClass, ...}. The fallback is a UI colour and is
+ *  global animation context into an SVG/CSS-ready {fill, animClass, ...}. The fallback is a UI color and is
  *  used as is. */
 export function controlVisual(color: string | undefined, config: LightingConfig | null | undefined, fallback: string): ColorVisual {
   const fill = color ? ledScreenColor(color) : fallback;

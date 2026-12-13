@@ -29,7 +29,7 @@ import lombok.extern.log4j.Log4j2;
  * ({@code XTestFakeKeyEvent}) — the exact mechanism {@link java.awt.Robot} uses on X11 — so the
  * native image no longer needs the AWT windowing toolkit.
  *
- * <p>The input string is the cross-platform "{@code modifier+modifier+key}" format, canonicalised by
+ * <p>The input string is the cross-platform "{@code modifier+modifier+key}" format, canonicalized by
  * {@link KeystrokeTokens} and mapped to X11 keysyms, resolved to keycodes via the current keyboard
  * mapping, then pressed/released. A combo ending in a {@code scroll_*} token clicks the X wheel button
  * ({@code XTestFakeButtonEvent}, buttons 4-7) with the modifiers held, and {@code lock} runs

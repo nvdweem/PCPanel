@@ -17,7 +17,7 @@ import lombok.extern.log4j.Log4j2;
  * <p>The DLL reports device and session arrivals from the threads the Windows audio API owns, and it
  * makes those calls <b>while holding its global {@code g_audioMutex}</b> — the same lock every volume,
  * mute and default-device call has to take. Delivering a CDI event there runs arbitrary observers under
- * that lock: a mute-colour recompute, hardware lighting writes, a websocket push to the browser. Any one
+ * that lock: a mute-color recompute, hardware lighting writes, a websocket push to the browser. Any one
  * of them that blocks strands the lock, and because every dial and button is executed by the single
  * command thread, the first volume action to queue behind it takes all hardware control down with it —
  * silently, and until the application is restarted. Windows documents these notification callbacks as

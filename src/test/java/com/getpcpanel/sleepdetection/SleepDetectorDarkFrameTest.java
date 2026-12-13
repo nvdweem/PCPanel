@@ -282,7 +282,7 @@ class SleepDetectorDarkFrameTest {
         runtimeBrightness = OptionalInt.of(10);
         sut.showDarkFrame(SERIAL);
         flush();
-        assertEquals(List.of("dark", "off", "frame", "frame", "frame"), order, "a new colour or brightness is sent");
+        assertEquals(List.of("dark", "off", "frame", "frame", "frame"), order, "a new color or brightness is sent");
     }
 
     @Test

@@ -22,7 +22,7 @@ import com.getpcpanel.integration.wavelink.command.WaveLinkCommandTarget;
 
 /**
  * Exercises the mute-override mapping for the exact reported scenario: a Pro slider bound to a Wave
- * Link channel volume, with a muted colour, should get a STATIC override of that colour when the
+ * Link channel volume, with a muted color, should get a STATIC override of that color when the
  * channel is muted (and lose it when unmuted). Uses a stub resolver so the orchestration — slider
  * indexing, blank-target → FOLLOW, override apply/clear — is what's under test.
  */
@@ -79,9 +79,9 @@ class MuteColorServiceTest {
 
         var changed = service.applyOverrides("serial", lc, dialData);
 
-        assertTrue(changed, "black is an explicit colour, not the off state");
+        assertTrue(changed, "black is an explicit color, not the off state");
         var override = service.getOverrideColorProvider().getSliderOverride("serial", 0);
-        assertTrue(override.isPresent(), "a muted channel with a black mute colour gets a (black) override");
+        assertTrue(override.isPresent(), "a muted channel with a black mute color gets a (black) override");
         assertEquals("#000000", override.get().getColor1());
     }
 

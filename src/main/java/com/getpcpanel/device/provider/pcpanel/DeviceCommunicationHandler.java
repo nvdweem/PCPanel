@@ -370,7 +370,7 @@ public class DeviceCommunicationHandler {
                 } else {
                     prev.removeFirst(); // Remove the twitch
                     delayedMap.put(event.knob(), Pair.of(prev, null));
-                    log.debug("Twitch cancelled: {}", prev);
+                    log.debug("Twitch canceled: {}", prev);
                 }
             }
         }

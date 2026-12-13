@@ -36,18 +36,18 @@ import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Drives the per-position LED feedback colour of a {@link CommandAnalogBands} stepped switch: whichever
- * band the dial/slider currently rests on lights its control in that band's configured colour. Like the
- * mute-colour overrides this only applies in {@code CUSTOM} lighting mode (other modes show global
+ * Drives the per-position LED feedback color of a {@link CommandAnalogBands} stepped switch: whichever
+ * band the dial/slider currently rests on lights its control in that band's configured color. Like the
+ * mute-color overrides this only applies in {@code CUSTOM} lighting mode (other modes show global
  * lighting), and works by storing a {@link ColorOverrideHolder} override consulted by the lighting
- * output path ({@code OutputInterpreter}) and the UI colour service ({@code ProVisualColorsService}).
+ * output path ({@code OutputInterpreter}) and the UI color service ({@code ProVisualColorsService}).
  *
  * <p>It is registered with a lower priority than {@code MuteColorService}, so when a control is both a
- * stepped switch and a muted audio target the mute colour wins.
+ * stepped switch and a muted audio target the mute color wins.
  *
  * <p>Recompute is triggered by {@link CommandAnalogBands} itself whenever its selected position changes
  * (via {@link #refresh(String)}), and on profile switch / connect / lighting edits so the position's
- * colour is shown immediately.
+ * color is shown immediately.
  */
 @Log4j2
 @Priority(-100)
@@ -77,7 +77,7 @@ public class AnalogBandColorService implements IOverrideColorProviderProvider {
     }
 
     public void onLightingChanged(@Observes LightingChangedEvent event) {
-        // The user may have edited a band's feedback colour; re-evaluate so it previews immediately.
+        // The user may have edited a band's feedback color; re-evaluate so it previews immediately.
         refresh(event.serial());
     }
 
@@ -96,7 +96,7 @@ public class AnalogBandColorService implements IOverrideColorProviderProvider {
                 lc = device.lightingConfig();
                 profile = device.currentProfile();
             } catch (Exception e) {
-                log.debug("Skipping analog-band colour refresh for {}", serial, e);
+                log.debug("Skipping analog-band color refresh for {}", serial, e);
                 return;
             }
             if (lc == null || lc.lightingMode() != LightingMode.CUSTOM) {
@@ -116,7 +116,7 @@ public class AnalogBandColorService implements IOverrideColorProviderProvider {
         });
     }
 
-    /** Applies/clears the selected-position colour for every control holding a stepped switch; returns
+    /** Applies/clears the selected-position color for every control holding a stepped switch; returns
      *  whether any override changed. Package-visible for testing. */
     boolean applyOverrides(String serial, LightingConfig lc, Map<Integer, Commands> dialData) {
         var knobLen = lc.knobConfigs().length;
@@ -142,7 +142,7 @@ public class AnalogBandColorService implements IOverrideColorProviderProvider {
         return changed;
     }
 
-    /** The selected band's feedback colour for a control, or null when it is not a stepped switch / has none. */
+    /** The selected band's feedback color for a control, or null when it is not a stepped switch / has none. */
     private static String colorFor(Commands commands) {
         return commands.getCommand(CommandAnalogBands.class).map(CommandAnalogBands::getCurrentColor).orElse(null);
     }
@@ -180,7 +180,7 @@ public class AnalogBandColorService implements IOverrideColorProviderProvider {
         return true;
     }
 
-    /** Only a blank/absent colour means no feedback colour for this position; black (#000000) is honoured. */
+    /** Only a blank/absent color means no feedback color for this position; black (#000000) is honored. */
     private static boolean isOff(String color) {
         return StringUtils.isBlank(color);
     }

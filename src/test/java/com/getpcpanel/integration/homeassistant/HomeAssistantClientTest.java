@@ -32,7 +32,7 @@ import com.sun.net.httpserver.HttpServer;
  * <p>The suite uses the {@code per_class} test-instance lifecycle, so all mutable state is reset in
  * {@code @BeforeEach} — it would otherwise leak between test methods.
  */
-@DisplayName("HomeAssistantClient HTTP behaviour")
+@DisplayName("HomeAssistantClient HTTP behavior")
 class HomeAssistantClientTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final ConcurrentLinkedQueue<CapturedRequest> requests = new ConcurrentLinkedQueue<>();

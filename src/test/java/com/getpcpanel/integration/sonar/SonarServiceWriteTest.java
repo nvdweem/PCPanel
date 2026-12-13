@@ -377,7 +377,7 @@ class SonarServiceWriteTest {
         service.setVolumeAt(SonarChannel.Game, SonarMix.monitoring, 0.7, 1_010);
 
         assertEquals(0.7, service.level(SonarChannel.Game, SonarMix.monitoring).orElseThrow().volume(), 0.0001);
-        assertEquals(0, changed.fired.get(), "a dial sweep must not recompute every mute colour on each tick");
+        assertEquals(0, changed.fired.get(), "a dial sweep must not recompute every mute color on each tick");
     }
 
     @Test

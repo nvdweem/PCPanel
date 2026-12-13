@@ -49,7 +49,7 @@ up to date when you add or remove an event or an observer.
 | `AssignmentChangedEvent` (`EventBroadcaster.…`) | `DeviceResource`, `CommandsResource` | `EventBroadcaster` (→ UI) |
 | `DeviceRenamedEvent` (`EventBroadcaster.…`) | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `GlobalBrightnessChangedEvent` | `MqttDeviceColorService` | `MqttDeviceService` |
-| `BrightnessOwnerChangedEvent` (`BrightnessService.…`) | `BrightnessService` (a button set or released the brightness; a save added or removed a brightness dial) | `EventBroadcaster` (→ UI `brightness_owner`, which greys out the brightness slider) |
+| `BrightnessOwnerChangedEvent` (`BrightnessService.…`) | `BrightnessService` (a button set or released the brightness; a save added or removed a brightness dial) | `EventBroadcaster` (→ UI `brightness_owner`, which grays out the brightness slider) |
 
 ## Native audio
 
@@ -69,10 +69,10 @@ up to date when you add or remove an event or an observer.
 | `OBSMuteEvent` | `OBS` (from the websocket client callback) | `MuteColorService` |
 | `VoiceMeeterConnectedEvent` | `Voicemeeter` | `VoiceMeeterConnectedVolumeService` |
 | `VoiceMeeterDirtyEvent` | `Voicemeeter` | `VoiceMeeterMuteService` |
-| `VoiceMeeterMuteEvent` | `VoiceMeeterMuteService` | `VoiceMeeterMuteResolver` (mute-colour) |
+| `VoiceMeeterMuteEvent` | `VoiceMeeterMuteService` | `VoiceMeeterMuteResolver` (mute-color) |
 | `WaveLinkChangedEvent` | `WaveLinkService` (Wave Link state incl. mute changed) | `MuteColorService` |
 | `DiscordChangedEvent` | `DiscordService` (Discord voice/mute/deafen state changed) | `MuteColorService` |
-| `MuteOverridesDirtyEvent` | mute-colour resolvers (e.g. `VoiceMeeterMuteResolver` after caching a mute change) | `MuteColorService` |
+| `MuteOverridesDirtyEvent` | mute-color resolvers (e.g. `VoiceMeeterMuteResolver` after caching a mute change) | `MuteColorService` |
 | `MqttStatusEvent` | `MqttService` | `MqttDeviceService` |
 | `SonarChangedEvent` | `SonarService` (a local write changed a mute; a poll picked up a state change; the mode went away or Sonar was switched off) | `MuteColorService` |
 
@@ -82,7 +82,7 @@ up to date when you add or remove an event or an observer.
 |-------|----------|-------------|
 | `SystemEvent` (sleep/wake/wake-with-displays-off/lock/display-off/display-on) | `WindowsSystemEventService` / `LinuxSystemEventService` / `MacSystemEventService` | `SleepDetector`, `LightingTrace` (records it while the lighting trace is on) |
 | `PanelsDarkEvent` (`dark`, `awake`: dark for a lock/display-off only, not sleep) | `SleepDetector` (before the lights-off for sleep/lock/display-off; again when a dark PC goes to sleep or wakes still dark; after the relight on wake) | `AlertLighting` (no notification-light frames while dark; repaints on wake), `AlertService` (no notification-light relights while dark; with *Keep notification lights on while locked* and `awake`, asks `SleepDetector.showDarkFrame` instead), `VisualizerService` (wakes to park, or with *Keep the music visualizer running while locked* and `awake`, to carry on onto dark frames) |
-| `WindowFocusChangedEvent` | focus watchers | `DeviceHolder`, `ProfileWindowFocusService`, `MuteColorService` (a focused-app control's muted colour tracks the app that now has focus), `AlertService` (clears the focused app's taskbar-flash lights) |
+| `WindowFocusChangedEvent` | focus watchers | `DeviceHolder`, `ProfileWindowFocusService`, `MuteColorService` (a focused-app control's muted color tracks the app that now has focus), `AlertService` (clears the focused app's taskbar-flash lights) |
 | `ShowMainEvent` | `FileChecker`, `StatusNotifierItemImpl`, `TrayServiceWin`, `DBusMenuImpl`, `CommandOpenWebUi`, `StartupOnboarding` | `ShowMainService` (optional `redirect` lands the browser on a named in-app path, e.g. the tray's "Report a problem" → `/?report=1`) |
 | `OpenFolderEvent` | `TrayServiceWin`, `DBusMenuImpl` (tray "Open settings folder") | `ShowMainService` (reveals the folder in the OS file manager) |
 | `NewVersionAvailableEvent` | `VersionChecker` | (UI/notification consumers) |
@@ -91,6 +91,6 @@ up to date when you add or remove an event or an observer.
 ---
 
 The `Ws*` events under `rest/model/ws/` are **not** CDI events — they are the JSON DTOs
-`EventBroadcaster` serialises and pushes to the Angular UI over the `/ws/events` websocket. The
+`EventBroadcaster` serializes and pushes to the Angular UI over the `/ws/events` websocket. The
 backend→UI flow is always: a CDI event above → `EventBroadcaster` `@Observes` it → builds the
 matching `Ws*` DTO → `EventWebSocket.broadcast(...)`.

@@ -5,7 +5,7 @@ package com.getpcpanel.commands.curve;
  * logarithmic shape ({@link #LOG_AMOUNT}) and on to steeper curves, with negative amounts mirroring it so
  * the fine control sits at the top of the throw instead of the bottom.
  *
- * <p>The exponential is normalised by its own value at x=1, so every amount starts at 0 and ends at 1.
+ * <p>The exponential is normalized by its own value at x=1, so every amount starts at 0 and ends at 1.
  */
 public record AmountCurve(int amount) implements Curve {
     /** The base of the historic taper, which mapped 0-100 onto 1-101 exponentially. */

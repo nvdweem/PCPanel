@@ -21,7 +21,7 @@ import com.getpcpanel.integration.volume.platform.MuteType;
  * they never need the current state — while {@code toggle} needs it to invert, and must not guess when
  * it is unknown (see the class javadoc on {@link CommandSonarMute} for why).
  */
-@DisplayName("CommandSonarMute: execute behaviour")
+@DisplayName("CommandSonarMute: execute behavior")
 @ResourceLock("cdi")
 class CommandSonarMuteTest {
     private FakeSonarService sonar;

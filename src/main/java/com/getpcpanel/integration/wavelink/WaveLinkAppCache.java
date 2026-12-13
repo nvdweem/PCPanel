@@ -36,7 +36,7 @@ import one.util.streamex.StreamEx;
  * app's OS volume. While Wave Link is connected its live channels are authoritative; the cache is just
  * the fallback for the not-yet-connected window.
  *
- * <p>Entries are normalised to the lowercased executable name without directory or extension (e.g.
+ * <p>Entries are normalized to the lowercased executable name without directory or extension (e.g.
  * {@code firefox}) so the full focus-app path from {@code ISndCtrl.getFocusApplication()}
  * ({@code …\firefox.exe}) matches the Wave Link app id/name ({@code Firefox}), which carries no
  * extension. Apps whose Wave Link name differs from the executable (Wave Link's {@code Microsoft Edge}
@@ -52,7 +52,7 @@ public class WaveLinkAppCache {
     @Inject FileUtil fileUtil;
 
     private final Set<String> controlled = ConcurrentHashMap.newKeySet();
-    // Persisted OS-process → Wave Link app identities (normalised exe → app). Unlike the controlled set
+    // Persisted OS-process → Wave Link app identities (normalized exe → app). Unlike the controlled set
     // (which only answers "is this app controlled"), the identity bridges the exe-vs-friendly-name gap
     // (msedge.exe → "Microsoft Edge") so a focused app can be resolved to its live Wave Link channel from
     // launch — before the first focus change of a session learns it — for both the focus-redirect and the
@@ -109,12 +109,12 @@ public class WaveLinkAppCache {
         return key.isBlank() ? null : identities.get(key);
     }
 
-    /** Read-only snapshot of the persisted normalised-exe → Wave Link app-name map (diagnostic). */
+    /** Read-only snapshot of the persisted normalized-exe → Wave Link app-name map (diagnostic). */
     public Map<String, String> identitySnapshot() {
         return StreamEx.of(identities.entrySet()).toMap(Map.Entry::getKey, e -> e.getValue().name());
     }
 
-    /** The normalised key an OS-process path resolves to (diagnostic; matches the identity/cache keys). */
+    /** The normalized key an OS-process path resolves to (diagnostic; matches the identity/cache keys). */
     public static String normalizeKey(String pathOrName) {
         return normalize(pathOrName);
     }

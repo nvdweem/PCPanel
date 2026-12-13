@@ -47,10 +47,10 @@ public final class OBS implements IntegrationConnection {
     private ObsWebSocketClient client;
     /** Last-applied OBS config (enabled + address/port/password), so an unrelated save never drops a healthy connection. */
     private String appliedConfig;
-    /** Dev/test override: when non-null, the source mute state reported to the mute-colour layer (see {@link #simulateSourceMute}). */
+    /** Dev/test override: when non-null, the source mute state reported to the mute-color layer (see {@link #simulateSourceMute}). */
     private volatile Map<String, Boolean> simulatedMuteState;
     /** Cached source-&gt;muted state, fed by the on-connect snapshot + every InputMuteStateChanged push, so
-     *  the mute-colour layer reads it without a blocking OBS round-trip (see {@link #getSourcesWithMuteState}). */
+     *  the mute-color layer reads it without a blocking OBS round-trip (see {@link #getSourcesWithMuteState}). */
     private final Map<String, Boolean> muteStateCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
@@ -165,7 +165,7 @@ public final class OBS implements IntegrationConnection {
             muteStateCache.keySet().retainAll(snapshot.keySet());
             snapshot.forEach((source, muted) -> {
                 muteStateCache.put(source, muted);
-                // Now the state is known, drive a mute-colour recompute (the connect-time recompute likely
+                // Now the state is known, drive a mute-color recompute (the connect-time recompute likely
                 // ran before this async snapshot landed).
                 muteEvent.fire(new OBSMuteEvent(source, muted));
             });
@@ -197,7 +197,7 @@ public final class OBS implements IntegrationConnection {
         if (simulated != null) {
             return simulated;
         }
-        // Read the cache, never a live OBS round-trip: this is called from the mute-colour recompute that
+        // Read the cache, never a live OBS round-trip: this is called from the mute-color recompute that
         // runs on native-audio / Wave Link / VoiceMeeter event threads, which must never block on OBS.
         return isConnected() ? Map.copyOf(muteStateCache) : Map.of();
     }
@@ -205,7 +205,7 @@ public final class OBS implements IntegrationConnection {
     /**
      * Dev/test hook: report {@code source} as muted/unmuted and fire {@link OBSMuteEvent} through the
      * normal path, exactly as an OBS {@code InputMuteStateChanged} event would — so the mute-override
-     * colour can be exercised without a real OBS connection. Mirrors Wave Link's channel-state sim.
+     * color can be exercised without a real OBS connection. Mirrors Wave Link's channel-state sim.
      */
     public void simulateSourceMute(String source, boolean muted) {
         var state = simulatedMuteState;

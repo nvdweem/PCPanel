@@ -15,7 +15,7 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * The GPU load Task Manager shows, from the vendor-neutral {@code GPU Engine} performance counters: each engine's
- * utilisation summed over the processes using it, and the busiest engine of any GPU. A rate counter, so the first
+ * utilization summed over the processes using it, and the busiest engine of any GPU. A rate counter, so the first
  * {@link #read()} has nothing to report.
  */
 @Log4j2

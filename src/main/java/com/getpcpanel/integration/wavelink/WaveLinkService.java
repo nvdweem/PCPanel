@@ -47,7 +47,7 @@ import one.util.streamex.StreamEx;
 @ApplicationScoped
 public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEventListener, IFocusRedirector, IntegrationConnection {
     private final SaveService saveService;
-    /** Serialises the scheduled check with one started by {@link #reconnectOnUse}, so they never reconnect at once. */
+    /** Serializes the scheduled check with one started by {@link #reconnectOnUse}, so they never reconnect at once. */
     private final Object connectionCheckLock = new Object();
     private final ReconnectOnUse reconnectOnUse = new ReconnectOnUse("wavelink", ReconnectOnUse.DEFAULT_COOLDOWN_MS,
             () -> isEnabled() && !isConnectionHealthy(System.currentTimeMillis()), this::reconnectNow);
@@ -77,7 +77,7 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
      * Edge") that rarely matches the OS executable ("msedge.exe"), so the OS-focused process can't be
      * matched to channel membership by name alone. Whenever Wave Link pushes a focus change we learn the
      * pairing — at that moment the OS foreground IS the app Wave Link just named — keyed by the
-     * normalised executable. The focus-volume decision then maps the focused process to its Wave Link
+     * normalized executable. The focus-volume decision then maps the focused process to its Wave Link
      * identity and looks that up in the live channels, so adding/removing the app from a channel switches
      * control immediately. Keyed in-memory; rebuilt as Wave Link reports focus.
      */
@@ -420,7 +420,7 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
         fireChanged();
     }
 
-    // Wave Link state (incl. mute) changed: notify observers (e.g. the mute-colour layer) to re-read state.
+    // Wave Link state (incl. mute) changed: notify observers (e.g. the mute-color layer) to re-read state.
     @Override
     public void channelChanged(WaveLinkChannel channel) {
         log.debug("WaveLink channelChanged id={} name={} muted={}", channel.id(), channel.name(), channel.isMuted());
@@ -460,7 +460,7 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
         fireChanged();
     }
 
-    // Input state (gain/mute) changed: notify observers (e.g. the mute-colour layer) to re-read state.
+    // Input state (gain/mute) changed: notify observers (e.g. the mute-color layer) to re-read state.
     @Override
     public void inputDeviceChanged(WaveLinkInputDevice inputDevice) {
         fireChanged();

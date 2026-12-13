@@ -40,7 +40,7 @@ function isMac(): boolean {
       <div class="gate">
         <div class="card">
           <h1>PCPanel is locked</h1>
-          <p>This page isn't authorised to control PCPanel. For your security, access is only granted to
+          <p>This page isn't authorized to control PCPanel. For your security, access is only granted to
              the window PCPanel opens itself.</p>
           @if (mac) {
             <p class="how">Open PCPanel from its <strong>menu bar icon</strong> — this page unlocks itself once
