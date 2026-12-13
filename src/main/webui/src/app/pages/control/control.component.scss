@@ -30,7 +30,8 @@
 
 .slot-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 6px 12px 12px; }
 .slot-card:not(:has(.al-items)) { padding-bottom: 6px; }
-.logo-card { padding: 18px 16px; }
+.logo-card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 16px; }
+.logo-note { font-size: 14px; font-weight: 500; color: var(--text-2); }
 .logo-note { font-size: 14px; color: var(--text-2); }
 
 .slot-head { display: flex; align-items: center; gap: 12px; padding: 4px 0; min-height: 44px; }
