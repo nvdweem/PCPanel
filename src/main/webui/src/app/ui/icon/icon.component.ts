@@ -4,7 +4,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 /**
  * Lucide-style line icons rendered as inline SVG. `name` selects from the
  * curated registry below; `size` and `strokeWidth` tune the glyph. Color comes
- * from `currentColor`, so set `color` on the host/parent to recolour.
+ * from `currentColor`, so set `color` on the host/parent to recolor.
  */
 export type IconName =
   | 'chevron-down' | 'chevron-up' | 'chevron-left' | 'chevron-right'
@@ -14,7 +14,7 @@ export type IconName =
   | 'window' | 'sliders' | 'grid' | 'refresh' | 'download' | 'alert-triangle'
   | 'plug' | 'usb' | 'keyboard' | 'play' | 'film' | 'wave' | 'lightbulb'
   | 'cable' | 'zap' | 'copy' | 'clipboard' | 'eraser' | 'arrow-down' | 'gamepad' | 'external-link'
-  | 'bug' | 'undo' | 'redo' | 'music' | 'chevrons-left' | 'chevrons-right';
+  | 'bug' | 'undo' | 'redo' | 'music' | 'droplet' | 'chevrons-left' | 'chevrons-right';
 
 const PATHS: Record<string, string> = {
   'chevron-down': '<polyline points="6 9 12 15 18 9"/>',
@@ -24,6 +24,7 @@ const PATHS: Record<string, string> = {
   'chevrons-left': '<polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/>',
   'chevrons-right': '<polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/>',
   'music': '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  'droplet': '<path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/>',
   'plus': '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   'x': '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   'check': '<polyline points="20 6 9 17 4 12"/>',

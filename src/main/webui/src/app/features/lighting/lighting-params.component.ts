@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ColorPickerComponent, SegmentedComponent, SegmentOption, SliderComponent, ToggleComponent } from '../../ui';
 import { LightingEditor } from './lighting-editor.service';
 
-/** The parameters of a whole-device lighting mode (Solid, Rainbow, Wave, Breath), shown in the control page's rail
+/** The parameters of a whole-device lighting mode (Solid, Rainbow, Wave, Breath), shown in the control page's Color view
  *  where per-control colors show in Per-control mode. */
 @Component({
   selector: 'pc-lighting-params',

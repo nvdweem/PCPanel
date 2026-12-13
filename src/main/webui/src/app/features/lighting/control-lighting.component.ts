@@ -6,8 +6,8 @@ import { SensorLightFieldComponent } from './sensor-light-field.component';
 import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } from './lighting-editor.service';
 
 /**
- * The lighting of one control in Per-control mode: a knob, a slider with its label, or the logo. Shown in the
- * control page's rail; edits the page's {@link LightingEditor}. "Off" writes STATIC black so the light really goes
+ * The lighting of one control in Per-control mode: a knob, a slider with its label side by side, or the logo. Shown
+ * in the control page's Color view; edits the page's {@link LightingEditor}. "Off" writes STATIC black so the light really goes
  * off on the device.
  */
 @Component({
@@ -16,12 +16,12 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
   imports: [SelectComponent, ColorPickerComponent, MuteOverrideFieldComponent, LightTargetComponent, SensorLightFieldComponent],
   template: `
     @if (editor.config()) {
-      <div class="cl">
+      <div class="cl" [class.cols]="kind() === 'slider' && editor.isPro()">
         @switch (kind()) {
           @case ('dial') {
             @let i = index();
             @let ui = editor.knobUiMode(i);
-            <pc-select [options]="knobModes" [value]="ui" [block]="true" (valueChange)="editor.setKnobUiMode(i, $any($event))"></pc-select>
+            <pc-select class="mode" [options]="knobModes" [value]="ui" (valueChange)="editor.setKnobUiMode(i, $any($event))"></pc-select>
             @if (ui === 'sensor') {
               <pc-sensor-light-field [value]="editor.knobAt(i).sensor" (valueChange)="editor.setKnob(i, 'sensor', $event)"></pc-sensor-light-field>
             } @else if (ui !== 'off') {
@@ -43,8 +43,9 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
             @let j = sliderPos();
             @let ui = editor.sliderUiMode(j);
             @let lui = editor.sliderLabelUiMode(j);
+            <div class="grp">
             <div class="grp-label">SLIDER</div>
-            <pc-select [options]="sliderModes" [value]="ui" [block]="true" (valueChange)="editor.setSliderUiMode(j, $any($event))"></pc-select>
+            <pc-select class="mode" [options]="sliderModes" [value]="ui" (valueChange)="editor.setSliderUiMode(j, $any($event))"></pc-select>
             @if (ui === 'sensor') {
               <pc-sensor-light-field [value]="editor.sliderAt(j).sensor" (valueChange)="editor.setSlider(j, 'sensor', $event)"></pc-sensor-light-field>
             } @else if (ui !== 'off') {
@@ -61,9 +62,11 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
               <pc-mute-override-field [color]="editor.sliderAt(j).muteOverrideColor" (colorChange)="editor.setSlider(j, 'muteOverrideColor', $event)"
                                       [target]="editor.sliderAt(j).muteOverrideDeviceOrFollow" (targetChange)="editor.setSlider(j, 'muteOverrideDeviceOrFollow', $event)"></pc-mute-override-field>
             }
+            </div>
             @if (editor.isPro()) {
-              <div class="grp-label sep">LABEL</div>
-              <pc-select [options]="labelModes" [value]="lui" [block]="true" (valueChange)="editor.setSliderLabelUiMode(j, $any($event))"></pc-select>
+              <div class="grp label-grp">
+              <div class="grp-label">LABEL</div>
+              <pc-select class="mode" [options]="labelModes" [value]="lui" (valueChange)="editor.setSliderLabelUiMode(j, $any($event))"></pc-select>
               @if (lui === 'static') {
                 <pc-color-picker label="Color" [value]="editor.sliderLabelAt(j).color" (valueChange)="editor.setSliderLabel(j, 'color', $event)"></pc-color-picker>
               }
@@ -74,12 +77,12 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
                 <pc-mute-override-field [color]="editor.sliderLabelAt(j).muteOverrideColor" (colorChange)="editor.setSliderLabel(j, 'muteOverrideColor', $event)"
                                         [target]="editor.sliderLabelAt(j).muteOverrideDeviceOrFollow" (targetChange)="editor.setSliderLabel(j, 'muteOverrideDeviceOrFollow', $event)"></pc-mute-override-field>
               }
+              </div>
             }
           }
           @case ('logo') {
             @let logo = editor.logo();
-            <div class="grp-label">LOGO</div>
-            <pc-select [options]="logoModes" [value]="logo.mode" [block]="true" (valueChange)="editor.setLogoMode($any($event))"></pc-select>
+            <pc-select class="mode" [options]="logoModes" [value]="logo.mode" (valueChange)="editor.setLogoMode($any($event))"></pc-select>
             @if (logo.mode === 'STATIC' || logo.mode === 'AUDIO_LEVEL') {
               <pc-color-picker label="Color" [value]="logo.color" (valueChange)="editor.setLogo('color', $event)"></pc-color-picker>
             }
@@ -98,7 +101,11 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
   styles: [`
     .cl { display: flex; flex-direction: column; gap: 8px; }
     .grp-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; color: var(--text-3); margin-top: 4px; }
-    .grp-label.sep { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 10px; }
+    .mode { align-self: flex-start; }
+    .grp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .cl.cols { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 0; }
+    .cl.cols .grp:first-child { padding-right: 24px; }
+    .cl.cols .label-grp { border-left: 1px solid var(--line); padding-left: 24px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

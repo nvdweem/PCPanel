@@ -13,7 +13,7 @@
 
   @if (snap(); as s) {
     <div class="control-screen">
-      <!-- ── Rail: lighting row, the device (pick another control), this control's lighting ─────────── -->
+      <!-- ── Rail: the lighting row and the device (pick another control) ───────────────────────────── -->
       <aside class="rail" #rail>
         <pc-lighting-bar class="rail-row"></pc-lighting-bar>
         <div class="rail-device">
@@ -23,26 +23,15 @@
                                 (controlClick)="pickControl($event)"></pc-device-renderer>
           </div>
         </div>
-        @if (lighting.hasGlobalLighting()) {
-          @if (lightingMode() === 'CUSTOM') {
-            <div class="rail-block">
-              <div class="micro-label">PER-CONTROL COLOR</div>
-              <pc-control-lighting [kind]="selectedKind()" [index]="idx()"></pc-control-lighting>
-            </div>
-          } @else {
-            <pc-lighting-params></pc-lighting-params>
-          }
-        }
       </aside>
 
-      <!-- ── Main column: the control's slots, stacked ──────────────────────────────────────────── -->
+      <!-- ── Main column: the Actions | Color switch, then the control's slots or its color ─────────── -->
       <main class="config-main">
         <div class="slots">
+          <pc-segmented class="view-switch" variant="switch" title="Show actions or color for every control"
+                        [options]="viewOptions()" [value]="view()" (valueChange)="views.set($event!)"></pc-segmented>
           @if (isLogo()) {
             <div class="micro-label">LOGO</div>
-            <section class="logo-card">
-              <span class="logo-note">The logo cannot have actions</span>
-            </section>
           } @else {
             <div class="control-head">
               <div class="micro-label">{{ title() }} · {{ controlTypeLabel() }}</div>
@@ -60,7 +49,17 @@
                 </div>
               </ng-template>
             </div>
+          }
 
+          @if (view() === 'color') {
+            <section class="color-card">
+              @if (lightingMode() === 'CUSTOM') {
+                <pc-control-lighting [kind]="selectedKind()" [index]="idx()"></pc-control-lighting>
+              } @else {
+                <pc-lighting-params></pc-lighting-params>
+              }
+            </section>
+          } @else {
             @for (v of slots(); track v.slot) {
               @let slot = v.slot;
               @let cmds = sig(slot)().commands;

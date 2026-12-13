@@ -20,7 +20,6 @@
 .rail-row { position: relative; z-index: 2; margin-bottom: 16px; }
 .rail-device { display: flex; justify-content: center; margin-bottom: 18px; }
 .rail-device-zoom { flex: none; }
-.rail-block { display: flex; flex-direction: column; gap: 12px; }
 
 /* ── Main column ────────────────────────────────────────────────────────────── */
 .config-main { flex: 1; min-width: 0; overflow-y: auto; }
@@ -30,9 +29,9 @@
 
 .slot-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 6px 12px 12px; }
 .slot-card:not(:has(.al-items)) { padding-bottom: 6px; }
-.logo-card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 16px; }
-.logo-note { font-size: 14px; font-weight: 500; color: var(--text-2); }
-.logo-note { font-size: 14px; color: var(--text-2); }
+/* The switch lines up with the rail's LIGHTING select. */
+.view-switch { display: block; margin-top: -3px; }
+.color-card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px; }
 
 .slot-head { display: flex; align-items: center; gap: 12px; padding: 4px 0; min-height: 44px; }
 .slot-glyph {

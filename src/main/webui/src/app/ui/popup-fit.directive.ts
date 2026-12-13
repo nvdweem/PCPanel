@@ -1,17 +1,18 @@
 import { Directive, ElementRef, HostListener, afterNextRender, inject, input } from '@angular/core';
-import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
+import { CdkConnectedOverlay, CdkOverlayOrigin, FlexibleConnectedPositionStrategy } from '@angular/cdk/overlay';
 
-/** Space kept between a popup and the window's edge. */
+/** Space kept between a popup and the window's edge, or the bottom bar. */
 const MARGIN = 16;
 /** The gap the popups leave between themselves and their origin (their positions' offsetY). */
 const GAP = 6;
-/** The tallest a popup gets, wherever it opens; taller content scrolls inside it. */
-const MAX_HEIGHT = 560;
+/** The height a popup is given wherever it opens: it opens on the side with this much room when its own side has less. */
+const WANTED_HEIGHT = 560;
 
 /**
- * Sizes a popup the same wherever its origin sits: up to {@link MAX_HEIGHT}, opening on its own side when it fits there
- * and on the other side when it fits there instead. Only when neither side has room does it take the larger one,
- * scrolling inside. `pcPopupFit` is the origin; `pcPopupFitSide` the side it opens on.
+ * Sizes a popup to the room on the side it opens on, scrolling inside when taller. It opens on its own side when that
+ * fits it (or {@link WANTED_HEIGHT} of it) and on the other side when that does instead, so it never gets shorter
+ * because its origin sits near an edge; only when neither side has that room does it take the larger one. A popup
+ * opened above the bottom bar ends above it. `pcPopupFit` is the origin; `pcPopupFitSide` the side it opens on.
  */
 @Directive({ selector: '[pcPopupFit]', standalone: true })
 export class PopupFitDirective {
@@ -29,14 +30,20 @@ export class PopupFitDirective {
     const host = this.host.nativeElement;
     const origin = this.pcPopupFit();
     const rect = (origin instanceof HTMLElement ? origin : origin.elementRef.nativeElement as HTMLElement).getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom - GAP - MARGIN;
+    // The bottom bar is the floor for a popup opened above it; one opened from the bar itself has the window's edge.
+    const barTop = document.querySelector('pc-bottom-bar')?.getBoundingClientRect().top ?? window.innerHeight;
+    const floor = rect.bottom <= barTop ? Math.min(barTop, window.innerHeight) : window.innerHeight;
+    const below = floor - rect.bottom - GAP - MARGIN;
     const above = rect.top - GAP - MARGIN;
     const [own, other] = this.pcPopupFitSide() === 'below' ? [below, above] : [above, below];
     host.style.maxHeight = '';
-    const wanted = Math.min(host.scrollHeight, MAX_HEIGHT);
+    const wanted = Math.min(host.scrollHeight, WANTED_HEIGHT);
     const room = own >= wanted ? own : other >= wanted ? other : Math.max(own, other);
-    host.style.maxHeight = `${Math.floor(Math.min(room, MAX_HEIGHT))}px`;
-    // The overlay places the popup on the first side it fits on, so it moves with the height set here.
+    host.style.maxHeight = `${Math.floor(room)}px`;
+    // The overlay places the popup on the first side it fits on, so it moves with the height set here; its viewport
+    // ends at the floor, so a popup that does not fit above the bar flips rather than covering it.
+    const strategy = this.overlay?.overlayRef?.getConfig().positionStrategy;
+    if (strategy instanceof FlexibleConnectedPositionStrategy) strategy.withViewportMargin({ bottom: window.innerHeight - floor });
     this.overlay?.overlayRef?.updatePosition();
   }
 }

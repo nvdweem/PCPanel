@@ -257,8 +257,11 @@ sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collaps
 `localStorage` by `SidebarLayoutService`), the top bar (connection dot, device name, undo/redo) and the bottom bar
 (brightness, `ProfileSelectComponent` with every profile's settings, Settings). There is no separate Lighting or
 Advanced page: the device's lighting is edited through one `LightingEditor` provided per page (the music
-visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colors), and the
-control page stacks every action slot as a card, each with its own settings popup.
+visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colors). The control
+page's rail holds the LIGHTING row and the device; its main column has an Actions | Color switch (one choice for every
+control, kept in `localStorage` by `ControlViewService`): Actions stacks every action slot as a card, each with its own
+settings popup, and Color shows the control's per-control colors, or the mode's parameters outside Per-control mode.
+Popups (`PopupFitDirective`) end above the bottom bar.
 
 ## Architecture
 

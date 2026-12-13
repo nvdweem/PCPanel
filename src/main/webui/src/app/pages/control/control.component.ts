@@ -9,7 +9,7 @@ import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { Command, Commands, CurveDefinition, DeviceSnapshotDto, KnobSetting } from '../../models/generated/backend.types';
-import { AppPickerComponent, IconComponent, PopupFitDirective, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
+import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
@@ -26,6 +26,7 @@ import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
 import { ControlClick } from '../../devices/visual/control-click';
 import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
+import { ControlView, ControlViewService } from './control-view.service';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
 
@@ -67,14 +68,15 @@ const KNOB_SLOTS: SlotView[] = [
 const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
 /** Last entry of the curve picker: opens the library rather than selecting a curve. */
 const EDIT_CURVES = '__edit-curves__';
-/** Largest zoom of the device in the rail; it shrinks to fit a narrower rail. */
+/** Largest zoom of the device in the rail; it shrinks to fit a narrower or shorter rail. */
 const RAIL_DEVICE_ZOOM = 1.1;
 /** The smallest the rail's device gets on a short window; below it, the rail scrolls. */
 const MIN_RAIL_DEVICE_ZOOM = 0.5;
 
 /**
- * One control of a device: every action slot as a stacked card in the main column, and in the rail the device itself
- * (to pick another control), its lighting row and the control's own lighting. The logo has lighting only.
+ * One control of a device. The rail holds the lighting row and the device itself (to pick another control); the main
+ * column switches between the control's actions, every slot as a stacked card, and its color: its per-control lighting,
+ * or the device-wide mode's parameters. The logo has color only.
  */
 @Component({
   selector: 'app-control',
@@ -83,7 +85,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
     PopupFitDirective,
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
-    MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent,
+    MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent, SegmentedComponent,
   ],
   providers: [LightingEditor],
   templateUrl: './control.component.html',
@@ -102,6 +104,7 @@ export class ControlComponent {
   private readonly location = inject(Location);
   private readonly host = inject(ElementRef<HTMLElement>);
   readonly lighting = inject(LightingEditor);
+  readonly views = inject(ControlViewService);
 
   readonly serial = input.required<string>();
   /** The analog index as a string, or "logo". */
@@ -151,6 +154,14 @@ export class ControlComponent {
   /** The expanded action, as '<slot>:<i>'. */
   readonly expanded = signal<string | null>(null);
   readonly lightingMode = computed(() => this.lighting.config()?.lightingMode ?? null);
+  /** The Actions | Color switch: Actions is disabled on the logo, Color on a device without lights. */
+  readonly viewOptions = computed<SegmentOption<ControlView>[]>(() => [
+    { value: 'actions', label: 'Actions', icon: 'zap', disabled: this.isLogo() },
+    { value: 'color', label: 'Color', icon: 'droplet', disabled: !this.lighting.hasGlobalLighting() },
+  ]);
+  /** The view shown: the page-wide choice, unless this control has only the other one. */
+  readonly view = computed<ControlView>(() =>
+    this.isLogo() ? 'color' : !this.lighting.hasGlobalLighting() ? 'actions' : this.views.view());
   /** The overlay icon whose picker is open. */
   readonly iconPickerOpen = signal<OverlayIconKey | null>(null);
 
@@ -226,7 +237,7 @@ export class ControlComponent {
   }
 
   /** Fits the device in the rail: within its width, and within the height left below the lighting row, so the whole
-   *  device shows without scrolling; this control's lighting settings below it scroll. */
+   *  device shows without scrolling. */
   private fitRailDevice(rail: HTMLElement, device: HTMLElement): void {
     const zoom = this.railZoom();
     const rect = device.getBoundingClientRect();
