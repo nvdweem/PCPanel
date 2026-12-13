@@ -762,7 +762,10 @@ Key constraints baked into those args, change with care:
   carry a library per platform (about 9 MB together); `quarkus.native.resources.includes` takes them through
   `${native.platform.resources}`, a per-OS list of the directory names those jars use (the Linux default and
   the `os-windows`/`os-mac` profiles in `pom.xml`). A dependency that loads a library from a directory not in
-  that list finds nothing in the native image while working on the JVM, so add its directory there. To see
+  that list finds nothing in the native image while working on the JVM, so add its directory there.
+  `quarkus.native.resources.excludes=**/*.class` keeps class files out: the tracing agent records about 800
+  of them (the mocking library reads the class bytes of what it mocks) and CI merges them into the metadata
+  before each build. To see
   what an image embeds, build with `-H:+GenerateEmbeddedResourcesFile` (experimental option) and read
   `target/*-native-image-source-jar/embedded-resources.json`.
 - Reachability metadata lives under `src/main/resources/META-INF/native-image/`. Regenerate it with
