@@ -1,6 +1,8 @@
 package com.getpcpanel.integration.volume.platform.windows;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.IntFunction;
@@ -8,6 +10,8 @@ import java.util.function.IntFunction;
 import javax.annotation.Nullable;
 
 import jakarta.enterprise.event.Event;
+
+import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -24,30 +28,71 @@ import lombok.ToString;
 class WindowsAudioSession extends AudioSession {
     @JsonIgnore @ToString.Exclude private final AudioDevice device;
     @JsonIgnore private final Set<Long> pointers = new HashSet<>();
-    @JsonIgnore @ToString.Exclude @EqualsAndHashCode.Exclude private final IntFunction<String> roles;
+    @JsonIgnore @ToString.Exclude @EqualsAndHashCode.Exclude private final IntFunction<ProcessOrigin> origins;
     /** Read on first use: sessions are created on a thread of the Windows audio API, which must not wait. */
-    @JsonIgnore @Getter(AccessLevel.NONE) @EqualsAndHashCode.Exclude @Nullable private volatile String role;
+    @JsonIgnore @Getter(AccessLevel.NONE) @EqualsAndHashCode.Exclude @Nullable private volatile ProcessOrigin origin;
 
     public WindowsAudioSession(AudioDevice device, Event<Object> eventBus, int pid, File executable, String title, String icon,
             float volume, boolean muted) {
-        this(device, eventBus, pid, executable, title, icon, volume, muted, ProcessRoles::of);
+        this(device, eventBus, pid, executable, title, icon, volume, muted, ProcessOrigin::of);
     }
 
     WindowsAudioSession(AudioDevice device, Event<Object> eventBus, int pid, File executable, String title, String icon,
-            float volume, boolean muted, IntFunction<String> roles) {
+            float volume, boolean muted, IntFunction<ProcessOrigin> origins) {
         super(eventBus, pid, executable, title, icon, volume, muted);
         this.device = device;
-        this.roles = roles;
+        this.origins = origins;
+    }
+
+    private ProcessOrigin origin() {
+        var known = origin;
+        if (known == null) {
+            known = isSystemSounds() ? ProcessOrigin.MAIN : origins.apply(pid());
+            origin = known;
+        }
+        return known;
     }
 
     @Override
     public String role() {
-        var known = role;
-        if (known == null) {
-            known = isSystemSounds() ? ProcessRoles.MAIN : roles.apply(pid());
-            role = known;
+        return origin().role();
+    }
+
+    /**
+     * The app this session belongs to: for a WebView2 process the app it runs for ({@code ms-teams.exe}), so App
+     * volume, focus volume, the app picker and the process roles treat it as part of that app; else its own executable.
+     */
+    @Override
+    public File executable() {
+        var host = origin().host();
+        return host == null ? ownExecutable() : host;
+    }
+
+    /** The executable of the process that plays this session, {@code msedgewebview2.exe} for a WebView2 one. */
+    @JsonIgnore
+    public File ownExecutable() {
+        return super.executable();
+    }
+
+    /** A WebView2 session without a name of its own goes by its app's rather than by {@code msedgewebview2.exe}. */
+    @Override
+    public String title() {
+        var title = super.title();
+        var own = ownExecutable();
+        var host = origin().host();
+        return host != null && own != null && StringUtils.equalsIgnoreCase(title, own.getName()) ? host.getName() : title;
+    }
+
+    /** Also the app's executable, so an action naming either the app or {@code msedgewebview2.exe} reaches the session. */
+    @Override
+    protected Collection<String> matchKeys() {
+        var host = origin().host();
+        if (host == null) {
+            return super.matchKeys();
         }
-        return known;
+        var keys = new ArrayList<>(super.matchKeys());
+        keys.add(host.getName());
+        return keys;
     }
 
     /**

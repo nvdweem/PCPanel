@@ -1,7 +1,10 @@
 package com.getpcpanel.integration.volume.platform.windows;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -103,6 +106,72 @@ class SndCtrlWindowsProcessVolumeTest {
         assertEquals(Map.of("Discord.exe", List.of("audio", "renderer")), snd.sessionRoles());
     }
 
+    @Test
+    void aWebViewSessionBelongsToItsApp() {
+        var snd = withTeamsAndWhatsApp();
+
+        snd.setProcessVolume("ms-teams.exe|audio", "", 0.3f);
+
+        assertEquals(List.of(GAME_ID + ":" + TEAMS_WEB_PID), snd.set);
+    }
+
+    @Test
+    void theWebViewAppWithoutARoleIsAllItsProcesses() {
+        var snd = withTeamsAndWhatsApp();
+
+        snd.muteProcesses(Set.of("ms-teams.exe"), MuteType.mute);
+
+        assertEquals(Set.of(GAME_ID + ":" + TEAMS_WEB_PID, GAME_ID + ":" + TEAMS_PID), Set.copyOf(snd.muted));
+    }
+
+    @Test
+    void msEdgeWebViewStillNamesEveryWebViewApp() {
+        var snd = withTeamsAndWhatsApp();
+
+        snd.setProcessVolume("msedgewebview2.exe", "", 0.3f);
+
+        assertEquals(Set.of(GAME_ID + ":" + TEAMS_WEB_PID, GAME_ID + ":" + WHATSAPP_WEB_PID), Set.copyOf(snd.set));
+    }
+
+    @Test
+    void aWebViewAppOffersItsRolesUnderItsOwnName() {
+        var snd = withTeamsAndWhatsApp();
+
+        assertEquals(Map.of("ms-teams.exe", List.of("audio", "main")), snd.sessionRoles());
+    }
+
+    @Test
+    void aWebViewSessionGoesByItsAppAndAnswersToBoth() {
+        var snd = withTeamsAndWhatsApp();
+        var session = ((WindowsAudioDevice) snd.getDevice(GAME_ID)).getSessions().get(TEAMS_WEB_PID);
+
+        assertEquals("ms-teams.exe", session.executable().getName());
+        assertEquals("ms-teams.exe", session.title());
+        assertEquals("msedgewebview2.exe", session.ownExecutable().getName());
+        assertTrue(session.matches("ms-teams.exe|audio"));
+        assertTrue(session.matches("msedgewebview2.exe"));
+        assertFalse(session.matches("ms-teams.exe|main"));
+    }
+
+    private static final int TEAMS_PID = 42000;
+    private static final int TEAMS_WEB_PID = 44472;
+    private static final int WHATSAPP_WEB_PID = 10572;
+
+    private static RecordingSndCtrl withTeamsAndWhatsApp() {
+        var snd = new RecordingSndCtrl();
+        var game = (WindowsAudioDevice) snd.deviceAdded("Game (Elgato Virtual Audio)", GAME_ID, 1f, false, DataFlow.dfRender.ordinal());
+        game.origins = pid -> switch (pid) {
+            case TEAMS_WEB_PID -> new ProcessOrigin("audio", new File("C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe"));
+            case WHATSAPP_WEB_PID -> new ProcessOrigin("audio", new File("WhatsApp.Root.exe"));
+            default -> ProcessOrigin.MAIN;
+        };
+        var webView = "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\msedgewebview2.exe";
+        game.addSession(31, TEAMS_WEB_PID, webView, "", null, 1f, false);
+        game.addSession(32, TEAMS_PID, "C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe", "", null, 1f, false);
+        game.addSession(33, WHATSAPP_WEB_PID, webView, "", null, 1f, false);
+        return snd;
+    }
+
     private static final int VOICE_PID = 61948;
     private static final int SOUNDS_PID = 63356;
 
@@ -110,10 +179,10 @@ class SndCtrlWindowsProcessVolumeTest {
         var snd = new RecordingSndCtrl();
         var game = (WindowsAudioDevice) snd.deviceAdded("Game (Elgato Virtual Audio)", GAME_ID, 1f, false, DataFlow.dfRender.ordinal());
         var browsers = (WindowsAudioDevice) snd.deviceAdded("Browsers (Elgato Virtual Audio)", BROWSERS_ID, 1f, false, DataFlow.dfRender.ordinal());
-        game.roles = browsers.roles = pid -> switch (pid) {
-            case VOICE_PID -> "renderer";
-            case SOUNDS_PID -> "audio";
-            default -> "main";
+        game.origins = browsers.origins = pid -> switch (pid) {
+            case VOICE_PID -> ProcessOrigin.role("renderer");
+            case SOUNDS_PID -> ProcessOrigin.role("audio");
+            default -> ProcessOrigin.MAIN;
         };
         game.addSession(21, VOICE_PID, "Discord.exe", "Discord", null, 1f, false);
         browsers.addSession(22, SOUNDS_PID, "Discord.exe", "Discord", null, 1f, false);

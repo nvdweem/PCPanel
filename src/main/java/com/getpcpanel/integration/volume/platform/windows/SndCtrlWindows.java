@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.volume.platform.windows;
 
+import java.io.File;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -278,8 +279,9 @@ public class SndCtrlWindows implements ISndCtrl {
     }
 
     /**
-     * Whether one of {@code refs} names the session: "System Sounds" for that session, else the executable's file name
-     * (or its full path, where {@code paths}), narrowed to a process role by a {@code name|role} reference.
+     * Whether one of {@code refs} names the session: "System Sounds" for that session, else the file name (or full path,
+     * where {@code paths}) of its app or of its own process (the two differ for a WebView2 one), narrowed to a process
+     * role by a {@code name|role} reference.
      */
     private static boolean names(WindowsAudioSession session, Collection<String> refs, boolean paths) {
         for (var text : refs) {
@@ -290,14 +292,15 @@ public class SndCtrlWindows implements ISndCtrl {
                 }
                 continue;
             }
-            var executable = session.executable();
-            if (executable != null
-                    && (StringUtils.equalsIgnoreCase(ref.name(), executable.getName()) || paths && StringUtils.equalsIgnoreCase(ref.name(), executable.getAbsolutePath()))
-                    && ref.accepts(session.role())) {
+            if (ref.accepts(session.role()) && (namesFile(ref.name(), session.executable(), paths) || namesFile(ref.name(), session.ownExecutable(), paths))) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean namesFile(String name, @Nullable File executable, boolean paths) {
+        return executable != null && (StringUtils.equalsIgnoreCase(name, executable.getName()) || paths && StringUtils.equalsIgnoreCase(name, executable.getAbsolutePath()));
     }
 
     /**
