@@ -34,22 +34,26 @@ import lombok.Getter;
 import lombok.ToString;
 
 /**
- * Button action that runs dial actions as if their dial stood at {@link #value} percent: brightness to 0, an app's
- * volume to 30 %. With {@link #toggleBack} a press remembers the level the first readable nested action is at, and
- * the next press, finding the level still at {@link #value}, puts that level back.
- *
- * <p>A {@link DeviceAction}, so it knows the device the button is on. The nested actions run synchronously with
- * {@code initial = false}, straight through the dial engine without soft takeover, with a linear curve and no trim,
- * so only each action's own invert and move start/end shape the value, and their templates render as for a dial at
- * that value ({@code {{ percent }}}, {@code {{ raw }}}). Brightness is set as the device's button
+ * Runs dial actions as if their dial stood at {@link #value} percent: brightness to 0, an app's volume to 30 %.
+ * <p>As a button action, with {@link #toggleBack} a press remembers the level the first readable nested action is
+ * at, and the next press, finding the level still at {@link #value}, puts that level back. It is a
+ * {@link DeviceAction}, so it knows the device the button is on.
+ * <p>As a dial action it runs every nested action at {@link #value} whenever the dial reports, its startup sync
+ * included, so one dial can hold an app at a fixed level while its other actions follow the dial: Discord's app
+ * sounds at 100 % next to its voice on the dial. A sequential list and {@link #toggleBack} are press concepts and
+ * do not apply there. {@code NewSessionVolumeService} runs it for an app whose session starts, like an App volume
+ * action on the dial.
+ * <p>The nested actions run synchronously, straight through the dial engine without soft takeover, with a linear
+ * curve and no trim, so only each action's own invert and move start/end shape the value, and their templates render
+ * as for a dial at that value ({@code {{ percent }}}, {@code {{ raw }}}). Brightness is set as the device's button
  * brightness ({@link BrightnessService#setButtonBrightness}), because its dial action reads the dial's position
  * rather than the value it is run with.
  */
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("dial.set-value")
-@CommandMeta(label = "Run dial actions at a level", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "sliders")
-public class CommandSetDialValue extends Command implements DeviceAction, NestedCommands {
+@CommandMeta(label = "Run dial actions at a level", category = CommandCategory.system, kinds = {CommandKind.button, CommandKind.dial}, icon = "sliders")
+public class CommandSetDialValue extends Command implements DeviceAction, DialAction, NestedCommands {
     /** How far (in percent) a level read back may sit from {@link #value} and still count as at the value. */
     private static final int AT_VALUE_TOLERANCE = 1;
 
@@ -79,17 +83,39 @@ public class CommandSetDialValue extends Command implements DeviceAction, Nested
             return;
         }
         var percent = toggleBack ? toggledValue(targets, context.device()) : value;
+        runAt(targets, context.device(), percent, false);
+        ButtonFeedbackEvent.forCurrentControl(targets.getFirst().buildLabel(), percent / 100f).ifPresent(CdiHelper::fire);
+    }
+
+    @Override
+    public void execute(DialActionParameters context) {
+        if (commands != null && Commands.hasCommands(commands)) {
+            runAt(commands.getCommands(), context.device(), value, context.initial());
+        }
+    }
+
+    private static void runAt(List<Command> targets, String device, int percent, boolean initial) {
         var dial = dialAt(percent);
         TemplateContext.run(TemplateContext.current().withDial(dial), () -> {
             for (var target : targets) {
                 if (target instanceof CommandBrightness brightness) {
-                    setBrightness(context.device(), Math.round(dial.getValue(brightness, 0f, 100f)));
+                    setBrightness(device, Math.round(dial.getValue(brightness, 0f, 100f)));
                 } else if (target instanceof DialAction action) {
-                    action.execute(new DialActionParameters(context.device(), false, dial));
+                    action.execute(new DialActionParameters(device, initial, dial));
                 }
             }
         });
-        ButtonFeedbackEvent.forCurrentControl(targets.getFirst().buildLabel(), percent / 100f).ifPresent(CdiHelper::fire);
+    }
+
+    @Override
+    @Nullable
+    public DialCommandParams getDialParams() {
+        return null;
+    }
+
+    @Override
+    public boolean hasOverlay() {
+        return false;
     }
 
     /**

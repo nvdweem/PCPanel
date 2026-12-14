@@ -24,7 +24,7 @@ export const GENERATED_COMMANDS: GeneratedCommand[] = [
   { type: 'com.getpcpanel.commands.command.CommandVoiceMeeterBasic', label: 'Voicemeeter — strip or bus', category: 'integration', kinds: ['dial'], integration: 'voicemeeter', icon: 'sliders' },
   { type: 'com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton', label: 'Voicemeeter — strip or bus button', category: 'integration', kinds: ['button'], integration: 'voicemeeter', icon: 'sliders' },
   { type: 'device.brightness', label: 'Brightness', category: 'system', kinds: ['dial'], icon: 'sun', legacy: 'com.getpcpanel.commands.command.CommandBrightness' },
-  { type: 'dial.set-value', label: 'Run dial actions at a level', category: 'system', kinds: ['button'], icon: 'sliders' },
+  { type: 'dial.set-value', label: 'Run dial actions at a level', category: 'system', kinds: ['button', 'dial'], icon: 'sliders' },
   { type: 'discord.join-voice', label: 'Discord — join voice', category: 'integration', kinds: ['button'], integration: 'discord', icon: 'plug', legacy: 'com.getpcpanel.discord.command.CommandDiscordJoinVoice' },
   { type: 'discord.leave-voice', label: 'Discord — leave voice', category: 'integration', kinds: ['button'], integration: 'discord', icon: 'log-out', legacy: 'com.getpcpanel.discord.command.CommandDiscordLeaveVoice' },
   { type: 'discord.mute', label: 'Discord — mute', category: 'integration', kinds: ['button'], integration: 'discord', icon: 'mic-off', legacy: 'com.getpcpanel.discord.command.CommandDiscordMute' },

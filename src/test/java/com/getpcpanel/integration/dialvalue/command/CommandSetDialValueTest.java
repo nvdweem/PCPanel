@@ -17,10 +17,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
+import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.command.DeviceAction.DeviceActionParameters;
 import com.getpcpanel.commands.command.DialAction;
+import com.getpcpanel.commands.command.DialAction.DialActionParameters;
 import com.getpcpanel.commands.command.DialAction.DialCommandParams;
+import com.getpcpanel.commands.curve.Curve;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.template.TemplateContext;
@@ -68,6 +71,43 @@ class CommandSetDialValueTest {
         var c = new CommandSetDialValue(50, new Commands(List.of(new RecordingDialAction(seen), new RecordingDialAction(seen)), CommandsType.allAtOnce), false);
         c.execute(new DeviceActionParameters("serial"));
         assertEquals(List.of(128, 128), seen); // round(50 * 2.55)
+    }
+
+    @Test
+    void onADialItRunsTheNestedActionsAtItsOwnValueWhereverTheDialIs() {
+        var seen = new ArrayList<Integer>();
+        var c = new CommandSetDialValue(100, new Commands(List.of(new RecordingDialAction(seen)), CommandsType.allAtOnce), false);
+
+        c.execute(new DialActionParameters("serial", false, new DialValue(null, Curve.LINEAR, 30)));
+        c.execute(new DialActionParameters("serial", false, new DialValue(null, Curve.LINEAR, 0)));
+
+        assertEquals(List.of(255, 255), seen);
+    }
+
+    @Test
+    void onADialItRunsForTheStartupSyncToo() {
+        var initial = new ArrayList<Boolean>();
+        var nested = new RecordingDialAction(new ArrayList<>()) {
+            @Override
+            public void execute(DialActionParameters context) {
+                initial.add(context.initial());
+            }
+        };
+        var c = new CommandSetDialValue(100, new Commands(List.of(nested), CommandsType.allAtOnce), false);
+
+        c.execute(new DialActionParameters("serial", true, new DialValue(null, Curve.LINEAR, 30)));
+
+        assertEquals(List.of(true), initial);
+    }
+
+    @Test
+    void onADialASequentialListRunsWhole() {
+        var seen = new ArrayList<Integer>();
+        var c = new CommandSetDialValue(0, new Commands(List.of(new RecordingDialAction(seen), new RecordingDialAction(seen)), CommandsType.sequential), false);
+
+        c.execute(new DialActionParameters("serial", false, new DialValue(null, Curve.LINEAR, 200)));
+
+        assertEquals(List.of(0, 0), seen);
     }
 
     @Test

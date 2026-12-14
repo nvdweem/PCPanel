@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, mo
 import { OverlayModule } from '@angular/cdk/overlay';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { RouterLink } from '@angular/router';
-import { CommandDef, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource } from './command-catalog';
+import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource } from './command-catalog';
 import { CommandPickerComponent } from './command-picker.component';
 import { mappingCurve, TrimRange } from './mapping-curve.util';
 import { deviceSelectOptions, NamedDevice } from './device-options.util';
@@ -291,7 +291,7 @@ type Cmd = Record<string, any>;
                             </div>
                             @if (bandExpanded() === bandKey(bi, ci) && bandCmdDef(cmd); as cdef) {
                               <div class="bai-body">
-                                <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setBandCmd(bi, ci, $event)" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
+                                <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setBandCmd(bi, ci, $event)" slotKind="button" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
                               </div>
                             }
                           </div>
@@ -330,7 +330,7 @@ type Cmd = Record<string, any>;
                           </div>
                           @if (bandExpanded() === side.key + ':' + ci && bandCmdDef(cmd); as cdef) {
                             <div class="bai-body">
-                              <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd(side.key, ci, $event)" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
+                              <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd(side.key, ci, $event)" slotKind="button" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
                             </div>
                           }
                         </div>
@@ -357,7 +357,7 @@ type Cmd = Record<string, any>;
                       </div>
                       @if (bandExpanded() === $any(f).key + ':' + ci && bandCmdDef(cmd); as cdef) {
                         <div class="bai-body">
-                          <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd($any(f).key, ci, $event)" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
+                          <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd($any(f).key, ci, $event)" [slotKind]="$any(f).commandKind" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
                         </div>
                       }
                     </div>
@@ -492,6 +492,8 @@ export class CommandFieldsComponent {
   /** The control's trim range, which bounds what that shape produces. */
   readonly trim = input<TrimRange | null>(null);
   readonly profiles = input<string[]>([]);
+  /** The kind of slot the command sits in, so a field meant for the other kind stays out; null shows every field. */
+  readonly slotKind = input<CommandKind | null>(null);
   /** The control this command belongs to, so template fields offer its variables and preview against it. */
   readonly templateContext = input<TemplateContext | null>(null);
   /** The control's context plus this command's own value mapping, which {{ value }} goes through. */
@@ -533,11 +535,12 @@ export class CommandFieldsComponent {
     return srv.url.replace(/\/+$/, '') + '/config/developer-tools/action';
   });
 
-  /** Fields whose optional `showWhen` condition (another field equals a value) is met — hides irrelevant inputs. */
+  /** Fields whose optional `showWhen` condition (another field equals a value) is met and that belong to this slot. */
   visibleFields(): FieldDef[] {
+    const slot = this.slotKind();
     return this.def().fields.filter(f => {
       const w = (f as any).showWhen as { key: string; equals: string } | undefined;
-      return !w || this.val(w.key) === w.equals;
+      return (!w || this.val(w.key) === w.equals) && (!f.slot || !slot || f.slot === slot);
     });
   }
 

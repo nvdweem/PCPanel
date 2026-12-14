@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -13,9 +14,12 @@ import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
 
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.DeviceHolder.DeviceAndDial;
+import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.AudioSessionEvent;
@@ -181,7 +185,7 @@ class NewSessionVolumeServiceTest {
         sut.devices = new DeviceHolder() {
             @Override
             public <T extends Command> boolean hasCommandsOf(Class<T> clazz, Predicate<T> filter) {
-                return true;
+                return clazz == CommandVolumeProcess.class;
             }
 
             @Override
@@ -202,5 +206,48 @@ class NewSessionVolumeServiceTest {
         session.setVolume(0.33f);
         assertTrue(sut.onNewAudioSession(new AudioSessionEvent(session, EventType.CHANGED)), "moved to the same volume again");
         assertEquals(2, triggered[0]);
+    }
+
+    /**
+     * A dial can hold one of an app's processes at a fixed level with "Run dial actions at a level" while another of
+     * its actions follows the dial. When that process's session starts, the dial is replayed so it gets that level,
+     * not the volume Windows shares between the app's sessions.
+     */
+    @Test
+    void aSessionNamedInsideARunAtALevelGetsItsLevelWhenItStarts() {
+        var sounds = binding("", "Discord.exe|audio");
+        var atLevel = new CommandSetDialValue(100, new Commands(List.of(sounds), CommandsType.allAtOnce), false);
+        var dial = List.<Command>of(binding("", "Discord.exe|renderer"), atLevel);
+        var triggered = new ArrayList<Class<?>>();
+        sut.save = new SaveService() {
+            @Override
+            public Save get() {
+                return new Save();
+            }
+        };
+        sut.devices = new DeviceHolder() {
+            @Override
+            public <T extends Command> boolean hasCommandsOf(Class<T> clazz, Predicate<T> filter) {
+                return StreamEx.of(dial).select(clazz).anyMatch(filter);
+            }
+
+            @Override
+            public <T extends Command> void triggerCommandsOf(Class<T> clazz, Function<EntryStream<DeviceAndDial, T>, EntryStream<DeviceAndDial, T>> chain, boolean initial) {
+                var stream = EntryStream.of(StreamEx.of(dial).select(clazz).mapToEntry(c -> new DeviceAndDial("serial", 0)).invert().toList().stream());
+                if (chain.apply(stream).count() > 0) {
+                    triggered.add(clazz);
+                }
+            }
+        };
+        var appSounds = new AudioSession(null, 4321, new File("Discord.exe"), "Discord", null, 0.3f, false) {
+            @Override
+            public String role() {
+                return "audio";
+            }
+        };
+
+        assertTrue(sut.namedByRole(appSounds));
+        assertTrue(sut.onNewAudioSession(new AudioSessionEvent(appSounds, EventType.ADDED)));
+        assertEquals(List.of(CommandSetDialValue.class), triggered);
     }
 }

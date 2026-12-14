@@ -150,7 +150,7 @@
                                            [cdkConnectedOverlayPositions]="popupBelowStart" [cdkConnectedOverlayWidth]="440"
                                            (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
                                 <div class="pc-popup map-pop" [pcPopupFit]="map">
-                                  <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)"
+                                  <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)" [slotKind]="kindOf(slot)"
                                                      [mappingOnly]="true" [responseCurve]="activeCurve()" [trim]="knob()"
                                                      [profiles]="s.profiles" [templateContext]="templateContext(slot)"></pc-command-fields>
                                 </div>
@@ -163,7 +163,7 @@
                         </div>
                         @if (expanded() === key && defFor(cmd)) {
                           <div class="ai-body">
-                            <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)"
+                            <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)" [slotKind]="kindOf(slot)"
                                                [responseCurve]="activeCurve()" [trim]="knob()" [profiles]="s.profiles"
                                                [templateContext]="templateContext(slot)"></pc-command-fields>
                           </div>

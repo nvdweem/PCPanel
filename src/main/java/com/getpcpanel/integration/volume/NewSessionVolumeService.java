@@ -4,9 +4,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
@@ -103,8 +106,14 @@ class NewSessionVolumeService implements IFocusRedirector {
      * without this a role would come up at the level last set for the app's other role.
      */
     boolean namedByRole(AudioSession session) {
-        return devices.hasCommandsOf(CommandVolumeProcess.class,
-                c -> StreamEx.of(c.getProcessName()).anyMatch(name -> AppRef.parse(name).role() != null && session.matches(name)));
+        Predicate<CommandVolumeProcess> byRole = c -> StreamEx.of(c.getProcessName()).anyMatch(name -> AppRef.parse(name).role() != null && session.matches(name));
+        return devices.hasCommandsOf(CommandVolumeProcess.class, byRole)
+                || devices.hasCommandsOf(CommandSetDialValue.class, c -> appVolumesIn(c).anyMatch(byRole));
+    }
+
+    /** The App volume actions a "Run dial actions at a level" on a dial runs. */
+    static StreamEx<CommandVolumeProcess> appVolumesIn(CommandSetDialValue atLevel) {
+        return StreamEx.of(atLevel.nestedCommands()).flatCollection(Commands::cmds).select(CommandVolumeProcess.class);
     }
 
     /**
@@ -128,16 +137,26 @@ class NewSessionVolumeService implements IFocusRedirector {
         return StreamEx.ofKeys(storedFocusAppVolume).findFirst(session::matches);
     }
 
+    /**
+     * Replays the dials whose App volume actions name the session, directly or inside a "Run dial actions at a level"
+     * (which holds the session at its own level rather than the dial's).
+     */
     private boolean triggerCommandVolumeProcessIfAvailable(AudioSessionEvent event, String exe) {
-        if (devices.hasCommandsOf(CommandVolumeProcess.class, c -> isProcessAndDevice(event, c))) {
-            log.debug("New session [{}]: applying direct process control", exe);
-            // As a sync, not a turn of the control: "no volume jumps" must not hold back the level being restored or
-            // forced, and no overlay pops up for it.
-            devices.triggerCommandsOf(CommandVolumeProcess.class,
-                    s -> s.filterValues(c -> isProcessAndDevice(event, c)), true);
-            return true;
+        var direct = devices.hasCommandsOf(CommandVolumeProcess.class, c -> isProcessAndDevice(event, c));
+        var atLevel = devices.hasCommandsOf(CommandSetDialValue.class, c -> appVolumesIn(c).anyMatch(v -> isProcessAndDevice(event, v)));
+        if (!direct && !atLevel) {
+            return false;
         }
-        return false;
+        log.debug("New session [{}]: applying direct process control", exe);
+        // As a sync, not a turn of the control: "no volume jumps" must not hold back the level being restored or
+        // forced, and no overlay pops up for it.
+        if (direct) {
+            devices.triggerCommandsOf(CommandVolumeProcess.class, s -> s.filterValues(c -> isProcessAndDevice(event, c)), true);
+        }
+        if (atLevel) {
+            devices.triggerCommandsOf(CommandSetDialValue.class, s -> s.filterValues(c -> appVolumesIn(c).anyMatch(v -> isProcessAndDevice(event, v))), true);
+        }
+        return true;
     }
 
     /**

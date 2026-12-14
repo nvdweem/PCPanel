@@ -313,7 +313,7 @@ export interface CommandSetClipboard extends Command, ButtonAction {
     text: string;
 }
 
-export interface CommandSetDialValue extends Command, DeviceAction {
+export interface CommandSetDialValue extends Command, DeviceAction, DialAction {
     _type: "dial.set-value";
     commands?: Commands;
     toggleBack: boolean;

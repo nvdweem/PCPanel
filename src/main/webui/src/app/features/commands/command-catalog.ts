@@ -19,6 +19,7 @@ export type LiveSource =
 
 // `showWhen` hides a field unless another field's current value matches — e.g. a process picker shown
 // only for the "specific app" mode. Intersected onto every variant so it stays optional everywhere.
+// `slot` shows a field only on a control slot of that kind, for a command offered on both (a press-only option).
 export type FieldDef = (
   // template: the field is a {{ }} template, edited with variable completion and a live preview
   | { kind: 'text'; key: string; label: string; placeholder?: string; mono?: boolean; template?: boolean }
@@ -46,7 +47,7 @@ export type FieldDef = (
   | { kind: 'analog-bands' }                    // CommandAnalogBands: ordered ranges, each with a color + nested action
   | { kind: 'step-actions' }                    // CommandStepActions: step size + nested up/down actions
   | { kind: 'nested-commands'; key: string; label: string; commandKind: CommandKind }  // a Commands list of actions of one kind
-) & { showWhen?: { key: string; equals: string } };
+) & { showWhen?: { key: string; equals: string }; slot?: CommandKind };
 
 export interface CommandDef {
   type: string;
@@ -186,7 +187,7 @@ const FIELD_DEFS: FieldDef_[] = [
     fields: [
       { kind: 'percent', key: 'value', label: 'Value' },
       { kind: 'nested-commands', key: 'commands', label: 'Dial actions to run at this value', commandKind: 'dial' },
-      { kind: 'toggle', key: 'toggleBack', label: 'Toggle back on the next press', enabledWhenReadable: 'commands' },
+      { kind: 'toggle', key: 'toggleBack', label: 'Toggle back on the next press', enabledWhenReadable: 'commands', slot: 'button' },
     ],
   },
   {
