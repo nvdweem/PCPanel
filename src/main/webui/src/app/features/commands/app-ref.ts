@@ -4,9 +4,13 @@ const ROLE = /^(.+)\|([a-z][a-z0-9-]*)$/;
 /** What Discord's processes play, by role; other apps show the role itself. */
 const DISCORD_ROLES: Record<string, string> = { renderer: 'voice', audio: 'app sounds' };
 
+/** Microsoft Teams plays from its WebView2 audio service and from its own process, which only has a session during a call. */
+const TEAMS_ROLES = ['audio', 'main'];
+
 /** The roles an app is known to play sound from, so they are offered before it has been heard from each. */
 export function knownRoles(app: string): string[] {
-  return /^discord/i.test(app) ? Object.keys(DISCORD_ROLES) : [];
+  if (/^discord/i.test(app)) return Object.keys(DISCORD_ROLES);
+  return /^ms-teams(\.exe)?$/i.test(app) ? TEAMS_ROLES : [];
 }
 
 /** The name a role goes by for this app. */
