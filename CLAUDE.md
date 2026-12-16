@@ -584,7 +584,10 @@ macOS). It talks a line protocol (`PickerProtocol`): the app writes `title`/`hin
 highlighted app in the volume overlay. The backends are pure JNA over stock controls so the list looks native:
 `Win32Picker` (owner-drawn `LISTBOX` and Cancel button in a topmost tool window, in Windows 11 light/dark colours read
 from `AppsUseLightTheme` and the user's `DWM\AccentColor`, its rows and button painted with GDI+ by `PickerPainter` on a
-`GdiCanvas` and copied in `WM_DRAWITEM` (`PickerPainterTest` renders them to `target/picker-render` for review), themed
+`GdiCanvas` and copied in `WM_DRAWITEM` (`PickerPainterTest` renders them to `target/picker-render` for review): each
+row is drawn once per state and its pixels kept, so a paint, the list's scroll animation included, is a copy; rows not
+shown yet are drawn one per `WM_TIMER` tick, which Windows only delivers when no input or paint waits, and a paint
+over 8 ms is logged to `picker.log`. `GdiCanvas` keeps every font it creates until it closes, themed
 through DWM before it is shown, taking the foreground via `AttachThreadInput` to the
 foreground window's thread so Windows doesn't flash it instead; every Win32 call goes through `Function.getFunction`, so
 nothing new needs registering), `GtkPicker` (GTK 4, else GTK 3, picked at run time;

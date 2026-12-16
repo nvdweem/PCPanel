@@ -106,6 +106,10 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int WM_LBUTTONDOWN = 0x0201;
     private static final int WM_PARENTNOTIFY = 0x0210;
     private static final int WM_COMMANDS = 0x8000 + 1; // WM_APP + 1
+    private static final int WM_TIMER = 0x0113;
+    private static final int PRERENDER_TIMER = 1;
+    /** A paint slower than this is logged: a frame at 120 Hz. */
+    private static final long SLOW_PAINT_NANOS = 8_000_000;
     private static final int LB_ADDSTRING = 0x0180;
     private static final int LB_SETCURSEL = 0x0186;
     private static final int LB_GETCURSEL = 0x0188;
@@ -144,6 +148,15 @@ final class Win32Picker implements PickerBackend, WindowProc {
     // UI thread only.
     private List<PickerModel.Item> items = List.of();
     private ArgbImage[] icons = new ArgbImage[0];
+    /**
+     * Each row's finished pixels, plain and highlighted, as copied onto the list: a row is drawn once and every paint
+     * after that, the list's scroll animation included, is a copy. Rows not shown yet are drawn while the window is
+     * idle (see {@link #prerenderNext}).
+     */
+    private Memory[][] rendered = new Memory[0][];
+    private int renderedWidth;
+    private int renderedHeight;
+    private @Nullable GdiCanvas rowCanvas;
     private @Nullable PickerListener listener;
     private @Nullable HWND list;
     private @Nullable Pointer font;
@@ -158,6 +171,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         this.listener = listener;
         items = model.items();
         icons = new ArgbImage[items.size()];
+        rendered = new Memory[items.size()][2];
         Function.getFunction("user32", "SetProcessDpiAwarenessContext").invokeInt(new Object[] { new Pointer(PER_MONITOR_AWARE_V2) });
         scale = Function.getFunction("user32", "GetDpiForSystem").invokeInt(new Object[0]) / 96.0;
         theme = appsUseDarkMode() ? Theme.DARK : Theme.LIGHT;
@@ -181,6 +195,9 @@ final class Win32Picker implements PickerBackend, WindowProc {
         }
         deleteObject(font);
         deleteObject(background);
+        if (rowCanvas != null) {
+            rowCanvas.close();
+        }
         return 0;
     }
 
@@ -369,6 +386,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         send(list, LB_SETCURSEL, model.highlight(), 0);
 
         showActive(window, list);
+        Function.getFunction("user32", "SetTimer").invokePointer(new Object[] { window, new Pointer(PRERENDER_TIMER), 1, null });
         return window;
     }
 
@@ -402,6 +420,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         while ((icon = pendingIcons.poll()) != null) {
             if (icon.row() >= 0 && icon.row() < icons.length) {
                 icons[icon.row()] = icon.image();
+                rendered[icon.row()] = new Memory[2];
                 try (var rect = new Memory(16)) {
                     if (send(list, LB_GETITEMRECT, icon.row(), Pointer.nativeValue(rect)) != LB_ERR) {
                         Function.getFunction("user32", "InvalidateRect").invokeInt(new Object[] { list, rect, 0 });
@@ -418,6 +437,12 @@ final class Win32Picker implements PickerBackend, WindowProc {
     @Override
     public LRESULT callback(HWND window, int uMsg, WPARAM wParam, LPARAM lParam) {
         switch (uMsg) {
+            case WM_TIMER -> {
+                if (wParam.longValue() == PRERENDER_TIMER) {
+                    prerenderNext(window);
+                    return new LRESULT(0);
+                }
+            }
             case WM_COMMANDS -> {
                 runCommands();
                 return new LRESULT(0);
@@ -550,15 +575,99 @@ final class Win32Picker implements PickerBackend, WindowProc {
         User32.INSTANCE.DestroyWindow(hwnd);
     }
 
-    /** One row, drawn by the painter and copied onto the list box. */
+    /** One row, copied onto the list box from its finished pixels, drawn first when it has none yet. */
     private void drawItem(Pointer draw) {
         var index = draw.getInt(DRAWITEM_ITEM_ID);
         if (index < 0 || index >= items.size() || painter == null) {
             return;
         }
+        var started = System.nanoTime();
         var selected = (draw.getInt(DRAWITEM_ITEM_STATE) & ODS_SELECTED) != 0;
         var rect = rectAt(draw);
-        paint(draw.getPointer(DRAWITEM_HDC), rect, canvas -> painter.paintRow(canvas, items.get(index), selected, icons[index]));
+        var pixels = rendered(index, selected, rect.right - rect.left, rect.bottom - rect.top);
+        if (pixels != null) {
+            copy(draw.getPointer(DRAWITEM_HDC), rect, pixels);
+        }
+        var took = System.nanoTime() - started;
+        if (took > SLOW_PAINT_NANOS) {
+            PickerMain.log("Painting row " + index + (selected ? " (highlighted)" : "") + " took " + took / 1_000_000 + " ms");
+        }
+    }
+
+    /** Row {@code index}'s pixels at {@code width} by {@code height}: kept ones, or drawn now and kept. */
+    private @Nullable Memory rendered(int index, boolean highlighted, int width, int height) {
+        if (width <= 0 || height <= 0 || painter == null) {
+            return null;
+        }
+        if (width != renderedWidth || height != renderedHeight) {
+            // The list changed size (its scroll bar came or went): every kept row is the wrong size.
+            for (var row = 0; row < rendered.length; row++) {
+                rendered[row] = new Memory[2];
+            }
+            if (rowCanvas != null) {
+                rowCanvas.close();
+            }
+            rowCanvas = null;
+            renderedWidth = width;
+            renderedHeight = height;
+        }
+        var slot = highlighted ? 1 : 0;
+        var kept = rendered[index][slot];
+        if (kept != null) {
+            return kept;
+        }
+        try {
+            if (rowCanvas == null) {
+                rowCanvas = new GdiCanvas(width, height);
+            }
+            painter.paintRow(rowCanvas, items.get(index), highlighted, icons[index]);
+            var pixels = new Memory((long) width * height * 4);
+            rowCanvas.copyPremultipliedTo(pixels);
+            rendered[index][slot] = pixels;
+            return pixels;
+        } catch (RuntimeException | UnsatisfiedLinkError e) {
+            PickerMain.log("Could not draw row " + index + ": " + e);
+            return null;
+        }
+    }
+
+    /**
+     * Draws the next row the list has not shown yet, one per timer tick. Windows sends a timer tick only when no input,
+     * command or paint is waiting, so this fills the gaps without delaying any of them; the timer stops once every row
+     * is ready.
+     */
+    private void prerenderNext(HWND window) {
+        if (list != null && renderedWidth == 0) {
+            var client = new RECT();
+            User32.INSTANCE.GetClientRect(list, client);
+            renderedWidth = client.right - client.left;
+            renderedHeight = px(ROW_HEIGHT);
+        }
+        for (var row = 0; row < rendered.length; row++) {
+            for (var slot = 0; slot < 2; slot++) {
+                if (rendered[row][slot] == null) {
+                    rendered(row, slot == 1, renderedWidth, renderedHeight);
+                    return;
+                }
+            }
+        }
+        Function.getFunction("user32", "KillTimer").invokeInt(new Object[] { window, new Pointer(PRERENDER_TIMER) });
+    }
+
+    /** Copies opaque premultiplied pixels the size of {@code rect} onto {@code hdc} there. */
+    private static void copy(Pointer hdc, RECT rect, Pointer pixels) {
+        var width = rect.right - rect.left;
+        var height = rect.bottom - rect.top;
+        try (var info = new Memory(BITMAPINFOHEADER_SIZE)) {
+            info.clear();
+            info.setInt(0, BITMAPINFOHEADER_SIZE);
+            info.setInt(4, width);
+            info.setInt(8, -height); // Top row first.
+            info.setShort(12, (short) 1);
+            info.setShort(14, (short) 32);
+            Function.getFunction("gdi32", "SetDIBitsToDevice").invokeInt(new Object[] { hdc, rect.left, rect.top, width, height, 0, 0, 0, height,
+                    pixels, info, DIB_RGB_COLORS });
+        }
     }
 
     /** The Cancel button, drawn by the painter: pressed while held, outlined in the accent while it has the focus. */
@@ -582,19 +691,10 @@ final class Win32Picker implements PickerBackend, WindowProc {
         if (width <= 0 || height <= 0) {
             return;
         }
-        try (var canvas = new GdiCanvas(width, height);
-             var bits = new Memory((long) width * height * 4);
-             var info = new Memory(BITMAPINFOHEADER_SIZE)) {
+        try (var canvas = new GdiCanvas(width, height); var bits = new Memory((long) width * height * 4)) {
             drawing.accept(canvas);
             canvas.copyPremultipliedTo(bits);
-            info.clear();
-            info.setInt(0, BITMAPINFOHEADER_SIZE);
-            info.setInt(4, width);
-            info.setInt(8, -height); // Top row first.
-            info.setShort(12, (short) 1);
-            info.setShort(14, (short) 32);
-            Function.getFunction("gdi32", "SetDIBitsToDevice").invokeInt(new Object[] { hdc, rect.left, rect.top, width, height, 0, 0, 0, height,
-                    bits, info, DIB_RGB_COLORS });
+            copy(hdc, rect, bits);
         } catch (RuntimeException | UnsatisfiedLinkError e) {
             PickerMain.log("Could not draw: " + e);
         }

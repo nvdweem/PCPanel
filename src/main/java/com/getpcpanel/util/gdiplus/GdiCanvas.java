@@ -1,7 +1,9 @@
 package com.getpcpanel.util.gdiplus;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.getpcpanel.util.image.ArgbImage;
 import com.sun.jna.Memory;
@@ -33,10 +35,14 @@ public final class GdiCanvas implements AutoCloseable {
     private final Pointer bitmap;
     private final Pointer graphics;
     private final Pointer textFormat;
-    private Pointer fontFamily;
+    /** The fonts set so far, kept until the canvas closes: creating a GDI+ font is far slower than drawing with it. */
+    private final Map<String, Font> fonts = new HashMap<>();
     private Pointer font;
-    private int fontStyle;
-    private float fontSize;
+    private int ascent;
+    private int descent;
+
+    private record Font(Pointer family, Pointer font, int ascent, int descent) {
+    }
 
     public GdiCanvas(int width, int height) {
         startGdiPlus();
@@ -204,46 +210,54 @@ public final class GdiCanvas implements AutoCloseable {
 
     /**
      * The font for the text measured and drawn next, {@code size} pixels high. A family that is not installed, or
-     * has no bold, falls back to the system's sans-serif and to its regular style.
+     * has no bold, falls back to the system's sans-serif and to its regular style. Each font is created once per
+     * canvas.
      */
     public void setFont(String family, boolean bold, int size) {
-        releaseFont();
+        var chosen = fonts.computeIfAbsent(family + '\u0000' + bold + '\u0000' + size, key -> createFont(family, bold, size));
+        font = chosen.font();
+        ascent = chosen.ascent();
+        descent = chosen.descent();
+    }
+
+    private Font createFont(String family, boolean bold, int size) {
         var ref = new PointerByReference();
         if (gdi().GdipCreateFontFamilyFromName(new WString(family), null, ref) != 0) {
             check(gdi().GdipGetGenericFontFamilySansSerif(ref), "get a font");
         }
-        fontFamily = ref.getValue();
-        fontStyle = bold && styleAvailable(GdiPlus.FONT_STYLE_BOLD) ? GdiPlus.FONT_STYLE_BOLD : GdiPlus.FONT_STYLE_REGULAR;
-        fontSize = size;
-        if (gdi().GdipCreateFont(fontFamily, size, fontStyle, GdiPlus.UNIT_PIXEL, ref) == 0) {
-            font = ref.getValue();
+        var familyHandle = ref.getValue();
+        var style = bold && styleAvailable(familyHandle, GdiPlus.FONT_STYLE_BOLD) ? GdiPlus.FONT_STYLE_BOLD : GdiPlus.FONT_STYLE_REGULAR;
+        Pointer fontHandle = null;
+        if (gdi().GdipCreateFont(familyHandle, size, style, GdiPlus.UNIT_PIXEL, ref) == 0) {
+            fontHandle = ref.getValue();
         }
+        var cellAscent = new ShortByReference();
+        gdi().GdipGetCellAscent(familyHandle, style, cellAscent);
+        var cellDescent = new ShortByReference();
+        gdi().GdipGetCellDescent(familyHandle, style, cellDescent);
+        var em = new ShortByReference();
+        gdi().GdipGetEmHeight(familyHandle, style, em);
+        return new Font(familyHandle, fontHandle, designUnitsToPixels(cellAscent, em, size), designUnitsToPixels(cellDescent, em, size));
     }
 
-    private boolean styleAvailable(int style) {
+    private static boolean styleAvailable(Pointer family, int style) {
         var available = new IntByReference();
-        return gdi().GdipIsStyleAvailable(fontFamily, style, available) == 0 && available.getValue() != 0;
+        return gdi().GdipIsStyleAvailable(family, style, available) == 0 && available.getValue() != 0;
     }
 
     /** How far the font reaches above the baseline, in pixels. */
     public int ascent() {
-        var value = new ShortByReference();
-        gdi().GdipGetCellAscent(fontFamily, fontStyle, value);
-        return designUnitsToPixels(value);
+        return ascent;
     }
 
     /** How far the font reaches below the baseline, in pixels. */
     public int descent() {
-        var value = new ShortByReference();
-        gdi().GdipGetCellDescent(fontFamily, fontStyle, value);
-        return designUnitsToPixels(value);
+        return descent;
     }
 
-    private int designUnitsToPixels(ShortByReference designUnits) {
-        var em = new ShortByReference();
-        gdi().GdipGetEmHeight(fontFamily, fontStyle, em);
+    private static int designUnitsToPixels(ShortByReference designUnits, ShortByReference em, float size) {
         var emHeight = em.getValue() & 0xFFFF;
-        return emHeight == 0 ? 0 : Math.round(fontSize * (designUnits.getValue() & 0xFFFF) / emHeight);
+        return emHeight == 0 ? 0 : Math.round(size * (designUnits.getValue() & 0xFFFF) / emHeight);
     }
 
     public int stringWidth(String text) {
@@ -295,20 +309,20 @@ public final class GdiCanvas implements AutoCloseable {
         return new ArgbImage(width, height, data);
     }
 
-    private void releaseFont() {
-        if (font != null) {
-            gdi().GdipDeleteFont(font);
-            font = null;
+    private void releaseFonts() {
+        for (var created : fonts.values()) {
+            if (created.font() != null) {
+                gdi().GdipDeleteFont(created.font());
+            }
+            gdi().GdipDeleteFontFamily(created.family());
         }
-        if (fontFamily != null) {
-            gdi().GdipDeleteFontFamily(fontFamily);
-            fontFamily = null;
-        }
+        fonts.clear();
+        font = null;
     }
 
     @Override
     public void close() {
-        releaseFont();
+        releaseFonts();
         gdi().GdipDeleteStringFormat(textFormat);
         gdi().GdipDeleteGraphics(graphics);
         gdi().GdipDisposeImage(bitmap);
