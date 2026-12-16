@@ -724,6 +724,7 @@ jobs:
           cp packaging/linux/flatpak/pages-index.html site/index.html
           cp README.md site/README.md
           cp app-icon.png site/app-icon.png
+          rm -rf site/download && cp -r packaging/pages/download site/download
           touch site/.nojekyll
 
       # Publish the merged repo to gh-pages. force_orphan keeps a single commit (the OSTree objects are

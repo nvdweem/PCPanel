@@ -17,6 +17,7 @@ on:
       - 'packaging/linux/flatpak/*.flatpakref'
       - 'README.md'
       - 'app-icon.png'
+      - 'packaging/pages/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -45,6 +46,7 @@ jobs:
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.snapshot.flatpakref site/
           cp README.md   site/README.md
           cp app-icon.png site/app-icon.png
+          rm -rf site/download && cp -r packaging/pages/download site/download
           touch site/.nojekyll
 
       # keep_files: true leaves everything already on gh-pages (crucially the OSTree repo/) in place and
