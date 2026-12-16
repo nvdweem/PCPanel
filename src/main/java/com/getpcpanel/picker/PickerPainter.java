@@ -1,8 +1,11 @@
 package com.getpcpanel.picker;
 
-import java.util.List;
+import java.util.function.Predicate;
+
+import javax.annotation.Nullable;
 
 import com.getpcpanel.util.gdiplus.GdiCanvas;
+import com.getpcpanel.util.image.ArgbImage;
 
 /**
  * Draws the Windows picker's rows and its Cancel button with GDI+, so rounded shapes have smooth edges and text is
@@ -16,6 +19,8 @@ final class PickerPainter {
     private static final int PILL_HEIGHT = 16;
     private static final int TEXT_INSET = 12;
     private static final int CHECK_WIDTH = 22;
+    private static final int ICON_SIZE = 20;
+    private static final int ICON_GAP = 10;
     private static final int BUTTON_RADIUS = 4;
     private static final int LABEL_SIZE = 14;
     private static final int DETAIL_SIZE = 12;
@@ -38,14 +43,14 @@ final class PickerPainter {
 
     /**
      * @param accent   the color marking the highlighted row and a focused button
-     * @param families the installed font families, to pick Windows 11's fonts where they are present
+     * @param installed whether a font family is installed, to pick Windows 11's fonts where they are present
      */
-    PickerPainter(Theme theme, int accent, double scale, List<String> families) {
+    PickerPainter(Theme theme, int accent, double scale, Predicate<String> installed) {
         this.theme = theme;
         this.accent = accent;
         this.scale = scale;
-        textFont = families.contains("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
-        iconFont = families.contains("Segoe Fluent Icons") ? "Segoe Fluent Icons" : families.contains("Segoe MDL2 Assets") ? "Segoe MDL2 Assets" : "";
+        textFont = installed.test("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
+        iconFont = installed.test("Segoe Fluent Icons") ? "Segoe Fluent Icons" : installed.test("Segoe MDL2 Assets") ? "Segoe MDL2 Assets" : "";
     }
 
     Theme theme() {
@@ -53,11 +58,11 @@ final class PickerPainter {
     }
 
     /**
-     * One row filling the canvas: a check mark when the row is already chosen, its label and its
-     * note on the right. The highlighted row is a rounded fill with a short accent bar on its left, as in Windows 11's
+     * One row filling the canvas: a check mark when the row is already chosen, its icon (the column stays when it has
+     * none, so the labels line up), its label and its note on the right. The highlighted row is a rounded fill with a short accent bar on its left, as in Windows 11's
      * own lists.
      */
-    void paintRow(GdiCanvas canvas, PickerModel.Item item, boolean highlighted) {
+    void paintRow(GdiCanvas canvas, PickerModel.Item item, boolean highlighted, @Nullable ArgbImage icon) {
         var w = canvas.width();
         var h = canvas.height();
         canvas.fillRoundRect(0, 0, w, h, 0, argb(theme.background()));
@@ -81,6 +86,11 @@ final class PickerPainter {
             }
         }
         left += px(CHECK_WIDTH);
+        var iconSize = px(ICON_SIZE);
+        if (icon != null) {
+            canvas.drawImage(icon, left, (h - iconSize) / 2, iconSize, iconSize);
+        }
+        left += iconSize + px(ICON_GAP);
 
         if (!item.detail().isBlank()) {
             canvas.setFont(textFont, false, px(DETAIL_SIZE));

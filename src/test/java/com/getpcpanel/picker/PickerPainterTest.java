@@ -39,13 +39,13 @@ class PickerPainterTest {
     void highlightedRowIsARoundedFillWithAnAccentBar() {
         for (var theme : List.of(Theme.LIGHT, Theme.DARK)) {
             var painter = painter(theme);
-            var row = render(WIDTH, ROW_HEIGHT, canvas -> painter.paintRow(canvas, ITEMS.get(1), true));
+            var row = render(WIDTH, ROW_HEIGHT, canvas -> painter.paintRow(canvas, ITEMS.get(1), true, null));
             // Past the accent bar, below the text: the selection fill. Its rounded corner leaves the background.
             assertEquals(theme.selected(), pixel(row, WIDTH / 2, ROW_HEIGHT - 3));
             assertEquals(theme.background(), pixel(row, 0, 0));
             assertEquals(ACCENT, pixel(row, 5, ROW_HEIGHT / 2));
 
-            var plain = render(WIDTH, ROW_HEIGHT, canvas -> painter.paintRow(canvas, ITEMS.get(1), false));
+            var plain = render(WIDTH, ROW_HEIGHT, canvas -> painter.paintRow(canvas, ITEMS.get(1), false, null));
             assertEquals(theme.background(), pixel(plain, WIDTH / 2, ROW_HEIGHT - 3));
         }
     }
@@ -81,14 +81,15 @@ class PickerPainterTest {
         Files.createDirectories(dir);
         for (var theme : List.of(Theme.LIGHT, Theme.DARK)) {
             for (var scale : new double[] { 1, 1.5 }) {
-                var painter = new PickerPainter(theme, ACCENT, scale, GdiCanvas.fontFamilies());
+                var painter = new PickerPainter(theme, ACCENT, scale, GdiCanvas::isInstalled);
                 var width = (int) Math.round(WIDTH * scale);
                 var rowHeight = (int) Math.round(ROW_HEIGHT * scale);
                 var parts = new ArrayList<ArgbImage>();
                 for (var i = 0; i < ITEMS.size(); i++) {
                     var item = ITEMS.get(i);
                     var highlighted = i == 1;
-                    parts.add(render(width, rowHeight, canvas -> painter.paintRow(canvas, item, highlighted)));
+                    var rowIcon = i % 2 == 0 ? icon() : null;
+                    parts.add(render(width, rowHeight, canvas -> painter.paintRow(canvas, item, highlighted, rowIcon)));
                 }
                 var buttonWidth = (int) Math.round(96 * scale);
                 var buttonHeight = (int) Math.round(32 * scale);
@@ -104,8 +105,25 @@ class PickerPainterTest {
         assertTrue(Files.exists(dir.resolve("light-100.png")));
     }
 
+    @Test
+    void rowDrawsItsIcon() {
+        var painter = painter(Theme.LIGHT);
+        var row = render(WIDTH, ROW_HEIGHT, canvas -> painter.paintRow(canvas, ITEMS.get(2), false, icon()));
+        // The icon column starts after the check column: 4 + 12 + 22 = 38, and the icon is 20 pixels.
+        assertEquals(0x1E6FD9, pixel(row, 40, ROW_HEIGHT / 2));
+    }
+
+    /** A stand-in app icon: a blue rounded square with a white dot, at the size icons are sent in. */
+    private static ArgbImage icon() {
+        try (var canvas = new GdiCanvas(32, 32)) {
+            canvas.fillRoundRect(0, 0, 32, 32, 12, 0xFF1E6FD9);
+            canvas.fillEllipse(10, 10, 12, 12, 0xFFFFFFFF);
+            return canvas.toImage();
+        }
+    }
+
     private static PickerPainter painter(Theme theme) {
-        return new PickerPainter(theme, ACCENT, 1, GdiCanvas.fontFamilies());
+        return new PickerPainter(theme, ACCENT, 1, GdiCanvas::isInstalled);
     }
 
     private static ArgbImage render(int width, int height, Consumer<GdiCanvas> drawing) {

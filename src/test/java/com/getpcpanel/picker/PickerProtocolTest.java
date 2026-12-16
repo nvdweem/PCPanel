@@ -1,6 +1,8 @@
 package com.getpcpanel.picker;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.BufferedReader;
@@ -14,6 +16,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+
+import com.getpcpanel.util.image.ArgbImage;
 
 class PickerProtocolTest {
     private static final PickerModel MODEL = new PickerModel("Choose\nan app", "Turn the dial", List.of(
@@ -49,6 +53,23 @@ class PickerProtocolTest {
         assertEquals(0, status);
         assertEquals(List.of("highlight 0", "close"), backend.calls);
         assertEquals("chosen 1\n", out.toString(StandardCharsets.UTF_8).replace("\r", ""));
+    }
+
+    @Test
+    void anIconSurvivesTheTrip() {
+        var image = new ArgbImage(2, 1, new int[] { 0xFF102030, 0x80FFFFFF });
+        var line = PickerProtocol.icon(3, image);
+        assertEquals(PickerProtocol.ICON, PickerProtocol.command(line));
+        var icon = PickerProtocol.icon(PickerProtocol.argument(line));
+        assertNotNull(icon);
+        assertEquals(3, icon.row());
+        assertArrayEquals(image.argb(), icon.image().argb());
+    }
+
+    @Test
+    void anUnreadableIconIsNone() {
+        assertNull(PickerProtocol.icon("3 not-a-png"));
+        assertNull(PickerProtocol.icon("x"));
     }
 
     /** Chooses its highlighted row once the application closes it, and then reports a cancel that must be dropped. */

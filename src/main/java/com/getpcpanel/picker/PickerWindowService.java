@@ -18,6 +18,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.SystemUtils;
 
 import com.getpcpanel.util.concurrent.AppThreads;
+import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.io.FileUtil;
 import com.getpcpanel.util.os.ProcessHelper;
 import com.sun.jna.Function;
@@ -46,6 +47,9 @@ public class PickerWindowService {
     public interface Picker {
         /** Moves the highlight to row {@code index}. */
         void highlight(int index);
+
+        /** Gives row {@code row} its icon. */
+        void icon(int row, ArgbImage image);
 
         /** Closes the window; its listener hears nothing more. */
         void close();
@@ -128,6 +132,13 @@ public class PickerWindowService {
         @Override
         public void highlight(int index) {
             send(PickerProtocol.HIGHLIGHT + ' ' + index);
+        }
+
+        @Override
+        public void icon(int row, ArgbImage image) {
+            if (!closed) {
+                send(PickerProtocol.icon(row, image));
+            }
         }
 
         @Override

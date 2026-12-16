@@ -10,13 +10,17 @@ import java.util.concurrent.TimeUnit;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.ButtonFeedbackEvent;
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.IconService;
 import com.getpcpanel.commands.SoftTakeover;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.InputCapture;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.integration.volume.EverythingElse;
+import com.getpcpanel.integration.volume.IFocusRedirector;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
@@ -27,7 +31,9 @@ import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent.Kinds;
+import com.getpcpanel.util.concurrent.AppThreads;
 import com.getpcpanel.util.concurrent.Debouncer;
+import com.getpcpanel.util.image.ArgbImage;
 
 import io.quarkus.runtime.ShutdownEvent;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -41,10 +47,11 @@ import lombok.extern.log4j.Log4j2;
  * Choosing the app a dial controls from the panel ({@link com.getpcpanel.integration.volume.command.CommandVolumeChooseApp}).
  *
  * <p>One choosing session runs at a time. It lists the apps with sound (playing ones first, then the dial's own apps
- * that have none right now) in a picker window, and while it runs it holds two of the device's controls: the dial,
- * whose turning moves the highlight ({@link ChooseAppScroll}) instead of changing a volume, and the button that opened
- * it, whose next press chooses the highlighted app. A click in the window chooses too; Esc, Cancel, opening another
- * session or {@value #IDLE_TIMEOUT_S} s without input end it without a change. Where no window can be shown the
+ * that have none right now, leaving out apps whose volume an integration such as Wave Link sets) in a picker window,
+ * and while it runs it holds two of the device's controls: the dial, whose turning moves the highlight
+ * ({@link ChooseAppScroll}) instead of changing a volume, and the button that opened it, whose next press chooses the
+ * highlighted app. A click in the window chooses too; Esc, Cancel, going to another window, opening another session or
+ * {@value #IDLE_TIMEOUT_S} s without input end it without a change. Where no window can be shown the
  * session still runs, with the overlay naming the highlighted app.
  *
  * <p>A choice rewrites the dial's actions in its device's active profile ({@link ChooseAppAssignment}) and saves, one
@@ -57,6 +64,8 @@ import lombok.extern.log4j.Log4j2;
 @ApplicationScoped
 public class ChooseAppService implements InputCapture {
     static final long IDLE_TIMEOUT_S = 60;
+    /** The size icons are sent to the window at: the picker's 20-pixel icons at up to 160 % scaling. */
+    private static final int ICON_SIZE = 32;
 
     @Inject ISndCtrl sndCtrl;
     @Inject DeviceHolder devices;
@@ -67,6 +76,8 @@ public class ChooseAppService implements InputCapture {
     @Inject Debouncer debouncer;
     @Inject Event<Object> eventBus;
     @Inject Instance<ChooseTargetSource> sources;
+    @Inject Instance<IFocusRedirector> redirectors;
+    @Inject IconService icons;
 
     private @Nullable Session session;
     /** Buttons whose press a session took, so their release is taken too. */
@@ -109,7 +120,7 @@ public class ChooseAppService implements InputCapture {
         }
         var dial = baseLayer.effectiveDial(serial, device.currentProfile(), control);
         var targets = new ArrayList<ChooseTarget>();
-        candidates(sndCtrl.audioApps(), ChooseAppAssignment.assigned(dial)).forEach(app -> targets.add(new AppTarget(app)));
+        candidates(withOwnVolume(sndCtrl.audioApps()), ChooseAppAssignment.assigned(dial)).forEach(app -> targets.add(new AppTarget(app)));
         if (options.integrations()) {
             targets.addAll(integrationTargets());
         }
@@ -140,13 +151,67 @@ public class ChooseAppService implements InputCapture {
             synchronized (this) {
                 if (session == created) {
                     created.window = window;
-                    return;
+                    // The dial may have moved the highlight while the window started; it shows the row it opened on.
+                    if (created.scroll.index() != model.highlight()) {
+                        window.highlight(created.scroll.index());
+                    }
                 }
+            }
+            if (created.window == window) {
+                AppThreads.named("Picker icons", true, () -> sendIcons(created, window)).start();
+                return;
             }
             window.close(); // ended while it opened
         } catch (IOException | RuntimeException e) {
             log.warn("No picker window; the overlay shows the highlighted app instead", e);
             created.windowUnavailable();
+        }
+    }
+
+    /**
+     * {@code apps} without those whose volume an integration sets instead (an app in a Wave Link channel): their own
+     * volume changes nothing that is heard. The integration's level is offered as its own row instead.
+     */
+    private List<AudioApp> withOwnVolume(List<AudioApp> apps) {
+        return apps.stream().filter(app -> redirectors.stream().noneMatch(redirector -> manages(redirector, app))).toList();
+    }
+
+    private static boolean manages(IFocusRedirector redirector, AudioApp app) {
+        try {
+            return redirector.managesFocusApp(app.name());
+        } catch (RuntimeException e) {
+            log.debug("Unable to ask {} about {}", redirector.getClass().getSimpleName(), app.name(), e);
+            return false;
+        }
+    }
+
+    /**
+     * Sends each row's icon to the open window, once it shows: finding them can take a moment per app, which the
+     * window does not wait for. Stops when the session ends.
+     */
+    private void sendIcons(Session open, PickerWindowService.Picker window) {
+        for (var row = 0; row < open.targets.size(); row++) {
+            synchronized (this) {
+                if (session != open) {
+                    return;
+                }
+            }
+            var icon = iconOf(open.targets.get(row));
+            if (icon != null) {
+                window.icon(row, icon.scaledToFit(ICON_SIZE));
+            }
+        }
+    }
+
+    /** The icon of the dial action {@code target} would put on the dial, as the overlay shows it; null for none. */
+    @Nullable
+    private ArgbImage iconOf(ChooseTarget target) {
+        try {
+            var image = icons.getImageFrom(new Commands(List.of(target.create(DialCommandParams.DEFAULT)), null), null);
+            return icons.isDefault(image) ? null : image;
+        } catch (RuntimeException e) {
+            log.debug("No icon for {}", target.label(), e);
+            return null;
         }
     }
 

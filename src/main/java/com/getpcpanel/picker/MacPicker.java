@@ -44,7 +44,7 @@ final class MacPicker implements PickerBackend {
     private static final double MIN_WIDTH = 320;
     private static final int NO_HIGHLIGHT = Integer.MIN_VALUE;
 
-    /** {@code - (void)action:(id)sender}, and {@code windowWillClose:(NSNotification *)}. */
+    /** {@code - (void)action:(id)sender}, and the window notifications ({@code windowWillClose:(NSNotification *)}). */
     public interface ActionImp extends Callback {
         void invoke(Pointer self, Pointer cmd, Pointer sender);
     }
@@ -56,6 +56,8 @@ final class MacPicker implements PickerBackend {
     private final ActionImp onPick = (self, cmd, sender) -> guard(() -> choose((int) Pointer.nativeValue(msg(sender, "tag"))));
     private final ActionImp onCancel = (self, cmd, sender) -> guard(this::cancel);
     private final ActionImp onWillClose = (self, cmd, notification) -> guard(this::closed);
+    /** The window stopped being the key window (the user went elsewhere): that ends the picker like Esc does. */
+    private final ActionImp onResignKey = (self, cmd, notification) -> guard(this::cancel);
 
     // Main thread only.
     private final List<Pointer> buttons = new ArrayList<>();
@@ -263,6 +265,7 @@ final class MacPicker implements PickerBackend {
         addMethod(created, "pick:", onPick);
         addMethod(created, "cancel:", onCancel);
         addMethod(created, "windowWillClose:", onWillClose);
+        addMethod(created, "windowDidResignKey:", onResignKey);
         objc("objc_registerClassPair").invokeVoid(new Object[] { created });
         return created;
     }

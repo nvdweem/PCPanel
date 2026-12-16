@@ -1,5 +1,7 @@
 package com.getpcpanel.picker;
 
+import com.getpcpanel.util.image.ArgbImage;
+
 /** A platform's picker window, run by {@link PickerMain}. */
 interface PickerBackend {
     /**
@@ -10,6 +12,10 @@ interface PickerBackend {
 
     /** Moves the highlight to row {@code index}. Safe from any thread, also before the window shows. */
     void highlight(int index);
+
+    /** Gives row {@code row} its icon. Safe from any thread once the window shows; a window that draws none ignores it. */
+    default void icon(int row, ArgbImage image) {
+    }
 
     /** Closes the window without a choice, which ends {@link #run}. Safe from any thread, also before it shows. */
     void close();

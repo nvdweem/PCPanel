@@ -88,6 +88,11 @@ public final class PickerMain {
                 var command = PickerProtocol.command(line);
                 if (PickerProtocol.HIGHLIGHT.equals(command)) {
                     PickerProtocol.index(PickerProtocol.argument(line)).ifPresent(window::highlight);
+                } else if (PickerProtocol.ICON.equals(command)) {
+                    var icon = PickerProtocol.icon(PickerProtocol.argument(line));
+                    if (icon != null) {
+                        window.icon(icon.row(), icon.image());
+                    }
                 } else if (PickerProtocol.CLOSE.equals(command)) {
                     window.close();
                 }

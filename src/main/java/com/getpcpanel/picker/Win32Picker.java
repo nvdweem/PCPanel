@@ -1,6 +1,8 @@
 package com.getpcpanel.picker;
 
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -8,6 +10,7 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.picker.PickerPainter.Theme;
 import com.getpcpanel.util.gdiplus.GdiCanvas;
+import com.getpcpanel.util.image.ArgbImage;
 import com.sun.jna.Function;
 import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
@@ -35,7 +38,7 @@ import com.sun.jna.platform.win32.WinUser.WindowProc;
  * Cancel button. It follows the apps' light or dark mode in the Windows 11 style: a title bar in the window's own
  * colour, rounded corners, flat rows with the highlighted one a rounded fill marked with the accent colour. The rows
  * and the button are drawn with GDI+ ({@link PickerPainter}), so their rounded edges and text are smooth. A click or Enter
- * chooses a row, the arrow keys move the highlight, Esc closes the window.
+ * chooses a row, the arrow keys move the highlight, Esc closes the window, and so does going to another window.
  *
  * <p>The window is themed before it is first shown, and takes the foreground by attaching to the input of the window
  * that has it, since a background process may not simply take it (Windows would flash the window instead).
@@ -90,6 +93,8 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int RRF_RT_REG_DWORD = 0x10;
 
     private static final int WM_DESTROY = 0x0002;
+    private static final int WM_ACTIVATE = 0x0006;
+    private static final int WA_INACTIVE = 0;
     private static final int WM_SETFOCUS = 0x0007;
     private static final int WM_CLOSE = 0x0010;
     private static final int WM_SETFONT = 0x0030;
@@ -105,6 +110,8 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int LB_SETCURSEL = 0x0186;
     private static final int LB_GETCURSEL = 0x0188;
     private static final int LB_ITEMFROMPOINT = 0x01A9;
+    private static final int LB_GETITEMRECT = 0x0198;
+    private static final int LB_ERR = -1;
     private static final int LBN_SELCHANGE = 1;
     private static final int BN_CLICKED = 0;
     private static final int VK_RETURN = 0x0D;
@@ -130,11 +137,13 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int MEASUREITEM_HEIGHT = 16;
 
     private final AtomicInteger pendingHighlight = new AtomicInteger(NO_HIGHLIGHT);
+    private final Queue<PickerProtocol.Icon> pendingIcons = new ConcurrentLinkedQueue<>();
     private volatile boolean closePending;
     private volatile @Nullable HWND hwnd;
 
     // UI thread only.
     private List<PickerModel.Item> items = List.of();
+    private ArgbImage[] icons = new ArgbImage[0];
     private @Nullable PickerListener listener;
     private @Nullable HWND list;
     private @Nullable Pointer font;
@@ -148,10 +157,11 @@ final class Win32Picker implements PickerBackend, WindowProc {
     public int run(PickerModel model, PickerListener listener) {
         this.listener = listener;
         items = model.items();
+        icons = new ArgbImage[items.size()];
         Function.getFunction("user32", "SetProcessDpiAwarenessContext").invokeInt(new Object[] { new Pointer(PER_MONITOR_AWARE_V2) });
         scale = Function.getFunction("user32", "GetDpiForSystem").invokeInt(new Object[0]) / 96.0;
         theme = appsUseDarkMode() ? Theme.DARK : Theme.LIGHT;
-        painter = new PickerPainter(theme, accent(theme), scale, fontFamilies());
+        painter = new PickerPainter(theme, accent(theme), scale, Win32Picker::fontInstalled);
         background = solidBrush(colorRef(theme.background()));
         font = createFont(FW_NORMAL);
 
@@ -227,13 +237,13 @@ final class Win32Picker implements PickerBackend, WindowProc {
         return colorRef(Function.getFunction("user32", "GetSysColor").invokeInt(new Object[] { COLOR_HIGHLIGHT }));
     }
 
-    /** The installed font families, or none when GDI+ cannot list them (the painter then uses Segoe UI). */
-    private static List<String> fontFamilies() {
+    /** Whether a font family is installed; none is when GDI+ cannot say (the painter then uses Segoe UI). */
+    private static boolean fontInstalled(String family) {
         try {
-            return GdiCanvas.fontFamilies();
+            return GdiCanvas.isInstalled(family);
         } catch (RuntimeException | UnsatisfiedLinkError e) {
-            PickerMain.log("Could not list the fonts: " + e);
-            return List.of();
+            PickerMain.log("Could not look up the font " + family + ": " + e);
+            return false;
         }
     }
 
@@ -273,6 +283,12 @@ final class Win32Picker implements PickerBackend, WindowProc {
     @Override
     public void highlight(int index) {
         pendingHighlight.set(index);
+        wake();
+    }
+
+    @Override
+    public void icon(int row, ArgbImage image) {
+        pendingIcons.add(new PickerProtocol.Icon(row, image));
         wake();
     }
 
@@ -381,6 +397,18 @@ final class Win32Picker implements PickerBackend, WindowProc {
             User32.INSTANCE.DestroyWindow(hwnd);
             return;
         }
+        PickerProtocol.Icon icon;
+        //noinspection NestedAssignment
+        while ((icon = pendingIcons.poll()) != null) {
+            if (icon.row() >= 0 && icon.row() < icons.length) {
+                icons[icon.row()] = icon.image();
+                try (var rect = new Memory(16)) {
+                    if (send(list, LB_GETITEMRECT, icon.row(), Pointer.nativeValue(rect)) != LB_ERR) {
+                        Function.getFunction("user32", "InvalidateRect").invokeInt(new Object[] { list, rect, 0 });
+                    }
+                }
+            }
+        }
         var index = pendingHighlight.getAndSet(NO_HIGHLIGHT);
         if (index != NO_HIGHLIGHT && index >= 0 && index < items.size()) {
             send(list, LB_SETCURSEL, index, 0); // Sends no LBN_SELCHANGE, so this is not reported back.
@@ -393,6 +421,13 @@ final class Win32Picker implements PickerBackend, WindowProc {
             case WM_COMMANDS -> {
                 runCommands();
                 return new LRESULT(0);
+            }
+            case WM_ACTIVATE -> {
+                // The user went to another window: that ends the picker like Esc does. Posted, so the window is not
+                // destroyed while Windows is still switching the activation.
+                if ((wParam.longValue() & 0xFFFF) == WA_INACTIVE && !finished) {
+                    User32.INSTANCE.PostMessage(window, WM_CLOSE, new WPARAM(0), new LPARAM(0));
+                }
             }
             case WM_SETFOCUS -> {
                 // The window takes the focus whenever it is activated; the keys belong to the list.
@@ -523,7 +558,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         }
         var selected = (draw.getInt(DRAWITEM_ITEM_STATE) & ODS_SELECTED) != 0;
         var rect = rectAt(draw);
-        paint(draw.getPointer(DRAWITEM_HDC), rect, canvas -> painter.paintRow(canvas, items.get(index), selected));
+        paint(draw.getPointer(DRAWITEM_HDC), rect, canvas -> painter.paintRow(canvas, items.get(index), selected, icons[index]));
     }
 
     /** The Cancel button, drawn by the painter: pressed while held, outlined in the accent while it has the focus. */

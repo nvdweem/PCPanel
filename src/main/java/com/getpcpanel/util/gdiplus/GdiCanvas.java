@@ -315,6 +315,17 @@ public final class GdiCanvas implements AutoCloseable {
         pixels.close();
     }
 
+    /** Whether the font family {@code family} is installed, so {@link #setFont} draws with it rather than a fallback. */
+    public static boolean isInstalled(String family) {
+        startGdiPlus();
+        var ref = new PointerByReference();
+        if (gdi().GdipCreateFontFamilyFromName(new WString(family), null, ref) != 0) {
+            return false;
+        }
+        gdi().GdipDeleteFontFamily(ref.getValue());
+        return true;
+    }
+
     /** The names of the installed font families, which are the ones {@link #setFont} can draw with. */
     public static List<String> fontFamilies() {
         startGdiPlus();

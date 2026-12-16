@@ -58,6 +58,11 @@ final class GtkPicker implements PickerBackend {
         cancel();
         return 0;
     };
+    /** The window lost the focus (the user went elsewhere): that ends the picker like Esc does. */
+    private final SignalProc onActiveChanged = (widget, b, c, d) -> {
+        activeChanged();
+        return 0;
+    };
     private final SignalProc onKey4 = (controller, keyval, keycode, state) -> key((int) Pointer.nativeValue(keyval));
     private final SignalProc onKey3 = (widget, event, c, d) -> key3(event);
     private final SourceProc onCommands = data -> runCommands();
@@ -74,6 +79,7 @@ final class GtkPicker implements PickerBackend {
     private @Nullable PickerListener listener;
     private boolean selecting;
     private boolean finished;
+    private boolean wasActive;
 
     @Override
     public int run(PickerModel model, PickerListener listener) {
@@ -196,6 +202,7 @@ final class GtkPicker implements PickerBackend {
             connect(window, "delete-event", onCloseRequest);
         }
         connect(window, "destroy", onDestroy);
+        connect(window, "notify::is-active", onActiveChanged);
         connect(list, "row-activated", onRowActivated);
         connect(list, "row-selected", onRowSelected);
         connect(cancel, "clicked", onCancelClicked);
@@ -337,6 +344,19 @@ final class GtkPicker implements PickerBackend {
             return key(keyval.getValue());
         }
         return 0;
+    }
+
+    /** Cancels once the window, having had the focus, loses it; a window that never got it stays. */
+    private void activeChanged() {
+        if (window == null) {
+            return;
+        }
+        var active = gtk.getFunction("gtk_window_is_active").invokeInt(new Object[] { window }) != 0;
+        if (active) {
+            wasActive = true;
+        } else if (wasActive) {
+            cancel();
+        }
     }
 
     private void cancel() {

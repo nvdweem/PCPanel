@@ -3,17 +3,23 @@ package com.getpcpanel.picker;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.OptionalInt;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.util.image.ArgbImage;
+import com.getpcpanel.util.image.PngDecoder;
+import com.getpcpanel.util.image.PngEncoder;
+
 /**
  * The lines the application and its picker window exchange, one message per line, UTF-8.
  *
  * <p>To the window (its stdin): {@code title <text>}, {@code hint <text>}, {@code item <m|-> <label>\t<detail>} per
- * row, then {@code show <row>} to open it with that row highlighted; once it shows, {@code highlight <row>} and
- * {@code close}. The end of the input closes the window too.
+ * row, then {@code show <row>} to open it with that row highlighted; once it shows, {@code highlight <row>},
+ * {@code icon <row> <png, base64>} as each row's icon is found, and {@code close}. The end of the input closes the
+ * window too. A window that draws no icons skips their lines.
  *
  * <p>From the window (its stdout): {@code highlight <row>} when the user moves the highlight in the window,
  * {@code chosen <row>} or {@code cancel}, the last line it writes.
@@ -24,6 +30,7 @@ public final class PickerProtocol {
     static final String ITEM = "item";
     static final String SHOW = "show";
     static final String HIGHLIGHT = "highlight";
+    static final String ICON = "icon";
     static final String CLOSE = "close";
     static final String CHOSEN = "chosen";
     static final String CANCEL = "cancel";
@@ -67,6 +74,30 @@ public final class PickerProtocol {
             }
         }
         return null;
+    }
+
+    /** A row's icon, as the window receives it. */
+    record Icon(int row, ArgbImage image) {
+    }
+
+    /** The line that gives row {@code row} its icon. */
+    public static String icon(int row, ArgbImage image) {
+        return ICON + ' ' + row + ' ' + Base64.getEncoder().encodeToString(PngEncoder.encode(image));
+    }
+
+    /** The icon an {@code icon} line's argument carries; null when it carries none that can be read. */
+    @Nullable
+    static Icon icon(String argument) {
+        var space = argument.indexOf(' ');
+        var row = index(space < 0 ? "" : argument.substring(0, space));
+        if (row.isEmpty()) {
+            return null;
+        }
+        try {
+            return new Icon(row.getAsInt(), PngDecoder.decode(Base64.getDecoder().decode(argument.substring(space + 1).trim())));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static PickerModel.Item item(String argument) {

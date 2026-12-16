@@ -594,10 +594,14 @@ its own polling event loop on the first thread). Its JNA callbacks are registere
 `InputInterpreter` asks after debouncing: the target dial's readings move the highlight (`ChooseAppScroll`: the outer
 10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was) instead of changing
 a volume, and the opening button's next press (and its release) chooses. The app list is `ISndCtrl.audioApps()`
-(`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects), wrapped as
+(`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects), less the apps
+an `IFocusRedirector` `managesFocusApp` (in a Wave Link channel, so their own volume is not what is heard), wrapped as
 `AppTarget`s; with the action's `integrations` (default on) every `ChooseTargetSource` bean adds its connected levels
 after them (`WaveLinkChooseTargets` channels and mixes, `SonarChooseTargets`, `VoicemeeterChooseTargets` strip/bus gain,
-`ObsChooseTargets`), each a `ChooseTarget` that says which dial action controls it and creates one. A choice rewrites
+`ObsChooseTargets`), each a `ChooseTarget` that says which dial action controls it and creates one. Once the window shows, a thread
+sends each row's icon (the `IconService` icon of the action the row would create, scaled to 32 px) as `icon` lines,
+which only `Win32Picker` draws; a highlight the dial moved while the window started is sent then too. Every backend
+cancels when its window loses the focus (`WM_ACTIVATE`, GTK's `is-active`, `windowDidResignKey:`). A choice rewrites
 the dial's actions in the active profile (`ChooseAppAssignment`: replace puts the target in place of the first
 *choosable* action, an App volume action or a level action a source `owns`, keeping its dial settings and dropping the
 other choosable ones; add appends an app to the App volume action, or gives an integration target its own action, and
