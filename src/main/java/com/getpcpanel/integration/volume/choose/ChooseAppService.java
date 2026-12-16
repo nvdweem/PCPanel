@@ -29,6 +29,7 @@ import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.picker.PickerListener;
 import com.getpcpanel.picker.PickerModel;
+import com.getpcpanel.picker.PickerTrace;
 import com.getpcpanel.picker.PickerWindowService;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
@@ -199,7 +200,9 @@ public class ChooseAppService implements InputCapture {
                     return;
                 }
             }
+            var started = System.nanoTime();
             var icon = iconOf(open.targets.get(row));
+            PickerTrace.event("app: icon of row " + row + (icon == null ? " none" : "") + " found in " + PickerTrace.since(started));
             if (icon != null) {
                 window.icon(row, icon.scaledToFit(ICON_SIZE));
             }
@@ -285,6 +288,7 @@ public class ChooseAppService implements InputCapture {
             }
             moved = current.scroll.move(value);
         }
+        PickerTrace.event("app: dial reading " + value + " -> row " + current.scroll.index() + (moved ? " (moved)" : ""));
         touch(current);
         if (moved) {
             current.showHighlight();

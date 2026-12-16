@@ -16,7 +16,7 @@ import com.getpcpanel.util.image.PngEncoder;
 /**
  * The lines the application and its picker window exchange, one message per line, UTF-8.
  *
- * <p>To the window (its stdin): {@code title <text>}, {@code hint <text>}, {@code item <m|-> <label>\t<detail>} per
+ * <p>To the window (its stdin): {@code trace} to record a timeline ({@link PickerTrace}), {@code title <text>}, {@code hint <text>}, {@code item <m|-> <label>\t<detail>} per
  * row, then {@code show <row>} to open it with that row highlighted; once it shows, {@code highlight <row>},
  * {@code icon <row> <png, base64>} as each row's icon is found, and {@code close}. The end of the input closes the
  * window too. A window that draws no icons skips their lines.
@@ -25,6 +25,7 @@ import com.getpcpanel.util.image.PngEncoder;
  * {@code chosen <row>} or {@code cancel}, the last line it writes.
  */
 public final class PickerProtocol {
+    static final String TRACE = "trace";
     static final String TITLE = "title";
     static final String HINT = "hint";
     static final String ITEM = "item";
@@ -62,6 +63,7 @@ public final class PickerProtocol {
             var command = command(line);
             var argument = argument(line);
             switch (command) {
+                case TRACE -> PickerTrace.set(true, PickerMain::log);
                 case TITLE -> title = argument;
                 case HINT -> hint = argument;
                 case ITEM -> items.add(item(argument));

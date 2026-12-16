@@ -97,8 +97,10 @@ public final class PickerMain {
             while ((line = input.readLine()) != null) {
                 var command = PickerProtocol.command(line);
                 if (PickerProtocol.HIGHLIGHT.equals(command)) {
+                    PickerTrace.event("window: read highlight " + PickerProtocol.argument(line));
                     PickerProtocol.index(PickerProtocol.argument(line)).ifPresent(window::highlight);
                 } else if (PickerProtocol.ICON.equals(command)) {
+                    PickerTrace.event("window: read icon " + PickerProtocol.argument(line).split(" ", 2)[0] + " (" + line.length() + " chars)");
                     icons.add(PickerProtocol.argument(line));
                 } else if (PickerProtocol.CLOSE.equals(command)) {
                     window.close();
@@ -114,7 +116,10 @@ public final class PickerMain {
     private static void decodeIcons(BlockingQueue<String> icons, PickerBackend window) {
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                var icon = PickerProtocol.icon(icons.take());
+                var line = icons.take();
+                var started = System.nanoTime();
+                var icon = PickerProtocol.icon(line);
+                PickerTrace.event("window: decoded icon " + line.split(" ", 2)[0] + " in " + PickerTrace.since(started));
                 if (icon != null) {
                     window.icon(icon.row(), icon.image());
                 }

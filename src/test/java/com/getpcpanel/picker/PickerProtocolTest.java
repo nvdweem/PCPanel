@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -64,6 +65,16 @@ class PickerProtocolTest {
         assertNotNull(icon);
         assertEquals(3, icon.row());
         assertArrayEquals(image.argb(), icon.image().argb());
+    }
+
+    @Test
+    void aTraceLineTurnsTracingOn() throws Exception {
+        try {
+            PickerProtocol.readModel(new BufferedReader(new StringReader("trace\ntitle T\nshow 0\n")));
+            assertTrue(PickerTrace.on());
+        } finally {
+            PickerTrace.set(false, PickerMain::log);
+        }
     }
 
     @Test

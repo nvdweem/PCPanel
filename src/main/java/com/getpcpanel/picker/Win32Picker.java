@@ -118,6 +118,11 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int LB_ITEMFROMPOINT = 0x01A9;
     private static final int LB_GETITEMRECT = 0x0198;
     private static final int LB_ERR = -1;
+    private static final int LB_GETTOPINDEX = 0x018E;
+    private static final int SPI_GETLISTBOXSMOOTHSCROLLING = 0x1006;
+    private static final int SPI_GETCLIENTAREAANIMATION = 0x1042;
+    /** A message that takes longer than this to handle is traced. */
+    private static final long SLOW_MESSAGE_NANOS = 4_000_000;
     private static final int LBN_SELCHANGE = 1;
     private static final int BN_CLICKED = 0;
     private static final int VK_RETURN = 0x0D;
@@ -194,8 +199,13 @@ final class Win32Picker implements PickerBackend, WindowProc {
         int got;
         //noinspection NestedAssignment
         while ((got = User32.INSTANCE.GetMessage(msg, null, 0, 0)) != 0 && got != -1) {
+            var started = System.nanoTime();
             User32.INSTANCE.TranslateMessage(msg);
             User32.INSTANCE.DispatchMessage(msg);
+            if (PickerTrace.on() && System.nanoTime() - started > SLOW_MESSAGE_NANOS) {
+                PickerTrace.event("window: message 0x" + Integer.toHexString(msg.message) + " to the " + (msg.hWnd != null && msg.hWnd.equals(list) ? "list" : "window")
+                        + " took " + PickerTrace.since(started));
+            }
         }
         deleteObject(font);
         deleteObject(background);
@@ -390,7 +400,9 @@ final class Win32Picker implements PickerBackend, WindowProc {
         }
         send(list, LB_SETCURSEL, model.highlight(), 0);
 
+        PickerTrace.event("window: smooth list scrolling " + systemFlag(SPI_GETLISTBOXSMOOTHSCROLLING) + ", animations " + systemFlag(SPI_GETCLIENTAREAANIMATION));
         showActive(window, list);
+        PickerTrace.event("window: shown");
         Function.getFunction("user32", "SetTimer").invokePointer(new Object[] { window, new Pointer(PRERENDER_TIMER), 1, null });
         return window;
     }
@@ -425,6 +437,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         while ((icon = pendingIcons.poll()) != null) {
             if (icon.row() >= 0 && icon.row() < icons.length) {
                 icons[icon.row()] = icon.image();
+                PickerTrace.event("window: icon " + icon.row() + " applied");
                 rendered[icon.row()] = new Memory[2];
                 try (var rect = new Memory(16)) {
                     if (send(list, LB_GETITEMRECT, icon.row(), Pointer.nativeValue(rect)) != LB_ERR) {
@@ -439,7 +452,10 @@ final class Win32Picker implements PickerBackend, WindowProc {
             PickerMain.log("A highlight waited " + waited / 1_000_000 + " ms for the window");
         }
         if (index != NO_HIGHLIGHT && index >= 0 && index < items.size()) {
+            var top = send(list, LB_GETTOPINDEX, 0, 0);
+            var started = System.nanoTime();
             send(list, LB_SETCURSEL, index, 0); // Sends no LBN_SELCHANGE, so this is not reported back.
+            PickerTrace.event("window: selected row " + index + " in " + PickerTrace.since(started) + ", top row " + top + " -> " + send(list, LB_GETTOPINDEX, 0, 0));
         }
     }
 
@@ -593,10 +609,12 @@ final class Win32Picker implements PickerBackend, WindowProc {
         var started = System.nanoTime();
         var selected = (draw.getInt(DRAWITEM_ITEM_STATE) & ODS_SELECTED) != 0;
         var rect = rectAt(draw);
+        var kept = renderedWidth == rect.right - rect.left && rendered[index][selected ? 1 : 0] != null;
         var pixels = rendered(index, selected, rect.right - rect.left, rect.bottom - rect.top);
         if (pixels != null) {
             copy(draw.getPointer(DRAWITEM_HDC), rect, pixels);
         }
+        PickerTrace.event("window: painted row " + index + (selected ? " highlighted" : "") + (kept ? " from kept pixels" : " drawn") + " in " + PickerTrace.since(started));
         var took = System.nanoTime() - started;
         if (took > SLOW_PAINT_NANOS) {
             PickerMain.log("Painting row " + index + (selected ? " (highlighted)" : "") + " took " + took / 1_000_000 + " ms");
@@ -655,12 +673,23 @@ final class Win32Picker implements PickerBackend, WindowProc {
         for (var row = 0; row < rendered.length; row++) {
             for (var slot = 0; slot < 2; slot++) {
                 if (rendered[row][slot] == null) {
+                    var started = System.nanoTime();
                     rendered(row, slot == 1, renderedWidth, renderedHeight);
+                    PickerTrace.event("window: drew row " + row + (slot == 1 ? " highlighted" : "") + " ahead in " + PickerTrace.since(started));
                     return;
                 }
             }
         }
         Function.getFunction("user32", "KillTimer").invokeInt(new Object[] { window, new Pointer(PRERENDER_TIMER) });
+    }
+
+    /** A Windows setting that is on or off, as {@code SystemParametersInfo} reads it. */
+    private static String systemFlag(int action) {
+        try (var value = new Memory(4)) {
+            value.setInt(0, 0);
+            Function.getFunction("user32", "SystemParametersInfoW").invokeInt(new Object[] { action, 0, value, 0 });
+            return value.getInt(0) != 0 ? "on" : "off";
+        }
     }
 
     /** Copies opaque premultiplied pixels the size of {@code rect} onto {@code hdc} there. */

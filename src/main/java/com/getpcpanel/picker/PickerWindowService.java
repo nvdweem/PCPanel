@@ -74,12 +74,18 @@ public class PickerWindowService {
             // Windows only lets the process the user last used bring a window to the front; pass that on.
             Function.getFunction("user32", "AllowSetForegroundWindow").invokeInt(new Object[] { (int) process.pid() });
         }
+        PickerTrace.set(PickerTrace.enabledIn(fileUtil.getRoot().toPath()), line -> log.info(line));
+        PickerTrace.event("app: started the window process (pid " + process.pid() + ")");
         var picker = new ChildPicker(process, listener);
         open = picker;
+        if (PickerTrace.on()) {
+            picker.send(PickerProtocol.TRACE);
+        }
         if (!picker.sendAll(PickerProtocol.encode(model))) {
             picker.close();
             throw new IOException("The picker window did not take its rows");
         }
+        PickerTrace.event("app: sent the model (" + model.items().size() + " rows)");
         picker.startWriting();
         AppThreads.named("Picker window", true, picker::readAnswers).start();
         log.debug("Opened a picker window (pid {}) with {} rows", process.pid(), model.items().size());
@@ -153,6 +159,7 @@ public class PickerWindowService {
                         highlightQueued = System.nanoTime();
                     }
                     pendingHighlight = PickerProtocol.HIGHLIGHT + ' ' + index; // only the newest one matters
+                    PickerTrace.event("app: queued highlight " + index);
                     outbox.notifyAll();
                 }
             }
@@ -168,6 +175,7 @@ public class PickerWindowService {
                 if (!closing) {
                     outbox.add(line);
                     outbox.notifyAll();
+                    PickerTrace.event("app: queued icon " + row + " (" + line.length() + " chars, " + outbox.size() + " waiting)");
                 }
             }
         }
@@ -246,7 +254,9 @@ public class PickerWindowService {
                         break;
                     }
                 }
+                var started = System.nanoTime();
                 send(next);
+                PickerTrace.event("app: wrote " + PickerProtocol.command(next) + ' ' + PickerProtocol.argument(next).split(" ", 2)[0] + " in " + PickerTrace.since(started));
             }
             finish();
         }
@@ -261,7 +271,7 @@ public class PickerWindowService {
             }
         }
 
-        private boolean send(String line) {
+        boolean send(String line) {
             try {
                 input.write(line);
                 input.write('\n');
