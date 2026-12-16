@@ -684,8 +684,9 @@ Wave Link RPC client), `osc/`, `mqtt/` (Eclipse Paho mqttv5), `homeassistant/`, 
 feature families `volume/`, `keyboard/`, `program/`, `analogbands/`, `display/`, `profile/`, `dialvalue/` (the *Set dial
 value* button action), and `device/` (the brightness command only). Each owns its `command/` + `CommandModule` and (where applicable) its REST,
 SPI impls, and service. The on-screen volume overlay lives in `integration/volume/overlay/`: a Win32 JNA
-layered window on Windows (`Win32VolumeOverlay`), drawn with **GDI+** over JNA (`GdiPlus` is the binding of
-`gdiplus.dll`'s flat API, `GdiCanvas` the drawing surface, `OverlayRenderer` the layout; the settings preview and
+layered window on Windows (`Win32VolumeOverlay`), drawn with **GDI+** over JNA (`util/gdiplus/`: `GdiPlus` is the
+binding of `gdiplus.dll`'s flat API, `GdiCanvas` the drawing surface, shared with the picker window;
+`OverlayRenderer` the layout; the settings preview and
 the font picker's list come from the same code, so tests of it run on Windows only), and a
 desktop-drawn OSD over D-Bus on Linux/Wayland (`LinuxOverlay`) — KDE Plasma's native volume
 OSD (`org.kde.osdService.volumeChanged`, the same real-time bar as Plasma's own volume keys) when

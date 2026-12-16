@@ -6,7 +6,7 @@ import com.getpcpanel.integration.clipboard.platform.windows.WinClipboardUser32;
 import com.getpcpanel.integration.display.platform.windows.WinDisplayUser32;
 import com.getpcpanel.integration.display.platform.windows.WinDxva2;
 import com.getpcpanel.integration.program.platform.windows.WinDwmapi;
-import com.getpcpanel.integration.volume.overlay.GdiPlus;
+import com.getpcpanel.util.gdiplus.GdiPlus;
 import com.getpcpanel.sensors.platform.windows.WinPdh;
 import com.getpcpanel.integration.volume.platform.windows.WinNtDll;
 import com.getpcpanel.sleepdetection.Win32Desktop;

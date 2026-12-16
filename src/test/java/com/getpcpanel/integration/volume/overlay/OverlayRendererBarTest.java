@@ -8,6 +8,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.gdiplus.GdiCanvas;
 import com.getpcpanel.util.image.ArgbImage;
 
 /**

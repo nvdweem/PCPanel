@@ -1,4 +1,4 @@
-package com.getpcpanel.integration.volume.overlay;
+package com.getpcpanel.util.gdiplus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +23,7 @@ import com.sun.jna.ptr.ShortByReference;
  *
  * <p>A canvas belongs to the thread that uses it and is closed after use; it holds native memory and GDI+ objects.
  */
-final class GdiCanvas implements AutoCloseable {
+public final class GdiCanvas implements AutoCloseable {
     private static final int LF_FACESIZE = 32;
     private static boolean started;
 
@@ -38,7 +38,7 @@ final class GdiCanvas implements AutoCloseable {
     private int fontStyle;
     private float fontSize;
 
-    GdiCanvas(int width, int height) {
+    public GdiCanvas(int width, int height) {
         startGdiPlus();
         this.width = width;
         this.height = height;
@@ -85,21 +85,21 @@ final class GdiCanvas implements AutoCloseable {
         return own.getValue();
     }
 
-    int width() {
+    public int width() {
         return width;
     }
 
-    int height() {
+    public int height() {
         return height;
     }
 
     /** Whether the edges of shapes are smoothed, which they are unless this turns it off. */
-    void antialias(boolean on) {
+    public void antialias(boolean on) {
         gdi().GdipSetSmoothingMode(graphics, on ? GdiPlus.SMOOTHING_ANTIALIAS : GdiPlus.SMOOTHING_NONE);
     }
 
     /** A rectangle whose corners are rounded by an ellipse {@code arc} wide and high, as {@code RoundRectangle2D}. */
-    void fillRoundRect(float x, float y, float w, float h, float arc, int argb) {
+    public void fillRoundRect(float x, float y, float w, float h, float arc, int argb) {
         var brush = solid(argb);
         try {
             fillRoundRect(x, y, w, h, arc, brush);
@@ -109,7 +109,7 @@ final class GdiCanvas implements AutoCloseable {
     }
 
     /** As {@link #fillRoundRect(float, float, float, float, float, int)}, filled with a color running from one point to another. */
-    void fillRoundRect(float x, float y, float w, float h, float arc, float x1, float y1, int argb1, float x2, float y2, int argb2) {
+    public void fillRoundRect(float x, float y, float w, float h, float arc, float x1, float y1, int argb1, float x2, float y2, int argb2) {
         var ref = new PointerByReference();
         // Flipped tiling: a pixel that falls just past an end of the gradient takes that end's color, not the other's.
         if (gdi().GdipCreateLineBrush(new float[] { x1, y1 }, new float[] { x2, y2 }, argb1, argb2, GdiPlus.WRAP_TILE_FLIP_XY, ref) != 0) {
@@ -146,7 +146,7 @@ final class GdiCanvas implements AutoCloseable {
         }
     }
 
-    void fillEllipse(float x, float y, float w, float h, int argb) {
+    public void fillEllipse(float x, float y, float w, float h, int argb) {
         if (w <= 0 || h <= 0) {
             return;
         }
@@ -164,16 +164,16 @@ final class GdiCanvas implements AutoCloseable {
     }
 
     /** Limits what is drawn next to a rectangle, until {@link #resetClip}. */
-    void clip(float x, float y, float w, float h) {
+    public void clip(float x, float y, float w, float h) {
         gdi().GdipSetClipRect(graphics, x, y, w, h, GdiPlus.COMBINE_REPLACE);
     }
 
-    void resetClip() {
+    public void resetClip() {
         gdi().GdipResetClip(graphics);
     }
 
     /** Draws an image scaled to the given rectangle. */
-    void drawImage(ArgbImage image, int x, int y, int w, int h) {
+    public void drawImage(ArgbImage image, int x, int y, int w, int h) {
         if (w <= 0 || h <= 0) {
             return;
         }
@@ -206,7 +206,7 @@ final class GdiCanvas implements AutoCloseable {
      * The font for the text measured and drawn next, {@code size} pixels high. A family that is not installed, or
      * has no bold, falls back to the system's sans-serif and to its regular style.
      */
-    void setFont(String family, boolean bold, int size) {
+    public void setFont(String family, boolean bold, int size) {
         releaseFont();
         var ref = new PointerByReference();
         if (gdi().GdipCreateFontFamilyFromName(new WString(family), null, ref) != 0) {
@@ -226,14 +226,14 @@ final class GdiCanvas implements AutoCloseable {
     }
 
     /** How far the font reaches above the baseline, in pixels. */
-    int ascent() {
+    public int ascent() {
         var value = new ShortByReference();
         gdi().GdipGetCellAscent(fontFamily, fontStyle, value);
         return designUnitsToPixels(value);
     }
 
     /** How far the font reaches below the baseline, in pixels. */
-    int descent() {
+    public int descent() {
         var value = new ShortByReference();
         gdi().GdipGetCellDescent(fontFamily, fontStyle, value);
         return designUnitsToPixels(value);
@@ -246,7 +246,7 @@ final class GdiCanvas implements AutoCloseable {
         return emHeight == 0 ? 0 : Math.round(fontSize * (designUnits.getValue() & 0xFFFF) / emHeight);
     }
 
-    int stringWidth(String text) {
+    public int stringWidth(String text) {
         if (font == null || text.isEmpty()) {
             return 0;
         }
@@ -256,7 +256,7 @@ final class GdiCanvas implements AutoCloseable {
     }
 
     /** Draws text starting at {@code x} with its baseline at {@code baseline}. */
-    void drawString(String text, int x, int baseline, int argb) {
+    public void drawString(String text, int x, int baseline, int argb) {
         if (font == null || text.isEmpty()) {
             return;
         }
@@ -275,13 +275,13 @@ final class GdiCanvas implements AutoCloseable {
     }
 
     /** Copies the pixels, premultiplied, top row first, as the bytes B, G, R, A: the layout of a 32-bit top-down DIB. */
-    void copyPremultipliedTo(Pointer destination) {
+    public void copyPremultipliedTo(Pointer destination) {
         var data = pixels.getIntArray(0, width * height);
         destination.write(0, data, 0, data.length);
     }
 
     /** What was drawn, as an image with straight alpha. */
-    ArgbImage toImage() {
+    public ArgbImage toImage() {
         var data = pixels.getIntArray(0, width * height);
         for (var i = 0; i < data.length; i++) {
             var a = data[i] >>> 24;
@@ -316,7 +316,7 @@ final class GdiCanvas implements AutoCloseable {
     }
 
     /** The names of the installed font families, which are the ones {@link #setFont} can draw with. */
-    static List<String> fontFamilies() {
+    public static List<String> fontFamilies() {
         startGdiPlus();
         var collection = new PointerByReference();
         check(gdi().GdipNewInstalledFontCollection(collection), "list the fonts");

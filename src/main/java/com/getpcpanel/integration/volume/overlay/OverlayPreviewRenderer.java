@@ -5,6 +5,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.gdiplus.GdiCanvas;
 import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.PngEncoder;
 import com.sun.jna.Platform;

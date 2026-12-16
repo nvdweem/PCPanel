@@ -1,4 +1,4 @@
-package com.getpcpanel.integration.volume.overlay;
+package com.getpcpanel.util.gdiplus;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

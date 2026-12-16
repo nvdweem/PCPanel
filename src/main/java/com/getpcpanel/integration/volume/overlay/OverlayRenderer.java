@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.gdiplus.GdiCanvas;
 import com.getpcpanel.util.image.ArgbImage;
 
 /**

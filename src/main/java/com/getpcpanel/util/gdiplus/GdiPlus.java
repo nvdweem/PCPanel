@@ -1,4 +1,4 @@
-package com.getpcpanel.integration.volume.overlay;
+package com.getpcpanel.util.gdiplus;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
