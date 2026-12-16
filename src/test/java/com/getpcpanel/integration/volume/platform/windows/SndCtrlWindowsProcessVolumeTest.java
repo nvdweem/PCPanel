@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import com.getpcpanel.integration.volume.platform.DataFlow;
 import com.getpcpanel.integration.volume.platform.MuteType;
@@ -106,7 +108,9 @@ class SndCtrlWindowsProcessVolumeTest {
         assertEquals(Map.of("Discord.exe", List.of("audio", "renderer")), snd.sessionRoles());
     }
 
+    /** Reads the app from a Windows path, which only splits into folder and file name on Windows. */
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void aWebViewSessionBelongsToItsApp() {
         var snd = withTeamsAndWhatsApp();
 
@@ -116,6 +120,7 @@ class SndCtrlWindowsProcessVolumeTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void theWebViewAppWithoutARoleIsAllItsProcesses() {
         var snd = withTeamsAndWhatsApp();
 
@@ -125,6 +130,7 @@ class SndCtrlWindowsProcessVolumeTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void msEdgeWebViewStillNamesEveryWebViewApp() {
         var snd = withTeamsAndWhatsApp();
 
@@ -134,6 +140,7 @@ class SndCtrlWindowsProcessVolumeTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void aWebViewAppOffersItsRolesUnderItsOwnName() {
         var snd = withTeamsAndWhatsApp();
 
@@ -141,6 +148,7 @@ class SndCtrlWindowsProcessVolumeTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void aWebViewSessionGoesByItsAppAndAnswersToBoth() {
         var snd = withTeamsAndWhatsApp();
         var session = ((WindowsAudioDevice) snd.getDevice(GAME_ID)).getSessions().get(TEAMS_WEB_PID);
