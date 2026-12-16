@@ -583,7 +583,9 @@ macOS). It talks a line protocol (`PickerProtocol`): the app writes `title`/`hin
 `logs/picker.log`; exit status 3 or a non-zero exit without an answer makes `ChooseAppService` run windowless, naming the
 highlighted app in the volume overlay. The backends are pure JNA over stock controls so the list looks native:
 `Win32Picker` (owner-drawn `LISTBOX` and Cancel button in a topmost tool window, in Windows 11 light/dark colours read
-from `AppsUseLightTheme`, themed through DWM before it is shown, taking the foreground via `AttachThreadInput` to the
+from `AppsUseLightTheme` and the user's `DWM\AccentColor`, its rows and button painted with GDI+ by `PickerPainter` on a
+`GdiCanvas` and copied in `WM_DRAWITEM` (`PickerPainterTest` renders them to `target/picker-render` for review), themed
+through DWM before it is shown, taking the foreground via `AttachThreadInput` to the
 foreground window's thread so Windows doesn't flash it instead; every Win32 call goes through `Function.getFunction`, so
 nothing new needs registering), `GtkPicker` (GTK 4, else GTK 3, picked at run time;
 `GtkListBox`) and `MacPicker` (an `NSWindow` of `NSButton`s in an `NSStackView`, the highlighted row the default button,

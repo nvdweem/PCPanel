@@ -2,9 +2,12 @@ package com.getpcpanel.picker;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.picker.PickerPainter.Theme;
+import com.getpcpanel.util.gdiplus.GdiCanvas;
 import com.sun.jna.Function;
 import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
@@ -29,8 +32,9 @@ import com.sun.jna.platform.win32.WinUser.WindowProc;
 
 /**
  * The picker on Windows: a small always-on-top window with an owner-drawn list box, a line of help above it and a
- * Cancel button. It follows the apps' light or dark mode in the Windows 11 style: a dark title bar in dark mode,
- * rounded corners, flat rows with the highlighted one a rounded fill marked with the accent colour. A click or Enter
+ * Cancel button. It follows the apps' light or dark mode in the Windows 11 style: a title bar in the window's own
+ * colour, rounded corners, flat rows with the highlighted one a rounded fill marked with the accent colour. The rows
+ * and the button are drawn with GDI+ ({@link PickerPainter}), so their rounded edges and text are smooth. A click or Enter
  * chooses a row, the arrow keys move the highlight, Esc closes the window.
  *
  * <p>The window is themed before it is first shown, and takes the foreground by attaching to the input of the window
@@ -50,11 +54,11 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int HINT_HEIGHT = 36;
     private static final int ROW_HEIGHT = 32;
     private static final int MAX_VISIBLE_ROWS = 10;
-    private static final int BUTTON_WIDTH = 88;
-    private static final int BUTTON_HEIGHT = 28;
-    private static final int TEXT_INSET = 10;
-    private static final int CHECK_WIDTH = 20;
+    private static final int BUTTON_WIDTH = 96;
+    private static final int BUTTON_HEIGHT = 32;
     private static final int FONT_POINTS = 10;
+    /** How far the accent moves towards white in dark mode, where Windows 11 shows a lighter accent. */
+    private static final double DARK_ACCENT_LIGHTEN = 0.35;
     private static final int NO_HIGHLIGHT = Integer.MIN_VALUE;
 
     private static final int WS_POPUP = 0x80000000;
@@ -77,15 +81,10 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int ODT_BUTTON = 4;
     private static final int ODS_FOCUS = 0x0010;
     private static final int WM_CTLCOLORLISTBOX = 0x0134;
-    private static final int NULL_PEN = 8;
-    private static final int DT_CENTER = 0x0001;
-    private static final int ROW_INSET = 4;
-    private static final int ROW_RADIUS = 6;
-    private static final int PILL_WIDTH = 3;
-    private static final int BUTTON_RADIUS = 6;
     private static final int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private static final int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private static final int DWMWCP_ROUND = 2;
+    private static final int DWMWA_CAPTION_COLOR = 35;
     /** HKEY_CURRENT_USER, sign-extended as a handle. */
     private static final long HKEY_CURRENT_USER = (int) 0x80000001;
     private static final int RRF_RT_REG_DWORD = 0x10;
@@ -113,23 +112,13 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int ODS_SELECTED = 0x0001;
     private static final int SW_SHOWNORMAL = 1;
     private static final int IDC_ARROW = 32512;
-    private static final int COLOR_WINDOW = 5;
-    private static final int COLOR_WINDOWTEXT = 8;
-    private static final int COLOR_BTNFACE = 15;
     private static final int COLOR_HIGHLIGHT = 13;
-    private static final int COLOR_HIGHLIGHTTEXT = 14;
-    private static final int COLOR_GRAYTEXT = 17;
     private static final int TRANSPARENT = 1;
     private static final int FW_NORMAL = 400;
-    private static final int FW_SEMIBOLD = 600;
     private static final int DEFAULT_CHARSET = 1;
     private static final int CLEARTYPE_QUALITY = 5;
-    private static final int DT_LEFT = 0x0000;
-    private static final int DT_RIGHT = 0x0002;
-    private static final int DT_VCENTER = 0x0004;
-    private static final int DT_SINGLELINE = 0x0020;
-    private static final int DT_NOPREFIX = 0x0800;
-    private static final int DT_END_ELLIPSIS = 0x8000;
+    private static final int DIB_RGB_COLORS = 0;
+    private static final int BITMAPINFOHEADER_SIZE = 40;
     private static final int MONITOR_DEFAULTTOPRIMARY = 1;
     /** DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: sharp text on every monitor, whatever its scaling. */
     private static final long PER_MONITOR_AWARE_V2 = -4;
@@ -149,17 +138,11 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private @Nullable PickerListener listener;
     private @Nullable HWND list;
     private @Nullable Pointer font;
-    private @Nullable Pointer boldFont;
     private double scale = 1;
     private boolean finished;
     private Theme theme = Theme.LIGHT;
+    private @Nullable PickerPainter painter;
     private @Nullable Pointer background;
-
-    /** The window's colours (COLORREF, 0x00BBGGRR), after the Windows 11 light and dark styles. */
-    record Theme(boolean dark, int background, int text, int subtext, int hover, int border, int button) {
-        static final Theme LIGHT = new Theme(false, rgb(0xF3F3F3), rgb(0x1A1A1A), rgb(0x616161), rgb(0xE6E6E6), rgb(0xD1D1D1), rgb(0xFBFBFB));
-        static final Theme DARK = new Theme(true, rgb(0x202020), rgb(0xFFFFFF), rgb(0xA6A6A6), rgb(0x383838), rgb(0x454545), rgb(0x2D2D2D));
-    }
 
     @Override
     public int run(PickerModel model, PickerListener listener) {
@@ -168,9 +151,9 @@ final class Win32Picker implements PickerBackend, WindowProc {
         Function.getFunction("user32", "SetProcessDpiAwarenessContext").invokeInt(new Object[] { new Pointer(PER_MONITOR_AWARE_V2) });
         scale = Function.getFunction("user32", "GetDpiForSystem").invokeInt(new Object[0]) / 96.0;
         theme = appsUseDarkMode() ? Theme.DARK : Theme.LIGHT;
-        background = solidBrush(theme.background());
+        painter = new PickerPainter(theme, accent(theme), scale, fontFamilies());
+        background = solidBrush(colorRef(theme.background()));
         font = createFont(FW_NORMAL);
-        boldFont = createFont(FW_SEMIBOLD);
 
         var window = createWindow(model);
         if (window == null) {
@@ -187,34 +170,71 @@ final class Win32Picker implements PickerBackend, WindowProc {
             User32.INSTANCE.DispatchMessage(msg);
         }
         deleteObject(font);
-        deleteObject(boldFont);
         deleteObject(background);
         return 0;
     }
 
     /** Whether the user picked dark mode for apps (Settings, Personalisation, Colours). */
     private static boolean appsUseDarkMode() {
+        var light = registryDword("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "AppsUseLightTheme");
+        return light != null && light == 0;
+    }
+
+    /** A DWORD value under HKEY_CURRENT_USER, or null when it is not there. */
+    private static @Nullable Integer registryDword(String key, String name) {
         try (var value = new Memory(4); var size = new Memory(4)) {
             size.setInt(0, 4);
             var result = Function.getFunction("advapi32", "RegGetValueW").invokeInt(new Object[] { new Pointer(HKEY_CURRENT_USER),
-                    new WString("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"), new WString("AppsUseLightTheme"),
-                    RRF_RT_REG_DWORD, null, value, size });
-            return result == 0 && value.getInt(0) == 0;
+                    new WString(key), new WString(name), RRF_RT_REG_DWORD, null, value, size });
+            return result == 0 ? value.getInt(0) : null;
         } catch (RuntimeException | UnsatisfiedLinkError e) {
-            return false;
+            return null;
         }
     }
 
-    /** The accent colour Windows uses for the title bars and highlights. */
-    private int accent() {
+    /**
+     * The user's accent colour as 0xRRGGBB, as Windows 11 marks a selection with it: the accent itself in light mode,
+     * a lighter shade of it in dark mode.
+     */
+    private static int accent(Theme theme) {
+        var accent = systemAccent();
+        if (!theme.dark()) {
+            return accent;
+        }
+        var r = lighten(accent >> 16 & 0xFF);
+        var g = lighten(accent >> 8 & 0xFF);
+        var b = lighten(accent & 0xFF);
+        return r << 16 | g << 8 | b;
+    }
+
+    private static int lighten(int channel) {
+        return (int) Math.round(channel + (255 - channel) * DARK_ACCENT_LIGHTEN);
+    }
+
+    private static int systemAccent() {
+        // The accent the user picked (0xAABBGGRR), which is what Windows' own controls use.
+        var picked = registryDword("Software\\Microsoft\\Windows\\DWM", "AccentColor");
+        if (picked != null) {
+            return colorRef(picked & 0xFFFFFF);
+        }
         try (var color = new Memory(4); var opaque = new Memory(4)) {
             if (Function.getFunction("dwmapi", "DwmGetColorizationColor").invokeInt(new Object[] { color, opaque }) == 0) {
-                return rgb(color.getInt(0) & 0xFFFFFF);
+                return color.getInt(0) & 0xFFFFFF;
             }
         } catch (RuntimeException | UnsatisfiedLinkError e) {
             // No DWM: the system highlight colour below.
         }
-        return sysColor(COLOR_HIGHLIGHT);
+        return colorRef(Function.getFunction("user32", "GetSysColor").invokeInt(new Object[] { COLOR_HIGHLIGHT }));
+    }
+
+    /** The installed font families, or none when GDI+ cannot list them (the painter then uses Segoe UI). */
+    private static List<String> fontFamilies() {
+        try {
+            return GdiCanvas.fontFamilies();
+        } catch (RuntimeException | UnsatisfiedLinkError e) {
+            PickerMain.log("Could not list the fonts: " + e);
+            return List.of();
+        }
     }
 
     private static void dwmAttribute(HWND window, int attribute, int value) {
@@ -311,6 +331,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         // Themed before anything is shown, so the window never appears in the wrong colours first.
         dwmAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, theme.dark() ? 1 : 0);
         dwmAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+        dwmAttribute(window, DWMWA_CAPTION_COLOR, colorRef(theme.background()));
         var hint = child(window, 0, "STATIC", model.hint(), WS_CHILD | WS_VISIBLE | SS_NOPREFIX, px(MARGIN), hintTop, inner, px(HINT_HEIGHT), 0);
         list = child(window, 0, "LISTBOX", "",
                 WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_WANTKEYBOARDINPUT,
@@ -397,7 +418,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
                 // The help line on the window's own background, in the dimmer text colour.
                 var hdc = new Pointer(wParam.longValue());
                 gdi("SetBkMode", hdc, TRANSPARENT);
-                gdi("SetTextColor", hdc, theme.subtext());
+                gdi("SetTextColor", hdc, colorRef(theme.subtext()));
                 return new LRESULT(Pointer.nativeValue(background));
             }
             case WM_CTLCOLORLISTBOX -> {
@@ -494,73 +515,54 @@ final class Win32Picker implements PickerBackend, WindowProc {
         User32.INSTANCE.DestroyWindow(hwnd);
     }
 
-    /**
-     * One row: a check mark for a chosen one, its label (semibold when chosen) and its note on the right. The
-     * highlighted row is a rounded fill with a short accent bar on its left, as in Windows 11's own lists.
-     */
+    /** One row, drawn by the painter and copied onto the list box. */
     private void drawItem(Pointer draw) {
         var index = draw.getInt(DRAWITEM_ITEM_ID);
-        if (index < 0 || index >= items.size()) {
+        if (index < 0 || index >= items.size() || painter == null) {
             return;
         }
-        var item = items.get(index);
         var selected = (draw.getInt(DRAWITEM_ITEM_STATE) & ODS_SELECTED) != 0;
-        var hdc = draw.getPointer(DRAWITEM_HDC);
         var rect = rectAt(draw);
-        rect.write();
-        Function.getFunction("user32", "FillRect").invokeInt(new Object[] { hdc, rect.getPointer(), background });
-        gdi("SetBkMode", hdc, TRANSPARENT);
-        if (selected) {
-            var top = rect.top + px(2);
-            var bottom = rect.bottom - px(2);
-            fillRound(hdc, rect.left + px(ROW_INSET), top, rect.right - px(ROW_INSET), bottom, px(ROW_RADIUS), theme.hover(), -1);
-            var pillMargin = (bottom - top) / 4;
-            fillRound(hdc, rect.left + px(ROW_INSET), top + pillMargin, rect.left + px(ROW_INSET + PILL_WIDTH), bottom - pillMargin, px(PILL_WIDTH), accent(), -1);
-        }
-
-        var text = new RECT();
-        text.top = rect.top;
-        text.bottom = rect.bottom;
-        text.left = rect.left + px(ROW_INSET + TEXT_INSET);
-        text.right = text.left + px(CHECK_WIDTH);
-        gdi("SelectObject", hdc, font);
-        gdi("SetTextColor", hdc, theme.text());
-        if (item.marked()) {
-            drawText(hdc, "✓", text, DT_LEFT);
-        }
-        var detailWidth = 0;
-        if (!item.detail().isBlank()) {
-            var detail = new RECT();
-            detail.top = rect.top;
-            detail.bottom = rect.bottom;
-            detail.left = rect.left;
-            detail.right = rect.right - px(ROW_INSET + TEXT_INSET);
-            gdi("SetTextColor", hdc, theme.subtext());
-            drawText(hdc, item.detail(), detail, DT_RIGHT);
-            detailWidth = textWidth(hdc, item.detail()) + px(TEXT_INSET);
-        }
-        text.left = text.right;
-        text.right = rect.right - px(ROW_INSET + TEXT_INSET) - detailWidth;
-        gdi("SelectObject", hdc, item.marked() ? boldFont : font);
-        gdi("SetTextColor", hdc, theme.text());
-        drawText(hdc, item.label(), text, DT_LEFT | DT_END_ELLIPSIS);
+        paint(draw.getPointer(DRAWITEM_HDC), rect, canvas -> painter.paintRow(canvas, items.get(index), selected));
     }
 
-    /** The Cancel button: a rounded, outlined button in the theme's colours, its outline the accent when focused. */
+    /** The Cancel button, drawn by the painter: pressed while held, outlined in the accent while it has the focus. */
     private void drawButton(Pointer draw) {
+        if (painter == null) {
+            return;
+        }
         var state = draw.getInt(DRAWITEM_ITEM_STATE);
-        var hdc = draw.getPointer(DRAWITEM_HDC);
         var rect = rectAt(draw);
-        rect.write();
-        Function.getFunction("user32", "FillRect").invokeInt(new Object[] { hdc, rect.getPointer(), background });
-        var pressed = (state & ODS_SELECTED) != 0;
-        var focused = (state & ODS_FOCUS) != 0;
-        fillRound(hdc, rect.left, rect.top, rect.right, rect.bottom, px(BUTTON_RADIUS), pressed ? theme.hover() : theme.button(),
-                focused ? accent() : theme.border());
-        gdi("SetBkMode", hdc, TRANSPARENT);
-        gdi("SelectObject", hdc, font);
-        gdi("SetTextColor", hdc, theme.text());
-        drawText(hdc, "Cancel", rect, DT_CENTER);
+        paint(draw.getPointer(DRAWITEM_HDC), rect,
+                canvas -> painter.paintButton(canvas, "Cancel", (state & ODS_SELECTED) != 0, (state & ODS_FOCUS) != 0));
+    }
+
+    /**
+     * Draws into a GDI+ canvas the size of {@code rect} and copies it onto {@code hdc} there. The canvas is opaque, so
+     * its premultiplied pixels are the colours themselves.
+     */
+    private static void paint(Pointer hdc, RECT rect, Consumer<GdiCanvas> drawing) {
+        var width = rect.right - rect.left;
+        var height = rect.bottom - rect.top;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        try (var canvas = new GdiCanvas(width, height);
+             var bits = new Memory((long) width * height * 4);
+             var info = new Memory(BITMAPINFOHEADER_SIZE)) {
+            drawing.accept(canvas);
+            canvas.copyPremultipliedTo(bits);
+            info.clear();
+            info.setInt(0, BITMAPINFOHEADER_SIZE);
+            info.setInt(4, width);
+            info.setInt(8, -height); // Top row first.
+            info.setShort(12, (short) 1);
+            info.setShort(14, (short) 32);
+            Function.getFunction("gdi32", "SetDIBitsToDevice").invokeInt(new Object[] { hdc, rect.left, rect.top, width, height, 0, 0, 0, height,
+                    bits, info, DIB_RGB_COLORS });
+        } catch (RuntimeException | UnsatisfiedLinkError e) {
+            PickerMain.log("Could not draw: " + e);
+        }
     }
 
     private static RECT rectAt(Pointer draw) {
@@ -572,43 +574,16 @@ final class Win32Picker implements PickerBackend, WindowProc {
         return rect;
     }
 
-    /** A rounded rectangle filled with {@code fill}, outlined in {@code outline} (-1: no outline). */
-    private static void fillRound(Pointer hdc, int left, int top, int right, int bottom, int radius, int fill, int outline) {
-        var brush = solidBrush(fill);
-        var pen = outline < 0 ? null : Function.getFunction("gdi32", "CreatePen").invokePointer(new Object[] { 0, 1, outline });
-        var oldBrush = Function.getFunction("gdi32", "SelectObject").invokePointer(new Object[] { hdc, brush });
-        var oldPen = Function.getFunction("gdi32", "SelectObject").invokePointer(new Object[] { hdc,
-                pen != null ? pen : Function.getFunction("gdi32", "GetStockObject").invokePointer(new Object[] { NULL_PEN }) });
-        // RoundRect leaves out the right and bottom edge when drawn without a pen.
-        var extra = pen == null ? 1 : 0;
-        gdi("RoundRect", hdc, left, top, right + extra, bottom + extra, radius * 2, radius * 2);
-        gdi("SelectObject", hdc, oldPen);
-        gdi("SelectObject", hdc, oldBrush);
-        deleteObject(brush);
-        deleteObject(pen);
-    }
-
     private static Pointer solidBrush(int color) {
         return Function.getFunction("gdi32", "CreateSolidBrush").invokePointer(new Object[] { color });
     }
 
-    /** A COLORREF (0x00BBGGRR) from an 0xRRGGBB colour. */
-    static int rgb(int hex) {
+    /** Swaps an 0xRRGGBB colour to a COLORREF (0x00BBGGRR), and back. */
+    static int colorRef(int hex) {
         return (hex & 0xFF) << 16 | hex & 0xFF00 | hex >> 16 & 0xFF;
     }
 
-    private static void drawText(Pointer hdc, String value, RECT rect, int format) {
-        rect.write();
-        Function.getFunction("user32", "DrawTextW").invokeInt(new Object[] { hdc, new WString(value), -1, rect.getPointer(),
-                format | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX });
-    }
 
-    private static int textWidth(Pointer hdc, String value) {
-        try (var size = new Memory(8)) {
-            Function.getFunction("gdi32", "GetTextExtentPoint32W").invokeInt(new Object[] { hdc, new WString(value), value.length(), size });
-            return size.getInt(0);
-        }
-    }
 
     private Pointer createFont(int weight) {
         return Function.getFunction("gdi32", "CreateFontW").invokePointer(new Object[] {
@@ -626,13 +601,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         Function.getFunction("gdi32", function).invokeInt(args);
     }
 
-    private static int sysColor(int index) {
-        return Function.getFunction("user32", "GetSysColor").invokeInt(new Object[] { index });
-    }
 
-    private static Pointer sysColorBrush(int index) {
-        return Function.getFunction("user32", "GetSysColorBrush").invokePointer(new Object[] { index });
-    }
 
     private static long send(@Nullable HWND window, int message, long wParam, long lParam) {
         return User32.INSTANCE.SendMessage(window, message, new WPARAM(wParam), new LPARAM(lParam)).longValue();
