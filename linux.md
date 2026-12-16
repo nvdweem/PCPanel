@@ -97,9 +97,9 @@ Install from the hosted repo so you get automatic updates (see [Updating](#updat
 
    ```shell
    # Stable channel (recommended):
-   flatpak install --user https://nvdweem.github.io/PCPanel/com.getpcpanel.PCPanel.stable.flatpakref
+   flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref
    # …or the rolling snapshot channel:
-   flatpak install --user https://nvdweem.github.io/PCPanel/com.getpcpanel.PCPanel.snapshot.flatpakref
+   flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref
    flatpak run com.getpcpanel.PCPanel
    ```
 

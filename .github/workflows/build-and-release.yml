@@ -739,6 +739,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./site
           publish_branch: gh-pages
+          cname: pcpanel.app
           force_orphan: true
 
       - name: Store Flatpak artifact
