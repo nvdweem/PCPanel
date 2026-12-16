@@ -595,8 +595,9 @@ its own polling event loop on the first thread). Its JNA callbacks are registere
 10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was) instead of changing
 a volume, and the opening button's next press (and its release) chooses. The app list is `ISndCtrl.audioApps()`
 (`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects), less the apps
-an `IFocusRedirector` `managesFocusApp` (in a Wave Link channel, so their own volume is not what is heard), wrapped as
-`AppTarget`s; with the action's `integrations` (default on) every `ChooseTargetSource` bean adds its connected levels
+an `IFocusRedirector` `managesFocusApp` (in a Wave Link channel, so their own volume is not what is heard), each
+followed by one `name|role` entry per process role as the App volume list offers them (`AppRef.knownRoles`, which
+mirrors `knownRoles` in `app-ref.ts`, plus `ISndCtrl.sessionRoles`), wrapped as `AppTarget`s; with the action's `integrations` (default on) every `ChooseTargetSource` bean adds its connected levels
 after them (`WaveLinkChooseTargets` channels and mixes, `SonarChooseTargets`, `VoicemeeterChooseTargets` strip/bus gain,
 `ObsChooseTargets`), each a `ChooseTarget` that says which dial action controls it and creates one. Once the window shows, a thread
 sends each row's icon (the `IconService` icon of the action the row would create, scaled to 32 px) as `icon` lines,

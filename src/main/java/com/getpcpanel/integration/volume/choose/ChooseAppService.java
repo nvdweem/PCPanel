@@ -2,7 +2,9 @@ package com.getpcpanel.integration.volume.choose;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -22,6 +24,7 @@ import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.IFocusRedirector;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.picker.PickerListener;
@@ -120,7 +123,7 @@ public class ChooseAppService implements InputCapture {
         }
         var dial = baseLayer.effectiveDial(serial, device.currentProfile(), control);
         var targets = new ArrayList<ChooseTarget>();
-        candidates(withOwnVolume(sndCtrl.audioApps()), ChooseAppAssignment.assigned(dial)).forEach(app -> targets.add(new AppTarget(app)));
+        candidates(withRoles(withOwnVolume(sndCtrl.audioApps()), sndCtrl.sessionRoles()), ChooseAppAssignment.assigned(dial)).forEach(app -> targets.add(new AppTarget(app)));
         if (options.integrations()) {
             targets.addAll(integrationTargets());
         }
@@ -215,12 +218,28 @@ public class ChooseAppService implements InputCapture {
         }
     }
 
+    /**
+     * {@code apps}, each followed by one entry per process role it plays from ({@code Discord.exe|renderer}), as the App
+     * volume action's app list offers them: the roles an app is known to have ({@link AppRef#knownRoles}) and those it
+     * has played from ({@code roles}, by executable name).
+     */
+    static List<AudioApp> withRoles(List<AudioApp> apps, Map<String, List<String>> roles) {
+        var result = new ArrayList<AudioApp>();
+        for (var app : apps) {
+            result.add(app);
+            var all = new LinkedHashSet<>(AppRef.knownRoles(app.name()));
+            roles.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(app.name())).forEach(entry -> all.addAll(entry.getValue()));
+            all.forEach(role -> result.add(new AudioApp(app.name() + AppRef.SEPARATOR + role, app.label(), app.playing())));
+        }
+        return result;
+    }
+
     /** The apps to list: those with sound, then the dial's own apps that have none right now. */
     static List<AudioApp> candidates(List<AudioApp> withSound, List<String> assigned) {
         var result = new ArrayList<>(withSound);
         for (var name : assigned) {
             if (!EverythingElse.isToken(name) && result.stream().noneMatch(app -> ChooseAppAssignment.same(app.name(), name))) {
-                result.add(new AudioApp(name, name, false));
+                result.add(new AudioApp(name, AppRef.nameOf(name), false));
             }
         }
         return result;

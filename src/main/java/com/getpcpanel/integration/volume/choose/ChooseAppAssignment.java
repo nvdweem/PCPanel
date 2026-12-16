@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.choose;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -17,6 +18,7 @@ import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 
 /**
@@ -154,9 +156,14 @@ final class ChooseAppAssignment {
         return params == null ? DialCommandParams.DEFAULT : params;
     }
 
-    /** Whether two app names name the same app, as an App volume action matches them (case and {@code .exe} aside). */
+    /**
+     * Whether two app names name the same target, as an App volume action matches them (case and {@code .exe} aside):
+     * the same app and the same process role, or both without one.
+     */
     static boolean same(@Nullable String a, @Nullable String b) {
-        return StringUtils.equalsIgnoreCase(stripExe(a), stripExe(b));
+        var x = AppRef.parse(a);
+        var y = AppRef.parse(b);
+        return StringUtils.equalsIgnoreCase(stripExe(x.name()), stripExe(y.name())) && Objects.equals(x.role(), y.role());
     }
 
     /** Whether {@code app} is one of {@code names}. */

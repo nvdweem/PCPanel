@@ -20,6 +20,8 @@ public record AppRef(String name, @Nullable String role) {
     /** What a role looks like, so a name that happens to contain the separator ("News | Browser") is left whole. */
     private static final Pattern ROLE = Pattern.compile("[a-z][a-z0-9-]*");
     private static final Map<String, String> DISCORD_ROLES = Map.of("renderer", "voice", "audio", "app sounds");
+    /** Microsoft Teams plays from its WebView2 audio service and from its own process, which only has a session during a call. */
+    private static final List<String> TEAMS_ROLES = List.of("audio", "main");
 
     public static AppRef parse(@Nullable String ref) {
         var text = StringUtils.defaultString(ref);
@@ -43,8 +45,24 @@ public record AppRef(String name, @Nullable String role) {
         if (parsed.role() == null) {
             return parsed.name();
         }
-        var known = StringUtils.startsWithIgnoreCase(parsed.name(), "discord") ? DISCORD_ROLES.get(parsed.role()) : null;
-        return parsed.name() + " · " + StringUtils.defaultString(known, parsed.role());
+        return parsed.name() + " · " + roleLabel(parsed.name(), parsed.role());
+    }
+
+    /** The name role {@code role} goes by for app {@code app}: what Discord's roles play, the role itself otherwise. */
+    public static String roleLabel(String app, String role) {
+        var known = StringUtils.startsWithIgnoreCase(app, "discord") ? DISCORD_ROLES.get(role) : null;
+        return StringUtils.defaultString(known, role);
+    }
+
+    /**
+     * The roles {@code app} is known to play sound from, so they are offered before it has been heard from each. The
+     * settings UI offers the same ({@code knownRoles} in {@code features/commands/app-ref.ts}).
+     */
+    public static List<String> knownRoles(String app) {
+        if (StringUtils.startsWithIgnoreCase(app, "discord")) {
+            return List.of("renderer", "audio");
+        }
+        return app.matches("(?i)ms-teams(\\.exe)?") ? TEAMS_ROLES : List.of();
     }
 
     public static List<String> labels(@Nullable Collection<String> refs) {
