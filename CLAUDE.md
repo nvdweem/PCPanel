@@ -604,7 +604,10 @@ mirrors `knownRoles` in `app-ref.ts`, plus `ISndCtrl.sessionRoles`), wrapped as 
 after them (`WaveLinkChooseTargets` channels and mixes, `SonarChooseTargets`, `VoicemeeterChooseTargets` strip/bus gain,
 `ObsChooseTargets`), each a `ChooseTarget` that says which dial action controls it and creates one. Once the window shows, a thread
 sends each row's icon (the `IconService` icon of the action the row would create, scaled to 32 px) as `icon` lines,
-which only `Win32Picker` draws; a highlight the dial moved while the window started is sent then too. Every backend
+which only `Win32Picker` draws; a highlight the dial moved while the window started is sent then too. A Windows pipe
+holds only a few kilobytes, so the highlight never queues behind icons: after the model, `PickerWindowService` writes
+through a writer thread that sends the newest highlight ahead of any waiting icon line, and `PickerMain` decodes icon
+lines on a thread of its own. A highlight that waits over 30 ms is logged (app log and `picker.log`). Every backend
 cancels when its window loses the focus (`WM_ACTIVATE`, GTK's `is-active`, `windowDidResignKey:`). A choice rewrites
 the dial's actions in the active profile (`ChooseAppAssignment`: replace puts the target in place of the first
 *choosable* action, an App volume action or a level action a source `owns`, keeping its dial settings and dropping the

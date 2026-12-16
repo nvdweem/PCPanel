@@ -110,6 +110,8 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int PRERENDER_TIMER = 1;
     /** A paint slower than this is logged: a frame at 120 Hz. */
     private static final long SLOW_PAINT_NANOS = 8_000_000;
+    /** A highlight that waits longer than this for the window is logged. */
+    private static final long SLOW_HIGHLIGHT_NANOS = 30_000_000;
     private static final int LB_ADDSTRING = 0x0180;
     private static final int LB_SETCURSEL = 0x0186;
     private static final int LB_GETCURSEL = 0x0188;
@@ -141,6 +143,8 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int MEASUREITEM_HEIGHT = 16;
 
     private final AtomicInteger pendingHighlight = new AtomicInteger(NO_HIGHLIGHT);
+    /** When the pending highlight arrived, to log one that waits for the window. */
+    private volatile long highlightArrived;
     private final Queue<PickerProtocol.Icon> pendingIcons = new ConcurrentLinkedQueue<>();
     private volatile boolean closePending;
     private volatile @Nullable HWND hwnd;
@@ -299,6 +303,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
 
     @Override
     public void highlight(int index) {
+        highlightArrived = System.nanoTime();
         pendingHighlight.set(index);
         wake();
     }
@@ -429,6 +434,10 @@ final class Win32Picker implements PickerBackend, WindowProc {
             }
         }
         var index = pendingHighlight.getAndSet(NO_HIGHLIGHT);
+        var waited = System.nanoTime() - highlightArrived;
+        if (index != NO_HIGHLIGHT && waited > SLOW_HIGHLIGHT_NANOS && hwnd != null) {
+            PickerMain.log("A highlight waited " + waited / 1_000_000 + " ms for the window");
+        }
         if (index != NO_HIGHLIGHT && index >= 0 && index < items.size()) {
             send(list, LB_SETCURSEL, index, 0); // Sends no LBN_SELCHANGE, so this is not reported back.
         }

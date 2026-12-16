@@ -6,6 +6,8 @@ import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -80,7 +82,15 @@ public final class PickerMain {
         return null;
     }
 
+    /**
+     * Follows the application's commands until its input ends. An icon line is handed to a thread of its own to decode,
+     * so a highlight read after it is applied at once rather than after the icon's PNG.
+     */
     static void readCommands(BufferedReader input, PickerBackend window) {
+        var icons = new LinkedBlockingQueue<String>();
+        var decoder = new Thread(() -> decodeIcons(icons, window), "Picker icons");
+        decoder.setDaemon(true);
+        decoder.start();
         try {
             String line;
             //noinspection NestedAssignment
@@ -89,10 +99,7 @@ public final class PickerMain {
                 if (PickerProtocol.HIGHLIGHT.equals(command)) {
                     PickerProtocol.index(PickerProtocol.argument(line)).ifPresent(window::highlight);
                 } else if (PickerProtocol.ICON.equals(command)) {
-                    var icon = PickerProtocol.icon(PickerProtocol.argument(line));
-                    if (icon != null) {
-                        window.icon(icon.row(), icon.image());
-                    }
+                    icons.add(PickerProtocol.argument(line));
                 } else if (PickerProtocol.CLOSE.equals(command)) {
                     window.close();
                 }
@@ -100,7 +107,21 @@ public final class PickerMain {
         } catch (IOException e) {
             log("Lost the connection to the application: " + e);
         }
+        decoder.interrupt();
         window.close();
+    }
+
+    private static void decodeIcons(BlockingQueue<String> icons, PickerBackend window) {
+        try {
+            while (!Thread.currentThread().isInterrupted()) {
+                var icon = PickerProtocol.icon(icons.take());
+                if (icon != null) {
+                    window.icon(icon.row(), icon.image());
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     static void log(String message) {

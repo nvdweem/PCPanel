@@ -9,7 +9,9 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -38,6 +40,8 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ApplicationScoped
 public class PickerWindowService {
+    /** A highlight that waits longer than this to be sent is logged. */
+    private static final long SLOW_HIGHLIGHT_NANOS = 30_000_000;
     @Inject ProcessHelper processes;
     @Inject FileUtil fileUtil;
 
@@ -76,6 +80,7 @@ public class PickerWindowService {
             picker.close();
             throw new IOException("The picker window did not take its rows");
         }
+        picker.startWriting();
         AppThreads.named("Picker window", true, picker::readAnswers).start();
         log.debug("Opened a picker window (pid {}) with {} rows", process.pid(), model.items().size());
         return picker;
@@ -116,12 +121,23 @@ public class PickerWindowService {
         return command.toArray(String[]::new);
     }
 
+    /**
+     * One picker process. Its model is written before anything else; after that a writer thread sends the lines, the
+     * newest highlight always ahead of any icon line still waiting, since a Windows pipe holds only a few kilobytes and
+     * a turn of the dial must not wait behind the icons.
+     */
     private final class ChildPicker implements Picker {
         private final Process process;
         private final PickerListener listener;
         private final Writer input;
         private volatile boolean closed;
         private boolean answered;
+        // Guarded by outbox.
+        private final Deque<String> outbox = new ArrayDeque<>();
+        private @Nullable String pendingHighlight;
+        private long highlightQueued;
+        private boolean closing;
+        private boolean writing;
 
         ChildPicker(Process process, PickerListener listener) {
             this.process = process;
@@ -131,13 +147,28 @@ public class PickerWindowService {
 
         @Override
         public void highlight(int index) {
-            send(PickerProtocol.HIGHLIGHT + ' ' + index);
+            synchronized (outbox) {
+                if (!closing) {
+                    if (pendingHighlight == null) {
+                        highlightQueued = System.nanoTime();
+                    }
+                    pendingHighlight = PickerProtocol.HIGHLIGHT + ' ' + index; // only the newest one matters
+                    outbox.notifyAll();
+                }
+            }
         }
 
         @Override
         public void icon(int row, ArgbImage image) {
-            if (!closed) {
-                send(PickerProtocol.icon(row, image));
+            if (closed) {
+                return;
+            }
+            var line = PickerProtocol.icon(row, image);
+            synchronized (outbox) {
+                if (!closing) {
+                    outbox.add(line);
+                    outbox.notifyAll();
+                }
             }
         }
 
@@ -147,11 +178,16 @@ public class PickerWindowService {
                 return;
             }
             closed = true;
-            send(PickerProtocol.CLOSE);
-            try {
-                input.close(); // the end of its input closes it too
-            } catch (IOException e) {
-                log.trace("Closing the picker's input", e);
+            boolean writerRuns;
+            synchronized (outbox) {
+                closing = true;
+                pendingHighlight = null;
+                outbox.clear();
+                writerRuns = writing;
+                outbox.notifyAll();
+            }
+            if (!writerRuns) {
+                finish();
             }
             process.onExit().orTimeout(5, TimeUnit.SECONDS).exceptionally(timeout -> {
                 ProcessHelper.stop(process);
@@ -164,6 +200,7 @@ public class PickerWindowService {
             }
         }
 
+        /** Writes the model's lines, before the writer thread starts. */
         boolean sendAll(List<String> lines) {
             for (var line : lines) {
                 if (!send(line)) {
@@ -173,7 +210,58 @@ public class PickerWindowService {
             return true;
         }
 
-        private synchronized boolean send(String line) {
+        /** Starts the writer thread, which sends everything after the model. */
+        void startWriting() {
+            synchronized (outbox) {
+                if (closing) {
+                    return;
+                }
+                writing = true;
+            }
+            AppThreads.named("Picker window input", true, this::writeLines).start();
+        }
+
+        private void writeLines() {
+            while (true) {
+                String next;
+                synchronized (outbox) {
+                    while (pendingHighlight == null && outbox.isEmpty() && !closing) {
+                        try {
+                            outbox.wait();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                    if (pendingHighlight != null) {
+                        next = pendingHighlight;
+                        pendingHighlight = null;
+                        var waited = System.nanoTime() - highlightQueued;
+                        if (waited > SLOW_HIGHLIGHT_NANOS) {
+                            log.info("A picker highlight waited {} ms to be sent", waited / 1_000_000);
+                        }
+                    } else if (!outbox.isEmpty()) {
+                        next = outbox.poll();
+                    } else {
+                        break;
+                    }
+                }
+                send(next);
+            }
+            finish();
+        }
+
+        /** Tells the window to close and ends its input, which closes it too. */
+        private void finish() {
+            send(PickerProtocol.CLOSE);
+            try {
+                input.close();
+            } catch (IOException e) {
+                log.trace("Closing the picker's input", e);
+            }
+        }
+
+        private boolean send(String line) {
             try {
                 input.write(line);
                 input.write('\n');
