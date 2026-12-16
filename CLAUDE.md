@@ -587,7 +587,9 @@ from `AppsUseLightTheme` and the user's `DWM\AccentColor`, its rows and button p
 `GdiCanvas` and copied in `WM_DRAWITEM` (`PickerPainterTest` renders them to `target/picker-render` for review): each
 row is drawn once per state and its pixels kept, so a paint, the list's scroll animation included, is a copy; rows not
 shown yet are drawn one per `WM_TIMER` tick, which Windows only delivers when no input or paint waits, and a paint
-over 8 ms is logged to `picker.log`. `GdiCanvas` keeps every font it creates until it closes, themed
+over 8 ms is logged to `picker.log`. With Windows' smooth list scrolling on (the default), a selection that scrolls the
+list animates inside `LB_SETCURSEL`, holding the window's thread for about 310 ms (measured with the trace below), so a
+row outside the rows in view is selected with the list's redrawing off (`WM_SETREDRAW`) and the list repainted after. `GdiCanvas` keeps every font it creates until it closes, themed
 through DWM before it is shown, taking the foreground via `AttachThreadInput` to the
 foreground window's thread so Windows doesn't flash it instead; every Win32 call goes through `Function.getFunction`, so
 nothing new needs registering), `GtkPicker` (GTK 4, else GTK 3, picked at run time;

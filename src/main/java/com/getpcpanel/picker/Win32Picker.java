@@ -97,6 +97,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int WA_INACTIVE = 0;
     private static final int WM_SETFOCUS = 0x0007;
     private static final int WM_CLOSE = 0x0010;
+    private static final int WM_SETREDRAW = 0x000B;
     private static final int WM_SETFONT = 0x0030;
     private static final int WM_DRAWITEM = 0x002B;
     private static final int WM_MEASUREITEM = 0x002C;
@@ -454,9 +455,29 @@ final class Win32Picker implements PickerBackend, WindowProc {
         if (index != NO_HIGHLIGHT && index >= 0 && index < items.size()) {
             var top = send(list, LB_GETTOPINDEX, 0, 0);
             var started = System.nanoTime();
-            send(list, LB_SETCURSEL, index, 0); // Sends no LBN_SELCHANGE, so this is not reported back.
+            select(index, (int) top);
             PickerTrace.event("window: selected row " + index + " in " + PickerTrace.since(started) + ", top row " + top + " -> " + send(list, LB_GETTOPINDEX, 0, 0));
         }
+    }
+
+    /**
+     * Highlights row {@code index}. A row outside the rows in view makes the list scroll, which with Windows' smooth list
+     * scrolling on is an animation that holds this thread for about a third of a second. A list that is not redrawing
+     * scrolls at once, so for such a row redrawing is off while it is selected, and the list is repainted after, from
+     * the kept rows.
+     */
+    private void select(int index, int top) {
+        var client = new RECT();
+        User32.INSTANCE.GetClientRect(list, client);
+        var visible = Math.max(1, (client.bottom - client.top) / Math.max(1, px(ROW_HEIGHT)));
+        if (index >= top && index < top + visible) {
+            send(list, LB_SETCURSEL, index, 0); // Sends no LBN_SELCHANGE, so this is not reported back.
+            return;
+        }
+        send(list, WM_SETREDRAW, 0, 0);
+        send(list, LB_SETCURSEL, index, 0);
+        send(list, WM_SETREDRAW, 1, 0);
+        Function.getFunction("user32", "InvalidateRect").invokeInt(new Object[] { list, null, 0 });
     }
 
     @Override
