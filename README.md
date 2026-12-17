@@ -1,6 +1,6 @@
 # PCPanel — Community Edition
 
-Turn the knobs, sliders and buttons on your [PCPanel](https://getpcpanel.com) into physical
+Turn the knobs, sliders and buttons on your PCPanel into physical
 controls for everything on your PC: per-app volume, your microphone, Discord voice, OBS scenes,
 media playback, keyboard shortcuts and more.
 
@@ -14,11 +14,9 @@ media playback, keyboard shortcuts and more.
 
 This is **third-party, community-maintained** software for PCPanel hardware. It is a drop-in
 alternative to the official app that adds features and bug fixes requested by the community.
-(This README is aimed at contributors — end users just need the download button above.)
 
-> **Not affiliated with PCPanel / getpcpanel.com.** The original, official software lives
-> [here](https://www.getpcpanel.com/download). This project's version numbering is independent —
-> it started at 1.0 from a fork of the official 2.2.1 release.
+> **Not affiliated with PCPanel (formerly getpcpanel.com).** This project's version numbering is
+> independent — it started at 1.0 from a fork of the official 2.2.1 release.
 
 ![The PCPanel configuration window — the on-screen layout mirrors the physical device](docs/images/main-window.png)
 
@@ -77,25 +75,32 @@ sensor reading such as CPU load. The on-screen device shows the colors as you se
 ### Supported hardware
 
 The PCPanel **Mini**, **Pro** and **RGB** are all supported out of the box, with zero setup — just
-plug in over USB (no drivers required; the device is a standard USB HID peripheral).
+plug in over USB (no drivers required; the device is a standard USB HID peripheral). The PCPanel
+**Maple** connects over serial.
 
 The app is no longer PCPanel-only. A generalized **device layer** lets other controllers drive the
 same actions through the same UI, described by their capabilities (which knobs/sliders/buttons they
 have, their value ranges, and any lights):
 
-- **Deej** — the open-source Arduino [serial volume mixer](https://github.com/omriharel/deej). Add it
-  by choosing its serial port; each slider binds to the same actions as a PCPanel dial. (Deej is
-  sliders only — no buttons or lights.)
-- **MIDI controllers** *(in progress)* — faders, knobs and pads from a standard MIDI device.
+- **Deej** *(untested)* — the open-source Arduino [serial volume mixer](https://github.com/omriharel/deej).
+  Add it by choosing its serial port; each slider binds to the same actions as a PCPanel dial. (Deej
+  is sliders only — no buttons or lights.) Tried it? Tell us how it went in the
+  [discussions](https://github.com/nvdweem/PCPanel/discussions).
+
+Have another controller you'd like to use? [Request support](https://github.com/nvdweem/PCPanel/discussions/new?category=ideas)
+and tell us what it is and how it connects.
 
 PCPanel hardware keeps its tailored, zero-configuration experience; PCPanel simply becomes one of
 several device "providers".
 
 ## Download & install
 
-Grab the latest installer from the [**Releases**](https://github.com/nvdweem/PCPanel/releases) page.
-The newest stable release is pinned at the top; in-progress development builds are published as
-`snapshot` pre-releases on the same page. Each release lists a changelog and a set of download assets.
+The easiest way is [**pcpanel.app**](https://pcpanel.app/): it offers the right download for your
+system and shows what to do after downloading. [pcpanel.app/releases](https://pcpanel.app/releases/)
+lists what changed in each version, with its downloads and the latest development build.
+
+Every file also sits on GitHub's [Releases](https://github.com/nvdweem/PCPanel/releases) page, with
+in-progress development builds published there as `snapshot` pre-releases.
 
 The app ships as a self-contained native executable — **no Java installation is required.**
 
@@ -151,7 +156,9 @@ to:    %userprofile%\.pcpanel\profiles.json
 
 ## Help & feedback
 
-- **Something broken, or an idea for a feature?** Open an issue on the
+- **Questions, ideas, or a device you'd like supported?** Start a
+  [discussion](https://github.com/nvdweem/PCPanel/discussions).
+- **Something broken?** Open an issue on the
   [issue tracker](https://github.com/nvdweem/PCPanel/issues). The issue templates list the
   information that helps most — please be as complete as you can.
 - **Want to hack on it?** See [CONTRIBUTING.md](CONTRIBUTING.md) for build and development setup.
