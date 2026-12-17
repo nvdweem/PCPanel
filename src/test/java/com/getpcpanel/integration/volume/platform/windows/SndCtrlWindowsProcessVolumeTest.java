@@ -154,29 +154,39 @@ class SndCtrlWindowsProcessVolumeTest {
         var session = ((WindowsAudioDevice) snd.getDevice(GAME_ID)).getSessions().get(TEAMS_WEB_PID);
 
         assertEquals("ms-teams.exe", session.executable().getName());
-        assertEquals("ms-teams.exe", session.title());
+        assertEquals("Microsoft Teams", session.title());
         assertEquals("msedgewebview2.exe", session.ownExecutable().getName());
         assertTrue(session.matches("ms-teams.exe|audio"));
         assertTrue(session.matches("msedgewebview2.exe"));
         assertFalse(session.matches("ms-teams.exe|main"));
     }
 
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void aWebViewAppWithoutAProductNameGoesByItsExecutable() {
+        var snd = withTeamsAndWhatsApp();
+        var session = ((WindowsAudioDevice) snd.getDevice(GAME_ID)).getSessions().get(WHATSAPP_WEB_PID);
+
+        assertEquals("WhatsApp.Root.exe", session.title());
+    }
+
     private static final int TEAMS_PID = 42000;
     private static final int TEAMS_WEB_PID = 44472;
     private static final int WHATSAPP_WEB_PID = 10572;
+    private static final String WEBVIEW_PRODUCT = "Microsoft Edge WebView2";
 
     private static RecordingSndCtrl withTeamsAndWhatsApp() {
         var snd = new RecordingSndCtrl();
         var game = (WindowsAudioDevice) snd.deviceAdded("Game (Elgato Virtual Audio)", GAME_ID, 1f, false, DataFlow.dfRender.ordinal());
         game.origins = pid -> switch (pid) {
-            case TEAMS_WEB_PID -> new ProcessOrigin("audio", new File("C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe"));
+            case TEAMS_WEB_PID -> new ProcessOrigin("audio", new File("C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe"), "Microsoft Teams");
             case WHATSAPP_WEB_PID -> new ProcessOrigin("audio", new File("WhatsApp.Root.exe"));
             default -> ProcessOrigin.MAIN;
         };
         var webView = "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\msedgewebview2.exe";
-        game.addSession(31, TEAMS_WEB_PID, webView, "", null, 1f, false);
+        game.addSession(31, TEAMS_WEB_PID, webView, WEBVIEW_PRODUCT, null, 1f, false);
         game.addSession(32, TEAMS_PID, "C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe", "", null, 1f, false);
-        game.addSession(33, WHATSAPP_WEB_PID, webView, "", null, 1f, false);
+        game.addSession(33, WHATSAPP_WEB_PID, webView, WEBVIEW_PRODUCT, null, 1f, false);
         return snd;
     }
 

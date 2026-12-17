@@ -5,15 +5,20 @@ import java.io.File;
 import javax.annotation.Nullable;
 
 /**
- * What a process playing sound is to its app, read from its command line once: its {@link ProcessRoles role}, and for a
- * WebView2 process the {@link WebViewHost app it runs for}.
+ * What a process playing sound is to its app, read once: its {@link ProcessRoles role}, and for a WebView2 process the
+ * {@link WebViewHost app it runs for} with that app's {@link ProductName product name}.
  */
-record ProcessOrigin(String role, @Nullable File host) {
+record ProcessOrigin(String role, @Nullable File host, @Nullable String hostName) {
     static final ProcessOrigin MAIN = new ProcessOrigin(ProcessRoles.MAIN, null);
+
+    ProcessOrigin(String role, @Nullable File host) {
+        this(role, host, null);
+    }
 
     static ProcessOrigin of(int pid) {
         var commandLine = ProcessCommandLine.of(pid);
-        return new ProcessOrigin(ProcessRoles.classify(commandLine), WebViewHost.of(pid, commandLine).orElse(null));
+        var host = WebViewHost.of(pid, commandLine).orElse(null);
+        return new ProcessOrigin(ProcessRoles.classify(commandLine), host, ProductName.of(host));
     }
 
     static ProcessOrigin role(String role) {

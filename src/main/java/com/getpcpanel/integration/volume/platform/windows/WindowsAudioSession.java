@@ -74,13 +74,18 @@ class WindowsAudioSession extends AudioSession {
         return super.executable();
     }
 
-    /** A WebView2 session without a name of its own goes by its app's rather than by {@code msedgewebview2.exe}. */
+    /**
+     * A WebView2 session goes by its app's name ("Microsoft Teams", else {@code ms-teams.exe}): the name
+     * {@code SndCtrl.dll} gives it describes {@code msedgewebview2.exe} ("Microsoft Edge WebView2"), which every WebView2
+     * app shares.
+     */
     @Override
     public String title() {
-        var title = super.title();
-        var own = ownExecutable();
-        var host = origin().host();
-        return host != null && own != null && StringUtils.equalsIgnoreCase(title, own.getName()) ? host.getName() : title;
+        var origin = origin();
+        if (origin.host() == null) {
+            return super.title();
+        }
+        return StringUtils.defaultIfBlank(origin.hostName(), origin.host().getName());
     }
 
     /** Also the app's executable, so an action naming either the app or {@code msedgewebview2.exe} reaches the session. */
