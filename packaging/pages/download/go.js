@@ -1,47 +1,106 @@
-// Short download links: pcpanel.app/download/<target>/ sends the visitor straight to the matching file of
-// the latest release. GitHub Pages is static and the asset names carry the version, so each link is a tiny
-// page that looks the file up via the GitHub API at click time. Any failure falls back to the release page.
+// Short download links: pcpanel.app/download/<target>/ starts the download of that file of the latest release
+// and says what to do next. GitHub Pages is static and the asset names carry the version, so the page looks
+// the file up via the GitHub API when it opens. Any failure points to the releases page.
 (function () {
   var REPO = 'nvdweem/PCPanel';
-  var API = 'https://api.github.com/repos/' + REPO + '/releases/';
-  var RELEASES = 'https://github.com/' + REPO + '/releases/latest';
-  // target -> [label, asset name pattern]; null pattern = the release page itself.
-  var TARGETS = {
-    'windows':    ['the Windows installer', /setup\.exe$/i],
-    'mac':        ['the macOS (Apple Silicon) disk image', /arm64\.dmg$/i],
-    'mac-intel':  ['the macOS (Intel) disk image', /x86_64\.dmg$/i],
-    'deb':        ['the Debian/Ubuntu package', /_amd64\.deb$/i],
-    'appimage':   ['the AppImage', /x86_64\.AppImage$/i],
-    'flatpak':    ['the Flatpak bundle', /\.flatpak$/i],
-    'snapshot':   ['the latest development build', null]
+  var API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
+  var LINUX = 'https://github.com/' + REPO + '/blob/main/linux.md#preparation';
+  var MAC = 'https://github.com/' + REPO + '/blob/main/mac.md';
+
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  var copyId = 0;
+  function cmd(text) {
+    var id = 'cmd-' + (++copyId);
+    return '<div class="cmd"><code id="' + id + '">' + esc(text) + '</code><button type="button" data-copy="' + id + '">Copy</button></div>';
+  }
+
+  var udev = 'Give your user access to the PCPanel once with a udev rule, as the <a href="' + LINUX + '">Linux guide</a> shows.';
+  var macSteps = function (file) {
+    return [
+      'Open <span class="file-name">' + esc(file) + '</span> and drag <b>PCPanel</b> to Applications.',
+      'Open PCPanel. The first time, macOS stops it: in <b>System Settings → Privacy &amp; Security</b>, choose <b>Open Anyway</b>.',
+      'In the same settings, turn on PCPanel under <b>Input Monitoring</b> so it can see your PCPanel, then start PCPanel again. The <a href="' + MAC + '">macOS notes</a> list the other permissions it asks for.'
+    ];
   };
+  // target -> platform name, asset name pattern, next steps for the downloaded file
+  var TARGETS = {
+    'windows': ['Windows', /setup\.exe$/i, function (file) {
+      return [
+        'Open <span class="file-name">' + esc(file) + '</span> from your downloads.',
+        'If Windows SmartScreen warns about it, choose <b>More info → Run anyway</b>.',
+        'Finish the installer and start PCPanel. It opens in your browser: plug in your PCPanel and click a knob to give it an action.'
+      ];
+    }],
+    'mac': ['macOS (Apple Silicon)', /arm64\.dmg$/i, macSteps],
+    'mac-intel': ['macOS (Intel)', /x86_64\.dmg$/i, macSteps],
+    'appimage': ['Linux (AppImage)', /x86_64\.AppImage$/i, function (file) {
+      return [
+        'Make it executable and start it:' + cmd('chmod +x ' + file + ' && ./' + file),
+        udev,
+        'New versions install themselves from the notification in the app.'
+      ];
+    }],
+    'deb': ['Debian / Ubuntu', /_amd64\.deb$/i, function (file) {
+      return [
+        'Install it, which also gives your user access to the PCPanel:' + cmd('sudo apt install ./' + file),
+        'Start <b>PCPanel</b> from your applications menu.'
+      ];
+    }],
+    'flatpak': ['Linux (Flatpak bundle)', /\.flatpak$/i, function (file) {
+      return [
+        'Install it:' + cmd('flatpak install --user ./' + file),
+        udev,
+        'To get new versions through your software center, install from the PCPanel Flatpak repository instead, as the <a href="/#download">download options</a> show.'
+      ];
+    }]
+  };
+
   var target = document.currentScript.getAttribute('data-target');
   if (target === 'auto') {
     // /download/ itself: the Windows installer on Windows; everyone else picks on the landing page.
     if (/Windows|Win64|Win32/i.test(navigator.userAgent + ' ' + (navigator.platform || ''))) target = 'windows';
-    else { location.replace('/'); return; }
+    else { location.replace('/#download'); return; }
   }
+  // The development build is a set of files, not one: its entry on the releases page lists them.
+  if (target === 'snapshot') { location.replace('/releases/#latest-snapshot'); return; }
+
   var t = TARGETS[target];
-  var msg = document.getElementById('msg');
-  var link = document.getElementById('fallback');
-  function go(url, label) {
-    link.href = url;
-    if (label) msg.textContent = 'Your download of ' + label + ' should start in a moment.';
-    location.replace(url);
+  var page = document.getElementById('page');
+  var title = document.getElementById('title');
+  var lead = document.getElementById('lead');
+
+  page.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]');
+    if (!b) return;
+    navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent).then(function () {
+      b.textContent = 'Copied';
+      setTimeout(function () { b.textContent = 'Copy'; }, 1200);
+    });
+  });
+
+  function failed() {
+    title.textContent = 'Pick your download';
+    lead.innerHTML = 'The latest version could not be looked up right now. Every download is on the <a href="/releases/">releases</a> page.';
+    page.insertAdjacentHTML('beforeend', '<div class="next"><a class="btn btn-primary" href="/releases/">Releases</a><a class="btn btn-ghost" href="/">Back to pcpanel.app</a></div>');
   }
-  if (!t) { go(RELEASES); return; }
-  // The snapshot release is deleted and re-created on every development build, so it can be briefly
-  // missing: then show the full list (where it reappears) rather than the latest stable release.
-  var snapshot = target === 'snapshot';
-  var endpoint = snapshot ? 'tags/latest-snapshot' : 'latest';
-  var fallback = snapshot ? 'https://github.com/' + REPO + '/releases' : RELEASES;
-  fetch(API + endpoint)
+  if (!t) { failed(); return; }
+
+  fetch(API)
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (rel) {
-      if (!t[1]) { go(rel.html_url); return; }
       var a = (rel.assets || []).filter(function (x) { return t[1].test(x.name); })[0];
-      if (a) go(a.browser_download_url, t[0] + ' (' + (rel.tag_name || '') + ')');
-      else go(rel.html_url);
+      if (!a) return Promise.reject();
+      var version = (rel.tag_name || '').replace(/^v/, '');
+      title.textContent = 'Your download is starting';
+      lead.innerHTML = 'PCPanel Community Edition <b>' + esc(version) + '</b> for ' + esc(t[0]) + '. ' +
+        'Nothing yet? <a href="' + esc(a.browser_download_url) + '">Download it again</a>.';
+      page.insertAdjacentHTML('beforeend',
+        '<ol class="steps">' + t[2](a.name).map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
+        '<div class="next"><a class="btn btn-ghost" href="/releases/#' + encodeURIComponent(rel.tag_name) + '">What\'s new in ' + esc(version) + '</a>' +
+        '<a class="btn btn-ghost" href="/">Back to pcpanel.app</a></div>' +
+        '<p class="help">Stuck? Ask in the <a href="https://github.com/' + REPO + '/discussions">discussions</a>.</p>');
+      // The file downloads, so the page stays. ?nodownload shows the page alone, to check it.
+      if (!/[?&]nodownload\b/.test(location.search)) location.href = a.browser_download_url;
     })
-    .catch(function () { go(fallback); });
+    .catch(failed);
 })();
