@@ -89,6 +89,12 @@ final class GtkPicker implements PickerBackend {
             return PickerMain.EXIT_UNAVAILABLE;
         }
         call(glib, "g_set_prgname", APP_ID);
+        if (gtkMajor == 4) {
+            // GTK 4's GPU renderers clip the first glyph of each label at fractional scales, and setting one up costs
+            // about 250 ms before the window shows; the software renderer draws this small window crisply at once.
+            // An explicit GSK_RENDERER still wins.
+            glib.getFunction("g_setenv").invokeInt(new Object[] { "GSK_RENDERER", "cairo", 0 });
+        }
         var initialised = gtkMajor == 4
                 ? gtk.getFunction("gtk_init_check").invokeInt(new Object[0])
                 : gtk.getFunction("gtk_init_check").invokeInt(new Object[] { null, null });

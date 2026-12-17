@@ -614,7 +614,8 @@ whole timeline (dial readings, queued and written lines, lines read, `LB_SETCURS
 after, every row paint, rows drawn ahead, any window message over 4 ms) with microsecond wall-clock times in both the
 app log and `picker.log`; it is on while `${pcpanel.root}/picker-trace.on` exists, and the app turns the window's on with a
 `trace` line. Every backend
-cancels when its window loses the focus (`WM_ACTIVATE`, GTK's `is-active`, `windowDidResignKey:`). A choice rewrites
+cancels when its window loses the focus (`WM_ACTIVATE`, GTK's `is-active`, `windowDidResignKey:`). `GtkPicker` defaults GTK 4 to the `cairo` renderer (`GSK_RENDERER`, an explicit value wins): the GPU
+renderers clip each label's first glyph at fractional scales and take about 250 ms to set up before the window shows. A choice rewrites
 the dial's actions in the active profile (`ChooseAppAssignment`: replace puts the target in place of the first
 *choosable* action, an App volume action or a level action a source `owns`, keeping its dial settings and dropping the
 other choosable ones; add appends an app to the App volume action, or gives an integration target its own action, and
