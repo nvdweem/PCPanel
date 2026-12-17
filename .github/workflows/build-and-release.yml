@@ -715,16 +715,15 @@ jobs:
           ostree prune --repo=site/repo --refs-only --depth=0
           flatpak build-update-repo --prune site/repo
 
-          # Static site: the .flatpakref install files, an OS-detecting landing page that renders the
-          # README, and .nojekyll so GitHub Pages serves the OSTree object tree verbatim (Jekyll would
-          # drop files it considers special). index.html fetches ./README.md and app-icon.png at view
-          # time, so ship both alongside it.
+          # Static site: the .flatpakref install files, the pages in packaging/pages with the icon, the
+          # README, and .nojekyll so GitHub Pages serves the OSTree object tree verbatim (Jekyll would drop
+          # files it considers special).
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.stable.flatpakref   site/
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.snapshot.flatpakref site/
-          cp packaging/linux/flatpak/pages-index.html site/index.html
           cp README.md site/README.md
           cp app-icon.png site/app-icon.png
-          rm -rf site/download && cp -r packaging/pages/download site/download
+          rm -rf site/download site/releases site/img && cp -r packaging/pages/. site/
+          mkdir -p site/img && cp docs/images/*.png site/img/
           touch site/.nojekyll
 
       # Publish the merged repo to gh-pages. force_orphan keeps a single commit (the OSTree objects are

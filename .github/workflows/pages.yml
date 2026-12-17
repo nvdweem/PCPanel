@@ -1,7 +1,7 @@
 name: Deploy Pages site
 
-# Fast, build-free deploy of the STATIC GitHub Pages content (landing page, README, icon, and the
-# .flatpakref install files). None of these depend on the native application build, so they must not
+# Fast, build-free deploy of the STATIC GitHub Pages content (the site, README, icon, the README's
+# screenshots and the .flatpakref install files). None of these depend on the native application build, so they must not
 # require a full Build & Release run to go live — this workflow publishes them to gh-pages in seconds.
 #
 # The Flatpak OSTree repo (the actual app payload under repo/) is NOT touched here; it is regenerated
@@ -13,11 +13,11 @@ on:
     branches:
       - main
     paths:
-      - 'packaging/linux/flatpak/pages-index.html'
       - 'packaging/linux/flatpak/*.flatpakref'
       - 'README.md'
       - 'app-icon.png'
       - 'packaging/pages/**'
+      - 'docs/images/*.png'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -41,12 +41,12 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p site
-          cp packaging/linux/flatpak/pages-index.html                     site/index.html
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.stable.flatpakref   site/
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.snapshot.flatpakref site/
           cp README.md   site/README.md
           cp app-icon.png site/app-icon.png
-          rm -rf site/download && cp -r packaging/pages/download site/download
+          cp -r packaging/pages/. site/
+          mkdir -p site/img && cp docs/images/*.png site/img/
           touch site/.nojekyll
 
       # keep_files: true leaves everything already on gh-pages (crucially the OSTree repo/) in place and

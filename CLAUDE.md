@@ -51,6 +51,10 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
   (`.github/workflows/macos-lsappinfo.yml`) runs the `-Dpcpanel.mactest=true` tests for the process lookup
   (`OsxProcessHelperMacTest`, printing the raw `lsappinfo` output of each image), the media-key NSEvents
   (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`) on GitHub's macOS images.
+- **The website (pcpanel.app)** is `packaging/pages/`: the landing page, `/releases/` (release notes and downloads,
+  read from GitHub's releases API in the browser) and the `/download/<target>/` short links, sharing `site.css`
+  (the app's design tokens). `pages.yml` publishes it on a push to `main`, and the Flatpak job republishes it
+  with the OSTree repo; both copy the whole folder. The download files themselves stay on GitHub releases.
 - `package` produces a native executable at `target/*-runner` (Linux) / `target/*-runner.exe` (Windows).
 - CI (`.github/workflows/build-and-release.yml`) builds the native image on Windows, Linux and macOS
   (Apple Silicon and Intel) via `mvn -B package -Pnative`, wraps it in installers (Windows Inno Setup
