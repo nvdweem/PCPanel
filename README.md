@@ -61,16 +61,18 @@ An optional on-screen **overlay** briefly shows the level as you turn a knob, an
 the **system tray** so it stays out of your way.
 
 Click any control to configure it. Each knob has independent **turn**, **single-press**,
-**double-press** and **on-release** slots (the last makes push-to-talk easy — unmute on press, mute
-on release), an input-mapping curve, and per-control color — and you pick an action from a
-categorized menu covering audio, system and every integration:
+**double-press**, **hold** and **on-release** slots (the last makes push-to-talk easy — unmute on
+press, mute on release), each holding as many actions as you like, picked from a categorized menu
+covering audio, system and every integration. A response curve shapes how far you turn against how
+much changes:
 
-![Configuring a knob: binding it to an action, with the action-type menu on the right](docs/images/bind-control.png)
+![Configuring a knob: its action slots, with the app volume action opened](docs/images/bind-control.png)
 
-Light the device however you like — solid, rainbow, wave, breath, or fully per-control colors — with
-a live preview that animates on the hardware as you edit:
+Light the device however you like: the whole panel solid, rainbow, wave or breathing, or every
+control on its own — a fixed color, a gradient that follows the volume, the live audio level, or a
+sensor reading such as CPU load. The on-screen device shows the colors as you set them:
 
-![Lighting configuration with live device preview](docs/images/lighting.png)
+![Choosing a slider's light mode, with the device preview on the left](docs/images/lighting.png)
 
 ### Supported hardware
 
