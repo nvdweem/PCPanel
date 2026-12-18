@@ -70,7 +70,7 @@ public class FlatpakUpdater implements PlatformUpdater {
             log.warn("flatpak update left {} at commit {}; not relaunching", install.ref(appId), install.commit());
             throw new AutoUpdateService.UpdateException("Flatpak found no update for this install, so PCPanel was not restarted. "
                     + "An install from the single-file .flatpak has no repository to update from: install PCPanel from its "
-                    + "repository instead (see the Flatpak section of linux.md).");
+                    + "repository instead (see the Flatpak section of pcpanel.app/linux).");
         }
 
         // Relaunch on the host so it survives the sandbox teardown when this instance exits, and relaunch this same

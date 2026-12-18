@@ -4,8 +4,8 @@
 (function () {
   var REPO = 'nvdweem/PCPanel';
   var API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
-  var LINUX = 'https://github.com/' + REPO + '/blob/main/linux.md#preparation';
-  var MAC = 'https://github.com/' + REPO + '/blob/main/mac.md';
+  var LINUX = '/linux/#preparation';
+  var MAC = '/mac/';
 
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   var copyId = 0;

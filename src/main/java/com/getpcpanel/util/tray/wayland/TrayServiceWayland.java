@@ -29,7 +29,7 @@ public class TrayServiceWayland implements ITrayService {
     static final String WATCHER_BUS_NAME = "org.kde.StatusNotifierWatcher";
     static final String WATCHER_OBJECT_PATH = "/StatusNotifierWatcher";
     /** Shown under Plasma's duplicate tray entry; the portal rejects messages over 96 characters or with line breaks. */
-    static final String DUPLICATE_ENTRY_MESSAGE = "Extra icon from a KDE bug: github.com/nvdweem/PCPanel/blob/main/linux.md#duplicate-tray-icon";
+    static final String DUPLICATE_ENTRY_MESSAGE = "Extra icon from a KDE bug: pcpanel.app/linux/#duplicate-tray-icon";
 
     @Inject Event<Object> eventBus;
     private DBusConnection connection;

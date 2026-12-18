@@ -35,7 +35,7 @@ bridge, integrations) lives in [CLAUDE.md](CLAUDE.md).
 - **Windows native code** (optional): Visual Studio, to rebuild `SndCtrl.dll` (see below).
 
 Development focus is Windows; Linux is best-effort. On Linux you'll also need the device-access setup
-from [linux.md](linux.md).
+from the [Linux guide](https://pcpanel.app/linux/#preparation).
 
 ## Build & run
 
@@ -71,6 +71,85 @@ pcpanel.root=${user.home}/.pcpaneldev/
 Import the project as a Maven project with a Java 25 SDK and use the **`PCPanel`** run configuration.
 No special VM options are required anymore (the JavaFX module flags from the old setup are obsolete).
 Add `skipfilecheck` to the program arguments so you can debug while the installed version is running.
+
+### On Linux
+
+Focus volume on KDE Plasma uses `kdotool`, which the packages bundle. When running from source, install it yourself (a
+current Rust is needed, hence `rustup`):
+
+```shell
+# Install kdotool
+sudo apt install cargo rustup libdbus-1-dev pkg-config
+rustup default stable
+cargo install kdotool
+
+# Add cargo bin to path
+echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+If it is not on the app's `PATH`, point the app at it with the VM argument `-Dlinux.commands.kdotool=~/.cargo/bin/kdotool`.
+
+#### `quarkus:dev` fails to start: `EMFILE: too many open files` (Watchpack)
+
+When running from source (`./mvnw quarkus:dev`), the Angular dev server's file watcher can fail to
+start with a flood of:
+
+```
+Watchpack Error (watcher): Error: EMFILE: too many open files, watch '…/node_modules/…'
+```
+
+Despite the message, this is usually **not** the per-process file-descriptor limit (`ulimit -n`)
+nor the inotify *watch* limit (`fs.inotify.max_user_watches`) — both are typically already high.
+The real cap is the per-user inotify **instance** limit, which defaults to `128`:
+
+```shell
+cat /proc/sys/fs/inotify/max_user_instances    # often 128
+```
+
+A busy desktop (browser, IDE/VS Code, file-manager windows, Spotify, the Plasma shell, …) can hold
+100+ inotify instances on its own, leaving too few for webpack/Watchpack, which grabs a burst on
+startup. A git worktree makes it worse (a second `node_modules` tree to watch). Raise the limit:
+
+```shell
+# Apply now (no reboot, nothing needs restarting):
+sudo sysctl fs.inotify.max_user_instances=1024
+
+# Persist across reboots:
+echo 'fs.inotify.max_user_instances=1024' | sudo tee /etc/sysctl.d/99-inotify.conf
+sudo sysctl --system
+```
+
+Then restart `quarkus:dev`. To see what is currently consuming instances:
+
+```shell
+for p in $(pgrep -u "$USER"); do
+  c=$(find /proc/$p/fd -lname 'anon_inode:inotify' 2>/dev/null | wc -l)
+  [ "$c" -gt 0 ] && echo "$c  $(tr '\0' ' ' </proc/$p/cmdline | cut -c1-60)"
+done | sort -rn | head
+```
+
+### On macOS
+
+Building the native image requires [GraalVM CE 25](https://www.graalvm.org/) and the Xcode command-line
+tools. Builds are single-architecture — build on the architecture you want to ship.
+
+```shell
+export GRAALVM_HOME=/path/to/graalvm-ce-25
+mvn -B package -Pnative
+```
+
+The native executable and its companion `.dylib` files end up under `target/`. The CI workflow
+(`.github/workflows/build-and-release.yml`) wraps them into `PCPanel.app` and a `.dmg` (its `Info.plist`
+sets `LSUIElement`, so the menu bar app has no Dock icon); the macOS job is
+best-effort and may need tweaking for a given runner image.
+
+The CI job ad-hoc signs the assembled bundle (`codesign --sign -`) as its final packaging step —
+without a valid signature the bundle is reported as "damaged" and will not launch on Apple Silicon
+(macOS requires at least an ad-hoc signature to run arm64 code). If you assemble a bundle by hand, do
+the same: sign every nested `.dylib` first, then the bundle last (not `--deep`), e.g.
+`codesign --force --sign - --timestamp=none PCPanel.app`, and verify with
+`codesign --verify --deep --strict PCPanel.app`. No entitlements are needed for an ad-hoc signature.
 
 ## Frontend (`src/main/webui`)
 

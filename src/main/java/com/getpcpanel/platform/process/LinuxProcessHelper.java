@@ -391,7 +391,7 @@ public class LinuxProcessHelper implements IProcessHelper {
             log.warn("Could not resolve the focused window - focus volume and the focused-app features cannot work. "
                     + "{}. Tools: {}. Focused-window detection needs KDE Plasma (kdotool, bundled with the "
                     + ".deb/AppImage/Flatpak), Hyprland (hyprctl) or an X11 session (xdotool); other Wayland "
-                    + "sessions such as GNOME expose no API for it. See linux.md.", describeSession(), describeTools());
+                    + "sessions such as GNOME expose no API for it. See pcpanel.app/linux.", describeSession(), describeTools());
         }
         if (!desktopNotified) {
             desktopNotified = true;

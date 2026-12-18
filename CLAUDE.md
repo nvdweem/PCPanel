@@ -405,7 +405,7 @@ data dir is `~/.pcpanel` on Windows/macOS; on Linux it is resolved by `util/PcPa
 (`~/.config/pcpanel`) — this is what makes the Flatpak (sandbox `$HOME` → `~/.var/app/<id>/config`)
 and immutable distros persist settings without a host grant. `PcPanelRoot.resolve()` is the single
 source of truth: `Main` publishes it as the `pcpanel.root` system property for the native image, and
-the non-CDI `FileChecker`/`HidDebug` call it directly. See `linux.md` for the user-facing details.
+the non-CDI `FileChecker`/`HidDebug` call it directly. See the Linux guide (`packaging/pages/linux/`, served at pcpanel.app/linux) for the user-facing details.
 `FileUtil` makes the data dir owner-only (`rwx------`) on POSIX file systems at startup: `profiles.json` and
 its backups hold integration credentials in plain text, so that folder permission is what keeps other local
 accounts out of them.
@@ -965,7 +965,7 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
 - Nullability annotated with `javax.annotation.@Nullable/@Nonnull` (JSR-305) — these feed the TS
   generator's optional-property detection.
 - `.editorconfig` defines formatting and a large set of IntelliJ inspection settings; follow it.
-- Linux device access needs udev rules and other setup — see `linux.md`.
+- Linux device access needs udev rules and other setup — see the Linux guide (`packaging/pages/linux/`).
 - **External processes only go through `util/os/ProcessHelper`**, never `ProcessBuilder`/`Runtime.exec` directly
   (`ProcessUsageGuardTest` scans the compiled classes and fails the build otherwise). Pick the entry point by
   how the process is treated: `run`/`runWithInput` wait with a **deadline** (killed at it) and return drained

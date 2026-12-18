@@ -5,7 +5,7 @@
 # both Wayland and X11 (via KWin's D-Bus scripting API), which is exactly what "focus volume" needs.
 # We ship it next to the PCPanel executable so the feature works out of the box on KDE Plasma without
 # the user installing kdotool system-wide. kdotool covers X11, so xdotool is not needed alongside it.
-# See #88 and linux.md.
+# See #88 and the Linux guide (packaging/pages/linux).
 #
 # Built from the published crate rather than taken from the upstream prebuilt binary: that one is
 # linked on a new distro and requires glibc 2.39 (pidfd_getpid / pidfd_spawnp), so it does not start

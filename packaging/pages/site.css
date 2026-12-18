@@ -213,3 +213,26 @@ footer p { margin:0; max-width:520px; }
 .viewer-caption { margin:0; padding:14px 56px 16px 18px; color:var(--text-2); font-size:14px; }
 .viewer-close { position:absolute; top:10px; right:10px; width:36px; height:36px; border-radius:50%; border:1px solid var(--line-2); background:rgba(11,12,15,.86); color:var(--text-1); font-size:22px; line-height:1; cursor:pointer; }
 .viewer-close:hover { border-color:var(--accent-border); color:var(--accent); }
+
+/* The Linux and macOS guides: long-form prose */
+.guide { padding:72px 0 96px; }
+.guide h1 { font-size:clamp(36px,5vw,52px); line-height:1.05; margin:16px 0 28px; letter-spacing:-.02em; }
+.guide-toc ul { list-style:none; display:flex; flex-wrap:wrap; gap:8px; padding:0; margin:0 0 48px; }
+.guide-toc a { display:inline-block; padding:6px 12px; background:var(--panel); border:1px solid var(--line); border-radius:999px; color:var(--text-2); font-size:14px; }
+.guide-toc a:hover { color:var(--text-1); border-color:var(--line-2); text-decoration:none; }
+.guide article { max-width:800px; color:var(--text-soft); }
+.guide article h2 { font-size:28px; line-height:1.2; color:var(--text-1); margin:56px 0 16px; padding-top:28px; border-top:1px solid var(--line); }
+.guide article h2:first-child { margin-top:0; padding-top:0; border-top:0; }
+.guide article h3 { font-size:20px; color:var(--text-1); margin:36px 0 12px; }
+.guide article p, .guide article ul, .guide article ol { margin:0 0 16px; }
+.guide article li { margin:0 0 8px; }
+.guide article li > pre { margin:10px 0; }
+.guide article pre { margin:0 0 16px; }
+.guide article pre code { border:0; padding:0; background:none; font-size:inherit; }
+.guide article strong { color:var(--text-1); }
+.guide article blockquote { margin:0 0 16px; padding:12px 16px; border-left:3px solid var(--accent); background:var(--panel); border-radius:0 var(--r-md) var(--r-md) 0; }
+.guide article blockquote p:last-child { margin-bottom:0; }
+.guide .table { overflow-x:auto; margin:0 0 20px; }
+.guide table { border-collapse:collapse; font-size:15px; min-width:100%; }
+.guide th, .guide td { text-align:left; vertical-align:top; padding:10px 14px; border-bottom:1px solid var(--line); }
+.guide th { color:var(--text-1); font-weight:600; border-bottom-color:var(--line-2); }

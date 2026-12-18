@@ -107,8 +107,8 @@ The app ships as a self-contained native executable — **no Java installation i
 | Platform    | Asset                                                 | Notes                                                                                      |
 |-------------|-------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | **Windows** | `PCPanel-<version>-setup.exe`                         | Recommended. See below.                                                                    |
-| **Linux**   | `pcpanel_<version>_amd64.deb` (or Flatpak / AppImage) | Best-effort — see [linux.md](linux.md).                                                    |
-| **macOS**   | `PCPanel-<version>-<arch>.dmg`                        | Experimental — see [mac.md](mac.md). Pick `aarch64` for Apple Silicon, `x86_64` for Intel. |
+| **Linux**   | `pcpanel_<version>_amd64.deb` (or Flatpak / AppImage) | Best-effort — see the [Linux guide](https://pcpanel.app/linux/).                             |
+| **macOS**   | `PCPanel-<version>-<arch>.dmg`                        | Experimental — see the [macOS guide](https://pcpanel.app/mac/). Pick `aarch64` for Apple Silicon, `x86_64` for Intel. |
 
 > The `Source code` asset attached to releases is not needed to run the app.
 
@@ -135,14 +135,14 @@ Linux is best-effort. Device access needs a udev rule (granting your user access
 `hidraw` node) and a couple of helper packages; the `.deb` installs the rule for you, but **AppImage,
 Flatpak and manual installs must add it themselves**. The AppImage and (when installed from the hosted
 repository's `.flatpakref`) the Flatpak update themselves in place. Full instructions, including
-updating, autostart and Wayland tray setup, are in [linux.md](linux.md).
+updating, autostart and Wayland tray setup, are in the [Linux guide](https://pcpanel.app/linux/).
 
 ### macOS
 
 macOS support is experimental and community-contributed. Device volume, mute and default-device
 switching work, along with per-application and focused-app volume on macOS 14.4 or newer. The app is
-ad-hoc signed but not notarized, so macOS asks for a one-time approval before opening it. See
-[mac.md](mac.md) for installation and required permissions.
+ad-hoc signed but not notarized, so macOS asks for a one-time approval before opening it. See the
+[macOS guide](https://pcpanel.app/mac/) for installation and required permissions.
 
 ## Migrating from the official app
 

@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCPanel on Linux — PCPanel Community Edition</title>
+<meta name="description" content="Installing PCPanel Community Edition on Linux: device access, packages, updates, autostart and desktop notes.">
+<link rel="canonical" href="https://pcpanel.app/linux/">
+<meta name="theme-color" content="#0B0C0F">
+<link rel="icon" href="/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/app-icon.png" alt="" width="30" height="30">PCPanel <small>Community Edition</small></a>
+    <nav class="links" aria-label="Sections">
+      <a href="/#features">Features</a>
+      <a href="/#integrations">Integrations</a>
+      <a href="/#hardware">Hardware</a>
+      <a href="/#app">The app</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/releases/">Releases</a>
+    </nav>
+    <a class="gh-link" href="https://github.com/nvdweem/PCPanel" aria-label="PCPanel Community Edition on GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    <a class="btn btn-primary btn-sm" href="/#download">Download</a>
+  </div>
+</header>
+<main class="guide">
+  <div class="wrap">
+    <span class="eyebrow">Guide</span>
+    <h1>PCPanel on Linux</h1>
+    <nav class="guide-toc" aria-label="On this page"><ul><li><a href="#preparation">Preparation</a></li><li><a href="#install">Install</a></li><li><a href="#updating">Updating</a></li><li><a href="#settings-and-data-location">Settings and data location</a></li><li><a href="#autostart-on-login">Autostart on login</a></li><li><a href="#wayland-sway">Wayland / Sway</a></li><li><a href="#notes">Notes</a></li><li><a href="#active-window-volume">Active window volume</a></li></ul></nav>
+    <article>
+<p>Note: The software is not actively being developed for Linux, but attempts are being made to
+stay/become more Linux compatible. If there are any issues please report them via an issue.</p>
+<p>Due to there being a lot of Linux distributions there are bound to be features that won't work.
+Focus volume works on <strong>KDE Plasma</strong> (Wayland and X11) via <code>kdotool</code>, which is <strong>bundled</strong> with the
+<code>.deb</code>, AppImage and Flatpak — so it works out of the box without installing anything extra — on
+<strong>Hyprland</strong> via <code>hyprctl</code>, which ships with the compositor, and on <strong>any X11 session</strong> via <code>xdotool</code>.
+On the <strong>remaining Wayland sessions, such as GNOME, it cannot work at all</strong>: there is no API for an
+ordinary application to ask which window has focus (GNOME's is restricted to the desktop portals).
+Whenever the focused window can't be resolved, the app says why — in the log, in a desktop
+notification, and in the message the interface shows.</p>
+<h2 id="preparation">Preparation</h2>
+<p>The <code>.deb</code> package installs the udev rules (<code>/usr/lib/udev/rules.d/70-pcpanel.rules</code>) and reloads them automatically, so when
+installing the Debian package the steps below are handled for you. <strong>Every other install — AppImage, the raw executable, and
+the Flatpak — needs you to add the udev rule yourself.</strong> This includes the Flatpak: <code>--device=all</code> lets the sandbox <em>see</em> the
+device node, but the node is still owned <code>root:root</code> with mode <code>0600</code> on the host, and only a <code>uaccess</code> udev rule grants your
+logged-in user permission to open it. Without it the log repeats <code>Unable to open device … will keep retrying</code> and the UI shows
+the "No PCPanel connected" empty state even though the device was detected. Set the access up yourself:</p>
+<ol>
+<li>Allow the software to access the device:
+   <pre class="highlight"><code class="language-shell">sudoedit /etc/udev/rules.d/70-pcpanel.rules</code></pre></li>
+<li>Add the following lines:
+   <pre class="highlight"><code class="language-properties">KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="eb52", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="a3c4", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="a3c5", TAG+="uaccess"</code></pre>
+   These grant your user access to the device's hidraw node (<code>/dev/hidrawN</code>). Without them the device is
+   detected but never opens (<code>Unable to open device …</code> in the log).</li>
+<li>Load the rule and <strong>unplug the PCPanel and plug it back in</strong>:
+   <pre class="highlight"><code class="language-shell">sudo udevadm control --reload-rules</code></pre>
+   (To apply it without replugging, run <code>sudo udevadm trigger</code> instead of unplugging.)</li>
+<li>(Optional) Make the software startup automatically. Add the <code>quiet</code> parameter when you do: it marks the launch as one your system performed at login, so if PCPanel is somehow started twice the second start does not open the interface in your browser.</li>
+</ol>
+<p>If it still doesn't work, try restarting your computer (logging out is not enough).</p>
+<p>The software depends on:</p>
+<ul>
+<li><code>libusb-1.0-0</code> (provides <code>libusb-1.0.so.0</code>) — required for USB/HID device access. Without it the
+  app crashes during HID init with <code>libusb-1.0.so.0: cannot open shared object file</code>. The <code>.deb</code>
+  declares it under <code>Depends:</code> so it is installed automatically; for a manual/AppImage install make
+  sure it is present (<code>apt-get install libusb-1.0-0</code>). It is part of the Flatpak runtime already.</li>
+<li>PulseAudio, or PipeWire with its PulseAudio server (<code>pipewire-pulse</code>, standard on PipeWire desktops) — PCPanel
+  talks to it directly for volume control, the <em>Audio level</em> light mode, the music visualizer and the <em>microphone in
+  use</em> notification light. <code>pulseaudio-utils</code> (<code>pactl</code>, <code>parec</code>) is optional: PCPanel uses those commands when it
+  can't reach the sound server directly.</li>
+<li><code>kdotool</code> — to get the currently active window for focus volume on KDE Plasma (Wayland <strong>and</strong> X11).
+  This is <strong>bundled</strong> with the <code>.deb</code>, AppImage and Flatpak, so you normally don't install it yourself.
+  <code>kdotool</code> covers X11 too, so <code>xdotool</code> is not needed alongside it; <code>xdotool</code> only helps on non-KDE X11
+  desktops (GNOME/XFCE on X11) and is purely optional.</li>
+<li><code>hyprctl</code> — the same, on Hyprland. It is part of Hyprland itself, so nothing extra is needed there.</li>
+<li><code>dbus-monitor</code> — for notification lights that follow an app's notifications (package <code>dbus-tools</code> on Fedora,
+  <code>dbus-bin</code> on Debian/Ubuntu). Most desktops have it installed already.</li>
+<li>WebKitGTK (<code>libwebkitgtk-6.0-4</code> or <code>libwebkit2gtk-4.1-0</code>) — for <em>Open PCPanel in its own window</em>. Without it the
+  UI opens in your browser. The <code>.deb</code> recommends it and the Flatpak includes it.</li>
+<li><em>Turn displays off</em> uses <code>kscreen-doctor</code> on KDE Plasma (or <code>xset</code> on X11) to turn off all displays. Turning off
+  single monitors uses <code>ddcutil</code> over DDC/CI: install it and give your user read/write access to <code>/dev/i2c-*</code>
+  (usually by adding it to the <code>i2c</code> group). Without it the monitor list stays empty.</li>
+</ul>
+<p>If there are no tray extensions available, the application will still hide when closed. To show
+the main window, just run the application again.</p>
+<h2 id="install">Install</h2>
+<p>The application is shipped as a GraalVM native executable, so no Java installation is needed. The build is a 64-bit (<code>amd64</code>)
+binary that loads its companion shared libraries from its own directory; keep the installed files together.</p>
+<h3 id="debian-ubuntu-deb">Debian / Ubuntu (.deb)</h3>
+<p>Download the <code>.deb</code> file and install with your package manager or via terminal:</p>
+<pre class="highlight"><code class="language-shell">sudo apt install ./pcpanel_[version]_amd64.deb   # resolves dependencies automatically
+# or:
+sudo dpkg -i pcpanel_[version]_amd64.deb
+sudo apt-get -f install   # only needed if dependencies were missing</code></pre>
+<p>This installs the executable to <code>/opt/pcpanel</code>, adds a <code>pcpanel</code> command on your <code>PATH</code>, a desktop entry, and the udev rules.
+<code>pulseaudio-utils</code> (<code>pactl</code>) is recommended for volume control; <code>kdotool</code> (for focus volume) is <strong>bundled</strong> next to the
+executable, so it works without a system install. <code>xdotool</code> is only <em>suggested</em> (the non-KDE-X11 fallback).</p>
+<h3 id="flatpak-best-effort">Flatpak (best-effort)</h3>
+<p>A Flatpak is provided as an alternative. Note that the app is primarily developed for Windows and the Flatpak sandbox
+makes some features harder; it is provided on a best-effort basis.</p>
+<p>Install from the hosted repo so you get automatic updates (see <a href="#updating">Updating</a>):</p>
+<pre class="highlight"><code class="language-shell"># Stable channel (recommended):
+flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref
+# …or the rolling snapshot channel:
+flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref
+flatpak run com.getpcpanel.PCPanel</code></pre>
+<p>The single-file <code>PCPanel-[version].flatpak</code> bundle attached to each release is also available
+(<code>flatpak install --user PCPanel-[version].flatpak</code>), but a bundle install has no remote attached, so it
+will <strong>not</strong> receive updates — prefer the <code>.flatpakref</code> above unless you have a reason not to.</p>
+<blockquote>
+<p><strong>Device access:</strong> the Flatpak still needs the host udev rule from <a href="#preparation">Preparation</a> above — the sandbox can see
+the device but cannot grant itself permission to open it. If the device is detected but never connects (<code>Unable to open
+device …</code> in the log), that rule is missing.</p>
+</blockquote>
+<p>The sandbox is granted USB device access, audio (PulseAudio/PipeWire), network, X11/Wayland and tray permissions, plus
+KDE Plasma's volume OSD (<code>--talk-name=org.kde.plasmashell</code>, for the overlay) and systemd-logind on the system bus
+(<code>--system-talk-name=org.freedesktop.login1</code>, for <em>Lights off when locked or asleep</em>). <code>kdotool</code>
+for focus volume is <strong>bundled inside the sandbox</strong> and talks to the host KWin over D-Bus (<code>--talk-name=org.kde.KWin</code>), so KDE
+Plasma focus volume works without a host-installed kdotool. Volume control, audio-level lights and the music visualizer
+talk to the sound server through the sandbox's audio socket. <em>Turn displays off</em> (<code>kscreen-doctor</code>, or <code>xset</code> on X11)
+and the optional non-KDE-X11 fallback (<code>xdotool</code>) are forwarded to the host via <code>flatpak-spawn</code>, so those host tools
+need to be present for their features.</p>
+<blockquote>
+<p><strong>Discord integration:</strong> the sandbox is granted access to Discord's local IPC socket
+(<code>$XDG_RUNTIME_DIR/discord-ipc-*</code>, plus the Flatpak/snap Discord locations). Because a Flatpak only
+binds that socket when it already exists at launch, <strong>start Discord before PCPanel</strong> (or restart
+PCPanel after Discord is up); otherwise the Discord settings page reports that Discord isn't running.</p>
+</blockquote>
+<h3 id="other">Other</h3>
+<p>If neither package works on your distribution, download the raw executable from the release (it sits inside the <code>.deb</code>
+under <code>/opt/pcpanel</code>) together with its <code>.so</code> libraries and run <code>./PCPanel</code>.</p>
+<h2 id="updating">Updating</h2>
+<p>The app checks GitHub for newer releases on startup (toggle under Settings → Updates) and shows a popup when
+one is available. Whether the popup can update in place depends on how you installed:</p>
+<ul>
+<li><strong>AppImage</strong> — self-updating. The popup's <strong>Update &amp; restart</strong> button (or Settings → Auto-update → <em>Reinstall</em>
+  to test the flow) runs the bundled <code>appimageupdatetool</code>, which pulls only the changed blocks (zsync) into the
+  same <code>.AppImage</code> file and relaunches. Requires that you launched the actual <code>.AppImage</code> (the runtime sets
+  <code>$APPIMAGE</code>); running an extracted copy falls back to the download link. You can also update by hand:
+  <code>appimageupdatetool PCPanel-*.AppImage</code>.</li>
+<li><strong>Flatpak</strong> — self-updating <strong>when installed from the <code>.flatpakref</code></strong> (which adds the hosted remote). <strong>Update &amp;
+  restart</strong> runs <code>flatpak update</code> on the host and relaunches; your desktop's software center (GNOME Software / KDE
+  Discover) also updates it automatically in the background. An install from the one-shot <code>.flatpak</code> bundle has no
+  remote and cannot update — reinstall from the <code>.flatpakref</code> to switch. A system-wide install (made without
+  <code>--user</code>) can only be updated as root, because the PCPanel repository is not GPG-signed: run
+  <code>sudo flatpak update --system com.getpcpanel.PCPanel</code>.</li>
+<li><strong>If an update finds nothing</strong> (a bundle install, or a release that hasn't reached your channel yet), PCPanel
+  says so instead of restarting, and an automatic update on startup is not tried again for the same version.</li>
+<li><strong><code>.deb</code></strong> — updated through your package manager as usual; the popup links to the download page (no in-app update).</li>
+</ul>
+<p>Stable installs follow the stable releases; snapshot/<code>snapshot</code>-channel installs follow the rolling pre-releases.</p>
+<h2 id="settings-and-data-location">Settings and data location</h2>
+<p>All user configuration — profiles (<code>profiles.json</code>), logs, and the single-instance lock file — is stored in one data
+directory. On Linux this follows the <a href="https://specifications.freedesktop.org/basedir-spec/">XDG Base Directory spec</a> so it
+lands in a writable, persisted place on every kind of system (including sandboxed and immutable ones). The directory is
+resolved in this order:</p>
+<ol>
+<li><strong><code>$PCPANEL_ROOT</code></strong> — if set, this exact path is used, on any platform. This is the escape hatch for read-only homes,
+   custom locations, or running two installs side by side.</li>
+<li><strong>Legacy <code>~/.pcpanel</code></strong> — if this directory already exists it keeps being used, so upgrades from older versions (and
+   older Flatpak builds) don't lose their profiles.</li>
+<li><strong><code>$XDG_CONFIG_HOME/pcpanel</code></strong>, or <strong><code>~/.config/pcpanel</code></strong> when <code>XDG_CONFIG_HOME</code> is unset — the location for fresh
+   installs.</li>
+</ol>
+<p>Where this resolves per package:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Install</th>
+<th>Default settings directory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.deb</code> / AppImage</td>
+<td><code>~/.config/pcpanel</code> (or your <code>$XDG_CONFIG_HOME/pcpanel</code>)</td>
+</tr>
+<tr>
+<td>Flatpak</td>
+<td><code>~/.var/app/com.getpcpanel.PCPanel/config/pcpanel</code> (inside the sandbox)</td>
+</tr>
+<tr>
+<td>Upgraded install</td>
+<td><code>~/.pcpanel</code> is kept if it already exists</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="immutable-distros-silverblue-kinoite-bazzite-microos-steamos">Immutable distros (Silverblue, Kinoite, Bazzite, MicroOS, SteamOS, …)</h3>
+<p>These work out of the box: only <code>/usr</code> is read-only — your <code>$HOME</code> and the XDG directories under it stay writable, so the
+AppImage and the Flatpak both persist settings normally. The <strong>AppImage is the recommended download</strong> for these systems: it
+needs nothing installed into the OS and runs without a sandbox, so USB HID access works natively, the bundled <code>kdotool</code> drives
+focus volume out of the box, and only <code>pactl</code> (volume control) is expected on the host.</p>
+<h3 id="flatpak-settings-persistence">Flatpak settings persistence</h3>
+<p>The Flatpak writes to its own sandbox home (<code>~/.var/app/com.getpcpanel.PCPanel/</code>), which Flatpak persists across runs and
+upgrades, so <strong>no host-filesystem permission is needed</strong> and settings are not lost on update. To <strong>import profiles from a
+previous non-Flatpak install</strong>, copy your old <code>profiles.json</code> into the sandbox directory:</p>
+<pre class="highlight"><code class="language-shell">mkdir -p ~/.var/app/com.getpcpanel.PCPanel/config/pcpanel
+cp ~/.pcpanel/profiles.json ~/.var/app/com.getpcpanel.PCPanel/config/pcpanel/</code></pre>
+<h3 id="if-settings-dont-persist-out-of-the-box">If settings don't persist out of the box</h3>
+<p>If your environment puts <code>$HOME</code> somewhere non-writable, or <code>user.home</code> is unset/wrong (some minimal kiosk or container
+setups), point the app at a writable directory explicitly with <code>PCPANEL_ROOT</code>:</p>
+<pre class="highlight"><code class="language-shell"># .deb / AppImage / manual run
+PCPANEL_ROOT="$HOME/.config/pcpanel" pcpanel
+
+# Flatpak: pass the env var and grant the sandbox access to that path
+flatpak override --user --env=PCPANEL_ROOT=/var/data/pcpanel \
+  --filesystem=/var/data/pcpanel:create com.getpcpanel.PCPanel</code></pre>
+<p>For autostart units (see below) add the same variable to the unit's environment (<code>Environment=PCPANEL_ROOT=…</code> for systemd,
+or an <code>env</code> prefix in the <code>Exec=</code> line for XDG autostart).</p>
+<h2 id="autostart-on-login">Autostart on login</h2>
+<p>There is no installer on Linux, so autostart is set up manually. Add the <code>quiet</code> argument: it marks the launch as one
+your system performed at login, so a session that starts PCPanel twice does not open the interface in your browser.
+Pick whichever fits your setup:</p>
+<h3 id="xdg-autostart-most-desktops-gnome-kde-xfce">XDG autostart (most desktops: GNOME, KDE, XFCE, …)</h3>
+<p>Create <code>~/.config/autostart/pcpanel.desktop</code>:</p>
+<pre class="highlight"><code class="language-ini">[Desktop Entry]
+Type=Application
+Name=PCPanel
+Exec=pcpanel quiet
+Icon=com.getpcpanel.PCPanel
+X-GNOME-Autostart-enabled=true</code></pre>
+<p>(If you installed manually instead of via the <code>.deb</code>, replace <code>pcpanel</code> with the full path to the executable, e.g.
+<code>/opt/pcpanel/PCPanel quiet</code>.)</p>
+<h3 id="flatpak">Flatpak</h3>
+<p><code>flatpak install</code> cannot enable autostart itself (the sandbox can't write to the host's autostart directory during
+install), so set it up once afterwards with either:</p>
+<ul>
+<li><strong>Your desktop's autostart settings</strong> — GNOME (Tweaks → <em>Startup Applications</em>), KDE (<em>System Settings → Autostart →
+  Add Application</em>), XFCE (<em>Session and Startup</em>): add <strong>PCPanel</strong> from the app list.</li>
+<li><strong>A host autostart file</strong> — create <code>~/.config/autostart/com.getpcpanel.PCPanel.desktop</code> (this lives on the host, not
+  in the sandbox) using the XDG template above but with:</li>
+</ul>
+<pre class="highlight"><code class="language-ini">Exec=flatpak run com.getpcpanel.PCPanel quiet</code></pre>
+<p>The <code>quiet</code> argument marks the launch as one your system performed at login, so a second start does not open the
+interface in your browser.</p>
+<h3 id="systemd-user-service">systemd user service</h3>
+<p>Create <code>~/.config/systemd/user/pcpanel.service</code>:</p>
+<pre class="highlight"><code class="language-ini">[Unit]
+Description=PCPanel
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/pcpanel quiet
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target</code></pre>
+<p>Then enable it:</p>
+<pre class="highlight"><code class="language-shell">systemctl --user daemon-reload
+systemctl --user enable --now pcpanel.service</code></pre>
+<h2 id="wayland-sway">Wayland / Sway</h2>
+<p>System tray icons work on Wayland compositors that support the StatusNotifierItem (SNI) protocol:</p>
+<ul>
+<li><strong>Sway</strong>: Enable tray in swaybar with <code>tray_output *</code> or waybar with tray module</li>
+</ul>
+<p>The application auto-detects Wayland via <code>XDG_SESSION_TYPE</code> or <code>WAYLAND_DISPLAY</code> environment variables.</p>
+<p><strong>Media keys</strong> (play/pause, next, previous, stop) are normally injected as <code>XF86Audio*</code> key events
+through the X server (native X11 or XWayland), which the desktop forwards to the active player. On a
+pure Wayland session with <em>no</em> X server reachable, PCPanel instead controls the active player directly
+over MPRIS on the session D-Bus (the same mechanism <code>playerctl</code> uses), so these keep working. The
+<code>mute</code> action is a system-volume key with no MPRIS equivalent, so it requires an X server.</p>
+<h2 id="notes">Notes</h2>
+<h3 id="lights-off-when-locked-or-asleep">Lights off when locked or asleep</h3>
+<p>Locking the PC and sleep are followed through systemd-logind, on every desktop that uses it (the lock shortcut, idle
+lock and <code>loginctl lock-session</code> alike). The screens turning off on their own is only detected in X11 sessions: Wayland
+offers no way to see it, so on Wayland the lights stay on while the screens are off but the PC is not locked. A desktop
+without systemd-logind can't report locking or sleep either. Settings → General shows these limits under the option.</p>
+<h3 id="disabling-the-tray-icon">Disabling the tray icon</h3>
+<p>The tray icon can be turned off entirely (both the Wayland StatusNotifierItem and the X11/AWT tray,
+which can leave a stray 'JavaEmbeddedFrame'). Either:</p>
+<ul>
+<li>pass <code>-Ddisable.tray</code> on the command line (e.g. <code>pcpanel -Ddisable.tray</code>, or for the Flatpak
+  <code>flatpak run com.getpcpanel.PCPanel -Ddisable.tray</code>), or</li>
+<li>set the <code>PCPANEL_DISABLE_TRAY=1</code> environment variable (handy for autostart units or launchers that
+  don't forward extra arguments to the binary as <code>-D</code> properties).</li>
+</ul>
+<p>If the tray is disabled, the close button still only hides the application; starting it again shows
+the main window.</p>
+<h3 id="duplicate-tray-icon">Duplicate tray icon</h3>
+<p>On KDE Plasma 6.7 and later the Flatpak can show two PCPanel icons in the system tray. One is PCPanel's own tray
+icon. The other is Plasma's "background app" entry: Plasma adds one for every Flatpak that runs without a window of
+its own, and PCPanel always does, because its UI opens in the browser. That entry uses the app's installed icon, its
+tooltip reads "Extra icon from a KDE bug", and its right-click menu only offers "Quit PCPanel".</p>
+<p>Plasma is meant to hide that entry when the Flatpak already has a tray icon. It decides this by reading
+<code>/proc/&lt;pid&gt;/root/.flatpak-info</code> of the process that owns the tray icon's D-Bus name, and when that fails both icons
+stay. This is a Plasma bug, not a PCPanel one:</p>
+<ul>
+<li><a href="https://bugs.kde.org/show_bug.cgi?id=521540">KDE bug 521540</a> collects the duplicate-icon reports (many Flatpak
+  apps are affected) and has more than one cause.</li>
+<li><a href="https://bugs.kde.org/show_bug.cgi?id=522230">KDE bug 522230</a>: with AppArmor, plasmashell is denied the read that
+  check needs.</li>
+<li><a href="https://bugs.kde.org/show_bug.cgi?id=522864">KDE bug 522864</a>: on X11 every Flatpak showed the entry; fixed in
+  Plasma 6.7.3.</li>
+</ul>
+<p>What to do:</p>
+<ul>
+<li>Hide it: System Tray → Configure System Tray → Entries, set the PCPanel entry that has the app icon to "Always
+  hidden". Left-clicking it instead opens PCPanel and removes it only until the next start.</li>
+<li>Don't use its "Quit PCPanel": it stops PCPanel itself.</li>
+<li>To help get it fixed, add your Plasma version and the tray's debug output to KDE bug 521540: run
+  <code>QT_LOGGING_RULES="kde.systemtray.debug=true" plasmashell --replace</code> in a terminal, start PCPanel, and check whether a
+  line saying <code>StatusNotifierItem "org.kde.StatusNotifierItem-PCPanel…" is a flatpak</code> appears.</li>
+</ul>
+<h2 id="active-window-volume">Active window volume</h2>
+<p>To get the active window, the software uses <code>kdotool</code> (KDE Plasma, Wayland <strong>and</strong> X11). It is <strong>bundled</strong> with the <code>.deb</code>,
+AppImage and Flatpak, so this normally needs no setup. The app looks for a <code>kdotool</code> next to its own executable first, then on
+your <code>PATH</code>. On Hyprland it uses <code>hyprctl</code> instead, and on non-KDE X11 desktops it falls back to <code>xdotool</code> if that is installed.</p>
+<p><strong>Supported desktops.</strong> Anything that can name the focused window needs cooperation from the desktop, and three arrangements
+provide it: KDE Plasma (KWin's scripting API, which is what <code>kdotool</code> drives, on Wayland and X11), Hyprland (its own IPC
+socket, which is what <code>hyprctl activewindow</code> reads) and any X11 session (the <code>_NET_ACTIVE_WINDOW</code> property, which is what
+<code>xdotool</code> reads). The <strong>remaining Wayland sessions — GNOME, and other wlroots compositors — offer no equivalent</strong>: GNOME's
+<code>org.gnome.Shell.Introspect</code> is restricted to the xdg-desktop-portal implementations, so everything that depends on the
+focused app (focus volume, "add focused app", focus-volume overrides) cannot work there. Logging out into an X11 session, if
+your desktop still offers one, is the only workaround.</p>
+<p>Note that Hyprland works because it offers a compositor-specific API of its own, not because Wayland gained one — a different
+wlroots compositor still has nothing to read unless it exposes something similar.</p>
+<p>When the focused window can't be resolved the app does not fail silently: it logs a warning naming your desktop session and
+quoting what each helper reported, shows a desktop notification once, and the interface explains the reason instead of only
+saying it couldn't read the focused app. The same facts are included automatically in a bug report bundle under
+<strong>Focused-window detection</strong>, so an issue can be diagnosed from the attachment.</p>
+<h3 id="debugging-focus-volume-the-knob-does-nothing">Debugging focus volume ("the knob does nothing")</h3>
+<p>If focus volume doesn't control an app, turn on debug logging to see exactly how the app matches the
+focused window to an audio stream. Set this environment variable before launching (it raises the log
+level for the app at runtime — verified to work in the shipped native build):</p>
+<pre class="highlight"><code class="language-shell"># AppImage / raw executable
+QUARKUS_LOG_CATEGORY__COM_GETPCPANEL__LEVEL=DEBUG ./PCPanel-*.AppImage
+
+# Flatpak
+flatpak run --env=QUARKUS_LOG_CATEGORY__COM_GETPCPANEL__LEVEL=DEBUG com.getpcpanel.PCPanel</code></pre>
+<p>Then turn a focus-volume dial and look in the log (<code>&lt;data dir&gt;/logs/logging.log</code>, see above) for
+<code>Focus volume:</code> lines. They print the identifiers resolved for the focused window
+(<code>pid / process / flatpakAppId / windowClass / windowName</code>) and every candidate audio stream with its
+match keys (<code>pid / portalAppId / title / executable</code>) and whether it matched — which makes it obvious
+whether the window resolved to the right app id and which stream (if any) was controlled.</p>
+    </article>
+  </div>
+</main>
+</body>
+</html>

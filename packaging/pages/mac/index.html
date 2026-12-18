@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCPanel on macOS — PCPanel Community Edition</title>
+<meta name="description" content="Installing PCPanel Community Edition on macOS: first launch, permissions, what works and autostart.">
+<link rel="canonical" href="https://pcpanel.app/mac/">
+<meta name="theme-color" content="#0B0C0F">
+<link rel="icon" href="/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/app-icon.png" alt="" width="30" height="30">PCPanel <small>Community Edition</small></a>
+    <nav class="links" aria-label="Sections">
+      <a href="/#features">Features</a>
+      <a href="/#integrations">Integrations</a>
+      <a href="/#hardware">Hardware</a>
+      <a href="/#app">The app</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/releases/">Releases</a>
+    </nav>
+    <a class="gh-link" href="https://github.com/nvdweem/PCPanel" aria-label="PCPanel Community Edition on GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    <a class="btn btn-primary btn-sm" href="/#download">Download</a>
+  </div>
+</header>
+<main class="guide">
+  <div class="wrap">
+    <span class="eyebrow">Guide</span>
+    <h1>PCPanel on macOS</h1>
+    <nav class="guide-toc" aria-label="On this page"><ul><li><a href="#install">Install</a></li><li><a href="#permissions">Permissions</a></li><li><a href="#what-works">What works</a></li><li><a href="#limitations">Limitations</a></li><li><a href="#the-menu-bar-icon-and-opening-the-window">The menu bar icon and opening the window</a></li><li><a href="#autostart-on-login">Autostart on login</a></li></ul></nav>
+    <article>
+<p>Note: macOS support is experimental and best-effort. Development focus is Windows; macOS is community
+contributed. Device volume, mute, default-device switching and (on macOS 14.4+) per-application /
+focused-application volume all work.
+Please report issues via the <a href="https://github.com/nvdweem/PCPanel/issues">issue tracker</a>.</p>
+<p>The application is shipped as a GraalVM native executable, so no Java installation is needed. The build is
+architecture-specific: download the <code>aarch64</code> <code>.dmg</code> for Apple Silicon (M1 and newer) and the <code>x86_64</code>
+<code>.dmg</code> for Intel Macs. No drivers are needed — the PCPanel is a standard USB HID device.</p>
+<h2 id="install">Install</h2>
+<ol>
+<li>Download the <code>PCPanel-&lt;version&gt;-&lt;arch&gt;.dmg</code> for your architecture and drag <code>PCPanel.app</code> to
+   <code>/Applications</code>.</li>
+<li>The app is <strong>ad-hoc signed but not notarized</strong> (it has a valid signature, just not one tied to a
+   paid Apple Developer ID), so macOS Gatekeeper will still refuse to open it on first launch with a
+   "developer cannot be verified" warning. Work around it with one of:
+   - From a terminal: <code>xattr -dr com.apple.quarantine /Applications/PCPanel.app</code> (then launch), or
+   - System Settings → Privacy &amp; Security → scroll down → <strong>Open Anyway</strong> (macOS 15 Sequoia and
+     macOS 26 Tahoe require this route — there is a short time window and an admin-password prompt).
+   - On older macOS, right-click <code>PCPanel.app</code> → <strong>Open</strong> → <strong>Open</strong> in the dialog also worked, but
+     Apple removed that shortcut in macOS 15.</li>
+</ol>
+<p>If macOS reports "PCPanel is damaged and can't be opened", the download is a build from before
+   the bundle was signed (see issue <a href="https://github.com/nvdweem/PCPanel/issues/101">#101</a>): download the current release and try again.</p>
+<h2 id="permissions">Permissions</h2>
+<p>macOS guards the APIs PCPanel needs behind privacy (TCC) permissions. Grant them in
+<strong>System Settings → Privacy &amp; Security</strong>, then restart PCPanel:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>Needed for</th>
+<th>Where to enable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Input Monitoring</strong></td>
+<td>Reading the PCPanel device (without it the device does not even appear)</td>
+<td>Privacy &amp; Security → Input Monitoring</td>
+</tr>
+<tr>
+<td><strong>Accessibility</strong></td>
+<td>Sending keystrokes, shortcuts and default media controls</td>
+<td>Privacy &amp; Security → Accessibility</td>
+</tr>
+<tr>
+<td><strong>Automation</strong></td>
+<td>Controlling Music.app / Spotify from the Media button</td>
+<td>Privacy &amp; Security → Automation (prompted on first use)</td>
+</tr>
+<tr>
+<td><strong>System Audio Recording</strong></td>
+<td>Per-application / focused-application volume and mute</td>
+<td>Privacy &amp; Security → Screen &amp; System Audio Recording (prompted on first use)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Because the app is only ad-hoc signed (its signature is regenerated on every build, so its identity
+changes), macOS may forget these grants after an update; re-add PCPanel if a feature stops working
+after upgrading. The first keystroke or media key PCPanel sends without Accessibility opens macOS's
+own Accessibility prompt (once per run); for the other permissions PCPanel logs a hint when one is
+missing.</p>
+<h2 id="what-works">What works</h2>
+<ul>
+<li>Device detection for RGB, Mini and Pro panels (USB HID, cross-platform via hid4java).</li>
+<li>Device volume / mute / default-device switching via Core Audio.</li>
+<li>Per-channel volume fallback for outputs that only expose per-channel controls (e.g. some HDMI /
+  DisplayPort monitors).</li>
+<li>Keystroke and shortcut mappings, including the <code>cmd</code> modifier (synthesised through CoreGraphics
+  <code>CGEvent</code>s — works on both Intel and Apple Silicon).</li>
+<li>Per-application volume / mute and focused-application (focus) volume on <strong>macOS 14.4 or newer</strong>, via
+  CoreAudio process taps: PCPanel taps the target app's audio (muting its direct output) and re-renders
+  it at the dial's volume. Requires the System Audio Recording permission; returning a dial to full
+  volume removes the tap so the app's audio path is completely untouched again.</li>
+<li>Default media play/pause, next and previous send native system media keys to the player selected
+  by macOS, including compatible browser media sessions. Requires Accessibility permission; without it
+  they control Music.app through AppleScript.
+  With no active media session, behavior follows the system default, which can open a player.</li>
+<li>Spotify-targeted media commands use AppleScript, and Stop pauses Music.app when Spotify is not
+  targeted. These AppleScript paths only control an already-running player.</li>
+<li>Opening an app, file or website, ending a program, profile switching, setting the clipboard and
+  turning the displays off.</li>
+<li>The panel's lights go off while the Mac sleeps and come back on wake.</li>
+<li>The OBS, OSC, MQTT, Home Assistant, Discord and Wave Link integrations.</li>
+</ul>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li>Per-application and focus volume need macOS 14.4+ (the CoreAudio process-tap API); on older versions
+  those commands do nothing.</li>
+<li>Another app that changes the volume of individual apps, such as the volume mixer of
+  <a href="https://github.com/vorssaint/vorssaint-utils">Vorssaint</a>, conflicts with PCPanel's per-application and
+  focus volume. Turn that app's mixer off and the rest of it keeps working alongside PCPanel.</li>
+<li>Voicemeeter is Windows-only.</li>
+<li>The Media button's <code>mute</code> action has no AppleScript equivalent and is ignored.</li>
+<li><strong>No on-screen volume overlay and no per-application icons</strong> in the configuration UI. These could be
+  implemented with native Cocoa/Quartz via JNA (the way the Windows overlay uses a Win32 layered window, and
+  the menu bar icon uses AppKit). Audio control and keystrokes are unaffected.</li>
+</ul>
+<h2 id="the-menu-bar-icon-and-opening-the-window">The menu bar icon and opening the window</h2>
+<p>Closing the browser window only closes the UI; PCPanel keeps running, with its icon (a knob) in the menu
+bar. Click it and choose <strong>Open PCPanel</strong> to open the UI again; launching <code>PCPanel.app</code> again (from
+Applications, Spotlight or the Dock) does the same. The menu also copies a one-time UI link, opens the
+settings folder, reports a problem and quits PCPanel.</p>
+<p>The page PCPanel opens signs your browser in, and the sign-in lasts until PCPanel or the browser restarts.
+A page without it (a tab left open across a PCPanel restart, or another browser) shows <em>PCPanel is
+locked</em>. Open PCPanel from the menu bar icon and a locked page in your default browser unlocks itself; for
+another browser, choose <strong>Copy UI link</strong> and open the link there.</p>
+<p>Do not set <code>PCPANEL_HTTP_REQUIRE_SESSION=false</code> (or <code>-Dpcpanel.http.require-session=false</code>) to skip this:
+it lets any program running on your Mac control PCPanel through its local API.</p>
+<h2 id="autostart-on-login">Autostart on login</h2>
+<p>Add <code>PCPanel.app</code> under <strong>System Settings → General → Login Items</strong> to start it on every login. Whether
+the UI opens then follows the <strong>Open when PCPanel starts</strong> setting. To have PCPanel restarted if it
+crashes, use a LaunchAgent that passes the <code>quiet</code> argument instead. Save the following
+as <code>~/Library/LaunchAgents/com.getpcpanel.PCPanel.plist</code> and run
+<code>launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.getpcpanel.PCPanel.plist</code>:</p>
+<pre class="highlight"><code class="language-xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"&gt;
+&lt;plist version="1.0"&gt;
+&lt;dict&gt;
+    &lt;key&gt;Label&lt;/key&gt;
+    &lt;string&gt;com.getpcpanel.PCPanel&lt;/string&gt;
+    &lt;key&gt;ProgramArguments&lt;/key&gt;
+    &lt;array&gt;
+        &lt;string&gt;/Applications/PCPanel.app/Contents/MacOS/PCPanel&lt;/string&gt;
+        &lt;string&gt;quiet&lt;/string&gt;
+    &lt;/array&gt;
+    &lt;key&gt;RunAtLoad&lt;/key&gt;
+    &lt;true/&gt;
+    &lt;key&gt;KeepAlive&lt;/key&gt;
+    &lt;dict&gt;
+        &lt;key&gt;SuccessfulExit&lt;/key&gt;
+        &lt;false/&gt;
+    &lt;/dict&gt;
+&lt;/dict&gt;
+&lt;/plist&gt;</code></pre>
+<p><code>quiet</code> marks the launch as automatic: without it, launchd starting PCPanel while it is already running
+counts as you asking for the UI, and opens it. <code>KeepAlive</code> restarts PCPanel if it crashes, but not when
+it exits normally (<strong>Quit PCPanel</strong> in the menu, or a duplicate launch stepping aside). The menu bar icon
+shows either way.</p>
+    </article>
+  </div>
+</main>
+</body>
+</html>
