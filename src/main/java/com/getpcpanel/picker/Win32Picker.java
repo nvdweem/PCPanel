@@ -98,6 +98,8 @@ final class Win32Picker implements PickerBackend, WindowProc {
     private static final int WM_SETFOCUS = 0x0007;
     private static final int WM_CLOSE = 0x0010;
     private static final int WM_SETREDRAW = 0x000B;
+    private static final int RDW_INVALIDATE = 0x0001;
+    private static final int RDW_FRAME = 0x0400;
     private static final int WM_SETFONT = 0x0030;
     private static final int WM_DRAWITEM = 0x002B;
     private static final int WM_MEASUREITEM = 0x002C;
@@ -464,7 +466,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
      * Highlights row {@code index}. A row outside the rows in view makes the list scroll, which with Windows' smooth list
      * scrolling on is an animation that holds this thread for about a third of a second. A list that is not redrawing
      * scrolls at once, so for such a row redrawing is off while it is selected, and the list is repainted after, from
-     * the kept rows.
+     * the kept rows, scroll bar included: it lies outside the rows, and moved while the list was not drawing.
      */
     private void select(int index, int top) {
         var client = new RECT();
@@ -477,7 +479,7 @@ final class Win32Picker implements PickerBackend, WindowProc {
         send(list, WM_SETREDRAW, 0, 0);
         send(list, LB_SETCURSEL, index, 0);
         send(list, WM_SETREDRAW, 1, 0);
-        Function.getFunction("user32", "InvalidateRect").invokeInt(new Object[] { list, null, 0 });
+        Function.getFunction("user32", "RedrawWindow").invokeInt(new Object[] { list, null, null, RDW_INVALIDATE | RDW_FRAME });
     }
 
     @Override
