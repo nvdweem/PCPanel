@@ -91,7 +91,7 @@ it can come from somewhere other than the local user.
   no such client, so the same bug carries a different priority — and resource exhaustion that the
   user can only inflict on their own app is not a vulnerability at all.
 - **Build- and development-time dependencies are not part of any shipped artifact.** The frontend's
-  `devDependencies` and the standalone dev tools under `src/main/` never reach a user's machine, so
+  `devDependencies` and the standalone dev tools under `tools/` never reach a user's machine, so
   advisories against them are usually not acted on. The exception is anything exploitable by a
   remote host, or by a website a developer visits while a dev server is running — dev-server CSRF
   and cross-origin source-exposure issues are real and do count.
