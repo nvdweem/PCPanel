@@ -370,7 +370,7 @@ save/load.
 3. UI: a "Add Deej device" flow (port+baud picker) using `DiscoveryMode=MANUAL`.
 4. Native-image: `--initialize-at-run-time=com.fazecast.jSerialComm` (in **both** `pom.xml` and
    `application.properties` arg lists), commit `jni-config.json` (+ reflect + resources) generated
-   via `generate-native-configs.cmd` with a device connected. Verify the native runner enumerates +
+   via `tools/generate-native-configs.cmd` with a device connected. Verify the native runner enumerates +
    reads a port.
 
 **Acceptance:** a Deej (or an Arduino emitting the protocol) drives per-app volume via the existing
@@ -451,7 +451,7 @@ it's under a TS-gen-covered package.
   `application.properties`, `quarkus:dev` uses the pom).
 - [ ] All new reflective/serialized/polymorphic types registered in `graalvm/NativeImageConfig.java`.
 - [ ] Prefer regenerating `META-INF/native-image/reachability-metadata.json` via
-  `generate-native-configs.cmd` with each new device connected, over hand-editing.
+  `tools/generate-native-configs.cmd` with each new device connected, over hand-editing.
 - [ ] No new AWT usage on macOS (jSerialComm/MIDI are AWT-free — keep it that way).
 - [ ] MIDI: SPI service resources registered; per-class run-time init; custom JNI `Feature`;
   per-platform native-runner validation (macOS `continue-on-error` in CI ⇒ won't fail the build,

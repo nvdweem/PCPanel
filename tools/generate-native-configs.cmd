@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 :: ============================================================================
-::  generate-native-configs.cmd
+::  tools\generate-native-configs.cmd
 ::
 ::  Runs the native-image coverage tests under the GraalVM tracing agent and
 ::  merges the resulting JSON config files into the project's hand-maintained
@@ -16,7 +16,7 @@ setlocal enabledelayedexpansion
 ::
 ::  Usage
 ::  -----
-::    generate-native-configs.cmd
+::    tools\generate-native-configs.cmd
 ::
 ::  Output
 ::  ------
@@ -27,9 +27,8 @@ setlocal enabledelayedexpansion
 ::    src\main\resources\META-INF\native-image\com.getpcpanel\pcpanel\
 ::  ============================================================================
 
-:: ── Locate project root (directory that contains this script) ────────────────
-set "PROJECT_ROOT=%~dp0"
-if "%PROJECT_ROOT:~-1%" == "\" set "PROJECT_ROOT=%PROJECT_ROOT:~0,-1%"
+:: ── Locate project root (the parent of the tools directory holding this script) ─
+for %%I in ("%~dp0..") do set "PROJECT_ROOT=%%~fI"
 
 :: ── Resolve GraalVM home ─────────────────────────────────────────────────────
 if not defined GRAALVM_HOME (

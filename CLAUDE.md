@@ -834,7 +834,7 @@ Key constraints baked into those args, change with care:
   what an image embeds, build with `-H:+GenerateEmbeddedResourcesFile` (experimental option) and read
   `target/*-native-image-source-jar/embedded-resources.json`.
 - Reachability metadata lives under `src/main/resources/META-INF/native-image/`. Regenerate it with
-  the tracing agent via `generate-native-configs.cmd` (Windows) or the commands in README.md.
+  the tracing agent via `tools/generate-native-configs.cmd` (Windows) or the commands in README.md.
 - **The unit tests also run under the tracing agent.** CI's metadata step (`mvn -Pnative-config-gen test`) runs the
   whole suite with the native-image agent attached, and under it Mockito cannot mock a non-public interface (it
   defines the mock in a separate class loader and refuses a non-public type). Fake such an interface by hand, as

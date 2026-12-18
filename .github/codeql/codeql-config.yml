@@ -10,7 +10,7 @@ paths-ignore:
   - src/main/webui/src/app/models/generated
   # Build output and vendored trees.
   - src/main/webui/dist
-  - src/main/wsproxy/dist
+  - tools/wavelink-proxy/dist
   - '**/node_modules'
   - target
 

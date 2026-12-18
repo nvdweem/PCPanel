@@ -175,7 +175,7 @@ A Visual Studio solution builds `SndCtrl.dll` (audio control via Windows Core Au
   `C/C++ → General → Additional Include Directories`. Point it at your JDK's `include` folder.
 - `SndCtrlTest` exists because JNI access violations otherwise silently close the app — running the
   test harness surfaces the actual error.
-- An `EnableFullDump.reg` file is included to enable full crash dumps for debugging the native code.
+- `src/main/cpp/EnableFullDump.reg` is included to enable full crash dumps for debugging the native code.
 
 ## GraalVM native image
 
@@ -194,7 +194,7 @@ mvn test "-DargLine=-agentlib:native-image-agent=config-output-dir=src/main/reso
 mvn test "-DargLine=-Dnative -Dquarkus.native.agent-configuration-apply" -Dnative -Dquarkus.native.agent-configuration-apply
 ```
 
-On Windows you can use `generate-native-configs.cmd`.
+On Windows you can use `tools/generate-native-configs.cmd`.
 
 ## Releasing
 

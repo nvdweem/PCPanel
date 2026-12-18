@@ -27,7 +27,7 @@ import com.getpcpanel.integration.volume.platform.windows.SndCtrlWindows.Default
  * {@code jni-config.json} / {@code reflect-config.json} files.
  *
  * <p>Run the generation script at the project root to regenerate those files:
- * <pre>  generate-native-configs.cmd</pre>
+ * <pre>  tools\generate-native-configs.cmd</pre>
  */
 @DisplayName("SndCtrl native-image config coverage")
 class SndCtrlNativeConfigTest {
