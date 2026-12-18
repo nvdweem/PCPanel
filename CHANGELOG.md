@@ -15,6 +15,7 @@
 - What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.
 - (Linux, macOS) PCPanel's settings folder, which holds the passwords and tokens of your integrations (MQTT, Home Assistant, Discord, OBS), its backups and logs, can only be opened by your own account. Other accounts on the same computer could read it before.
 - (macOS) The panel lights up again when you wake the Mac, also after a night in which it woke briefly in the background (Power Nap), and stays dark during those background wakes instead of lighting up in the middle of the night.
+- (macOS) PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs. The Apple Silicon download asked for a macOS update on anything older than macOS 26 (Tahoe), and the Intel download on anything older than macOS 15 (Sequoia).
 - PCPanel takes about 30 MB less disk space, and uses a little less memory, mostly after you close its window or browser tab.
 - The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.
 

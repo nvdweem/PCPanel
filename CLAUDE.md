@@ -824,6 +824,15 @@ Key constraints baked into those args, change with care:
 - Windows-only GUI-subsystem linker flags (`/SUBSYSTEM:WINDOWS`, `/ENTRY:mainCRTStartup`) are MSVC
   flags injected only via the `os-windows` profile (`native.platform.linker.args`); they break
   GNU ld / ld64, so never add them to the shared block.
+- **The minimum macOS version is a linker flag.** macOS refuses to start a binary whose recorded minimum
+  (`LC_BUILD_VERSION` minos) is newer than itself ("update macOS"), whatever `Info.plist` says, and without
+  `-mmacosx-version-min` the linker records the build machine's version — so a `macos-latest` image update
+  silently raises it. The `os-mac` profile's `macos.min.version` (12.0) is the linker flag
+  (`native.platform.linker.args`); `os-mac-arm64` raises it to 14.0, because GraalVM's Apple Silicon build
+  compiles the C libraries every image links (`lib/svm/clibraries`) for macOS 14. The bundle's
+  `LSMinimumSystemVersion` is read from the linked binary, and `packaging/check-macos-min-version.sh` fails the
+  macOS jobs when any Mach-O in the `.app`, or any object in GraalVM's `lib/svm/clibraries`/`lib/static`, needs
+  more, so a GraalVM update that raises it shows up as a red build, not as a Mac that cannot start the app.
 - **Only the build OS's native libraries are embedded.** The jars of JNA, hid4java, jSerialComm and brotli4j
   carry a library per platform (about 9 MB together); `quarkus.native.resources.includes` takes them through
   `${native.platform.resources}`, a per-OS list of the directory names those jars use (the Linux default and

@@ -88,7 +88,8 @@
              The leading comma joins this onto the preceding arg; keep it as a single comma-separated list. -->
         <native.awt.args>,--initialize-at-run-time=java.awt,--initialize-at-run-time=javax.swing,--initialize-at-run-time=sun.awt,--initialize-at-run-time=sun.lwawt,--initialize-at-run-time=sun.java2d,--initialize-at-run-time=sun.font,--initialize-at-run-time=javax.imageio,--initialize-at-run-time=com.sun.imageio</native.awt.args>
         <!-- Platform-specific native-image args, appended to the list above. Empty by default
-             (Linux/macOS); the os-windows profile injects the GUI-subsystem linker flags. The
+             (Linux); the os-windows profile injects the GUI-subsystem linker flags, the os-mac profile
+             the minimum macOS version. The
              leading comma joins it to the preceding arg; keep it empty (not blank lines) elsewhere. -->
         <native.platform.linker.args></native.platform.linker.args>
     </properties>
@@ -591,6 +592,26 @@
             </activation>
             <properties>
                 <native.platform.resources>**darwin-x86-64/*,**darwin-aarch64/*,**osx-x86_64/*,**osx-aarch64/*,**OSX/x86_64/*,**OSX/aarch64/*</native.platform.resources>
+                <!-- The oldest macOS the app runs on. The linker records it in the binary, and macOS refuses
+                     to start a binary whose recorded minimum is newer than itself. Without the flag the
+                     linker records the build machine's own version. The .app declares what the binary
+                     records, and CI fails when GraalVM's libraries need more (see os-mac-arm64). -->
+                <macos.min.version>12.0</macos.min.version>
+                <native.platform.linker.args>,-H:+UnlockExperimentalVMOptions,-H:NativeLinkerOption=-mmacosx-version-min=${macos.min.version},-H:-UnlockExperimentalVMOptions</native.platform.linker.args>
+            </properties>
+        </profile>
+        <profile>
+            <!-- GraalVM's Apple Silicon build compiles the C libraries every native image links
+                 (lib/svm/clibraries) for macOS 14. Declared after os-mac, so its value wins. -->
+            <id>os-mac-arm64</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <macos.min.version>14.0</macos.min.version>
             </properties>
         </profile>
         <profile>

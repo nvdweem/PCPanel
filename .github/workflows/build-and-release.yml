@@ -833,6 +833,9 @@ jobs:
           # native-image drops the companion .dylib files next to the runner; keep them beside the binary.
           cp target/*.dylib "$app/Contents/MacOS/" 2>/dev/null || true
           cp packaging/icons/app-icon.icns "$app/Contents/Resources/PCPanel.icns" 2>/dev/null || true
+          # Declare the oldest macOS the linker recorded in the binary (pom.xml, os-mac profiles).
+          minos=$(otool -l "$app/Contents/MacOS/PCPanel" | awk '/cmd LC_BUILD_VERSION/ {m = 1} m && $1 == "minos" {print $2; exit}')
+          test -n "$minos"
           cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -846,7 +849,7 @@ jobs:
             <key>CFBundleExecutable</key><string>PCPanel</string>
             <key>CFBundleIconFile</key><string>PCPanel</string>
             <key>CFBundlePackageType</key><string>APPL</string>
-            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>LSMinimumSystemVersion</key><string>${minos}</string>
             <key>NSHighResolutionCapable</key><true/>
             <!-- A menu bar app (MacMenuBar): no Dock icon or app menu. -->
             <key>LSUIElement</key><true/>
@@ -854,6 +857,12 @@ jobs:
           </dict>
           </plist>
           PLIST
+
+      # Nothing in the bundle, nor GraalVM's C libraries linked into the binary, may need a newer macOS than
+      # the bundle declares: macOS refuses to start it ("update macOS"), or it fails on an older macOS, and
+      # the smoke test below cannot see that, as the build machine is newer.
+      - name: Check the minimum macOS version
+        run: bash packaging/check-macos-min-version.sh target/PCPanel.app "$JAVA_HOME/lib/svm/clibraries" "$JAVA_HOME/lib/static"
 
       - name: Sign and smoke-test the .app bundle
         # If the assembled app can't be signed or won't actually run, this job goes red and, like every
