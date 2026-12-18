@@ -198,11 +198,17 @@ On Windows you can use `tools/generate-native-configs.cmd`.
 
 ## Releasing
 
-`<project.baseversion>` in `pom.xml` is the version source of truth (artifacts are
-`<baseversion>.<build>`). Bump it with `packaging/bump-version.sh <version>` (which also updates the
-AppStream metadata), then push a `releases/<version>` branch to trigger a release build. CI
-(`.github/workflows/build-and-release.yml`) builds the native image on Windows and Linux, wraps it in
-the platform installers (`packaging/`) and publishes a per-branch pre-release.
+A release is a git tag: tag the commit to ship with `v<version>` and push the tag
+(`git tag v<version> && git push origin v<version>`). No file in the repository holds the release
+version; `<project.baseversion>` in `pom.xml` only names the version a branch is working towards and
+labels its snapshot builds. After tagging, point the branch at the next version with
+`packaging/bump-version.sh <next>`.
+
+CI (`.github/workflows/build-and-release.yml`) builds the native image on Windows, Linux and macOS,
+wraps it in the platform installers (`packaging/`) and publishes the release. Running the workflow by
+hand on a branch publishes a snapshot pre-release instead. The release notes are the top, unversioned
+section of `CHANGELOG.md`, so a change users will notice adds a line there. `CLAUDE.md` describes the
+versioning and update channels in full.
 
 ## Coding conventions
 
