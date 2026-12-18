@@ -1,0 +1,15 @@
+/* The /download/<target>/ pages: the download starting, and what to do next. */
+.dl-page .wrap { max-width:760px; padding-top:72px; padding-bottom:96px; }
+.dl-page h1 { font-size:clamp(32px,4.6vw,46px); line-height:1.1; letter-spacing:-.02em; margin:16px 0 14px; }
+.dl-page .lead { margin:0; color:var(--text-2); font-size:17px; }
+.dl-page .lead b { color:var(--text-1); font-weight:600; }
+.dl-page .file-name { font-family:var(--font-mono); font-size:.92em; color:var(--text-soft); }
+
+.steps { list-style:none; counter-reset:step; margin:40px 0 0; padding:0; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.steps > li { counter-increment:step; position:relative; padding:20px 22px 20px 66px; background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--text-soft); }
+.steps > li::before { content:counter(step); position:absolute; left:20px; top:18px; width:30px; height:30px; display:grid; place-items:center; border-radius:50%; background:var(--accent-tint); border:1px solid var(--accent-border); color:var(--accent); font:600 14px/1 var(--font-display); }
+.steps > li b { color:var(--text-1); font-weight:600; }
+.steps .cmd { margin-top:12px; }
+
+.next { display:flex; flex-wrap:wrap; gap:10px; margin-top:32px; }
+.help { margin:24px 0 0; color:var(--text-3); font-size:14px; }

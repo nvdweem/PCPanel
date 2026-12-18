@@ -1,0 +1,9 @@
+[Flatpak Ref]
+Title=PCPanel (snapshot)
+Name=com.getpcpanel.PCPanel
+Branch=snapshot
+Url=https://pcpanel.app/repo
+Homepage=https://pcpanel.app
+Comment=Community controller software for PCPanel USB audio devices (rolling snapshot channel)
+IsRuntime=false
+RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo

@@ -1,0 +1,201 @@
+# PCPanel — Community Edition
+
+Turn the knobs, sliders and buttons on your PCPanel into physical
+controls for everything on your PC: per-app volume, your microphone, Discord voice, OBS scenes,
+media playback, keyboard shortcuts and more.
+
+<p align="center">
+  <!-- Size the badge by width, not height: GitHub's README sanitizer rewrites height="N" into
+       style="height:auto;max-height:Npx", which only caps the image, so a for-the-badge SVG stays at its
+       ~28px natural height (small). A hard width scales the SVG proportionally, so it renders large. GitHub
+       Pages serves this same HTML raw (no sanitizer), where height would have worked — hence the mismatch. -->
+  <a href="https://pcpanel.app/"><img alt="Download and install PCPanel for Windows, macOS or Linux" width="374" src="https://img.shields.io/badge/⬇_Download_%26_Install-2ea043?style=for-the-badge"></a>
+</p>
+
+This is **third-party, community-maintained** software for PCPanel hardware. It is a drop-in
+alternative to the official app that adds features and bug fixes requested by the community.
+
+> **Not affiliated with PCPanel (formerly getpcpanel.com).** This project's version numbering is
+> independent — it started at 1.0 from a fork of the official 2.2.1 release.
+
+![The PCPanel configuration window — the on-screen layout mirrors the physical device](docs/images/main-window.png)
+
+<!-- Optional future hero shot: a photo of the PCPanel hardware on a desk next to this window,
+     to drive home "physical knobs ↔ on-screen controls". Place at docs/images/hero.png. -->
+
+## What it does
+
+A PCPanel is a small USB desk controller with knobs, sliders and buttons — many with RGB lighting.
+On its own the hardware does nothing; this app is the brain that decides what each control should do.
+
+You bind each knob, slider and button to an action, and the app translates physical movement into
+real changes on your system in real time:
+
+- **Per-application volume** — give Discord, Spotify, your game and your browser each their own
+  physical knob. Mute with a button press.
+- **Device & default-output control** — set the volume of any output/input device, toggle mute, or
+  flip the Windows default playback device from a button.
+- **"Focused app" volume** — one knob that always controls whatever window you're currently using.
+- **Media & keyboard** — play/pause/skip, send any keystroke or shortcut combo, launch or close a
+  program.
+- **RGB lighting** — pick colors per control, with effects, and a global brightness knob whose
+  level follows the dial across every profile.
+- **Profiles** — keep different mappings for gaming, streaming and work, and switch between them
+  from a button, automatically on app focus, or by turning a single dial through its ranges (a
+  "stepped switch"). A **base layer** profile supplies fallback actions, lighting and mute colors
+  for any control your other profiles leave unset.
+- **Integrations** — drive **OBS** (scenes, source mute/volume, and streaming, recording, virtual
+  camera and replay-buffer controls), **Voicemeeter**, Elgato **Wave Link** (incl. routing the
+  focused app's volume to its Wave Link channel) and **Home Assistant** (run any action from a
+  button, or map a dial to a value such as a light's brightness or color temperature). Send to
+  anything with generic **HTTP request**, **MQTT publish** and **OSC send** actions — a dial maps its
+  position into the request via `{{ value }}`.
+- **Discord voice** — mute/deafen yourself or locally mute another member, set your mic or output
+  volume (or how loud you hear a specific person), join or leave a voice channel, share your screen
+  and toggle your camera — all from your knobs and buttons, with the mute color following your live
+  Discord state. You register your own free Discord app once (the settings page walks you through it).
+
+An optional on-screen **overlay** briefly shows the level as you turn a knob, and the app lives in
+the **system tray** so it stays out of your way.
+
+Click any control to configure it. Each knob has independent **turn**, **single-press**,
+**double-press**, **hold** and **on-release** slots (the last makes push-to-talk easy — unmute on
+press, mute on release), each holding as many actions as you like, picked from a categorized menu
+covering audio, system and every integration. A response curve shapes how far you turn against how
+much changes:
+
+![Configuring a knob: its action slots, with the app volume action opened](docs/images/bind-control.png)
+
+Light the device however you like: the whole panel solid, rainbow, wave or breathing, or every
+control on its own — a fixed color, a gradient that follows the volume, the live audio level, or a
+sensor reading such as CPU load. The on-screen device shows the colors as you set them:
+
+![Choosing a slider's light mode, with the device preview on the left](docs/images/lighting.png)
+
+### Supported hardware
+
+The PCPanel **Mini**, **Pro** and **RGB** are all supported out of the box, with zero setup — just
+plug in over USB (no drivers required; the device is a standard USB HID peripheral). The PCPanel
+**Maple** connects over serial.
+
+The app is no longer PCPanel-only. A generalized **device layer** lets other controllers drive the
+same actions through the same UI, described by their capabilities (which knobs/sliders/buttons they
+have, their value ranges, and any lights):
+
+- **Deej** *(untested)* — the open-source Arduino [serial volume mixer](https://github.com/omriharel/deej).
+  Add it by choosing its serial port; each slider binds to the same actions as a PCPanel dial. (Deej
+  is sliders only — no buttons or lights.) Tried it? Tell us how it went in the
+  [discussions](https://github.com/nvdweem/PCPanel/discussions).
+
+Have another controller you'd like to use? [Request support](https://github.com/nvdweem/PCPanel/discussions/new?category=ideas)
+and tell us what it is and how it connects.
+
+PCPanel hardware keeps its tailored, zero-configuration experience; PCPanel simply becomes one of
+several device "providers".
+
+## Download & install
+
+The easiest way is [**pcpanel.app**](https://pcpanel.app/): it offers the right download for your
+system and shows what to do after downloading. [pcpanel.app/releases](https://pcpanel.app/releases/)
+lists what changed in each version, with its downloads and the latest development build.
+
+Every file also sits on GitHub's [Releases](https://github.com/nvdweem/PCPanel/releases) page, with
+in-progress development builds published there as `snapshot` pre-releases.
+
+The app ships as a self-contained native executable — **no Java installation is required.**
+
+| Platform    | Asset                                                 | Notes                                                                                      |
+|-------------|-------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| **Windows** | `PCPanel-<version>-setup.exe`                         | Recommended. See below.                                                                    |
+| **Linux**   | `pcpanel_<version>_amd64.deb` (or Flatpak / AppImage) | See the [Linux guide](https://pcpanel.app/linux/).                                         |
+| **macOS**   | `PCPanel-<version>-<arch>.dmg`                        | See the [macOS guide](https://pcpanel.app/mac/). Pick `arm64` for Apple Silicon, `x86_64` for Intel. |
+
+> The `Source code` asset attached to releases is not needed to run the app.
+
+Short links that always fetch the latest stable release (handy to share):
+[pcpanel.app/download](https://pcpanel.app/download/) (Windows installer on Windows, otherwise the download page),
+`/download/windows`, `/download/mac` (Apple Silicon), `/download/mac-intel`, `/download/deb`, `/download/appimage`,
+`/download/flatpak`, and `/download/snapshot` (the latest development build's release page).
+
+### Windows
+
+Run `PCPanel-<version>-setup.exe`. It's a **per-user install** — no administrator rights needed; it
+installs into your user profile (`%LOCALAPPDATA%`). The installer can launch the app when it finishes
+and offers to start PCPanel automatically when you sign in to Windows. You can optionally grant it
+administrator privileges at login (set up as a scheduled task), which is required if you want PCPanel
+to control the volume of apps that run elevated.
+
+> **"Windows protected your PC"?** The installer is code-signed (see
+> [Code signing policy](#code-signing-policy)), but SmartScreen trusts a signature only once enough
+> people have run it, so it may still warn you about a new release. Click **More info → Run anyway**.
+
+### Linux
+
+Device access needs a udev rule (granting your user access to the device's
+`hidraw` node) and a couple of helper packages; the `.deb` installs the rule for you, but **AppImage,
+Flatpak and manual installs must add it themselves**. The AppImage and (when installed from the hosted
+repository's `.flatpakref`) the Flatpak update themselves in place. Full instructions, including
+updating, autostart and Wayland tray setup, are in the [Linux guide](https://pcpanel.app/linux/).
+
+### macOS
+
+Device volume, mute and default-device
+switching work, along with per-application and focused-app volume on macOS 14.4 or newer. The app is
+ad-hoc signed but not notarized, so macOS asks for a one-time approval before opening it. See the
+[macOS guide](https://pcpanel.app/mac/) for installation and required permissions.
+
+## Migrating from the official app
+
+On first launch the app looks for a profile from the official software and offers to import it. If
+that doesn't happen automatically, or you want to redo it later, copy the settings file manually:
+
+```text
+from:  %localappdata%\PCPanel Software\save.json
+to:    %userprofile%\.pcpanel\profiles.json
+```
+
+## Help & feedback
+
+- **Questions, ideas, or a device you'd like supported?** Start a
+  [discussion](https://github.com/nvdweem/PCPanel/discussions).
+- **Something broken?** Open an issue on the
+  [issue tracker](https://github.com/nvdweem/PCPanel/issues). The issue templates list the
+  information that helps most — please be as complete as you can.
+- **Want to hack on it?** See [CONTRIBUTING.md](CONTRIBUTING.md) for build and development setup.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- Windows releases are signed: `PCPanel.exe`, its audio library `SndCtrl.dll`, and the
+  `PCPanel-<version>-setup.exe` installer. Only files built from this repository's source are signed.
+- Every release is built from this repository's source by GitHub Actions
+  ([`build-and-release.yml`](.github/workflows/build-and-release.yml)); nothing is built or uploaded by
+  hand. Each release is approved by an approver before it is signed.
+- Committers and reviewers: [nvdweem](https://github.com/nvdweem). Contributions from others arrive as
+  pull requests and are reviewed before they are merged.
+- Approvers: [nvdweem](https://github.com/nvdweem).
+
+## Privacy
+
+PCPanel has no accounts, analytics or telemetry. Your configuration stays on your computer (see
+[Migrating from the official app](#migrating-from-the-official-app) for where). It only connects to other
+computers in these cases:
+
+- **Update checks:** on startup (unless you turn it off in Settings) it asks GitHub
+  (`api.github.com`) whether a newer release exists, and downloads it from GitHub when you choose to
+  update. On Linux, the AppImage and Flatpak update from GitHub as well. Nothing about you or your setup
+  is sent.
+- **Things you set up yourself:** OBS, Voicemeeter, Elgato Wave Link, SteelSeries Sonar and Discord are
+  reached on your own computer; Discord's sign-in goes to `discord.com`; Home Assistant, MQTT, OSC and the
+  *HTTP request* action go to the addresses you enter.
+- **Report a problem** only opens a GitHub issue page in your browser with the details filled in; nothing
+  is sent until you post it yourself.
+
+The app's web interface only listens on `127.0.0.1`, so other computers can't reach it.
+
+## License
+
+Bundled third-party components keep their own licenses (for example, `kdotool`, shipped with the
+Linux artifacts, is Apache-2.0).
