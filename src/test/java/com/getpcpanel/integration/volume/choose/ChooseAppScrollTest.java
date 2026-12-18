@@ -40,12 +40,61 @@ class ChooseAppScrollTest {
     }
 
     @Test
-    void positionsStayTiedToTheirRows() {
-        var sut = new ChooseAppScroll(3, 1, raw(0.50f), STEP);
-        sut.move(raw(0.95f));
-        assertEquals(2, sut.index(), "clamped at the last row");
+    void positionsStayTiedToTheirRowsBeforeAnEnd() {
+        var sut = new ChooseAppScroll(5, 2, raw(0.50f), STEP);
+        sut.move(raw(0.61f));
+        assertEquals(3, sut.index());
         sut.move(raw(0.50f));
-        assertEquals(1, sut.index(), "back where it started");
+        assertEquals(2, sut.index(), "back where it started");
+    }
+
+    @Test
+    void reachingTheLastRowSpacesTheWayBackEvenly() {
+        // 15 rows from row 2 at 70 %: the 12 rows below share the last 30 %, 2.5 % each
+        var sut = new ChooseAppScroll(15, 2, raw(0.70f), STEP);
+        sut.move(raw(0.98f));
+        assertEquals(13, sut.index(), "packed: almost the last row at 98 %");
+        sut.move(255);
+        assertEquals(14, sut.index());
+        // now tied at 100 %: the 14 rows above share it evenly, 7.1 % each
+        sut.move(raw(0.92f));
+        assertEquals(13, sut.index(), "one even step back is one row");
+        sut.move(raw(0.85f));
+        assertEquals(12, sut.index());
+        sut.move(raw(0.45f));
+        assertEquals(7, sut.index());
+    }
+
+    @Test
+    void theEvenSpacingHoldsWhenTurningForwardAgain() {
+        var sut = new ChooseAppScroll(15, 2, raw(0.70f), STEP);
+        sut.move(255);
+        sut.move(raw(0.85f));
+        assertEquals(12, sut.index());
+        sut.move(raw(0.90f));
+        assertEquals(13, sut.index(), "the same even step going down again");
+    }
+
+    @Test
+    void pushingPastAnEndMovesItsTieAlong() {
+        var sut = new ChooseAppScroll(5, 2, raw(0.50f), STEP);
+        sut.move(raw(0.30f));
+        assertEquals(0, sut.index(), "the first row, reached at 30 %");
+        sut.move(raw(0.05f));
+        assertEquals(0, sut.index());
+        sut.move(raw(0.16f));
+        assertEquals(1, sut.index(), "one step from where the knob went, no dead zone back to 30 %");
+    }
+
+    @Test
+    void manyRowsAfterAnEndShareTheTravelEvenly() {
+        var sut = new ChooseAppScroll(30, 0, raw(0.50f), STEP);
+        sut.move(0);
+        assertEquals(0, sut.index());
+        sut.move(255);
+        assertEquals(29, sut.index(), "the whole travel reaches the last row");
+        sut.move(raw(0.5f));
+        assertEquals(15, sut.index(), "29 rows over 100 %: halfway is row 14 or 15");
     }
 
     @Test

@@ -4,9 +4,13 @@ package com.getpcpanel.integration.volume.choose;
  * Which row of the app picker a knob points at. Where the highlight starts depends on where the knob stands when the
  * picker opens: in the bottom 10 % of its range on the first row, in the top 10 % on the last, anywhere else on the
  * app the dial already controls. From there every {@code step} of a turn moves one row (turning up moves down the
- * list), and each knob position stays tied to its row while the picker is open, so turning back returns to where the
- * highlight was. When the rows on one side do not fit in the knob's remaining travel at that step, that side's step
- * shrinks so the last row is still reachable.
+ * list), and each knob position stays tied to its row, so turning back returns to where the highlight was. When the rows
+ * on one side do not fit in the knob's remaining travel at that step, that side's step shrinks so the last row is still
+ * reachable.
+ *
+ * <p>Once the highlight reaches the first or last row, that row is tied to the knob where it got there, and to every
+ * position further past it the knob reaches. All other rows then lie on one side, so from then on they are spaced
+ * evenly, whichever way the knob turns.
  */
 final class ChooseAppScroll {
     static final float EDGE = 0.10f;
@@ -62,12 +66,16 @@ final class ChooseAppScroll {
     boolean move(int raw) {
         var delta = position(raw) - anchorPosition;
         var rows = delta >= 0 ? (int) (delta / forwardStep + EPSILON) : -(int) (-delta / backStep + EPSILON);
-        var next = Math.clamp(anchorIndex + rows, 0, Math.max(0, count - 1));
-        if (next == index) {
-            return false;
+        var last = Math.max(0, count - 1);
+        var next = Math.clamp(anchorIndex + rows, 0, last);
+        var changed = next != index;
+        var position = position(raw);
+        if (next == last && (anchorIndex != last || position > anchorPosition)
+                || next == 0 && (anchorIndex != 0 || position < anchorPosition)) {
+            rebase(next, raw);
         }
         index = next;
-        return true;
+        return changed;
     }
 
     private static float position(int raw) {

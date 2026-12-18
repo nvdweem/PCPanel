@@ -601,7 +601,8 @@ nothing new needs registering), `GtkPicker` (GTK 4, else GTK 3, picked at run ti
 its own polling event loop on the first thread). Its JNA callbacks are registered by name in `NativeImageConfig`.
 `ChooseAppService` runs one session at a time and **captures input** through `device/InputCapture`, which
 `InputInterpreter` asks after debouncing: the target dial's readings move the highlight (`ChooseAppScroll`: the outer
-10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was) instead of changing
+10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was, squeezed on a
+side whose rows don't fit; once the first or last row is reached it is tied there and the rows are spaced evenly) instead of changing
 a volume, and the opening button's next press (and its release) chooses. The app list is `ISndCtrl.audioApps()`
 (`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects), less the apps
 an `IFocusRedirector` `managesFocusApp` (in a Wave Link channel, so their own volume is not what is heard), each
