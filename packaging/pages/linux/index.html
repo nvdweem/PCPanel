@@ -104,9 +104,8 @@ sudo apt-get -f install   # only needed if dependencies were missing</code></pre
 <p>This installs the executable to <code>/opt/pcpanel</code>, adds a <code>pcpanel</code> command on your <code>PATH</code>, a desktop entry, and the udev rules.
 <code>pulseaudio-utils</code> (<code>pactl</code>) is recommended for volume control; <code>kdotool</code> (for focus volume) is <strong>bundled</strong> next to the
 executable, so it works without a system install. <code>xdotool</code> is only <em>suggested</em> (the non-KDE-X11 fallback).</p>
-<h3 id="flatpak-best-effort">Flatpak (best-effort)</h3>
-<p>A Flatpak is provided as an alternative. Note that the app is primarily developed for Windows and the Flatpak sandbox
-makes some features harder; it is provided on a best-effort basis.</p>
+<h3 id="flatpak">Flatpak</h3>
+<p>A Flatpak is provided as an alternative.</p>
 <p>Install from the hosted repo so you get automatic updates (see <a href="#updating">Updating</a>):</p>
 <pre class="highlight"><code class="language-shell"># Stable channel (recommended):
 flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref

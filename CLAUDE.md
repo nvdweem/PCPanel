@@ -20,7 +20,7 @@ devices (knobs, sliders, buttons with RGB). It is a **desktop application** buil
 to PCPanel hardware over USB HID and controls OS audio (per-process/device volume, mute, default
 device) plus integrations (OBS, Voicemeeter, Elgato Wave Link, OSC, MQTT).
 
-Development focus is Windows; Linux is best-effort. The project was migrated from Spring
+It runs on Windows, Linux and macOS. The project was migrated from Spring
 Boot + JavaFX to Quarkus + Angular, and ships as a **GraalVM native image** (see git history /
 `copilot/migration-to-quarkus-again` branch context).
 

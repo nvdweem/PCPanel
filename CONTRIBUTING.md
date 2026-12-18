@@ -34,7 +34,7 @@ bridge, integrations) lives in [CLAUDE.md](CLAUDE.md).
   manages it for you during `quarkus:dev`.
 - **Windows native code** (optional): Visual Studio, to rebuild `SndCtrl.dll` (see below).
 
-Development focus is Windows; Linux is best-effort. On Linux you'll also need the device-access setup
+On Linux you'll also need the device-access setup
 from the [Linux guide](https://pcpanel.app/linux/#preparation).
 
 ## Build & run
