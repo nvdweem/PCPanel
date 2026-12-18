@@ -55,7 +55,7 @@ ln -s /opt/pcpanel/PCPanel "$STAGE/usr/bin/pcpanel"
 # Desktop integration.
 install -m 0644 "$PKG_LINUX/com.getpcpanel.PCPanel.desktop"  "$STAGE/usr/share/applications/"
 install -m 0644 "$PKG_LINUX/com.getpcpanel.PCPanel.metainfo.xml" "$STAGE/usr/share/metainfo/"
-install -m 0644 "$REPO_ROOT/app-icon.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/com.getpcpanel.PCPanel.png"
+install -m 0644 "$REPO_ROOT/packaging/icons/app-icon.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/com.getpcpanel.PCPanel.png"
 install -m 0644 "$PKG_LINUX/70-pcpanel.rules" "$STAGE/usr/lib/udev/rules.d/70-pcpanel.rules"
 
 INSTALLED_SIZE="$(du -ks "$STAGE/opt" | cut -f1)"

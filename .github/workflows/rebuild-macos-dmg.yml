@@ -100,7 +100,7 @@ jobs:
           cp "$exe" "$app/Contents/MacOS/PCPanel"
           chmod +x "$app/Contents/MacOS/PCPanel"
           cp target/*.dylib "$app/Contents/MacOS/" 2>/dev/null || true
-          cp app-icon.icns "$app/Contents/Resources/PCPanel.icns" 2>/dev/null || true
+          cp packaging/icons/app-icon.icns "$app/Contents/Resources/PCPanel.icns" 2>/dev/null || true
           cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

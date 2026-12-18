@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Regenerate the icons derived from app-icon.png: the Linux tray pixmap and the web favicon.
+"""Regenerate the icons derived from packaging/icons/app-icon.png: the Linux tray pixmap and the web favicon.
 
-Run from the repository root after changing app-icon.png (needs Pillow: `pip install pillow`):
+Run from the repository root after changing packaging/icons/app-icon.png (needs Pillow: `pip install pillow`):
 
     python3 packaging/make-icon-assets.py
 
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
-SOURCE = Path("app-icon.png")
+SOURCE = Path("packaging/icons/app-icon.png")
 TRAY = Path("src/main/resources/assets/tray-icon.argb")
 FAVICON = Path("src/main/webui/public/favicon.ico")
 TRAY_SIZES = (16, 22, 24, 32, 48, 64)

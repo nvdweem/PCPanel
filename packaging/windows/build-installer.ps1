@@ -132,7 +132,7 @@ if (-not $dlls) {
 Write-Step "Embedding application icon and version"
 & (Join-Path $PSScriptRoot 'stamp-exe.ps1') `
     -ExePath (Join-Path $dist 'PCPanel.exe') `
-    -IconPath (Join-Path $repoRoot 'app-icon.ico') `
+    -IconPath (Join-Path $repoRoot 'packaging/icons/app-icon.ico') `
     -Version $Version
 
 # ── 4. Inno Setup ────────────────────────────────────────────────────────────

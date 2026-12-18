@@ -28,7 +28,7 @@ class WaylandTrayIconTest {
         var largest = frames.stream().max(Comparator.comparingInt(IconPixmap::getWidth)).orElseThrow();
         var size = largest.getWidth();
 
-        var source = PngDecoder.decode(Files.readAllBytes(Path.of("app-icon.png")));
+        var source = PngDecoder.decode(Files.readAllBytes(Path.of("packaging/icons/app-icon.png")));
         assertNotNull(source, "app-icon.png is not a PNG the decoder reads");
         var factor = source.width() / size;
         assertEquals(source.width(), factor * size, "app-icon.png is not a whole multiple of the largest frame");

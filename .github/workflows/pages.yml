@@ -15,7 +15,7 @@ on:
     paths:
       - 'packaging/linux/flatpak/*.flatpakref'
       - 'README.md'
-      - 'app-icon.png'
+      - 'packaging/icons/app-icon.png'
       - 'packaging/pages/**'
       - 'docs/images/*.png'
       - '.github/workflows/pages.yml'
@@ -44,7 +44,7 @@ jobs:
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.stable.flatpakref   site/
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.snapshot.flatpakref site/
           cp README.md   site/README.md
-          cp app-icon.png site/app-icon.png
+          cp packaging/icons/app-icon.png site/app-icon.png
           cp -r packaging/pages/. site/
           mkdir -p site/img && cp docs/images/*.png site/img/
           touch site/.nojekyll

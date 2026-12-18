@@ -78,8 +78,8 @@ install -m 0644 "$PKG_LINUX/com.getpcpanel.PCPanel.desktop"     "$APPDIR/usr/sha
 # (appdir-lint.sh, the appimage.github.io catalog) looks for that name only, and otherwise reports "No appdata
 # file present" and ignores the summary and screenshots in it.
 install -m 0644 "$PKG_LINUX/com.getpcpanel.PCPanel.metainfo.xml" "$APPDIR/usr/share/metainfo/com.getpcpanel.PCPanel.appdata.xml"
-install -m 0644 "$REPO_ROOT/app-icon.png" "$APPDIR/com.getpcpanel.PCPanel.png"
-install -m 0644 "$REPO_ROOT/app-icon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/com.getpcpanel.PCPanel.png"
+install -m 0644 "$REPO_ROOT/packaging/icons/app-icon.png" "$APPDIR/com.getpcpanel.PCPanel.png"
+install -m 0644 "$REPO_ROOT/packaging/icons/app-icon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/com.getpcpanel.PCPanel.png"
 cp "$APPDIR/com.getpcpanel.PCPanel.png" "$APPDIR/.DirIcon"
 
 if [ -n "${GLIBC_MAX:-}" ]; then

@@ -189,7 +189,7 @@ jobs:
           # native-image produces the exe without an icon or version info; embed the app icon so the
           # binary (and the installer's shortcuts, which reference it) show the PCPanel logo, and the
           # version info whose product name the code signing checks.
-          & packaging/windows/stamp-exe.ps1 -ExePath "$dist/PCPanel.exe" -IconPath app-icon.ico -Version "${{ steps.ver.outputs.version }}"
+          & packaging/windows/stamp-exe.ps1 -ExePath "$dist/PCPanel.exe" -IconPath packaging/icons/app-icon.ico -Version "${{ steps.ver.outputs.version }}"
 
       - name: Warn that the build is unsigned
         if: env.SIGNPATH_ENABLED != 'true'
@@ -648,7 +648,7 @@ jobs:
           # Same as the .deb/AppImage job: the <release> entry is derived from the built version.
           bash packaging/linux/stamp-metainfo.sh "${{ steps.ver.outputs.version }}"
           cp packaging/linux/com.getpcpanel.PCPanel.metainfo.xml "$build/"
-          cp app-icon.png "$build/"
+          cp packaging/icons/app-icon.png "$build/"
           # kdotool binary + Apache-2.0 license bundled inside the sandbox (see manifest), built by the
           # buildLinux job: this container has no Rust toolchain.
           cp native/kdotool/kdotool native/kdotool/kdotool-LICENSE "$build/"
@@ -721,7 +721,7 @@ jobs:
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.stable.flatpakref   site/
           cp packaging/linux/flatpak/com.getpcpanel.PCPanel.snapshot.flatpakref site/
           cp README.md site/README.md
-          cp app-icon.png site/app-icon.png
+          cp packaging/icons/app-icon.png site/app-icon.png
           rm -rf site/download site/releases site/img && cp -r packaging/pages/. site/
           mkdir -p site/img && cp docs/images/*.png site/img/
           touch site/.nojekyll
@@ -832,7 +832,7 @@ jobs:
           chmod +x "$app/Contents/MacOS/PCPanel"
           # native-image drops the companion .dylib files next to the runner; keep them beside the binary.
           cp target/*.dylib "$app/Contents/MacOS/" 2>/dev/null || true
-          cp app-icon.icns "$app/Contents/Resources/PCPanel.icns" 2>/dev/null || true
+          cp packaging/icons/app-icon.icns "$app/Contents/Resources/PCPanel.icns" 2>/dev/null || true
           cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
