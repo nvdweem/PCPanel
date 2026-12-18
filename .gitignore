@@ -18,6 +18,8 @@ target/
 
 # Application files
 /SndCtrl.dll
+/SndCtrl.pdb
+/.playwright-mcp/
 /src/main/resources/application-default.properties
 /.idea/JunieProjectTechnologies.xml
 /.claude/
