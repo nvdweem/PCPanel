@@ -16,8 +16,9 @@ import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DigitalInputSpec;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiConnection;
-import com.getpcpanel.device.provider.midi.MidiTransport.MidiDeviceInfo;
+import com.getpcpanel.device.provider.midi.MidiTransport.MidiListener;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
+import com.getpcpanel.device.provider.midi.MidiTransport.MidiPortInfo;
 import com.getpcpanel.device.provider.DeviceProvider;
 import com.getpcpanel.device.provider.midi.MidiProtocol.MidiEvent;
 import com.getpcpanel.device.provider.midi.MidiProtocol.MidiKind;
@@ -98,9 +99,9 @@ public class MidiProvider implements DeviceProvider {
         return PROVIDER_ID + ":" + midiId;
     }
 
-    public List<MidiDeviceInfo> listInputs() {
+    public List<MidiPortInfo> listInputs() {
         try {
-            return transport.listInputs();
+            return StreamEx.of(transport.listPorts()).filter(MidiPortInfo::input).toList();
         } catch (Throwable t) {
             log.warn("MIDI unavailable (cannot list inputs): {}", t.getMessage());
             return List.of();
@@ -139,9 +140,9 @@ public class MidiProvider implements DeviceProvider {
      * re-plug reopens it. Idempotent and safe to call periodically.
      */
     public synchronized void rescan() {
-        List<MidiDeviceInfo> inputs;
+        List<MidiPortInfo> inputs;
         try {
-            inputs = transport.listInputs();
+            inputs = StreamEx.of(transport.listPorts()).filter(MidiPortInfo::input).toList();
         } catch (Throwable t) {
             // Couldn't enumerate (MIDI unavailable, or a transient backend error): do nothing. Crucially,
             // do NOT reconcile here — treating an errored empty list as "everything unplugged" would
@@ -233,7 +234,17 @@ public class MidiProvider implements DeviceProvider {
         // any moment. Without this lock, rehydrateFromPersisted() + the initial descriptor()/fire would
         // race a concurrent handle() on those non-thread-safe collections.
         synchronized void open() {
-            connection = transport.open(midiId, this::onMessage, this::onError);
+            connection = transport.open(midiId, new MidiListener() {
+                @Override
+                public void onShort(MidiMessage message) {
+                    onMessage(message);
+                }
+
+                @Override
+                public void onError(Throwable t) {
+                    MidiDevice.this.onError(t);
+                }
+            });
             // Fire connect immediately with an (initially empty, possibly rehydrated) descriptor so
             // DeviceHolder builds the device; the descriptor then grows as controls arrive.
             rehydrateFromPersisted();

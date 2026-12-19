@@ -10,6 +10,7 @@ import javax.sound.midi.Receiver;
 import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Transmitter;
 
+import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.log4j.Log4j2;
 
@@ -29,11 +30,12 @@ import lombok.extern.log4j.Log4j2;
  * {@code application.properties}) so the build links even though runtime enumeration is best-effort.
  */
 @Log4j2
+@DefaultBean
 @ApplicationScoped
 public class JavaxMidiTransport implements MidiTransport {
     @Override
-    public List<MidiDeviceInfo> listInputs() {
-        var out = new ArrayList<MidiDeviceInfo>();
+    public List<MidiPortInfo> listPorts() {
+        var out = new ArrayList<MidiPortInfo>();
         try {
             for (var info : MidiSystem.getMidiDeviceInfo()) {
                 try {
@@ -41,7 +43,7 @@ public class JavaxMidiTransport implements MidiTransport {
                     // A device that can transmit is an input source. getMaxTransmitters()==0 means
                     // it is output-only (a receiver) and is skipped (MIDI output is Phase 6).
                     if (device.getMaxTransmitters() != 0) {
-                        out.add(new MidiDeviceInfo(idFor(info), info.getName()));
+                        out.add(new MidiPortInfo(idFor(info), info.getName(), true, false));
                     }
                 } catch (Throwable t) {
                     log.debug("Skipping MIDI device {}: {}", info, t.getMessage());
@@ -55,7 +57,7 @@ public class JavaxMidiTransport implements MidiTransport {
     }
 
     @Override
-    public MidiConnection open(String id, Consumer<com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage> onMessage, Consumer<Throwable> onError) {
+    public MidiConnection open(String id, MidiListener listener) {
         try {
             for (var info : MidiSystem.getMidiDeviceInfo()) {
                 if (!idFor(info).equals(id)) {
@@ -69,7 +71,7 @@ public class JavaxMidiTransport implements MidiTransport {
                     device.open();
                 }
                 var transmitter = device.getTransmitter();
-                transmitter.setReceiver(new DecodingReceiver(onMessage));
+                transmitter.setReceiver(new DecodingReceiver(listener::onShort));
                 return new JavaxMidiConnection(id, device, transmitter);
             }
             throw new IllegalStateException("No MIDI input device with id " + id);
@@ -129,6 +131,19 @@ public class JavaxMidiTransport implements MidiTransport {
         @Override
         public boolean isOpen() {
             return open && device.isOpen();
+        }
+
+        @Override
+        public boolean canSend() {
+            return false;
+        }
+
+        @Override
+        public void send(com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage message) {
+        }
+
+        @Override
+        public void sendSysex(byte[] data) {
         }
 
         @Override
