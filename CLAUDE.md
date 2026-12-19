@@ -302,8 +302,16 @@ PCPanel is one `DeviceProvider` among several — providers are `@ApplicationSco
 `DeviceScanner` is the `"pcpanel"` HID provider (`device/provider/pcpanel/`); `DeejSerialProvider`
 (serial, jSerialComm, `device/provider/deej/`), `MapleSerialProvider` (the PCPanel Maple, a lightless
 Mini over serial, `device/provider/maple/`, reusing Deej's `SerialTransport`) and
-`MidiProvider` (`javax.sound.midi`, `device/provider/midi/`) are external providers; each provider
-absorbs its own IO transport (e.g. `SerialTransport`/`JSerialComm*` under `deej/`). A device is described by a data
+`MidiProvider` (`device/provider/midi/`) are external providers; each provider
+absorbs its own IO transport (e.g. `SerialTransport`/`JSerialComm*` under `deej/`). MIDI's `MidiTransport` is one
+build-OS bean per platform, pure JNA with input, output and SysEx: `WinMidiTransport` (WinMM, opened with
+`CALLBACK_THREAD` so input arrives in a thread's message queue, no JNA callback), `AlsaMidiTransport` (ALSA sequencer,
+polled reads) and `OsxMidiTransport` (CoreMIDI, whose read proc only copies packets to a thread of the connection's
+own). A port is a device's input and output, paired by `MidiPortPairing` (macOS: by entity first); raw byte streams
+go through `MidiByteParser`. Their loopback tests run with `-Dpcpanel.miditest=true` (Windows: a virtual device made
+through the teVirtualMIDI driver that loopMIDI installs; Linux: a desktop Linux with the ALSA sequencer, since neither
+WSL's kernel nor GitHub's Linux runners have sound support) or, on macOS, in the macOS native tests workflow. With Windows MIDI Services an opened input
+starts receiving a moment after it opens. A device is described by a data
 `DeviceDescriptor` (analog/digital inputs with source ranges, light/analog outputs, capabilities)
 rather than the `DeviceType` enum, which is now PCPanel-provider-internal. Each provider normalizes
 its raw analog values to the canonical **0–255** internal domain at its edge (PCPanel RGB and Maple 0–100,
@@ -892,12 +900,8 @@ Key constraints baked into those args, change with care:
   next to the runner exe via `maven-dependency-plugin` (os-windows profile) and loaded from
   `java.library.path` — the same companion-DLL model as `SndCtrl.dll`. Linux/macOS would need their
   `.so`/`.jnilib` next to the binary too.
-- **`javax.sound.midi` (the MIDI provider) does not enumerate devices in the native image** (known
-  GraalVM limitation): the image links and startup is safe — every `MidiSystem` call is
-  `Throwable`-guarded so a missing MIDI subsystem can't crash startup or affect PCPanel/Deej — but
-  `getMidiDeviceInfo()` returns empty in native. MIDI input works in JVM/dev mode only until a custom
-  JNI `Feature` (and CoreMidi4J on macOS) is added. `com.sun.media.sound` and
-  `javax.sound.midi.MidiSystem` are `--initialize-at-run-time`.
+- **MIDI does not use `javax.sound.midi`**, which enumerates no devices in a native image; the JNA transports above
+  replace it. `WinMM`, `AlsaSeq` (+ `$LibC`) and `CoreMidi` (+ `$MIDIReadProc`, `$RunLoop`) are `--initialize-at-run-time`.
 
 ## Native C++ (`src/main/cpp/`, Windows DLL)
 

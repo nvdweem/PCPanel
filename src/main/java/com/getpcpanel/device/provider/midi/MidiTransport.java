@@ -1,50 +1,61 @@
 package com.getpcpanel.device.provider.midi;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
- * A mockable MIDI transport seam. Production code uses a {@code javax.sound.midi}-backed
- * implementation ({@code JavaxMidiTransport}); tests use an in-memory fake that feeds canned
- * messages, so the MIDI provider can be exercised end-to-end without any real MIDI device.
+ * The MIDI transport seam: each build OS has one implementation over its own MIDI API, and tests use an in-memory
+ * fake, so the MIDI provider runs end-to-end without a device.
  *
- * <p>The transport is a thin adapter: it enumerates MIDI input devices and opens one, delivering
- * each inbound message as the three raw bytes of a {@code ShortMessage} ({@code status},
- * {@code data1}, {@code data2}) to a consumer. All decoding/normalization stays in
- * {@link com.getpcpanel.device.provider.midi.MidiProtocol} — the impl never interprets a message.
+ * <p>A port is one MIDI device: its input and output, paired when the OS lists them apart (see
+ * {@link MidiPortPairing}). The transport only moves bytes; decoding stays in {@link MidiProtocol}.
  */
 public interface MidiTransport {
-    /**
-     * Lists the MIDI input devices currently available on the system. Best-effort: a backend that is
-     * unavailable (e.g. {@code javax.sound.midi} broken in a native image) returns an empty list
-     * rather than throwing.
-     */
-    List<MidiDeviceInfo> listInputs();
+    /** The MIDI devices present now. Never throws: an unavailable MIDI API lists nothing. */
+    List<MidiPortInfo> listPorts();
 
     /**
-     * Opens the input device identified by {@code id} and delivers each inbound channel-voice message
-     * (status, data1, data2) to {@code onMessage}. {@code onError} <em>may</em> be invoked if the device
-     * surfaces an error, but it is best-effort and backend-dependent — the {@code javax.sound.midi}
-     * backend has no loss-of-device callback and never fires it, so the provider detects unplug by
-     * periodic enumerate-and-reconcile rather than relying on {@code onError}. Returns an open
-     * {@link MidiConnection}.
+     * Opens the port {@code id} and delivers what it receives to {@code listener} until closed. Throws
+     * {@link IllegalStateException} when the port is gone or can't be opened (on Windows, when another program holds
+     * it).
      */
-    MidiConnection open(String id, Consumer<MidiMessage> onMessage, Consumer<Throwable> onError);
+    MidiConnection open(String id, MidiListener listener);
 
-    /** A MIDI input device's identity for discovery + persistence. {@code id} is stable per device. */
-    record MidiDeviceInfo(String id, String name) {
+    /** A MIDI device; {@code id} is stable while it stays plugged in and is the persistence key. */
+    record MidiPortInfo(String id, String name, boolean input, boolean output) {
     }
 
-    /** The three raw bytes of an inbound {@code ShortMessage}. */
+    /** A short MIDI message: status and up to two data bytes (unused ones are 0). */
     record MidiMessage(int status, int data1, int data2) {
     }
 
-    /** An open MIDI input connection. Idempotent {@link #close()}. */
+    /** Receives a port's input, on a thread of the transport's own. */
+    interface MidiListener {
+        void onShort(MidiMessage message);
+
+        /** A complete system-exclusive message, {@code F0} to {@code F7} inclusive. */
+        default void onSysex(byte[] data) {
+        }
+
+        /** The port failed while open; best-effort, a backend may only notice on the next enumeration. */
+        default void onError(Throwable t) {
+        }
+    }
+
+    /** An open port. */
     interface MidiConnection extends AutoCloseable {
         String deviceId();
 
         boolean isOpen();
 
+        /** Whether the port has an output; sending to a port without one does nothing. */
+        boolean canSend();
+
+        void send(MidiMessage message);
+
+        /** Sends a complete system-exclusive message, {@code F0} to {@code F7} inclusive. */
+        void sendSysex(byte[] data);
+
+        /** Closes the port; closing again does nothing. */
         @Override
         void close();
     }

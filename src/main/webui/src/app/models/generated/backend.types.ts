@@ -840,6 +840,7 @@ export interface MidiDeviceDto {
     connected: boolean;
     id: string;
     name: string;
+    problem?: string;
 }
 
 export interface MqttCommandModule extends CommandModule {

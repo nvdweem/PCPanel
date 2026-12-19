@@ -296,53 +296,94 @@ class MidiProviderTest {
         assertFalse(provider.detected().isEmpty(), "the device is still there once enumeration recovers");
     }
 
+    @Test
+    void failedOpenIsLoggedOnceAndRetried() {
+        transport.addInput("X-Touch One", "Behringer");
+        transport.failOpens = 2;
+
+        provider.rescan();
+        provider.rescan();
+        assertNull(events.first(DeviceConnectedEvent.class), "a port that fails to open is not connected");
+        assertEquals(1, provider.openFailuresWarned(), "the failure is warned about once, not on every rescan");
+
+        provider.rescan();
+        assertNotNull(events.first(DeviceConnectedEvent.class), "the next rescan retries and connects");
+    }
+
+    @Test
+    void detectedReportsWhyAPortDidNotOpen() {
+        transport.addInput("X-Touch One", "Behringer");
+        transport.failOpens = 1;
+        provider.rescan();
+
+        assertEquals("in use by another program", provider.detected().getFirst().problem());
+
+        provider.rescan();
+        assertNull(provider.detected().getFirst().problem(), "the problem clears once the port opens");
+    }
+
+    @Test
+    void legacyJavaxIdIsAdopted() {
+        var legacy = new com.getpcpanel.profile.DeviceSave(save, MidiProvider.PROVIDER_ID, () -> null);
+        legacy.setProviderConfig(new java.util.LinkedHashMap<>(java.util.Map.of(MidiProvider.CFG_NAME, "nanoKONTROL", "cc7.ch0", "0")));
+        save.getDevices().put("midi:nanoKONTROL | Korg", legacy);
+
+        startAndOpenOne();
+
+        assertNull(save.getDeviceSave("midi:nanoKONTROL | Korg"), "the old key is gone");
+        assertEquals(legacy, save.getDeviceSave(MidiProvider.deviceIdFor("nanoKONTROL")), "its settings moved to the new id");
+        assertEquals(1, events.first(DeviceConnectedEvent.class).descriptor().analogInputs().size(), "learned controls survive");
+    }
+
     // ── Fakes ────────────────────────────────────────────────────────────────
 
     /** An in-memory MIDI transport: captures the consumers so the test can feed canned messages. */
     private static final class FakeMidiTransport implements MidiTransport {
-        private final List<MidiDeviceInfo> inputs = new ArrayList<>();
-        private Consumer<MidiMessage> onMessage;
-        private Consumer<Throwable> onError;
+        private final List<MidiPortInfo> ports = new ArrayList<>();
+        private MidiListener listener;
         boolean failListing;
+        int failOpens;
 
         void addInput(String id, String vendor) {
-            inputs.add(new MidiDeviceInfo(id, id));
+            ports.add(new MidiPortInfo(id, id, true, false));
         }
 
         void removeInput(String id) {
-            inputs.removeIf(i -> i.id().equals(id));
+            ports.removeIf(i -> i.id().equals(id));
         }
 
         @Override
-        public List<MidiDeviceInfo> listInputs() {
+        public List<MidiPortInfo> listPorts() {
             if (failListing) {
                 throw new RuntimeException("MIDI backend unavailable");
             }
-            return new ArrayList<>(inputs);
+            return new ArrayList<>(ports);
         }
 
         @Override
-        public MidiConnection open(String id, Consumer<MidiMessage> onMessage, Consumer<Throwable> onError) {
-            this.onMessage = onMessage;
-            this.onError = onError;
+        public MidiConnection open(String id, MidiListener listener) {
+            if (failOpens > 0) {
+                failOpens--;
+                throw new IllegalStateException("in use by another program");
+            }
+            this.listener = listener;
             return new FakeConnection(id);
         }
 
         void feed(int status, int data1, int data2) {
-            if (onMessage != null) {
-                onMessage.accept(new MidiMessage(status, data1, data2));
+            if (listener != null) {
+                listener.onShort(new MidiMessage(status, data1, data2));
             }
         }
 
         void fail(Throwable t) {
-            if (onError != null) {
-                onError.accept(t);
+            if (listener != null) {
+                listener.onError(t);
             }
         }
 
         void resetConnection() {
-            onMessage = null;
-            onError = null;
+            listener = null;
         }
 
         private static final class FakeConnection implements MidiConnection {
@@ -355,6 +396,9 @@ class MidiProviderTest {
 
             @Override public String deviceId() { return id; }
             @Override public boolean isOpen() { return open; }
+            @Override public boolean canSend() { return false; }
+            @Override public void send(MidiMessage message) { }
+            @Override public void sendSysex(byte[] data) { }
             @Override public void close() { open = false; }
         }
     }

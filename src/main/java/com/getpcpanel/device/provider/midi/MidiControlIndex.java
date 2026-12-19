@@ -19,7 +19,7 @@ import com.getpcpanel.device.provider.midi.MidiProtocol.MidiKind;
  * collide: each space counts up from 0 independently. The descriptor encodes the MIDI identity in
  * the spec id (e.g. {@code "cc7.ch0"}, {@code "note36.ch9"}).
  *
- * <p>Pure and hardware-free: no {@code javax.sound.midi} types, fully unit-testable.
+ * <p>Pure and hardware-free: no MIDI API types, fully unit-testable.
  */
 public final class MidiControlIndex {
     /** Insertion-ordered so re-assigning sequential indices after rehydration is deterministic. */

@@ -37,7 +37,7 @@ public class MidiResource {
     @Path("/devices")
     public List<MidiDeviceDto> listDevices() {
         return StreamEx.of(midi().detected())
-                       .map(d -> new MidiDeviceDto(d.id(), d.name(), d.connected()))
+                       .map(d -> new MidiDeviceDto(d.id(), d.name(), d.connected(), d.problem()))
                        .toList();
     }
 

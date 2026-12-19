@@ -75,16 +75,15 @@ public class DeviceIntrospectionTools {
     }
 
     @Tool(description = "List detected MIDI input devices. midiSubsystemAvailable is false (with a "
-            + "note) when javax.sound.midi enumerates nothing - the known 'empty in the native image' "
-            + "limitation - so it is explicit, not a mystery.")
+            + "note) when the MIDI API enumerates nothing, so it is explicit, not a mystery.")
     public MidiDevices pcpanel_list_midi_devices() {
         try {
             var devices = midiResource.listDevices();
             var available = !devices.isEmpty();
             var note = available
                     ? null
-                    : "No MIDI inputs enumerated. In dev/JVM this means none are attached; in the native "
-                            + "image javax.sound.midi returns no devices (known GraalVM limitation).";
+                    : "No MIDI inputs enumerated: none are attached, or the OS MIDI API is unavailable "
+                            + "(Linux: no ALSA sequencer).";
             return new MidiDevices(available, note, devices);
         } catch (Throwable t) {
             log.debug("MIDI enumeration failed", t);

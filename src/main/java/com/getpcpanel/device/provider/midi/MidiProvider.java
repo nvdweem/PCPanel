@@ -16,8 +16,9 @@ import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DigitalInputSpec;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiConnection;
-import com.getpcpanel.device.provider.midi.MidiTransport.MidiDeviceInfo;
+import com.getpcpanel.device.provider.midi.MidiTransport.MidiListener;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
+import com.getpcpanel.device.provider.midi.MidiTransport.MidiPortInfo;
 import com.getpcpanel.device.provider.DeviceProvider;
 import com.getpcpanel.device.provider.midi.MidiProtocol.MidiEvent;
 import com.getpcpanel.device.provider.midi.MidiProtocol.MidiKind;
@@ -66,6 +67,10 @@ public class MidiProvider implements DeviceProvider {
     @Inject Event<Object> eventBus;
 
     private final Map<String, MidiDevice> devices = new ConcurrentHashMap<>();
+    /** Why a present port did not open (another program holds it…), by MIDI id; cleared when it opens. */
+    private final Map<String, String> openProblems = new ConcurrentHashMap<>();
+    /** Ports whose open failure was logged at WARN; later failures of the same port log at DEBUG. */
+    private final Set<String> warnedOpenFailures = ConcurrentHashMap.newKeySet();
 
     @Override
     public String id() {
@@ -98,9 +103,9 @@ public class MidiProvider implements DeviceProvider {
         return PROVIDER_ID + ":" + midiId;
     }
 
-    public List<MidiDeviceInfo> listInputs() {
+    public List<MidiPortInfo> listInputs() {
         try {
-            return transport.listInputs();
+            return StreamEx.of(transport.listPorts()).filter(MidiPortInfo::input).toList();
         } catch (Throwable t) {
             log.warn("MIDI unavailable (cannot list inputs): {}", t.getMessage());
             return List.of();
@@ -112,17 +117,20 @@ public class MidiProvider implements DeviceProvider {
         var connectedIds = new HashSet<String>();
         StreamEx.ofValues(devices).forEach(d -> connectedIds.add(d.midiId));
         return StreamEx.of(listInputs())
-                       .map(i -> new DetectedMidi(deviceIdFor(i.id()), i.name(), connectedIds.contains(i.id())))
+                       .map(i -> new DetectedMidi(deviceIdFor(i.id()), i.name(), connectedIds.contains(i.id()), openProblems.get(i.id())))
                        .toList();
     }
 
-    /** A detected MIDI input device for the REST listing. */
-    public record DetectedMidi(String id, String name, boolean connected) {
+    int openFailuresWarned() {
+        return warnedOpenFailures.size();
     }
 
-    /** Polls for MIDI hot-plug/unplug. javax.sound.midi has no device-change callback, so AUTO discovery
-     *  is a periodic enumerate-and-reconcile (cheap; in the native image it enumerates nothing, so it is a
-     *  no-op there). Guarded so a broken/again-broken MIDI backend never escapes onto the scheduler. */
+    /** A detected MIDI input device for the REST listing; {@code problem} says why it did not open. */
+    public record DetectedMidi(String id, String name, boolean connected, @Nullable String problem) {
+    }
+
+    /** Polls for MIDI hot-plug/unplug: AUTO discovery is a periodic enumerate-and-reconcile, the same on every OS's
+     *  MIDI API. Guarded so a broken MIDI backend never escapes onto the scheduler. */
     @Scheduled(every = "5s")
     void periodicRescan() {
         try {
@@ -139,9 +147,9 @@ public class MidiProvider implements DeviceProvider {
      * re-plug reopens it. Idempotent and safe to call periodically.
      */
     public synchronized void rescan() {
-        List<MidiDeviceInfo> inputs;
+        List<MidiPortInfo> inputs;
         try {
-            inputs = transport.listInputs();
+            inputs = StreamEx.of(transport.listPorts()).filter(MidiPortInfo::input).toList();
         } catch (Throwable t) {
             // Couldn't enumerate (MIDI unavailable, or a transient backend error): do nothing. Crucially,
             // do NOT reconcile here — treating an errored empty list as "everything unplugged" would
@@ -158,10 +166,19 @@ public class MidiProvider implements DeviceProvider {
             }
             try {
                 connect(info.id(), info.name());
+                openProblems.remove(info.id());
+                warnedOpenFailures.remove(info.id());
             } catch (Throwable t) {
-                log.warn("Unable to open MIDI device {}: {}", info.name(), t.getMessage());
+                openProblems.put(info.id(), String.valueOf(t.getMessage()));
+                if (warnedOpenFailures.add(info.id())) {
+                    log.warn("Unable to open MIDI device {}: {}", info.name(), t.getMessage());
+                } else {
+                    log.debug("Unable to open MIDI device {}: {}", info.name(), t.getMessage());
+                }
             }
         }
+        openProblems.keySet().retainAll(present);
+        warnedOpenFailures.retainAll(present);
         // Reconcile: any connected device no longer enumerated was unplugged — close it (fires the
         // disconnect) and drop it so detected() stops reporting it connected and a re-plug reopens it.
         for (var entry : new ArrayList<>(devices.entrySet())) {
@@ -175,11 +192,34 @@ public class MidiProvider implements DeviceProvider {
 
     private void connect(String midiId, String name) {
         var deviceId = deviceIdFor(midiId);
+        adoptLegacySave(deviceId, name);
         var persisted = persistedConfigFor(deviceId);
         var index = MidiControlIndex.fromPersisted(stripName(persisted));
         var device = new MidiDevice(deviceId, midiId, name, index);
         devices.put(deviceId, device);
-        device.open();
+        try {
+            device.open();
+        } catch (RuntimeException e) {
+            devices.remove(deviceId, device);
+            throw e;
+        }
+    }
+
+    /**
+     * Moves a device saved under the id of the Java Sound MIDI transport older builds used ({@code midi:<name> | <vendor>}) to
+     * this port's id, so its learned controls and profiles carry over. Only when nothing is saved under the new id.
+     */
+    private void adoptLegacySave(String deviceId, String name) {
+        var save = saveService.get();
+        if (save == null || save.getDeviceSave(deviceId) != null) {
+            return;
+        }
+        var prefix = PROVIDER_ID + ":" + name + " | ";
+        StreamEx.ofKeys(save.getDevices()).findFirst(key -> key.startsWith(prefix)).ifPresent(legacy -> {
+            save.getDevices().put(deviceId, save.getDevices().remove(legacy));
+            log.info("MIDI device {} moved from {} to {}", name, legacy, deviceId);
+            saveService.save();
+        });
     }
 
     @Nullable
@@ -229,11 +269,21 @@ public class MidiProvider implements DeviceProvider {
         }
 
         // synchronized on the same monitor as handle(): transport.open() wires the receiver, after which
-        // the javax.sound.midi receiver thread can call handle() (which mutates analog/digital/known) at
+        // the transport's input thread can call handle() (which mutates analog/digital/known) at
         // any moment. Without this lock, rehydrateFromPersisted() + the initial descriptor()/fire would
         // race a concurrent handle() on those non-thread-safe collections.
         synchronized void open() {
-            connection = transport.open(midiId, this::onMessage, this::onError);
+            connection = transport.open(midiId, new MidiListener() {
+                @Override
+                public void onShort(MidiMessage message) {
+                    onMessage(message);
+                }
+
+                @Override
+                public void onError(Throwable t) {
+                    MidiDevice.this.onError(t);
+                }
+            });
             // Fire connect immediately with an (initially empty, possibly rehydrated) descriptor so
             // DeviceHolder builds the device; the descriptor then grows as controls arrive.
             rehydrateFromPersisted();
