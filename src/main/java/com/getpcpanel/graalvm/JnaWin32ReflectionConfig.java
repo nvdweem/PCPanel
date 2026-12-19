@@ -13,6 +13,7 @@ import com.getpcpanel.integration.volume.platform.windows.WinVersion;
 import com.getpcpanel.sleepdetection.Win32Desktop;
 import com.getpcpanel.sleepdetection.Win32PowerNotify;
 import com.getpcpanel.util.tray.win.WinShell32;
+import com.getpcpanel.device.provider.midi.platform.windows.WinMM;
 import com.getpcpanel.util.tray.win.WinUser32Ext;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
@@ -48,6 +49,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WinPdh.class,
         WinSqlite3.class,
         GdiPlus.class,
+        WinMM.class,
+        WinMM.MIDIINCAPS.class,
+        WinMM.MIDIOUTCAPS.class,
+        WinMM.MIDIHDR.class,
 }, classNames = {
         "com.sun.jna.platform.win32.WinDef$HMODULE",
         "com.sun.jna.platform.win32.WinDef$HINSTANCE",
@@ -70,6 +75,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         "com.sun.jna.platform.win32.WinNT$HANDLE",
         "com.sun.jna.platform.win32.WinUser$WNDCLASSEX",
         "com.sun.jna.platform.win32.WinUser$MSG",
+        // WinMM's callback and instance arguments (WinMidiTransport).
+        "com.sun.jna.platform.win32.BaseTSD$DWORD_PTR",
         "com.sun.jna.platform.win32.WinDef$POINT",
         // The app window (WebView2Window): its bounds and the placement it restores and saves.
         "com.sun.jna.platform.win32.WinDef$RECT",

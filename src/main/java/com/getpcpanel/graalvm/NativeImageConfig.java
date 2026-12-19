@@ -102,6 +102,8 @@ import com.getpcpanel.device.descriptor.GlobalLightingSpec;
 import com.getpcpanel.device.descriptor.LightColorModel;
 import com.getpcpanel.device.descriptor.LightGroupKind;
 import com.getpcpanel.device.descriptor.LightOutputSpec;
+import com.getpcpanel.device.provider.midi.platform.linux.AlsaSeq;
+import com.getpcpanel.device.provider.midi.platform.osx.CoreMidi;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.Save;
@@ -253,6 +255,11 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CoreAudioTapLib.AudioDeviceIOProc.class,
         // macOS IOKit power-notification callback (sleep/wake).
         MacPowerLib.IOKit.PowerCallback.class,
+        // MIDI transports: the ALSA sequencer and libc poll (Linux), CoreMIDI and its read proc (macOS).
+        AlsaSeq.class,
+        AlsaSeq.LibC.class,
+        CoreMidi.class,
+        CoreMidi.MIDIReadProc.class,
 
 
         // Command type hierarchy

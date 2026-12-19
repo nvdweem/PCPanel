@@ -296,6 +296,45 @@ class MidiProviderTest {
         assertFalse(provider.detected().isEmpty(), "the device is still there once enumeration recovers");
     }
 
+    @Test
+    void failedOpenIsLoggedOnceAndRetried() {
+        transport.addInput("X-Touch One", "Behringer");
+        transport.failOpens = 2;
+
+        provider.rescan();
+        provider.rescan();
+        assertNull(events.first(DeviceConnectedEvent.class), "a port that fails to open is not connected");
+        assertEquals(1, provider.openFailuresWarned(), "the failure is warned about once, not on every rescan");
+
+        provider.rescan();
+        assertNotNull(events.first(DeviceConnectedEvent.class), "the next rescan retries and connects");
+    }
+
+    @Test
+    void detectedReportsWhyAPortDidNotOpen() {
+        transport.addInput("X-Touch One", "Behringer");
+        transport.failOpens = 1;
+        provider.rescan();
+
+        assertEquals("in use by another program", provider.detected().getFirst().problem());
+
+        provider.rescan();
+        assertNull(provider.detected().getFirst().problem(), "the problem clears once the port opens");
+    }
+
+    @Test
+    void legacyJavaxIdIsAdopted() {
+        var legacy = new com.getpcpanel.profile.DeviceSave(save, MidiProvider.PROVIDER_ID, () -> null);
+        legacy.setProviderConfig(new java.util.LinkedHashMap<>(java.util.Map.of(MidiProvider.CFG_NAME, "nanoKONTROL", "cc7.ch0", "0")));
+        save.getDevices().put("midi:nanoKONTROL | Korg", legacy);
+
+        startAndOpenOne();
+
+        assertNull(save.getDeviceSave("midi:nanoKONTROL | Korg"), "the old key is gone");
+        assertEquals(legacy, save.getDeviceSave(MidiProvider.deviceIdFor("nanoKONTROL")), "its settings moved to the new id");
+        assertEquals(1, events.first(DeviceConnectedEvent.class).descriptor().analogInputs().size(), "learned controls survive");
+    }
+
     // ── Fakes ────────────────────────────────────────────────────────────────
 
     /** An in-memory MIDI transport: captures the consumers so the test can feed canned messages. */
@@ -303,6 +342,7 @@ class MidiProviderTest {
         private final List<MidiPortInfo> ports = new ArrayList<>();
         private MidiListener listener;
         boolean failListing;
+        int failOpens;
 
         void addInput(String id, String vendor) {
             ports.add(new MidiPortInfo(id, id, true, false));
@@ -322,6 +362,10 @@ class MidiProviderTest {
 
         @Override
         public MidiConnection open(String id, MidiListener listener) {
+            if (failOpens > 0) {
+                failOpens--;
+                throw new IllegalStateException("in use by another program");
+            }
             this.listener = listener;
             return new FakeConnection(id);
         }

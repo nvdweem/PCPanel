@@ -6,7 +6,7 @@ import javax.annotation.Nullable;
  * Pure, hardware-free decoding of MIDI channel-voice messages into a normalized event model. All
  * methods are static and side-effect free and take the three raw bytes of a {@code ShortMessage}
  * ({@code status}, {@code data1}, {@code data2}) as plain ints, so the protocol can be unit-tested
- * by feeding canned messages with no {@code javax.sound.midi} types and no real MIDI device.
+ * by feeding canned messages with no MIDI API types and no real MIDI device.
  *
  * <p>MIDI channel-voice data bytes are 7-bit (0-127). This maps:
  * <ul>

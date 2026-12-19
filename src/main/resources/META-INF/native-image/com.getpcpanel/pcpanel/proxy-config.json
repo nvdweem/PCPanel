@@ -55,5 +55,9 @@
   {"interfaces": ["com.getpcpanel.integration.keyboard.platform.osx.OsxKeyboard$CoreFoundation"]},
   {"interfaces": ["com.getpcpanel.integration.keyboard.platform.osx.OsxSystemMediaKeys$Objc"]},
   {"interfaces": ["com.getpcpanel.util.os.OsxPermissionHelper$ApplicationServicesLib"]},
-  {"interfaces": ["com.getpcpanel.util.os.OsxPermissionHelper$IOKitLib"]}
+  {"interfaces": ["com.getpcpanel.util.os.OsxPermissionHelper$IOKitLib"]},
+  {"interfaces": ["com.getpcpanel.device.provider.midi.platform.windows.WinMM"]},
+  {"interfaces": ["com.getpcpanel.device.provider.midi.platform.linux.AlsaSeq"]},
+  {"interfaces": ["com.getpcpanel.device.provider.midi.platform.linux.AlsaSeq$LibC"]},
+  {"interfaces": ["com.getpcpanel.device.provider.midi.platform.osx.CoreMidi"]}
 ]
