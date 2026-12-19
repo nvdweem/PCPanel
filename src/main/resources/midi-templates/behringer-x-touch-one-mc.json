@@ -9,7 +9,229 @@
   },
   "layout": {
     "width": 200,
-    "height": 290
+    "height": 256,
+    "decorations": [
+      {
+        "kind": "text",
+        "rect": {
+          "x": 60,
+          "y": 12,
+          "w": 126,
+          "h": 6
+        },
+        "text": "UNIVERSAL CONTROL SURFACE",
+        "color": "#D5D8DE",
+        "size": 4.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 4,
+          "y": 84,
+          "w": 50,
+          "h": 8
+        },
+        "text": "X TOUCH ONE",
+        "color": "#D5D8DE",
+        "size": 6
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 73.5,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "SOLO",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 93.75,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "HOURS",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 120,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "MINUTES",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 141,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "SECONDS",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 167.25,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "FRAMES",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 55,
+          "y": 41,
+          "w": 22,
+          "h": 3.5
+        },
+        "text": "ASSIGNMENT",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 86.75,
+          "y": 41,
+          "w": 30,
+          "h": 3.5
+        },
+        "text": "BARS",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 121,
+          "y": 41,
+          "w": 14,
+          "h": 3.5
+        },
+        "text": "BEATS",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 140,
+          "y": 41,
+          "w": 20,
+          "h": 3.5
+        },
+        "text": "SUB DIVISION",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 161.25,
+          "y": 41,
+          "w": 28,
+          "h": 3.5
+        },
+        "text": "TICKS",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 108,
+          "y": 53,
+          "w": 81.25,
+          "h": 7
+        },
+        "text": "CHANNEL",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 66,
+          "y": 76,
+          "w": 123,
+          "h": 7
+        },
+        "text": "FUNCTION",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 54,
+          "y": 104,
+          "w": 141,
+          "h": 8
+        },
+        "text": "TRANSPORT",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 57,
+          "y": 146,
+          "w": 46,
+          "h": 8
+        },
+        "text": "FADER BANK",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 57,
+          "y": 165,
+          "w": 46,
+          "h": 7
+        },
+        "text": "CHANNEL",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      }
+    ]
   },
   "controls": [
     {
@@ -29,10 +251,10 @@
         }
       ],
       "rect": {
-        "x": 12,
-        "y": 10,
-        "w": 120,
-        "h": 22
+        "x": 7,
+        "y": 55,
+        "w": 28,
+        "h": 17
       }
     },
     {
@@ -46,6 +268,11 @@
         "encoding": "signMagnitude",
         "step": 4
       },
+      "push": {
+        "type": "note",
+        "channel": 0,
+        "number": 32
+      },
       "outputs": [
         {
           "recipe": "mackieRing",
@@ -53,27 +280,46 @@
         }
       ],
       "rect": {
-        "x": 145,
-        "y": 6,
-        "w": 30,
-        "h": 30
+        "x": 12,
+        "y": 28,
+        "w": 20,
+        "h": 20
+      },
+      "ringLeds": 13
+    },
+    {
+      "id": "assignment",
+      "kind": "segmentDisplay",
+      "label": "Assignment",
+      "outputs": [
+        {
+          "recipe": "mackieTimecode",
+          "number": 74,
+          "width": 2
+        }
+      ],
+      "rect": {
+        "x": 55,
+        "y": 27,
+        "w": 22,
+        "h": 13
       }
     },
     {
-      "id": "pan-push",
-      "kind": "button",
-      "label": "Push",
-      "input": {
-        "type": "note",
-        "channel": 0,
-        "number": 32
-      },
-      "outputs": [],
+      "id": "solo-light",
+      "kind": "led",
+      "label": "Solo light",
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "number": 115
+        }
+      ],
       "rect": {
-        "x": 150,
-        "y": 38,
-        "w": 20,
-        "h": 6
+        "x": 79,
+        "y": 31,
+        "w": 5,
+        "h": 5
       }
     },
     {
@@ -87,10 +333,10 @@
         }
       ],
       "rect": {
-        "x": 12,
-        "y": 38,
-        "w": 120,
-        "h": 14
+        "x": 86,
+        "y": 27,
+        "w": 105,
+        "h": 13
       }
     },
     {
@@ -108,11 +354,12 @@
         }
       ],
       "rect": {
-        "x": 136,
-        "y": 40,
-        "w": 22,
-        "h": 9
-      }
+        "x": 66,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
     },
     {
       "id": "fader",
@@ -129,10 +376,10 @@
         }
       ],
       "rect": {
-        "x": 20,
-        "y": 110,
-        "w": 28,
-        "h": 170
+        "x": 12,
+        "y": 104,
+        "w": 18,
+        "h": 124
       }
     },
     {
@@ -146,10 +393,10 @@
       },
       "outputs": [],
       "rect": {
-        "x": 50,
-        "y": 110,
-        "w": 6,
-        "h": 170
+        "x": 32,
+        "y": 104,
+        "w": 4,
+        "h": 124
       }
     },
     {
@@ -167,10 +414,10 @@
         }
       ],
       "rect": {
-        "x": 70,
+        "x": 87,
         "y": 60,
-        "w": 24,
-        "h": 11
+        "w": 18,
+        "h": 10
       }
     },
     {
@@ -188,11 +435,12 @@
         }
       ],
       "rect": {
-        "x": 70,
-        "y": 75,
-        "w": 24,
-        "h": 11
-      }
+        "x": 108,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#5BD17A"
     },
     {
       "id": "mute",
@@ -209,11 +457,12 @@
         }
       ],
       "rect": {
-        "x": 70,
-        "y": 90,
-        "w": 24,
-        "h": 11
-      }
+        "x": 129,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FF5A5A"
     },
     {
       "id": "solo",
@@ -230,11 +479,12 @@
         }
       ],
       "rect": {
-        "x": 70,
-        "y": 105,
-        "w": 24,
-        "h": 11
-      }
+        "x": 150,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FFB020"
     },
     {
       "id": "rec",
@@ -251,41 +501,21 @@
         }
       ],
       "rect": {
-        "x": 70,
-        "y": 120,
-        "w": 24,
-        "h": 11
-      }
-    },
-    {
-      "id": "read",
-      "kind": "button",
-      "label": "Read",
-      "input": {
-        "type": "note",
-        "channel": 0,
-        "number": 74
-      },
-      "outputs": [
-        {
-          "recipe": "noteLed"
-        }
-      ],
-      "rect": {
-        "x": 104,
+        "x": 171,
         "y": 60,
-        "w": 24,
-        "h": 11
-      }
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FF5A5A"
     },
     {
-      "id": "write",
+      "id": "f1",
       "kind": "button",
-      "label": "Write",
+      "label": "F1",
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 75
+        "number": 54
       },
       "outputs": [
         {
@@ -293,20 +523,21 @@
         }
       ],
       "rect": {
-        "x": 104,
-        "y": 75,
-        "w": 24,
-        "h": 11
-      }
+        "x": 66,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
     },
     {
-      "id": "trim",
+      "id": "f2",
       "kind": "button",
-      "label": "Trim",
+      "label": "F2",
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 76
+        "number": 55
       },
       "outputs": [
         {
@@ -314,20 +545,21 @@
         }
       ],
       "rect": {
-        "x": 104,
-        "y": 90,
-        "w": 24,
-        "h": 11
-      }
+        "x": 87,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
     },
     {
-      "id": "touch-mode",
+      "id": "f3",
       "kind": "button",
-      "label": "Touch",
+      "label": "F3",
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 77
+        "number": 56
       },
       "outputs": [
         {
@@ -335,20 +567,21 @@
         }
       ],
       "rect": {
-        "x": 104,
-        "y": 105,
-        "w": 24,
-        "h": 11
-      }
+        "x": 108,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
     },
     {
-      "id": "latch",
+      "id": "f4",
       "kind": "button",
-      "label": "Latch",
+      "label": "F4",
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 78
+        "number": 57
       },
       "outputs": [
         {
@@ -356,11 +589,56 @@
         }
       ],
       "rect": {
-        "x": 104,
-        "y": 120,
-        "w": 24,
-        "h": 11
-      }
+        "x": 129,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "f5",
+      "kind": "button",
+      "label": "F5",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 58
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 150,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "f6",
+      "kind": "button",
+      "label": "F6",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 59
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 171,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
     },
     {
       "id": "marker",
@@ -377,10 +655,10 @@
         }
       ],
       "rect": {
-        "x": 172,
-        "y": 50,
-        "w": 24,
-        "h": 11
+        "x": 54,
+        "y": 112,
+        "w": 18,
+        "h": 10
       }
     },
     {
@@ -398,10 +676,10 @@
         }
       ],
       "rect": {
-        "x": 172,
-        "y": 65,
-        "w": 24,
-        "h": 11
+        "x": 74.5,
+        "y": 112,
+        "w": 18,
+        "h": 10
       }
     },
     {
@@ -419,10 +697,10 @@
         }
       ],
       "rect": {
-        "x": 172,
-        "y": 80,
-        "w": 24,
-        "h": 11
+        "x": 95,
+        "y": 112,
+        "w": 18,
+        "h": 10
       }
     },
     {
@@ -440,11 +718,12 @@
         }
       ],
       "rect": {
-        "x": 172,
-        "y": 95,
-        "w": 24,
-        "h": 11
-      }
+        "x": 115.5,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FF5A5A"
     },
     {
       "id": "replace",
@@ -461,10 +740,10 @@
         }
       ],
       "rect": {
-        "x": 172,
-        "y": 110,
-        "w": 24,
-        "h": 11
+        "x": 136,
+        "y": 112,
+        "w": 18,
+        "h": 10
       }
     },
     {
@@ -482,10 +761,10 @@
         }
       ],
       "rect": {
-        "x": 172,
-        "y": 125,
-        "w": 24,
-        "h": 11
+        "x": 156.5,
+        "y": 112,
+        "w": 18,
+        "h": 10
       }
     },
     {
@@ -503,32 +782,12 @@
         }
       ],
       "rect": {
-        "x": 172,
-        "y": 140,
-        "w": 24,
-        "h": 11
-      }
-    },
-    {
-      "id": "name-value",
-      "kind": "button",
-      "label": "Name/Value",
-      "input": {
-        "type": "note",
-        "channel": 0,
-        "number": 52
+        "x": 177,
+        "y": 112,
+        "w": 18,
+        "h": 10
       },
-      "outputs": [
-        {
-          "recipe": "noteLed"
-        }
-      ],
-      "rect": {
-        "x": 172,
-        "y": 155,
-        "w": 24,
-        "h": 11
-      }
+      "lightColor": "#FFB020"
     },
     {
       "id": "bank-left",
@@ -545,11 +804,12 @@
         }
       ],
       "rect": {
-        "x": 70,
-        "y": 140,
-        "w": 20,
+        "x": 57,
+        "y": 154,
+        "w": 21,
         "h": 10
-      }
+      },
+      "icon": "chevrons-left"
     },
     {
       "id": "bank-right",
@@ -566,11 +826,12 @@
         }
       ],
       "rect": {
-        "x": 92,
-        "y": 140,
-        "w": 20,
+        "x": 82,
+        "y": 154,
+        "w": 21,
         "h": 10
-      }
+      },
+      "icon": "chevrons-right"
     },
     {
       "id": "channel-left",
@@ -587,11 +848,12 @@
         }
       ],
       "rect": {
-        "x": 114,
-        "y": 140,
-        "w": 20,
+        "x": 57,
+        "y": 172,
+        "w": 21,
         "h": 10
-      }
+      },
+      "icon": "chevron-left"
     },
     {
       "id": "channel-right",
@@ -608,16 +870,17 @@
         }
       ],
       "rect": {
-        "x": 136,
-        "y": 140,
-        "w": 20,
+        "x": 82,
+        "y": 172,
+        "w": 21,
         "h": 10
-      }
+      },
+      "icon": "chevron-right"
     },
     {
       "id": "rewind",
       "kind": "button",
-      "label": "Rewind",
+      "label": "Rew",
       "input": {
         "type": "note",
         "channel": 0,
@@ -629,16 +892,17 @@
         }
       ],
       "rect": {
-        "x": 70,
-        "y": 170,
-        "w": 20,
+        "x": 55,
+        "y": 131,
+        "w": 24,
         "h": 14
-      }
+      },
+      "icon": "rewind"
     },
     {
       "id": "forward",
       "kind": "button",
-      "label": "Fast forward",
+      "label": "Fwd",
       "input": {
         "type": "note",
         "channel": 0,
@@ -650,11 +914,12 @@
         }
       ],
       "rect": {
-        "x": 92,
-        "y": 170,
-        "w": 20,
+        "x": 83,
+        "y": 131,
+        "w": 24,
         "h": 14
-      }
+      },
+      "icon": "fast-forward"
     },
     {
       "id": "stop",
@@ -671,11 +936,12 @@
         }
       ],
       "rect": {
-        "x": 114,
-        "y": 170,
-        "w": 20,
+        "x": 111,
+        "y": 131,
+        "w": 24,
         "h": 14
-      }
+      },
+      "icon": "square"
     },
     {
       "id": "play",
@@ -692,11 +958,12 @@
         }
       ],
       "rect": {
-        "x": 136,
-        "y": 170,
-        "w": 20,
+        "x": 139,
+        "y": 131,
+        "w": 24,
         "h": 14
-      }
+      },
+      "icon": "play"
     },
     {
       "id": "record",
@@ -713,11 +980,12 @@
         }
       ],
       "rect": {
-        "x": 158,
-        "y": 170,
-        "w": 20,
+        "x": 167,
+        "y": 131,
+        "w": 24,
         "h": 14
-      }
+      },
+      "icon": "circle"
     },
     {
       "id": "jog",
@@ -732,10 +1000,10 @@
       },
       "outputs": [],
       "rect": {
-        "x": 75,
-        "y": 192,
-        "w": 95,
-        "h": 95
+        "x": 115,
+        "y": 167,
+        "w": 65,
+        "h": 65
       }
     },
     {
@@ -753,11 +1021,12 @@
         }
       ],
       "rect": {
-        "x": 180,
+        "x": 72,
         "y": 195,
         "w": 16,
-        "h": 10
-      }
+        "h": 11
+      },
+      "icon": "chevron-up"
     },
     {
       "id": "down",
@@ -774,11 +1043,12 @@
         }
       ],
       "rect": {
-        "x": 180,
-        "y": 209,
+        "x": 72,
+        "y": 221,
         "w": 16,
-        "h": 10
-      }
+        "h": 11
+      },
+      "icon": "chevron-down"
     },
     {
       "id": "left",
@@ -795,11 +1065,12 @@
         }
       ],
       "rect": {
-        "x": 180,
-        "y": 223,
+        "x": 54,
+        "y": 208,
         "w": 16,
-        "h": 10
-      }
+        "h": 11
+      },
+      "icon": "chevron-left"
     },
     {
       "id": "right",
@@ -816,11 +1087,12 @@
         }
       ],
       "rect": {
-        "x": 180,
-        "y": 237,
+        "x": 90,
+        "y": 208,
         "w": 16,
-        "h": 10
-      }
+        "h": 11
+      },
+      "icon": "chevron-right"
     },
     {
       "id": "zoom",
@@ -837,11 +1109,13 @@
         }
       ],
       "rect": {
-        "x": 180,
-        "y": 251,
+        "x": 72,
+        "y": 208,
         "w": 16,
-        "h": 10
-      }
+        "h": 11
+      },
+      "icon": "zoom-in",
+      "lightColor": "#4FD1D9"
     },
     {
       "id": "scrub",
@@ -858,11 +1132,12 @@
         }
       ],
       "rect": {
-        "x": 180,
-        "y": 265,
-        "w": 16,
-        "h": 10
-      }
+        "x": 176,
+        "y": 155,
+        "w": 14,
+        "h": 9
+      },
+      "lightColor": "#FF5A5A"
     },
     {
       "id": "foot-1",
@@ -875,11 +1150,12 @@
       },
       "outputs": [],
       "rect": {
-        "x": 2,
-        "y": 110,
-        "w": 12,
-        "h": 8
-      }
+        "x": 84,
+        "y": 3,
+        "w": 14,
+        "h": 7
+      },
+      "icon": "footprints"
     },
     {
       "id": "foot-2",
@@ -892,11 +1168,12 @@
       },
       "outputs": [],
       "rect": {
-        "x": 2,
-        "y": 122,
-        "w": 12,
-        "h": 8
-      }
+        "x": 102,
+        "y": 3,
+        "w": 14,
+        "h": 7
+      },
+      "icon": "footprints"
     }
   ]
 }

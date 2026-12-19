@@ -1,6 +1,7 @@
 package com.getpcpanel.rest.model.dto;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
@@ -44,12 +45,18 @@ public record DeviceSnapshotDto(
         // profile). Lets the UI show base-layer fallbacks per slot and edit them in place.
         @Nullable ProfileSnapshotDto baseLayerSnapshot,
         List<Integer> analogValues,
+        // What each level output (an LED ring, a motor fader) was last sent, by output index, 0–255.
+        Map<Integer, Integer> outputLevels,
+        // Which lights the device was last told to show, by output index: on or blink (an unlit light is absent).
+        Map<Integer, String> outputLights,
         List<String> dialColors,
         List<String> sliderLabelColors,
         List<List<String>> sliderColors,
         String logoColor,
         // What sets the brightness instead of lightingConfig.globalBrightness; null when that applies.
-        @Nullable BrightnessOwner brightnessOwner
+        @Nullable BrightnessOwner brightnessOwner,
+        // False for a saved device that isn't connected: drawn and edited from its save, with no live values.
+        boolean connected
 ) implements WsEvent {
     /**
      * WsEvent type discriminator understood by the frontend.
@@ -59,7 +66,7 @@ public record DeviceSnapshotDto(
     }
 
     public static DeviceSnapshotDto from(Device device, DeviceSave deviceSave, ProVisualColorsService proVisualColorsService,
-            @Nullable BrightnessOwner brightnessOwner) {
+            @Nullable BrightnessOwner brightnessOwner, Map<Integer, Integer> outputLevels, Map<Integer, String> outputLights) {
         var dt = device.deviceType();
         var descriptor = device.descriptor();
         var profile = device.currentProfile();
@@ -93,11 +100,56 @@ public record DeviceSnapshotDto(
                 ProfileSnapshotDto.from(profile),
                 baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
                 knobValues,
+                outputLevels,
+                outputLights,
                 visualColors.dialColors(),
                 visualColors.sliderLabelColors(),
                 visualColors.sliderColors(),
                 visualColors.logoColor(),
-                brightnessOwner
+                brightnessOwner,
+                true
+        );
+    }
+
+    /**
+     * A saved device that isn't connected, from its save alone: its stored descriptor, current profile and lighting, every
+     * control at 0 and no lights. Null without a stored descriptor (a legacy save the device never connected to since).
+     */
+    @Nullable
+    public static DeviceSnapshotDto offline(String serial, DeviceSave deviceSave) {
+        var descriptor = deviceSave.getCapabilities();
+        if (descriptor == null) {
+            return null;
+        }
+        var profile = deviceSave.getProfile(deviceSave.getCurrentProfileName()).or(() -> deviceSave.getProfiles().stream().findFirst()).orElse(null);
+        if (profile == null) {
+            return null;
+        }
+        var dto = DeviceDto.from(serial, deviceSave, descriptor);
+        var baseLayer = StreamEx.of(deviceSave.getProfiles()).findFirst(Profile::isBaseLayer).filter(b -> b != profile).orElse(null);
+        var size = Math.max(dto.analogCount(), StreamEx.of(descriptor.analogInputs()).mapToInt(AnalogInputSpec::index).max().orElse(-1) + 1);
+        return new DeviceSnapshotDto(
+                serial,
+                deviceSave.getDisplayName(),
+                dto.deviceType() != null ? dto.deviceType().name() : descriptor.deviceKindId(),
+                dto.analogCount(),
+                dto.buttonCount(),
+                dto.hasLogoLed(),
+                descriptor,
+                profile.getName(),
+                dto.profiles(),
+                profile.getLightingConfig(),
+                ProfileSnapshotDto.from(profile),
+                baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
+                IntStream.range(0, size).mapToObj(i -> 0).toList(),
+                Map.of(),
+                Map.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                "#000000",
+                null,
+                false
         );
     }
 

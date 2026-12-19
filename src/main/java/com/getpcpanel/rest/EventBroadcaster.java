@@ -1,9 +1,14 @@
 package com.getpcpanel.rest;
 
 import java.util.List;
+import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.rest.model.ws.WsOutputLevelsEvent;
+import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.integration.device.BrightnessService;
 import com.getpcpanel.integration.device.BrightnessService.BrightnessOwnerChangedEvent;
@@ -19,6 +24,7 @@ import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEv
 import com.getpcpanel.profile.HistoryChangedEvent;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
+import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
@@ -33,6 +39,7 @@ import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsButtonEvent;
 import com.getpcpanel.rest.model.ws.WsBanksChangedEvent;
 import com.getpcpanel.rest.model.ws.WsControlSettingChangedEvent;
+import com.getpcpanel.rest.model.ws.WsDeviceRemovedEvent;
 import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.OutputSetting;
@@ -52,6 +59,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import one.util.streamex.StreamEx;
 
 @Log4j2
 @ApplicationScoped
@@ -68,6 +76,11 @@ public class EventBroadcaster {
     private volatile WsNewVersionAvailableEvent latestNewVersion;
     /** Same for the notification lights showing now: a client that connects later still sees them. */
     private volatile WsAlertsLitEvent latestAlertsLit = new WsAlertsLitEvent(List.of());
+    /** Saved devices the UI has been told are offline, and the save they were read from. */
+    private final Set<String> offlineShown = ConcurrentHashMap.newKeySet();
+    /** What each device's outputs show, by serial. */
+    private final Map<String, OutputLevelsChangedEvent> outputLevels = new ConcurrentHashMap<>();
+    @Nullable private volatile Save offlineSave;
 
     private boolean shouldSkipBroadcast() {
         return AppShutdownState.isShuttingDown();
@@ -98,16 +111,75 @@ public class EventBroadcaster {
             return;
         }
 
+        offlineShown.remove(serial);
         broadcast(new WsDeviceConnectedEvent(snapshot(event.device(), save)));
     }
 
     /** The device's full state for the UI, as sent when it connects and to every client that connects later. */
     DeviceSnapshotDto snapshot(Device device, DeviceSave save) {
-        return DeviceSnapshotDto.from(device, save, proVisualColorsService, brightnessService.owner(device.getSerialNumber()).orElse(null));
+        return DeviceSnapshotDto.from(device, save, proVisualColorsService, brightnessService.owner(device.getSerialNumber()).orElse(null),
+                shown(device).levels(), shown(device).lights());
+    }
+
+    private OutputLevelsChangedEvent shown(Device device) {
+        return outputLevels.getOrDefault(device.getSerialNumber(), new OutputLevelsChangedEvent(device.getSerialNumber(), Map.of()));
+    }
+
+    /** Kept for the snapshot a client gets when it connects later. */
+    void onOutputLevels(@Observes OutputLevelsChangedEvent event) {
+        outputLevels.put(event.serial(), event);
+        broadcast(new WsOutputLevelsEvent(event.serial(), event.levels(), event.lights()));
     }
 
     public void onDeviceDisconnected(@Observes DeviceDisconnectedEvent event) {
+        outputLevels.remove(event.serialNum());
         broadcast(new WsDeviceDisconnectedEvent(event.serialNum()));
+        showOffline(event.serialNum()); // it stays listed, drawn from its save
+    }
+
+    /**
+     * Keeps the UI's list of saved, unconnected devices in step with the save: one that appears (an undo, a restore) is
+     * shown, one that is gone (removed) is dropped, and all are shown again from a replaced save.
+     */
+    void onSave(@Observes SaveService.SaveEvent event) {
+        var save = event.save();
+        var replaced = save != offlineSave;
+        offlineSave = save;
+        for (var serial : List.copyOf(offlineShown)) {
+            if (save.getDeviceSave(serial) == null) {
+                offlineShown.remove(serial);
+                broadcast(new WsDeviceRemovedEvent(serial));
+            }
+        }
+        for (var serial : List.copyOf(save.getDevices().keySet())) {
+            if (deviceHolder.getDevice(serial).isEmpty() && (replaced || !offlineShown.contains(serial))) {
+                showOffline(serial);
+            }
+        }
+    }
+
+    /** The snapshots of every saved device that isn't connected, for a client that just connected. */
+    List<DeviceSnapshotDto> offlineSnapshots() {
+        var save = saveService.get();
+        if (save == null) {
+            return List.of();
+        }
+        return StreamEx.ofKeys(save.getDevices())
+                       .filter(serial -> deviceHolder.getDevice(serial).isEmpty())
+                       .map(serial -> DeviceSnapshotDto.offline(serial, save.getDeviceSave(serial)))
+                       .nonNull()
+                       .peek(s -> offlineShown.add(s.serial()))
+                       .toList();
+    }
+
+    private void showOffline(String serial) {
+        var save = saveService.get();
+        var deviceSave = save == null ? null : save.getDeviceSave(serial);
+        var snapshot = deviceSave == null ? null : DeviceSnapshotDto.offline(serial, deviceSave);
+        if (snapshot != null) {
+            offlineShown.add(serial);
+            broadcast(snapshot);
+        }
     }
 
     public void onKnobRotate(@Observes KnobRotateEvent event) {

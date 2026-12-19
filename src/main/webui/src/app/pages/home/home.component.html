@@ -30,7 +30,7 @@
       </div>
     } @else if (selected()) {
       <div class="device-col">
-        <pc-lighting-bar #bar class="light-row"></pc-lighting-bar>
+        @if (hasLighting()) { <pc-lighting-bar #bar class="light-row"></pc-lighting-bar> }
         <div class="device-stage" #deviceStage [style.zoom]="deviceZoom()">
           <pc-device-renderer [serial]="selected()!.serial" [showLabels]="true" [showChips]="showAssignments()" (controlClick)="onControlClick($event)"></pc-device-renderer>
         </div>

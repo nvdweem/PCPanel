@@ -1,5 +1,6 @@
 package com.getpcpanel.device.provider.midi.template;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,106 @@ class MidiTemplateValidatorTest {
     }
 
     private static final String RECT = "\"rect\": {\"x\": 0, \"y\": 0, \"w\": 1, \"h\": 1}";
+
+    private static String withDecorations(String decorations) {
+        return """
+                {"formatVersion": 1, "id": "t", "name": "T", "layout": {"width": 100, "height": 100, "decorations": [%s]}, "controls": []}"""
+                .formatted(decorations);
+    }
+
+    private static final String PNG = "data:image/png;base64,iVBORw0KGgo=";
+
+    @Test
+    void aDecorationPictureIsEmbedded() {
+        assertEquals("", problems(withDecorations("{\"kind\": \"image\", \"image\": \"" + PNG + "\", " + RECT + "}")));
+        assertEquals("", problems(withDecorations("{\"kind\": \"image\", \"image\": \"data:image/svg+xml;base64,PHN2Zy8+\", " + RECT + "}")));
+        for (var image : new String[] { "https://example.com/a.png", "data:text/html;base64,PGI+", "data:image/png,<svg>", "" }) {
+            var result = problems(withDecorations("{\"kind\": \"image\", \"image\": \"" + image + "\", " + RECT + "}"));
+            assertTrue(result.contains("picture"), image + " → " + result);
+        }
+    }
+
+    @Test
+    void aDecorationPictureHasALimit() {
+        var big = "data:image/png;base64," + "A".repeat(MidiTemplateValidator.MAX_IMAGE_LENGTH);
+
+        assertTrue(problems(withDecorations("{\"kind\": \"image\", \"image\": \"" + big + "\", " + RECT + "}")).contains("picture"));
+    }
+
+    @Test
+    void onlyAPictureDecorationCarriesAPicture() {
+        assertTrue(problems(withDecorations("{\"kind\": \"text\", \"text\": \"A\", \"image\": \"" + PNG + "\", " + RECT + "}")).contains("picture"));
+    }
+
+    @Test
+    void aTextDecorationHasShortText() {
+        assertTrue(problems(withDecorations("{\"kind\": \"text\", " + RECT + "}")).contains("text"));
+        assertTrue(problems(withDecorations("{\"kind\": \"text\", \"text\": \"" + "x".repeat(65) + "\", " + RECT + "}")).contains("text"));
+        assertEquals("", problems(withDecorations("{\"kind\": \"text\", \"text\": \"SELECT\", \"color\": \"#A0B1C2\", " + RECT + "}")));
+    }
+
+    @Test
+    void aTextSizeFitsTheLayoutAndAlignsLeftCenterOrRight() {
+        assertEquals("", problems(withDecorations("{\"kind\": \"text\", \"text\": \"A\", \"size\": 4, \"align\": \"start\", " + RECT + "}")));
+        assertTrue(problems(withDecorations("{\"kind\": \"text\", \"text\": \"A\", \"size\": 0, " + RECT + "}")).contains("size"));
+        assertTrue(problems(withDecorations("{\"kind\": \"text\", \"text\": \"A\", \"size\": 500, " + RECT + "}")).contains("size"));
+        assertTrue(problems(withDecorations("{\"kind\": \"text\", \"text\": \"A\", \"align\": \"justify\", " + RECT + "}")).contains("align"));
+    }
+
+    @Test
+    void aDecorationColorIsAHexColor() {
+        assertTrue(problems(withDecorations("{\"kind\": \"text\", \"text\": \"A\", \"color\": \"red;background:url(x)\", " + RECT + "}")).contains("color"));
+    }
+
+    @Test
+    void aDecorationLiesInsideTheLayout() {
+        var result = problems(withDecorations("{\"kind\": \"text\", \"text\": \"A\", \"rect\": {\"x\": 90, \"y\": 0, \"w\": 20, \"h\": 5}}"));
+
+        assertTrue(result.contains("outside"), result);
+    }
+
+    @Test
+    void aControlsColorsAreHexColors() {
+        var button = "{\"id\": \"b\", \"kind\": \"button\", \"buttonColor\": \"#C8CCD2\", \"lightColor\": \"%s\", \"input\": {\"type\": \"note\", \"channel\": 0, \"number\": 16}, "
+                + "\"outputs\": [], " + RECT + "}";
+        assertEquals("", problems(template(button.formatted("#5BD17A"))));
+        assertTrue(problems(template(button.formatted("green"))).contains("color"));
+    }
+
+    @Test
+    void aRingHasThreeToThirtyTwoLedsOnARoundControl() {
+        var knob = "{\"id\": \"k\", \"kind\": \"encoder\", \"input\": {\"type\": \"cc\", \"channel\": 0, \"number\": 16, \"encoding\": \"signMagnitude\"}, "
+                + "\"outputs\": [], \"ringLeds\": %d, " + RECT + "}";
+        assertEquals("", problems(template(knob.formatted(13))));
+        assertTrue(problems(template(knob.formatted(2))).contains("LED"));
+        assertTrue(problems(template(knob.formatted(33))).contains("LED"));
+        assertTrue(problems(template("{\"id\": \"b\", \"kind\": \"button\", \"ringLeds\": 11, \"outputs\": [], " + RECT + "}")).contains("LED"));
+    }
+
+    @Test
+    void onlyAKnobIsPressedThroughItsPush() {
+        var result = problems(template("{\"id\": \"b\", \"kind\": \"button\", \"input\": {\"type\": \"note\", \"channel\": 0, \"number\": 1}, "
+                + "\"push\": {\"type\": \"note\", \"channel\": 0, \"number\": 2}, \"outputs\": [], " + RECT + "}"));
+
+        assertTrue(result.contains("'b'") || result.contains("b "), result);
+    }
+
+    @Test
+    void aPushCannotListenToAnotherControlsMessage() {
+        var result = problems(template("""
+                {"id": "k", "kind": "encoder", "input": {"type": "cc", "channel": 0, "number": 16, "encoding": "signMagnitude"},
+                 "push": {"type": "note", "channel": 0, "number": 5}, "outputs": [], %1$s},
+                {"id": "b", "kind": "button", "input": {"type": "note", "channel": 0, "number": 5}, "outputs": [], %1$s}""".formatted(RECT)));
+
+        assertTrue(result.contains("'b'") && result.contains("'k'"), result);
+    }
+
+    @Test
+    void anIconIsAShortName() {
+        var result = problems(template("{\"id\": \"p\", \"kind\": \"button\", \"icon\": \"<svg onload=x>\", \"outputs\": [], " + RECT + "}"));
+
+        assertTrue(result.contains("icon"), result);
+    }
 
     @Test
     void aSysexPatternIsOneWholeMessage() {

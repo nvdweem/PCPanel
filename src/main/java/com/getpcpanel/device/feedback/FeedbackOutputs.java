@@ -19,7 +19,11 @@ public interface FeedbackOutputs {
     }
 
     /** One thing the device can show, on the control at {@code index}. */
-    record Output(int index, String controlId, ControlKind controlKind, Kind kind) {
+    /** {@code width}: the characters a text output holds, 0 when not known. */
+    record Output(int index, String controlId, ControlKind controlKind, Kind kind, int width) {
+        public Output(int index, String controlId, ControlKind controlKind, Kind kind) {
+            this(index, controlId, controlKind, kind, 0);
+        }
     }
 
     String serial();
@@ -27,6 +31,15 @@ public interface FeedbackOutputs {
     List<Output> outputs();
 
     void writeLevel(int index, int value);
+
+    /** Shows {@code value} (0–255) on a level output without taking it as where the control turns from. */
+    default void showLevel(int index, int value) {
+        writeLevel(index, value);
+    }
+
+    /** Takes {@code value} (0–255) as where a relative control turns from, without showing it. */
+    default void seedLevel(int index, int value) {
+    }
 
     void writeLight(int index, LightState state);
 

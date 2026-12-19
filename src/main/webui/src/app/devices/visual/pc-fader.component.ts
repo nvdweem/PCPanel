@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
  * and a brushed thumb. `colors` is the per-segment color list from the snapshot
  * (`sliderColors[i]`); a single distinct color renders the led→led88 design
  * gradient, multiple distinct colors render a vertical gradient (static gradient
- * lighting). `selected` adds a red thumb ring; `off` grays it out.
+ * lighting). `off` grays it out.
  */
 @Component({
   selector: 'pc-fader',
@@ -38,7 +38,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 export class PcFaderComponent {
   readonly value = input<number>(0);            // 0–100
   readonly colors = input<string[]>(['#FFB020']);
-  readonly selected = input<boolean>(false);
   readonly off = input<boolean>(false);
   readonly width = input<number>(32);
   readonly height = input<number>(128);
@@ -66,5 +65,5 @@ export class PcFaderComponent {
   readonly thumbBottom = computed(() => `calc(${this.clamped()}% - 9px)`);
 
   readonly thumbShadow = computed(() =>
-    `0 2px 5px rgba(0,0,0,0.6), inset 0 0 0 1px ${this.selected() ? 'var(--selected)' : 'var(--line-2)'}`);
+    '0 2px 5px rgba(0,0,0,0.6), inset 0 0 0 1px var(--line-2)');
 }

@@ -37,6 +37,37 @@ class TemplateDescriptorFactoryTest {
     }
 
     @Test
+    void decorationsReachTheLayoutWithoutTheirPictures() throws Exception {
+        var t = MidiTemplate.read("""
+                {"formatVersion": 1, "id": "tpl", "name": "Tpl",
+                 "layout": {"width": 100, "height": 100, "decorations": [
+                   {"kind": "text", "text": "SELECT", "color": "#A0B1C2", "size": 3, "align": "end", "rect": {"x": 1, "y": 2, "w": 30, "h": 4}},
+                   {"kind": "image", "image": "data:image/png;base64,iVBORw0KGgo=", "rect": {"x": 0, "y": 50, "w": 20, "h": 20}}]},
+                 "controls": [{"id": "pan", "kind": "encoder", "ringLeds": 13, "input": {"type": "cc", "channel": 0, "number": 16, "encoding": "signMagnitude"},
+                               "outputs": [], "rect": {"x": 10, "y": 10, "w": 10, "h": 10}},
+                              {"id": "rec", "kind": "button", "hideLabel": true, "buttonColor": "#C8CCD2", "lightColor": "#FF5A5A", "input": {"type": "note", "channel": 0, "number": 95},
+                               "outputs": [], "rect": {"x": 40, "y": 40, "w": 10, "h": 10}}]}""");
+
+        var layout = TemplateDescriptorFactory.build("midi", "X", t, new LinkedHashMap<>()).layout();
+
+        assertNotNull(layout);
+        assertEquals(2, layout.decorations().size());
+        var text = layout.decorations().getFirst();
+        assertEquals("text", text.kind());
+        assertEquals("SELECT", text.text());
+        assertEquals("#A0B1C2", text.color());
+        assertEquals(3.0, text.size());
+        assertEquals("end", text.align());
+        assertEquals(1, layout.decorations().get(1).index()); // the picture is found by its place in the template
+        assertNotNull(layout.decorations().get(1).picture());
+        assertEquals(13, layout.items().getFirst().ringLeds());
+        assertTrue(layout.items().get(1).hideLabel());
+        assertEquals("#C8CCD2", layout.items().get(1).buttonColor());
+        assertEquals("#FF5A5A", layout.items().get(1).lightColor());
+        assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(layout).contains("base64"), "a device's saved layout holds no picture");
+    }
+
+    @Test
     void faderBecomesSliderWithMotorOutput() {
         var d = TemplateDescriptorFactory.build("midi", "X", template(), new LinkedHashMap<>());
 
@@ -46,6 +77,16 @@ class TemplateDescriptorFactoryTest {
         assertEquals(1, d.analogOutputs().size());
         assertEquals(fader.index(), d.analogOutputs().getFirst().index());
         assertEquals("midi-template:tpl", d.deviceKindId());
+    }
+
+    @Test
+    void anLedRingIsALevelOutputNotALight() {
+        var xtouch = new MidiTemplateRegistry("midi-templates", java.nio.file.Path.of("target", "no-user-templates")).find("behringer-x-touch-one-mc").orElseThrow();
+        var d = TemplateDescriptorFactory.build("midi", "X", xtouch, new LinkedHashMap<>());
+
+        assertTrue(d.analogOutputs().stream().anyMatch(o -> o.id().equals("pan")), "the encoder's ring");
+        assertTrue(d.lightOutputs().stream().noneMatch(l -> l.id().equals("pan")));
+        assertTrue(d.analogOutputs().stream().anyMatch(o -> o.id().equals("fader")));
     }
 
     @Test

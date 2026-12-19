@@ -78,6 +78,10 @@ public final class MidiTemplateCodec {
             if (input.channel() == channel) {
                 decodeFor(control, input, command, message.data1() & 0x7F, message.data2() & 0x7F, result);
             }
+            var push = control.push();
+            if (push != null && push.channel() == channel) { // a knob's press, reported as the knob's button
+                decodeFor(control, push, command, message.data1() & 0x7F, message.data2() & 0x7F, result);
+            }
         }
         return result;
     }
@@ -229,6 +233,12 @@ public final class MidiTemplateCodec {
         return out;
     }
 
+    /** The characters a control's text output holds: a 7-segment group's digits, else 0 (a display's own width). */
+    public static int textWidth(MidiTemplate.TemplateControl control) {
+        return control.outputs().stream().filter(o -> o.recipe() == OutputRecipe.mackieTimecode)
+                      .mapToInt(o -> o.width() == null ? TIMECODE_WIDTH : o.width()).max().orElse(0);
+    }
+
     /** Whether the control shows a position: a motor, an LED ring, a value in a SysEx. */
     public static boolean showsLevel(MidiTemplate.TemplateControl control) {
         return control.outputs().stream().anyMatch(o -> switch (o.recipe()) {
@@ -321,7 +331,8 @@ public final class MidiTemplateCodec {
         for (var i = 0; i < width; i++) {
             var fromRight = digits.size() - 1 - i;
             var code = fromRight >= 0 ? digits.get(fromRight) : segment(' ');
-            out.add(shortMessage(0xB0, output.channel() == null ? 0 : output.channel(), TIMECODE_FIRST_CC + i, code));
+            var first = output.number() == null ? TIMECODE_FIRST_CC : output.number(); // another digit group starts elsewhere
+            out.add(shortMessage(0xB0, output.channel() == null ? 0 : output.channel(), first + i, code));
         }
         return out;
     }

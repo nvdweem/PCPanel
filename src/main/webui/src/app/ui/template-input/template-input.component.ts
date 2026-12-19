@@ -36,6 +36,9 @@ import { CompletionContext, CompletionItem, applyCompletion, completionContext, 
           <span>Not a variable, shown as text: {{ p.literalTags.join(', ') }}</span>
         } @else {
           <span class="plabel">Preview</span><span class="pval">{{ p.output }}</span>
+          @if (lightVerdict()) {
+            <span class="verdict" [class.on]="lightState(p.output) !== 'off'">{{ lightState(p.output) === 'blink' ? 'blinks' : 'light ' + lightState(p.output) }}</span>
+          }
         }
       </div>
     }
@@ -73,6 +76,8 @@ import { CompletionContext, CompletionItem, applyCompletion, completionContext, 
     .preview .plabel { text-transform: uppercase; letter-spacing: .04em; font-size: 10px; flex: none; padding-top: 1px; }
     .preview .pval { color: var(--text-soft); font-family: var(--font-mono, monospace); white-space: pre-wrap; word-break: break-word; }
     .preview.err { color: var(--err-text); }
+    .preview .verdict { flex: none; padding: 0 6px; border-radius: 4px; background: rgba(255,255,255,0.06); color: var(--text-2); }
+    .preview .verdict.on { background: var(--accent-tint); color: var(--accent-text); }
     .panel {
       background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
       padding: 5px; max-height: 320px; overflow-y: auto; min-width: 280px; max-width: 460px;
@@ -103,6 +108,8 @@ export class TemplateInputComponent implements AfterViewInit {
   readonly mono = input<boolean>(true);
   readonly context = input<TemplateContext | null>(null);
   readonly showPreview = input<boolean>(true);
+  /** The field decides whether a light is on: the preview also says what the light does with the output. */
+  readonly lightVerdict = input<boolean>(false);
 
   readonly open = signal(false);
   readonly active = signal(0);
@@ -113,6 +120,7 @@ export class TemplateInputComponent implements AfterViewInit {
   readonly preview = signal<TemplatePreviewDto | null>(null);
   readonly visible = computed(() => filterItems(this.items(), this.partial()));
   readonly braces = '{ }';
+  readonly lightState = lightState;
   /** Below the field, or above it when the list does not fit below; right-aligned when a field near the right edge
    *  leaves no room for it to extend rightwards. */
   readonly positions: ConnectedPosition[] = [
@@ -310,5 +318,14 @@ export class TemplateInputComponent implements AfterViewInit {
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = el.scrollHeight + 2 + 'px';
+  }
+}
+
+/** What a light does with its condition's output, as the backend reads it (FeedbackService.light). */
+export function lightState(output: string | null | undefined): 'on' | 'off' | 'blink' {
+  switch ((output ?? '').trim().toLowerCase()) {
+    case 'true': case 'on': case '1': case 'yes': return 'on';
+    case 'blink': return 'blink';
+    default: return 'off';
   }
 }

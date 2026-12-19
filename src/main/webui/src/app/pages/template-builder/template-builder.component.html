@@ -3,6 +3,8 @@
     <a class="pc-btn ghost icon" routerLink="/" title="Back" aria-label="Back"><pc-icon name="chevron-left" [size]="16"></pc-icon></a>
     <input class="name pc-inline-name" [value]="template().name" aria-label="Template name" (change)="setInfo('name', $any($event.target).value)">
     @if (dirty()) { <span class="unsaved">Not saved</span> }
+    <button class="pc-btn ghost icon" title="Undo (Ctrl+Z)" aria-label="Undo" [disabled]="!canUndo()" (click)="undo()"><pc-icon name="undo" [size]="15"></pc-icon></button>
+    <button class="pc-btn ghost icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" [disabled]="!canRedo()" (click)="redo()"><pc-icon name="redo" [size]="15"></pc-icon></button>
     <span class="spacer"></span>
     <label class="pc-btn ghost file">Import
       <input type="file" accept=".json,application/json" (change)="importFile($event)">
@@ -21,12 +23,78 @@
       <div class="learn pc-card">
         <pc-select class="grow" [block]="true" [options]="deviceOptions()" [value]="device() ?? undefined" placeholder="MIDI device"
                    (valueChange)="pickDevice($event)"></pc-select>
-        <button class="pc-btn" [class.primary]="!learning()" [disabled]="!device()" (click)="toggleLearning()">
+        <button class="pc-btn primary" [disabled]="!device()" (click)="toggleLearning()">
           {{ learning() ? 'Stop learning' : 'Learn controls' }}
         </button>
       </div>
+      <div class="workspace">
+        <nav class="palette" aria-label="Add to the template">
+          <span class="group">Controls</span>
+          @for (k of paletteControls; track k.value) {
+            <button class="tile" [title]="'Drag ' + k.label + ' onto the device'"
+                    (pointerdown)="startPlace($event, k.value, false, k.label)" (pointermove)="movePlace($event)"
+                    (pointerup)="endPlace($event)" (pointercancel)="cancelPlace()">{{ k.short }}</button>
+          }
+          <span class="group">Printed</span>
+          @for (k of decorationKinds; track k.value) {
+            <button class="tile" [title]="'Drag ' + k.label + ' onto the device'"
+                    (pointerdown)="startPlace($event, k.value, true, k.label)" (pointermove)="movePlace($event)"
+                    (pointerup)="endPlace($event)" (pointercancel)="cancelPlace()">{{ k.label }}</button>
+          }
+        </nav>
+      <div class="canvas-wrap" #canvasWrap>
+        <div class="canvas" #canvas [class.learning]="learning()" [style.width.px]="canvasWidth()" [style.aspect-ratio]="template().layout.width + ' / ' + template().layout.height"
+             (pointerdown)="releaseFocus(); pick(null)">
+          <!-- The template drawn as the device page draws it; the handles above it only pick, move and resize. -->
+          @if (canvasWidth() > 0) {
+            <pc-template-device class="drawing" [preview]="preview()" [width]="canvasWidth()" [bare]="true" [flat]="true"></pc-template-device>
+          }
+          @for (g of guides().x; track $index) {
+            <div class="guide v" [style.left.%]="g / template().layout.width * 100"></div>
+          }
+          @for (g of guides().y; track $index) {
+            <div class="guide h" [style.top.%]="g / template().layout.height * 100"></div>
+          }
+          @if (placing()?.landing; as l) {
+            <div class="landing" [class.round]="!placing()!.deco && (placing()!.kind === 'knob' || placing()!.kind === 'encoder' || placing()!.kind === 'wheel')"
+                 [style.left.%]="l.x / template().layout.width * 100" [style.top.%]="l.y / template().layout.height * 100"
+                 [style.width.%]="l.w / template().layout.width * 100" [style.height.%]="l.h / template().layout.height * 100"></div>
+          }
+          @for (d of template().layout.decorations ?? []; track $index; let i = $index) {
+            <div class="handle deco" [class.sel]="i === selectedDeco()"
+                 [style.left.%]="d.rect.x / template().layout.width * 100" [style.top.%]="d.rect.y / template().layout.height * 100"
+                 [style.width.%]="d.rect.w / template().layout.width * 100" [style.height.%]="d.rect.h / template().layout.height * 100"
+                 tabindex="0" role="button" [attr.aria-label]="decoLabel(d) + (d.text ? ', ' + d.text : '')"
+                 (focus)="pick(i)" (keydown)="nudge($event, i)"
+                 (pointerdown)="startDrag($event, i, 'move')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
+              @if (d.kind === 'image' && !d.image) { <span class="empty">Picture</span> }
+              <span class="resize" (pointerdown)="startDrag($event, i, 'resize')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()"></span>
+            </div>
+          }
+          @for (c of template().controls; track c.id) {
+            <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="c.id === selectedId()"
+                 [style.left.%]="c.rect.x / template().layout.width * 100" [style.top.%]="c.rect.y / template().layout.height * 100"
+                 [style.width.%]="c.rect.w / template().layout.width * 100" [style.height.%]="c.rect.h / template().layout.height * 100"
+                 [class.pressed]="(level(c) ?? 0) > 0 && (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad')"
+                 tabindex="0" role="button" [attr.aria-label]="(c.label || c.id) + ', ' + c.kind" [attr.aria-pressed]="c.id === selectedId()"
+                 [title]="c.label || c.id"
+                 (focus)="pick(c.id)" (keydown)="nudge($event, c.id)"
+                 (pointerdown)="startDrag($event, c.id, 'move')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
+              <span class="resize" (pointerdown)="startDrag($event, c.id, 'resize')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()"></span>
+            </div>
+          }
+        </div>
+      </div>
+      </div>
+      @if (placing(); as p) {
+        @if (p.moved && !p.landing) { <div class="drag-ghost" [style.left.px]="p.x" [style.top.px]="p.y">{{ p.label }}</div> }
+      }
+    </section>
+
+    <aside class="inspector">
       @if (learning()) {
-        <div class="learned pc-card">
+        <div class="learned pc-card" aria-label="Learned controls">
+          <div class="title learning-title"><span class="pulse"></span>Learning</div>
           @if (!learned().length) {
             <div class="hint">Move or press a control on the device.</div>
           }
@@ -38,42 +106,18 @@
               @if (controlFor(s); as c) {
                 <button class="pc-btn ghost small" (click)="selectedId.set(c.id)">{{ c.label || c.id }}</button>
               } @else {
-                <button class="pc-btn ghost small" (click)="addLearned(s)"><pc-icon name="plus" [size]="12"></pc-icon> Add</button>
+                @if (canBePush(s)) {
+                  <button class="pc-btn ghost small" (click)="usePush(s)">Press of {{ selected()!.label || selected()!.id }}</button>
+                }
+                <button class="pc-btn ghost small drag-in" title="Drag it onto the device"
+                        (pointerdown)="startPlace($event, $any(s.kind), false, describe(s), s.binding)" (pointermove)="movePlace($event)"
+                        (pointerup)="endPlace($event)" (pointercancel)="cancelPlace()"><pc-icon name="grip" [size]="12"></pc-icon> Drag in</button>
               }
             </div>
           }
         </div>
       }
 
-      <div class="canvas-wrap">
-        <div class="canvas" #canvas [style.aspect-ratio]="template().layout.width + ' / ' + template().layout.height"
-             (pointerdown)="selectedId.set(null)">
-          @for (c of template().controls; track c.id) {
-            <div class="control" [class]="'control k-' + c.kind" [class.sel]="c.id === selectedId()"
-                 [style.left.%]="c.rect.x / template().layout.width * 100" [style.top.%]="c.rect.y / template().layout.height * 100"
-                 [style.width.%]="c.rect.w / template().layout.width * 100" [style.height.%]="c.rect.h / template().layout.height * 100"
-                 [class.pressed]="(level(c) ?? 0) > 0 && (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad')"
-                 tabindex="0" role="button" [attr.aria-label]="(c.label || c.id) + ', ' + c.kind" [attr.aria-pressed]="c.id === selectedId()"
-                 (focus)="selectedId.set(c.id)" (keydown)="nudge($event, c)"
-                 (pointerdown)="startDrag($event, c, 'move')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
-              @if (level(c); as l) {
-                @if (c.kind === 'fader' || c.kind === 'knob') { <span class="fill" [style.height.%]="l * 100"></span> }
-              }
-              <span class="label">{{ c.label || c.id }}</span>
-              <span class="resize" (pointerdown)="startDrag($event, c, 'resize')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()"></span>
-            </div>
-          }
-        </div>
-      </div>
-      <div class="add">
-        <span class="hint">Add</span>
-        @for (k of kinds; track k.value) {
-          <button class="pc-btn ghost small" (click)="addControl(k.value)">{{ k.label }}</button>
-        }
-      </div>
-    </section>
-
-    <aside class="inspector">
       @if (selected(); as c) {
         <div class="pc-card section">
           <div class="head">
@@ -81,10 +125,34 @@
             <button class="pc-btn ghost icon" title="Remove control" aria-label="Remove control" (click)="removeSelected()"><pc-icon name="trash" [size]="13"></pc-icon></button>
           </div>
           <label class="field"><span>Name on screen</span><input class="pc-input" [value]="c.label ?? ''" (change)="setLabel($any($event.target).value)"></label>
+          <label class="field"><span>Icon</span>
+            <pc-select [block]="true" [options]="iconOptions" [value]="iconChoice(c)" (valueChange)="setIcon($event)"></pc-select>
+          </label>
           <label class="field"><span>Id</span><input class="pc-input mono" [value]="c.id" (change)="renameSelected($any($event.target).value)"></label>
           <label class="field"><span>Kind</span>
             <pc-select [block]="true" [options]="kindOptions" [value]="c.kind" (valueChange)="setKind($event)"></pc-select>
           </label>
+          @if (lit(c)) {
+            @if (c.kind !== 'led') {
+              <div class="field"><span>Button color</span>
+                <div class="color-row">
+                  <input class="color" type="color" aria-label="Button color" [value]="c.buttonColor ?? '#2A2E37'" (input)="setButtonColor($any($event.target).value)">
+                  <button type="button" class="pc-btn ghost small" [disabled]="!c.buttonColor" (click)="setButtonColor(null)">Default</button>
+                </div>
+              </div>
+            }
+            <div class="field"><span>Light color</span>
+              <div class="color-row">
+                <input class="color" type="color" aria-label="Light color" [value]="c.lightColor ?? '#FFB020'" (input)="setLightColor($any($event.target).value)">
+                <button type="button" class="pc-btn ghost small" [disabled]="!c.lightColor" (click)="setLightColor(null)">Default</button>
+              </div>
+            </div>
+          }
+          @if (ringed(c)) {
+            <label class="field"><span>LEDs in its ring</span>
+              <input class="pc-input" type="number" min="3" max="32" placeholder="11" [value]="c.ringLeds ?? ''" (change)="setRingLeds($any($event.target).value)">
+            </label>
+          }
         </div>
 
         @if (c.input; as input) {
@@ -114,6 +182,25 @@
           </div>
         }
 
+        @if (pressable(c)) {
+          <div class="pc-card section">
+            <div class="title">Pressing it sends</div>
+            <label class="field"><span>Message</span>
+              <pc-select [block]="true" [options]="pushTypes" [value]="c.push?.type ?? ''" (valueChange)="setPush('type', $event)"></pc-select>
+            </label>
+            @if (c.push; as push) {
+              <div class="row">
+                <label class="field"><span>Channel</span>
+                  <pc-select [block]="true" [options]="channels" [value]="'' + push.channel" (valueChange)="setPush('channel', $event)"></pc-select>
+                </label>
+                <label class="field"><span>Number</span>
+                  <input class="pc-input" type="number" min="0" max="127" [value]="push.number" (change)="setPush('number', $any($event.target).value)">
+                </label>
+              </div>
+            }
+          </div>
+        }
+
         <div class="pc-card section">
           <div class="head">
             <span class="title">What it shows</span>
@@ -136,6 +223,37 @@
             </div>
           }
           <button class="pc-btn ghost small" (click)="addOutput()"><pc-icon name="plus" [size]="12"></pc-icon> Add output</button>
+        </div>
+      } @else if (deco(); as d) {
+        <div class="pc-card section">
+          <div class="head">
+            <span class="title">{{ decoLabel(d) }}</span>
+            <button class="pc-btn ghost icon" title="Remove" aria-label="Remove" (click)="removeDeco()"><pc-icon name="trash" [size]="13"></pc-icon></button>
+          </div>
+          @if (d.kind === 'text') {
+            <label class="field"><span>Text</span>
+              <input class="pc-input" maxlength="64" [value]="d.text ?? ''" (input)="setDecoText($any($event.target).value)">
+            </label>
+            <div class="row">
+              <label class="field"><span>Size</span>
+                <input class="pc-input" type="number" min="0.5" step="0.5" [placeholder]="'Fits its box'" [value]="d.size ?? ''"
+                       (change)="setDecoSize($any($event.target).value)">
+              </label>
+              <label class="field"><span>Align</span>
+                <pc-select [block]="true" [options]="aligns" [value]="d.align ?? 'center'" (valueChange)="setDecoAlign($event)"></pc-select>
+              </label>
+            </div>
+          }
+          @if (d.kind === 'image') {
+            <label class="pc-btn small file" [class.primary]="!d.image" [class.ghost]="!!d.image">{{ d.image ? 'Replace picture' : 'Choose a picture' }}
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" (change)="pictureFile($event, true)">
+            </label>
+          } @else {
+            <label class="field"><span>Color</span>
+              <input class="color" type="color" [value]="decoColor(d)" (input)="setDecoColor($any($event.target).value)">
+            </label>
+          }
+          <div class="hint">Drag to move, drag its corner to resize. It is drawn under the controls.</div>
         </div>
       } @else {
         <div class="pc-card section">

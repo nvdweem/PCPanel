@@ -129,8 +129,10 @@ import com.getpcpanel.profile.setup.dto.ShareLinkDto;
 import com.getpcpanel.profile.setup.dto.ShareRequest;
 import com.getpcpanel.profile.setup.dto.StarterSetupDto;
 import com.getpcpanel.rest.model.ws.WsBanksChangedEvent;
+import com.getpcpanel.rest.model.ws.WsDeviceRemovedEvent;
 import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
+import com.getpcpanel.rest.model.ws.WsOutputLevelsEvent;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
 import com.getpcpanel.integration.device.dto.BrightnessSource;
 import com.getpcpanel.profile.dto.SaveBackup;
@@ -433,6 +435,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         DeviceLayout.class,
         DeviceLayout.Item.class,
         DeviceLayout.Item[].class,
+        DeviceLayout.Decoration.class,
+        DeviceLayout.Decoration[].class,
 
         // Serial (Deej, PCPanel Maple) REST DTOs serialized by Jackson
         SerialPortDto.class,
@@ -449,6 +453,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         MidiTemplate.class,
         MidiTemplate.MatchRule.class,
         MidiTemplate.Layout.class,
+        MidiTemplate.Decoration.class,
+        MidiTemplate.Decoration[].class,
+        MidiTemplate.DecorationKind.class,
         MidiTemplate.Rect.class,
         MidiTemplate.TemplateControl.class,
         MidiTemplate.TemplateControl[].class,
@@ -544,6 +551,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.
         WsBrightnessOwnerEvent.class,
         WsBanksChangedEvent.class,
+        WsDeviceRemovedEvent.class,
         SetupExport.class,
         ShareLinkDto.class,
         LearnedSourceDto.class,
@@ -554,6 +562,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         StarterSetupDto.class,
         StarterSetupDto[].class,
         WsOutputChangedEvent.class,
+        WsOutputLevelsEvent.class,
         BrightnessOwner.class,
         BrightnessSource.class,
         CurvePoint.class,

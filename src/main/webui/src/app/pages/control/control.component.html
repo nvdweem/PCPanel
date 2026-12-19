@@ -15,7 +15,7 @@
     <div class="control-screen">
       <!-- ── Rail: the lighting row and the device (pick another control) ───────────────────────────── -->
       <aside class="rail" #rail>
-        <pc-lighting-bar class="rail-row"></pc-lighting-bar>
+        @if (lighting.hasGlobalLighting()) { <pc-lighting-bar class="rail-row"></pc-lighting-bar> }
         <div class="rail-device">
           <div #railDevice class="rail-device-zoom" [style.zoom]="railZoom()">
             <pc-device-renderer [serial]="s.serial" [showLabels]="true" [showChips]="showAssignments()"
@@ -28,7 +28,7 @@
       <!-- ── Main column: the Actions | Color switch, then the control's slots or its color ─────────── -->
       <main class="config-main">
         <div class="slots">
-          <pc-segmented class="view-switch" variant="switch" title="Show actions or color for every control"
+          <pc-segmented class="view-switch" variant="switch" title="Show actions, color or outputs for every control"
                         [options]="viewOptions()" [value]="view()" (valueChange)="views.set($event!)"></pc-segmented>
           @if (isLogo()) {
             <div class="micro-label">LOGO</div>
@@ -51,7 +51,46 @@
             </div>
           }
 
-          @if (view() === 'color') {
+          @if (view() === 'outputs') {
+            <section class="slot-card outputs-card">
+              @if (levelField(); as lf) {
+                <div class="output-field">
+                  <span class="micro-label">{{ lf.label }}</span>
+                  <pc-segmented [options]="lf.options" [value]="levelChoice()" (valueChange)="setLevel($event!)"></pc-segmented>
+                  @if (levelChoice() === 'value') {
+                    <pc-template-input [mono]="false" placeholder="A number from 0 to 100" [context]="lf.context"
+                                       [value]="outputSetting().levelValue || ''" (valueChange)="setOutput('levelValue', $event)"></pc-template-input>
+                  }
+                </div>
+              }
+              @for (f of outputFields(); track f.key) {
+                <div class="output-field">
+                  <span class="micro-label">{{ f.label }}</span>
+                  <pc-template-input [mono]="false" [placeholder]="f.placeholder" [context]="f.context" [lightVerdict]="f.key === 'condition'"
+                                     [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
+                  @if (f.key === 'condition') {
+                    <details class="cond-help">
+                      <summary><pc-icon name="chevron-right" [size]="12"></pc-icon>Examples</summary>
+                      <div class="help-body">
+                        <p>The light is on for <code>true</code>, <code>on</code>, <code>1</code> or <code>yes</code>, blinks for
+                          <code>blink</code> and is off for anything else.</p>
+                        <p>To compare a value, show <code>on</code> from an if block: <code>{{ compareExample }}</code></p>
+                        <ul>
+                          @for (ex of conditionExamples; track ex.template) {
+                            <li class="ex">
+                              <div class="ex-text"><code class="ex-code">{{ ex.template }}</code><span>{{ ex.text }}</span></div>
+                              <button type="button" class="pc-btn ghost small" [attr.aria-label]="'Copy ' + ex.template" (click)="copyExample(ex.template)">
+                                <pc-icon name="copy" [size]="12"></pc-icon> Copy</button>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    </details>
+                  }
+                </div>
+              }
+            </section>
+          } @else if (view() === 'color') {
             <section class="color-card">
               @if (lightingMode() === 'CUSTOM' && lightingKind(); as kind) {
                 <pc-control-lighting [kind]="kind" [index]="idx()"></pc-control-lighting>
@@ -192,21 +231,6 @@
                       </div>
                     }
                   </div>
-                }
-              </section>
-            }
-            @if (outputFields().length) {
-              <section class="slot-card outputs-card">
-                <div class="slot-head">
-                  <span class="slot-glyph">▭</span>
-                  <span class="slot-meta"><span class="slot-name">Shows</span></span>
-                </div>
-                @for (f of outputFields(); track f.key) {
-                  <label class="output-field">
-                    <span class="micro-label">{{ f.label }}</span>
-                    <pc-template-input [mono]="false" [placeholder]="f.placeholder" [context]="f.context"
-                                       [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
-                  </label>
                 }
               </section>
             }

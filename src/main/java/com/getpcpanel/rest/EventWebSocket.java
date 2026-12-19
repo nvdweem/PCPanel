@@ -114,6 +114,15 @@ public class EventWebSocket {
             }
         });
 
+        // Saved devices that aren't connected are listed too, drawn from their save.
+        eventBroadcaster.offlineSnapshots().forEach(snapshot -> {
+            try {
+                connection.sendText(objectMapper.writeValueAsString(snapshot)).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
+            } catch (Exception e) {
+                log.warn("Failed to send the offline device {} to new WS connection {}", snapshot.serial(), connection.id(), e);
+            }
+        });
+
         // Replay any new-version notice detected at startup, since the check may have finished
         // before this client connected and one-shot broadcasts would otherwise be missed.
         var newVersion = eventBroadcaster.latestNewVersion();

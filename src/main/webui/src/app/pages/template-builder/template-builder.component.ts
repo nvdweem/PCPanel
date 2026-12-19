@@ -6,20 +6,39 @@ import { InputBinding, InputType, LearnedSourceDto, MidiDeviceDto, MidiTemplateI
 import { DeviceService } from '../../services/device.service';
 import { MidiTemplateService } from '../../services/midi-template.service';
 import { refusal, SetupService } from '../../services/setup.service';
-import { IconComponent, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { ConfirmService, IconComponent, IconName, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
-  ControlJson, ControlKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, OutputField, OutputJson, RECIPES, Recipe, TemplateJson,
-  defaultSize, emptyTemplate, freeId, outputOnly, sourceKey,
+  ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MAX_PICTURE_LENGTH,
+  OutputField, OutputJson, PICTURE_URL, RECIPES, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl,
+  showsLevel, sourceKey,
 } from '../../features/template-builder/template-model';
 
 /**
  * Builds a template for a MIDI device: learn its controls by using them, set what each sends and shows (trying outputs on
  * the device), lay them out on the canvas, and save, export, import or share the template.
  */
+/** The icons offered for a control, with their names. */
+const TEMPLATE_ICONS: [IconName, string][] = [
+  ['play', 'Play'], ['pause', 'Pause'], ['square', 'Stop'], ['circle', 'Record'], ['rewind', 'Rewind'],
+  ['fast-forward', 'Fast forward'], ['skip-back', 'Previous'], ['skip-forward', 'Next'], ['repeat', 'Loop'],
+  ['chevron-up', 'Up'], ['chevron-down', 'Down'], ['chevron-left', 'Left'], ['chevron-right', 'Right'],
+  ['chevrons-left', 'Back a bank'], ['chevrons-right', 'Forward a bank'], ['zoom-in', 'Zoom'], ['footprints', 'Foot switch'], ['search', 'Search'],
+  ['mic', 'Microphone'], ['mic-off', 'Microphone off'], ['volume', 'Volume'], ['volume-x', 'Mute'],
+  ['music', 'Music'], ['zap', 'Action'], ['star', 'Star'], ['settings', 'Settings'],
+];
+
+const DISCARD_ON_LEAVE = {
+  title: 'Leave without saving?', message: 'Your changes to this template will be lost.', ok: 'Leave', cancel: 'Keep editing', danger: true,
+};
+const DISCARD_FOR_IMPORT = {
+  title: 'Open the imported template?', message: 'Your unsaved changes to this template will be lost.', ok: 'Open it', cancel: 'Keep editing', danger: true,
+};
+
 @Component({
   selector: 'pc-template-builder',
   standalone: true,
-  imports: [IconComponent, SelectComponent, RouterLink],
+  imports: [IconComponent, SelectComponent, RouterLink, TemplateDeviceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-builder.component.html',
   styleUrl: './template-builder.component.scss',
@@ -30,10 +49,12 @@ export class TemplateBuilderComponent {
   private readonly templates = inject(MidiTemplateService);
   private readonly devicesApi = inject(DeviceService);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
   private readonly setups = inject(SetupService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly kinds = KINDS;
+  readonly decorationKinds = DECORATIONS;
   readonly inputTypes = INPUT_TYPES.map(t => ({ value: t.value, label: t.label }) as SelectOption);
   readonly encodings = ENCODINGS.map(e => ({ value: e.value, label: e.label }) as SelectOption);
   readonly recipes = RECIPES.map(r => ({ value: r.value, label: r.label }) as SelectOption);
@@ -48,6 +69,12 @@ export class TemplateBuilderComponent {
   readonly dirty = signal(false);
   readonly selectedId = signal<string | null>(null);
   readonly selected = computed(() => this.template().controls.find(c => c.id === this.selectedId()) ?? null);
+  /** The picked decoration's place in the layout's list; a control and a decoration are never picked at once. */
+  readonly selectedDeco = signal<number | null>(null);
+  readonly deco = computed(() => {
+    const i = this.selectedDeco();
+    return i === null ? null : this.template().layout.decorations?.[i] ?? null;
+  });
 
   readonly devices = signal<MidiDeviceDto[]>([]);
   readonly device = signal<string | null>(null);
@@ -57,6 +84,67 @@ export class TemplateBuilderComponent {
   readonly values = computed(() => new Map(this.learned().map(s => [s.key, s.lastValue])));
 
   private readonly canvas = viewChild<ElementRef<HTMLElement>>('canvas');
+  private readonly canvasWrap = viewChild<ElementRef<HTMLElement>>('canvasWrap');
+  /** The room beside the palette, which the canvas fits into whole: as wide as it is, or as tall, whichever limits. */
+  private readonly room = signal({ w: 0, h: 0 });
+  private readonly roomWatched = effect(onCleanup => {
+    const el = this.canvasWrap()?.nativeElement;
+    if (!el) return;
+    const observer = new ResizeObserver(() => this.room.set({ w: el.clientWidth, h: el.clientHeight }));
+    observer.observe(el);
+    onCleanup(() => observer.disconnect());
+  });
+  /** The canvas's width in pixels, which the drawing under the handles is scaled to. */
+  readonly canvasWidth = computed(() => {
+    const { w, h } = this.room();
+    const { width, height } = this.template().layout;
+    const border = 10; // the canvas's border and the room's padding
+    return Math.max(0, Math.floor(Math.min(w - border, (h - border) * width / height)));
+  });
+
+  /** The template as the device page draws it: controls by their place in the list, levels from what learning saw. */
+  /** The template with what is being dragged in placed where it would land, so the drawing shows it before the drop. */
+  private readonly landingTemplate = computed<TemplateJson>(() => {
+    const t = this.template();
+    const p = this.placing();
+    if (!p?.landing) return t;
+    if (p.deco) {
+      const d: DecorationJson = { kind: p.kind as DecorationKind, rect: p.landing, ...(p.kind === 'text' ? { text: 'Label' } : {}) };
+      return { ...t, layout: { ...t.layout, decorations: [...(t.layout.decorations ?? []), d] } };
+    }
+    const c: ControlJson = { id: freeId(t, p.kind), kind: p.kind as ControlKind, label: p.label, outputs: [], rect: p.landing };
+    return { ...t, controls: [...t.controls, c] };
+  });
+
+  readonly preview = computed<TemplatePreview>(() => {
+    const t = this.landingTemplate();
+    const values: Record<number, number> = {};
+    t.controls.forEach((c, i) => {
+      const l = this.level(c);
+      if (l !== null) values[i] = l * 255;
+    });
+    return {
+      layout: {
+        width: t.layout.width, height: t.layout.height,
+        items: t.controls.map((c, i) => ({
+          controlId: c.id, kind: c.kind, index: i, x: c.rect.x, y: c.rect.y, w: c.rect.w, h: c.rect.h, rotation: c.rect.rotation,
+          label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor,
+        })),
+        decorations: (t.layout.decorations ?? []).map((d, i) => ({
+          kind: d.kind, index: i, x: d.rect.x, y: d.rect.y, w: d.rect.w, h: d.rect.h, rotation: d.rect.rotation,
+          text: d.text, color: d.color, size: d.size, align: d.align,
+        })),
+      },
+      pictures: (t.layout.decorations ?? []).map(d => d.kind === 'image' ? pictureUrl(d.image) : null),
+      rings: t.controls.flatMap((c, i) => (c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel') && showsLevel(c) ? [i] : []),
+      values,
+      lights: Object.fromEntries(t.controls.flatMap((c, i) => c.id === this.testLit() ? [[i, 'on']] : [])),
+    };
+  });
+
+
+  /** Short names for the palette's tiles. */
+  readonly paletteControls = KINDS.map(k => ({ ...k, short: SHORT_KIND[k.value] ?? k.label }));
 
   constructor() {
     this.devicesApi.listMidiDevices().subscribe({ next: d => this.devices.set(d), error: () => this.devices.set([]) });
@@ -83,7 +171,7 @@ export class TemplateBuilderComponent {
 
   private load(id: string): void {
     this.templates.get(id).subscribe({
-      next: t => { this.template.set(t); this.openedId.set(t.id); this.dirty.set(false); this.trackIds(); },
+      next: t => { this.template.set(t); this.undoStack.set([]); this.redoStack.set([]); this.selectedDeco.set(null); this.openedId.set(t.id); this.dirty.set(false); this.trackIds(); },
       error: () => this.toast.show('Could not open the template', { kind: 'error' }),
     });
     this.devicesApi.listMidiTemplates().subscribe(list => this.builtIn.set(!!list.find(i => i.id === id)?.builtIn));
@@ -91,7 +179,17 @@ export class TemplateBuilderComponent {
 
   // ── editing ─────────────────────────────────────────────────────────────
 
-  private edit(change: (t: TemplateJson) => void): void {
+  /**
+   * Changes the template as one undo step. Edits that share a `group` within a moment (typing in a field) are one step;
+   * a drag records its step once, when it starts moving, and edits with `group` 'drag' after that.
+   */
+  private edit(change: (t: TemplateJson) => void, group?: string): void {
+    const now = Date.now();
+    if (!(group && group === this.lastGroup && (group === 'drag' || now - this.lastEditAt < GROUP_MS))) {
+      this.checkpoint();
+    }
+    this.lastGroup = group;
+    this.lastEditAt = now;
     this.template.update(t => {
       const copy = structuredClone(t);
       change(copy);
@@ -100,12 +198,77 @@ export class TemplateBuilderComponent {
     this.dirty.set(true);
   }
 
-  private editSelected(change: (c: ControlJson) => void): void {
+  // ── undo ────────────────────────────────────────────────────────────────
+
+  private readonly undoStack = signal<TemplateJson[]>([]);
+  private readonly redoStack = signal<TemplateJson[]>([]);
+  readonly canUndo = computed(() => this.undoStack().length > 0);
+  readonly canRedo = computed(() => this.redoStack().length > 0);
+  private lastGroup?: string;
+  private lastEditAt = 0;
+
+  /** Keeps the template as it is now as the step an undo returns to. */
+  private checkpoint(): void {
+    this.undoStack.update(s => [...s.slice(-(MAX_UNDO - 1)), this.template()]);
+    this.redoStack.set([]);
+  }
+
+  undo(): void {
+    const stack = this.undoStack();
+    if (!stack.length) return;
+    this.redoStack.update(s => [...s, this.template()]);
+    this.undoStack.set(stack.slice(0, -1));
+    this.restore(stack[stack.length - 1]);
+  }
+
+  redo(): void {
+    const stack = this.redoStack();
+    if (!stack.length) return;
+    this.undoStack.update(s => [...s, this.template()]);
+    this.redoStack.set(stack.slice(0, -1));
+    this.restore(stack[stack.length - 1]);
+  }
+
+  private restore(t: TemplateJson): void {
+    this.template.set(t);
+    this.lastGroup = undefined;
+    this.dirty.set(true);
+    if (this.selectedDeco() !== null && !t.layout.decorations?.[this.selectedDeco()!]) this.selectedDeco.set(null);
+  }
+
+  /**
+   * Keys for the canvas: Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y undo and redo; Delete or Backspace removes what is selected, the
+   * arrow keys move it (with Shift resize it), Escape lets go of it. Inside a field of the side panel keys stay the field's.
+   */
+  @HostListener('window:keydown', ['$event'])
+  canvasKeys(event: KeyboardEvent): void {
+    const el = event.target as HTMLElement | null;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+      || el.closest('.inspector, pc-select, [role=listbox], [role=dialog]'))) return;
+    if (!(event.ctrlKey || event.metaKey || event.altKey)) {
+      if (event.defaultPrevented || el?.classList.contains('handle')) return; // a focused handle handles its own keys
+      const target: Target | null = this.selectedDeco() ?? this.selectedId();
+      if (target === null) return;
+      if (event.key === 'Escape') { this.selectedDeco.set(null); this.selectedId.set(null); return; }
+      this.nudge(event, target);
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) { event.preventDefault(); this.undo(); }
+    else if ((key === 'z' && event.shiftKey) || key === 'y') { event.preventDefault(); this.redo(); }
+  }
+
+  private editSelected(change: (c: ControlJson) => void, group?: string): void {
     const id = this.selectedId();
     this.edit(t => {
       const c = t.controls.find(x => x.id === id);
       if (c) change(c);
-    });
+    }, group);
+  }
+
+  /** Whether the control can have a light of its own: a button, pad or light. */
+  lit(c: ControlJson): boolean {
+    return c.kind === 'button' || c.kind === 'pad' || c.kind === 'led';
   }
 
   setInfo(key: 'id' | 'name' | 'author' | 'description', value: string): void {
@@ -121,29 +284,38 @@ export class TemplateBuilderComponent {
     if (n > 0) this.edit(t => { t.layout[key] = n; });
   }
 
-  addControl(kind: ControlKind, input?: InputBinding): void {
+  /** The size a new control of `kind` gets: round ones square. */
+  private controlSize(kind: ControlKind): { w: number; h: number } {
+    const size = defaultSize(kind, this.template().layout);
+    if (isRound(kind)) size.w = size.h = Math.min(size.w, size.h);
+    return size;
+  }
+
+  /** The size a new text or picture gets (a picture without its image yet: a placeholder). */
+  private decorationSize(kind: DecorationKind, image?: { ratio: number }): { w: number; h: number } {
+    const { width, height } = this.template().layout;
+    return kind === 'text' ? { w: width / 4, h: Math.max(height / 40, 1) }
+      : image ? fitRatio(width / 4, image.ratio, width, height)
+      : { w: width / 4, h: height / 6 };
+  }
+
+  /** Adds a control centered on `at` (layout units). */
+  addControl(kind: ControlKind, input: InputBinding | undefined, at: { x: number; y: number }): void {
     const t = this.template();
-    const size = defaultSize(kind, t.layout);
+    const size = this.controlSize(kind);
     const control: ControlJson = {
       id: freeId(t, kind), kind, input: outputOnly(kind) ? undefined : input ?? { type: 'note', channel: 0, number: 0 },
       outputs: kind === 'fader' && input?.type === 'pitchBend' ? [{ recipe: 'sameAsInput' }] : [],
-      rect: { ...this.freeSpot(size), ...size },
+      rect: { ...this.placeAt(at, size), ...size },
     };
     this.edit(x => x.controls.push(control));
     this.selectedId.set(control.id);
   }
 
-  /** A spot left to right, top to bottom, where a control of `size` overlaps none. */
-  private freeSpot(size: { w: number; h: number }): { x: number; y: number } {
-    const { controls, layout } = this.template();
-    const step = Math.max(layout.width / 50, 0.5);
-    for (let y = 0; y + size.h <= layout.height; y += step) {
-      for (let x = 0; x + size.w <= layout.width; x += step) {
-        const free = controls.every(c => x + size.w <= c.rect.x || x >= c.rect.x + c.rect.w || y + size.h <= c.rect.y || y >= c.rect.y + c.rect.h);
-        if (free) return { x, y };
-      }
-    }
-    return { x: 0, y: 0 };
+  /** Where a shape of `size` centered on `at` lies, kept inside the layout and on the grid. */
+  private placeAt(at: { x: number; y: number }, size: { w: number; h: number }): { x: number; y: number } {
+    const { width, height } = this.template().layout;
+    return { x: clamp(this.snap(at.x - size.w / 2), 0, width - size.w), y: clamp(this.snap(at.y - size.h / 2), 0, height - size.h) };
   }
 
   removeSelected(): void {
@@ -178,9 +350,29 @@ export class TemplateBuilderComponent {
     this.editSelected(c => { c.label = value || undefined; });
   }
 
+  /** Icons a button's picture can show instead of its name. */
+  readonly iconOptions: SelectOption[] = [
+    { value: '', label: 'Its name' },
+    { value: HIDDEN, label: 'Nothing' },
+    ...TEMPLATE_ICONS.map(([value, label]) => ({ value, label })),
+  ];
+
+  /** What the Icon select shows: the icon, its name, or nothing. */
+  iconChoice(c: ControlJson): string {
+    return c.hideLabel ? HIDDEN : c.icon ?? '';
+  }
+
+  setIcon(value: string): void {
+    this.editSelected(c => {
+      c.hideLabel = value === HIDDEN || undefined;
+      c.icon = value && value !== HIDDEN ? value : undefined;
+    });
+  }
+
   setKind(kind: string): void {
     this.editSelected(c => {
       c.kind = kind as ControlKind;
+      if (isRound(c.kind)) c.rect.w = c.rect.h = Math.min(c.rect.w, c.rect.h);
       if (outputOnly(c.kind)) c.input = undefined;
       else if (!c.input) c.input = { type: 'note', channel: 0, number: 0 };
     });
@@ -228,85 +420,214 @@ export class TemplateBuilderComponent {
     const device = this.device();
     const control = this.selectedId();
     if (!device || !control) return;
+    const c = this.template().controls.find(x => x.id === control);
     this.templates.testOutput(device, this.template(), control).subscribe({
-      next: () => this.toast.show('Look at the device'),
+      next: () => {
+        this.toast.show('Look at the device');
+        if (c && showsLight(c)) {
+          // As the device: a level output is tried first for 0.7 s, then the light is on for 0.7 s.
+          const before = showsLevel(c) ? 700 : 0;
+          setTimeout(() => this.testLit.set(control), before);
+          setTimeout(() => this.testLit.update(id => id === control ? null : id), before + 700);
+        }
+      },
       error: e => this.toast.show(e?.status === 409 ? 'Not sent to the device' : refusal(e, 'Could not try the output'), { kind: 'error' }),
     });
   }
 
   // ── canvas ──────────────────────────────────────────────────────────────
 
-  private drag?: { id: string; mode: 'move' | 'resize'; startX: number; startY: number; rect: { x: number; y: number; w: number; h: number }; scale: number };
+  private drag?: { target: Target; mode: 'move' | 'resize'; startX: number; startY: number; rect: RectJson; scale: number; moving: boolean };
+  /** The edges and centers a drag lines up with, in layout units, drawn as guides while dragging. */
+  readonly guides = signal<{ x: number[]; y: number[] }>({ x: [], y: [] });
 
   private scale(): number {
     const el = this.canvas()?.nativeElement;
     return el ? el.clientWidth / this.template().layout.width : 1;
   }
 
+  private grid(): number {
+    return Math.max(this.template().layout.width / 100, 0.25);
+  }
+
   private snap(v: number): number {
-    const grid = Math.max(this.template().layout.width / 100, 0.25);
+    const grid = this.grid();
     return Math.round(v / grid) * grid;
   }
 
   /** Arrow keys move the focused control one step, with Shift they resize it; Delete removes it. */
-  nudge(event: KeyboardEvent, control: ControlJson): void {
+  nudge(event: KeyboardEvent, target: Target): void {
     const steps: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if ((event.key === 'Delete' || event.key === 'Backspace') && control.id === this.selectedId()) {
+    if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      this.removeSelected();
+      if (typeof target === 'number') this.removeDeco(); else if (target === this.selectedId()) this.removeSelected();
       return;
     }
     const step = steps[event.key];
     if (!step) return;
     event.preventDefault();
     const { width, height } = this.template().layout;
-    const unit = Math.max(width / 100, 0.25); // the drag grid
+    const unit = this.grid();
     this.edit(t => {
-      const c = t.controls.find(x => x.id === control.id);
+      const c = shapeOf(t, target);
       if (!c) return;
       if (event.shiftKey) {
         c.rect.w = clamp(c.rect.w + step[0] * unit, 0.5, width - c.rect.x);
         c.rect.h = clamp(c.rect.h + step[1] * unit, 0.5, height - c.rect.y);
+        if (typeof target === 'string' && isRound((c as ControlJson).kind)) c.rect.h = c.rect.w = Math.min(Math.max(c.rect.w, c.rect.h), width - c.rect.x, height - c.rect.y);
       } else {
         c.rect.x = clamp(c.rect.x + step[0] * unit, 0, width - c.rect.w);
         c.rect.y = clamp(c.rect.y + step[1] * unit, 0, height - c.rect.h);
       }
-    });
+    }, 'nudge');
   }
 
-  startDrag(event: PointerEvent, control: ControlJson, mode: 'move' | 'resize'): void {
+  startDrag(event: PointerEvent, target: Target, mode: 'move' | 'resize'): void {
     event.stopPropagation();
     event.preventDefault();
-    this.selectedId.set(control.id);
+    releaseFocus();
+    this.pick(target);
+    const shape = shapeOf(this.template(), target);
+    if (!shape) return;
     (event.target as HTMLElement).setPointerCapture(event.pointerId);
-    this.drag = { id: control.id, mode, startX: event.clientX, startY: event.clientY, rect: { ...control.rect }, scale: this.scale() };
+    this.drag = { target, mode, startX: event.clientX, startY: event.clientY, rect: { ...shape.rect }, scale: this.scale(), moving: false };
   }
 
+  /** Picks a control (by id) or a decoration (by its place in the list). */
+  readonly releaseFocus = releaseFocus;
+
+  pick(target: Target | null): void {
+    if (typeof target === 'number') {
+      this.selectedId.set(null);
+      this.selectedDeco.set(target);
+    } else {
+      this.selectedDeco.set(null);
+      this.selectedId.set(target);
+    }
+  }
+
+  /**
+   * Moves or resizes by whole grid steps from where the shape was, so a shape off the grid keeps its place relative to
+   * the grid, and lines it up with the edges and centers of the others when it comes close. Nothing moves until the
+   * pointer has gone a few pixels, so a click only picks.
+   */
   moveDrag(event: PointerEvent): void {
     const d = this.drag;
     if (!d) return;
-    const dx = (event.clientX - d.startX) / d.scale;
-    const dy = (event.clientY - d.startY) / d.scale;
-    const { width, height } = this.template().layout;
-    const current = this.template().controls.find(x => x.id === d.id);
-    if (!current) return;
-    const rect = { ...current.rect };
-    if (d.mode === 'move') {
-      rect.x = clamp(this.snap(d.rect.x + dx), 0, width - rect.w);
-      rect.y = clamp(this.snap(d.rect.y + dy), 0, height - rect.h);
-    } else {
-      rect.w = clamp(this.snap(d.rect.w + dx), 0.5, width - rect.x);
-      rect.h = clamp(this.snap(d.rect.h + dy), 0.5, height - rect.y);
+    const px = event.clientX - d.startX;
+    const py = event.clientY - d.startY;
+    if (!d.moving) {
+      if (Math.hypot(px, py) < DRAG_START_PX) return;
+      d.moving = true;
+      this.checkpoint();
+      this.lastGroup = 'drag';
     }
+    // Where the pointer puts it: lined up with a neighbor when one is close, else on the grid.
+    const rawX = px / d.scale;
+    const rawY = py / d.scale;
+    const t = this.template();
+    const { width, height } = t.layout;
+    const current = shapeOf(t, d.target);
+    if (!current) return;
+    const others = otherRects(t, d.target);
+    const near = ALIGN_PX / d.scale;
+    const rect = { ...current.rect };
+    const guides: { x: number[]; y: number[] } = { x: [], y: [] };
+    if (d.mode === 'move') {
+      const x = d.rect.x + rawX;
+      const y = d.rect.y + rawY;
+      const ax = align([x, x + rect.w / 2, x + rect.w], others.flatMap(o => [o.x, o.x + o.w / 2, o.x + o.w]), near);
+      const ay = align([y, y + rect.h / 2, y + rect.h], others.flatMap(o => [o.y, o.y + o.h / 2, o.y + o.h]), near);
+      rect.x = ax ? x + ax.shift : this.snap(x);
+      rect.y = ay ? y + ay.shift : this.snap(y);
+      if (ax) guides.x.push(ax.line);
+      if (ay) guides.y.push(ay.line);
+      rect.x = clamp(rect.x, 0, width - rect.w);
+      rect.y = clamp(rect.y, 0, height - rect.h);
+    } else {
+      const right = d.rect.x + d.rect.w + rawX;
+      const bottom = d.rect.y + d.rect.h + rawY;
+      const ax = align([right], others.flatMap(o => [o.x, o.x + o.w]), near);
+      const ay = align([bottom], others.flatMap(o => [o.y, o.y + o.h]), near);
+      rect.w = Math.max(0.5, (ax ? right + ax.shift : this.snap(right)) - rect.x);
+      rect.h = Math.max(0.5, (ay ? bottom + ay.shift : this.snap(bottom)) - rect.y);
+      if (ax) guides.x.push(ax.line);
+      if (ay) guides.y.push(ay.line);
+      rect.w = clamp(rect.w, 0.5, width - rect.x);
+      rect.h = clamp(rect.h, 0.5, height - rect.y);
+      if (typeof d.target === 'string' && isRound((current as ControlJson).kind)) {
+        rect.w = rect.h = Math.min(Math.max(rect.w, rect.h), width - rect.x, height - rect.y); // a round control stays round
+      }
+    }
+    this.guides.set(guides);
     if (rect.x === current.rect.x && rect.y === current.rect.y && rect.w === current.rect.w && rect.h === current.rect.h) return;
-    this.edit(t => {
-      const c = t.controls.find(x => x.id === d.id);
+    this.edit(x => {
+      const c = shapeOf(x, d.target);
       if (c) c.rect = rect;
-    });
+    }, 'drag');
   }
 
   endDrag(): void {
     this.drag = undefined;
+    this.lastGroup = undefined;
+    this.guides.set({ x: [], y: [] });
+  }
+
+  // ── adding by dragging in ───────────────────────────────────────────────
+
+  /** What is being dragged in from the palette, and where the pointer is. */
+  readonly placing = signal<{
+    kind: ControlKind | DecorationKind; deco: boolean; label: string; binding?: InputBinding; x: number; y: number; moved: boolean;
+    /** Where it would land, in layout units, while the pointer is over the device. */
+    landing?: { x: number; y: number; w: number; h: number };
+  } | null>(null);
+
+  /** Starts dragging a palette tile, or a learned control (`binding`: what it sends), towards the device. */
+  startPlace(event: PointerEvent, kind: ControlKind | DecorationKind, deco: boolean, label: string, binding?: InputBinding): void {
+    event.preventDefault();
+    releaseFocus();
+    (event.target as HTMLElement).setPointerCapture(event.pointerId);
+    this.placing.set({ kind, deco, label, binding, x: event.clientX, y: event.clientY, moved: false });
+  }
+
+  movePlace(event: PointerEvent): void {
+    const p = this.placing();
+    if (!p) return;
+    const moved = p.moved || Math.hypot(event.clientX - p.x, event.clientY - p.y) >= DRAG_START_PX;
+    const at = moved ? this.layoutPoint(event) : null;
+    let landing: { x: number; y: number; w: number; h: number } | undefined;
+    if (at) {
+      const size = p.deco ? this.decorationSize(p.kind as DecorationKind) : this.controlSize(p.kind as ControlKind);
+      landing = { ...this.placeAt(at, size), ...size };
+    }
+    this.placing.set({ ...p, x: event.clientX, y: event.clientY, moved, landing });
+  }
+
+  /** Drops what was dragged in where the pointer is over the canvas. */
+  endPlace(event: PointerEvent): void {
+    const p = this.placing();
+    this.placing.set(null);
+    if (!p) return;
+    if (!p.moved) {
+      this.toast.show('Drag it onto the device');
+      return;
+    }
+    const at = this.layoutPoint(event);
+    if (!at) return;
+    if (p.deco) this.addDecoration(p.kind as DecorationKind, undefined, at);
+    else this.addControl(p.kind as ControlKind, p.binding ? { ...p.binding } : undefined, at);
+  }
+
+  /** The pointer's place on the device in layout units, or null when it is not over the device. */
+  private layoutPoint(event: PointerEvent): { x: number; y: number } | null {
+    const r = this.canvas()?.nativeElement.getBoundingClientRect();
+    if (!r || event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) return null;
+    const scale = this.scale();
+    return { x: (event.clientX - r.left) / scale, y: (event.clientY - r.top) / scale };
+  }
+
+  cancelPlace(): void {
+    this.placing.set(null);
   }
 
   /** How far a control is, 0..1, from what it last sent while learning; null when it sent nothing. */
@@ -315,6 +636,122 @@ export class TemplateBuilderComponent {
     const v = key === null ? undefined : this.values().get(key);
     if (v === undefined) return null;
     return control.input?.type === 'pitchBend' ? v / 16383 : v / 127;
+  }
+
+  // ── decorations ─────────────────────────────────────────────────────────
+
+  addDecoration(kind: DecorationKind, image: { url: string; ratio: number } | undefined, at: { x: number; y: number }): void {
+    const size = this.decorationSize(kind, image);
+    const decoration: DecorationJson = {
+      kind, rect: { ...this.placeAt(at, size), ...size },
+      ...(kind === 'text' ? { text: 'Label' } : {}), ...(image ? { image: image.url } : {}),
+    };
+    let index = 0;
+    this.edit(t => {
+      t.layout.decorations = [...(t.layout.decorations ?? []), decoration];
+      index = t.layout.decorations.length - 1;
+    });
+    this.pick(index);
+  }
+
+  /** Reads a picture file as an embedded data URL, refused when it is not PNG, JPEG, WebP or SVG or is too large. */
+  pictureFile(event: Event, replace: boolean): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result ?? '');
+      if (!PICTURE_URL.test(url)) {
+        this.toast.show('Pick a PNG, JPEG, WebP or SVG picture', { kind: 'error' });
+        return;
+      }
+      if (url.length > MAX_PICTURE_LENGTH) {
+        this.toast.show(`Pictures can be up to ${Math.floor(MAX_PICTURE_LENGTH * 3 / 4 / 1024)} KB`, { kind: 'error' });
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const ratio = img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+        if (replace) {
+          const { height } = this.template().layout;
+          this.editDeco(d => {
+            d.image = url;
+            d.rect.h = Math.min(d.rect.w / ratio, height - d.rect.y);
+          });
+        }
+
+      };
+      img.onerror = () => this.toast.show('This picture could not be read', { kind: 'error' });
+      img.src = url;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  private editDeco(change: (d: DecorationJson) => void, group?: string): void {
+    const i = this.selectedDeco();
+    if (i === null) return;
+    this.edit(t => {
+      const d = t.layout.decorations?.[i];
+      if (d) change(d);
+    }, group === undefined ? undefined : `${group}:${i}`);
+  }
+
+  setDecoText(value: string): void {
+    this.editDeco(d => { d.text = value.slice(0, 64); }, 'text');
+  }
+
+  setDecoSize(value: string): void {
+    const n = Number(value);
+    this.editDeco(d => { d.size = value === '' || !(n > 0) ? undefined : Math.min(n, this.template().layout.height); });
+  }
+
+  setDecoAlign(value: string): void {
+    this.editDeco(d => { d.align = value === 'start' || value === 'end' ? value : undefined; });
+  }
+
+  readonly aligns: SelectOption[] = [{ value: 'start', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'end', label: 'Right' }];
+
+  setDecoColor(value: string): void {
+    this.editDeco(d => { d.color = /^#[0-9a-fA-F]{6}$/.test(value) ? value.toUpperCase() : undefined; });
+  }
+
+  /** The color a text is drawn in: its own, else the device's printing gray. */
+  decoColor(d: DecorationJson): string {
+    return d.color ?? '#8A909B';
+  }
+
+  /** Whether the control has a ring of LEDs the picture draws: a knob, encoder or wheel that shows a level. */
+  ringed(c: ControlJson): boolean {
+    return isRound(c.kind) && showsLevel(c);
+  }
+
+  setButtonColor(value: string | null): void {
+    this.editSelected(c => { c.buttonColor = value || undefined; }, 'buttonColor');
+  }
+
+  setLightColor(value: string | null): void {
+    this.editSelected(c => { c.lightColor = value || undefined; }, 'lightColor');
+  }
+
+  /** The control whose light an output test has lit, drawn lit for as long as the device shows it. */
+  readonly testLit = signal<string | null>(null);
+
+  setRingLeds(value: string): void {
+    const n = Math.round(Number(value));
+    this.editSelected(c => { c.ringLeds = value === '' || !(n >= 3) ? undefined : Math.min(n, 32); });
+  }
+
+  decoLabel(d: DecorationJson): string {
+    return DECORATIONS.find(k => k.value === d.kind)?.label ?? d.kind;
+  }
+
+  removeDeco(): void {
+    const i = this.selectedDeco();
+    if (i === null) return;
+    this.edit(t => { t.layout.decorations = (t.layout.decorations ?? []).filter((_, n) => n !== i); });
+    this.selectedDeco.set(null);
   }
 
   // ── learning ────────────────────────────────────────────────────────────
@@ -343,18 +780,38 @@ export class TemplateBuilderComponent {
     this.device.set(id);
   }
 
-  /** The control that already receives what `source` sends. */
+  /** The control that already receives what `source` sends, as its input or as a knob's press. */
   controlFor(source: LearnedSourceDto): ControlJson | undefined {
-    return this.template().controls.find(c => sourceKey(c.input) === source.key);
+    return this.template().controls.find(c => sourceKey(c.input) === source.key || sourceKey(c.push) === source.key);
   }
 
-  addLearned(source: LearnedSourceDto): void {
-    const existing = this.controlFor(source);
-    if (existing) {
-      this.selectedId.set(existing.id);
-      return;
-    }
-    this.addControl(source.kind as ControlKind, { ...source.binding });
+  /** Knobs, encoders and wheels can be pressed, like a PCPanel knob. */
+  pressable(c: ControlJson): boolean {
+    return c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel';
+  }
+
+  readonly pushTypes: SelectOption[] = [
+    { value: '', label: 'Nothing' }, { value: 'note', label: 'Note' }, { value: 'ccButton', label: 'Button CC' },
+  ];
+
+  /** Whether a learned press can become the selected knob's press. */
+  canBePush(source: LearnedSourceDto): boolean {
+    const c = this.selected();
+    return !!c && this.pressable(c) && !c.push && (source.binding.type === 'note' || source.binding.type === 'ccButton');
+  }
+
+  usePush(source: LearnedSourceDto): void {
+    this.editSelected(c => { c.push = { ...source.binding }; });
+  }
+
+  setPush(key: 'type' | 'channel' | 'number', value: string): void {
+    this.editSelected(c => {
+      if (key === 'type') {
+        c.push = value ? { type: value as InputType, channel: c.push?.channel ?? c.input?.channel ?? 0, number: c.push?.number ?? 0 } : undefined;
+      } else if (c.push) {
+        c.push = { ...c.push, [key]: Number(value) };
+      }
+    });
   }
 
   describe(source: LearnedSourceDto): string {
@@ -387,12 +844,16 @@ export class TemplateBuilderComponent {
     });
   }
 
-  remove(): void {
+  async remove(): Promise<void> {
     const id = this.openedId();
     if (!id || this.builtIn()) return;
     const users = this.devices().filter(d => d.templateId === id).map(d => d.name);
-    const question = `Delete ${this.template().name}?` + (users.length ? ` ${users.join(', ')} ${users.length === 1 ? 'runs' : 'run'} it.` : '');
-    if (!window.confirm(question)) return;
+    const ok = await this.confirm.ask({
+      title: `Delete ${this.template().name}?`,
+      message: users.length ? `${users.join(', ')} ${users.length === 1 ? 'runs' : 'run'} it.` : undefined,
+      ok: 'Delete', danger: true,
+    });
+    if (!ok) return;
     this.templates.delete(id).subscribe({
       next: () => { this.toast.show('Template deleted'); this.router.navigate(['/']); },
       error: () => this.toast.show('Could not delete the template', { kind: 'error' }),
@@ -429,11 +890,11 @@ export class TemplateBuilderComponent {
     });
   }
 
-  importFile(event: Event): void {
+  async importFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || (this.dirty() && !window.confirm('Open the imported template without saving your changes?'))) return;
+    if (!file || (this.dirty() && !await this.confirm.ask(DISCARD_FOR_IMPORT))) return;
     file.text().then(json => this.templates.import(json).subscribe({
       next: info => {
         this.toast.show(`Added ${info.name}`, { kind: 'success' });
@@ -450,8 +911,8 @@ export class TemplateBuilderComponent {
   }
 
   /** Whether leaving the page may drop edits: asks when there are unsaved ones. */
-  canLeave(): boolean {
-    return !this.dirty() || window.confirm('Leave without saving the template?');
+  canLeave(): boolean | Promise<boolean> {
+    return !this.dirty() || this.confirm.ask(DISCARD_ON_LEAVE);
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -459,14 +920,79 @@ export class TemplateBuilderComponent {
     if (this.dirty()) event.preventDefault();
   }
 
+  private readonly oneSelection = effect(() => {
+    if (this.selectedId() !== null) untracked(() => this.selectedDeco.set(null));
+  });
+
   private readonly selectionKept = effect(() => {
     const id = this.selectedId();
     if (id && !this.template().controls.some(c => c.id === id)) untracked(() => this.selectedId.set(null));
   });
 }
 
+/** A control by id, or a decoration by its place in the layout's list. */
+type Target = string | number;
+
+const MAX_UNDO = 100;
+/** Edits of one field within this long are one undo step. */
+const GROUP_MS = 1500;
+/** How far the pointer moves before a press becomes a drag. */
+const DRAG_START_PX = 4;
+/** How close, in pixels, an edge or center comes before it lines up with another's. */
+const ALIGN_PX = 6;
+const SHORT_KIND: Partial<Record<ControlKind, string>> = {
+  encoder: 'Encoder', wheel: 'Jog', touch: 'Touch', display: 'Text display', segmentDisplay: 'Digits',
+};
+
+function isRound(kind: ControlKind): boolean {
+  return kind === 'knob' || kind === 'encoder' || kind === 'wheel';
+}
+
+/** Every other shape's rectangle: what a dragged one lines up with. */
+function otherRects(t: TemplateJson, target: Target): RectJson[] {
+  return [
+    ...t.controls.filter(c => c.id !== target).map(c => c.rect),
+    ...(t.layout.decorations ?? []).filter((_, i) => i !== target).map(d => d.rect),
+  ];
+}
+
+/** The smallest shift (within `near`) that puts one of `mine` on one of `lines`, and that line. */
+function align(mine: number[], lines: number[], near: number): { shift: number; line: number } | null {
+  let best: { shift: number; line: number } | null = null;
+  for (const m of mine) {
+    for (const l of lines) {
+      const shift = l - m;
+      if (Math.abs(shift) <= near && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, line: l };
+    }
+  }
+  return best;
+}
+
+/** The marker the Icon select uses for "show nothing" (`hideLabel`). */
+const HIDDEN = '-';
+
+function shapeOf(t: TemplateJson, target: Target): { rect: RectJson } | undefined {
+  return typeof target === 'number' ? t.layout.decorations?.[target] : t.controls.find(c => c.id === target);
+}
+
+/** A picture's size at `w` wide for its width/height `ratio`, shrunk to fit the layout. */
+function fitRatio(w: number, ratio: number, width: number, height: number): { w: number; h: number } {
+  let h = w / ratio;
+  if (h > height) { h = height; w = h * ratio; }
+  return { w: Math.min(w, width), h };
+}
+
 function clamp(v: number, min: number, max: number): number {
   return Math.min(Math.max(v, min), Math.max(min, max));
+}
+
+/**
+ * Lets go of a focused text field. A press on the canvas or a palette tile prevents the browser's default (so a drag
+ * selects no text), which also keeps the focus where it was; a field left focused would take the canvas's keys.
+ */
+function releaseFocus(): void {
+  const el = document.activeElement as HTMLElement | null;
+  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) el.blur();
 }
 
 function freeIdForName(name: string): string {

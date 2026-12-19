@@ -185,6 +185,7 @@ export class DeviceStateService implements OnDestroy {
       case 'device_connected':
       case 'device_snapshot':
       case 'device_disconnected':
+      case 'device_removed':
       case 'knob_rotate':
       case 'button_press':
       case 'device_renamed':
@@ -194,6 +195,7 @@ export class DeviceStateService implements OnDestroy {
       case 'assignment_changed':
       case 'banks_changed':
       case 'output_changed':
+      case 'output_levels':
       case 'control_setting_changed':
       case 'new_version_available':
       case 'history_changed':
@@ -216,7 +218,10 @@ export class DeviceStateService implements OnDestroy {
       case 'device_snapshot':
         this.updateDevice(event);
         return true;
-      case 'device_disconnected':
+      case 'device_disconnected': // it stays listed; the offline snapshot that follows draws it from its save
+        this._devices.update(patch(event.serial, d => ({...d, connected: false, analogValues: d.analogValues.map(() => 0), outputLevels: {}, outputLights: {}})));
+        return true;
+      case 'device_removed':
         this._devices.update(ds => {
           const c = {...ds};
           delete c[event.serial];
@@ -261,6 +266,10 @@ export class DeviceStateService implements OnDestroy {
           sliderColors: event.sliderColors,
           logoColor: event.logoColor,
         })));
+        return true;
+
+      case 'output_levels':
+        this._devices.update(patch(event.serial, d => ({...d, outputLevels: event.levels, outputLights: event.lights ?? {}})));
         return true;
 
       case 'banks_changed':

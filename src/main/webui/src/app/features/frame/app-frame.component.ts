@@ -10,6 +10,9 @@ import { DeviceSidebarComponent } from './device-sidebar.component';
  * connection dot, the device's name and undo/redo, the page's content, and the bottom bar with brightness, the
  * profile and Settings.
  */
+/** Providers whose devices are added by hand, so they are removed through the provider even while connected. */
+const MANUAL_PROVIDERS = ['deej', 'maple'];
+
 @Component({
   selector: 'app-frame',
   standalone: true,
@@ -106,11 +109,11 @@ export class AppFrameComponent {
     return 'connected';
   });
 
-  /** Only manually added (non-HID) devices such as Deej and the PCPanel Maple can be removed; PCPanels are
-   *  detected over USB. */
+  /** A saved device that isn't connected can be forgotten, as can a manually added one (Deej, the PCPanel Maple);
+   *  a connected PCPanel or MIDI device is detected again, so it can't. */
   readonly removable = computed(() => {
     const d = this.device();
-    return !!d && (d.descriptor?.providerId ?? 'pcpanel') !== 'pcpanel';
+    return !!d && (!d.connected || MANUAL_PROVIDERS.includes(d.descriptor?.providerId ?? ''));
   });
 
   commitRename(value: string): void {
@@ -124,7 +127,9 @@ export class AppFrameComponent {
   remove(): void {
     const d = this.device();
     if (!d || !this.removable()) return;
-    const remove = d.descriptor?.providerId === 'maple' ? this.deviceService.removeMaple(d.serial) : this.deviceService.removeDeej(d.serial);
+    const provider = d.descriptor?.providerId;
+    const remove = provider === 'maple' ? this.deviceService.removeMaple(d.serial)
+      : provider === 'deej' ? this.deviceService.removeDeej(d.serial) : this.deviceService.removeDevice(d.serial);
     remove.subscribe({
       next: () => this.toast.show('Device removed', { kind: 'success' }),
       error: () => this.toast.show('Could not remove device', { kind: 'error' }),

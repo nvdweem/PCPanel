@@ -9,7 +9,7 @@ export interface TemplateJson {
   description?: string;
   match?: { portName?: string };
   controls: ControlJson[];
-  layout: { width: number; height: number };
+  layout: { width: number; height: number; decorations?: DecorationJson[] };
   setups?: unknown[];
 }
 
@@ -17,6 +17,36 @@ export type ControlKind = 'fader' | 'knob' | 'encoder' | 'wheel' | 'button' | 't
 export type Recipe = 'sameAsInput' | 'noteLed' | 'ccValue' | 'mackieRing' | 'mackieScribble' | 'mackieTimecode' | 'sysex';
 
 export interface RectJson { x: number; y: number; w: number; h: number; rotation?: number }
+
+export type DecorationKind = 'text' | 'image';
+
+/** Something printed on the device that is not a control, drawn under the controls. */
+export interface DecorationJson {
+  kind: DecorationKind;
+  rect: RectJson;
+  text?: string;
+  /** #RRGGBB */
+  color?: string;
+  /** A picture embedded as a data:image/…;base64, URL. */
+  image?: string;
+  /** A text's height in layout units; without one it fills its rectangle's height. */
+  size?: number;
+  align?: 'start' | 'center' | 'end';
+}
+
+export const DECORATIONS: { value: DecorationKind; label: string }[] = [
+  { value: 'text', label: 'Text' }, { value: 'image', label: 'Picture' },
+];
+
+/** A picture's data URL as the backend accepts it (MidiTemplateValidator): embedded, never a link. */
+export const PICTURE_URL = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;
+/** The longest picture data URL a template takes (MidiTemplateValidator.MAX_IMAGE_LENGTH). */
+export const MAX_PICTURE_LENGTH = 96 * 1024;
+
+/** The picture to draw, or null when `url` is not an embedded picture. */
+export function pictureUrl(url: string | undefined | null): string | null {
+  return url && url.length <= MAX_PICTURE_LENGTH && PICTURE_URL.test(url) ? url : null;
+}
 
 export interface OutputJson {
   recipe: Recipe;
@@ -29,12 +59,24 @@ export interface ControlJson {
   kind: ControlKind;
   label?: string;
   input?: InputBinding;
+  /** What pressing a knob, encoder or wheel sends: its press actions run, as a PCPanel knob's do. */
+  push?: InputBinding;
   outputs: OutputJson[];
   rect: RectJson;
+  /** An icon the device's picture shows instead of the label. */
+  icon?: string;
+  /** The picture shows the control's shape only, without its name or icon. */
+  hideLabel?: boolean;
+  /** How many LEDs the picture draws in a knob's, encoder's or wheel's ring (11 without it). */
+  ringLeds?: number;
+  /** The control's own color as it looks unlit (#RRGGBB). */
+  buttonColor?: string;
+  /** The color its light shows when lit (#RRGGBB). */
+  lightColor?: string;
 }
 
 export const KINDS: { value: ControlKind; label: string }[] = [
-  { value: 'fader', label: 'Fader' }, { value: 'knob', label: 'Knob' }, { value: 'encoder', label: 'Endless knob' },
+  { value: 'fader', label: 'Fader' }, { value: 'knob', label: 'Knob' }, { value: 'encoder', label: 'Encoder' },
   { value: 'wheel', label: 'Jog wheel' }, { value: 'button', label: 'Button' }, { value: 'touch', label: 'Touch sensor' },
   { value: 'pad', label: 'Pad' }, { value: 'display', label: 'Text display' }, { value: 'segmentDisplay', label: 'Number display' },
   { value: 'led', label: 'Light' },
@@ -107,4 +149,16 @@ export function defaultSize(kind: ControlKind, layout: { width: number }): { w: 
     case 'knob': case 'encoder': return { w: u * 1.6, h: u * 1.6 };
     default: return { w: u * 1.4, h: u };
   }
+}
+
+/** Whether a control shows a level, as MidiTemplateCodec.showsLevel decides: on a knob, encoder or wheel, an LED ring. */
+/** Whether the control has a light it shows on, off or blinking, as MidiTemplateCodec.showsLight decides. */
+export function showsLight(c: ControlJson): boolean {
+  return c.outputs.some(o => o.recipe === 'noteLed' || (o.recipe === 'ccValue' && o.on != null));
+}
+
+export function showsLevel(c: ControlJson): boolean {
+  const analog = c.kind === 'fader' || c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel';
+  return c.outputs.some(o => o.recipe === 'mackieRing'
+    || (analog && (o.recipe === 'sameAsInput' || o.recipe === 'sysex' || (o.recipe === 'ccValue' && o.on == null))));
 }

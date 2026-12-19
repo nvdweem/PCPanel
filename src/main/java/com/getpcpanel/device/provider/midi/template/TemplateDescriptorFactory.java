@@ -48,19 +48,33 @@ public final class TemplateDescriptorFactory {
             int index = indexMap.get(control.id());
             var label = control.displayLabel();
             switch (control.kind()) {
-                case fader, knob, encoder, wheel -> analog.add(new AnalogInputSpec(index, control.id(), label, analogKind(control), 0, 255, false, null));
+                case fader, knob, encoder, wheel -> {
+                    analog.add(new AnalogInputSpec(index, control.id(), label, analogKind(control), 0, 255, control.push() != null, null));
+                    if (control.push() != null) { // pressed like a PCPanel knob: its press shares the knob's index
+                        digital.add(new DigitalInputSpec(index, control.id(), label, false));
+                    }
+                }
                 case button, touch, pad -> digital.add(new DigitalInputSpec(index, control.id(), label, true));
                 default -> {
                 }
             }
             light(control).ifPresent(model -> lights.add(new LightOutputSpec(index, control.id(), label, model, LightGroupKind.GENERIC, List.of())));
-            if (control.outputs().stream().anyMatch(o -> o.recipe() == OutputRecipe.sameAsInput) && !control.kind().digital()) {
+            if (MidiTemplateCodec.showsLevel(control)) { // a motor fader, an LED ring: what feedback writes a level to
                 analogOutputs.add(new AnalogOutputSpec(index, control.id(), label, 0, 255));
             }
             var r = control.rect();
-            items.add(new DeviceLayout.Item(control.id(), control.kind().name(), index, r.x(), r.y(), r.w(), r.h(), r.rotation(), label));
+            items.add(new DeviceLayout.Item(control.id(), control.kind().name(), index, r.x(), r.y(), r.w(), r.h(), r.rotation(), label, control.icon(),
+                    Boolean.TRUE.equals(control.hideLabel()), control.ringLeds(), control.buttonColor(), control.lightColor()));
         }
-        var layout = new DeviceLayout(template.layout().width(), template.layout().height(), List.copyOf(items));
+        var decorations = new ArrayList<DeviceLayout.Decoration>();
+        var printed = template.layout().decorations();
+        for (int i = 0; i < printed.size(); i++) {
+            var d = printed.get(i);
+            var r = d.rect();
+            decorations.add(new DeviceLayout.Decoration(d.kind().name(), i, r.x(), r.y(), r.w(), r.h(), r.rotation(), d.text(), d.color(),
+                    d.image() == null ? null : Integer.toHexString(d.image().hashCode()), d.size(), d.align()));
+        }
+        var layout = new DeviceLayout(template.layout().width(), template.layout().height(), List.copyOf(items), decorations);
         return new DeviceDescriptor(providerId, KIND_PREFIX + template.id(), displayName, List.copyOf(analog), List.copyOf(digital),
                 List.copyOf(lights), List.copyOf(analogOutputs), null, layout);
     }
@@ -81,8 +95,7 @@ public final class TemplateDescriptorFactory {
             if (output.recipe() == OutputRecipe.ccValue && output.on() != null) {
                 return Optional.of(LightColorModel.MONOCHROME);
             }
-            if (output.recipe() == OutputRecipe.ccValue || output.recipe() == OutputRecipe.mackieRing
-                || (control.kind() == MidiTemplate.ControlKind.led && output.recipe() == OutputRecipe.sysex)) {
+            if (control.kind() == MidiTemplate.ControlKind.led && (output.recipe() == OutputRecipe.ccValue || output.recipe() == OutputRecipe.sysex)) {
                 return Optional.of(LightColorModel.SCALAR_0_254);
             }
         }

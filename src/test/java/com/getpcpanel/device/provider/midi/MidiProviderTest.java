@@ -593,6 +593,70 @@ class MidiProviderTest {
     }
 
     @Test
+    void aRingReportsTheLevelItShows() {
+        var outputs = templateOutputs();
+        var pan = indexOf(outputs, "pan");
+        events.clear();
+
+        outputs.showLevel(pan, 128);
+        outputs.showLevel(pan, 128); // unchanged: nothing new to report
+
+        var shown = events.fired.stream().filter(com.getpcpanel.device.feedback.OutputLevelsChangedEvent.class::isInstance)
+                                .map(com.getpcpanel.device.feedback.OutputLevelsChangedEvent.class::cast).toList();
+        assertEquals(1, shown.size());
+        assertEquals(128, shown.getFirst().levels().get(pan));
+    }
+
+    @Test
+    void aLightReportsWhetherItIsLit() {
+        var outputs = templateOutputs();
+        var play = indexOf(outputs, "play");
+        events.clear();
+
+        outputs.writeLight(play, MidiTemplateCodec.LightState.on);
+        var lit = lastShown().lights();
+        outputs.writeLight(play, MidiTemplateCodec.LightState.blink);
+        var blinking = lastShown().lights();
+        outputs.writeLight(play, MidiTemplateCodec.LightState.off);
+
+        assertEquals("on", lit.get(play));
+        assertEquals("blink", blinking.get(play));
+        assertEquals(null, lastShown().lights().get(play));
+    }
+
+    @Test
+    void aTestedLightShowsInTheDrawingWhileItIsLit() {
+        var outputs = templateOutputs();
+        provider.testRunner = Runnable::run;
+        var play = provider.templates.find("feedback").orElseThrow().controls().stream().filter(c -> c.id().equals("play")).findFirst().orElseThrow();
+        var duringTest = new java.util.ArrayList<String>();
+        provider.testPause = ms -> duringTest.add(lastShown().lights().get(indexOf(outputs, "play")));
+        events.clear();
+
+        provider.testOutput(MidiProvider.deviceIdFor("nanoKONTROL"), play);
+
+        assertEquals(List.of("on"), duringTest);
+        assertEquals(null, lastShown().lights().get(indexOf(outputs, "play")), "lit only while the test lights it");
+    }
+
+    private com.getpcpanel.device.feedback.OutputLevelsChangedEvent lastShown() {
+        return events.fired.stream().filter(com.getpcpanel.device.feedback.OutputLevelsChangedEvent.class::isInstance)
+                           .map(com.getpcpanel.device.feedback.OutputLevelsChangedEvent.class::cast).reduce((a, b) -> b).orElseThrow();
+    }
+
+    @Test
+    void aShownValueIsNotWhereAnEncoderTurnsFrom() {
+        var outputs = templateOutputs();
+        outputs.seedLevel(indexOf(outputs, "pan"), 100); // what the encoder sets
+        outputs.showLevel(indexOf(outputs, "pan"), 200); // what its ring shows instead
+        events.clear();
+
+        transport.feed(0xB0, 16, 1);
+
+        assertEquals(104, events.first(KnobRotateEvent.class).value());
+    }
+
+    @Test
     void aFaderSettlingNearWhereItWasSentIsNotInput() {
         var outputs = templateOutputs();
         outputs.writeLevel(indexOf(outputs, "fader"), 255);

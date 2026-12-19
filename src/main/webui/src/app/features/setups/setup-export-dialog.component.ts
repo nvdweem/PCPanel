@@ -5,6 +5,7 @@ import { IconComponent } from '../../ui/icon/icon.component';
 import { ToastService } from '../../ui/toast/toast.service';
 import { SetupExport } from '../../models/generated/backend.types';
 import { refusal, SetupService } from '../../services/setup.service';
+import { copyText } from '../../services/copy-text';
 
 /** Exports a profile as a setup file to download, copy or share in GitHub Discussions. */
 @Component({
@@ -123,7 +124,7 @@ export class SetupExportDialogComponent {
   }
 
   copy(r: SetupExport): void {
-    navigator.clipboard.writeText(r.json).then(
+    copyText(r.json).then(
       () => this.toast.show('Setup copied'),
       () => this.toast.show('Could not copy', { kind: 'error' }));
   }

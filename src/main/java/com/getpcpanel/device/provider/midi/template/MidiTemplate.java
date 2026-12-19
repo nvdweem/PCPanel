@@ -34,17 +34,66 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
     public record MatchRule(@Nullable String portName) {
     }
 
-    /** The size of the drawing, in the units the controls' rectangles use. */
-    public record Layout(double width, double height) {
+    /**
+     * The size of the drawing, in the units the controls' rectangles use, and what is printed on the device around its
+     * controls ({@code decorations}, drawn under them).
+     */
+    public record Layout(double width, double height, @Nullable List<Decoration> decorations) {
+        public Layout {
+            decorations = decorations == null ? List.of() : List.copyOf(decorations);
+        }
+
+        public Layout(double width, double height) {
+            this(width, height, null);
+        }
+    }
+
+    /**
+     * Something printed on the device that is not a control: a {@code text} label, or an {@code image}, a picture
+     * embedded as a {@code data:image/…;base64,} URL.
+     * {@code color} is {@code #RRGGBB}. A text's {@code size} is its height in layout units (without one it fills its
+     * rectangle's height) and {@code align} is {@code start}, {@code center} (the default) or {@code end}.
+     */
+    public record Decoration(DecorationKind kind, Rect rect, @Nullable String text, @Nullable String color, @Nullable String image,
+            @Nullable Double size, @Nullable String align) {
+        public Decoration(DecorationKind kind, Rect rect, @Nullable String text, @Nullable String color, @Nullable String image) {
+            this(kind, rect, text, color, image, null, null);
+        }
+    }
+
+    public enum DecorationKind {
+        text, image
     }
 
     public record Rect(double x, double y, double w, double h, @Nullable Double rotation) {
     }
 
+    /**
+     * {@code icon}: the name of an icon the device's picture shows instead of the label (play, rewind, chevron-up, …).
+     * {@code push}: what pressing a knob, encoder or wheel sends; the press runs the control's press actions, as a PCPanel
+     * knob's does. {@code hideLabel}: the picture shows the control's shape without its name or icon. {@code ringLeds}: how
+     * many LEDs the picture draws in a knob's, encoder's or wheel's ring (11 without it). {@code buttonColor}: the color of the
+     * control itself, as it looks unlit; {@code lightColor}: the color its light shows when lit (both {@code #RRGGBB}).
+     */
     public record TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input,
-            List<OutputBinding> outputs, Rect rect) {
+            List<OutputBinding> outputs, Rect rect, @Nullable String icon, @Nullable InputBinding push, @Nullable Boolean hideLabel,
+            @Nullable Integer ringLeds, @Nullable String buttonColor, @Nullable String lightColor) {
         public TemplateControl {
             outputs = outputs == null ? List.of() : List.copyOf(outputs);
+        }
+
+        public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect) {
+            this(id, kind, label, input, outputs, rect, null, null, null, null, null, null);
+        }
+
+        public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
+                @Nullable String icon) {
+            this(id, kind, label, input, outputs, rect, icon, null, null, null, null, null);
+        }
+
+        public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
+                @Nullable String icon, @Nullable InputBinding push) {
+            this(id, kind, label, input, outputs, rect, icon, push, null, null, null, null);
         }
 
         public String displayLabel() {

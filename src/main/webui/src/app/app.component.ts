@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { ToastHostComponent } from './ui';
+import { ConfirmHostComponent } from './ui/confirm/confirm-host.component';
 import { OnboardingComponent } from './onboarding.component';
 import { AuthGateComponent } from './auth-gate.component';
 import { ReportDialogComponent } from './features/report/report-dialog.component';
@@ -10,10 +11,11 @@ import { HistoryService } from './services/history.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ToastHostComponent, OnboardingComponent, AuthGateComponent, ReportDialogComponent],
+  imports: [RouterOutlet, ToastHostComponent, ConfirmHostComponent, OnboardingComponent, AuthGateComponent, ReportDialogComponent],
   template: `
     <router-outlet />
     <pc-toast-host />
+    <pc-confirm-host />
     <app-onboarding />
     <app-auth-gate />
     <app-report-dialog />

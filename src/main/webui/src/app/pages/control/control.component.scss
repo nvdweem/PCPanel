@@ -15,7 +15,7 @@
    scrollbar comes or goes. */
 .rail {
   width: 520px; flex: none; box-sizing: border-box; background: var(--sidebar); border-right: 1px solid var(--line-soft);
-  display: flex; flex-direction: column; padding: 22px; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable;
+  display: flex; flex-direction: column; padding: 22px; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable both-edges;
 }
 .rail-row { position: relative; z-index: 2; margin-bottom: 16px; }
 .rail-device { display: flex; justify-content: center; margin-bottom: 18px; }
@@ -113,6 +113,24 @@
 }
 
 .output-field { display: flex; flex-direction: column; gap: 6px; }
+.cond-help {
+  margin-top: 8px; font-size: 12px; color: var(--text-3);
+  summary {
+    cursor: pointer; color: var(--text-2); width: fit-content; list-style: none;
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 0;
+    pc-icon { transition: transform .15s ease; }
+  }
+  summary::-webkit-details-marker { display: none; }
+  &[open] summary pc-icon { transform: rotate(90deg); }
+  summary:hover { color: var(--text-1); }
+  .help-body { margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 10px; }
+  p { margin: 0; line-height: 1.6; }
+  code { font-family: var(--font-mono); color: var(--text-soft); }
+  ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ex { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.025); }
+  .ex-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .ex-code { color: var(--text-1); overflow-wrap: anywhere; }
+}
 
 .bank-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .bank-chip {

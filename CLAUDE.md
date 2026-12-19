@@ -265,14 +265,21 @@ visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, t
 page's rail holds the LIGHTING row and the device; its main column has an Actions | Color switch (one choice for every
 control while clicking through them, held by `ControlViewService`): Actions stacks every action slot as a card, each
 with its own settings popup, and Color shows the control's per-control colors, or the mode's parameters outside
-Per-control mode. Opening a control from Home starts on Actions, or on Color for a right-click; on the rail a
+Per-control mode. The switch is *Actions | Color | Outputs*: Color only on a device with colored lights, Outputs only on one that shows things
+(a template device's motor faders, rings, lights, displays), each disabled on a control without it; a control without the
+chosen view shows its first one and the choice stays. The logo and an output-only control make their own view the choice.
+Outputs holds a display's *Shows*, a light's *Light on when* and a level output's source (`OutputSetting.level`: its
+actions, nothing, or `levelValue`, a 0–100 template; such a value is shown with `FeedbackOutputs.showLevel` while the
+actions' level only seeds an encoder through `seedLevel`). Opening a control from Home starts on Actions, or on Color for a right-click; on the rail a
 right-click opens Color, an action chip Actions, and a plain click keeps the choice. Popups (`PopupFitDirective`) end above the bottom bar.
 
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every
 `httpResource` is wrapped in `safeResource` (`services/safe-resource.ts`), because a bare `value()` throws while the
 request has failed and a throw in a template aborts the change-detection pass; and a component must not import, even
-through the `ui` barrel, a module that imports it back (NG0919 in the unbundled dev server).
+through the `ui` barrel, a module that imports it back (NG0919 in the unbundled dev server). A question to the person goes
+through `ConfirmService.ask` (the app's own dialog, `pc-confirm-host` at the root), never `window.confirm`/`alert`; only
+closing the tab with unsaved edits leaves the browser's own prompt, which a page cannot replace.
 
 ## Architecture
 
@@ -318,7 +325,14 @@ runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON d
 encoder, wheel, button, touch, pad, display, segmentDisplay, led), the MIDI message each sends (`cc`, `cc14`,
 `pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels) and accepts (output
 *recipes*: `sameAsInput`, `noteLed`, `ccValue`, `mackieRing`, `mackieScribble`, `mackieTimecode`, `sysex` patterns), and a
-layout. `MidiTemplateCodec` decodes and encodes; `MidiTemplateRegistry` holds the built-in templates
+layout. A knob, encoder or wheel may name its `push` (a note or button CC): the press shares the knob's index, so the knob
+has rotate and press actions on one control page, as a PCPanel knob does (`AnalogInputSpec.hasButton`). A layout can also hold *decorations*
+(`Layout.decorations`: text, image), what is printed on the device around its controls, drawn under them and
+never picked; a control can hide its name and icon (`hideLabel`), and a knob, encoder or wheel sets its ring's LED count (`ringLeds`, 3–32, else 11); a control's `buttonColor` is how it looks unlit and `lightColor` what its light shows lit (`#RRGGBB`); the drawing lights it while the device was told to (`OutputLevelsChangedEvent.lights`, the snapshot's `outputLights`). A picture is a `data:image/(png|jpeg|webp|svg+xml);base64,`
+URL inside the template (never a link: the validator refuses anything else, and the drawing binds only that form, always as
+an `<img>`, where an SVG runs nothing). A device's `DeviceLayout` (which `DeviceSave.capabilities` keeps in `profiles.json`)
+carries no picture bytes, only each decoration's place in the template's list and a fingerprint; the drawing loads the
+pictures from `GET /api/midi/templates/{id}`. `MidiTemplateCodec` decodes and encodes; `MidiTemplateRegistry` holds the built-in templates
 (`src/main/resources/midi-templates/`, listed in its `index.json`, since a native image cannot list a resource
 directory; `midi-templates/**` is in `quarkus.native.resources.includes`) and the user's
 (`${pcpanel.root}/midi-templates/`, a same-id user template replaces a built-in). A template device's descriptor
@@ -642,7 +656,10 @@ across features), `EventWebSocket` at `/ws/events`, `EventBroadcaster`, `LocalHt
 `rest/model/` DTO+WS contract. Feature-specific resources live with their feature instead:
 device-management REST in `device/rest/` (`DeviceResource`, `SerialResource`, `MidiResource`),
 volume/overlay REST in `integration/volume/`, each external connector's REST in `integration/<name>/rest/`.
-The backend pushes device/state snapshots to the Angular UI over the socket. There is no separate window
+The backend pushes device/state snapshots to the Angular UI over the socket. A saved device that isn't connected is pushed too, as an offline `DeviceSnapshotDto` (`connected` false,
+built from its `DeviceSave` by `DeviceSnapshotDto.offline`): to every client on connect and when a device disconnects, and
+`EventBroadcaster.onSave` keeps the UI's offline list in step with the save (`device_removed` for one that left it). Such a
+device can be renamed, edited and lit (into its saved profile), and forgotten (`DELETE /api/devices/{serial}`, 409 while connected). There is no separate window
 framework — the "UI" is the browser served by Quinoa. `StaticCacheControl` (another `@Observes Router`
 filter) stamps `no-cache` on every UI path except the content-hashed bundle files — Quarkus's static
 default (`Cache-Control: immutable, max-age=86400`) otherwise keeps a browser on the previous release's

@@ -24,6 +24,47 @@ class XTouchOneTemplateTest {
     }
 
     @Test
+    void theEncoderIsPressedLikeAPcPanelKnob() {
+        var t = template();
+        assertTrue(t.controls().stream().noneMatch(c -> c.id().equals("pan-push")));
+        assertEquals(List.of(new Button("pan", true)), new MidiTemplateCodec(t).decode(new MidiMessage(0x90, 32, 127)));
+
+        var d = TemplateDescriptorFactory.build("midi", "X", t, new java.util.LinkedHashMap<>());
+        var dial = d.analogInputs().stream().filter(a -> a.id().equals("pan")).findFirst().orElseThrow();
+        var press = d.digitalInputs().stream().filter(a -> a.id().equals("pan")).findFirst().orElseThrow();
+        assertTrue(dial.hasButton());
+        assertEquals(dial.index(), press.index());
+        assertTrue(!press.standalone());
+    }
+
+    @Test
+    void transportAndNavigationShowIcons() {
+        var d = TemplateDescriptorFactory.build("midi", "X", template(), new java.util.LinkedHashMap<>());
+        var icons = d.layout().items().stream().filter(i -> i.icon() != null)
+                     .collect(java.util.stream.Collectors.toMap(com.getpcpanel.device.descriptor.DeviceLayout.Item::controlId, i -> i.icon()));
+
+        assertEquals("play", icons.get("play"));
+        assertEquals("rewind", icons.get("rewind"));
+        assertEquals("chevron-up", icons.get("up"));
+        assertEquals("zoom-in", icons.get("zoom"));
+    }
+
+    @Test
+    void theDisplayStripIsAssignmentSoloAndTime() {
+        var codec = new MidiTemplateCodec(template());
+
+        var assignment = codec.encodeText("assignment", "FO");
+        assertEquals(2, assignment.size());
+        assertEquals("b04a0f b04b06", hex(assignment), "rightmost character first, from CC 74");
+        assertEquals("90737f", hex(codec.encodeLight("solo-light", MidiTemplateCodec.LightState.on)));
+        assertEquals(10, codec.encodeText("timecode", "1").size());
+    }
+
+    private static String hex(java.util.List<byte[]> messages) {
+        return messages.stream().map(java.util.HexFormat.of()::formatHex).collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    @Test
     void shipsAndValidates() {
         assertTrue(MidiTemplateValidator.problems(template()).isEmpty());
     }

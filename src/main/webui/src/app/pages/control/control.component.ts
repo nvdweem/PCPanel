@@ -27,6 +27,7 @@ import { DeviceRendererComponent } from '../../devices/visual/device-renderer.co
 import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
 import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
+import { copyText } from '../../services/copy-text';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
 const SLOTS: readonly Slot[] = ['rotate', 'press', 'dblpress', 'hold', 'release'];
@@ -71,7 +72,10 @@ const KNOB_SLOTS: SlotView[] = [
   { slot: 'release', title: 'On release', glyph: '○' },
 ];
 /** A template field for what one output of the control shows. */
-interface OutputField { key: keyof OutputSetting; label: string; placeholder: string; context: TemplateContext; }
+interface OutputField { key: 'text' | 'condition'; label: string; placeholder: string; context: TemplateContext; }
+/** A level output: a motor fader moves with its actions or stays put; an LED ring can also show a value of its own. */
+interface LevelField { label: string; options: SegmentOption<LevelChoice>[]; context: TemplateContext; }
+type LevelChoice = 'actions' | 'none' | 'value';
 const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
 const TURN_SLOTS: SlotView[] = [KNOB_SLOTS[0]];
 const BUTTON_SLOTS: SlotView[] = KNOB_SLOTS.slice(1);
@@ -254,14 +258,34 @@ export class ControlComponent {
   /** The expanded action, as '<slot>:<i>'. */
   readonly expanded = signal<string | null>(null);
   readonly lightingMode = computed(() => this.lighting.config()?.lightingMode ?? null);
-  /** The Actions | Color switch: Actions is disabled on the logo, Color on a device without lights. */
-  readonly viewOptions = computed<SegmentOption<ControlView>[]>(() => [
-    { value: 'actions', label: 'Actions', icon: 'zap', disabled: this.isLogo() },
-    { value: 'color', label: 'Color', icon: 'droplet', disabled: !this.lighting.hasGlobalLighting() },
-  ]);
-  /** The view shown: the page-wide choice, unless this control has only the other one. */
-  readonly view = computed<ControlView>(() =>
-    this.isLogo() ? 'color' : !this.lighting.hasGlobalLighting() ? 'actions' : this.views.view());
+  /** The device's views: Color when it has colored lights, Outputs when it shows things (motor faders, rings, lights,
+   *  displays); each is disabled on a control without it. */
+  readonly viewOptions = computed<SegmentOption<ControlView>[]>(() => {
+    const options: SegmentOption<ControlView>[] = [{ value: 'actions', label: 'Actions', icon: 'zap', disabled: !this.hasActions() }];
+    if (this.lighting.hasGlobalLighting()) options.push({ value: 'color', label: 'Color', icon: 'droplet', disabled: this.isOutput() });
+    if (this.deviceHasOutputs()) options.push({ value: 'outputs', label: 'Outputs', icon: 'monitor', disabled: !this.hasOutputs() });
+    return options;
+  });
+  /** The view shown: the page-wide choice when this control has it, else the first view it has. */
+  readonly view = computed<ControlView>(() => {
+    const options = this.viewOptions().filter(o => !o.disabled);
+    const choice = this.views.view();
+    return options.some(o => o.value === choice) ? choice : options[0]?.value ?? 'actions';
+  });
+  readonly hasActions = computed(() => !this.isLogo() && !this.isOutput());
+  /** A control without actions (the logo, a display) makes its own view the choice, however the page was opened. */
+  private readonly ownViewChosen = effect(() => {
+    if (!this.hasActions()) {
+      const own: ControlView = this.isLogo() ? 'color' : 'outputs';
+      if (untracked(this.views.view) !== own) untracked(() => this.views.set(own));
+    }
+  });
+  readonly deviceHasOutputs = computed(() => {
+    const d = this.caps.descriptor();
+    return !!d?.layout && (d.analogOutputs.length > 0 || d.lightOutputs.length > 0
+      || d.layout.items.some(i => i.kind === 'display' || i.kind === 'segmentDisplay'));
+  });
+  readonly hasOutputs = computed(() => this.outputFields().length > 0 || !!this.levelField());
   /** The overlay icon whose picker is open. */
   readonly iconPickerOpen = signal<OverlayIconKey | null>(null);
 
@@ -383,7 +407,9 @@ export class ControlComponent {
     const height = rail.offsetHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
     const availableHeight = height - rowTop - parseFloat(getComputedStyle(row).marginBottom) - parseFloat(style.paddingBottom);
     const fit = Math.min(availableWidth / (rect.width / zoom), availableHeight / (rect.height / zoom));
-    const next = Math.max(MIN_RAIL_DEVICE_ZOOM, Math.min(RAIL_DEVICE_ZOOM, Math.floor(fit * 100) / 100));
+    // A PCPanel keeps about its own size; a template device (drawn small, with many controls) uses the room there is.
+    const max = this.caps.descriptor()?.layout ? Number.POSITIVE_INFINITY : RAIL_DEVICE_ZOOM;
+    const next = Math.max(MIN_RAIL_DEVICE_ZOOM, Math.min(max, Math.floor(fit * 100) / 100));
     if (Math.abs(next - zoom) >= 0.01) this.railZoom.set(next);
   }
 
@@ -669,7 +695,7 @@ export class ControlComponent {
     if (display) {
       const context = { serial: this.serial(), control: idx, slot: 'display' }; // renders as the device does: for its fader
       fields.push(display.kind === 'segmentDisplay'
-        ? { key: 'text', label: 'Shows', placeholder: 'The time', context }
+        ? { key: 'text', label: 'Shows', placeholder: 'The time, or the running bank on a short one', context }
         : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader', context });
     }
     if (d.lightOutputs.some(l => l.index === idx)) {
@@ -677,6 +703,39 @@ export class ControlComponent {
     }
     return fields;
   });
+  readonly compareExample = '{{#if x > 70}}on{{/if}}';
+
+  /** Puts an example on the clipboard, to paste where it is wanted; the field keeps what it holds. */
+  copyExample(template: string): void {
+    copyText(template).then(
+      () => this.toast.show('Copied'),
+      () => this.toast.show('Could not copy', { kind: 'error' }));
+  }
+  /** Light conditions to start from; every name in them is a template variable that exists. */
+  readonly conditionExamples: { template: string; text: string }[] = [
+    { template: '{{ muted }}', text: 'On while what its actions control is muted' },
+    { template: '{{ audio.defaultInput.muted }}', text: 'On while the default microphone is muted' },
+    { template: '{{ discord.selfMuted }}', text: 'On while your Discord microphone is muted' },
+    { template: '{{#if audio.defaultOutput.volume > 70}}on{{/if}}', text: 'On while the default output is above 70 %' },
+    { template: '{{#if audio.defaultInput.muted}}blink{{/if}}', text: 'Blinks while the default microphone is muted' },
+  ];
+
+  /** The control's motor fader or LED ring, when it has one. */
+  readonly levelField = computed<LevelField | null>(() => {
+    const d = this.caps.descriptor();
+    if (!d?.layout || this.isLogo() || !d.analogOutputs.some(o => o.index === this.idx())) return null;
+    const fader = d.layout.items.some(i => i.index === this.idx() && i.kind === 'fader');
+    const context = this.templateContext('rotate');
+    return fader
+      ? { label: 'Moves with', options: [{ value: 'actions', label: 'Its actions' }, { value: 'none', label: 'Nothing' }], context }
+      : { label: 'Shows', options: [{ value: 'actions', label: "Its actions' level" }, { value: 'none', label: 'Nothing' }, { value: 'value', label: 'A value' }], context };
+  });
+  readonly levelChoice = computed<LevelChoice>(() => (this.outputSetting().level as LevelChoice | undefined) ?? 'actions');
+
+  setLevel(choice: LevelChoice): void {
+    this.setOutputs({ level: choice === 'actions' ? undefined : choice, ...(choice === 'value' ? {} : { levelValue: undefined }) });
+  }
+
   /** The edited profile's output setting for this control, as the backend last sent it, with edits not yet saved. */
   private readonly pendingOutput = signal<OutputSetting | null>(null);
   readonly outputSetting = computed<OutputSetting>(() => this.pendingOutput() ?? this.savedOutput());
@@ -691,8 +750,12 @@ export class ControlComponent {
   private outputTimer?: ReturnType<typeof setTimeout>;
   private outputSave?: () => void;
 
-  setOutput(key: keyof OutputSetting, value: string): void {
-    const next: OutputSetting = { ...this.outputSetting(), [key]: value || undefined };
+  setOutput(key: 'text' | 'condition' | 'levelValue', value: string): void {
+    this.setOutputs({ [key]: value || undefined });
+  }
+
+  private setOutputs(change: Partial<OutputSetting>): void {
+    const next: OutputSetting = { ...this.outputSetting(), ...change };
     // the control being edited now: the save goes there even if the page has moved on by then
     const target = { serial: this.serial(), profile: this.targetProfile(), index: this.idx() };
     this.pendingOutput.set(next);
@@ -767,7 +830,8 @@ function emptyCommands(): Commands {
 }
 
 function normalizeOutput(o: OutputSetting): OutputSetting {
-  return { text: o.text || undefined, condition: o.condition || undefined };
+  return { text: o.text || undefined, condition: o.condition || undefined,
+    level: o.level && o.level !== 'actions' ? o.level : undefined, levelValue: o.levelValue || undefined };
 }
 
 function clone<T>(v: T | undefined): T | undefined {

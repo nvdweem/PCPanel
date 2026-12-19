@@ -68,6 +68,8 @@ public class FeedbackService {
     static final long TICK_MILLIS = 100;
     /** The default of a timecode display: the time of day, as the hours, minutes and seconds of a Mackie timecode. */
     static final String TIME_FORMAT = " %02d%02d%02d   ";
+    /** A segment display this short shows the running bank by default, a longer one the time. */
+    static final int SHORT_SEGMENTS = 3;
     static final String DEFAULT_DISPLAY = "{{ name }}";
 
     @Inject Instance<MidiProvider> midi;
@@ -275,12 +277,7 @@ public class FeedbackService {
         for (var output : out.outputs()) {
             try {
                 switch (output.kind()) {
-                    case level -> {
-                        var position = position(serial, profile, output.index(), tick);
-                        if (position != null) {
-                            out.writeLevel(output.index(), position);
-                        }
-                    }
+                    case level -> showLevel(out, serial, profile, output, tick);
                     case light -> {
                         var setting = outputSetting(serial, profile, output.index());
                         var ownCondition = setting != null && StringUtils.isNotBlank(setting.getCondition());
@@ -293,6 +290,52 @@ public class FeedbackService {
             } catch (RuntimeException e) {
                 log.debug("Feedback for {} control {} failed", serial, output.index(), e);
             }
+        }
+    }
+
+    /** A fader or ring shows its actions' level, nothing, or a value of its own (the actions' level still seeds an encoder). */
+    private void showLevel(FeedbackOutputs out, String serial, Profile profile, Output output, boolean tick) {
+        var setting = outputSetting(serial, profile, output.index());
+        var source = setting == null || setting.getLevel() == null ? OutputSetting.LevelSource.actions : setting.getLevel();
+        var position = position(serial, profile, output.index(), tick);
+        switch (source) {
+            case actions -> {
+                if (position != null) {
+                    out.writeLevel(output.index(), position);
+                }
+            }
+            case none -> {
+                if (output.controlKind() != ControlKind.fader) { // a ring goes dark; a fader stays where it is put
+                    out.showLevel(output.index(), 0);
+                }
+                if (position != null) {
+                    out.seedLevel(output.index(), position);
+                }
+            }
+            case value -> {
+                if (position != null) {
+                    out.seedLevel(output.index(), position);
+                }
+                var value = levelValue(serial, profile, output.index(), setting.getLevelValue());
+                if (value != null) {
+                    out.showLevel(output.index(), value);
+                }
+            }
+        }
+    }
+
+    /** A level template's number, 0–100, as 0–255; null when it renders no number. */
+    @Nullable
+    private Integer levelValue(String serial, Profile profile, int index, @Nullable String template) {
+        if (StringUtils.isBlank(template)) {
+            return null;
+        }
+        var rendered = render(template, new TemplateScope(serial, index, false, baseLayer.effectiveDial(serial, profile, index), null, null, null));
+        try {
+            var number = Double.parseDouble(StringUtils.trimToEmpty(rendered).replace(',', '.').replace("%", ""));
+            return (int) Math.round(Math.clamp(number, 0, 100) * 255 / 100);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -369,6 +412,11 @@ public class FeedbackService {
         var setting = outputSetting(serial, profile, output.index());
         var template = setting == null ? null : setting.getText();
         if (StringUtils.isBlank(template)) {
+            if (output.controlKind() == ControlKind.segmentDisplay && output.width() > 0 && output.width() <= SHORT_SEGMENTS) {
+                // a few digits (an assignment display): the start of the running bank's name, blank without banks
+                var bank = baseLayer.activeBankName(serial, profile, attachedControl(out).orElse(output.index()));
+                return bank == null ? "" : StringUtils.left(bank, output.width()).toUpperCase(Locale.ROOT);
+            }
             if (output.controlKind() == ControlKind.segmentDisplay) {
                 var now = LocalTime.now();
                 return TIME_FORMAT.formatted(now.getHour(), now.getMinute(), now.getSecond());

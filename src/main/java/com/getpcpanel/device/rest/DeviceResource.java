@@ -91,11 +91,29 @@ public class DeviceResource {
     @Path("/{serial}/name")
     @Consumes(MediaType.TEXT_PLAIN)
     public Response renameDevice(@PathParam("serial") String serial, String name) {
-        var device = deviceHolder.getDevice(serial).orElseThrow(NotFoundException::new);
-        device.setDisplayName(name);
+        var live = deviceHolder.getDevice(serial);
+        if (live.isPresent()) {
+            live.get().setDisplayName(name);
+        } else {
+            getDeviceSave(serial).setDisplayName(name); // a saved device that isn't connected
+        }
         saveService.save();
         eventBus.fire(new DeviceRenamedEvent(serial, name));
         return Response.ok().build();
+    }
+
+    /** Forgets a saved device that isn't connected; 409 while it is (it would be added back). */
+    @DELETE
+    @Path("/{serial}")
+    public Response removeDevice(@PathParam("serial") String serial) {
+        if (deviceHolder.getDevice(serial).isPresent()) {
+            return Response.status(Response.Status.CONFLICT).build();
+        }
+        if (saveService.get().getDevices().remove(serial) == null) {
+            throw new NotFoundException("Device not found: " + serial);
+        }
+        saveService.save();
+        return Response.noContent().build();
     }
 
     // ── Profiles ──────────────────────────────────────────────────────────────
@@ -303,7 +321,7 @@ public class DeviceResource {
             @PathParam("index") int index,
             OutputSetting setting) {
         var data = getProfile(serial, profileName).getOutputData();
-        if (setting == null || (StringUtils.isBlank(setting.getText()) && StringUtils.isBlank(setting.getCondition()))) {
+        if (setting == null || setting.isEmpty()) {
             data.remove(index);
         } else {
             data.put(index, setting);
@@ -355,7 +373,16 @@ public class DeviceResource {
     @PUT
     @Path("/{serial}/lighting")
     public Response setLighting(@PathParam("serial") String serial, LightingConfig config) {
-        var device = deviceHolder.getDevice(serial).orElseThrow(NotFoundException::new);
+        var live = deviceHolder.getDevice(serial);
+        if (live.isEmpty()) { // a saved device that isn't connected: its current profile keeps the lighting for when it is
+            var deviceSave = getDeviceSave(serial);
+            deviceSave.getProfile(deviceSave.getCurrentProfileName()).or(() -> deviceSave.getProfiles().stream().findFirst())
+                      .orElseThrow(NotFoundException::new).setLightingConfig(config);
+            saveService.save();
+            eventBus.fire(new LightingChangedEvent(serial, config));
+            return Response.ok().build();
+        }
+        var device = live.get();
         if (config.getGlobalBrightness() != device.getSavedLightingConfig().getGlobalBrightness()) {
             // Moving the brightness slider takes over from a brightness a button set.
             brightnessService.clearButtonBrightness(serial);

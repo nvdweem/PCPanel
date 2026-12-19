@@ -119,25 +119,39 @@ public class PlatformResource {
     }
 
     /**
-     * The working directory's git directory, handling the worktree case where {@code .git} is a file
-     * pointing at the real gitdir. Null when not in a git checkout (e.g. an installed build).
+     * The git directory of the checkout this build runs from: found from the working directory, else from the executable's
+     * folder (a build started from its {@code target} folder), each searched upwards. Null outside a checkout (an installed
+     * build).
      */
     @Nullable
     private static Path gitDir() {
+        var found = findGitDir(Path.of("").toAbsolutePath());
+        if (found == null) {
+            var exe = ProcessHandle.current().info().command().map(Path::of).map(Path::getParent).orElse(null);
+            found = exe == null ? null : findGitDir(exe);
+        }
+        return found;
+    }
+
+    /** The git directory of the checkout holding {@code start}, following a worktree's {@code .git} pointer file. */
+    @Nullable
+    static Path findGitDir(Path start) {
         try {
-            var git = Path.of(".git");
-            if (!Files.exists(git)) {
-                return null;
+            for (var dir = start.toAbsolutePath(); dir != null; dir = dir.getParent()) {
+                var git = dir.resolve(".git");
+                if (Files.isDirectory(git)) {
+                    return git;
+                }
+                if (Files.isRegularFile(git)) {
+                    var pointer = Files.readString(git).trim(); // "gitdir: <path>"
+                    var target = Path.of(pointer.startsWith("gitdir:") ? pointer.substring("gitdir:".length()).trim() : pointer);
+                    return dir.resolve(target).normalize();
+                }
             }
-            if (Files.isDirectory(git)) {
-                return git;
-            }
-            var pointer = Files.readString(git).trim(); // "gitdir: <path>"
-            return Path.of(pointer.startsWith("gitdir:") ? pointer.substring("gitdir:".length()).trim() : pointer);
         } catch (Exception e) { // NOSONAR - best-effort dev convenience, never fatal
             log.debug("Could not locate git dir for build label", e);
-            return null;
         }
+        return null;
     }
 
     /** Current git branch (or short sha when detached); null outside a checkout. Best-effort. */

@@ -3,15 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 /**
  * "Modern" style knob graphic: LED ring + brushed cap + value pointer.
  * value is 0–100; pointer angle = -135° + value × 2.7 (a 270° sweep, gap at
- * the bottom). Color is the resolved LED hex; `selected` overrides to red,
- * `off` to an unlit gray. Animated modes are driven by the anim* inputs.
+ * the bottom). Color is the resolved LED hex; `off` turns it an unlit gray. Animated modes are driven by the anim* inputs.
  */
 @Component({
   selector: 'pc-knob',
   standalone: true,
   template: `
     <div class="knob" [style.width.px]="size()" [style.height.px]="size()">
-      <div class="ring" [class]="off() || selected() ? '' : animClass()"
+      <div class="ring" [class]="off() ? '' : animClass()"
            [style.border-color]="ringColor()"
            [style.box-shadow]="ringGlow()"
            [style.--anim-duration]="animDuration()"
@@ -40,7 +39,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 export class PcKnobComponent {
   readonly value = input<number>(0);          // 0–100
   readonly color = input<string>('#FFB020');
-  readonly selected = input<boolean>(false);
   readonly off = input<boolean>(false);
   readonly size = input<number>(56);
   readonly glow = input<boolean>(true);
@@ -52,11 +50,10 @@ export class PcKnobComponent {
   readonly inset = computed(() => Math.round(this.size() * 0.16));
 
   readonly ringColor = computed(() =>
-    this.off() ? 'var(--raised-line)' : this.selected() ? 'var(--selected)' : this.color());
+    this.off() ? 'var(--raised-line)' : this.color());
 
   readonly ringGlow = computed(() => {
     if (this.off() || !this.glow()) return 'none';
-    if (this.selected()) return '0 0 20px rgba(255,77,77,0.6)';
     return `0 0 16px ${this.color()}5A`;
   });
 }

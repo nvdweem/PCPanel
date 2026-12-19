@@ -58,6 +58,11 @@ export class DeviceService {
     return this.http.post(`${this.serialBase}/maple`, req, {responseType: 'text'});
   }
 
+  /** Forgets a saved device that isn't connected. */
+  removeDevice(serial: string): Observable<void> {
+    return this.http.delete<void>(`/api/devices/${seg(serial)}`);
+  }
+
   removeMaple(id: string): Observable<void> {
     return this.http.delete<void>(`${this.serialBase}/maple/${seg(id)}`);
   }

@@ -29,6 +29,7 @@ import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DigitalInputSpec;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
+import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
 import com.getpcpanel.device.provider.DeviceProvider;
 import com.getpcpanel.device.provider.midi.MidiProtocol.MidiEvent;
@@ -467,9 +468,9 @@ public class MidiProvider implements DeviceProvider {
                     device.sample(id, codec.encodeLevel(id, 191), true);
                 }
                 if (MidiTemplateCodec.showsLight(control)) {
-                    device.sample(id, codec.encodeLight(id, MidiTemplateCodec.LightState.on), false);
+                    device.sampleLight(id, codec.encodeLight(id, MidiTemplateCodec.LightState.on), MidiTemplateCodec.LightState.on);
                     testPause.accept(700);
-                    device.sample(id, codec.encodeLight(id, MidiTemplateCodec.LightState.off), false);
+                    device.sampleLight(id, codec.encodeLight(id, MidiTemplateCodec.LightState.off), MidiTemplateCodec.LightState.off);
                 }
                 if (MidiTemplateCodec.showsText(control)) {
                     device.sample(id, codec.encodeText(id, "PCPanel"), false);
@@ -741,7 +742,7 @@ public class MidiProvider implements DeviceProvider {
                             list.add(new Output(idx, control.id(), control.kind(), Kind.light));
                         }
                         if (MidiTemplateCodec.showsText(control)) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.text));
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.text, MidiTemplateCodec.textWidth(control)));
                         }
                     }
                 }
@@ -752,17 +753,29 @@ public class MidiProvider implements DeviceProvider {
 
         @Override
         public synchronized void writeLevel(int index, int value) {
+            seedLevel(index, value);
+            var control = controlAt(index);
+            if (control != null && control.kind().relative() && movedRecently(control.id())) {
+                return; // being turned: its own position is newer than the level read back
+            }
+            showLevel(index, value);
+        }
+
+        @Override
+        public synchronized void seedLevel(int index, int value) {
+            var control = controlAt(index);
+            if (control != null && control.kind().relative() && !movedRecently(control.id())) {
+                codec.seed(control.id(), Math.clamp(value, 0, 255));
+            }
+        }
+
+        @Override
+        public synchronized void showLevel(int index, int value) {
             var control = controlAt(index);
             if (control == null || sampling.contains(control.id())) {
                 return;
             }
             var v = Math.clamp(value, 0, 255);
-            if (control.kind().relative()) {
-                if (movedRecently(control.id())) {
-                    return; // being turned: its own position is newer than the level read back
-                }
-                codec.seed(control.id(), v);
-            }
             if (control.kind() == MidiTemplate.ControlKind.fader && handOn(control.id())) {
                 return;
             }
@@ -772,6 +785,39 @@ public class MidiProvider implements DeviceProvider {
             send(codec.encodeLevel(control.id(), v));
             shown.put(control.id(), v);
             levelSentAt.put(control.id(), clock.getAsLong());
+            fireShown();
+        }
+
+        /** Reports what the outputs show; a device without a template (one being learned) has no outputs to report. */
+        private void fireShown() {
+            if (template == null) {
+                return;
+            }
+            eventBus.fire(new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights()));
+        }
+
+        /** Which lights were last told to show, by index: on or blink. */
+        private Map<Integer, String> shownLights() {
+            var lights = new HashMap<Integer, String>();
+            for (var control : template.controls()) {
+                var idx = templateIndex.get(control.id());
+                if (idx != null && shown.get(control.id()) instanceof MidiTemplateCodec.LightState state && state != MidiTemplateCodec.LightState.off) {
+                    lights.put(idx, state.name());
+                }
+            }
+            return lights;
+        }
+
+        /** What each level output was last sent, by index. */
+        private Map<Integer, Integer> shownLevels() {
+            var levels = new HashMap<Integer, Integer>();
+            for (var control : template.controls()) {
+                var idx = templateIndex.get(control.id());
+                if (idx != null && MidiTemplateCodec.showsLevel(control) && shown.get(control.id()) instanceof Integer level) {
+                    levels.put(idx, level);
+                }
+            }
+            return levels;
         }
 
         @Override
@@ -782,6 +828,7 @@ public class MidiProvider implements DeviceProvider {
             }
             send(codec.encodeLight(control.id(), state));
             shown.put(control.id(), state);
+            fireShown();
         }
 
         @Override
@@ -881,7 +928,16 @@ public class MidiProvider implements DeviceProvider {
         /** Ends an output test; what the device showed of the control is no longer known, so the next refresh sends it. */
         synchronized void endSample(String controlId) {
             sampling.remove(controlId);
-            shown.remove(controlId);
+            if (shown.remove(controlId) instanceof MidiTemplateCodec.LightState) {
+                fireShown();
+            }
+        }
+
+        /** Lights a control's light for an output test, shown in the drawing as it is on the device. */
+        synchronized void sampleLight(String controlId, List<byte[]> messages, MidiTemplateCodec.LightState state) {
+            send(messages);
+            shown.put(controlId, state);
+            fireShown();
         }
 
         private void send(List<byte[]> messages) {

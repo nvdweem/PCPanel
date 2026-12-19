@@ -5,10 +5,16 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
+
+import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputBinding;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputType;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputRecipe;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
 
@@ -17,6 +23,16 @@ public final class MidiTemplateValidator {
     static final int MAX_PATTERN_LENGTH = 1024;
     /** The largest step a relative control may move per tick, so a wheel's wrap can be told from a turn. */
     static final int MAX_STEP = 32;
+    /** A decoration picture's data URL, at most: the whole template must stay under the import limit. */
+    static final int MAX_IMAGE_LENGTH = 96 * 1024;
+    static final int MAX_DECORATIONS = 100;
+    static final int MIN_RING_LEDS = 3;
+    static final int MAX_RING_LEDS = 32;
+    static final int MAX_DECORATION_TEXT = 64;
+    /** A picture embedded in the template, never a link: a shared template must not load anything from elsewhere. */
+    private static final Pattern IMAGE = Pattern.compile("data:image/(?:png|jpeg|webp|svg\\+xml);base64,[A-Za-z0-9+/]+={0,2}");
+    private static final Pattern COLOR = Pattern.compile("#[0-9A-Fa-f]{6}");
+    private static final Set<String> ALIGNS = Set.of("start", "center", "end");
     private static final Pattern SYSEX_PATTERN = Pattern.compile("(?:\\s*(?:[0-9A-Fa-f]{2}|\\{text:\\d{1,3}}|\\{value7}))*\\s*");
 
     private MidiTemplateValidator() {
@@ -49,7 +65,24 @@ public final class MidiTemplateValidator {
                 problems.add("Control " + name + " has no kind");
                 continue;
             }
+            if (control.icon() != null && !control.icon().matches("[a-z0-9-]{1,32}")) {
+                problems.add("Control " + name + " has an icon that is not an icon name");
+            }
+            for (var color : new String[] { control.buttonColor(), control.lightColor() }) {
+                if (color != null && !COLOR.matcher(color).matches()) {
+                    problems.add("Control " + name + " has color '" + color + "', not #RRGGBB");
+                }
+            }
+            if (control.ringLeds() != null) {
+                var round = control.kind() == MidiTemplate.ControlKind.knob || control.kind() == MidiTemplate.ControlKind.encoder
+                        || control.kind() == MidiTemplate.ControlKind.wheel;
+                if (!round || control.ringLeds() < MIN_RING_LEDS || control.ringLeds() > MAX_RING_LEDS) {
+                    problems.add("Control " + name + " has " + control.ringLeds() + " LEDs in a ring; a knob, encoder or wheel has "
+                            + MIN_RING_LEDS + "–" + MAX_RING_LEDS);
+                }
+            }
             checkInput(control, name, problems);
+            checkPush(control, name, problems);
             sources(control).forEach(source -> {
                 var other = listening.putIfAbsent(source, name);
                 if (other != null) {
@@ -59,7 +92,51 @@ public final class MidiTemplateValidator {
             checkOutputs(control, name, problems);
             checkRect(t, control, name, problems);
         }
+        checkDecorations(t, problems);
         return problems;
+    }
+
+    private static void checkDecorations(MidiTemplate t, List<String> problems) {
+        if (t.layout() == null) {
+            return;
+        }
+        var decorations = t.layout().decorations();
+        if (decorations.size() > MAX_DECORATIONS) {
+            problems.add("The layout has more than " + MAX_DECORATIONS + " decorations");
+        }
+        for (int i = 0; i < decorations.size(); i++) {
+            var d = decorations.get(i);
+            var name = "Decoration " + (i + 1);
+            if (d.kind() == null) {
+                problems.add(name + " has no kind");
+                continue;
+            }
+            if (d.kind() == MidiTemplate.DecorationKind.text && (StringUtils.isBlank(d.text()) || d.text().length() > MAX_DECORATION_TEXT)) {
+                problems.add(name + " needs text of at most " + MAX_DECORATION_TEXT + " characters");
+            }
+            if (d.size() != null && (d.size() <= 0 || d.size() > t.layout().height())) {
+                problems.add(name + " has a text size outside the layout");
+            }
+            if (d.align() != null && !ALIGNS.contains(d.align())) {
+                problems.add(name + " has align '" + d.align() + "', not start, center or end");
+            }
+            if (d.color() != null && !COLOR.matcher(d.color()).matches()) {
+                problems.add(name + " has a color that is not #RRGGBB");
+            }
+            if (d.kind() == MidiTemplate.DecorationKind.image) {
+                if (d.image() == null || d.image().length() > MAX_IMAGE_LENGTH || !IMAGE.matcher(d.image()).matches()) {
+                    problems.add(name + " needs a picture embedded as PNG, JPEG, WebP or SVG of at most " + MAX_IMAGE_LENGTH / 1024 + " KB");
+                }
+            } else if (d.image() != null) {
+                problems.add(name + " is not a picture but carries one");
+            }
+            var r = d.rect();
+            if (r == null || r.w() <= 0 || r.h() <= 0) {
+                problems.add(name + " has no size");
+            } else if (r.x() < 0 || r.y() < 0 || r.x() + r.w() > t.layout().width() || r.y() + r.h() > t.layout().height()) {
+                problems.add(name + " lies outside the layout");
+            }
+        }
     }
 
     private static void checkInput(TemplateControl control, String name, List<String> problems) {
@@ -130,9 +207,30 @@ public final class MidiTemplateValidator {
     }
 
     /** The messages a control's input listens to ({@code cc:0:7}); a 14-bit control change also takes its fine-part number. */
+    private static void checkPush(TemplateControl control, String name, List<String> problems) {
+        var push = control.push();
+        if (push == null) {
+            return;
+        }
+        if (control.kind() != ControlKind.knob && control.kind() != ControlKind.encoder && control.kind() != ControlKind.wheel) {
+            problems.add("Control " + name + " is not a knob, so it has no push");
+        } else if (push.type() != InputType.note && push.type() != InputType.ccButton) {
+            problems.add("Control " + name + " has a push that is not a note or a button CC");
+        }
+    }
+
+    /** The messages a control listens to: its input, and a knob's push. */
     private static List<String> sources(TemplateControl control) {
-        var input = control.input();
-        if (input == null || input.type() == null || control.kind().outputOnly()) {
+        if (control.kind().outputOnly()) {
+            return List.of();
+        }
+        var out = new ArrayList<>(messages(control.input()));
+        out.addAll(messages(control.push()));
+        return out;
+    }
+
+    private static List<String> messages(@Nullable InputBinding input) {
+        if (input == null || input.type() == null) {
             return List.of();
         }
         return switch (input.type()) {

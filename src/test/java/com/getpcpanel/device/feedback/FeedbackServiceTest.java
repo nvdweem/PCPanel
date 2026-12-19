@@ -41,6 +41,7 @@ class FeedbackServiceTest {
     private static final int PLAY = 1;
     private static final int STRIP = 2;
     private static final int TIME = 3;
+    private static final int ASSIGN = 4;
 
     private FakeOutputs outputs;
     private Profile profile;
@@ -202,6 +203,45 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void aShortSegmentDisplayShowsTheRunningBank() {
+        service.refresh();
+        assertEquals("", outputs.texts.get(ASSIGN), "no banks: blank");
+
+        profile.getBanks().put(FADER, new com.getpcpanel.profile.dto.ControlBanks("Focus", java.util.List.of(new com.getpcpanel.profile.dto.Bank("d", "Discord", null, null))));
+        service.refresh();
+        assertEquals("FO", outputs.texts.get(ASSIGN));
+    }
+
+    @Test
+    void aFaderSetToMoveWithNothingStaysWhereItIs() {
+        profile.setDialData(FADER, commands(new LevelCommand(0.5f)));
+        var setting = new OutputSetting();
+        setting.setLevel(OutputSetting.LevelSource.none);
+        profile.getOutputData().put(FADER, setting);
+
+        service.refresh();
+
+        assertTrue(outputs.levels.isEmpty());
+        assertTrue(outputs.shownLevels.isEmpty());
+    }
+
+    @Test
+    void aLevelCanShowAValueOfItsOwn() {
+        profile.setDialData(FADER, commands(new LevelCommand(0.5f)));
+        var setting = new OutputSetting();
+        setting.setLevel(OutputSetting.LevelSource.value);
+        setting.setLevelValue("{{ 25 }}");
+        profile.getOutputData().put(FADER, setting);
+        service.rendered = "25";
+
+        service.refresh();
+
+        assertEquals(64, outputs.shownLevels.get(FADER), "25 of 100");
+        assertEquals(127, outputs.seeds.get(FADER), "what the control turns from is still its actions' level");
+        assertTrue(outputs.levels.isEmpty(), "only the value shows");
+    }
+
+    @Test
     void displayShowsItsTextTemplate() {
         profile.getOutputData().put(STRIP, new OutputSetting("Hello", null));
 
@@ -328,10 +368,15 @@ class FeedbackServiceTest {
             return List.of(new Output(FADER, "fader", ControlKind.fader, Kind.level),
                     new Output(PLAY, "play", ControlKind.button, Kind.light),
                     new Output(STRIP, "strip", ControlKind.display, Kind.text),
-                    new Output(TIME, "time", ControlKind.segmentDisplay, Kind.text));
+                    new Output(TIME, "time", ControlKind.segmentDisplay, Kind.text),
+                    new Output(ASSIGN, "assign", ControlKind.segmentDisplay, Kind.text, 2));
         }
 
         @Override public void writeLevel(int index, int value) { levels.put(index, value); }
+        final Map<Integer, Integer> shownLevels = new java.util.HashMap<>();
+        @Override public void showLevel(int index, int value) { shownLevels.put(index, value); }
+        final Map<Integer, Integer> seeds = new java.util.HashMap<>();
+        @Override public void seedLevel(int index, int value) { seeds.put(index, value); }
         @Override public void writeLight(int index, LightState state) { lights.put(index, state); }
         @Override public void writeText(int index, String text) { texts.put(index, text); }
         @Override public void blank() { blanks++; }

@@ -585,6 +585,21 @@ export interface CurvePoint {
     y: number;
 }
 
+export interface Decoration {
+    align?: string;
+    color?: string;
+    h: number;
+    index: number;
+    kind: string;
+    picture?: string;
+    rotation?: number;
+    size?: number;
+    text?: string;
+    w: number;
+    x: number;
+    y: number;
+}
+
 export interface DeviceAction {
 }
 
@@ -621,6 +636,7 @@ export interface DeviceDto {
 }
 
 export interface DeviceLayout {
+    decorations?: Decoration[];
     height: number;
     items: Item[];
     width: number;
@@ -640,6 +656,7 @@ export interface DeviceSnapshotDto extends WsEvent {
     baseLayerSnapshot?: ProfileSnapshotDto;
     brightnessOwner?: BrightnessOwner;
     buttonCount: number;
+    connected: boolean;
     currentProfile: string;
     currentProfileSnapshot: ProfileSnapshotDto;
     descriptor: DeviceDescriptor;
@@ -649,6 +666,8 @@ export interface DeviceSnapshotDto extends WsEvent {
     hasLogoLed: boolean;
     lightingConfig: LightingConfig;
     logoColor: string;
+    outputLevels: { [index: string]: number };
+    outputLights: { [index: string]: string };
     profiles: string[];
     serial: string;
     sliderColors: string[][];
@@ -820,11 +839,16 @@ export interface InstalledAppDto {
 }
 
 export interface Item {
+    buttonColor?: string;
     controlId: string;
     h: number;
+    hideLabel: boolean;
+    icon?: string;
     index: number;
     kind: string;
     label: string;
+    lightColor?: string;
+    ringLeds?: number;
     rotation?: number;
     w: number;
     x: number;
@@ -989,6 +1013,8 @@ export interface OutputCommandModule extends CommandModule {
 
 export interface OutputSetting {
     condition?: string;
+    level?: LevelSource;
+    levelValue?: string;
     text?: string;
 }
 
@@ -1405,6 +1431,11 @@ export interface WsDeviceDisconnectedEvent extends WsEvent {
     type: "device_disconnected";
 }
 
+export interface WsDeviceRemovedEvent extends WsEvent {
+    serial: string;
+    type: "device_removed";
+}
+
 export interface WsDeviceRenamedEvent extends WsEvent {
     displayName: string;
     serial: string;
@@ -1412,7 +1443,7 @@ export interface WsDeviceRenamedEvent extends WsEvent {
 }
 
 export interface WsEvent {
-    type: "device_snapshot" | "alerts_lit" | "assignment_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_renamed" | "history_changed" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "profile_switched" | "visual_colors_changed";
+    type: "device_snapshot" | "alerts_lit" | "assignment_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_levels" | "profile_switched" | "visual_colors_changed";
 }
 
 export interface WsHistoryChangedEvent extends WsEvent {
@@ -1450,6 +1481,13 @@ export interface WsOutputChangedEvent extends WsEvent {
     profile: string;
     serial: string;
     type: "output_changed";
+}
+
+export interface WsOutputLevelsEvent extends WsEvent {
+    levels: { [index: string]: number };
+    lights: { [index: string]: string };
+    serial: string;
+    type: "output_levels";
 }
 
 export interface WsProfileSwitchedEvent extends WsEvent {
@@ -1508,6 +1546,8 @@ export type KeystrokeType = "KEY" | "TEXT";
 
 export type Kinds = "dial" | "button" | "dblbutton" | "releasebutton" | "holdbutton";
 
+export type LevelSource = "actions" | "none" | "value";
+
 export type LightColorModel = "NONE" | "MONOCHROME" | "RGB" | "SCALAR_0_254";
 
 export type LightGroupKind = "DIAL" | "SLIDER" | "SLIDER_LABEL" | "LOGO" | "GENERIC";
@@ -1546,4 +1586,4 @@ export type VolumeButton = "mute" | "next" | "prev" | "stop" | "playPause";
 
 export type WaveLinkCommandTarget = "Input" | "Channel" | "Mix" | "Output" | "MixMaster";
 
-export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent;
+export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent;

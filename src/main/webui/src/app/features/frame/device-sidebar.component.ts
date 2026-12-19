@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
 import { SettingsService } from '../../services/settings.service';
 import { PlatformService } from '../../services/platform.service';
 import { IntegrationDataService } from '../commands/integration-data.service';
-import { IconComponent, StatusDotComponent } from '../../ui';
+import { IconComponent, SelectComponent, SelectOption, StatusDotComponent, ToastService } from '../../ui';
+import { DeviceService } from '../../services/device.service';
 import { AddDeviceModalComponent } from '../../pages/home/add-device-modal.component';
-import { DeviceSnapshotDto } from '../../models/generated/backend.types';
+import { DeviceSnapshotDto, MidiTemplateInfoDto } from '../../models/generated/backend.types';
 import { SIDEBAR_RAIL, SIDEBAR_SNAP, SidebarLayoutService } from './sidebar-layout.service';
 
 /** `tab` is the integration's section in Settings, which a click on the row opens. */
@@ -20,10 +21,13 @@ const SHORT_LABEL = 4;
  * The Home screen's left sidebar: devices, the enabled integrations and the version. It can be dragged wider or
  * narrower by its right border and collapses to a rail of device tiles; both are remembered.
  */
+/** A template device's descriptor kind: `midi-template:<template id>` (TemplateDescriptorFactory.KIND_PREFIX). */
+const TEMPLATE_KIND = 'midi-template:';
+
 @Component({
   selector: 'app-device-sidebar',
   standalone: true,
-  imports: [IconComponent, StatusDotComponent, AddDeviceModalComponent],
+  imports: [IconComponent, StatusDotComponent, SelectComponent, AddDeviceModalComponent],
   template: `
     <aside class="sidebar" [class.collapsed]="collapsed()" [class.resizing]="resizing()"
            [style.width.px]="collapsed() ? railWidth : layout.width()">
@@ -39,13 +43,23 @@ const SHORT_LABEL = 4;
 
         <div class="dev-list">
           @for (d of devices(); track d.serial) {
-            <button class="dev-row" [class.active]="d.serial === selectedSerial()" (click)="select(d.serial)">
-              <span class="dev-icon"><pc-status-dot kind="ok" [size]="7"></pc-status-dot></span>
+            <div class="dev-item">
+            <button class="dev-row" [class.active]="d.serial === selectedSerial()" [class.offline]="!d.connected" (click)="select(d.serial)">
+              <span class="dev-icon"><pc-status-dot [kind]="d.connected ? 'ok' : 'idle'" [size]="7"></pc-status-dot></span>
               <span class="dev-meta">
                 <span class="dev-name" [attr.title]="d.displayName">{{ d.displayName }}</span>
-                <span class="dev-type">{{ typeLabel(d) }}</span>
+                <span class="dev-type">{{ typeLabel(d) }}{{ d.connected ? '' : ' · not connected' }}</span>
               </span>
             </button>
+            @if (d.serial === selectedSerial() && isMidi(d)) {
+              <!-- The template a MIDI device runs: on hand while the selected row is hovered or focused, out of the way otherwise. -->
+              <div class="dev-template" title="Template">
+                <pc-select class="tpl-select" [block]="true" [options]="templateOptions()" [value]="templateOf(d)" [panelWidth]="300"
+                           (valueChange)="setTemplate(d, $event)"></pc-select>
+                <button type="button" class="pc-btn ghost small" [disabled]="!templateOf(d)" (click)="editTemplate(d)">Edit</button>
+              </div>
+            }
+            </div>
           }
           @if (!devices().length) {
             <div class="dev-empty">No devices yet. Plug in a PCPanel, or add one with +.</div>
@@ -55,11 +69,11 @@ const SHORT_LABEL = 4;
         <div class="dev-head rail-head"></div>
         <div class="dev-list rail-list">
           @for (d of devices(); track d.serial) {
-            <button class="dev-row tile" [class.active]="d.serial === selectedSerial()" (click)="select(d.serial)"
-                    [attr.title]="d.displayName + ' · Connected'" [attr.aria-label]="d.displayName">
+            <button class="dev-row tile" [class.active]="d.serial === selectedSerial()" [class.offline]="!d.connected" (click)="select(d.serial)"
+                    [attr.title]="d.displayName + (d.connected ? ' · Connected' : ' · Not connected')" [attr.aria-label]="d.displayName">
               <span class="dev-icon tile-icon">
                 <span class="code">{{ shortLabel(d.displayName) }}</span>
-                <span class="tile-dot"><pc-status-dot kind="ok" [size]="7"></pc-status-dot></span>
+                <span class="tile-dot"><pc-status-dot [kind]="d.connected ? 'ok' : 'idle'" [size]="7"></pc-status-dot></span>
               </span>
             </button>
           }
@@ -173,6 +187,13 @@ const SHORT_LABEL = 4;
     .collapsed .foot { padding: 12px 0; }
     .ver { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
     .collapsed .ver { font-size: 9.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; box-sizing: border-box; }
+    .dev-template {
+      display: flex; align-items: center; gap: 8px; padding: 0 12px; margin: 0 0 4px;
+      max-height: 0; opacity: 0; overflow: hidden; transition: max-height .15s ease, opacity .15s ease;
+    }
+    .dev-item:hover .dev-template, .dev-item:focus-within .dev-template { max-height: 48px; opacity: 1; padding: 4px 12px; overflow: visible; }
+    .tpl-select { flex: 1; min-width: 0; }
+    .dev-row.offline .dev-name, .dev-row.offline .code { opacity: 0.55; }
     .branch-badge {
       font-size: 10.5px; line-height: 1; color: var(--accent-text);
       background: var(--accent-tint-strong); border: 1px solid var(--accent-tint-strong);
@@ -206,6 +227,44 @@ export class DeviceSidebarComponent {
   private readonly platform = inject(PlatformService);
   readonly layout = inject(SidebarLayoutService);
   private readonly router = inject(Router);
+  private readonly deviceService = inject(DeviceService);
+  private readonly toast = inject(ToastService);
+
+  /** The MIDI templates, read when a MIDI device is first selected. */
+  private readonly midiTemplates = signal<MidiTemplateInfoDto[] | null>(null);
+  readonly templateOptions = computed<SelectOption[]>(() => [
+    ...(this.midiTemplates() ?? []).map(t => ({ value: t.id, label: t.name, hint: t.builtIn ? undefined : 'yours' })),
+    { value: '', label: 'Learn controls as they are used' },
+  ]);
+
+  isMidi(d: DeviceSnapshotDto): boolean {
+    return d.descriptor?.providerId === 'midi';
+  }
+
+  private readonly templatesLoaded = effect(() => {
+    const selected = this.devices().find(d => d.serial === this.selectedSerial());
+    if (selected && this.isMidi(selected) && untracked(this.midiTemplates) === null) {
+      this.midiTemplates.set([]);
+      this.deviceService.listMidiTemplates().subscribe({ next: t => this.midiTemplates.set(t), error: () => this.midiTemplates.set([]) });
+    }
+  });
+
+  /** The template a MIDI device runs ('' when it learns its controls), from its descriptor's kind. */
+  templateOf(d: DeviceSnapshotDto): string {
+    const kind = d.descriptor?.deviceKindId ?? '';
+    return kind.startsWith(TEMPLATE_KIND) ? kind.substring(TEMPLATE_KIND.length) : '';
+  }
+
+  setTemplate(d: DeviceSnapshotDto, id: string): void {
+    if (id === this.templateOf(d)) return;
+    this.deviceService.setMidiTemplate(d.serial, id || null).subscribe({
+      error: () => this.toast.show('Could not change the template', { kind: 'error' }),
+    });
+  }
+
+  editTemplate(d: DeviceSnapshotDto): void {
+    this.router.navigate(['/midi/templates', this.templateOf(d)], { queryParams: { device: d.serial } });
+  }
 
   readonly railWidth = SIDEBAR_RAIL;
   readonly devices = this.facade.devices;

@@ -14,9 +14,20 @@ export type IconName =
   | 'window' | 'sliders' | 'grid' | 'refresh' | 'download' | 'alert-triangle'
   | 'plug' | 'usb' | 'keyboard' | 'play' | 'film' | 'wave' | 'lightbulb'
   | 'cable' | 'zap' | 'copy' | 'clipboard' | 'eraser' | 'arrow-down' | 'gamepad' | 'external-link'
-  | 'bug' | 'undo' | 'redo' | 'music' | 'droplet' | 'chevrons-left' | 'chevrons-right';
+  | 'bug' | 'undo' | 'redo' | 'music' | 'droplet' | 'chevrons-left' | 'chevrons-right'
+  | 'rewind' | 'fast-forward' | 'square' | 'circle' | 'zoom-in' | 'pause' | 'skip-back' | 'skip-forward' | 'repeat' | 'footprints';
 
 const PATHS: Record<string, string> = {
+  'footprints': '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+  'rewind': '<polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/>',
+  'fast-forward': '<polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/>',
+  'square': '<rect x="4" y="4" width="16" height="16" rx="2"/>',
+  'circle': '<circle cx="12" cy="12" r="8"/>',
+  'zoom-in': '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>',
+  'pause': '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+  'skip-back': '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>',
+  'skip-forward': '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+  'repeat': '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/>',
   'chevron-down': '<polyline points="6 9 12 15 18 9"/>',
   'chevron-up': '<polyline points="18 15 12 9 6 15"/>',
   'chevron-left': '<polyline points="15 18 9 12 15 6"/>',
@@ -69,6 +80,11 @@ const PATHS: Record<string, string> = {
   'external-link': '<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
   'bug': '<path d="M6 11a6 6 0 0112 0v3a6 6 0 01-12 0z"/><path d="M12 5v15"/><path d="M8.5 4.5L6.5 2"/><path d="M15.5 4.5L17.5 2"/><path d="M6 11H3"/><path d="M6 15H3"/><path d="M18 11h3"/><path d="M18 15h3"/>',
 };
+
+/** Whether {@code name} is an icon this app draws (a template names icons as plain text). */
+export function isIconName(name: string | null | undefined): name is IconName {
+  return !!name && name in PATHS;
+}
 
 @Component({
   selector: 'pc-icon',

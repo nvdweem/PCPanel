@@ -22,6 +22,7 @@ export { AutofocusDirective } from './autofocus.directive';
 export { KeyRecorderComponent } from './key-recorder/key-recorder.component';
 export { TemplateInputComponent } from './template-input/template-input.component';
 export { ToastService } from './toast/toast.service';
+export { ConfirmService } from './confirm/confirm.service';
 export type { Toast, ToastKind } from './toast/toast.service';
 export { ToastHostComponent } from './toast/toast-host.component';
 export { ProfileSelectComponent } from './profile-select/profile-select.component';

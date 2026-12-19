@@ -55,6 +55,8 @@ export class HomeComponent {
   readonly deviceZoom = signal(MAX_DEVICE_ZOOM);
 
   /** "Show control assignments in UI" setting — gates the device-visual chips. */
+  /** The lighting row only on a device with lighting of its own; without it the device gets the room. */
+  readonly hasLighting = computed(() => this.lighting.hasGlobalLighting());
   readonly showAssignments = computed(() => this.settings.current()?.mainUIIcons ?? true);
 
   constructor() {
@@ -87,7 +89,9 @@ export class HomeComponent {
     const height = stage.offsetHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
     const availableHeight = height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - hintHeight;
     const fit = Math.min(availableWidth / (rect.width / zoom), availableHeight / (rect.height / zoom));
-    const next = Math.max(MIN_DEVICE_ZOOM, Math.min(MAX_DEVICE_ZOOM, Math.floor(fit * 100) / 100));
+    // A PCPanel stops at its cap; a template device (drawn small, with many controls) uses the room there is.
+    const max = this.selected()?.descriptor?.layout ? Number.POSITIVE_INFINITY : MAX_DEVICE_ZOOM;
+    const next = Math.max(MIN_DEVICE_ZOOM, Math.min(max, Math.floor(fit * 100) / 100));
     if (Math.abs(next - zoom) >= 0.01) this.deviceZoom.set(next);
   }
 

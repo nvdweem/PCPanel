@@ -6,7 +6,7 @@ export const routes: Routes = [
   {
     path: 'midi/templates/:id',
     loadComponent: () => import('./pages/template-builder/template-builder.component').then(m => m.TemplateBuilderComponent),
-    canDeactivate: [(page: { canLeave(): boolean }) => page.canLeave()],
+    canDeactivate: [(page: { canLeave(): boolean | Promise<boolean> }) => page.canLeave()],
   },
   { path: 'settings', loadComponent: () => import('./pages/settings/settings.component').then(m => m.SettingsComponent) },
   { path: '**', redirectTo: '' },
