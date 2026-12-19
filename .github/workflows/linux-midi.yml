@@ -1,0 +1,41 @@
+# Runs the Linux MIDI transport's loopback test (AlsaMidiTransportLoopbackTest) against the ALSA sequencer of a
+# GitHub Ubuntu runner: the test creates a second sequencer client that stands in for a controller. WSL's kernel has
+# no sequencer, so this is where the ALSA backend is exercised without hardware. Manual only.
+
+name: Linux MIDI tests
+env:
+  GRAALVM_VERSION: '25i-latest'
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alsa:
+    name: ALSA sequencer
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up GraalVM CE
+        uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1.6.8
+        with:
+          version: ${{ env.GRAALVM_VERSION }}
+          distribution: 'graalvm-community'
+          cache: 'maven'
+
+      - name: Load the ALSA sequencer
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libasound2 "linux-modules-extra-$(uname -r)" || sudo apt-get install -y -q libasound2
+          sudo modprobe snd-seq
+          sudo chmod a+rw /dev/snd/seq
+          ls -l /dev/snd
+
+      - name: Test against ALSA
+        run: >
+          ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.miditest=true
+          -Dtest='AlsaMidiTransportLoopbackTest' -Dsurefire.failIfNoSpecifiedTests=false
