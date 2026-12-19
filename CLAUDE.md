@@ -662,7 +662,8 @@ then strips from the URL. Two rules to keep:
   carries `LightingFrames`' verdict read from its bytes: `DARK` means the app told every light to show nothing. Each
   write's hidapi result, connects, disconnects, hid4java attach/detach events, `SystemEvent`s and the user's
   *Mark* go to the same file. `LightingFrames` reads reports with `OutputInterpreter`'s own codes, so a
-  protocol change belongs in both. Serials are masked to their last four characters.
+  protocol change belongs in both. The report layouts and style codes, including firmware modes the app does not use
+  yet (slider style `2`: a gradient whose brightness follows the slider), are in `docs/pcpanel-lighting-protocol.md`. Serials are masked to their last four characters.
 
 **Web-exposure security model:** the API has no per-request credential of its own, so two independent
 layers guard it — a *network-origin* layer and an *authentication* layer.
