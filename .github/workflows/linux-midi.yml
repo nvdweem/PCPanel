@@ -8,6 +8,9 @@ env:
 
 on:
   workflow_dispatch:
+  # Temporary: GitHub only dispatches workflows that exist on the default branch.
+  push:
+    branches: ['midi-native-transports']
 
 permissions:
   contents: read
