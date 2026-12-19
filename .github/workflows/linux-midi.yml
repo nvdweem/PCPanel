@@ -34,7 +34,10 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q libasound2 "linux-modules-extra-$(uname -r)" || sudo apt-get install -y -q libasound2
-          sudo modprobe snd-seq
+          grep -E 'CONFIG_SND=|CONFIG_SND_SEQ|CONFIG_SND_VIRMIDI' "/boot/config-$(uname -r)" || true
+          find "/lib/modules/$(uname -r)" -name 'snd*seq*' -o -name 'snd-virmidi*' | head -20
+          sudo depmod -a
+          sudo modprobe snd-seq || sudo modprobe snd_seq
           sudo chmod a+rw /dev/snd/seq
           ls -l /dev/snd
 
