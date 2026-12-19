@@ -371,7 +371,7 @@ public class DeviceResource {
      * profile/lighting operations work without a live device. Falls back to a solid-color default
      * when capabilities were never back-filled (e.g. a legacy save for a device never reconnected).
      */
-    private static java.util.function.Supplier<LightingConfig> defaultLightingFor(DeviceSave deviceSave) {
+    public static java.util.function.Supplier<LightingConfig> defaultLightingFor(DeviceSave deviceSave) {
         var caps = deviceSave.getCapabilities();
         return caps == null
                 ? () -> LightingConfig.createAllColor("#0065FF")

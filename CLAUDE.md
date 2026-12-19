@@ -357,6 +357,20 @@ default. The control page edits a further bank's dial and press actions through 
 (`ControlAssignmentsUpdateDto.banks`). Choosing an app for a dial that runs a further bank writes into that bank
 (`BaseLayerService.setActiveBankDial`).
 
+**Setups (`profile/setup/`):** a setup is a profile's actions as JSON others can import (`formatVersion` 1, `target`:
+`pcpanel:<DeviceType>`, `deej:<sliders>`, `midi-template:<id>`, else `<provider>:<kind>`; `controls` keyed by stable
+control id, `ControlIds`: a template device's layout ids, else its dials' and buttons' ids). A command field holding another
+control's index is marked `@ControlReference` and written as that control's id (`ControlReferences`; -1 stays "this
+control"); `ControlReferencesTest` fails on an unmarked int `control` field. `SetupExporter` removes credentials (secret-named
+fields, secret header and URL query values; removed, never masked, since an import would store a mask as the value), drops
+Home Assistant server ids, writes Windows endpoint ids as the device's name, and leaves out Discord actions naming a member or
+channel unless they are kept (a blank Discord target means "yourself"). `SetupImporter` treats a setup as untrusted: 512 KiB,
+format and target checked, every `_type` must be a registered command (Jackson alone tolerates unknown ones), controls the
+device lacks skipped, and actions that run things on the PC (`RUNS_THINGS`) listed for a confirm (`?confirmed=true`).
+Applying adds a new profile in one save. Starter setups ship in `src/main/resources/setups/` (listed in `index.json`,
+`setups/**` in both native resource lists); `StarterSetupsTest` applies each on its device kind. Sharing opens a prefilled
+GitHub Discussions post (`DiscussionLinks`, category `templates-and-setups`; a file too large for the URL is attached by hand).
+
 **Live Discord member selection (`integration/discord/DiscordSelection`):** each device control can select a member of
 your Discord voice channel, in memory only. Members are ordered by display name with you left out (the RPC client keeps
 them in a hash map, so Discord's own order is not available); a control starts on the first, moves on to the next by name

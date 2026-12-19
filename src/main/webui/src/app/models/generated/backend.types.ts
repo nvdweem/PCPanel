@@ -1122,6 +1122,40 @@ export interface SettingsDto {
     workaroundsOnlySliders: boolean;
 }
 
+export interface SetupExport {
+    discordNames: string[];
+    json: string;
+    review: string[];
+}
+
+export interface SetupExportRequest {
+    author?: string;
+    description?: string;
+    keepDiscord: boolean;
+    name: string;
+    profile: string;
+}
+
+export interface SetupPreview {
+    author?: string;
+    controls: number;
+    description?: string;
+    name: string;
+    runs: string[];
+    skipped: string[];
+}
+
+export interface ShareLinkDto {
+    fits: boolean;
+    url: string;
+}
+
+export interface ShareRequest {
+    description?: string;
+    json: string;
+    title: string;
+}
+
 export interface SingleKnobLightingConfig {
     audioLevelSource?: string;
     color1: string;
@@ -1181,6 +1215,13 @@ export interface SonarStatusDto {
     enabled: boolean;
     mode?: string;
     ready: boolean;
+}
+
+export interface StarterSetupDto {
+    description?: string;
+    id: string;
+    name: string;
+    target: string;
 }
 
 export interface StateReadable {

@@ -8,6 +8,7 @@ import com.getpcpanel.commands.command.DeviceAction;
 import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
+import com.getpcpanel.commands.meta.ControlReference;
 import com.getpcpanel.integration.volume.choose.ChooseAppService;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.util.CdiHelper;
@@ -31,6 +32,7 @@ public class CommandVolumeChooseApp extends Command implements DeviceAction {
     /** Percent of a turn per row when none is set. */
     public static final int DEFAULT_STEP = 10;
     /** The dial or slider whose app is chosen; -1 is the dial this button belongs to. */
+    @ControlReference
     private final int control;
     private final ChooseAppMode mode;
     /** How far (percent of the dial's range) the dial turns to move the highlight one row. */

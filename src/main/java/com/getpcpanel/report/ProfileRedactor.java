@@ -26,7 +26,7 @@ import jakarta.inject.Inject;
 public class ProfileRedactor {
     public static final String REDACTED = "***redacted***";
     /** Field names treated as credentials wherever they appear in the tree. */
-    static final Pattern SECRET_FIELD = Pattern.compile("(?i).*(password|secret|token|apikey|api_key|credential).*");
+    public static final Pattern SECRET_FIELD = Pattern.compile("(?i).*(password|secret|token|apikey|api_key|credential).*");
     /**
      * Credentials this app protects without naming them like one. Kept in step with
      * {@link com.getpcpanel.util.SecretMasking}, which makes the MQTT username write-only over the

@@ -12,6 +12,7 @@ import com.getpcpanel.commands.command.DeviceAction;
 import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
+import com.getpcpanel.commands.meta.ControlReference;
 import com.getpcpanel.integration.discord.DiscordSelection;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.util.CdiHelper;
@@ -28,6 +29,7 @@ import lombok.ToString;
 @JsonTypeName("discord.select-user")
 @CommandMeta(label = "Discord — select a member", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "chevrons-right")
 public final class CommandDiscordSelectUser extends CommandDiscord implements DeviceAction {
+    @ControlReference
     private final int control;
     @Nullable private final String step;
 

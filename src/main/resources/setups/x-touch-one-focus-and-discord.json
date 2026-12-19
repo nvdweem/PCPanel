@@ -1,0 +1,179 @@
+{
+  "formatVersion": 1,
+  "id": "x-touch-one-focus-and-discord",
+  "name": "Focus app and Discord",
+  "author": "PCPanel",
+  "description": "The fader sets the app you're in; Select switches it to the Discord member you pick with the jog wheel or the channel arrows, and Mute mutes them. The display names the bank and the member. Transport buttons control media.",
+  "target": "midi-template:behringer-x-touch-one-mc",
+  "controls": {
+    "fader": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.focus",
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "banks": {
+        "firstName": "Focus app",
+        "banks": [
+          {
+            "id": "discord",
+            "name": "Discord",
+            "dialData": {
+              "commands": [
+                {
+                  "_type": "discord.selected-user-volume",
+                  "clearMuteOnChange": false,
+                  "dialParams": {
+                    "invert": false
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "select": {
+      "press": {
+        "commands": [
+          {
+            "_type": "profile.select-bank",
+            "control": "fader",
+            "bank": "next"
+          }
+        ]
+      }
+    },
+    "mute": {
+      "press": {
+        "commands": [
+          {
+            "_type": "discord.selected-user-mute",
+            "control": "fader",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "jog": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "analogbands.steps",
+            "stepsPerTurn": null,
+            "up": {
+              "commands": [
+                {
+                  "_type": "discord.select-user",
+                  "control": "fader",
+                  "step": "next"
+                }
+              ]
+            },
+            "down": {
+              "commands": [
+                {
+                  "_type": "discord.select-user",
+                  "control": "fader",
+                  "step": "previous"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "channel-left": {
+      "press": {
+        "commands": [
+          {
+            "_type": "discord.select-user",
+            "control": "fader",
+            "step": "previous"
+          }
+        ]
+      }
+    },
+    "channel-right": {
+      "press": {
+        "commands": [
+          {
+            "_type": "discord.select-user",
+            "control": "fader",
+            "step": "next"
+          }
+        ]
+      }
+    },
+    "pan": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.device",
+            "deviceId": "",
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "pan-push": {
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.device-mute",
+            "deviceId": "",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "rewind": {
+      "press": {
+        "commands": [
+          {
+            "_type": "keyboard.media",
+            "button": "prev"
+          }
+        ]
+      }
+    },
+    "forward": {
+      "press": {
+        "commands": [
+          {
+            "_type": "keyboard.media",
+            "button": "next"
+          }
+        ]
+      }
+    },
+    "stop": {
+      "press": {
+        "commands": [
+          {
+            "_type": "keyboard.media",
+            "button": "stop"
+          }
+        ]
+      }
+    },
+    "play": {
+      "press": {
+        "commands": [
+          {
+            "_type": "keyboard.media",
+            "button": "playPause"
+          }
+        ]
+      }
+    }
+  }
+}

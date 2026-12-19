@@ -200,7 +200,7 @@ public class DeejSerialProvider implements DeviceProvider {
     }
 
     /** Builds the descriptor for a learned slider count. */
-    static DeviceDescriptor buildDescriptor(String deviceId, int sliderCount) {
+    public static DeviceDescriptor buildDescriptor(String deviceId, int sliderCount) {
         var sliders = IntStreamEx.range(0, sliderCount)
                                  .mapToObj(i -> new AnalogInputSpec(i, "slider" + i, "S" + (i + 1), AnalogKind.SLIDER,
                                          0, DeejProtocol.RAW_MAX, false, null))

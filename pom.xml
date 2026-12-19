@@ -58,7 +58,7 @@
              build; the os-windows and os-mac profiles override it.
              KEEP IN SYNC with application.properties, which reads the same property. -->
         <native.platform.resources>**linux-x86-64/*,**linux-amd64/*,**linux-aarch64/*,**linux-x86_64/*,**Linux/x86_64/*,**Linux/armv8_64/*</native.platform.resources>
-        <quarkus.native.resources.includes>${native.platform.resources},assets/**,midi-templates/**,org/eclipse/paho/**/*.properties,META-INF/services/org.eclipse.paho.mqttv5.client.spi.NetworkModuleFactory</quarkus.native.resources.includes>
+        <quarkus.native.resources.includes>${native.platform.resources},assets/**,midi-templates/**,setups/**,org/eclipse/paho/**/*.properties,META-INF/services/org.eclipse.paho.mqttv5.client.spi.NetworkModuleFactory</quarkus.native.resources.includes>
         <!-- No class file is ever read as a resource at run time. The tracing agent records hundreds of
              them (the mocking library reads the class bytes of what it mocks), and CI merges what the
              agent saw into the metadata before each build, so without this they are embedded: about 800

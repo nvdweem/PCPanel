@@ -1,0 +1,107 @@
+{
+  "formatVersion": 1,
+  "id": "everyday-mixer-mini",
+  "name": "Everyday mixer",
+  "author": "PCPanel",
+  "description": "Master volume, the app you're in, Discord, Spotify and every other app; press a dial to mute it.",
+  "target": "pcpanel:PCPANEL_MINI",
+  "controls": {
+    "knob0": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.device",
+            "deviceId": "",
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.device-mute",
+            "deviceId": "",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "knob1": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.focus",
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.focus-mute",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "knob2": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "Discord.exe"
+            ],
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.process-mute",
+            "processName": [
+              "Discord.exe"
+            ],
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "knob3": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "Spotify.exe"
+            ],
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.process-mute",
+            "processName": [
+              "Spotify.exe"
+            ],
+            "muteType": "toggle"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ import com.getpcpanel.commands.command.StateReadable;
 import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
+import com.getpcpanel.commands.meta.ControlReference;
 import com.getpcpanel.integration.discord.DiscordSelection;
 import com.getpcpanel.integration.volume.platform.MuteType;
 import com.getpcpanel.template.TemplateContext;
@@ -28,6 +29,7 @@ import lombok.ToString;
 @JsonTypeName("discord.selected-user-mute")
 @CommandMeta(label = "Discord — mute the selected member", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "volume-x")
 public final class CommandDiscordSelectedUserMute extends CommandDiscord implements DeviceAction, StateReadable {
+    @ControlReference
     private final int control;
     private final MuteType muteType;
 

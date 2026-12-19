@@ -1,0 +1,118 @@
+package com.getpcpanel.profile.setup;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.getpcpanel.AppLikeMapper;
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.device.descriptor.DeviceDescriptor;
+import com.getpcpanel.device.descriptor.DeviceLayout;
+import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
+import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.dto.LightingConfig;
+
+class SetupImporterTest {
+    private static final ObjectMapper MAPPER = AppLikeMapper.build();
+    private static final ControlReferences REFS = new ControlReferences(ControlReferencesTest.commandTypes());
+    private static final SetupImporter IMPORTER = new SetupImporter(MAPPER, REFS);
+    private static final DeviceDescriptor PRO = DescriptorFactory.forType(DeviceType.PCPANEL_PRO);
+
+    private static String setup(String target, String controls) {
+        return """
+                {"formatVersion":1,"id":"x","name":"Mixer","description":"d","target":"%s","controls":%s}""".formatted(target, controls);
+    }
+
+    private static Profile apply(DeviceDescriptor descriptor, String text, boolean confirmed) {
+        return IMPORTER.apply(descriptor, text, "Mixer", confirmed, () -> LightingConfig.createAllColor("#000000"));
+    }
+
+    @Test
+    void appliesActionsToTheNamedControls() {
+        var text = setup("pcpanel:PCPANEL_PRO", """
+                {"knob1":{"press":{"commands":[{"_type":"keyboard.media","button":"playPause"}]}},
+                 "slider0":{"dial":{"commands":[{"_type":"volume.focus"}]}}}""");
+
+        var profile = apply(PRO, text, false);
+
+        assertEquals("Mixer", profile.getName());
+        assertEquals("keyboard.media", MAPPER.valueToTree(profile.getButtonData().get(1)).at("/commands/0/_type").asText());
+        assertTrue(Commands.hasCommands(profile.getDialData().get(5)));
+    }
+
+    @Test
+    void aSetupForAnotherDeviceIsRefused() {
+        var text = setup("pcpanel:PCPANEL_MINI", "{}");
+
+        var e = assertThrows(SetupException.class, () -> IMPORTER.preview(PRO, text));
+        assertTrue(e.getMessage().contains("PCPANEL_MINI"), e.getMessage());
+    }
+
+    @Test
+    void unknownActionsAreRefused() {
+        var text = setup("pcpanel:PCPANEL_PRO", "{\"knob0\":{\"press\":{\"commands\":[{\"_type\":\"evil.thing\"}]}}}");
+
+        assertThrows(SetupException.class, () -> IMPORTER.preview(PRO, text));
+    }
+
+    @Test
+    void controlsTheDeviceLacksAreSkipped() {
+        var text = setup("pcpanel:PCPANEL_PRO", """
+                {"knob9":{"press":{"commands":[{"_type":"keyboard.media","button":"next"}]}},
+                 "knob0":{"press":{"commands":[{"_type":"keyboard.media","button":"next"}]}}}""");
+
+        var preview = IMPORTER.preview(PRO, text);
+
+        assertEquals(List.of("knob9"), preview.skipped());
+        assertEquals(1, preview.controls());
+    }
+
+    @Test
+    void programsAndRequestsNeedAConfirm() {
+        var text = setup("pcpanel:PCPANEL_PRO", "{\"knob0\":{\"press\":{\"commands\":[{\"_type\":\"program.run\",\"command\":\"calc.exe\"}]}}}");
+
+        var preview = IMPORTER.preview(PRO, text);
+
+        assertTrue(preview.runs().stream().anyMatch(r -> r.contains("calc.exe")), preview.runs().toString());
+        assertThrows(SetupException.class, () -> apply(PRO, text, false));
+        assertTrue(Commands.hasCommands(apply(PRO, text, true).getButtonData().get(0)));
+    }
+
+    @Test
+    void tooLargeIsRefused() {
+        var text = setup("pcpanel:PCPANEL_PRO", "{\"knob0\":{\"output\":{\"text\":\"" + "x".repeat(600 * 1024) + "\"}}}");
+
+        assertThrows(SetupException.class, () -> IMPORTER.preview(PRO, text));
+    }
+
+    @Test
+    void controlReferencesFollowThisInstallsNumbering() {
+        var layout = new DeviceLayout(10, 10, List.of(
+                new DeviceLayout.Item("select", "button", 3, 0, 0, 1, 1, 0d, "Select"),
+                new DeviceLayout.Item("fader", "fader", 8, 0, 0, 1, 1, 0d, "Fader")));
+        var device = new DeviceDescriptor("midi", "midi-template:x", "X", List.of(), List.of(), List.of(), List.of(), null, layout);
+        var text = setup("midi-template:x", "{\"select\":{\"press\":{\"commands\":[{\"_type\":\"profile.select-bank\",\"control\":\"fader\",\"bank\":\"next\"}]}}}");
+
+        var profile = apply(device, text, false);
+
+        assertEquals(8, MAPPER.valueToTree(profile.getButtonData().get(3)).at("/commands/0/control").asInt());
+    }
+
+    @Test
+    void exportThenImportKeepsTheActions() throws Exception {
+        var source = new Profile("Mine", () -> LightingConfig.createAllColor("#000000"));
+        source.getButtonData().put(2, MAPPER.readValue("{\"commands\":[{\"_type\":\"keyboard.media\",\"button\":\"stop\"}]}", Commands.class));
+        var export = new SetupExporter(MAPPER, REFS).export(PRO, source, new SetupExporter.Options("Round trip", null, null, false), Map.<String, String>of()::get);
+
+        var profile = apply(PRO, export.json(), false);
+
+        assertEquals("stop", MAPPER.valueToTree(profile.getButtonData().get(2)).at("/commands/0/button").asText());
+    }
+}

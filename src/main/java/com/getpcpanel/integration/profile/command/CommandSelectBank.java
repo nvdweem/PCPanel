@@ -14,6 +14,7 @@ import com.getpcpanel.commands.command.StateReadable;
 import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
+import com.getpcpanel.commands.meta.ControlReference;
 import com.getpcpanel.profile.BankSwitcher;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.util.CdiHelper;
@@ -30,6 +31,7 @@ import lombok.ToString;
 @JsonTypeName("profile.select-bank")
 @CommandMeta(label = "Select bank", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "chevrons-right")
 public class CommandSelectBank extends Command implements DeviceAction, StateReadable {
+    @ControlReference
     private final int control;
     @Nullable private final String bank;
 

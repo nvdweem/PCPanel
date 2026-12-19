@@ -12,6 +12,8 @@ import { PopupFitDirective } from '../popup-fit.directive';
 import { ModalComponent } from '../modal/modal.component';
 import { ToastService } from '../toast/toast.service';
 import { ToggleComponent } from '../toggle/toggle.component';
+import { SetupExportDialogComponent } from '../../features/setups/setup-export-dialog.component';
+import { SetupImportDialogComponent } from '../../features/setups/setup-import-dialog.component';
 
 /**
  * The bottom bar's PROFILE select. Its list switches profiles, reorders them by drag, tags the main profile and the
@@ -21,7 +23,8 @@ import { ToggleComponent } from '../toggle/toggle.component';
 @Component({
   selector: 'pc-profile-select',
   standalone: true,
-  imports: [OverlayModule, DragDropModule, IconComponent, ToggleComponent, AppPickerComponent, ModalComponent, PopupFitDirective],
+  imports: [OverlayModule, DragDropModule, IconComponent, ToggleComponent, AppPickerComponent, ModalComponent, PopupFitDirective,
+    SetupExportDialogComponent, SetupImportDialogComponent],
   template: `
     <button type="button" class="trigger" role="combobox" [attr.aria-expanded]="listOpen()" [disabled]="!serial()"
             [attr.title]="serial() ? null : 'No device connected'"
@@ -55,6 +58,9 @@ import { ToggleComponent } from '../toggle/toggle.component';
         <div class="divider"></div>
         <button type="button" class="opt footer" (click)="listOpen.set(false); newOpen.set(true)">
           <pc-icon name="plus" [size]="14"></pc-icon> New profile
+        </button>
+        <button type="button" class="opt footer" (click)="listOpen.set(false); importOpen.set(true)">
+          <pc-icon name="download" [size]="14"></pc-icon> New profile from a setup…
         </button>
       </div>
     </ng-template>
@@ -127,6 +133,7 @@ import { ToggleComponent } from '../toggle/toggle.component';
             <button class="pc-btn ghost" [disabled]="ps.isBaseLayer"
                     title="Fallback for any control other profiles leave unconfigured or unlit — actions and mute colors included."
                     (click)="save({ isBaseLayer: true })">Make base layer</button>
+            <button class="pc-btn ghost" (click)="exportFor.set(ps.name); closeSettings()">Share as a setup…</button>
           </div>
         </div>
       }
@@ -142,6 +149,10 @@ import { ToggleComponent } from '../toggle/toggle.component';
         </div>
       </div>
     </pc-modal>
+
+    <pc-setup-export-dialog [open]="exportFor() !== null" [serial]="serial()" [profile]="exportFor()" (dismiss)="exportFor.set(null)"></pc-setup-export-dialog>
+    <pc-setup-import-dialog [open]="importOpen()" [serial]="serial()" (dismiss)="importOpen.set(false)"
+                            (added)="setupAdded($event)"></pc-setup-import-dialog>
 
     <pc-modal [open]="pendingDelete() !== null" heading="Delete profile?" (dismiss)="pendingDelete.set(null)">
       <div class="np-body">
@@ -249,6 +260,9 @@ export class ProfileSelectComponent {
 
   readonly listOpen = signal(false);
   readonly newOpen = signal(false);
+  readonly importOpen = signal(false);
+  /** The profile being shared as a setup. */
+  readonly exportFor = signal<string | null>(null);
   readonly newName = signal('');
   readonly pendingDelete = signal<string | null>(null);
   /** Every profile's settings, read when the list opens: they give the tags and the gears' accents. */
@@ -387,6 +401,15 @@ export class ProfileSelectComponent {
       },
       error: () => this.toast.show('Could not rename profile', { kind: 'error' }),
     });
+  }
+
+  /** A setup was added as profile `name`: list it and switch to it. */
+  setupAdded(name: string): void {
+    this.importOpen.set(false);
+    const serial = this.serial();
+    if (!serial) return;
+    this.state.patchProfiles(serial, ps => ps.includes(name) ? ps : [...ps, name]);
+    this.switchTo(name);
   }
 
   createProfile(): void {

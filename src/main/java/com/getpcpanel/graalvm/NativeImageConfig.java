@@ -121,6 +121,12 @@ import com.getpcpanel.integration.volume.FocusVolumeTarget;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
+import com.getpcpanel.profile.setup.dto.SetupExport;
+import com.getpcpanel.profile.setup.dto.SetupExportRequest;
+import com.getpcpanel.profile.setup.dto.SetupPreview;
+import com.getpcpanel.profile.setup.dto.ShareLinkDto;
+import com.getpcpanel.profile.setup.dto.ShareRequest;
+import com.getpcpanel.profile.setup.dto.StarterSetupDto;
 import com.getpcpanel.rest.model.ws.WsBanksChangedEvent;
 import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
@@ -537,6 +543,13 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.
         WsBrightnessOwnerEvent.class,
         WsBanksChangedEvent.class,
+        SetupExport.class,
+        ShareLinkDto.class,
+        ShareRequest.class,
+        SetupPreview.class,
+        SetupExportRequest.class,
+        StarterSetupDto.class,
+        StarterSetupDto[].class,
         WsOutputChangedEvent.class,
         BrightnessOwner.class,
         BrightnessSource.class,

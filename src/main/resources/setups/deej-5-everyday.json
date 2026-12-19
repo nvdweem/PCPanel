@@ -1,0 +1,84 @@
+{
+  "formatVersion": 1,
+  "id": "everyday-mixer-deej-5",
+  "name": "Everyday mixer",
+  "author": "PCPanel",
+  "description": "Master volume, the app you're in, Discord, Spotify and every other app; press a dial to mute it.",
+  "target": "deej:5",
+  "controls": {
+    "slider0": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.device",
+            "deviceId": "",
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "slider1": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.focus",
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "slider2": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "Discord.exe"
+            ],
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "slider3": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "Spotify.exe"
+            ],
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "slider4": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "All apps without their own control"
+            ],
+            "isUnMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    }
+  }
+}
