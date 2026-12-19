@@ -260,6 +260,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         AlsaSeq.LibC.class,
         CoreMidi.class,
         CoreMidi.MIDIReadProc.class,
+        CoreMidi.RunLoop.class,
 
 
         // Command type hierarchy

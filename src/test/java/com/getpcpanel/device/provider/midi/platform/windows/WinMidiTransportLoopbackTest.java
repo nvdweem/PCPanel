@@ -113,6 +113,29 @@ class WinMidiTransportLoopbackTest {
     }
 
     @Test
+    void sysexLongerThanOneBufferReachesListenerRepeatedly() throws Exception {
+        var received = new LinkedBlockingQueue<byte[]>();
+        var sysex = sysex(10_000);
+        try (var connection = transport.open(deviceId(), new MidiListener() {
+            @Override
+            public void onShort(MidiMessage message) {
+            }
+
+            @Override
+            public void onSysex(byte[] data) {
+                received.add(data);
+            }
+        })) {
+            awaitInputConnected();
+            // Five messages of three buffers each: buffers have to go back to the driver to receive them all.
+            for (var i = 0; i < 5; i++) {
+                te.virtualMIDISendData(port, sysex, sysex.length);
+                assertArrayEquals(sysex, received.poll(2, TimeUnit.SECONDS), "message " + i);
+            }
+        }
+    }
+
+    @Test
     void sentShortAndSysexReachDevice() {
         var sysex = sysex(300);
         try (var connection = transport.open(deviceId(), m -> { })) {

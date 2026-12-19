@@ -94,7 +94,7 @@ public class AlsaMidiTransport implements MidiTransport {
         } finally {
             alsa.snd_seq_port_info_free(portInfo);
             alsa.snd_seq_client_info_free(clientInfo);
-            alsa.snd_seq_close(seq);
+            closeSeq(seq);
         }
         return result;
     }
@@ -280,6 +280,7 @@ public class AlsaMidiTransport implements MidiTransport {
         private final Pointer encoder;
         private final int ownPort;
         private final Memory event = new Memory(AlsaSeq.EVENT_SIZE);
+        private boolean closed;
 
         Output(AlsaPort port) {
             var alsa = AlsaSeq.INSTANCE;
@@ -296,6 +297,9 @@ public class AlsaMidiTransport implements MidiTransport {
         }
 
         synchronized void send(byte[] data) {
+            if (closed) {
+                return;
+            }
             var alsa = AlsaSeq.INSTANCE;
             alsa.snd_midi_event_reset_encode(encoder);
             var offset = 0;
@@ -308,7 +312,7 @@ public class AlsaMidiTransport implements MidiTransport {
                     return;
                 }
                 offset += (int) used;
-                if (event.getByte(AlsaSeq.EVENT_OFFSET_TYPE) == AlsaSeq.EVENT_NONE) {
+                if ((event.getByte(AlsaSeq.EVENT_OFFSET_TYPE) & 0xFF) == AlsaSeq.EVENT_NONE) {
                     continue;
                 }
                 event.setByte(AlsaSeq.EVENT_OFFSET_QUEUE, (byte) AlsaSeq.QUEUE_DIRECT);
@@ -324,6 +328,10 @@ public class AlsaMidiTransport implements MidiTransport {
         }
 
         synchronized void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
             AlsaSeq.INSTANCE.snd_midi_event_free(encoder);
             closeSeq(seq);
         }

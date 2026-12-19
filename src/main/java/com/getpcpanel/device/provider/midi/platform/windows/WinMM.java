@@ -29,6 +29,7 @@ public interface WinMM extends StdCallLibrary {
     int MM_MIM_CLOSE = 0x3C2;
     int MM_MIM_DATA = 0x3C3;
     int MM_MIM_LONGDATA = 0x3C4;
+    int MM_MIM_LONGERROR = 0x3C6;
 
     int midiInGetNumDevs();
 

@@ -2,6 +2,7 @@ package com.getpcpanel.device.provider.midi.platform.osx;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +28,9 @@ import lombok.extern.log4j.Log4j2;
 /**
  * The macOS {@link MidiTransport}, over CoreMIDI. A device's sources and destinations are paired by their entity, the
  * device part they belong to; endpoints without one (virtual ones) are paired by name.
+ *
+ * <p>The client is created on a thread of its own that then runs its run loop: CoreMIDI delivers setup changes there,
+ * and without them the endpoint list would not follow devices being plugged in and out.
  *
  * <p>CoreMIDI calls the read proc on its own high-priority thread; it only copies the packets and hands them to a
  * thread of the connection's own, where they are parsed and delivered.
@@ -56,7 +60,8 @@ public class OsxMidiTransport implements MidiTransport {
         }
     }
 
-    private static List<Paired> pairs() {
+    private List<Paired> pairs() {
+        client();
         var midi = CoreMidi.INSTANCE;
         var sources = new ArrayList<RawPort>();
         for (long i = 0, n = midi.MIDIGetNumberOfSources(); i < n; i++) {
@@ -96,14 +101,30 @@ public class OsxMidiTransport implements MidiTransport {
 
     private synchronized int client() {
         if (client == 0) {
-            var ref = new IntByReference();
-            var name = CFStringRef.createCFString(CLIENT_NAME);
+            var created = new CompletableFuture<Integer>();
+            var thread = new Thread(() -> {
+                try {
+                    var ref = new IntByReference();
+                    var name = CFStringRef.createCFString(CLIENT_NAME);
+                    try {
+                        check(CoreMidi.INSTANCE.MIDIClientCreate(name, null, null, ref), "MIDIClientCreate");
+                    } finally {
+                        CoreFoundation.INSTANCE.CFRelease(name);
+                    }
+                    created.complete(ref.getValue());
+                } catch (Throwable t) {
+                    created.completeExceptionally(t);
+                    return;
+                }
+                CoreMidi.RunLoop.INSTANCE.CFRunLoopRun();
+            }, "pcpanel-coremidi");
+            thread.setDaemon(true);
+            thread.start();
             try {
-                check(CoreMidi.INSTANCE.MIDIClientCreate(name, null, null, ref), "MIDIClientCreate");
-            } finally {
-                CoreFoundation.INSTANCE.CFRelease(name);
+                client = created.get(5, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new IllegalStateException("Cannot create the CoreMIDI client: " + e, e);
             }
-            client = ref.getValue();
         }
         return client;
     }

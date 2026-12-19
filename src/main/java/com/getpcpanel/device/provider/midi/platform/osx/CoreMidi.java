@@ -22,6 +22,14 @@ public interface CoreMidi extends Library {
     String FRAMEWORK = "/System/Library/Frameworks/CoreMIDI.framework/CoreMIDI";
     CoreMidi INSTANCE = Native.load(FRAMEWORK, CoreMidi.class);
 
+    /** CoreFoundation's run loop, which delivers CoreMIDI's setup changes (devices plugged in and out) to a client. */
+    interface RunLoop extends Library {
+        RunLoop INSTANCE = Native.load("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RunLoop.class);
+
+        /** Runs the current thread's run loop; returns only when it is stopped. */
+        void CFRunLoopRun();
+    }
+
     /** Called on CoreMIDI's own thread with what a connected source sent. */
     interface MIDIReadProc extends Callback {
         @SuppressWarnings("unused") // Arguments dictated by CoreMIDI

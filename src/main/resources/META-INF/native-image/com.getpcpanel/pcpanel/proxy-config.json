@@ -59,5 +59,6 @@
   {"interfaces": ["com.getpcpanel.device.provider.midi.platform.windows.WinMM"]},
   {"interfaces": ["com.getpcpanel.device.provider.midi.platform.linux.AlsaSeq"]},
   {"interfaces": ["com.getpcpanel.device.provider.midi.platform.linux.AlsaSeq$LibC"]},
-  {"interfaces": ["com.getpcpanel.device.provider.midi.platform.osx.CoreMidi"]}
+  {"interfaces": ["com.getpcpanel.device.provider.midi.platform.osx.CoreMidi"]},
+  {"interfaces": ["com.getpcpanel.device.provider.midi.platform.osx.CoreMidi$RunLoop"]}
 ]

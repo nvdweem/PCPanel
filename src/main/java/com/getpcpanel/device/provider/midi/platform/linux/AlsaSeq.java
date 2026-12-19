@@ -42,7 +42,8 @@ public interface AlsaSeq extends Library {
     int QUEUE_DIRECT = 253;
     int ADDRESS_UNKNOWN = 253;
     int ADDRESS_SUBSCRIBERS = 254;
-    int EVENT_NONE = 0;
+    /** {@code SND_SEQ_EVENT_NONE}: the type of an event the encoder has not completed yet. */
+    int EVENT_NONE = 255;
 
     int EAGAIN = 11;
     short POLLIN = 1;

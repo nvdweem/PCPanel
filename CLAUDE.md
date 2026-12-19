@@ -900,7 +900,7 @@ Key constraints baked into those args, change with care:
   `java.library.path` — the same companion-DLL model as `SndCtrl.dll`. Linux/macOS would need their
   `.so`/`.jnilib` next to the binary too.
 - **MIDI does not use `javax.sound.midi`**, which enumerates no devices in a native image; the JNA transports above
-  replace it. `WinMM`, `AlsaSeq` (+ `$LibC`) and `CoreMidi` (+ `$MIDIReadProc`) are `--initialize-at-run-time`.
+  replace it. `WinMM`, `AlsaSeq` (+ `$LibC`) and `CoreMidi` (+ `$MIDIReadProc`, `$RunLoop`) are `--initialize-at-run-time`.
 
 ## Native C++ (`src/main/cpp/`, Windows DLL)
 

@@ -14,8 +14,8 @@ import com.sun.jna.Pointer;
 final class MidiPacketList {
     static final int LIST_HEADER = 4;
     static final int PACKET_HEADER = 10;
-    /** The most data one packet holds. */
-    static final int MAX_PACKET_DATA = 65_535;
+    /** The data sent per packet list; CoreMIDI takes packet lists up to 65 536 bytes, header included. */
+    static final int MAX_PACKET_DATA = 4096;
 
     private MidiPacketList() {
     }

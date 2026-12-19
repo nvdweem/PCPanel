@@ -225,14 +225,14 @@ public class WinMidiTransport implements MidiTransport {
             try {
                 while (user32.GetMessage(msg, null, 0, 0) > 0) {
                     if (msg.message == WM_CLOSE_INPUT) {
-                        closeDevice();
-                        return;
+                        break;
                     }
                     dispatch(msg);
                 }
             } catch (Throwable t) {
                 log.error("MIDI input loop failed", t);
                 listener.onError(t);
+            } finally {
                 closeDevice();
             }
         }
@@ -271,14 +271,16 @@ public class WinMidiTransport implements MidiTransport {
                 var packed = (int) param;
                 var bytes = MidiByteParser.encode(new MidiMessage(packed & 0xFF, (packed >> 8) & 0x7F, (packed >> 16) & 0x7F));
                 shortParser.feed(bytes, 0, bytes.length);
-            } else if (msg.message == WinMM.MM_MIM_LONGDATA) {
+            } else if (msg.message == WinMM.MM_MIM_LONGDATA || msg.message == WinMM.MM_MIM_LONGERROR) {
+                // Every returned buffer goes back to the driver, empty or errored ones too, or SysEx input runs dry.
                 for (var header : headers) {
                     if (Pointer.nativeValue(header.getPointer()) == param) {
                         header.read();
-                        if (header.dwBytesRecorded > 0) {
+                        if (msg.message == WinMM.MM_MIM_LONGDATA && header.dwBytesRecorded > 0) {
                             sysexParser.feed(header.lpData.getByteArray(0, header.dwBytesRecorded), 0, header.dwBytesRecorded);
-                            WinMM.INSTANCE.midiInAddBuffer(handle, header, header.size());
                         }
+                        header.dwBytesRecorded = 0;
+                        WinMM.INSTANCE.midiInAddBuffer(handle, header, header.size());
                         return;
                     }
                 }
@@ -293,9 +295,14 @@ public class WinMidiTransport implements MidiTransport {
             mm.midiInStop(handle);
             mm.midiInReset(handle);
             for (var header : headers) {
+                // The reset marked the buffers done in native memory; read that back before JNA writes the header.
+                header.read();
                 mm.midiInUnprepareHeader(handle, header, header.size());
             }
-            mm.midiInClose(handle);
+            var result = mm.midiInClose(handle);
+            if (result != WinMM.MMSYSERR_NOERROR) {
+                log.warn("Closing a MIDI input failed: {}", describe(result));
+            }
             handle = null;
         }
 
@@ -354,15 +361,27 @@ public class WinMidiTransport implements MidiTransport {
                 return;
             }
             var result = mm.midiOutLongMsg(handle, header, header.size());
-            if (result == WinMM.MMSYSERR_NOERROR) {
-                var deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SYSEX_SEND_TIMEOUT_MS);
-                while (((Integer) header.readField("dwFlags") & WinMM.MHDR_DONE) == 0 && System.nanoTime() < deadline) {
-                    sleepBriefly();
-                }
-            } else {
+            if (result == WinMM.MMSYSERR_NOERROR && !awaitDone(header)) {
+                // Still sending: stop it, so the driver lets go of the buffer before it is freed.
+                log.debug("MIDI SysEx send of {} bytes timed out", data.length);
+                mm.midiOutReset(handle);
+                awaitDone(header);
+            } else if (result != WinMM.MMSYSERR_NOERROR) {
                 log.debug("MIDI SysEx send failed: {}", describe(result));
             }
+            header.read();
             mm.midiOutUnprepareHeader(handle, header, header.size());
+        }
+
+        private static boolean awaitDone(MIDIHDR header) {
+            var deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SYSEX_SEND_TIMEOUT_MS);
+            while (((Integer) header.readField("dwFlags") & WinMM.MHDR_DONE) == 0) {
+                if (System.nanoTime() >= deadline) {
+                    return false;
+                }
+                sleepBriefly();
+            }
+            return true;
         }
 
         private static void sleepBriefly() {
