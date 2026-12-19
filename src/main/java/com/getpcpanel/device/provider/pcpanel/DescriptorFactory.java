@@ -58,7 +58,7 @@ public final class DescriptorFactory {
                 List.of("ALL_COLOR", "SINGLE_COLOR", "ALL_RAINBOW", "ALL_WAVE", "ALL_BREATH", "CUSTOM"),
                 true, 0, 255, true);
         return new DeviceDescriptor(PROVIDER_ID, type.name(), type.getNiceName(),
-                List.copyOf(analogInputs), List.copyOf(digitalInputs), List.copyOf(lightOutputs), List.of(), global);
+                List.copyOf(analogInputs), List.copyOf(digitalInputs), List.copyOf(lightOutputs), List.of(), global, null);
     }
 
     private static DeviceDescriptor mini(DeviceType type) {
@@ -74,7 +74,7 @@ public final class DescriptorFactory {
                 List.of("ALL_COLOR", "ALL_RAINBOW", "ALL_WAVE", "ALL_BREATH", "CUSTOM"),
                 true, 0, 255, true);
         return new DeviceDescriptor(PROVIDER_ID, type.name(), type.getNiceName(),
-                List.copyOf(analogInputs), List.copyOf(digitalInputs), List.copyOf(lightOutputs), List.of(), global);
+                List.copyOf(analogInputs), List.copyOf(digitalInputs), List.copyOf(lightOutputs), List.of(), global, null);
     }
 
     private static DeviceDescriptor pro(DeviceType type) {
@@ -107,7 +107,7 @@ public final class DescriptorFactory {
                 List.of("ALL_COLOR", "ALL_RAINBOW", "ALL_WAVE", "ALL_BREATH", "CUSTOM"),
                 true, 0, 255, true);
         return new DeviceDescriptor(PROVIDER_ID, type.name(), type.getNiceName(),
-                List.copyOf(analogInputs), List.copyOf(digitalInputs), List.copyOf(lightOutputs), List.of(), global);
+                List.copyOf(analogInputs), List.copyOf(digitalInputs), List.copyOf(lightOutputs), List.of(), global, null);
     }
 
     private static LightOutputSpec dialLight(int index) {

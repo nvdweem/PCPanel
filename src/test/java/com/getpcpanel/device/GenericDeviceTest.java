@@ -21,7 +21,7 @@ class GenericDeviceTest {
         for (var i = 0; i < sliders; i++) {
             inputs.add(new AnalogInputSpec(i, "slider" + i, "S" + (i + 1), AnalogKind.SLIDER, 0, 1023, false, null));
         }
-        return new DeviceDescriptor("deej", "deej", "Deej", List.copyOf(inputs), List.of(), List.of(), List.of(), null);
+        return new DeviceDescriptor("deej", "deej", "Deej", List.copyOf(inputs), List.of(), List.of(), List.of(), null, null);
     }
 
     private static GenericDevice device(DeviceDescriptor descriptor) {
@@ -65,5 +65,20 @@ class GenericDeviceTest {
         // No globalLighting in the descriptor => the lighting path must short-circuit (no NPE on the
         // null OutputInterpreter).
         assertDoesNotThrow(() -> d.setLighting(null, true));
+    }
+
+    @Test
+    void snapshotValuesReachSparseIndices() {
+        // A template device numbers every control in one space, so its analog inputs are not 0..n-1.
+        var inputs = List.of(
+                new AnalogInputSpec(4, "fader", "Fader", AnalogKind.SLIDER, 0, 255, false, null),
+                new AnalogInputSpec(37, "jog", "Jog wheel", AnalogKind.ENCODER, 0, 255, false, null));
+        var d = device(new DeviceDescriptor("midi", "midi-template:x", "X", inputs, List.of(), List.of(), List.of(), null, null));
+        d.setKnobRotation(37, 200);
+
+        var values = com.getpcpanel.rest.model.dto.DeviceSnapshotDto.knobValues(d, 2);
+
+        assertEquals(38, values.size());
+        assertEquals(200, values.get(37));
     }
 }

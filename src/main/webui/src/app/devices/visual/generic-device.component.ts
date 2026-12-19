@@ -10,6 +10,7 @@ interface KnobVM { index: number; label: string; pct: number; color: string; }
 interface FaderVM { index: number; label: string; pct: number; color: string; }
 interface LightVM { index: number; label: string; color: string; }
 interface OutVM { index: number; label: string; value: number; }
+interface ButtonVM { index: number; label: string; }
 
 /**
  * Renderer for an arbitrary {@link DeviceDescriptor} that is NOT a PCPanel: a
@@ -57,6 +58,18 @@ interface OutVM { index: number; label: string; value: number; }
           </div>
         }
 
+        @if (buttons().length) {
+          <div class="group">
+            <div class="buttons">
+              @for (b of buttons(); track b.index) {
+                <button type="button" class="pad" [attr.aria-label]="'Configure ' + b.label" [title]="b.label"
+                        (click)="emit('button', b.index, false, $event)" (contextmenu)="emit('button', b.index, true, $event)">
+                  @if (showLabels()) { {{ b.label }} }
+                </button>
+              }
+            </div>
+          </div>
+        }
         @if (lights().length) {
           <div class="group">
             <div class="micro">LIGHTS</div>
@@ -94,6 +107,14 @@ interface OutVM { index: number; label: string; value: number; }
     .slot { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; outline: none; border-radius: 10px; }
     .slot:focus-visible { box-shadow: 0 0 0 2px var(--accent-border-2); }
     .lbl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: #8A909B; }
+    .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .pad {
+      min-width: 44px; height: 28px; padding: 0 10px; border-radius: 7px; cursor: pointer;
+      background: var(--raised); border: 1px solid var(--raised-line); color: #8A909B;
+      font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em;
+    }
+    .pad:hover { border-color: var(--accent-border-2); }
+    .pad:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-border-2); }
     .micro { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; color: var(--text-3); }
     .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
     .swatch { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--line); }
@@ -140,6 +161,8 @@ export class GenericDeviceComponent {
       color: s.sliderColors?.[pos]?.[0] ?? '#7AA2FF',
     }));
   });
+
+  readonly buttons = computed<ButtonVM[]>(() => this.caps.buttons().map(b => ({ index: b.index, label: b.label })));
 
   readonly lights = computed<LightVM[]>(() => {
     const s = this.snap();

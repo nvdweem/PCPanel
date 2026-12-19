@@ -1,0 +1,198 @@
+package com.getpcpanel.device.provider.midi.template;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.StringUtils;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * The MIDI templates the app knows: built-in ones shipped as resources (listed in {@code index.json}, since a native
+ * image cannot list a resource directory) and the user's own in {@code ${pcpanel.root}/midi-templates/}. A user template
+ * with a built-in's id takes its place. A file that cannot be read or fails validation is skipped with a warning naming
+ * it and its problems.
+ */
+@Log4j2
+@ApplicationScoped
+public class MidiTemplateRegistry {
+    private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
+
+    private final String resourceDir;
+    private final Path userDir;
+    @Nullable private Map<String, Entry> templates;
+
+    /** A template's summary for lists; {@code builtIn} is false for the user's own (also when it replaces a built-in). */
+    public record TemplateInfo(String id, String name, @Nullable String author, boolean builtIn) {
+    }
+
+    private record Entry(MidiTemplate template, boolean builtIn, @Nullable Path file) {
+    }
+
+    public MidiTemplateRegistry() {
+        this("midi-templates", Path.of(System.getProperty("pcpanel.root", System.getProperty("user.home") + "/.pcpanel"), "midi-templates"));
+    }
+
+    public MidiTemplateRegistry(String resourceDir, Path userDir) {
+        this.resourceDir = resourceDir;
+        this.userDir = userDir;
+    }
+
+    /** The loaded templates, read on first use (a bean proxy also runs the constructor, so it must not do I/O). */
+    private synchronized Map<String, Entry> templates() {
+        if (templates == null) {
+            reload();
+        }
+        return templates;
+    }
+
+    public synchronized void reload() {
+        var loaded = new LinkedHashMap<String, Entry>();
+        for (var name : builtInFiles()) {
+            var json = resource(name);
+            if (json != null) {
+                parse(json, "built-in " + name).ifPresent(t -> loaded.put(t.id(), new Entry(t, true, null)));
+            }
+        }
+        if (Files.isDirectory(userDir)) {
+            try (var files = Files.list(userDir)) {
+                files.filter(f -> f.getFileName().toString().endsWith(".json")).sorted().forEach(file -> {
+                    try {
+                        parse(Files.readString(file), file.toString()).ifPresent(t -> loaded.put(t.id(), new Entry(t, false, file)));
+                    } catch (IOException e) {
+                        log.warn("Cannot read MIDI template {}: {}", file, e.toString());
+                    }
+                });
+            } catch (IOException e) {
+                log.warn("Cannot list MIDI templates in {}: {}", userDir, e.toString());
+            }
+        }
+        templates = Map.copyOf(loaded);
+    }
+
+    private List<String> builtInFiles() {
+        var index = resource("index.json");
+        if (index == null) {
+            return List.of();
+        }
+        try {
+            return new ObjectMapper().readValue(index, new TypeReference<List<String>>() {
+            });
+        } catch (IOException e) {
+            log.warn("Cannot read the built-in MIDI template index: {}", e.toString());
+            return List.of();
+        }
+    }
+
+    @Nullable
+    private String resource(String name) {
+        try (InputStream in = MidiTemplateRegistry.class.getResourceAsStream("/" + resourceDir + "/" + name)) {
+            return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            log.warn("Cannot read built-in MIDI template {}: {}", name, e.toString());
+            return null;
+        }
+    }
+
+    private static Optional<MidiTemplate> parse(String json, String source) {
+        try {
+            var template = MidiTemplate.read(json);
+            var problems = MidiTemplateValidator.problems(template);
+            if (!problems.isEmpty()) {
+                log.warn("Skipping MIDI template {}: {}", source, String.join("; ", problems));
+                return Optional.empty();
+            }
+            return Optional.of(template);
+        } catch (IllegalArgumentException e) {
+            log.warn("Skipping MIDI template {}: {}", source, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    public List<MidiTemplate> all() {
+        return templates().values().stream().map(Entry::template).toList();
+    }
+
+    public List<TemplateInfo> infos() {
+        return templates().values().stream().map(MidiTemplateRegistry::info).toList();
+    }
+
+    public Optional<MidiTemplate> find(String id) {
+        return Optional.ofNullable(templates().get(id)).map(Entry::template);
+    }
+
+    public Optional<TemplateInfo> info(String id) {
+        return Optional.ofNullable(templates().get(id)).map(MidiTemplateRegistry::info);
+    }
+
+    private static TemplateInfo info(Entry e) {
+        return new TemplateInfo(e.template().id(), e.template().name(), e.template().author(), e.builtIn());
+    }
+
+    /** Templates whose port-name rule matches {@code portName}. */
+    public List<TemplateInfo> suggestionsFor(String portName) {
+        var port = portName.toLowerCase(Locale.ROOT);
+        var result = new ArrayList<TemplateInfo>();
+        for (var entry : templates().values()) {
+            var match = entry.template().match();
+            if (match != null && StringUtils.isNotBlank(match.portName()) && port.contains(match.portName().toLowerCase(Locale.ROOT))) {
+                result.add(info(entry));
+            }
+        }
+        return result;
+    }
+
+    /** Stores a user template as {@code <id>.json}; throws {@link IllegalArgumentException} with the problems. */
+    public synchronized MidiTemplate saveUser(MidiTemplate template) {
+        var problems = new ArrayList<>(MidiTemplateValidator.problems(template));
+        if (template.id() == null || !SAFE_ID.matcher(template.id()).matches()) {
+            problems.add("The id may only hold letters, digits, '.', '_' and '-'");
+        }
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", problems));
+        }
+        try {
+            Files.createDirectories(userDir);
+            var existing = templates().get(template.id());
+            if (existing != null && existing.file() != null && !existing.file().getFileName().toString().equals(template.id() + ".json")) {
+                Files.deleteIfExists(existing.file());
+            }
+            Files.writeString(userDir.resolve(template.id() + ".json"), template.write());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        reload();
+        return template;
+    }
+
+    /** Removes the user's template {@code id}; a built-in it replaced comes back. */
+    public synchronized void deleteUser(String id) {
+        var entry = templates().get(id);
+        if (entry == null || entry.file() == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(entry.file());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        reload();
+    }
+}

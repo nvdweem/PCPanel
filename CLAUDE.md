@@ -311,7 +311,22 @@ own). A port is a device's input and output, paired by `MidiPortPairing` (macOS:
 go through `MidiByteParser`. Their loopback tests run with `-Dpcpanel.miditest=true` (Windows: a virtual device made
 through the teVirtualMIDI driver that loopMIDI installs; Linux: a desktop Linux with the ALSA sequencer, since neither
 WSL's kernel nor GitHub's Linux runners have sound support) or, on macOS, in the macOS native tests workflow. With Windows MIDI Services an opened input
-starts receiving a moment after it opens. A device is described by a data
+starts receiving a moment after it opens.
+
+**MIDI templates (`device/provider/midi/template/`):** a MIDI device either learns its controls as they are used, or
+runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
+encoder, wheel, button, touch, pad, display, segmentDisplay, led), the MIDI message each sends (`cc`, `cc14`,
+`pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels) and accepts (output
+*recipes*: `sameAsInput`, `noteLed`, `ccValue`, `mackieRing`, `mackieScribble`, `mackieTimecode`, `sysex` patterns), and a
+layout. `MidiTemplateCodec` decodes and encodes; `MidiTemplateRegistry` holds the built-in templates
+(`src/main/resources/midi-templates/`, listed in its `index.json`, since a native image cannot list a resource
+directory; `midi-templates/**` is in `quarkus.native.resources.includes`) and the user's
+(`${pcpanel.root}/midi-templates/`, a same-id user template replaces a built-in). A template device's descriptor
+(`TemplateDescriptorFactory`) carries a `DeviceLayout` the UI draws (`TemplateDeviceComponent`), and gives every control
+one index from a single space (`tpl.<control id>` keys in `providerConfig`, stable across template edits), so a dial and a
+button never share a profile slot; a learned device numbers CC and note controls apart. Standalone buttons open the control
+page as index `b<n>` (`controlRouteIndex`). The X-TOUCH ONE ships in Mackie Control mode
+(`behringer-x-touch-one-mc.json`, button numbers from the Mackie Control map). A device is described by a data
 `DeviceDescriptor` (analog/digital inputs with source ranges, light/analog outputs, capabilities)
 rather than the `DeviceType` enum, which is now PCPanel-provider-internal. Each provider normalizes
 its raw analog values to the canonical **0–255** internal domain at its edge (PCPanel RGB and Maple 0–100,

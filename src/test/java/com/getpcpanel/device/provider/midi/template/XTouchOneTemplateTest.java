@@ -1,0 +1,68 @@
+package com.getpcpanel.device.provider.midi.template;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputRecipe;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.Analog;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.Button;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState;
+
+class XTouchOneTemplateTest {
+    private static final String ID = "behringer-x-touch-one-mc";
+
+    private static MidiTemplate template() {
+        return new MidiTemplateRegistry("midi-templates", Path.of("target", "no-user-templates")).find(ID).orElseThrow();
+    }
+
+    @Test
+    void shipsAndValidates() {
+        assertTrue(MidiTemplateValidator.problems(template()).isEmpty());
+    }
+
+    @Test
+    void hasThirtyFourLitButtons() {
+        var lit = template().controls().stream()
+                            .filter(c -> c.kind() == ControlKind.button && c.outputs().stream().anyMatch(o -> o.recipe() == OutputRecipe.noteLed))
+                            .count();
+
+        assertEquals(34, lit);
+    }
+
+    @Test
+    void suggestedForItsPort() {
+        var registry = new MidiTemplateRegistry("midi-templates", Path.of("target", "no-user-templates"));
+
+        assertEquals(ID, registry.suggestionsFor("X-Touch One").getFirst().id());
+    }
+
+    @Test
+    void decodesFaderTouchAndJog() {
+        var codec = new MidiTemplateCodec(template());
+
+        assertEquals(List.of(new Analog("fader", 127)), codec.decode(new MidiMessage(0xE0, 0x00, 0x40)));
+        assertEquals(List.of(new Button("fader-touch", true)), codec.decode(new MidiMessage(0x90, 104, 127)));
+        codec.seed("jog", 100);
+        assertEquals(List.of(new Analog("jog", 102)), codec.decode(new MidiMessage(0xB0, 60, 1)));
+        assertEquals(List.of(new Button("play", true)), codec.decode(new MidiMessage(0x90, 94, 127)));
+    }
+
+    @Test
+    void encodesMotorLedAndDisplay() {
+        var codec = new MidiTemplateCodec(template());
+
+        assertArrayEquals(new byte[] { (byte) 0xE0, 0x7F, 0x7F }, codec.encodeLevel("fader", 255).getFirst());
+        assertArrayEquals(new byte[] { (byte) 0x90, 16, 127 }, codec.encodeLight("mute", LightState.on).getFirst());
+        var text = codec.encodeText("display", "PCPanel");
+        assertEquals(2, text.size(), "both lines of the strip");
+        assertEquals('P', text.getFirst()[7]);
+    }
+}

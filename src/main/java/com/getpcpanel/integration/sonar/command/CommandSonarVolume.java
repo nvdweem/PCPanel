@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.sonar.command;
 
+import com.getpcpanel.commands.command.LevelReadable;
 import javax.annotation.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -22,7 +23,7 @@ import lombok.extern.log4j.Log4j2;
 @ToString(callSuper = true)
 @JsonTypeName("sonar.volume")
 @CommandMeta(label = "SteelSeries Sonar — volume", category = CommandCategory.integration, kinds = { CommandKind.dial }, integration = "sonar", icon = "sliders")
-public final class CommandSonarVolume extends CommandSonar implements DialAction {
+public final class CommandSonarVolume extends CommandSonar implements DialAction, LevelReadable {
     private final boolean unMuteOnVolumeChange;
     @Nullable private final DialCommandParams dialParams;
 
@@ -40,6 +41,17 @@ public final class CommandSonarVolume extends CommandSonar implements DialAction
     @Override
     public String buildLabel() {
         return getChannel() + " (" + getMix().label() + ")" + (unMuteOnVolumeChange ? " (unmute)" : "") + " — SteelSeries Sonar";
+    }
+
+    /** The level of the selection's first mix, as Sonar last reported it. */
+    @Nullable
+    @Override
+    public Float readLevel() {
+        var service = getSonarService();
+        if (!service.isReady()) {
+            return null;
+        }
+        return service.level(getChannel(), getMix().mixes().getFirst()).map(l -> (float) l.volume()).orElse(null);
     }
 
     @Override

@@ -189,7 +189,7 @@ export interface CommandDiscordUserVolume extends CommandDiscord, DialAction {
     username?: string;
 }
 
-export interface CommandDiscordVolume extends CommandDiscord, DialAction {
+export interface CommandDiscordVolume extends CommandDiscord, DialAction, LevelReadable {
     _type: "discord.volume";
     clearMuteOnChange: boolean;
     target?: string;
@@ -293,7 +293,7 @@ export interface CommandOscSend extends CommandValueOutput {
     address: string;
 }
 
-export interface CommandProfile extends Command, DeviceAction {
+export interface CommandProfile extends Command, DeviceAction, StateReadable {
     _type: "profile.switch";
     profile?: string;
 }
@@ -339,7 +339,7 @@ export interface CommandSonarMute extends CommandSonar, ButtonAction {
     muteType: MuteType;
 }
 
-export interface CommandSonarVolume extends CommandSonar, DialAction {
+export interface CommandSonarVolume extends CommandSonar, DialAction, LevelReadable {
     _type: "sonar.volume";
     unMuteOnVolumeChange: boolean;
 }
@@ -503,7 +503,7 @@ export interface CommandWaveLinkChange extends CommandWaveLink {
     id2?: string;
 }
 
-export interface CommandWaveLinkChangeLevel extends CommandWaveLinkChange, DialAction {
+export interface CommandWaveLinkChangeLevel extends CommandWaveLinkChange, DialAction, LevelReadable {
     _type: "wavelink.change-level";
 }
 
@@ -566,6 +566,7 @@ export interface DeviceDescriptor {
     digitalInputs: DigitalInputSpec[];
     displayName: string;
     globalLighting?: GlobalLightingSpec;
+    layout?: DeviceLayout;
     lightOutputs: LightOutputSpec[];
     providerId: string;
 }
@@ -581,6 +582,12 @@ export interface DeviceDto {
     hasLogoLed: boolean;
     profiles: string[];
     serial: string;
+}
+
+export interface DeviceLayout {
+    height: number;
+    items: Item[];
+    width: number;
 }
 
 export interface DeviceSet {
@@ -762,6 +769,18 @@ export interface InstalledAppDto {
     target: string;
 }
 
+export interface Item {
+    controlId: string;
+    h: number;
+    index: number;
+    kind: string;
+    label: string;
+    rotation?: number;
+    w: number;
+    x: number;
+    y: number;
+}
+
 export interface KeyboardCommandModule extends CommandModule {
 }
 
@@ -841,6 +860,15 @@ export interface MidiDeviceDto {
     id: string;
     name: string;
     problem?: string;
+    suggestions: MidiTemplateInfoDto[];
+    templateId?: string;
+}
+
+export interface MidiTemplateInfoDto {
+    author?: string;
+    builtIn: boolean;
+    id: string;
+    name: string;
 }
 
 export interface MqttCommandModule extends CommandModule {
@@ -969,6 +997,10 @@ export interface SensorLightConfig {
 export interface SerialPortDto {
     description: string;
     port: string;
+}
+
+export interface SetMidiTemplateDto {
+    templateId?: string;
 }
 
 export interface SettingsDto {
@@ -1100,6 +1132,9 @@ export interface SonarStatusDto {
     enabled: boolean;
     mode?: string;
     ready: boolean;
+}
+
+export interface StateReadable {
 }
 
 export interface TemplateCatalogDto {

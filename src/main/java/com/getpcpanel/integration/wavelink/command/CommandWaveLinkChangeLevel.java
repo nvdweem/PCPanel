@@ -1,5 +1,13 @@
 package com.getpcpanel.integration.wavelink.command;
 
+import dev.niels.wavelink.impl.model.WaveLinkOutputDevice;
+import dev.niels.wavelink.impl.model.WaveLinkMix;
+import dev.niels.wavelink.impl.model.WaveLinkInputDevice;
+import dev.niels.wavelink.impl.model.WaveLinkGain;
+import dev.niels.wavelink.impl.model.WaveLinkChannel;
+import com.getpcpanel.commands.command.LevelReadable;
+import java.util.Optional;
+import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 
 import javax.annotation.Nullable;
@@ -21,7 +29,7 @@ import lombok.extern.log4j.Log4j2;
 @ToString(callSuper = true)
 @JsonTypeName("wavelink.change-level")
 @CommandMeta(label = "Wave Link — level", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "wavelink", icon = "sliders", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkChangeLevel"})
-public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange implements DialAction {
+public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange implements DialAction, LevelReadable {
     @Nullable private final DialCommandParams dialParams;
 
     @JsonCreator
@@ -38,6 +46,32 @@ public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange impl
     public String buildLabel() {
         var name = targetName();
         return name != null ? name + " — Wave Link" : "Set " + getCommandType();
+    }
+
+    @Nullable
+    @Override
+    public Float readLevel() {
+        var service = getWaveLinkService();
+        if (!service.isReady() || StringUtils.isBlank(getId1())) {
+            return null;
+        }
+        return levelOf(getCommandType(), getId1(), getId2(), service.getChannels(), service.getMixes(), service.getOutputDevices(), service.getInputDevices());
+    }
+
+    /** The level Wave Link holds for the target, in the 0..1 a dial sets; null when it holds none. */
+    @Nullable
+    static Float levelOf(WaveLinkCommandTarget type, String id1, @Nullable String id2, Map<String, WaveLinkChannel> channels,
+            Map<String, WaveLinkMix> mixes, Map<String, WaveLinkOutputDevice> outputs, Map<String, WaveLinkInputDevice> inputs) {
+        Double level = switch (type) {
+            case Channel -> Optional.ofNullable(channels.get(id1)).map(WaveLinkChannel::level).orElse(null);
+            case Mix -> Optional.ofNullable(channels.get(id1)).flatMap(c -> id2 == null ? Optional.empty() : c.findMix(id2)).map(WaveLinkMix::level).orElse(null);
+            case MixMaster -> Optional.ofNullable(mixes.get(id1)).map(WaveLinkMix::level).orElse(null);
+            case Output -> Optional.ofNullable(outputs.get(id1)).map(WaveLinkOutputDevice::outputs).filter(l -> !l.isEmpty())
+                                   .map(l -> l.getFirst().level()).orElse(null);
+            case Input -> Optional.ofNullable(inputs.get(id1)).map(WaveLinkInputDevice::inputs).filter(l -> !l.isEmpty())
+                                  .map(l -> l.getFirst().gain()).map(WaveLinkGain::value).orElse(null);
+        };
+        return level == null ? null : (float) Math.clamp(level, 0d, 1d);
     }
 
     @Override

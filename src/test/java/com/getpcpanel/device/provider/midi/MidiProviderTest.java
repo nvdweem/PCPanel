@@ -41,12 +41,16 @@ class MidiProviderTest {
         events = new RecordingEvent();
         save = new Save();
         provider.transport = transport;
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test",
+                java.nio.file.Path.of("target", "no-user-templates"));
         provider.eventBus = events;
         provider.saveService = new SaveService() {
             @Override public Save get() { return save; }
-            @Override public void save() { /* no file I/O in tests */ }
+            @Override public void save() { saves.incrementAndGet(); }
         };
     }
+
+    private final java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
 
     private String startAndOpenOne() {
         transport.addInput("nanoKONTROL", "Korg");
@@ -333,6 +337,162 @@ class MidiProviderTest {
         assertNull(save.getDeviceSave("midi:nanoKONTROL | Korg"), "the old key is gone");
         assertEquals(legacy, save.getDeviceSave(MidiProvider.deviceIdFor("nanoKONTROL")), "its settings moved to the new id");
         assertEquals(1, events.first(DeviceConnectedEvent.class).descriptor().analogInputs().size(), "learned controls survive");
+    }
+
+    @Test
+    void templateDeviceUsesTemplateDescriptor() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+
+        var d = events.all(DeviceConnectedEvent.class).getLast().descriptor();
+        assertEquals("midi-template:builtin", d.deviceKindId());
+        assertNotNull(d.layout());
+        assertEquals(1, d.analogInputs().size());
+        assertEquals(1, d.digitalInputs().size());
+        assertEquals("builtin", save.getDeviceSave(id).getProviderConfig().get(MidiProvider.CFG_TEMPLATE));
+    }
+
+    @Test
+    void templateDecodesFaderAndButtons() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+        var d = events.all(DeviceConnectedEvent.class).getLast().descriptor();
+        var faderIndex = d.analogInputs().getFirst().index();
+        var playIndex = d.digitalInputs().getFirst().index();
+        events.clear();
+
+        transport.feed(0xE0, 0x7F, 0x7F);
+        transport.feed(0x90, 94, 127);
+
+        var knob = events.first(KnobRotateEvent.class);
+        assertEquals(faderIndex, knob.knob());
+        assertEquals(255, knob.value());
+        var press = events.first(ButtonPressEvent.class);
+        assertEquals(playIndex, press.button());
+        assertTrue(press.pressed());
+        assertTrue(events.all(DeviceConnectedEvent.class).isEmpty(), "a template device does not grow");
+    }
+
+    @Test
+    void switchingTemplateReconnects() {
+        var id = startAndOpenOne();
+        transport.feed(0xB0, 7, 1); // learns cc7.ch0
+        events.clear();
+
+        provider.setTemplate(id, "builtin");
+        assertNotNull(events.first(DeviceDisconnectedEvent.class));
+        assertNotNull(events.first(DeviceConnectedEvent.class));
+
+        provider.setTemplate(id, null);
+        var learned = events.all(DeviceConnectedEvent.class).getLast().descriptor();
+        assertEquals("midi", learned.deviceKindId());
+        assertEquals(1, learned.analogInputs().size(), "the learned control came back");
+        assertTrue(save.getDeviceSave(id).getProviderConfig().containsKey("tpl.fader"), "template indices are kept");
+    }
+
+    @Test
+    void missingTemplateFallsBackToLearned() {
+        var id = startAndOpenOne();
+        save.getDeviceSave(id).getProviderConfig().put(MidiProvider.CFG_TEMPLATE, "gone");
+        transport.removeInput("nanoKONTROL");
+        provider.rescan();
+        transport.addInput("nanoKONTROL", "Korg");
+        events.clear();
+        provider.rescan();
+
+        assertEquals("midi", events.first(DeviceConnectedEvent.class).descriptor().deviceKindId());
+    }
+
+    @Test
+    void templateIsSetByTheDetectedId() {
+        startAndOpenOne();
+        var detected = provider.detected().getFirst();
+
+        provider.setTemplate(detected.id(), "builtin");
+
+        assertEquals("builtin", provider.templateIdOf(provider.detected().getFirst().id()));
+    }
+
+    @Test
+    void templateOfAPortInUseAppliesWhenItOpens() {
+        transport.addInput("X-Touch One", "Behringer");
+        transport.failOpens = 1;
+        provider.rescan();
+        var id = provider.detected().getFirst().id();
+
+        provider.setTemplate(id, "builtin");
+        events.clear();
+        provider.rescan();
+
+        assertEquals("midi-template:builtin", events.first(DeviceConnectedEvent.class).descriptor().deviceKindId());
+    }
+
+    @Test
+    void templateIndicesStartAboveLearnedOnes() {
+        var id = startAndOpenOne();
+        transport.feed(0xB0, 7, 1);  // learned cc7 → index 0
+        transport.feed(0x90, 36, 1); // learned note36 → index 0
+
+        provider.setTemplate(id, "builtin");
+
+        var d = events.all(DeviceConnectedEvent.class).getLast().descriptor();
+        assertTrue(d.analogInputs().stream().allMatch(a -> a.index() > 0));
+        assertTrue(d.digitalInputs().stream().allMatch(b -> b.index() > 0));
+    }
+
+    @Test
+    void learnedIndicesStartAboveTemplateOnes() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+        var templateMax = events.all(DeviceConnectedEvent.class).getLast().descriptor().layout().items().stream()
+                                .mapToInt(i -> i.index()).max().orElseThrow();
+        provider.setTemplate(id, null);
+        events.clear();
+
+        transport.feed(0xB0, 9, 1);
+
+        var learned = events.all(DeviceConnectedEvent.class).getLast().descriptor();
+        assertTrue(learned.analogInputs().getFirst().index() > templateMax);
+    }
+
+    @Test
+    void undoingATemplateSwitchReopensTheDevice() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+        events.clear();
+
+        save.getDeviceSave(id).getProviderConfig().remove(MidiProvider.CFG_TEMPLATE); // what an undo restores
+        provider.onSave(new SaveService.SaveEvent(save, false));
+
+        assertEquals("midi", events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
+    }
+
+    @Test
+    void choosingTheCurrentTemplateChangesNothing() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+        events.clear();
+
+        provider.setTemplate(id, "builtin");
+
+        assertTrue(events.all(DeviceDisconnectedEvent.class).isEmpty());
+    }
+
+    @Test
+    void aTemplateSwitchIsOneSave() {
+        var id = startAndOpenOne();
+        saves.set(0);
+
+        provider.setTemplate(id, "builtin");
+
+        assertEquals(1, saves.get());
+    }
+
+    @Test
+    void unknownTemplateIsRefused() {
+        var id = startAndOpenOne();
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> provider.setTemplate(id, "nope"));
     }
 
     // ── Fakes ────────────────────────────────────────────────────────────────

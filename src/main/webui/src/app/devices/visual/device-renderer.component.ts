@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { PcDeviceComponent } from './pc-device.component';
 import { GenericDeviceComponent } from './generic-device.component';
+import { TemplateDeviceComponent } from './template-device.component';
 import { ControlClick } from './control-click';
 
 /**
@@ -14,13 +15,17 @@ import { ControlClick } from './control-click';
 @Component({
   selector: 'pc-device-renderer',
   standalone: true,
-  imports: [PcDeviceComponent, GenericDeviceComponent],
+  imports: [PcDeviceComponent, GenericDeviceComponent, TemplateDeviceComponent],
   template: `
     @if (isPcPanel()) {
       <pc-device [serial]="serial()" [showLabels]="showLabels()" [showChips]="showChips()" [flat]="flat()"
                  [knobSize]="knobSize()" [faderHeight]="faderHeight()"
                  [selectedKind]="selectedKind()" [selectedIndex]="selectedIndex()"
                  (controlClick)="controlClick.emit($event)"></pc-device>
+    } @else if (hasLayout()) {
+      <pc-template-device [serial]="serial()" [showLabels]="showLabels()" [flat]="flat()" [faderHeight]="faderHeight()"
+                          [selectedKind]="selectedKind()" [selectedIndex]="selectedIndex()"
+                          (controlClick)="controlClick.emit($event)"></pc-template-device>
     } @else {
       <pc-generic-device [serial]="serial()" [showLabels]="showLabels()" [flat]="flat()"
                          [knobSize]="knobSize()" [faderHeight]="faderHeight()"
@@ -45,4 +50,5 @@ export class DeviceRendererComponent {
 
   private readonly caps = this.capsService.forSerial(this.serial);
   readonly isPcPanel = this.caps.isPcPanel;
+  readonly hasLayout = computed(() => !!this.caps.descriptor()?.layout);
 }

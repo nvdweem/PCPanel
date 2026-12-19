@@ -122,6 +122,10 @@ public final class MidiControlIndex {
             } else if (id.startsWith("note")) {
                 result.noteIndex.put(id, idx);
                 result.nextNote = Math.max(result.nextNote, idx + 1);
+            } else if (id.startsWith("tpl.")) {
+                // a template's control: a learned control never takes its profile slot
+                result.nextCc = Math.max(result.nextCc, idx + 1);
+                result.nextNote = Math.max(result.nextNote, idx + 1);
             }
         }
         return result;

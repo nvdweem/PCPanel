@@ -53,8 +53,8 @@
 
           @if (view() === 'color') {
             <section class="color-card">
-              @if (lightingMode() === 'CUSTOM') {
-                <pc-control-lighting [kind]="selectedKind()" [index]="idx()"></pc-control-lighting>
+              @if (lightingMode() === 'CUSTOM' && lightingKind(); as kind) {
+                <pc-control-lighting [kind]="kind" [index]="idx()"></pc-control-lighting>
               } @else {
                 <pc-lighting-params></pc-lighting-params>
               }

@@ -1,0 +1,319 @@
+package com.getpcpanel.device.provider.midi.template;
+
+import java.io.ByteArrayOutputStream;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import com.getpcpanel.device.provider.midi.MidiProtocol;
+import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputBinding;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputType;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputBinding;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputRecipe;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
+
+/**
+ * Translates between a template's MIDI messages and control values. Decoding turns an incoming message into the events
+ * of the controls it belongs to: a value on the canonical 0–255 scale, or a button press or release. A relative control
+ * (encoder, wheel) keeps a position that its ticks move and that {@link #seed} sets, clamped to 0–255. Encoding turns a
+ * level, a light state or a text into the messages the control's outputs describe.
+ *
+ * <p>Not thread-safe for decoding: one device's input thread uses it. Encoding is stateless.
+ */
+public final class MidiTemplateCodec {
+    private static final int MAX_14 = 16383;
+    private static final int DEFAULT_STEP = 4;
+    private static final int SCRIBBLE_WIDTH = 7;
+    private static final int SCRIBBLE_LINE_OFFSET = 0x38;
+    private static final int TIMECODE_FIRST_CC = 0x40;
+    private static final int TIMECODE_WIDTH = 10;
+    private static final int MACKIE_RING_FILL = 0x20;
+    private static final Pattern SLOT = Pattern.compile("\\{text:(\\d+)}|\\{value7}|([0-9A-Fa-f]{2})");
+
+    private final List<TemplateControl> inputs;
+    private final Map<String, TemplateControl> byId = new HashMap<>();
+    private final Map<String, Integer> positions = new HashMap<>();
+    private final Map<String, Integer> fourteenBit = new HashMap<>();
+    private final Map<String, Boolean> ccButtonState = new HashMap<>();
+
+    public MidiTemplateCodec(MidiTemplate template) {
+        inputs = template.controls().stream().filter(c -> c.input() != null).toList();
+        template.controls().forEach(c -> byId.put(c.id(), c));
+    }
+
+    public sealed interface ControlEvent permits Analog, Button {
+        String controlId();
+    }
+
+    /** A control's value on the 0–255 scale. */
+    public record Analog(String controlId, int value) implements ControlEvent {
+    }
+
+    public record Button(String controlId, boolean pressed) implements ControlEvent {
+    }
+
+    public enum LightState {
+        off, on, blink
+    }
+
+    // ── decoding ──────────────────────────────────────────────────────────
+
+    public List<ControlEvent> decode(MidiMessage message) {
+        var command = message.status() & 0xF0;
+        var channel = message.status() & 0x0F;
+        var result = new ArrayList<ControlEvent>(1);
+        for (var control : inputs) {
+            var input = control.input();
+            if (input.channel() == channel) {
+                decodeFor(control, input, command, message.data1() & 0x7F, message.data2() & 0x7F, result);
+            }
+        }
+        return result;
+    }
+
+    private void decodeFor(TemplateControl control, InputBinding input, int command, int d1, int d2, List<ControlEvent> out) {
+        var id = control.id();
+        switch (input.type()) {
+            case pitchBend -> {
+                if (command == 0xE0) {
+                    out.add(new Analog(id, scale14(d1 | d2 << 7)));
+                }
+            }
+            case cc -> {
+                if (command == 0xB0 && d1 == input.number()) {
+                    out.add(input.encoding() == null ? new Analog(id, MidiProtocol.normalize7bit(d2)) : relative(control, input, d2));
+                }
+            }
+            case cc14 -> {
+                if (command == 0xB0 && (d1 == input.number() || d1 == input.number() + 32)) {
+                    var current = fourteenBit.getOrDefault(id, 0);
+                    var combined = d1 == input.number() ? (d2 << 7) | (current & 0x7F) : (current & ~0x7F) | d2;
+                    fourteenBit.put(id, combined);
+                    out.add(new Analog(id, scale14(combined)));
+                }
+            }
+            case note -> {
+                if ((command == 0x90 || command == 0x80) && d1 == input.number()) {
+                    out.add(new Button(id, command == 0x90 && d2 > 0));
+                }
+            }
+            case ccButton -> {
+                if (command == 0xB0 && d1 == input.number()) {
+                    var pressed = d2 >= 64;
+                    if (!Boolean.valueOf(pressed).equals(ccButtonState.put(id, pressed))) {
+                        out.add(new Button(id, pressed));
+                    }
+                }
+            }
+            case programChange -> {
+                if (command == 0xC0 && d1 == input.number()) {
+                    out.add(new Button(id, true));
+                    out.add(new Button(id, false));
+                }
+            }
+        }
+    }
+
+    private Analog relative(TemplateControl control, InputBinding input, int value) {
+        var ticks = switch (input.encoding()) {
+            case signMagnitude -> (value & 0x40) != 0 ? -(value & 0x3F) : value & 0x3F;
+            case twosComplement -> value >= 64 ? value - 128 : value;
+            case binaryOffset -> value - 64;
+        };
+        var step = input.step() == null ? DEFAULT_STEP : input.step();
+        var position = Math.clamp(positions.getOrDefault(control.id(), 0) + (long) ticks * step, 0, 255);
+        positions.put(control.id(), position);
+        return new Analog(control.id(), position);
+    }
+
+    /** Sets where a relative control's ticks move from, e.g. the level of what it controls. */
+    public void seed(String controlId, int value) {
+        positions.put(controlId, Math.clamp(value, 0, 255));
+    }
+
+    /** Off at 0, else 1–11, so any level above 0 lights at least one segment. */
+    private static int ringPosition(int value) {
+        return value == 0 ? 0 : Math.max(1, Math.round(value * 11f / 255));
+    }
+
+    private static int scale14(int value) {
+        return value * 255 / MAX_14;
+    }
+
+    // ── encoding ──────────────────────────────────────────────────────────
+
+    /** The messages that show {@code value} (0–255) on the control: a motor fader, an LED ring, a value in a SysEx. */
+    public List<byte[]> encodeLevel(String controlId, int value) {
+        var control = byId.get(controlId);
+        var out = new ArrayList<byte[]>();
+        if (control == null) {
+            return out;
+        }
+        var v = Math.clamp(value, 0, 255);
+        for (var output : control.outputs()) {
+            switch (output.recipe()) {
+                case sameAsInput -> sameAsInput(control.input(), v, out);
+                case ccValue -> {
+                    if (output.on() == null) {
+                        out.add(shortMessage(0xB0, channel(output, control), number(output, control), v * 127 / 255));
+                    }
+                }
+                case mackieRing -> out.add(shortMessage(0xB0, channel(output, control), number(output, control), MACKIE_RING_FILL | ringPosition(v)));
+                case sysex -> out.add(sysex(output.pattern(), "", v));
+                default -> {
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The messages that light, dim or blink the control's light. */
+    public List<byte[]> encodeLight(String controlId, LightState state) {
+        var control = byId.get(controlId);
+        var out = new ArrayList<byte[]>();
+        if (control == null) {
+            return out;
+        }
+        for (var output : control.outputs()) {
+            if (output.recipe() == OutputRecipe.noteLed) {
+                out.add(shortMessage(0x90, channel(output, control), number(output, control), lightValue(output, state, 127, 0, 1)));
+            } else if (output.recipe() == OutputRecipe.ccValue && output.on() != null) {
+                out.add(shortMessage(0xB0, channel(output, control), number(output, control), lightValue(output, state, 127, 0, 127)));
+            }
+        }
+        return out;
+    }
+
+    /** The messages that show {@code text} on the control's display. */
+    public List<byte[]> encodeText(String controlId, String text) {
+        var control = byId.get(controlId);
+        var out = new ArrayList<byte[]>();
+        if (control == null) {
+            return out;
+        }
+        for (var output : control.outputs()) {
+            switch (output.recipe()) {
+                case mackieScribble -> out.add(scribble(output, text));
+                case mackieTimecode -> out.addAll(timecode(output, text));
+                case sysex -> out.add(sysex(output.pattern(), text, 0));
+                default -> {
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void sameAsInput(InputBinding input, int v, List<byte[]> out) {
+        if (input == null) {
+            return;
+        }
+        var value14 = v * MAX_14 / 255;
+        switch (input.type()) {
+            case pitchBend -> out.add(shortMessage(0xE0, input.channel(), value14 & 0x7F, value14 >> 7));
+            case cc -> out.add(shortMessage(0xB0, input.channel(), input.number(), v * 127 / 255));
+            case cc14 -> {
+                out.add(shortMessage(0xB0, input.channel(), input.number(), value14 >> 7));
+                out.add(shortMessage(0xB0, input.channel(), input.number() + 32, value14 & 0x7F));
+            }
+            case note, ccButton -> out.add(shortMessage(input.type() == InputType.note ? 0x90 : 0xB0, input.channel(), input.number(), v >= 128 ? 127 : 0));
+            case programChange -> {
+            }
+        }
+    }
+
+    private static int lightValue(OutputBinding output, LightState state, int on, int off, int blink) {
+        return switch (state) {
+            case on -> output.on() == null ? on : output.on();
+            case off -> output.off() == null ? off : output.off();
+            case blink -> output.blink() == null ? blink : output.blink();
+        };
+    }
+
+    private static int channel(OutputBinding output, TemplateControl control) {
+        if (output.channel() != null) {
+            return output.channel();
+        }
+        return control.input() == null ? 0 : control.input().channel();
+    }
+
+    private static int number(OutputBinding output, TemplateControl control) {
+        if (output.number() != null) {
+            return output.number();
+        }
+        return control.input() == null ? 0 : control.input().number();
+    }
+
+    private static byte[] shortMessage(int command, int channel, int d1, int d2) {
+        return new byte[] { (byte) (command | (channel & 0x0F)), (byte) (d1 & 0x7F), (byte) (d2 & 0x7F) };
+    }
+
+    private static byte[] scribble(OutputBinding output, String text) {
+        var width = output.width() == null ? SCRIBBLE_WIDTH : output.width();
+        var offset = (output.offset() == null ? 0 : output.offset()) + (output.line() == null ? 0 : output.line()) * SCRIBBLE_LINE_OFFSET;
+        var deviceId = output.deviceId() == null ? 0x14 : output.deviceId();
+        var bytes = new ByteArrayOutputStream();
+        bytes.writeBytes(new byte[] { (byte) 0xF0, 0x00, 0x00, 0x66, (byte) deviceId, 0x12, (byte) (offset & 0x7F) });
+        bytes.writeBytes(ascii(text, width));
+        bytes.write(0xF7);
+        return bytes.toByteArray();
+    }
+
+    private static List<byte[]> timecode(OutputBinding output, String text) {
+        var width = output.width() == null ? TIMECODE_WIDTH : output.width();
+        var digits = new ArrayList<Integer>();
+        var ascii = ascii(text, text.length());
+        for (var b : ascii) {
+            if (b == '.' && !digits.isEmpty()) {
+                digits.set(digits.size() - 1, digits.getLast() | 0x40);
+            } else {
+                digits.add(segment(b));
+            }
+        }
+        var out = new ArrayList<byte[]>(width);
+        for (var i = 0; i < width; i++) {
+            var fromRight = digits.size() - 1 - i;
+            var code = fromRight >= 0 ? digits.get(fromRight) : segment(' ');
+            out.add(shortMessage(0xB0, output.channel() == null ? 0 : output.channel(), TIMECODE_FIRST_CC + i, code));
+        }
+        return out;
+    }
+
+    /** Mackie's 7-segment character code: letters 0x40–0x5F as c − 0x40, digits and symbols 0x20–0x3F as c. */
+    private static int segment(int c) {
+        var upper = Character.toUpperCase(c);
+        if (upper >= 0x40 && upper <= 0x5F) {
+            return upper - 0x40;
+        }
+        return upper >= 0x20 && upper <= 0x3F ? upper : 0x20;
+    }
+
+    private static byte[] sysex(String pattern, String text, int value) {
+        var bytes = new ByteArrayOutputStream();
+        var matcher = SLOT.matcher(pattern);
+        while (matcher.find()) {
+            if (matcher.group(1) != null) {
+                bytes.writeBytes(ascii(text, Integer.parseInt(matcher.group(1))));
+            } else if (matcher.group(2) != null) {
+                bytes.write(Integer.parseInt(matcher.group(2), 16));
+            } else {
+                bytes.write(value * 127 / 255);
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    /** {@code text} as printable ASCII, accents removed and anything else as {@code ?}, padded or cut to {@code width}. */
+    static byte[] ascii(String text, int width) {
+        var plain = Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        var out = new byte[width];
+        for (var i = 0; i < width; i++) {
+            var c = i < plain.length() ? plain.charAt(i) : ' ';
+            out[i] = (byte) (c >= 0x20 && c < 0x7F ? c : '?');
+        }
+        return out;
+    }
+}

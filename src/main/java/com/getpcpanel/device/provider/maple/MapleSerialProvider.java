@@ -87,7 +87,7 @@ public class MapleSerialProvider implements DeviceProvider {
                                .mapToObj(i -> new AnalogInputSpec(i, "knob" + i, "K" + (i + 1), AnalogKind.KNOB,
                                        0, MapleProtocol.RAW_MAX, true, null))
                                .toList();
-        return new DeviceDescriptor(PROVIDER_ID, DEVICE_KIND_ID, DISPLAY_NAME, dials, List.of(), List.of(), List.of(), null);
+        return new DeviceDescriptor(PROVIDER_ID, DEVICE_KIND_ID, DISPLAY_NAME, dials, List.of(), List.of(), List.of(), null, null);
     }
 
     private void reconnectPersisted() {

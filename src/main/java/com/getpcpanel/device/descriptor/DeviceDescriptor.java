@@ -9,7 +9,8 @@ import javax.annotation.Nullable;
  * about a device (how many analog/digital inputs it has, their ranges, what lights/outputs it
  * carries) as data supplied by a provider rather than a {@code switch} on a hardware-model enum.
  *
- * <p>This is carried on the connect event and surfaced to the frontend via the device DTOs.
+ * <p>This is carried on the connect event and surfaced to the frontend via the device DTOs. {@code layout} is set for a
+ * device drawn from a template: where each control sits on its picture.
  */
 public record DeviceDescriptor(
         String providerId,
@@ -19,6 +20,7 @@ public record DeviceDescriptor(
         List<DigitalInputSpec> digitalInputs,
         List<LightOutputSpec> lightOutputs,
         List<AnalogOutputSpec> analogOutputs,
-        @Nullable GlobalLightingSpec globalLighting
+        @Nullable GlobalLightingSpec globalLighting,
+        @Nullable DeviceLayout layout
 ) {
 }

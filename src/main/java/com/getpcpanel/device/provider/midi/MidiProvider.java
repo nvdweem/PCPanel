@@ -5,6 +5,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import jakarta.enterprise.event.Observes;
+import org.apache.commons.lang3.math.NumberUtils;
+import org.apache.commons.lang3.StringUtils;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -19,6 +24,10 @@ import com.getpcpanel.device.provider.midi.MidiTransport.MidiConnection;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiListener;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiPortInfo;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
+import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.device.provider.DeviceProvider;
 import com.getpcpanel.device.provider.midi.MidiProtocol.MidiEvent;
 import com.getpcpanel.device.provider.midi.MidiProtocol.MidiKind;
@@ -61,8 +70,13 @@ public class MidiProvider implements DeviceProvider {
     public static final String DEVICE_KIND_ID = "midi";
     /** providerConfig key holding the MIDI device's display name (the rest are learned id->index). */
     public static final String CFG_NAME = "midi.name";
+    /** providerConfig key holding the id of the template the device runs from; absent for a learned device. */
+    public static final String CFG_TEMPLATE = "midi.template";
+    /** providerConfig key prefix of a template control's index ({@code tpl.<control id>}). */
+    public static final String CFG_TEMPLATE_INDEX = "tpl.";
 
     @Inject MidiTransport transport;
+    @Inject MidiTemplateRegistry templates;
     @Inject SaveService saveService;
     @Inject Event<Object> eventBus;
 
@@ -195,7 +209,7 @@ public class MidiProvider implements DeviceProvider {
         adoptLegacySave(deviceId, name);
         var persisted = persistedConfigFor(deviceId);
         var index = MidiControlIndex.fromPersisted(stripName(persisted));
-        var device = new MidiDevice(deviceId, midiId, name, index);
+        var device = new MidiDevice(deviceId, midiId, name, index, templateFor(name, persisted));
         devices.put(deviceId, device);
         try {
             device.open();
@@ -203,6 +217,134 @@ public class MidiProvider implements DeviceProvider {
             devices.remove(deviceId, device);
             throw e;
         }
+    }
+
+    @Nullable
+    private MidiTemplate templateFor(String name, @Nullable Map<String, String> persisted) {
+        var templateId = persisted == null ? null : persisted.get(CFG_TEMPLATE);
+        if (templateId == null) {
+            return null;
+        }
+        var template = templates.find(templateId).orElse(null);
+        if (template == null) {
+            log.warn("MIDI device {} uses template {}, which is not installed; its controls are learned instead", name, templateId);
+        }
+        return template;
+    }
+
+    /**
+     * Runs the device from template {@code templateId}, or learns its controls when null: stores the choice in one save
+     * and, when the device is open, reopens it so its controls and picture follow. A device that is not open yet (its port
+     * in use by another program) keeps the choice for when it opens.
+     */
+    public synchronized void setTemplate(String deviceId, @Nullable String templateId) {
+        var template = templateId == null ? null
+                : templates.find(templateId).orElseThrow(() -> new IllegalArgumentException("No MIDI template " + templateId));
+        var save = saveService.get();
+        if (save == null) {
+            throw new IllegalStateException("No save loaded");
+        }
+        var ds = save.getDeviceSave(deviceId);
+        var cfg = new LinkedHashMap<String, String>();
+        if (ds == null) {
+            var name = nameOf(deviceId).orElseThrow(() -> new IllegalArgumentException("No MIDI device " + deviceId));
+            ds = newDeviceSave(save, deviceId);
+            cfg.put(CFG_NAME, name);
+        } else if (ds.getProviderConfig() != null) {
+            if (StringUtils.equals(ds.getProviderConfig().get(CFG_TEMPLATE), templateId)) {
+                reconcile(deviceId);
+                return;
+            }
+            cfg.putAll(ds.getProviderConfig());
+        }
+        if (template == null) {
+            cfg.remove(CFG_TEMPLATE);
+        } else {
+            cfg.put(CFG_TEMPLATE, templateId);
+            var indices = templateIndices(cfg);
+            TemplateDescriptorFactory.assignIndices(template, indices, nextFreeIndex(cfg));
+            indices.forEach((id, idx) -> cfg.put(CFG_TEMPLATE_INDEX + id, String.valueOf(idx)));
+        }
+        ds.setProviderId(PROVIDER_ID);
+        ds.setDeviceKindId(template == null ? DEVICE_KIND_ID : TemplateDescriptorFactory.KIND_PREFIX + template.id());
+        ds.setProviderConfig(cfg);
+        saveService.save();
+        reconcile(deviceId);
+    }
+
+    /** Reopens every open device whose stored template differs from the one it runs, as after an undo. */
+    public synchronized void onSave(@Observes SaveService.SaveEvent event) {
+        List.copyOf(devices.keySet()).forEach(this::reconcile);
+    }
+
+    private void reconcile(String deviceId) {
+        var device = devices.get(deviceId);
+        if (device == null) {
+            return;
+        }
+        var stored = templateFor(device.name, persistedConfigFor(deviceId));
+        if (Objects.equals(stored == null ? null : stored.id(), device.template == null ? null : device.template.id())) {
+            return;
+        }
+        device.close();
+        devices.remove(deviceId, device);
+        try {
+            connect(device.midiId, device.name);
+        } catch (RuntimeException e) {
+            openProblems.put(device.midiId, String.valueOf(e.getMessage()));
+            log.warn("Could not reopen MIDI device {}: {}", device.name, e.getMessage());
+        }
+    }
+
+    private Optional<String> nameOf(String deviceId) {
+        return StreamEx.of(listInputs()).findFirst(i -> deviceIdFor(i.id()).equals(deviceId)).map(MidiPortInfo::name);
+    }
+
+    private static DeviceSave newDeviceSave(com.getpcpanel.profile.Save save, String deviceId) {
+        var ds = new DeviceSave(save, PROVIDER_ID, () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#0065FF"));
+        save.getDevices().put(deviceId, ds);
+        return ds;
+    }
+
+    /** The template indices stored in {@code cfg}, by control id. */
+    private static Map<String, Integer> templateIndices(@Nullable Map<String, String> cfg) {
+        var out = new LinkedHashMap<String, Integer>();
+        if (cfg != null) {
+            cfg.forEach((key, value) -> {
+                if (key.startsWith(CFG_TEMPLATE_INDEX)) {
+                    try {
+                        out.put(key.substring(CFG_TEMPLATE_INDEX.length()), Integer.parseInt(value.trim()));
+                    } catch (NumberFormatException e) {
+                        log.debug("Ignoring a corrupt template index {}={}", key, value);
+                    }
+                }
+            });
+        }
+        return out;
+    }
+
+    /**
+     * One past the highest index any control of the device has had, learned or from a template, so a control new to
+     * one mode never takes over the profile slot of a control of the other.
+     */
+    static int nextFreeIndex(@Nullable Map<String, String> cfg) {
+        if (cfg == null) {
+            return 0;
+        }
+        return StreamEx.ofKeys(cfg).filter(k -> k.startsWith("cc") || k.startsWith("note") || k.startsWith(CFG_TEMPLATE_INDEX))
+                       .map(cfg::get).mapToInt(v -> NumberUtils.toInt(v == null ? "" : v.trim(), -1)).max().orElse(-1) + 1;
+    }
+
+    /** The open connection of a connected device, for sending to it. */
+    public Optional<MidiConnection> connection(String deviceId) {
+        return Optional.ofNullable(devices.get(deviceId)).map(d -> d.connection);
+    }
+
+    /** The template a device runs from, as stored (it may not be installed). */
+    @Nullable
+    public String templateIdOf(String deviceId) {
+        var cfg = persistedConfigFor(deviceId);
+        return cfg == null ? null : cfg.get(CFG_TEMPLATE);
     }
 
     /**
@@ -245,7 +387,7 @@ public class MidiProvider implements DeviceProvider {
 
     /** Builds the descriptor for the controls learned so far on this device. */
     static DeviceDescriptor buildDescriptor(String deviceId, String name, List<AnalogInputSpec> analog, List<DigitalInputSpec> digital) {
-        return new DeviceDescriptor(PROVIDER_ID, DEVICE_KIND_ID, name, analog, digital, List.of(), List.of(), null);
+        return new DeviceDescriptor(PROVIDER_ID, DEVICE_KIND_ID, name, analog, digital, List.of(), List.of(), null, null);
     }
 
     /** One connected MIDI device: owns its connection, its index assigner and the learned controls. */
@@ -258,14 +400,20 @@ public class MidiProvider implements DeviceProvider {
         private final Map<String, AnalogInputSpec> analog = new LinkedHashMap<>();
         private final Map<String, DigitalInputSpec> digital = new LinkedHashMap<>();
         private final Set<String> known = new HashSet<>();
+        @Nullable private final MidiTemplate template;
+        @Nullable private final MidiTemplateCodec codec;
+        /** Template control id → index; see {@link TemplateDescriptorFactory}. */
+        private final Map<String, Integer> templateIndex = new LinkedHashMap<>();
         @Nullable private volatile MidiConnection connection;
         private volatile boolean connectedFired;
 
-        MidiDevice(String deviceId, String midiId, String name, MidiControlIndex index) {
+        MidiDevice(String deviceId, String midiId, String name, MidiControlIndex index, @Nullable MidiTemplate template) {
             this.deviceId = deviceId;
             this.midiId = midiId;
             this.name = name;
             this.index = index;
+            this.template = template;
+            codec = template == null ? null : new MidiTemplateCodec(template);
         }
 
         // synchronized on the same monitor as handle(): transport.open() wires the receiver, after which
@@ -285,11 +433,21 @@ public class MidiProvider implements DeviceProvider {
                 }
             });
             // Fire connect immediately with an (initially empty, possibly rehydrated) descriptor so
-            // DeviceHolder builds the device; the descriptor then grows as controls arrive.
-            rehydrateFromPersisted();
+            // DeviceHolder builds the device; a learned device's descriptor then grows as controls arrive.
+            if (template == null) {
+                rehydrateFromPersisted();
+            } else {
+                loadTemplateIndex();
+            }
             connectedFired = true;
             eventBus.fire(new DeviceScanner.DeviceConnectedEvent(deviceId, null, descriptor()));
             persist();
+        }
+
+        private void loadTemplateIndex() {
+            var cfg = persistedConfigFor(deviceId);
+            templateIndex.putAll(templateIndices(cfg));
+            TemplateDescriptorFactory.assignIndices(template, templateIndex, nextFreeIndex(cfg));
         }
 
         /** Pre-populates specs for any persisted control indices so they render before being touched. */
@@ -313,17 +471,45 @@ public class MidiProvider implements DeviceProvider {
         }
 
         DeviceDescriptor descriptor() {
+            if (template != null) {
+                return TemplateDescriptorFactory.build(PROVIDER_ID, name, template, templateIndex);
+            }
             return buildDescriptor(deviceId, name, new ArrayList<>(analog.values()), new ArrayList<>(digital.values()));
         }
 
         /** Handles one inbound MIDI message. A bad/unknown message never kills the receiver. */
         void onMessage(MidiMessage msg) {
+            if (codec != null) {
+                onTemplateMessage(msg);
+                return;
+            }
             try {
                 var decoded = MidiProtocol.decode(msg.status(), msg.data1(), msg.data2());
                 if (decoded == null) {
                     return; // pitch-bend / program-change / system message — ignore cleanly
                 }
                 handle(decoded);
+            } catch (Throwable t) {
+                log.error("Error handling MIDI message on {}", name, t);
+            }
+        }
+
+        private synchronized void onTemplateMessage(MidiMessage msg) {
+            try {
+                var events = codec.decode(msg);
+                if (events.isEmpty()) {
+                    log.debug("{}: no control of template {} sends {}", name, template.id(), msg);
+                }
+                for (var event : events) {
+                    var idx = templateIndex.get(event.controlId());
+                    if (idx == null) {
+                        continue;
+                    }
+                    switch (event) {
+                        case MidiTemplateCodec.Analog a -> eventBus.fire(new KnobRotateEvent(deviceId, idx, a.value(), false));
+                        case MidiTemplateCodec.Button b -> eventBus.fire(new ButtonPressEvent(deviceId, idx, b.pressed()));
+                    }
+                }
             } catch (Throwable t) {
                 log.error("Error handling MIDI message on {}", name, t);
             }
@@ -366,15 +552,21 @@ public class MidiProvider implements DeviceProvider {
                 return;
             }
             var ds = save.getDeviceSave(deviceId);
+            var isNew = ds == null;
             if (ds == null) {
-                ds = new DeviceSave(save, PROVIDER_ID, () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#0065FF"));
-                save.getDevices().put(deviceId, ds);
+                ds = newDeviceSave(save, deviceId);
             }
             ds.setProviderId(PROVIDER_ID);
-            ds.setDeviceKindId(DEVICE_KIND_ID);
-            var cfg = new LinkedHashMap<String, String>();
+            ds.setDeviceKindId(template == null ? DEVICE_KIND_ID : TemplateDescriptorFactory.KIND_PREFIX + template.id());
+            // Merged into what is stored, so a learned device's map and a template's indices survive switching between them.
+            var cfg = ds.getProviderConfig() == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(ds.getProviderConfig());
             cfg.put(CFG_NAME, name);
             cfg.putAll(index.toPersisted());
+            templateIndex.forEach((id, idx) -> cfg.put(CFG_TEMPLATE_INDEX + id, String.valueOf(idx)));
+            var kind = template == null ? DEVICE_KIND_ID : TemplateDescriptorFactory.KIND_PREFIX + template.id();
+            if (!isNew && cfg.equals(ds.getProviderConfig()) && PROVIDER_ID.equals(ds.getProviderId()) && kind.equals(ds.getDeviceKindId())) {
+                return; // nothing to write: no undo step for a device that opens as it was
+            }
             ds.setProviderConfig(cfg);
             saveService.save();
         }

@@ -9,6 +9,7 @@ import com.getpcpanel.integration.sonar.SonarMixSelection;
 import com.getpcpanel.integration.sonar.SonarService;
 
 import re.walk.sonar.model.SonarChannel;
+import re.walk.sonar.model.SonarMix;
 
 /**
  * Hand-written recording stub for {@link SonarService}, served through {@code FakeCdi} exactly like
@@ -53,6 +54,17 @@ final class FakeSonarService extends SonarService {
     @Override
     public void setMute(SonarChannel channel, SonarMixSelection mix, boolean muted) {
         muteCalls.add(new MuteCall(channel, mix, muted));
+    }
+
+    @Nullable private java.util.Map<SonarMix, Double> levels = java.util.Map.of();
+
+    void setLevels(java.util.Map<SonarMix, Double> levels) {
+        this.levels = levels;
+    }
+
+    @Override
+    public java.util.Optional<re.walk.sonar.model.SonarLevel> level(SonarChannel channel, SonarMix mix) {
+        return java.util.Optional.ofNullable(levels.get(mix)).map(v -> new re.walk.sonar.model.SonarLevel(v, false));
     }
 
     @Nullable

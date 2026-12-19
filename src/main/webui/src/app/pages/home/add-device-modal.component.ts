@@ -4,16 +4,20 @@ import {
   IconComponent, ModalComponent, SegmentedComponent, SegmentOption,
   SelectComponent, SelectOption, SpinnerComponent, ToastService,
 } from '../../ui';
-import { SerialPortDto } from '../../models/generated/backend.types';
+import { MidiDeviceDto, MidiTemplateInfoDto, SerialPortDto } from '../../models/generated/backend.types';
 
 const BAUD_OPTIONS: SelectOption<number>[] = [9600, 19200, 38400, 57600, 115200]
   .map(b => ({ value: b, label: String(b) }));
 
-type SerialKind = 'maple' | 'deej';
+type SerialKind = 'maple' | 'deej' | 'midi';
+
+/** The template choice that learns a MIDI device's controls as they are used. */
+const LEARN = '';
 
 const KIND_OPTIONS: SegmentOption<SerialKind>[] = [
   { value: 'maple', label: 'PCPanel Maple' },
   { value: 'deej', label: 'Deej' },
+  { value: 'midi', label: 'MIDI' },
 ];
 
 const NOISE_OPTIONS: SegmentOption<string>[] = [
@@ -34,7 +38,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
   template: `
     <pc-modal [open]="open()" heading="Add a device" [width]="380" (dismiss)="close()">
       <div class="add-body">
-        <p class="lead">Connect the device over USB, then pick its serial port below. The PCPanel Mini,
+        <p class="lead">Connect the device over USB, then pick it below. The PCPanel Mini,
           Pro and RGB are detected automatically.</p>
 
         <label class="field">
@@ -42,6 +46,35 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
           <pc-segmented [options]="kindOptions" [(value)]="kind"></pc-segmented>
         </label>
 
+        @if (kind() === 'midi') {
+          <label class="field">
+            <span class="field-label">MIDI device</span>
+            @if (loadingMidi()) {
+              <span class="loading-row"><pc-spinner [size]="14" [thickness]="2"></pc-spinner> Looking for MIDI devices…</span>
+            } @else if (!midiDevices().length) {
+              <div class="no-ports">
+                <span>No MIDI devices found — plug your device in.</span>
+                <button type="button" class="pc-btn ghost" (click)="loadMidi()">
+                  <pc-icon name="refresh" [size]="13"></pc-icon> Refresh
+                </button>
+              </div>
+            } @else {
+              <div class="port-row">
+                <pc-select class="grow" [block]="true" [options]="midiOptions()" [value]="midiId()" (valueChange)="pickMidi($event)"
+                           placeholder="Select a device…" [panelWidth]="320"></pc-select>
+                <button type="button" class="pc-btn ghost icon" title="Refresh devices" (click)="loadMidi()">
+                  <pc-icon name="refresh" [size]="14"></pc-icon>
+                </button>
+              </div>
+              @if (midiProblem(); as problem) { <span class="problem">{{ problem }}</span> }
+            }
+          </label>
+
+          <label class="field">
+            <span class="field-label">Template</span>
+            <pc-select [block]="true" [options]="templateOptions()" [(value)]="templateId" [panelWidth]="320"></pc-select>
+          </label>
+        } @else {
         <label class="field">
           <span class="field-label">Serial port</span>
           @if (loadingPorts()) {
@@ -81,10 +114,11 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
           <input class="pc-input" [placeholder]="kind() === 'maple' ? 'e.g. Desk Maple' : 'e.g. Deej Mixer'" [value]="name()"
                  (input)="name.set($any($event.target).value)">
         </label>
+        }
 
         <div class="actions">
           <button class="pc-btn ghost" (click)="close()">Cancel</button>
-          <button class="pc-btn primary" [disabled]="!port() || saving()" (click)="confirm()">
+          <button class="pc-btn primary" [disabled]="(kind() === 'midi' ? !midiId() : !port()) || saving()" (click)="confirm()">
             @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> } Add device
           </button>
         </div>
@@ -102,6 +136,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
     .no-ports .pc-btn { align-self: flex-start; }
     .port-row { display: flex; align-items: center; gap: 8px; }
     .port-row .grow { flex: 1; min-width: 0; }
+    .problem { font-size: 11.5px; color: var(--warn, #E5A445); }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
     .pc-btn pc-spinner { margin-right: 4px; }
   `],
@@ -128,6 +163,27 @@ export class AddDeviceModalComponent {
   readonly noise = signal<string | undefined>('default');
   readonly name = signal('');
 
+  readonly midiDevices = signal<MidiDeviceDto[]>([]);
+  readonly midiTemplates = signal<MidiTemplateInfoDto[]>([]);
+  readonly loadingMidi = signal(false);
+  readonly midiId = signal<string | undefined>(undefined);
+  readonly templateId = signal<string | undefined>(LEARN);
+
+  readonly midiOptions = computed<SelectOption[]>(() =>
+    this.midiDevices().map(d => ({ value: d.id, label: d.name, hint: d.problem ? 'in use' : d.connected ? undefined : 'not open' })));
+  readonly midiProblem = computed(() => this.midiDevices().find(d => d.id === this.midiId())?.problem ?? null);
+  /** Templates made for the chosen device first, then the others, then learning the controls. */
+  readonly templateOptions = computed<SelectOption[]>(() => {
+    const device = this.midiDevices().find(d => d.id === this.midiId());
+    const suggested = new Set((device?.suggestions ?? []).map(t => t.id));
+    const all = this.midiTemplates();
+    return [
+      ...all.filter(t => suggested.has(t.id)).map(t => ({ value: t.id, label: t.name, badge: 'MATCH' })),
+      ...all.filter(t => !suggested.has(t.id)).map(t => ({ value: t.id, label: t.name, hint: t.builtIn ? undefined : 'yours' })),
+      { value: LEARN, label: 'Learn controls as they are used' },
+    ];
+  });
+
   readonly portOptions = computed<SelectOption[]>(() =>
     this.ports().map(p => ({ value: p.port, label: p.port, hint: p.description })));
 
@@ -136,7 +192,10 @@ export class AddDeviceModalComponent {
     let wasOpen = false;
     effect(() => {
       const isOpen = this.open();
-      if (isOpen && !wasOpen) this.loadPorts();
+      if (isOpen && !wasOpen) {
+        this.loadPorts();
+        this.loadMidi();
+      }
       wasOpen = isOpen;
     });
   }
@@ -158,7 +217,35 @@ export class AddDeviceModalComponent {
     });
   }
 
+  loadMidi(): void {
+    this.loadingMidi.set(true);
+    this.deviceService.listMidiTemplates().subscribe({ next: t => this.midiTemplates.set(t), error: () => this.midiTemplates.set([]) });
+    this.deviceService.listMidiDevices().subscribe({
+      next: devices => {
+        this.midiDevices.set(devices);
+        this.loadingMidi.set(false);
+        if (devices.length && !devices.some(d => d.id === this.midiId())) this.pickMidi(devices[0].id);
+      },
+      error: () => {
+        this.midiDevices.set([]);
+        this.loadingMidi.set(false);
+        this.toast.show('Could not list MIDI devices', { kind: 'error' });
+      },
+    });
+  }
+
+  /** Picks a MIDI device and preselects its current template, else the first one made for it. */
+  pickMidi(id: string | undefined): void {
+    this.midiId.set(id);
+    const device = this.midiDevices().find(d => d.id === id);
+    this.templateId.set(device?.templateId ?? device?.suggestions[0]?.id ?? LEARN);
+  }
+
   confirm(): void {
+    if (this.kind() === 'midi') {
+      this.confirmMidi();
+      return;
+    }
     const port = this.port();
     if (!port || this.saving()) return;
     this.saving.set(true);
@@ -167,6 +254,23 @@ export class AddDeviceModalComponent {
       ? this.deviceService.addDeej({ port, baud: this.baud(), noiseReduction: this.noise(), name })
       : this.deviceService.addMaple({ port, name });
     add.subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toast.show('Device added', { kind: 'success' });
+        this.close();
+      },
+      error: () => {
+        this.saving.set(false);
+        this.toast.show('Could not add device', { kind: 'error' });
+      },
+    });
+  }
+
+  private confirmMidi(): void {
+    const id = this.midiId();
+    if (!id || this.saving()) return;
+    this.saving.set(true);
+    this.deviceService.setMidiTemplate(id, this.templateId() || null).subscribe({
       next: () => {
         this.saving.set(false);
         this.toast.show('Device added', { kind: 'success' });

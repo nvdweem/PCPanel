@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.profile.command;
 
+import com.getpcpanel.commands.command.StateReadable;
 import com.getpcpanel.commands.ButtonFeedbackEvent;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.command.DeviceAction;
@@ -22,12 +23,19 @@ import lombok.ToString;
 @ToString(callSuper = true)
 @JsonTypeName("profile.switch")
 @CommandMeta(label = "Switch profile", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "refresh", legacyIds = {"com.getpcpanel.commands.command.CommandProfile"})
-public class CommandProfile extends Command implements DeviceAction {
+public class CommandProfile extends Command implements DeviceAction, StateReadable {
     @Getter private final String profile;
 
     @JsonCreator
     public CommandProfile(@Nullable @JsonProperty("profile") String profile) {
         this.profile = profile;
+    }
+
+    /** On while the device runs this profile. */
+    @Nullable
+    @Override
+    public Boolean readState(String serial) {
+        return CdiHelper.getBean(DeviceHolder.class).getDevice(serial).map(d -> StringUtils.equals(profile, d.currentProfile().getName())).orElse(null);
     }
 
     @Override

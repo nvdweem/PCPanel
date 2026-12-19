@@ -1,0 +1,902 @@
+{
+  "formatVersion": 1,
+  "id": "behringer-x-touch-one-mc",
+  "name": "Behringer X-TOUCH ONE (Mackie Control mode)",
+  "author": "PCPanel",
+  "description": "The X-TOUCH ONE in its factory Mackie Control mode. Button numbers follow the Mackie Control standard; unverified on hardware.",
+  "match": {
+    "portName": "X-Touch One"
+  },
+  "layout": {
+    "width": 200,
+    "height": 290
+  },
+  "controls": [
+    {
+      "id": "display",
+      "kind": "display",
+      "label": "Display",
+      "outputs": [
+        {
+          "recipe": "mackieScribble",
+          "line": 0,
+          "width": 7
+        },
+        {
+          "recipe": "mackieScribble",
+          "line": 1,
+          "width": 7
+        }
+      ],
+      "rect": {
+        "x": 12,
+        "y": 10,
+        "w": 120,
+        "h": 22
+      }
+    },
+    {
+      "id": "pan",
+      "kind": "encoder",
+      "label": "Encoder",
+      "input": {
+        "type": "cc",
+        "channel": 0,
+        "number": 16,
+        "encoding": "signMagnitude",
+        "step": 4
+      },
+      "outputs": [
+        {
+          "recipe": "mackieRing",
+          "number": 48
+        }
+      ],
+      "rect": {
+        "x": 145,
+        "y": 6,
+        "w": 30,
+        "h": 30
+      }
+    },
+    {
+      "id": "pan-push",
+      "kind": "button",
+      "label": "Push",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 32
+      },
+      "outputs": [],
+      "rect": {
+        "x": 150,
+        "y": 38,
+        "w": 20,
+        "h": 6
+      }
+    },
+    {
+      "id": "timecode",
+      "kind": "segmentDisplay",
+      "label": "Time",
+      "outputs": [
+        {
+          "recipe": "mackieTimecode",
+          "width": 10
+        }
+      ],
+      "rect": {
+        "x": 12,
+        "y": 38,
+        "w": 120,
+        "h": 14
+      }
+    },
+    {
+      "id": "bpm-time",
+      "kind": "button",
+      "label": "BPM/Time",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 53
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 136,
+        "y": 40,
+        "w": 22,
+        "h": 9
+      }
+    },
+    {
+      "id": "fader",
+      "kind": "fader",
+      "label": "Fader",
+      "input": {
+        "type": "pitchBend",
+        "channel": 0,
+        "number": 0
+      },
+      "outputs": [
+        {
+          "recipe": "sameAsInput"
+        }
+      ],
+      "rect": {
+        "x": 20,
+        "y": 110,
+        "w": 28,
+        "h": 170
+      }
+    },
+    {
+      "id": "fader-touch",
+      "kind": "touch",
+      "label": "Touch",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 104
+      },
+      "outputs": [],
+      "rect": {
+        "x": 50,
+        "y": 110,
+        "w": 6,
+        "h": 170
+      }
+    },
+    {
+      "id": "master",
+      "kind": "button",
+      "label": "Master",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 50
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 70,
+        "y": 60,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "select",
+      "kind": "button",
+      "label": "Select",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 24
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 70,
+        "y": 75,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "mute",
+      "kind": "button",
+      "label": "Mute",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 16
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 70,
+        "y": 90,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "solo",
+      "kind": "button",
+      "label": "Solo",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 8
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 70,
+        "y": 105,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "rec",
+      "kind": "button",
+      "label": "Rec",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 0
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 70,
+        "y": 120,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "read",
+      "kind": "button",
+      "label": "Read",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 74
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 104,
+        "y": 60,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "write",
+      "kind": "button",
+      "label": "Write",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 75
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 104,
+        "y": 75,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "trim",
+      "kind": "button",
+      "label": "Trim",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 76
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 104,
+        "y": 90,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "touch-mode",
+      "kind": "button",
+      "label": "Touch",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 77
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 104,
+        "y": 105,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "latch",
+      "kind": "button",
+      "label": "Latch",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 78
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 104,
+        "y": 120,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "marker",
+      "kind": "button",
+      "label": "Marker",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 84
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 50,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "nudge",
+      "kind": "button",
+      "label": "Nudge",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 85
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 65,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "cycle",
+      "kind": "button",
+      "label": "Cycle",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 86
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 80,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "drop",
+      "kind": "button",
+      "label": "Drop",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 87
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 95,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "replace",
+      "kind": "button",
+      "label": "Replace",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 88
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 110,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "click",
+      "kind": "button",
+      "label": "Click",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 89
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 125,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "solo-global",
+      "kind": "button",
+      "label": "Solo",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 90
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 140,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "name-value",
+      "kind": "button",
+      "label": "Name/Value",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 52
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 172,
+        "y": 155,
+        "w": 24,
+        "h": 11
+      }
+    },
+    {
+      "id": "bank-left",
+      "kind": "button",
+      "label": "Bank ◀",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 46
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 70,
+        "y": 140,
+        "w": 20,
+        "h": 10
+      }
+    },
+    {
+      "id": "bank-right",
+      "kind": "button",
+      "label": "Bank ▶",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 47
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 92,
+        "y": 140,
+        "w": 20,
+        "h": 10
+      }
+    },
+    {
+      "id": "channel-left",
+      "kind": "button",
+      "label": "Channel ◀",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 48
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 114,
+        "y": 140,
+        "w": 20,
+        "h": 10
+      }
+    },
+    {
+      "id": "channel-right",
+      "kind": "button",
+      "label": "Channel ▶",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 49
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 136,
+        "y": 140,
+        "w": 20,
+        "h": 10
+      }
+    },
+    {
+      "id": "rewind",
+      "kind": "button",
+      "label": "Rewind",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 91
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 70,
+        "y": 170,
+        "w": 20,
+        "h": 14
+      }
+    },
+    {
+      "id": "forward",
+      "kind": "button",
+      "label": "Fast forward",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 92
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 92,
+        "y": 170,
+        "w": 20,
+        "h": 14
+      }
+    },
+    {
+      "id": "stop",
+      "kind": "button",
+      "label": "Stop",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 93
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 114,
+        "y": 170,
+        "w": 20,
+        "h": 14
+      }
+    },
+    {
+      "id": "play",
+      "kind": "button",
+      "label": "Play",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 94
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 136,
+        "y": 170,
+        "w": 20,
+        "h": 14
+      }
+    },
+    {
+      "id": "record",
+      "kind": "button",
+      "label": "Record",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 95
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 158,
+        "y": 170,
+        "w": 20,
+        "h": 14
+      }
+    },
+    {
+      "id": "jog",
+      "kind": "wheel",
+      "label": "Jog wheel",
+      "input": {
+        "type": "cc",
+        "channel": 0,
+        "number": 60,
+        "encoding": "signMagnitude",
+        "step": 2
+      },
+      "outputs": [],
+      "rect": {
+        "x": 75,
+        "y": 192,
+        "w": 95,
+        "h": 95
+      }
+    },
+    {
+      "id": "up",
+      "kind": "button",
+      "label": "Up",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 96
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 180,
+        "y": 195,
+        "w": 16,
+        "h": 10
+      }
+    },
+    {
+      "id": "down",
+      "kind": "button",
+      "label": "Down",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 97
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 180,
+        "y": 209,
+        "w": 16,
+        "h": 10
+      }
+    },
+    {
+      "id": "left",
+      "kind": "button",
+      "label": "Left",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 98
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 180,
+        "y": 223,
+        "w": 16,
+        "h": 10
+      }
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "label": "Right",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 99
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 180,
+        "y": 237,
+        "w": 16,
+        "h": 10
+      }
+    },
+    {
+      "id": "zoom",
+      "kind": "button",
+      "label": "Zoom",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 100
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 180,
+        "y": 251,
+        "w": 16,
+        "h": 10
+      }
+    },
+    {
+      "id": "scrub",
+      "kind": "button",
+      "label": "Scrub",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 101
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed"
+        }
+      ],
+      "rect": {
+        "x": 180,
+        "y": 265,
+        "w": 16,
+        "h": 10
+      }
+    },
+    {
+      "id": "foot-1",
+      "kind": "button",
+      "label": "Foot switch 1",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 102
+      },
+      "outputs": [],
+      "rect": {
+        "x": 2,
+        "y": 110,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": "foot-2",
+      "kind": "button",
+      "label": "Foot switch 2",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 103
+      },
+      "outputs": [],
+      "rect": {
+        "x": 2,
+        "y": 122,
+        "w": 12,
+        "h": 8
+      }
+    }
+  ]
+}

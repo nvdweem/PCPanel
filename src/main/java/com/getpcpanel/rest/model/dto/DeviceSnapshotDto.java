@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.getpcpanel.device.Device;
+import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.LightGroupKind;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
@@ -76,9 +77,7 @@ public record DeviceSnapshotDto(
         // can show those fallbacks (and edit them). Skip it when the base layer IS the active profile.
         var baseLayer = StreamEx.of(deviceSave.getProfiles()).findFirst(Profile::isBaseLayer).filter(b -> b != profile).orElse(null);
 
-        var knobValues = IntStream.range(0, analogCount)
-                                  .mapToObj(device::getKnobRotation)
-                                  .toList();
+        var knobValues = knobValues(device, analogCount);
 
         return new DeviceSnapshotDto(
                 device.getSerialNumber(),
@@ -100,5 +99,14 @@ public record DeviceSnapshotDto(
                 visualColors.logoColor(),
                 brightnessOwner
         );
+    }
+
+    /**
+     * The analog values by index, up to the highest index the device has: a template device numbers all its controls in
+     * one space, so its analog inputs need not be {@code 0..count-1}.
+     */
+    public static List<Integer> knobValues(Device device, int analogCount) {
+        var size = Math.max(analogCount, StreamEx.of(device.descriptor().analogInputs()).mapToInt(AnalogInputSpec::index).max().orElse(-1) + 1);
+        return IntStream.range(0, size).mapToObj(device::getKnobRotation).toList();
     }
 }

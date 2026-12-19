@@ -24,7 +24,7 @@ import { LightingParamsComponent } from '../../features/lighting/lighting-params
 import { LightingEditor } from '../../features/lighting/lighting-editor.service';
 import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
-import { ControlClick } from '../../devices/visual/control-click';
+import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
 import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
 
@@ -71,6 +71,8 @@ const KNOB_SLOTS: SlotView[] = [
   { slot: 'release', title: 'On release', glyph: '○' },
 ];
 const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
+const TURN_SLOTS: SlotView[] = [KNOB_SLOTS[0]];
+const BUTTON_SLOTS: SlotView[] = KNOB_SLOTS.slice(1);
 /** Last entry of the curve picker: opens the library rather than selecting a curve. */
 const EDIT_CURVES = '__edit-curves__';
 /** Largest zoom of the device in the rail; it shrinks to fit a narrower or shorter rail. */
@@ -112,10 +114,11 @@ export class ControlComponent {
   readonly views = inject(ControlViewService);
 
   readonly serial = input.required<string>();
-  /** The analog index as a string, or "logo". */
+  /** The analog index as a string, "b<index>" for a standalone button, or "logo". */
   readonly index = input.required<string>();
   readonly isLogo = computed(() => this.index() === 'logo');
-  readonly idx = computed(() => this.isLogo() ? -1 : +this.index());
+  readonly isButton = computed(() => this.index().startsWith('b'));
+  readonly idx = computed(() => this.isLogo() ? -1 : +(this.isButton() ? this.index().substring(1) : this.index()));
   readonly slot = input<string>('');                   // optional ?slot= query param: scroll to that slot
   readonly editProfile = input<string>('', { alias: 'profile' }); // optional ?profile=: edit this profile (e.g. the base layer) instead of the active one
 
@@ -146,10 +149,16 @@ export class ControlComponent {
    * load and cached, so without this it shows whatever was running when the page opened (#151).
    */
   refreshProcesses(): void { this.integrations.refreshProcesses(); }
-  readonly isSlider = computed(() => !this.isLogo() && this.caps.isSlider(this.idx()));
+  readonly isSlider = computed(() => !this.isLogo() && !this.isButton() && this.caps.isSlider(this.idx()));
   /** Position of this control among the device's sliders (S(n)), or -1 if it isn't one. */
   readonly sliderNum = computed(() => this.caps.sliderNumber(this.idx()));
-  readonly slots = computed(() => this.isLogo() ? [] : this.isSlider() ? SLIDER_SLOTS : KNOB_SLOTS);
+  readonly slots = computed(() => {
+    if (this.isLogo()) return [];
+    if (this.isButton()) return BUTTON_SLOTS;
+    if (this.isSlider()) return SLIDER_SLOTS;
+    // A PCPanel knob is always pressable; another device's knob only when its descriptor says so.
+    return this.caps.isPcPanel() || this.caps.hasButton(this.idx()) ? KNOB_SLOTS : TURN_SLOTS;
+  });
 
   /** The control's default overlay icon and name: shown for any action slot without its own, and for a slider. */
   readonly defaultOverlay = computed<OverlayField>(() => ({ icon: 'overlayIcon', name: 'overlayName', context: this.overlayContext('overlay') }));
@@ -286,10 +295,22 @@ export class ControlComponent {
   private readonly sent: Partial<Record<Slot, Commands>> = {};
 
   // ── derived ──────────────────────────────────────────────────────────────
-  readonly title = computed(() => this.isLogo() ? 'LOGO' : this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`);
-  readonly controlTypeLabel = computed(() => this.isSlider() ? 'SLIDER' : 'KNOB');
+  readonly title = computed(() => {
+    if (this.isLogo()) return 'LOGO';
+    if (this.isButton()) return this.caps.buttons().find(b => b.index === this.idx())?.label ?? `B${this.idx() + 1}`;
+    // A template device names its controls; a PCPanel's are numbered by position.
+    const named = this.caps.descriptor()?.layout ? this.caps.analogInputs().find(a => a.index === this.idx())?.label : undefined;
+    if (named) return named;
+    return this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`;
+  });
+  readonly controlTypeLabel = computed(() => this.isButton() ? 'BUTTON' : this.isSlider() ? 'SLIDER' : 'KNOB');
+  /** The control kind per-control colors are edited for; a standalone button's light is not a color. */
+  readonly lightingKind = computed<'dial' | 'slider' | 'logo' | null>(() => {
+    const kind = this.selectedKind();
+    return kind === 'button' ? null : kind;
+  });
   /** The control kind the rail's device boxes. */
-  readonly selectedKind = computed<ControlClick['kind']>(() => this.isLogo() ? 'logo' : this.isSlider() ? 'slider' : 'dial');
+  readonly selectedKind = computed<ControlClick['kind']>(() => this.isLogo() ? 'logo' : this.isButton() ? 'button' : this.isSlider() ? 'slider' : 'dial');
   readonly valuePct = computed(() =>
     // The WS snapshot normalizes every provider's analog value to the canonical 0–255 domain at the backend edge.
     Math.round(analogPct(this.snap()?.analogValues?.[this.idx()])));
@@ -507,11 +528,11 @@ export class ControlComponent {
   /** Another control picked on the rail's device: open it in place of this one. */
   pickControl(e: ControlClick): void {
     this.views.pick(e);
-    if (e.kind !== 'logo' && e.slot === undefined && e.profile === undefined && `${e.index}` === this.index()) return;
+    if (e.slot === undefined && e.profile === undefined && controlRouteIndex(e) === this.index()) return;
     const queryParams: Record<string, string> = {};
     if (e.slot) queryParams['slot'] = e.slot;
     if (e.profile) queryParams['profile'] = e.profile;
-    this.router.navigate(['/control', this.serial(), e.kind === 'logo' ? 'logo' : e.index], { queryParams, replaceUrl: true });
+    this.router.navigate(['/control', this.serial(), controlRouteIndex(e)], { queryParams, replaceUrl: true });
   }
 
   /** Return to wherever we came from. */

@@ -96,6 +96,7 @@ import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.device.descriptor.AnalogOutputSpec;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
+import com.getpcpanel.device.descriptor.DeviceLayout;
 import com.getpcpanel.device.descriptor.DigitalInputSpec;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.descriptor.GlobalLightingSpec;
@@ -104,6 +105,7 @@ import com.getpcpanel.device.descriptor.LightGroupKind;
 import com.getpcpanel.device.descriptor.LightOutputSpec;
 import com.getpcpanel.device.provider.midi.platform.linux.AlsaSeq;
 import com.getpcpanel.device.provider.midi.platform.osx.CoreMidi;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.Save;
@@ -154,6 +156,8 @@ import com.getpcpanel.rest.model.dto.LightingTraceStateDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
 import com.getpcpanel.rest.model.dto.DeviceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
+import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
+import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import com.getpcpanel.rest.model.dto.OnboardingDto;
 import com.getpcpanel.rest.model.dto.InstalledAppDto;
 import com.getpcpanel.rest.model.dto.ProcessDto;
@@ -406,14 +410,35 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         DigitalInputSpec[].class,
         LightOutputSpec[].class,
         AnalogOutputSpec[].class,
+        DeviceLayout.class,
+        DeviceLayout.Item.class,
+        DeviceLayout.Item[].class,
 
         // Serial (Deej, PCPanel Maple) REST DTOs serialized by Jackson
         SerialPortDto.class,
         AddDeejDeviceDto.class,
         AddMapleDeviceDto.class,
 
-        // MIDI REST DTO serialized by Jackson
+        // MIDI REST DTOs serialized by Jackson
         MidiDeviceDto.class,
+        MidiDeviceDto[].class,
+        MidiTemplateInfoDto.class,
+        MidiTemplateInfoDto[].class,
+        SetMidiTemplateDto.class,
+        // MIDI templates: read and written by their own ObjectMapper (MidiTemplate.read/write)
+        MidiTemplate.class,
+        MidiTemplate.MatchRule.class,
+        MidiTemplate.Layout.class,
+        MidiTemplate.Rect.class,
+        MidiTemplate.TemplateControl.class,
+        MidiTemplate.TemplateControl[].class,
+        MidiTemplate.InputBinding.class,
+        MidiTemplate.OutputBinding.class,
+        MidiTemplate.OutputBinding[].class,
+        MidiTemplate.ControlKind.class,
+        MidiTemplate.InputType.class,
+        MidiTemplate.RelativeEncoding.class,
+        MidiTemplate.OutputRecipe.class,
 
         // Onboarding hint REST DTO (GET /api/system/onboarding), serialized by Jackson
         OnboardingDto.class,

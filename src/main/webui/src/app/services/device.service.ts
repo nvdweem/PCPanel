@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
+import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, MidiDeviceDto, MidiTemplateInfoDto, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
 
 /**
  * Percent-encodes one URL path segment. Profile names are user-chosen free text, and the browser
@@ -24,6 +24,19 @@ export class DeviceService {
   }
 
   // Serial devices added by hand: Deej and the PCPanel Maple
+  listMidiDevices(): Observable<MidiDeviceDto[]> {
+    return this.http.get<MidiDeviceDto[]>('/api/midi/devices');
+  }
+
+  listMidiTemplates(): Observable<MidiTemplateInfoDto[]> {
+    return this.http.get<MidiTemplateInfoDto[]>('/api/midi/templates');
+  }
+
+  /** Runs the MIDI device from template {@code templateId}, or learns its controls when null. */
+  setMidiTemplate(id: string, templateId: string | null): Observable<void> {
+    return this.http.put<void>(`/api/midi/devices/${seg(id)}/template`, { templateId });
+  }
+
   listSerialPorts(): Observable<SerialPortDto[]> {
     return this.http.get<SerialPortDto[]>(`${this.serialBase}/ports`);
   }

@@ -7,7 +7,7 @@ import { PlatformService } from '../../services/platform.service';
 import { DebugService } from '../../services/debug.service';
 import { IconComponent, SpinnerComponent } from '../../ui';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
-import { ControlClick } from '../../devices/visual/control-click';
+import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
 import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
 import { LightingEditor } from '../../features/lighting/lighting-editor.service';
@@ -97,10 +97,9 @@ export class HomeComponent {
     const serial = this.selectedSerial();
     if (!serial) return;
     this.views.open(e);
-    if (e.kind === 'logo') { this.router.navigate(['/control', serial, 'logo']); return; }
     const queryParams: Record<string, string> = {};
     if (e.slot) queryParams['slot'] = e.slot;            // open a specific press/double-press tab
     if (e.profile) queryParams['profile'] = e.profile;   // edit the base-layer profile instead of the active one
-    this.router.navigate(['/control', serial, e.index], Object.keys(queryParams).length ? { queryParams } : {});
+    this.router.navigate(['/control', serial, controlRouteIndex(e)], Object.keys(queryParams).length ? { queryParams } : {});
   }
 }

@@ -206,7 +206,7 @@ public class DeejSerialProvider implements DeviceProvider {
                                          0, DeejProtocol.RAW_MAX, false, null))
                                  .toList();
         return new DeviceDescriptor(PROVIDER_ID, DEVICE_KIND_ID, "Deej",
-                sliders, List.of(), List.of(), List.of(), null);
+                sliders, List.of(), List.of(), List.of(), null, null);
     }
 
     Optional<DeejDevice> device(String deviceId) {

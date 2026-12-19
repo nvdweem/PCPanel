@@ -1,5 +1,13 @@
 package com.getpcpanel.integration.discord.command;
 
+import one.util.streamex.StreamEx;
+import dev.niels.discord.model.DiscordVoiceUser;
+import dev.niels.discord.model.DiscordVoiceSettings;
+import com.getpcpanel.util.CdiHelper;
+import com.getpcpanel.integration.discord.DiscordService;
+import com.getpcpanel.commands.command.LevelReadable;
+import java.util.function.Function;
+import java.util.Collection;
 import org.apache.commons.lang3.StringUtils;
 
 import javax.annotation.Nullable;
@@ -27,7 +35,7 @@ import lombok.extern.log4j.Log4j2;
 @ToString(callSuper = true)
 @JsonTypeName("discord.volume")
 @CommandMeta(label = "Discord — volume", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "discord", icon = "volume", legacyIds = {"com.getpcpanel.discord.command.CommandDiscordVolume"})
-public final class CommandDiscordVolume extends CommandDiscord implements DialAction {
+public final class CommandDiscordVolume extends CommandDiscord implements DialAction, LevelReadable {
     public static final String MIC = "mic";
     public static final String OUTPUT = "output";
 
@@ -53,6 +61,36 @@ public final class CommandDiscordVolume extends CommandDiscord implements DialAc
     public String buildLabel() {
         var t = isMic() ? "Mic" : OUTPUT.equals(target) ? "Output" : target;
         return t + " — Discord";
+    }
+
+    @Nullable
+    @Override
+    public Float readLevel() {
+        return readLevel(target);
+    }
+
+    /** The level of a Discord volume {@code target} as a dial sets it, or null while Discord is not connected. */
+    @Nullable
+    static Float readLevel(@Nullable String target) {
+        var service = CdiHelper.getBean(DiscordService.class);
+        if (!service.isAuthenticated()) {
+            return null;
+        }
+        return levelOf(target, service.getVoiceSettings(), service.getVoiceUsers(), service::resolveUserId);
+    }
+
+    /** Mic is Discord's 0–100 input volume, output and a user its 0–200 volumes, each as the 0..1 a dial sets. */
+    @Nullable
+    static Float levelOf(@Nullable String target, DiscordVoiceSettings settings, Collection<DiscordVoiceUser> users,
+            Function<String, String> resolveUserId) {
+        if (StringUtils.isBlank(target) || MIC.equals(target)) {
+            return settings.inputVolume() == null ? null : settings.inputVolume() / 100f;
+        }
+        if (OUTPUT.equals(target)) {
+            return settings.outputVolume() == null ? null : settings.outputVolume() / 200f;
+        }
+        var id = resolveUserId.apply(target);
+        return id == null ? null : StreamEx.of(users).findFirst(u -> id.equals(u.id())).map(u -> u.volume() / 200f).orElse(null);
     }
 
     @Override

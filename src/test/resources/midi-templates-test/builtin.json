@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1, "id": "builtin", "name": "Built-in device",
+  "match": { "portName": "X-Touch One" },
+  "layout": { "width": 100, "height": 100 },
+  "controls": [
+    { "id": "fader", "kind": "fader", "input": { "type": "pitchBend", "channel": 0, "number": 0 },
+      "outputs": [ { "recipe": "sameAsInput" } ], "rect": { "x": 0, "y": 0, "w": 10, "h": 10 } },
+    { "id": "play", "kind": "button", "input": { "type": "note", "channel": 0, "number": 94 },
+      "outputs": [ { "recipe": "noteLed" } ], "rect": { "x": 20, "y": 0, "w": 10, "h": 10 } }
+  ]
+}

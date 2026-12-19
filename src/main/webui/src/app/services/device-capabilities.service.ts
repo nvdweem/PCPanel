@@ -2,7 +2,7 @@ import { computed, inject, Injectable, Signal } from '@angular/core';
 import { DeviceStateService } from './device-state.service';
 import { DebugService } from './debug.service';
 import {
-  AnalogInputSpec, DeviceDescriptor, LightOutputSpec,
+  AnalogInputSpec, DeviceDescriptor, DigitalInputSpec, LightOutputSpec,
 } from '../models/generated/backend.types';
 
 /** Descriptors for the three built-in PCPanel models, used as a fallback when a
@@ -98,8 +98,11 @@ export class DeviceCapabilities {
   constructor(readonly descriptor: Signal<DeviceDescriptor | null>) {}
 
   readonly analogInputs = computed<AnalogInputSpec[]>(() => this.descriptor()?.analogInputs ?? []);
-  readonly knobs = computed<AnalogInputSpec[]>(() => this.analogInputs().filter(a => a.kind === 'KNOB'));
+  /** Knobs and endless encoders: every analog input that turns. */
+  readonly knobs = computed<AnalogInputSpec[]>(() => this.analogInputs().filter(a => a.kind === 'KNOB' || a.kind === 'ENCODER'));
   readonly sliders = computed<AnalogInputSpec[]>(() => this.analogInputs().filter(a => a.kind === 'SLIDER'));
+  /** Buttons that are controls of their own, not the press of a knob. */
+  readonly buttons = computed<DigitalInputSpec[]>(() => (this.descriptor()?.digitalInputs ?? []).filter(d => d.standalone));
   readonly lightOutputs = computed<LightOutputSpec[]>(() => this.descriptor()?.lightOutputs ?? []);
   readonly analogOutputs = computed(() => this.descriptor()?.analogOutputs ?? []);
 
@@ -114,6 +117,15 @@ export class DeviceCapabilities {
   /** Position of a slider among the sliders given its analog index (Pro idx 5 → 0), or -1. */
   sliderNumber(index: number): number {
     return this.sliders().findIndex(s => s.index === index);
+  }
+
+  isStandaloneButton(index: number): boolean {
+    return this.buttons().some(b => b.index === index);
+  }
+
+  /** Whether the analog input at {@code index} can also be pressed. */
+  hasButton(index: number): boolean {
+    return this.analogInputs().find(a => a.index === index)?.hasButton ?? false;
   }
 
   isSlider(index: number): boolean {
