@@ -1,5 +1,7 @@
 package com.getpcpanel.device;
 
+import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.device.provider.pcpanel.OutputInterpreter;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler;
@@ -44,6 +46,7 @@ public class DeviceHolder {
     @Inject GenericDeviceFactory genericDeviceFactory;
     @Inject OutputInterpreter outputInterpreter;
     @Inject Event<Object> eventBus;
+    @Inject BaseLayerService baseLayer;
 
     public Optional<Device> getDevice(String key) {
         return Optional.ofNullable(devices.get(key));
@@ -158,10 +161,15 @@ public class DeviceHolder {
         return StreamEx.of(all())
                        .mapToEntry(Device::getSerialNumber).invert()
                        .mapValues(d -> d.currentProfile())
-                       .flatMapKeyValue((id, profile) -> EntryStream.of(profile.getDialData()).mapKeys(d -> new DeviceAndDial(id, d)))
+                       .flatMapKeyValue((id, profile) -> EntryStream.of(dialData(id, profile)).mapKeys(d -> new DeviceAndDial(id, d)))
                        .mapToEntry(Map.Entry::getKey, Map.Entry::getValue)
                        .flatMapValues(d -> Commands.cmds(d).stream())
                        .selectValues(clazz);
+    }
+
+    /** The dial actions each control runs now: its active bank's, or the base layer's where the profile has none. */
+    private Map<Integer, Commands> dialData(String serial, Profile profile) {
+        return baseLayer == null ? profile.getDialData() : baseLayer.effectiveDialData(serial, profile);
     }
 
     public <T extends Command> boolean hasCommandsOf(Class<T> clazz, Predicate<T> filter) {

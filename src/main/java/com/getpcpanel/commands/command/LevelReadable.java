@@ -16,4 +16,16 @@ public interface LevelReadable {
     default Object levelTarget() {
         return null;
     }
+
+    /** The level for the action on control {@code control} of device {@code serial}, for an action whose target depends on its control. */
+    @Nullable
+    default Float readLevel(String serial, int control) {
+        return readLevel();
+    }
+
+    /** {@link #levelTarget()} for the action on control {@code control} of device {@code serial}. */
+    @Nullable
+    default Object levelTarget(String serial, int control) {
+        return levelTarget();
+    }
 }

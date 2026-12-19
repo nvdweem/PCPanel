@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { HistoryService } from '../../services/history.service';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
@@ -8,7 +8,7 @@ import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { Command, Commands, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
+import { OutputSetting, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
 import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { SettingsService } from '../../services/settings.service';
@@ -70,6 +70,8 @@ const KNOB_SLOTS: SlotView[] = [
   { slot: 'hold', title: 'Hold', glyph: '━' },
   { slot: 'release', title: 'On release', glyph: '○' },
 ];
+/** A template field for what one output of the control shows. */
+interface OutputField { key: keyof OutputSetting; label: string; placeholder: string; }
 const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
 const TURN_SLOTS: SlotView[] = [KNOB_SLOTS[0]];
 const BUTTON_SLOTS: SlotView[] = KNOB_SLOTS.slice(1);
@@ -118,7 +120,9 @@ export class ControlComponent {
   readonly index = input.required<string>();
   readonly isLogo = computed(() => this.index() === 'logo');
   readonly isButton = computed(() => this.index().startsWith('b'));
-  readonly idx = computed(() => this.isLogo() ? -1 : +(this.isButton() ? this.index().substring(1) : this.index()));
+  /** A display or light that is not part of a control that takes input. */
+  readonly isOutput = computed(() => this.index().startsWith('o'));
+  readonly idx = computed(() => this.isLogo() ? -1 : +(this.isButton() || this.isOutput() ? this.index().substring(1) : this.index()));
   readonly slot = input<string>('');                   // optional ?slot= query param: scroll to that slot
   readonly editProfile = input<string>('', { alias: 'profile' }); // optional ?profile=: edit this profile (e.g. the base layer) instead of the active one
 
@@ -152,13 +156,81 @@ export class ControlComponent {
   readonly isSlider = computed(() => !this.isLogo() && !this.isButton() && this.caps.isSlider(this.idx()));
   /** Position of this control among the device's sliders (S(n)), or -1 if it isn't one. */
   readonly sliderNum = computed(() => this.caps.sliderNumber(this.idx()));
-  readonly slots = computed(() => {
-    if (this.isLogo()) return [];
+  /** The control's own slots: those of its first bank. */
+  private readonly ownSlots = computed(() => {
+    if (this.isLogo() || this.isOutput()) return [];
     if (this.isButton()) return BUTTON_SLOTS;
     if (this.isSlider()) return SLIDER_SLOTS;
     // A PCPanel knob is always pressable; another device's knob only when its descriptor says so.
     return this.caps.isPcPanel() || this.caps.hasButton(this.idx()) ? KNOB_SLOTS : TURN_SLOTS;
   });
+  /** A further bank holds the dial actions and the single-press actions only. */
+  readonly slots = computed(() => this.editBank() > 0
+    ? this.ownSlots().filter(v => v.slot === 'rotate' || v.slot === 'press')
+    : this.ownSlots());
+
+  // ── banks ────────────────────────────────────────────────────────────────
+  /** Which bank the action cards edit: 0 is the control's own actions. */
+  readonly editBank = signal(0);
+  /** The control's further banks as this page holds them. */
+  readonly bankData = signal<ControlBanks | null>(null);
+  private readonly bankRotate = signal<Commands>(emptyCommands());
+  private readonly bankPress = signal<Commands>(emptyCommands());
+  /** Any control that turns can have banks. */
+  readonly bankable = computed(() => this.ownSlots().some(v => v.slot === 'rotate'));
+  readonly bankNames = computed(() => {
+    const data = this.bankData();
+    return [data?.firstName || 'Bank 1', ...(data?.banks ?? []).map((b, i) => b.name || `Bank ${i + 2}`)];
+  });
+
+  selectBank(index: number, keepEdits = true): void {
+    if (keepEdits) this.keepBankEdits();
+    this.editBank.set(index);
+    const bank = index > 0 ? this.bankData()?.banks?.[index - 1] : undefined;
+    this.bankRotate.set(clone(bank?.dialData) ?? emptyCommands());
+    this.bankPress.set(clone(bank?.buttonData) ?? emptyCommands());
+    this.expanded.set(null);
+  }
+
+  addBank(): void {
+    this.keepBankEdits();
+    const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
+    const n = data.banks.length;
+    data.banks.push({ id: `bank-${Date.now().toString(36)}`, name: `Bank ${n + 2}`, dialData: emptyCommands() });
+    this.bankData.set(data);
+    this.selectBank(n + 1);
+    this.save();
+  }
+
+  renameBank(index: number, name: string): void {
+    this.keepBankEdits();
+    const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
+    if (index === 0) data.firstName = name.trim() || undefined;
+    else data.banks[index - 1].name = name.trim() || undefined;
+    this.bankData.set(data);
+    this.save();
+  }
+
+  deleteBank(index: number): void {
+    if (index <= 0) return;
+    this.keepBankEdits();
+    const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
+    data.banks.splice(index - 1, 1);
+    this.bankData.set(data);
+    this.editBank.set(0);
+    this.save();
+  }
+
+  /** Writes the cards' edits of a further bank into the bank list the page holds. */
+  private keepBankEdits(): void {
+    const index = this.editBank();
+    const data = this.bankData();
+    if (index <= 0 || !data?.banks?.[index - 1]) return;
+    const next = clone(data)!;
+    const press = this.bankPress();
+    next.banks[index - 1] = { ...next.banks[index - 1], dialData: clone(this.bankRotate()), buttonData: press.commands.length ? clone(press) : undefined };
+    this.bankData.set(next);
+  }
 
   /** The control's default overlay icon and name: shown for any action slot without its own, and for a slider. */
   readonly defaultOverlay = computed<OverlayField>(() => ({ icon: 'overlayIcon', name: 'overlayName', context: this.overlayContext('overlay') }));
@@ -232,6 +304,9 @@ export class ControlComponent {
         this.release.set(clone(snapProfile?.releaseButtonData?.[String(i)]) ?? emptyCommands());
         this.hold.set(clone(snapProfile?.holdButtonData?.[String(i)]) ?? emptyCommands());
         this.knob.set({ ...EMPTY_KNOB, ...(snapProfile?.knobSettings?.[String(i)] ?? {}) });
+        this.bankData.set(clone(snapProfile?.banks?.[String(i)]) ?? null);
+        this.seenBanks = clone(snapProfile?.banks?.[String(i)]);
+        this.editBank.set(0);
         this.expanded.set(null);
         this.popup.set(null);
         const want = this.slot();
@@ -248,11 +323,19 @@ export class ControlComponent {
       if (!s || !this.loadedKey) return;
       const snapProfile = editing && s.baseLayerSnapshot?.name === editing ? s.baseLayerSnapshot : s.currentProfileSnapshot;
       untracked(() => {
+        const banks = snapProfile?.banks?.[String(i)];
+        if (!sameValue(banks, this.seenBanks)) {
+          this.seenBanks = clone(banks);
+          if (!sameValue(banks, this.sentBanks) && !sameValue(banks, this.bankData())) {
+            this.bankData.set(clone(banks) ?? null);
+            this.selectBank(Math.min(this.editBank(), banks?.banks?.length ?? 0), false);
+          }
+        }
         for (const slot of SLOTS) {
           const value = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
           if (sameValue(value, this.seen[slot])) continue;
           this.seen[slot] = value;
-          const local = this.sig(slot);
+          const local = this.ownSig(slot);
           if (sameValue(value, this.sent[slot]) || sameValue(value, local())) continue;
           local.set(clone(value) ?? emptyCommands());
           const open = this.expanded();
@@ -293,24 +376,29 @@ export class ControlComponent {
   /** Per slot, the snapshot's value as this page last saw it, and what this page last saved. */
   private readonly seen: Partial<Record<Slot, Commands>> = {};
   private readonly sent: Partial<Record<Slot, Commands>> = {};
+  /** The control's banks as the snapshot last showed them, and as this page last saved them. */
+  private seenBanks?: ControlBanks;
+  private sentBanks?: ControlBanks;
 
   // ── derived ──────────────────────────────────────────────────────────────
   readonly title = computed(() => {
     if (this.isLogo()) return 'LOGO';
     if (this.isButton()) return this.caps.buttons().find(b => b.index === this.idx())?.label ?? `B${this.idx() + 1}`;
+    if (this.isOutput()) return this.caps.descriptor()?.layout?.items.find(i => i.index === this.idx())?.label ?? `O${this.idx() + 1}`;
     // A template device names its controls; a PCPanel's are numbered by position.
     const named = this.caps.descriptor()?.layout ? this.caps.analogInputs().find(a => a.index === this.idx())?.label : undefined;
     if (named) return named;
     return this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`;
   });
-  readonly controlTypeLabel = computed(() => this.isButton() ? 'BUTTON' : this.isSlider() ? 'SLIDER' : 'KNOB');
+  readonly controlTypeLabel = computed(() => this.isOutput() ? 'OUTPUT' : this.isButton() ? 'BUTTON' : this.isSlider() ? 'SLIDER' : 'KNOB');
   /** The control kind per-control colors are edited for; a standalone button's light is not a color. */
   readonly lightingKind = computed<'dial' | 'slider' | 'logo' | null>(() => {
     const kind = this.selectedKind();
-    return kind === 'button' ? null : kind;
+    return kind === 'button' || kind === 'output' ? null : kind;
   });
   /** The control kind the rail's device boxes. */
-  readonly selectedKind = computed<ControlClick['kind']>(() => this.isLogo() ? 'logo' : this.isButton() ? 'button' : this.isSlider() ? 'slider' : 'dial');
+  readonly selectedKind = computed<ControlClick['kind']>(() =>
+    this.isLogo() ? 'logo' : this.isOutput() ? 'output' : this.isButton() ? 'button' : this.isSlider() ? 'slider' : 'dial');
   readonly valuePct = computed(() =>
     // The WS snapshot normalizes every provider's analog value to the canonical 0–255 domain at the backend edge.
     Math.round(analogPct(this.snap()?.analogValues?.[this.idx()])));
@@ -353,7 +441,20 @@ export class ControlComponent {
   iconFor(cmd: Command) { return this.defFor(cmd)?.icon ?? 'zap'; }
 
   // ── slots ──────────────────────────────────────────────────────────────────
+  /** The control's own slot, whichever bank the cards edit. */
+  private ownSig(slot: Slot) {
+    switch (slot) {
+      case 'rotate': return this.rotate;
+      case 'press': return this.press;
+      case 'dblpress': return this.dblpress;
+      case 'hold': return this.hold;
+      case 'release': return this.release;
+    }
+  }
+
   sig(slot: Slot) {
+    if (this.editBank() > 0 && slot === 'rotate') return this.bankRotate;
+    if (this.editBank() > 0 && slot === 'press') return this.bankPress;
     switch (slot) {
       case 'rotate': return this.rotate;
       case 'press': return this.press;
@@ -542,6 +643,78 @@ export class ControlComponent {
   }
 
   // ── persistence ──────────────────────────────────────────────────────────
+  // ── outputs (what a template device shows for this control) ───────────────
+
+  /** The display text and light condition this control has, on a device drawn from a template. */
+  readonly outputFields = computed<OutputField[]>(() => {
+    const d = this.caps.descriptor();
+    if (!d?.layout || this.isLogo()) return [];
+    const idx = this.idx();
+    const fields: OutputField[] = [];
+    const display = d.layout.items.find(i => i.index === idx && (i.kind === 'display' || i.kind === 'segmentDisplay'));
+    if (display) {
+      fields.push(display.kind === 'segmentDisplay'
+        ? { key: 'text', label: 'Shows', placeholder: 'The time' }
+        : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader' });
+    }
+    if (d.lightOutputs.some(l => l.index === idx)) {
+      fields.push({ key: 'condition', label: 'Light on when', placeholder: 'Its action is on, else while pressed — or e.g. {{ muted }}' });
+    }
+    return fields;
+  });
+  /** The edited profile's output setting for this control, as the backend last sent it, with edits not yet saved. */
+  private readonly pendingOutput = signal<OutputSetting | null>(null);
+  readonly outputSetting = computed<OutputSetting>(() => this.pendingOutput() ?? this.savedOutput());
+  /** The output setting as the backend holds it (kept current by output_changed events). */
+  private readonly savedOutput = computed<OutputSetting>(() => {
+    const s = this.snap();
+    const p = this.targetProfile();
+    const ps = s?.currentProfileSnapshot?.name === p ? s.currentProfileSnapshot
+      : s?.baseLayerSnapshot?.name === p ? s.baseLayerSnapshot : undefined;
+    return ps?.outputData?.[this.idx()] ?? {};
+  });
+  private outputTimer?: ReturnType<typeof setTimeout>;
+  private outputSave?: () => void;
+
+  setOutput(key: keyof OutputSetting, value: string): void {
+    const next: OutputSetting = { ...this.outputSetting(), [key]: value || undefined };
+    // the control being edited now: the save goes there even if the page has moved on by then
+    const target = { serial: this.serial(), profile: this.targetProfile(), index: this.idx() };
+    this.pendingOutput.set(next);
+    this.flushOutput();
+    this.outputSave = () => this.deviceService.setOutput(target.serial, target.profile, target.index, next).subscribe({
+      error: () => { this.toast.show('Could not save', { kind: 'error' }); this.pendingOutput.set(null); },
+    });
+    this.outputTimer = setTimeout(() => this.flushOutput(), 350);
+  }
+
+  /** Once the backend holds the edit, the page shows what the backend holds again (undo, another window). */
+  private readonly outputSaved = effect(() => {
+    const saved = this.savedOutput();
+    const pending = this.pendingOutput();
+    if (pending && !this.outputTimer && sameValue(normalizeOutput(saved), normalizeOutput(pending))) {
+      untracked(() => this.pendingOutput.set(null));
+    }
+  });
+
+  /** Sends a pending output edit at once. */
+  private flushOutput(): void {
+    if (this.outputTimer) clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
+    const save = this.outputSave;
+    this.outputSave = undefined;
+    save?.();
+  }
+
+  /** On another control or profile: the edit made here is sent, and the page shows what the backend holds. */
+  private readonly outputTargetChanged = effect(() => {
+    this.serial(); this.targetProfile(); this.idx(); this.history.applied();
+    untracked(() => {
+      this.flushOutput();
+      this.pendingOutput.set(null);
+    });
+  });
+
   private save(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.flush(), 350);
@@ -558,7 +731,9 @@ export class ControlComponent {
     this.saveTimer = undefined;
     const s = this.snap();
     if (!s || this.isLogo()) return;
-    for (const slot of SLOTS) this.sent[slot] = clone(this.sig(slot)());
+    this.keepBankEdits();
+    for (const slot of SLOTS) this.sent[slot] = clone(this.ownSig(slot)());
+    this.sentBanks = clone(this.bankData() ?? undefined);
     // Save to the profile being edited (the active one, or the base layer when reached via its chip).
     this.deviceService.setControlAssignments(s.serial, this.targetProfile(), this.idx(), {
       analog: this.rotate(),
@@ -567,12 +742,17 @@ export class ControlComponent {
       releaseButton: this.release(),
       holdButton: this.hold(),
       knobSetting: this.knob(),
+      banks: this.bankData() ?? undefined,
     }).subscribe({ next: () => then?.(), error: () => { this.toast.show('Could not save assignment', { kind: 'error' }); failed?.(); } });
   }
 }
 
 function emptyCommands(): Commands {
   return { commands: [], type: 'allAtOnce' };
+}
+
+function normalizeOutput(o: OutputSetting): OutputSetting {
+  return { text: o.text || undefined, condition: o.condition || undefined };
 }
 
 function clone<T>(v: T | undefined): T | undefined {

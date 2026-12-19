@@ -14,7 +14,7 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `StartupEvent` | Quarkus | `SaveService` (priority 1, fires the initial `SaveEvent`), `DeviceScanner`, `AppShutdownState`, `TrayInitializer`, `SndCtrlPulseAudio`, `OverlayDemoTrigger` |
-| `ShutdownEvent` | Quarkus | `SaveService`, `DeviceScanner`, `AppShutdownState`, `AlertLighting` and `AlertService` (priority 1: stop notification-light frames and relights before the lights-off), `SleepDetector` |
+| `ShutdownEvent` | Quarkus | `SaveService`, `DeviceScanner`, `AppShutdownState`, `AlertLighting`, `AlertService` and `FeedbackService` (priority 1: stop notification-light frames, relights and device feedback before the lights-off), `SleepDetector` |
 
 ## Hardware input
 
@@ -23,10 +23,10 @@ up to date when you add or remove an event or an observer.
 | `PCPanelControlEvent` | `InputInterpreter` | `CommandDispatcher` (runs the configured commands), `Overlay` |
 | `TaskbarFlashEvent` | `WindowsShellHookMonitor` | `AlertService` (notification lights) |
 | `TakeoverPendingEvent` | `InputInterpreter` (via `SoftTakeover`) | `Overlay` ("move to N% to take over") |
-| `ButtonFeedbackEvent` | button actions, from inside the press's `TemplateContext`: the mute actions, *Set default device*, *Cycle default device*, *Send app to audio device*, *Switch profile*, *Run dial actions at a level* | `Overlay` (shows what the button did, unless the button's actions carry a typed overlay text) |
+| `ButtonFeedbackEvent` | button actions, from inside the press's `TemplateContext`: the mute actions, *Set default device*, *Cycle default device*, *Send app to audio device*, *Switch profile*, *Run dial actions at a level*, *Select bank* | `Overlay` (shows what the button did, unless the button's actions carry a typed overlay text) |
 | `ButtonClickEvent` | `InputInterpreter` | `InputInterpreter` (self, click resolution), `MqttDeviceService` |
 | `DeviceCommunicationHandler.KnobRotateEvent` | `DeviceHolder` (re-fires from the HID handler) | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService` |
-| `DeviceCommunicationHandler.ButtonPressEvent` | `DeviceCommunicationHandler` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService` |
+| `DeviceCommunicationHandler.ButtonPressEvent` | `DeviceCommunicationHandler`, `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `FeedbackService` (lit while held) |
 
 ## Device lifecycle
 
@@ -34,14 +34,18 @@ up to date when you add or remove an event or an observer.
 |-------|----------|-------------|
 | `DeviceScanner.DeviceConnectedEvent` | `DeviceScanner` | `DeviceHolder` |
 | `DeviceScanner.DeviceDisconnectedEvent` | `DeviceScanner` | `DeviceHolder`, `EventBroadcaster` (→ UI) |
-| `DeviceHolder.DeviceFullyConnectedEvent` | `DeviceHolder` | `EventBroadcaster` (→ UI), `MuteColorService`, `MqttDeviceService` |
+| `DeviceHolder.DeviceFullyConnectedEvent` | `DeviceHolder` | `EventBroadcaster` (→ UI), `MuteColorService`, `MqttDeviceService`, `FeedbackService` (starts its tick once a device can show something) |
 
 ## Profile & configuration
 
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
-| `SaveService.SaveEvent` | `SaveService` (on load and after saves) | `DeviceHolder`, `Overlay`, `MqttService`, `MqttDeviceService`, `OSCService`, `WaveLinkService`, `SleepDetector` (relights if sleep detection was switched off while dark), `AlertService` (takes in the notification lights and wakes its threads), `SonarService` (recomputes the poll in-use gate from every profile's commands) |
-| `ProfileSwitchedEvent` | `Device`, `DeviceResource` | `EventBroadcaster` (→ UI), `MuteColorService` |
+| `SaveService.SaveEvent` | `SaveService` (on load and after saves) | `DeviceHolder`, `Overlay`, `MqttService`, `MqttDeviceService`, `OSCService`, `WaveLinkService`, `SleepDetector` (relights if sleep detection was switched off while dark), `AlertService` (takes in the notification lights and wakes its threads), `SonarService` (recomputes the poll in-use gate from every profile's commands), `FeedbackService`, `MidiProvider` (reopens a device whose stored template differs, as after an undo) |
+| `ProfileSwitchedEvent` | `Device`, `DeviceResource` | `EventBroadcaster` (→ UI), `MuteColorService`, `FeedbackService` |
+| `BankChangedEvent` | `BankSwitcher` (*Select bank*) | `FeedbackService` (moves the fader, names the bank on the display), `MuteColorService`, `AnalogBandColorService` |
+| `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen into a running bank) | `EventBroadcaster` (→ UI) |
+| `EventBroadcaster.OutputChangedEvent` | `DeviceResource` | `EventBroadcaster` (→ UI) |
+| `DiscordSelectionChangedEvent` | `DiscordSelection` (*Select a member*) | `FeedbackService` |
 | `LightingChangedEvent` (`EventBroadcaster.LightingChangedEvent`) | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `LightingChangedToDefaultEvent` | `Device`, `DeviceResource` | `MuteColorService`, `VoiceMeeterMuteService` |
 | `VisualColorsChangedEvent` (`EventBroadcaster.…`) | `DeviceResource` / `CommandsResource` / `MuteColorService` | `EventBroadcaster` (→ UI) |
@@ -71,7 +75,7 @@ up to date when you add or remove an event or an observer.
 | `VoiceMeeterDirtyEvent` | `Voicemeeter` | `VoiceMeeterMuteService` |
 | `VoiceMeeterMuteEvent` | `VoiceMeeterMuteService` | `VoiceMeeterMuteResolver` (mute-color) |
 | `WaveLinkChangedEvent` | `WaveLinkService` (Wave Link state incl. mute changed) | `MuteColorService` |
-| `DiscordChangedEvent` | `DiscordService` (Discord voice/mute/deafen state changed) | `MuteColorService` |
+| `DiscordChangedEvent` | `DiscordService` (Discord voice/mute/deafen state changed) | `MuteColorService`, `FeedbackService` |
 | `MuteOverridesDirtyEvent` | mute-color resolvers (e.g. `VoiceMeeterMuteResolver` after caching a mute change) | `MuteColorService` |
 | `MqttStatusEvent` | `MqttService` | `MqttDeviceService` |
 | `SonarChangedEvent` | `SonarService` (a local write changed a mute; a poll picked up a state change; the mode went away or Sonar was switched off) | `MuteColorService` |
@@ -82,7 +86,7 @@ up to date when you add or remove an event or an observer.
 |-------|----------|-------------|
 | `SystemEvent` (sleep/wake/wake-with-displays-off/lock/display-off/display-on) | `WindowsSystemEventService` / `LinuxSystemEventService` / `MacSystemEventService` | `SleepDetector`, `LightingTrace` (records it while the lighting trace is on) |
 | `PanelsDarkEvent` (`dark`, `awake`: dark for a lock/display-off only, not sleep) | `SleepDetector` (before the lights-off for sleep/lock/display-off; again when a dark PC goes to sleep or wakes still dark; after the relight on wake) | `AlertLighting` (no notification-light frames while dark; repaints on wake), `AlertService` (no notification-light relights while dark; with *Keep notification lights on while locked* and `awake`, asks `SleepDetector.showDarkFrame` instead), `VisualizerService` (wakes to park, or with *Keep the music visualizer running while locked* and `awake`, to carry on onto dark frames) |
-| `WindowFocusChangedEvent` | focus watchers | `DeviceHolder`, `ProfileWindowFocusService`, `MuteColorService` (a focused-app control's muted color tracks the app that now has focus), `AlertService` (clears the focused app's taskbar-flash lights) |
+| `WindowFocusChangedEvent` | focus watchers | `DeviceHolder`, `ProfileWindowFocusService`, `MuteColorService` (a focused-app control's muted color tracks the app that now has focus), `AlertService` (clears the focused app's taskbar-flash lights), `FeedbackService` (refreshes controls that follow the focused app) |
 | `ShowMainEvent` | `FileChecker`, `StatusNotifierItemImpl`, `TrayServiceWin`, `DBusMenuImpl`, `CommandOpenWebUi`, `StartupOnboarding` | `ShowMainService` (optional `redirect` lands the browser on a named in-app path, e.g. the tray's "Report a problem" → `/?report=1`) |
 | `OpenFolderEvent` | `TrayServiceWin`, `DBusMenuImpl` (tray "Open settings folder") | `ShowMainService` (reveals the folder in the OS file manager) |
 | `NewVersionAvailableEvent` | `VersionChecker` | (UI/notification consumers) |

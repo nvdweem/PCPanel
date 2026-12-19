@@ -1,7 +1,7 @@
 /** Shared control-click contract emitted by the device renderers
  *  ({@link PcDeviceComponent} / {@link GenericDeviceComponent}) and consumed by
  *  the editor pages. Kept stable so callers are renderer-agnostic. */
-export type ControlKind = 'dial' | 'slider' | 'logo' | 'button';
+export type ControlKind = 'dial' | 'slider' | 'logo' | 'button' | 'output';
 
 export interface ControlClick {
   kind: ControlKind;
@@ -15,8 +15,9 @@ export interface ControlClick {
   event: Event;
 }
 
-/** The `:index` of a control's page route: `logo`, `b<index>` for a standalone button, else the analog index. */
+/** The `:index` of a control's page route: `logo`, `b<index>` for a standalone button, `o<index>` for a display or light of its own, else the analog index. */
 export function controlRouteIndex(e: Pick<ControlClick, 'kind' | 'index'>): string {
   if (e.kind === 'logo') return 'logo';
+  if (e.kind === 'output') return `o${e.index}`;
   return e.kind === 'button' ? `b${e.index}` : `${e.index}`;
 }

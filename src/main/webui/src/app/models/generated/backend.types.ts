@@ -58,6 +58,13 @@ export interface BandTransition {
     fire: boolean;
 }
 
+export interface Bank {
+    buttonData?: Commands;
+    dialData?: Commands;
+    id: string;
+    name?: string;
+}
+
 export interface BrightnessOwner {
     analogIndex?: number;
     profile?: string;
@@ -107,7 +114,7 @@ export interface ClipboardCommandModule extends CommandModule {
 }
 
 export interface Command {
-    _type: "com.getpcpanel.commands.command.CommandNoOp" | "mqtt.publish" | "osc.send" | "output.http-request" | "analogbands.ranges" | "analogbands.change" | "analogbands.steps" | "clipboard.set" | "device.brightness" | "dial.set-value" | "discord.join-voice" | "discord.leave-voice" | "discord.mute" | "discord.screen-share" | "discord.self-deafen" | "com.getpcpanel.discord.command.CommandDiscordSelfInputVolume" | "com.getpcpanel.discord.command.CommandDiscordSelfMute" | "com.getpcpanel.discord.command.CommandDiscordSelfOutputVolume" | "discord.toggle-video" | "com.getpcpanel.discord.command.CommandDiscordUserMute" | "com.getpcpanel.discord.command.CommandDiscordUserVolume" | "discord.volume" | "display.off" | "homeassistant.action" | "homeassistant.value" | "keyboard.keystroke" | "keyboard.media" | "obs.action" | "obs.mute-source" | "obs.set-scene" | "obs.set-source-volume" | "profile.switch" | "program.end-program" | "program.run" | "program.shortcut" | "sonar.mute" | "sonar.volume" | "voicemeeter.advanced" | "voicemeeter.advanced-button" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasic" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton" | "volume.app-output" | "com.getpcpanel.commands.command.CommandVolumeApplicationDeviceToggle" | "volume.default-device" | "volume.default-device-advanced" | "volume.default-device-toggle" | "com.getpcpanel.commands.command.CommandVolumeDefaultDeviceToggleAdvanced" | "volume.device" | "volume.device-mute" | "volume.focus" | "volume.focus-mute" | "volume.process" | "volume.process-mute" | "volume.choose-app" | "wavelink.add-focus-to-channel" | "wavelink.change-level" | "wavelink.change-mute" | "com.getpcpanel.wavelink.command.CommandWaveLinkChannelEffect" | "wavelink.main-output" | "webui.open";
+    _type: "com.getpcpanel.commands.command.CommandNoOp" | "mqtt.publish" | "osc.send" | "output.http-request" | "analogbands.ranges" | "analogbands.change" | "analogbands.steps" | "clipboard.set" | "device.brightness" | "dial.set-value" | "discord.join-voice" | "discord.leave-voice" | "discord.mute" | "discord.screen-share" | "discord.select-user" | "discord.selected-user-mute" | "discord.selected-user-volume" | "discord.self-deafen" | "com.getpcpanel.discord.command.CommandDiscordSelfInputVolume" | "com.getpcpanel.discord.command.CommandDiscordSelfMute" | "com.getpcpanel.discord.command.CommandDiscordSelfOutputVolume" | "discord.toggle-video" | "com.getpcpanel.discord.command.CommandDiscordUserMute" | "com.getpcpanel.discord.command.CommandDiscordUserVolume" | "discord.volume" | "display.off" | "homeassistant.action" | "homeassistant.value" | "keyboard.keystroke" | "keyboard.media" | "obs.action" | "obs.mute-source" | "obs.set-scene" | "obs.set-source-volume" | "profile.switch" | "profile.select-bank" | "program.end-program" | "program.run" | "program.shortcut" | "sonar.mute" | "sonar.volume" | "voicemeeter.advanced" | "voicemeeter.advanced-button" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasic" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton" | "volume.app-output" | "com.getpcpanel.commands.command.CommandVolumeApplicationDeviceToggle" | "volume.default-device" | "volume.default-device-advanced" | "volume.default-device-toggle" | "com.getpcpanel.commands.command.CommandVolumeDefaultDeviceToggleAdvanced" | "volume.device" | "volume.device-mute" | "volume.focus" | "volume.focus-mute" | "volume.process" | "volume.process-mute" | "volume.choose-app" | "wavelink.add-focus-to-channel" | "wavelink.change-level" | "wavelink.change-mute" | "com.getpcpanel.wavelink.command.CommandWaveLinkChannelEffect" | "wavelink.main-output" | "webui.open";
 }
 
 export interface CommandAnalogBands extends Command, DialAction {
@@ -129,7 +136,7 @@ export interface CommandConverter {
 }
 
 export interface CommandDiscord extends Command {
-    _type: "discord.join-voice" | "discord.leave-voice" | "discord.mute" | "discord.screen-share" | "discord.self-deafen" | "com.getpcpanel.discord.command.CommandDiscordSelfInputVolume" | "com.getpcpanel.discord.command.CommandDiscordSelfMute" | "com.getpcpanel.discord.command.CommandDiscordSelfOutputVolume" | "discord.toggle-video" | "com.getpcpanel.discord.command.CommandDiscordUserMute" | "com.getpcpanel.discord.command.CommandDiscordUserVolume" | "discord.volume";
+    _type: "discord.join-voice" | "discord.leave-voice" | "discord.mute" | "discord.screen-share" | "discord.select-user" | "discord.selected-user-mute" | "discord.selected-user-volume" | "discord.self-deafen" | "com.getpcpanel.discord.command.CommandDiscordSelfInputVolume" | "com.getpcpanel.discord.command.CommandDiscordSelfMute" | "com.getpcpanel.discord.command.CommandDiscordSelfOutputVolume" | "discord.toggle-video" | "com.getpcpanel.discord.command.CommandDiscordUserMute" | "com.getpcpanel.discord.command.CommandDiscordUserVolume" | "discord.volume";
 }
 
 export interface CommandDiscordJoinVoice extends CommandDiscord, ButtonAction {
@@ -152,6 +159,23 @@ export interface CommandDiscordScreenShare extends CommandDiscord, ButtonAction 
     _type: "discord.screen-share";
     mode?: Mode;
     processName?: string[];
+}
+
+export interface CommandDiscordSelectedUserMute extends CommandDiscord, DeviceAction, StateReadable {
+    _type: "discord.selected-user-mute";
+    control?: number;
+    muteType?: MuteType;
+}
+
+export interface CommandDiscordSelectedUserVolume extends CommandDiscord, DialAction, LevelReadable, DisplayText {
+    _type: "discord.selected-user-volume";
+    clearMuteOnChange: boolean;
+}
+
+export interface CommandDiscordSelectUser extends CommandDiscord, DeviceAction {
+    _type: "discord.select-user";
+    control?: number;
+    step?: string;
 }
 
 export interface CommandDiscordSelfDeafen extends CommandDiscord, ButtonAction {
@@ -308,6 +332,12 @@ export interface Commands {
     type?: CommandsType;
 }
 
+export interface CommandSelectBank extends Command, DeviceAction, StateReadable {
+    _type: "profile.select-bank";
+    bank?: string;
+    control?: number;
+}
+
 export interface CommandSetClipboard extends Command, ButtonAction {
     _type: "clipboard.set";
     text: string;
@@ -462,11 +492,11 @@ export interface CommandVolumeDeviceMute extends CommandVolume, ButtonAction {
     muteType: MuteType;
 }
 
-export interface CommandVolumeFocus extends CommandVolume, DialAction, LevelReadable {
+export interface CommandVolumeFocus extends CommandVolume, DialAction, LevelReadable, FocusDependent {
     _type: "volume.focus";
 }
 
-export interface CommandVolumeFocusMute extends CommandVolume, ButtonAction {
+export interface CommandVolumeFocusMute extends CommandVolume, ButtonAction, FocusDependent {
     _type: "volume.focus-mute";
     muteType: MuteType;
 }
@@ -529,11 +559,17 @@ export interface CommandWaveLinkMainOutput extends CommandWaveLink, ButtonAction
 
 export interface ControlAssignmentsUpdateDto {
     analog?: Commands;
+    banks?: ControlBanks;
     button?: Commands;
     dblButton?: Commands;
     holdButton?: Commands;
     knobSetting?: KnobSetting;
     releaseButton?: Commands;
+}
+
+export interface ControlBanks {
+    banks: Bank[];
+    firstName?: string;
 }
 
 export interface CurveDefinition {
@@ -711,7 +747,13 @@ export interface DisplayDto {
     name: string;
 }
 
+export interface DisplayText {
+}
+
 export interface EngineCommandModule extends CommandModule {
+}
+
+export interface FocusDependent {
 }
 
 export interface FocusVolumeOverride {
@@ -929,6 +971,11 @@ export interface OSCConnectionInfo {
 export interface OutputCommandModule extends CommandModule {
 }
 
+export interface OutputSetting {
+    condition?: string;
+    text?: string;
+}
+
 export interface PlatformLimitsDto {
     lockAndSleep?: string;
     notifications?: string;
@@ -959,12 +1006,14 @@ export interface ProfileSettingsDto {
 }
 
 export interface ProfileSnapshotDto {
+    banks: { [index: string]: ControlBanks };
     buttonData: { [index: string]: Commands };
     dblButtonData: { [index: string]: Commands };
     dialData: { [index: string]: Commands };
     holdButtonData: { [index: string]: Commands };
     knobSettings: { [index: string]: KnobSetting };
     name: string;
+    outputData: { [index: string]: OutputSetting };
     releaseButtonData: { [index: string]: Commands };
 }
 
@@ -1260,6 +1309,14 @@ export interface WsAssignmentChangedEvent extends WsEvent {
     type: "assignment_changed";
 }
 
+export interface WsBanksChangedEvent extends WsEvent {
+    banks?: ControlBanks;
+    index: number;
+    profile: string;
+    serial: string;
+    type: "banks_changed";
+}
+
 export interface WsBrightnessOwnerEvent extends WsEvent {
     owner?: BrightnessOwner;
     serial: string;
@@ -1298,7 +1355,7 @@ export interface WsDeviceRenamedEvent extends WsEvent {
 }
 
 export interface WsEvent {
-    type: "device_snapshot" | "alerts_lit" | "assignment_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_renamed" | "history_changed" | "knob_rotate" | "lighting_changed" | "new_version_available" | "profile_switched" | "visual_colors_changed";
+    type: "device_snapshot" | "alerts_lit" | "assignment_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_renamed" | "history_changed" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "profile_switched" | "visual_colors_changed";
 }
 
 export interface WsHistoryChangedEvent extends WsEvent {
@@ -1328,6 +1385,14 @@ export interface WsNewVersionAvailableEvent extends WsEvent {
     type: "new_version_available";
     url: string;
     version: string;
+}
+
+export interface WsOutputChangedEvent extends WsEvent {
+    index: number;
+    output?: OutputSetting;
+    profile: string;
+    serial: string;
+    type: "output_changed";
 }
 
 export interface WsProfileSwitchedEvent extends WsEvent {
@@ -1420,4 +1485,4 @@ export type VolumeButton = "mute" | "next" | "prev" | "stop" | "playPause";
 
 export type WaveLinkCommandTarget = "Input" | "Channel" | "Mix" | "Output" | "MixMaster";
 
-export type WsEventUnion = WsAssignmentChangedEvent | WsBrightnessOwnerEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent;
+export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent;

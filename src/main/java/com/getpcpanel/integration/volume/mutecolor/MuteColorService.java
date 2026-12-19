@@ -20,6 +20,7 @@ import com.getpcpanel.integration.obs.OBSMuteEvent;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.LightingChangedToDefaultEvent;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.BankChangedEvent;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.WindowFocusChangedEvent;
@@ -94,6 +95,10 @@ class MuteColorService implements IOverrideColorProviderProvider {
     }
 
     public void onProfileSwitched(@Observes ProfileSwitchedEvent event) {
+        recomputeAll();
+    }
+
+    public void onBankChanged(@Observes BankChangedEvent event) {
         recomputeAll();
     }
 
@@ -188,7 +193,9 @@ class MuteColorService implements IOverrideColorProviderProvider {
      */
     private Map<Integer, Commands> controlCommandsForMute(String serial, Profile profile) {
         var merged = new HashMap<>(baseLayer.effectiveDialData(serial, profile));
-        for (var idx : profile.getButtonData().keySet()) {
+        var pressed = new java.util.TreeSet<>(profile.getButtonData().keySet());
+        pressed.addAll(profile.getBanks().keySet()); // a bank can bring press actions of its own
+        for (var idx : pressed) {
             var button = baseLayer.effectiveButton(serial, profile, idx);
             if (Commands.hasCommands(button)) {
                 merged.merge(idx, button, MuteColorService::concat);

@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.command;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.command.DialAction;
+import com.getpcpanel.commands.command.FocusDependent;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonTypeName;
@@ -20,7 +21,7 @@ import lombok.ToString;
 @ToString(callSuper = true)
 @JsonTypeName("volume.focus")
 @CommandMeta(label = "Focused-app volume", category = CommandCategory.audio, kinds = {CommandKind.dial}, icon = "volume", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeFocus"})
-public class CommandVolumeFocus extends CommandVolume implements DialAction, LevelReadable {
+public class CommandVolumeFocus extends CommandVolume implements DialAction, LevelReadable, FocusDependent {
     private final DialCommandParams dialParams;
 
     @JsonCreator

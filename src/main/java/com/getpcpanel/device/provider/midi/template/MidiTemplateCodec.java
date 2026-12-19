@@ -22,7 +22,8 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl
  * (encoder, wheel) keeps a position that its ticks move and that {@link #seed} sets, clamped to 0–255. Encoding turns a
  * level, a light state or a text into the messages the control's outputs describe.
  *
- * <p>Not thread-safe for decoding: one device's input thread uses it. Encoding is stateless.
+ * <p>Not thread-safe: decoding and {@link #seed} share the relative controls' positions, so the owner calls both under one lock.
+ * Encoding is stateless.
  */
 public final class MidiTemplateCodec {
     private static final int MAX_14 = 16383;
@@ -188,23 +189,50 @@ public final class MidiTemplateCodec {
         return out;
     }
 
-    /** The messages that show {@code text} on the control's display. */
+    /** The messages that show {@code text} on the control's display: its n-th line on the control's n-th text output. */
     public List<byte[]> encodeText(String controlId, String text) {
         var control = byId.get(controlId);
         var out = new ArrayList<byte[]>();
         if (control == null) {
             return out;
         }
+        var lines = text.split("\n", -1);
+        var line = 0;
         for (var output : control.outputs()) {
+            var shown = line < lines.length ? lines[line] : "";
             switch (output.recipe()) {
-                case mackieScribble -> out.add(scribble(output, text));
-                case mackieTimecode -> out.addAll(timecode(output, text));
-                case sysex -> out.add(sysex(output.pattern(), text, 0));
+                case mackieScribble -> out.add(scribble(output, shown));
+                case mackieTimecode -> out.addAll(timecode(output, shown));
+                case sysex -> out.add(sysex(output.pattern(), shown, 0));
                 default -> {
+                    continue;
                 }
             }
+            line++;
         }
         return out;
+    }
+
+    /** Whether the control shows a position: a motor, an LED ring, a value in a SysEx. */
+    public static boolean showsLevel(MidiTemplate.TemplateControl control) {
+        return control.outputs().stream().anyMatch(o -> switch (o.recipe()) {
+            case sameAsInput -> !control.kind().digital();
+            case ccValue -> o.on() == null && !control.kind().digital();
+            case mackieRing -> true;
+            case sysex -> !control.kind().digital() && control.kind() != MidiTemplate.ControlKind.display && control.kind() != MidiTemplate.ControlKind.segmentDisplay;
+            default -> false;
+        });
+    }
+
+    /** Whether the control has a light. */
+    public static boolean showsLight(MidiTemplate.TemplateControl control) {
+        return control.outputs().stream().anyMatch(o -> o.recipe() == OutputRecipe.noteLed
+                || (o.recipe() == OutputRecipe.ccValue && o.on() != null));
+    }
+
+    /** Whether the control shows text. */
+    public static boolean showsText(MidiTemplate.TemplateControl control) {
+        return control.kind() == MidiTemplate.ControlKind.display || control.kind() == MidiTemplate.ControlKind.segmentDisplay;
     }
 
     private static void sameAsInput(InputBinding input, int v, List<byte[]> out) {

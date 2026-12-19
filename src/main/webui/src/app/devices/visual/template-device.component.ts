@@ -27,8 +27,8 @@ const HEIGHT_PER_FADER = 2.4;
 
 /**
  * Draws a device from its template layout: every control where the template puts it, as a fader, knob, wheel, pad,
- * display or light, scaled to fit. Emits the same {@link ControlClick} contract as the other renderers; displays and
- * lights are not controls of their own and do not react to clicks.
+ * display or light, scaled to fit. Emits the same {@link ControlClick} contract as the other renderers; a display or a
+ * light of its own opens as an output.
  */
 @Component({
   selector: 'pc-template-device',
@@ -152,6 +152,7 @@ function clickKindOf(kind: string): ControlKind | null {
     case 'fader': return 'slider';
     case 'knob': case 'encoder': case 'wheel': return 'dial';
     case 'button': case 'touch': case 'pad': return 'button';
+    case 'display': case 'segmentDisplay': case 'led': return 'output';
     default: return null;
   }
 }

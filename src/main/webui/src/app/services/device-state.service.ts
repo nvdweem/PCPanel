@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, OnDestroy, Signal, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { DeviceDto, DeviceSnapshotDto, ProfileSnapshotDto, WsAssignmentChangedEvent, WsControlSettingChangedEvent, WsEvent, WsEventUnion } from '../models/generated/backend.types';
+import { DeviceDto, DeviceSnapshotDto, ProfileSnapshotDto, WsAssignmentChangedEvent, WsBanksChangedEvent, WsControlSettingChangedEvent, WsOutputChangedEvent, WsEvent, WsEventUnion } from '../models/generated/backend.types';
 import { ToastService } from '../ui/toast/toast.service';
 import { PlatformService } from './platform.service';
 import { UpdateService } from './update.service';
@@ -192,6 +192,8 @@ export class DeviceStateService implements OnDestroy {
       case 'lighting_changed':
       case 'visual_colors_changed':
       case 'assignment_changed':
+      case 'banks_changed':
+      case 'output_changed':
       case 'control_setting_changed':
       case 'new_version_available':
       case 'history_changed':
@@ -258,6 +260,16 @@ export class DeviceStateService implements OnDestroy {
           sliderLabelColors: event.sliderLabelColors,
           sliderColors: event.sliderColors,
           logoColor: event.logoColor,
+        })));
+        return true;
+
+      case 'banks_changed':
+      case 'output_changed':
+        this._devices.update(patch(event.serial, d => ({
+          ...d,
+          currentProfileSnapshot: event.profile === d.currentProfile ? patchControlExtras(d.currentProfileSnapshot, event) : d.currentProfileSnapshot,
+          baseLayerSnapshot: d.baseLayerSnapshot && event.profile === d.baseLayerSnapshot.name
+            ? patchControlExtras(d.baseLayerSnapshot, event) : d.baseLayerSnapshot,
         })));
         return true;
 
@@ -410,4 +422,18 @@ function applyKnobSetting(
   event: WsControlSettingChangedEvent,
 ): ProfileSnapshotDto {
   return {...snapshot, knobSettings: {...snapshot.knobSettings, [event.index]: event.settings}};
+}
+
+/** A profile snapshot with one control's banks or output setting replaced; null removes it. */
+function patchControlExtras<T extends ProfileSnapshotDto | undefined>(snap: T, event: WsBanksChangedEvent | WsOutputChangedEvent): T {
+  if (!snap) return snap;
+  const key = String(event.index);
+  if (event.type === 'banks_changed') {
+    const banks = { ...(snap.banks ?? {}) };
+    if (event.banks) banks[key] = event.banks; else delete banks[key];
+    return { ...snap, banks };
+  }
+  const outputData = { ...(snap.outputData ?? {}) };
+  if (event.output) outputData[key] = event.output; else delete outputData[key];
+  return { ...snap, outputData };
 }

@@ -126,6 +126,7 @@ public class VolumeCoordinatorService {
                        .append(p.getDblButtonData().values())
                        .append(p.getReleaseButtonData().values())
                        .append(p.getHoldButtonData().values())
+                       .append(p.bankCommands())
                        .nonNull()
                        .flatMap(c -> StreamEx.of(c.getCommands()));
     }

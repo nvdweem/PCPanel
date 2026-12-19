@@ -12,6 +12,7 @@ import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.LightingChangedToDefaultEvent;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.BankChangedEvent;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.LightingConfig;
@@ -69,6 +70,10 @@ public class AnalogBandColorService implements IOverrideColorProviderProvider {
     }
 
     public void onProfileSwitched(@Observes ProfileSwitchedEvent event) {
+        refresh(event.serial());
+    }
+
+    public void onBankChanged(@Observes BankChangedEvent event) {
         refresh(event.serial());
     }
 

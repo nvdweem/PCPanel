@@ -111,25 +111,59 @@
             "color2" : "color2-489",
             "muteOverrideDeviceOrFollow" : "Follow what is controlled by this knob/slider",
             "muteOverrideColor" : "muteOverrideColor-491",
-            "audioLevelSource" : "audioLevelSource-21"
+            "audioLevelSource" : "audioLevelSource-21",
+            "sensor" : {
+              "sensor" : "sensor-18",
+              "min" : 17.25,
+              "max" : 15.25,
+              "low" : "low-14",
+              "mid" : "mid-16",
+              "high" : "high-13"
+            }
           }, {
             "mode" : "AUDIO_LEVEL",
             "color1" : "color1-493",
             "color2" : "color2-494",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-497",
             "muteOverrideColor" : "muteOverrideColor-496",
-            "audioLevelSource" : "audioLevelSource-23"
+            "audioLevelSource" : "audioLevelSource-23",
+            "sensor" : {
+              "sensor" : "sensor-25",
+              "min" : 24.25,
+              "max" : 22.25,
+              "low" : "low-21",
+              "mid" : "mid-23",
+              "high" : "high-20"
+            }
           } ],
           "sliderLabelConfigs" : [ {
             "mode" : "STATIC",
             "color" : "color-519",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-522",
-            "muteOverrideColor" : "muteOverrideColor-521"
+            "muteOverrideColor" : "muteOverrideColor-521",
+            "sensor" : {
+              "sensor" : "sensor-45",
+              "min" : 44.25,
+              "max" : 42.25,
+              "low" : "low-41",
+              "mid" : "mid-43",
+              "high" : "high-40"
+            },
+            "followSlider" : true
           }, {
             "mode" : "STATIC",
             "color" : "color-523",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-526",
-            "muteOverrideColor" : "muteOverrideColor-525"
+            "muteOverrideColor" : "muteOverrideColor-525",
+            "sensor" : {
+              "sensor" : "sensor-51",
+              "min" : 50.25,
+              "max" : 48.25,
+              "low" : "low-47",
+              "mid" : "mid-49",
+              "high" : "high-46"
+            },
+            "followSlider" : true
           } ],
           "sliderConfigs" : [ {
             "mode" : "VOLUME_GRADIENT",
@@ -137,14 +171,30 @@
             "color2" : "color2-510",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-513",
             "muteOverrideColor" : "muteOverrideColor-512",
-            "audioLevelSource" : "audioLevelSource-26"
+            "audioLevelSource" : "audioLevelSource-26",
+            "sensor" : {
+              "sensor" : "sensor-32",
+              "min" : 31.25,
+              "max" : 29.25,
+              "low" : "low-28",
+              "mid" : "mid-30",
+              "high" : "high-27"
+            }
           }, {
             "mode" : "AUDIO_LEVEL",
             "color1" : "color1-514",
             "color2" : "color2-515",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-518",
             "muteOverrideColor" : "muteOverrideColor-517",
-            "audioLevelSource" : "audioLevelSource-28"
+            "audioLevelSource" : "audioLevelSource-28",
+            "sensor" : {
+              "sensor" : "sensor-39",
+              "min" : 38.25,
+              "max" : 36.25,
+              "low" : "low-35",
+              "mid" : "mid-37",
+              "high" : "high-34"
+            }
           } ],
           "logoConfig" : {
             "mode" : "RAINBOW",
@@ -152,7 +202,15 @@
             "brightness" : 20,
             "speed" : 24,
             "hue" : 22,
-            "audioLevelSource" : "audioLevelSource-33"
+            "audioLevelSource" : "audioLevelSource-33",
+            "sensor" : {
+              "sensor" : "sensor-58",
+              "min" : 57.25,
+              "max" : 55.25,
+              "low" : "low-54",
+              "mid" : "mid-56",
+              "high" : "high-53"
+            }
           },
           "globalBrightness" : 485,
           "audioLevelCurve" : "audioLevelCurve-6",
@@ -202,8 +260,40 @@
             "toggle" : true
           }
         },
-        "baseLayer" : false,
+        "outputData" : {
+          "5" : {
+            "text" : "text-7",
+            "condition" : "condition-6"
+          },
+          "8" : {
+            "text" : "text-10",
+            "condition" : "condition-9"
+          }
+        },
+        "banks" : {
+          "1" : {
+            "firstName" : "firstName-6",
+            "banks" : [ {
+              "id" : "id-2",
+              "name" : "name-3"
+            }, {
+              "id" : "id-4",
+              "name" : "name-5"
+            } ]
+          },
+          "7" : {
+            "firstName" : "firstName-12",
+            "banks" : [ {
+              "id" : "id-8",
+              "name" : "name-9"
+            }, {
+              "id" : "id-10",
+              "name" : "name-11"
+            } ]
+          }
+        },
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -315,25 +405,59 @@
             "color2" : "color2-571",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-574",
             "muteOverrideColor" : "muteOverrideColor-573",
-            "audioLevelSource" : "audioLevelSource-59"
+            "audioLevelSource" : "audioLevelSource-59",
+            "sensor" : {
+              "sensor" : "sensor-76",
+              "min" : 75.25,
+              "max" : 73.25,
+              "low" : "low-72",
+              "mid" : "mid-74",
+              "high" : "high-71"
+            }
           }, {
             "mode" : "STATIC",
             "color1" : "color1-575",
             "color2" : "color2-576",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-579",
             "muteOverrideColor" : "muteOverrideColor-578",
-            "audioLevelSource" : "audioLevelSource-61"
+            "audioLevelSource" : "audioLevelSource-61",
+            "sensor" : {
+              "sensor" : "sensor-83",
+              "min" : 82.25,
+              "max" : 80.25,
+              "low" : "low-79",
+              "mid" : "mid-81",
+              "high" : "high-78"
+            }
           } ],
           "sliderLabelConfigs" : [ {
             "mode" : "STATIC",
             "color" : "color-601",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-604",
-            "muteOverrideColor" : "muteOverrideColor-603"
+            "muteOverrideColor" : "muteOverrideColor-603",
+            "sensor" : {
+              "sensor" : "sensor-103",
+              "min" : 102.25,
+              "max" : 100.25,
+              "low" : "low-99",
+              "mid" : "mid-101",
+              "high" : "high-98"
+            },
+            "followSlider" : true
           }, {
-            "mode" : "NONE",
+            "mode" : "SENSOR",
             "color" : "color-605",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-608",
-            "muteOverrideColor" : "muteOverrideColor-607"
+            "muteOverrideColor" : "muteOverrideColor-607",
+            "sensor" : {
+              "sensor" : "sensor-110",
+              "min" : 109.25,
+              "max" : 107.25,
+              "low" : "low-106",
+              "mid" : "mid-108",
+              "high" : "high-105"
+            },
+            "followSlider" : true
           } ],
           "sliderConfigs" : [ {
             "mode" : "STATIC",
@@ -341,14 +465,30 @@
             "color2" : "color2-592",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-595",
             "muteOverrideColor" : "muteOverrideColor-594",
-            "audioLevelSource" : "audioLevelSource-63"
+            "audioLevelSource" : "audioLevelSource-63",
+            "sensor" : {
+              "sensor" : "sensor-90",
+              "min" : 89.25,
+              "max" : 87.25,
+              "low" : "low-86",
+              "mid" : "mid-88",
+              "high" : "high-85"
+            }
           }, {
             "mode" : "STATIC_GRADIENT",
             "color1" : "color1-596",
             "color2" : "color2-597",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-600",
             "muteOverrideColor" : "muteOverrideColor-599",
-            "audioLevelSource" : "audioLevelSource-65"
+            "audioLevelSource" : "audioLevelSource-65",
+            "sensor" : {
+              "sensor" : "sensor-97",
+              "min" : 96.25,
+              "max" : 94.25,
+              "low" : "low-93",
+              "mid" : "mid-95",
+              "high" : "high-92"
+            }
           } ],
           "logoConfig" : {
             "mode" : "BREATH",
@@ -356,7 +496,15 @@
             "brightness" : 102,
             "speed" : 106,
             "hue" : 104,
-            "audioLevelSource" : "audioLevelSource-69"
+            "audioLevelSource" : "audioLevelSource-69",
+            "sensor" : {
+              "sensor" : "sensor-117",
+              "min" : 116.25,
+              "max" : 114.25,
+              "low" : "low-113",
+              "mid" : "mid-115",
+              "high" : "high-112"
+            }
           },
           "globalBrightness" : 567,
           "audioLevelCurve" : "audioLevelCurve-44",
@@ -406,8 +554,40 @@
             "toggle" : true
           }
         },
-        "baseLayer" : false,
+        "outputData" : {
+          "63" : {
+            "text" : "text-65",
+            "condition" : "condition-64"
+          },
+          "66" : {
+            "text" : "text-68",
+            "condition" : "condition-67"
+          }
+        },
+        "banks" : {
+          "23" : {
+            "firstName" : "firstName-28",
+            "banks" : [ {
+              "id" : "id-24",
+              "name" : "name-25"
+            }, {
+              "id" : "id-26",
+              "name" : "name-27"
+            } ]
+          },
+          "29" : {
+            "firstName" : "firstName-34",
+            "banks" : [ {
+              "id" : "id-30",
+              "name" : "name-31"
+            }, {
+              "id" : "id-32",
+              "name" : "name-33"
+            } ]
+          }
+        },
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -482,28 +662,28 @@
           "label" : "K1",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 1,
           "id" : "dialLight1",
           "label" : "K2",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 2,
           "id" : "dialLight2",
           "label" : "K3",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 3,
           "id" : "dialLight3",
           "label" : "K4",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         } ],
         "analogOutputs" : [ ],
         "globalLighting" : {
@@ -512,7 +692,8 @@
           "brightnessMin" : 0,
           "brightnessMax" : 255,
           "firmwareAnimated" : true
-        }
+        },
+        "layout" : null
       },
       "providerConfig" : {
         "providerConfigKey-1" : "providerConfigValue-2",
@@ -858,7 +1039,9 @@
               "_type" : "dial.set-value",
               "value" : 100,
               "commands" : null,
-              "toggleBack" : true
+              "toggleBack" : true,
+              "dialParams" : null,
+              "invert" : false
             } ],
             "type" : "allAtOnce"
           },
@@ -891,7 +1074,33 @@
               "_type" : "volume.choose-app",
               "control" : 404,
               "mode" : "add",
-              "step" : 50
+              "step" : 50,
+              "pickup" : false,
+              "integrations" : true
+            } ],
+            "type" : "allAtOnce"
+          },
+          "40" : {
+            "commands" : [ {
+              "_type" : "profile.select-bank",
+              "control" : 129,
+              "bank" : "arg1-130"
+            } ],
+            "type" : "allAtOnce"
+          },
+          "41" : {
+            "commands" : [ {
+              "_type" : "discord.select-user",
+              "control" : 57,
+              "step" : "arg1-58"
+            } ],
+            "type" : "allAtOnce"
+          },
+          "42" : {
+            "commands" : [ {
+              "_type" : "discord.selected-user-mute",
+              "control" : 59,
+              "muteType" : "mute"
             } ],
             "type" : "allAtOnce"
           }
@@ -1255,6 +1464,19 @@
               "invert" : true
             } ],
             "type" : "allAtOnce"
+          },
+          "22" : {
+            "commands" : [ {
+              "_type" : "discord.selected-user-volume",
+              "clearMuteOnChange" : true,
+              "dialParams" : {
+                "invert" : true,
+                "moveStart" : 61,
+                "moveEnd" : 62
+              },
+              "invert" : true
+            } ],
+            "type" : "allAtOnce"
           }
         },
         "knobSettings" : {
@@ -1454,25 +1676,59 @@
             "color2" : "color2-40",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-43",
             "muteOverrideColor" : "muteOverrideColor-42",
-            "audioLevelSource" : "audioLevelSource-92"
+            "audioLevelSource" : "audioLevelSource-92",
+            "sensor" : {
+              "sensor" : "sensor-131",
+              "min" : 130.25,
+              "max" : 128.25,
+              "low" : "low-127",
+              "mid" : "mid-129",
+              "high" : "high-126"
+            }
           }, {
             "mode" : "STATIC",
             "color1" : "color1-44",
             "color2" : "color2-45",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-48",
             "muteOverrideColor" : "muteOverrideColor-47",
-            "audioLevelSource" : "audioLevelSource-94"
+            "audioLevelSource" : "audioLevelSource-94",
+            "sensor" : {
+              "sensor" : "sensor-138",
+              "min" : 137.25,
+              "max" : 135.25,
+              "low" : "low-134",
+              "mid" : "mid-136",
+              "high" : "high-133"
+            }
           } ],
           "sliderLabelConfigs" : [ {
             "mode" : "STATIC",
             "color" : "color-70",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-73",
-            "muteOverrideColor" : "muteOverrideColor-72"
+            "muteOverrideColor" : "muteOverrideColor-72",
+            "sensor" : {
+              "sensor" : "sensor-158",
+              "min" : 157.25,
+              "max" : 155.25,
+              "low" : "low-154",
+              "mid" : "mid-156",
+              "high" : "high-153"
+            },
+            "followSlider" : true
           }, {
             "mode" : "STATIC",
             "color" : "color-74",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-77",
-            "muteOverrideColor" : "muteOverrideColor-76"
+            "muteOverrideColor" : "muteOverrideColor-76",
+            "sensor" : {
+              "sensor" : "sensor-164",
+              "min" : 163.25,
+              "max" : 161.25,
+              "low" : "low-160",
+              "mid" : "mid-162",
+              "high" : "high-159"
+            },
+            "followSlider" : true
           } ],
           "sliderConfigs" : [ {
             "mode" : "STATIC_GRADIENT",
@@ -1480,14 +1736,30 @@
             "color2" : "color2-61",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-64",
             "muteOverrideColor" : "muteOverrideColor-63",
-            "audioLevelSource" : "audioLevelSource-96"
+            "audioLevelSource" : "audioLevelSource-96",
+            "sensor" : {
+              "sensor" : "sensor-145",
+              "min" : 144.25,
+              "max" : 142.25,
+              "low" : "low-141",
+              "mid" : "mid-143",
+              "high" : "high-140"
+            }
           }, {
             "mode" : "VOLUME_GRADIENT",
             "color1" : "color1-65",
             "color2" : "color2-66",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-69",
             "muteOverrideColor" : "muteOverrideColor-68",
-            "audioLevelSource" : "audioLevelSource-98"
+            "audioLevelSource" : "audioLevelSource-98",
+            "sensor" : {
+              "sensor" : "sensor-152",
+              "min" : 151.25,
+              "max" : 149.25,
+              "low" : "low-148",
+              "mid" : "mid-150",
+              "high" : "high-147"
+            }
           } ],
           "logoConfig" : {
             "mode" : "STATIC",
@@ -1495,7 +1767,15 @@
             "brightness" : 51,
             "speed" : 55,
             "hue" : 53,
-            "audioLevelSource" : "audioLevelSource-100"
+            "audioLevelSource" : "audioLevelSource-100",
+            "sensor" : {
+              "sensor" : "sensor-171",
+              "min" : 170.25,
+              "max" : 168.25,
+              "low" : "low-167",
+              "mid" : "mid-169",
+              "high" : "high-166"
+            }
           },
           "globalBrightness" : 36,
           "audioLevelCurve" : "audioLevelCurve-77",
@@ -1551,8 +1831,40 @@
             "toggle" : true
           }
         },
-        "baseLayer" : false,
+        "outputData" : {
+          "119" : {
+            "text" : "text-121",
+            "condition" : "condition-120"
+          },
+          "122" : {
+            "text" : "text-124",
+            "condition" : "condition-123"
+          }
+        },
+        "banks" : {
+          "45" : {
+            "firstName" : "firstName-50",
+            "banks" : [ {
+              "id" : "id-46",
+              "name" : "name-47"
+            }, {
+              "id" : "id-48",
+              "name" : "name-49"
+            } ]
+          },
+          "51" : {
+            "firstName" : "firstName-56",
+            "banks" : [ {
+              "id" : "id-52",
+              "name" : "name-53"
+            }, {
+              "id" : "id-54",
+              "name" : "name-55"
+            } ]
+          }
+        },
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -1759,25 +2071,59 @@
             "color2" : "color2-220",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-223",
             "muteOverrideColor" : "muteOverrideColor-222",
-            "audioLevelSource" : "audioLevelSource-131"
+            "audioLevelSource" : "audioLevelSource-131",
+            "sensor" : {
+              "sensor" : "sensor-189",
+              "min" : 188.25,
+              "max" : 186.25,
+              "low" : "low-185",
+              "mid" : "mid-187",
+              "high" : "high-184"
+            }
           }, {
             "mode" : "STATIC",
             "color1" : "color1-224",
             "color2" : "color2-225",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-228",
             "muteOverrideColor" : "muteOverrideColor-227",
-            "audioLevelSource" : "audioLevelSource-133"
+            "audioLevelSource" : "audioLevelSource-133",
+            "sensor" : {
+              "sensor" : "sensor-196",
+              "min" : 195.25,
+              "max" : 193.25,
+              "low" : "low-192",
+              "mid" : "mid-194",
+              "high" : "high-191"
+            }
           } ],
           "sliderLabelConfigs" : [ {
             "mode" : "STATIC",
             "color" : "color-250",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-253",
-            "muteOverrideColor" : "muteOverrideColor-252"
+            "muteOverrideColor" : "muteOverrideColor-252",
+            "sensor" : {
+              "sensor" : "sensor-216",
+              "min" : 215.25,
+              "max" : 213.25,
+              "low" : "low-212",
+              "mid" : "mid-214",
+              "high" : "high-211"
+            },
+            "followSlider" : true
           }, {
             "mode" : "STATIC",
             "color" : "color-254",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-257",
-            "muteOverrideColor" : "muteOverrideColor-256"
+            "muteOverrideColor" : "muteOverrideColor-256",
+            "sensor" : {
+              "sensor" : "sensor-222",
+              "min" : 221.25,
+              "max" : 219.25,
+              "low" : "low-218",
+              "mid" : "mid-220",
+              "high" : "high-217"
+            },
+            "followSlider" : true
           } ],
           "sliderConfigs" : [ {
             "mode" : "STATIC_GRADIENT",
@@ -1785,14 +2131,30 @@
             "color2" : "color2-241",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-244",
             "muteOverrideColor" : "muteOverrideColor-243",
-            "audioLevelSource" : "audioLevelSource-135"
+            "audioLevelSource" : "audioLevelSource-135",
+            "sensor" : {
+              "sensor" : "sensor-203",
+              "min" : 202.25,
+              "max" : 200.25,
+              "low" : "low-199",
+              "mid" : "mid-201",
+              "high" : "high-198"
+            }
           }, {
             "mode" : "VOLUME_GRADIENT",
             "color1" : "color1-245",
             "color2" : "color2-246",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-249",
             "muteOverrideColor" : "muteOverrideColor-248",
-            "audioLevelSource" : "audioLevelSource-137"
+            "audioLevelSource" : "audioLevelSource-137",
+            "sensor" : {
+              "sensor" : "sensor-210",
+              "min" : 209.25,
+              "max" : 207.25,
+              "low" : "low-206",
+              "mid" : "mid-208",
+              "high" : "high-205"
+            }
           } ],
           "logoConfig" : {
             "mode" : "STATIC",
@@ -1800,7 +2162,15 @@
             "brightness" : 111,
             "speed" : 115,
             "hue" : 113,
-            "audioLevelSource" : "audioLevelSource-139"
+            "audioLevelSource" : "audioLevelSource-139",
+            "sensor" : {
+              "sensor" : "sensor-229",
+              "min" : 228.25,
+              "max" : 226.25,
+              "low" : "low-225",
+              "mid" : "mid-227",
+              "high" : "high-224"
+            }
           },
           "globalBrightness" : 216,
           "audioLevelCurve" : "audioLevelCurve-116",
@@ -1856,8 +2226,40 @@
             "toggle" : true
           }
         },
-        "baseLayer" : false,
+        "outputData" : {
+          "176" : {
+            "text" : "text-178",
+            "condition" : "condition-177"
+          },
+          "179" : {
+            "text" : "text-181",
+            "condition" : "condition-180"
+          }
+        },
+        "banks" : {
+          "63" : {
+            "firstName" : "firstName-68",
+            "banks" : [ {
+              "id" : "id-64",
+              "name" : "name-65"
+            }, {
+              "id" : "id-66",
+              "name" : "name-67"
+            } ]
+          },
+          "69" : {
+            "firstName" : "firstName-74",
+            "banks" : [ {
+              "id" : "id-70",
+              "name" : "name-71"
+            }, {
+              "id" : "id-72",
+              "name" : "name-73"
+            } ]
+          }
+        },
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -1982,98 +2384,98 @@
           "label" : "K1",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 1,
           "id" : "dialLight1",
           "label" : "K2",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 2,
           "id" : "dialLight2",
           "label" : "K3",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 3,
           "id" : "dialLight3",
           "label" : "K4",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 4,
           "id" : "dialLight4",
           "label" : "K5",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 5,
           "id" : "sliderLight0",
           "label" : "S1",
           "colorModel" : "RGB",
           "group" : "SLIDER",
-          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 6,
           "id" : "sliderLabel0",
           "label" : "S1 label",
           "colorModel" : "RGB",
           "group" : "SLIDER_LABEL",
-          "supportedElementModes" : [ "NONE", "STATIC" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "SENSOR" ]
         }, {
           "index" : 7,
           "id" : "sliderLight1",
           "label" : "S2",
           "colorModel" : "RGB",
           "group" : "SLIDER",
-          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 8,
           "id" : "sliderLabel1",
           "label" : "S2 label",
           "colorModel" : "RGB",
           "group" : "SLIDER_LABEL",
-          "supportedElementModes" : [ "NONE", "STATIC" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "SENSOR" ]
         }, {
           "index" : 9,
           "id" : "sliderLight2",
           "label" : "S3",
           "colorModel" : "RGB",
           "group" : "SLIDER",
-          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 10,
           "id" : "sliderLabel2",
           "label" : "S3 label",
           "colorModel" : "RGB",
           "group" : "SLIDER_LABEL",
-          "supportedElementModes" : [ "NONE", "STATIC" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "SENSOR" ]
         }, {
           "index" : 11,
           "id" : "sliderLight3",
           "label" : "S4",
           "colorModel" : "RGB",
           "group" : "SLIDER",
-          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "STATIC_GRADIENT", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 12,
           "id" : "sliderLabel3",
           "label" : "S4 label",
           "colorModel" : "RGB",
           "group" : "SLIDER_LABEL",
-          "supportedElementModes" : [ "NONE", "STATIC" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "SENSOR" ]
         }, {
           "index" : 13,
           "id" : "logo",
           "label" : "Logo",
           "colorModel" : "RGB",
           "group" : "LOGO",
-          "supportedElementModes" : [ "NONE", "STATIC", "RAINBOW", "BREATH", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "RAINBOW", "BREATH", "AUDIO_LEVEL", "SENSOR" ]
         } ],
         "analogOutputs" : [ ],
         "globalLighting" : {
@@ -2082,7 +2484,8 @@
           "brightnessMin" : 0,
           "brightnessMax" : 255,
           "firmwareAnimated" : true
-        }
+        },
+        "layout" : null
       },
       "providerConfig" : {
         "providerConfigKey-13" : "providerConfigValue-14",
@@ -2200,25 +2603,59 @@
             "color2" : "color2-325",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-328",
             "muteOverrideColor" : "muteOverrideColor-327",
-            "audioLevelSource" : "audioLevelSource-170"
+            "audioLevelSource" : "audioLevelSource-170",
+            "sensor" : {
+              "sensor" : "sensor-247",
+              "min" : 246.25,
+              "max" : 244.25,
+              "low" : "low-243",
+              "mid" : "mid-245",
+              "high" : "high-242"
+            }
           }, {
             "mode" : "STATIC",
             "color1" : "color1-329",
             "color2" : "color2-330",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-333",
             "muteOverrideColor" : "muteOverrideColor-332",
-            "audioLevelSource" : "audioLevelSource-172"
+            "audioLevelSource" : "audioLevelSource-172",
+            "sensor" : {
+              "sensor" : "sensor-254",
+              "min" : 253.25,
+              "max" : 251.25,
+              "low" : "low-250",
+              "mid" : "mid-252",
+              "high" : "high-249"
+            }
           } ],
           "sliderLabelConfigs" : [ {
             "mode" : "STATIC",
             "color" : "color-355",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-358",
-            "muteOverrideColor" : "muteOverrideColor-357"
+            "muteOverrideColor" : "muteOverrideColor-357",
+            "sensor" : {
+              "sensor" : "sensor-274",
+              "min" : 273.25,
+              "max" : 271.25,
+              "low" : "low-270",
+              "mid" : "mid-272",
+              "high" : "high-269"
+            },
+            "followSlider" : true
           }, {
-            "mode" : "NONE",
+            "mode" : "SENSOR",
             "color" : "color-359",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-362",
-            "muteOverrideColor" : "muteOverrideColor-361"
+            "muteOverrideColor" : "muteOverrideColor-361",
+            "sensor" : {
+              "sensor" : "sensor-281",
+              "min" : 280.25,
+              "max" : 278.25,
+              "low" : "low-277",
+              "mid" : "mid-279",
+              "high" : "high-276"
+            },
+            "followSlider" : true
           } ],
           "sliderConfigs" : [ {
             "mode" : "VOLUME_GRADIENT",
@@ -2226,14 +2663,30 @@
             "color2" : "color2-346",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-349",
             "muteOverrideColor" : "muteOverrideColor-348",
-            "audioLevelSource" : "audioLevelSource-174"
+            "audioLevelSource" : "audioLevelSource-174",
+            "sensor" : {
+              "sensor" : "sensor-261",
+              "min" : 260.25,
+              "max" : 258.25,
+              "low" : "low-257",
+              "mid" : "mid-259",
+              "high" : "high-256"
+            }
           }, {
             "mode" : "STATIC_GRADIENT",
             "color1" : "color1-350",
             "color2" : "color2-351",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-354",
             "muteOverrideColor" : "muteOverrideColor-353",
-            "audioLevelSource" : "audioLevelSource-176"
+            "audioLevelSource" : "audioLevelSource-176",
+            "sensor" : {
+              "sensor" : "sensor-268",
+              "min" : 267.25,
+              "max" : 265.25,
+              "low" : "low-264",
+              "mid" : "mid-266",
+              "high" : "high-263"
+            }
           } ],
           "logoConfig" : {
             "mode" : "RAINBOW",
@@ -2241,7 +2694,15 @@
             "brightness" : 96,
             "speed" : 100,
             "hue" : 98,
-            "audioLevelSource" : "audioLevelSource-181"
+            "audioLevelSource" : "audioLevelSource-181",
+            "sensor" : {
+              "sensor" : "sensor-288",
+              "min" : 287.25,
+              "max" : 285.25,
+              "low" : "low-284",
+              "mid" : "mid-286",
+              "high" : "high-283"
+            }
           },
           "globalBrightness" : 321,
           "audioLevelCurve" : "audioLevelCurve-155",
@@ -2291,8 +2752,40 @@
             "toggle" : true
           }
         },
-        "baseLayer" : false,
+        "outputData" : {
+          "234" : {
+            "text" : "text-236",
+            "condition" : "condition-235"
+          },
+          "237" : {
+            "text" : "text-239",
+            "condition" : "condition-238"
+          }
+        },
+        "banks" : {
+          "85" : {
+            "firstName" : "firstName-90",
+            "banks" : [ {
+              "id" : "id-86",
+              "name" : "name-87"
+            }, {
+              "id" : "id-88",
+              "name" : "name-89"
+            } ]
+          },
+          "91" : {
+            "firstName" : "firstName-96",
+            "banks" : [ {
+              "id" : "id-92",
+              "name" : "name-93"
+            }, {
+              "id" : "id-94",
+              "name" : "name-95"
+            } ]
+          }
+        },
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -2404,25 +2897,59 @@
             "color2" : "color2-407",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-410",
             "muteOverrideColor" : "muteOverrideColor-409",
-            "audioLevelSource" : "audioLevelSource-207"
+            "audioLevelSource" : "audioLevelSource-207",
+            "sensor" : {
+              "sensor" : "sensor-306",
+              "min" : 305.25,
+              "max" : 303.25,
+              "low" : "low-302",
+              "mid" : "mid-304",
+              "high" : "high-301"
+            }
           }, {
             "mode" : "VOLUME_GRADIENT",
             "color1" : "color1-411",
             "color2" : "color2-412",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-415",
             "muteOverrideColor" : "muteOverrideColor-414",
-            "audioLevelSource" : "audioLevelSource-210"
+            "audioLevelSource" : "audioLevelSource-210",
+            "sensor" : {
+              "sensor" : "sensor-313",
+              "min" : 312.25,
+              "max" : 310.25,
+              "low" : "low-309",
+              "mid" : "mid-311",
+              "high" : "high-308"
+            }
           } ],
           "sliderLabelConfigs" : [ {
-            "mode" : "NONE",
+            "mode" : "STATIC",
             "color" : "color-437",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-440",
-            "muteOverrideColor" : "muteOverrideColor-439"
+            "muteOverrideColor" : "muteOverrideColor-439",
+            "sensor" : {
+              "sensor" : "sensor-334",
+              "min" : 333.25,
+              "max" : 331.25,
+              "low" : "low-330",
+              "mid" : "mid-332",
+              "high" : "high-329"
+            },
+            "followSlider" : true
           }, {
             "mode" : "STATIC",
             "color" : "color-441",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-444",
-            "muteOverrideColor" : "muteOverrideColor-443"
+            "muteOverrideColor" : "muteOverrideColor-443",
+            "sensor" : {
+              "sensor" : "sensor-340",
+              "min" : 339.25,
+              "max" : 337.25,
+              "low" : "low-336",
+              "mid" : "mid-338",
+              "high" : "high-335"
+            },
+            "followSlider" : true
           } ],
           "sliderConfigs" : [ {
             "mode" : "STATIC",
@@ -2430,14 +2957,30 @@
             "color2" : "color2-428",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-431",
             "muteOverrideColor" : "muteOverrideColor-430",
-            "audioLevelSource" : "audioLevelSource-212"
+            "audioLevelSource" : "audioLevelSource-212",
+            "sensor" : {
+              "sensor" : "sensor-320",
+              "min" : 319.25,
+              "max" : 317.25,
+              "low" : "low-316",
+              "mid" : "mid-318",
+              "high" : "high-315"
+            }
           }, {
             "mode" : "STATIC_GRADIENT",
             "color1" : "color1-432",
             "color2" : "color2-433",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-436",
             "muteOverrideColor" : "muteOverrideColor-435",
-            "audioLevelSource" : "audioLevelSource-214"
+            "audioLevelSource" : "audioLevelSource-214",
+            "sensor" : {
+              "sensor" : "sensor-327",
+              "min" : 326.25,
+              "max" : 324.25,
+              "low" : "low-323",
+              "mid" : "mid-325",
+              "high" : "high-322"
+            }
           } ],
           "logoConfig" : {
             "mode" : "AUDIO_LEVEL",
@@ -2445,7 +2988,15 @@
             "brightness" : 58,
             "speed" : 62,
             "hue" : 60,
-            "audioLevelSource" : "audioLevelSource-218"
+            "audioLevelSource" : "audioLevelSource-218",
+            "sensor" : {
+              "sensor" : "sensor-347",
+              "min" : 346.25,
+              "max" : 344.25,
+              "low" : "low-343",
+              "mid" : "mid-345",
+              "high" : "high-342"
+            }
           },
           "globalBrightness" : 403,
           "audioLevelCurve" : "audioLevelCurve-192",
@@ -2495,8 +3046,40 @@
             "toggle" : true
           }
         },
-        "baseLayer" : false,
+        "outputData" : {
+          "293" : {
+            "text" : "text-295",
+            "condition" : "condition-294"
+          },
+          "296" : {
+            "text" : "text-298",
+            "condition" : "condition-297"
+          }
+        },
+        "banks" : {
+          "107" : {
+            "firstName" : "firstName-112",
+            "banks" : [ {
+              "id" : "id-108",
+              "name" : "name-109"
+            }, {
+              "id" : "id-110",
+              "name" : "name-111"
+            } ]
+          },
+          "113" : {
+            "firstName" : "firstName-118",
+            "banks" : [ {
+              "id" : "id-114",
+              "name" : "name-115"
+            }, {
+              "id" : "id-116",
+              "name" : "name-117"
+            } ]
+          }
+        },
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -2571,28 +3154,28 @@
           "label" : "K1",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 1,
           "id" : "dialLight1",
           "label" : "K2",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 2,
           "id" : "dialLight2",
           "label" : "K3",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         }, {
           "index" : 3,
           "id" : "dialLight3",
           "label" : "K4",
           "colorModel" : "RGB",
           "group" : "DIAL",
-          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL" ]
+          "supportedElementModes" : [ "NONE", "STATIC", "VOLUME_GRADIENT", "AUDIO_LEVEL", "SENSOR" ]
         } ],
         "analogOutputs" : [ ],
         "globalLighting" : {
@@ -2601,7 +3184,8 @@
           "brightnessMin" : 0,
           "brightnessMax" : 255,
           "firmwareAnimated" : true
-        }
+        },
+        "layout" : null
       },
       "providerConfig" : {
         "providerConfigKey-22" : "providerConfigValue-23",

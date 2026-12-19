@@ -1,0 +1,324 @@
+package com.getpcpanel.device.feedback;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import javax.annotation.Nullable;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.CommandsType;
+import com.getpcpanel.commands.command.ButtonAction;
+import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.command.DialAction;
+import com.getpcpanel.commands.command.DialAction.DialCommandParams;
+import com.getpcpanel.commands.command.LevelReadable;
+import com.getpcpanel.commands.command.StateReadable;
+import com.getpcpanel.commands.curve.CurveService;
+import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState;
+import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
+import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
+import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.OutputSetting;
+import com.getpcpanel.sleepdetection.PanelsDarkEvent;
+import com.getpcpanel.template.TemplateScope;
+
+class FeedbackServiceTest {
+    private static final String SERIAL = "midi:x";
+    private static final int FADER = 0;
+    private static final int PLAY = 1;
+    private static final int STRIP = 2;
+    private static final int TIME = 3;
+
+    private FakeOutputs outputs;
+    private Profile profile;
+    private TestService service;
+    private final List<MuteStateResolver> resolvers = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() {
+        outputs = new FakeOutputs();
+        profile = new Profile("p", () -> LightingConfig.createAllColor("#000000"));
+        resolvers.clear();
+        service = new TestService();
+    }
+
+    private final class TestService extends FeedbackService {
+        String rendered = "";
+        TemplateScope lastScope;
+
+        TestService() {
+            baseLayer = new BaseLayerService();
+            curves = new CurveService() {
+                @Override
+                public com.getpcpanel.commands.curve.Curve forControl(@Nullable com.getpcpanel.profile.dto.KnobSetting setting) {
+                    return com.getpcpanel.commands.curve.Curves.resolve(null, List.of());
+                }
+            };
+            muteResolvers = resolvers;
+            runner = Runnable::run;
+        }
+
+        @Override protected List<FeedbackOutputs> outputDevices() { return List.of(outputs); }
+        @Override protected Optional<Profile> profileOf(String serial) { return Optional.of(profile); }
+        @Override protected String render(String template, TemplateScope scope) {
+            lastScope = scope;
+            return rendered.isEmpty() ? template : rendered;
+        }
+    }
+
+    @Test
+    void faderFollowsTheLevelOfItsDialAction() {
+        profile.setDialData(FADER, commands(new LevelCommand(0.5f)));
+
+        service.refresh();
+
+        assertEquals(127, outputs.levels.get(FADER), "half way on a linear control (127.5, the nearer position below)");
+    }
+
+    @Test
+    void unknownLevelLeavesTheFaderAlone() {
+        profile.setDialData(FADER, commands(new LevelCommand(null)));
+
+        service.refresh();
+
+        assertTrue(outputs.levels.isEmpty());
+    }
+
+    @Test
+    void lightFollowsTheButtonActionState() {
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+
+        service.refresh();
+
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+    }
+
+    @Test
+    void lightFollowsMuteState() {
+        profile.setButtonData(PLAY, commands(new StateCommand(null)));
+        resolvers.add((cmds, target) -> Optional.of(true));
+
+        service.refresh();
+
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+    }
+
+    @Test
+    void lightIsOnWhilePressed() {
+        service.onButton(new ButtonPressEvent(SERIAL, PLAY, true));
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+
+        service.onButton(new ButtonPressEvent(SERIAL, PLAY, false));
+        assertEquals(LightState.off, outputs.lights.get(PLAY));
+    }
+
+    @Test
+    void conditionTemplateDecidesTheLight() {
+        profile.setButtonData(PLAY, commands(new StateCommand(false)));
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "{{ muted }}"));
+        service.rendered = "blink";
+
+        service.refresh();
+
+        assertEquals(LightState.blink, outputs.lights.get(PLAY));
+    }
+
+    @Test
+    void displayShowsItsTextTemplate() {
+        profile.getOutputData().put(STRIP, new OutputSetting("Hello", null));
+
+        service.refresh();
+
+        assertEquals("Hello", outputs.texts.get(STRIP));
+    }
+
+    @Test
+    void displayDefaultsToTheNameOfTheFadersAction() {
+        profile.setDialData(FADER, commands(new LevelCommand(0.5f)));
+
+        service.refresh();
+
+        assertEquals("{{ name }}", outputs.texts.get(STRIP));
+        assertEquals(FADER, service.lastScope.control());
+        assertEquals(1, service.lastScope.commands().getCommands().size());
+    }
+
+    @Test
+    void displayDefaultsToWhatTheActionNames() {
+        profile.setDialData(FADER, commands(new NamingCommand("Alice")));
+
+        service.refresh();
+
+        assertEquals("Alice", outputs.texts.get(STRIP));
+    }
+
+    @Test
+    void displayShowsTheBankAndWhatItsActionNames() {
+        service.baseLayer.banks = new com.getpcpanel.profile.BankService();
+        profile.setDialData(FADER, commands(new LevelCommand(0.5f)));
+        var bank = new com.getpcpanel.profile.dto.Bank("b2", "Chat", commands(new NamingCommand("Alice")), null);
+        profile.getBanks().put(FADER, new com.getpcpanel.profile.dto.ControlBanks("Game", List.of(bank)));
+        service.baseLayer.banks.setActive(outputs.serial(), FADER, 1);
+
+        service.refresh();
+
+        assertEquals("Chat\nAlice", outputs.texts.get(STRIP));
+    }
+
+    @Test
+    void segmentDisplayDefaultsToTheTime() {
+        service.refresh();
+
+        assertTrue(outputs.texts.get(TIME).matches(" \\d{6}   "), outputs.texts.get(TIME));
+    }
+
+    @Test
+    void darkBlanksAndWakeRestores() {
+        profile.getOutputData().put(STRIP, new OutputSetting("Hello", null));
+        service.refresh();
+
+        service.onPanelsDark(new PanelsDarkEvent(true, true));
+        assertEquals(1, outputs.blanks);
+        outputs.texts.clear();
+        service.refresh();
+        assertTrue(outputs.texts.isEmpty(), "nothing is written while dark");
+
+        service.onPanelsDark(new PanelsDarkEvent(false, true));
+        assertEquals("Hello", outputs.texts.get(STRIP));
+    }
+
+    @Test
+    void darkBeforeTheFeedbackThreadRunsIsKept() {
+        service.runner = work -> { }; // no device yet: nothing runs
+        service.onPanelsDark(new PanelsDarkEvent(true, true));
+        service.runner = Runnable::run;
+        profile.getOutputData().put(STRIP, new OutputSetting("Hello", null));
+
+        service.refresh();
+
+        assertTrue(outputs.texts.isEmpty(), "a device that appears while dark stays dark");
+    }
+
+    @Test
+    void shutdownBlanks() {
+        service.onShutdown(null);
+
+        assertEquals(1, outputs.blanks);
+        service.refresh();
+        assertTrue(outputs.texts.isEmpty());
+    }
+
+    @Test
+    void eventsOnlyQueueWorkForTheFeedbackThread() {
+        var queued = new ArrayList<Runnable>();
+        service.runner = queued::add;
+
+        service.onButton(new ButtonPressEvent(SERIAL, PLAY, true));
+        assertTrue(outputs.lights.isEmpty(), "the event thread writes nothing to the device");
+
+        queued.forEach(Runnable::run);
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+    }
+
+    @Test
+    void theTickLeavesFocusTargetsToFocusChanges() {
+        profile.setDialData(FADER, commands(new FocusLevelCommand(0.5f)));
+
+        service.tick();
+        assertTrue(outputs.levels.isEmpty());
+
+        service.onFocusChanged(new com.getpcpanel.profile.WindowFocusChangedEvent("app.exe"));
+        assertEquals(127, outputs.levels.get(FADER));
+    }
+
+    // ── fakes ──────────────────────────────────────────────────────────────
+
+    private static Commands commands(Command... list) {
+        return new Commands(List.of(list), CommandsType.allAtOnce);
+    }
+
+    private static final class FakeOutputs implements FeedbackOutputs {
+        final Map<Integer, Integer> levels = new java.util.HashMap<>();
+        final Map<Integer, LightState> lights = new java.util.HashMap<>();
+        final Map<Integer, String> texts = new java.util.HashMap<>();
+        int blanks;
+
+        @Override public String serial() { return SERIAL; }
+
+        @Override
+        public List<Output> outputs() {
+            return List.of(new Output(FADER, "fader", ControlKind.fader, Kind.level),
+                    new Output(PLAY, "play", ControlKind.button, Kind.light),
+                    new Output(STRIP, "strip", ControlKind.display, Kind.text),
+                    new Output(TIME, "time", ControlKind.segmentDisplay, Kind.text));
+        }
+
+        @Override public void writeLevel(int index, int value) { levels.put(index, value); }
+        @Override public void writeLight(int index, LightState state) { lights.put(index, state); }
+        @Override public void writeText(int index, String text) { texts.put(index, text); }
+        @Override public void blank() { blanks++; }
+    }
+
+    private static final class LevelCommand extends Command implements DialAction, LevelReadable {
+        @Nullable private final Float level;
+
+        LevelCommand(@Nullable Float level) {
+            this.level = level;
+        }
+
+        @Override public String buildLabel() { return "Level"; }
+        @Override public void execute(DialActionParameters context) { }
+        @Nullable @Override public DialCommandParams getDialParams() { return null; }
+        @Nullable @Override public Float readLevel() { return level; }
+    }
+
+    private static final class NamingCommand extends Command implements DialAction, com.getpcpanel.commands.command.DisplayText {
+        private final String name;
+
+        NamingCommand(String name) {
+            this.name = name;
+        }
+
+        @Override public String buildLabel() { return "Naming"; }
+        @Override public void execute(DialActionParameters context) { }
+        @Nullable @Override public DialCommandParams getDialParams() { return null; }
+        @Override public String displayText(String serial, int control) { return name; }
+    }
+
+    private static final class FocusLevelCommand extends Command implements DialAction, LevelReadable, com.getpcpanel.commands.command.FocusDependent {
+        private final float level;
+
+        FocusLevelCommand(float level) {
+            this.level = level;
+        }
+
+        @Override public String buildLabel() { return "Focus"; }
+        @Override public void execute(DialActionParameters context) { }
+        @Nullable @Override public DialCommandParams getDialParams() { return null; }
+        @Override public Float readLevel() { return level; }
+    }
+
+    private static final class StateCommand extends Command implements ButtonAction, StateReadable {
+        @Nullable private final Boolean state;
+
+        StateCommand(@Nullable Boolean state) {
+            this.state = state;
+        }
+
+        @Override public String buildLabel() { return "State"; }
+        @Override public void execute() { }
+        @Nullable @Override public Boolean readState(String serial, int control) { return state; }
+    }
+}

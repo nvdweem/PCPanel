@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, MidiDeviceDto, MidiTemplateInfoDto, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
+import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, MidiDeviceDto, MidiTemplateInfoDto, OutputSetting, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
 
 /**
  * Percent-encodes one URL path segment. Profile names are user-chosen free text, and the browser
@@ -24,6 +24,11 @@ export class DeviceService {
   }
 
   // Serial devices added by hand: Deej and the PCPanel Maple
+  /** What a control's outputs show in the profile (a display's text, a light's condition); empty shows the defaults. */
+  setOutput(serial: string, profile: string, index: number, setting: OutputSetting): Observable<void> {
+    return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/${seg(profile)}/outputs/${seg(index)}`, setting);
+  }
+
   listMidiDevices(): Observable<MidiDeviceDto[]> {
     return this.http.get<MidiDeviceDto[]>('/api/midi/devices');
   }

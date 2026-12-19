@@ -111,3 +111,20 @@
 @media (max-width: 1200px) {
   .rail { width: 440px; }
 }
+
+.output-field { display: flex; flex-direction: column; gap: 6px; }
+
+.bank-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.bank-chip {
+  height: 26px; padding: 0 10px; border-radius: 13px; cursor: pointer; font-size: 12px;
+  background: var(--raised); border: 1px solid var(--raised-line); color: var(--text-2, #A8AEB8);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.bank-chip:hover { border-color: var(--accent-border-2); }
+.bank-chip.on { border-color: var(--accent); color: var(--text-1, #E8EAED); }
+.bank-chip.add { background: transparent; border-style: dashed; }
+.bank-edit { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.bank-name {
+  height: 26px; width: 140px; padding: 0 8px; border-radius: 6px; font-size: 12px;
+  background: var(--raised); border: 1px solid var(--raised-line); color: inherit;
+}

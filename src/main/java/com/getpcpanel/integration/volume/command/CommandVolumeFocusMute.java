@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.volume.command;
 
 import com.getpcpanel.commands.command.ButtonAction;
+import com.getpcpanel.commands.command.FocusDependent;
 import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -18,7 +19,7 @@ import lombok.ToString;
 @ToString(callSuper = true)
 @JsonTypeName("volume.focus-mute")
 @CommandMeta(label = "Focused-app mute", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "volume-x", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeFocusMute"})
-public class CommandVolumeFocusMute extends CommandVolume implements ButtonAction {
+public class CommandVolumeFocusMute extends CommandVolume implements ButtonAction, FocusDependent {
     private final MuteType muteType;
 
     public CommandVolumeFocusMute(@JsonProperty("muteType") MuteType muteType) {

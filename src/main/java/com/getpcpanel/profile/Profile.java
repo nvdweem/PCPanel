@@ -13,8 +13,11 @@ import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.ControlBanks;
+import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.integration.osc.dto.OSCBinding;
 
+import one.util.streamex.StreamEx;
 import lombok.Data;
 
 @Data
@@ -38,6 +41,10 @@ public class Profile {
     private List<String> activateApplications = new ArrayList<>();
     private String activationShortcut;
     private Map<Integer, OSCBinding> oscBinding = new HashMap<>(); // Button/dial to OSC binding
+    /** What the outputs of a control show (a display's text, a light's condition), by control index. */
+    private Map<Integer, OutputSetting> outputData = new HashMap<>();
+    /** A control's further banks of actions, by control index. */
+    private Map<Integer, ControlBanks> banks = new HashMap<>();
 
     /**
      * Builds a profile with its initial lighting from a supplier, decoupled from {@link DeviceType}.
@@ -124,5 +131,11 @@ public class Profile {
 
     public void setDialData(int dial, Commands data) {
         dialData.put(dial, data);
+    }
+
+    /** The actions of every further bank of every control, for code that looks for any use of a target. */
+    public StreamEx<Commands> bankCommands() {
+        return StreamEx.ofValues(banks).nonNull().flatCollection(ControlBanks::getBanks).nonNull()
+                       .flatMap(b -> StreamEx.of(b.getDialData(), b.getButtonData())).nonNull();
     }
 }

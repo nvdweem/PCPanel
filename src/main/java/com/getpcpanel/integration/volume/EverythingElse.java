@@ -133,6 +133,7 @@ public class EverythingElse {
                        .append(p.getDblButtonData().values())
                        .append(p.getHoldButtonData().values())
                        .append(p.getReleaseButtonData().values())
+                       .append(p.bankCommands())
                        .nonNull()
                        .flatMap(EverythingElse::flatten);
     }

@@ -1,0 +1,388 @@
+package com.getpcpanel.device.feedback;
+
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.StringUtils;
+
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.DialValue;
+import com.getpcpanel.commands.SoftTakeover;
+import com.getpcpanel.commands.command.DialAction;
+import com.getpcpanel.commands.command.DisplayText;
+import com.getpcpanel.commands.command.FocusDependent;
+import com.getpcpanel.commands.command.LevelReadable;
+import com.getpcpanel.commands.command.StateReadable;
+import com.getpcpanel.commands.curve.CurveService;
+import com.getpcpanel.device.Device;
+import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.FeedbackOutputs.Output;
+import com.getpcpanel.device.provider.midi.MidiProvider;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState;
+import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
+import com.getpcpanel.integration.discord.DiscordChangedEvent;
+import com.getpcpanel.integration.discord.DiscordSelectionChangedEvent;
+import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
+import com.getpcpanel.profile.BankChangedEvent;
+import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.ProfileSwitchedEvent;
+import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.WindowFocusChangedEvent;
+import com.getpcpanel.profile.dto.OutputSetting;
+import com.getpcpanel.sleepdetection.PanelsDarkEvent;
+import com.getpcpanel.template.TemplateScope;
+import com.getpcpanel.template.TemplateService;
+
+import io.quarkus.arc.All;
+import io.quarkus.runtime.ShutdownEvent;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * Shows each control's state on devices that can: a motor fader follows the level of its dial actions, a button's light
+ * its action's state, a display a text template. Most levels change without an event, so every device is refreshed on a
+ * short tick as well as on the events that change what it shows; each device sends only what changed. Reads only what
+ * the integrations already hold, so a tick costs little. While the panels are dark the devices show nothing.
+ */
+@Log4j2
+@ApplicationScoped
+public class FeedbackService {
+    static final long TICK_MILLIS = 100;
+    /** The default of a timecode display: the time of day, as the hours, minutes and seconds of a Mackie timecode. */
+    static final String TIME_FORMAT = " %02d%02d%02d   ";
+    static final String DEFAULT_DISPLAY = "{{ name }}";
+
+    @Inject Instance<MidiProvider> midi;
+    @Inject DeviceHolder devices;
+    @Inject BaseLayerService baseLayer;
+    @Inject CurveService curves;
+    @Inject TemplateService templates;
+    @Inject @All List<MuteStateResolver> muteResolvers;
+
+    /** Where feedback work runs: the feedback thread, so no event thread ever waits on a device. */
+    Executor runner = this::onFeedbackThread;
+    /** Held buttons, as {@code serial:index}. */
+    private final Set<String> pressed = ConcurrentHashMap.newKeySet();
+    private volatile boolean dark;
+    private volatile boolean stopped;
+    private final Object tickerLock = new Object();
+    @Nullable private ScheduledExecutorService ticker;
+
+    void onConnected(@Observes DeviceHolder.DeviceFullyConnectedEvent event) {
+        if (!outputDevices().isEmpty()) {
+            startTicking(); // only once a device can show something: a PCPanel alone runs no tick
+        }
+        var serial = event.device().getSerialNumber();
+        runner.execute(() -> {
+            if (dark || stopped) {
+                outputDevices().stream().filter(o -> o.serial().equals(serial)).forEach(FeedbackOutputs::blank);
+            } else {
+                refresh(serial, false);
+            }
+        });
+    }
+
+    void onButton(@Observes ButtonPressEvent event) {
+        var key = event.serialNum() + ":" + event.button();
+        if (event.pressed()) {
+            pressed.add(key);
+        } else {
+            pressed.remove(key);
+        }
+        runner.execute(() -> refresh(event.serialNum(), false));
+    }
+
+    void onProfileSwitched(@Observes ProfileSwitchedEvent event) {
+        runner.execute(() -> refresh(event.serial(), false));
+    }
+
+    void onSave(@Observes SaveService.SaveEvent event) {
+        runner.execute(this::refresh);
+    }
+
+    void onBankChanged(@Observes BankChangedEvent event) {
+        runner.execute(() -> refresh(event.serial(), false));
+    }
+
+    void onDiscordSelection(@Observes DiscordSelectionChangedEvent event) {
+        runner.execute(() -> refresh(event.serial(), false));
+    }
+
+    /** Discord's state changes without a level the tick would see change soon enough: a member joining or muting. */
+    void onDiscordChanged(@Observes DiscordChangedEvent event) {
+        runner.execute(this::refresh);
+    }
+
+    void onFocusChanged(@Observes WindowFocusChangedEvent event) {
+        runner.execute(this::refresh);
+    }
+
+    void onPanelsDark(@Observes PanelsDarkEvent event) {
+        dark = event.dark(); // kept even before a device can show anything, so one that connects while dark stays dark
+        runner.execute(() -> {
+            if (dark) {
+                outputDevices().forEach(FeedbackOutputs::blank);
+            } else {
+                refresh();
+            }
+        });
+    }
+
+    /** Runs before the providers close their devices, so the devices are left dark. */
+    void onShutdown(@Observes @Priority(1) ShutdownEvent event) {
+        stopped = true;
+        runner.execute(() -> outputDevices().forEach(FeedbackOutputs::blank));
+        ScheduledExecutorService running;
+        synchronized (tickerLock) {
+            running = ticker;
+        }
+        if (running != null) {
+            running.shutdown();
+            try {
+                running.awaitTermination(1, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private void onFeedbackThread(Runnable work) {
+        ScheduledExecutorService running;
+        synchronized (tickerLock) {
+            running = ticker;
+        }
+        if (running != null && !running.isShutdown()) {
+            running.execute(work);
+        }
+    }
+
+    private void startTicking() {
+        synchronized (tickerLock) {
+            startTickingLocked();
+        }
+    }
+
+    private void startTickingLocked() {
+        if (ticker != null || stopped) {
+            return;
+        }
+        ticker = Executors.newSingleThreadScheduledExecutor(r -> {
+            var thread = new Thread(r, "feedback");
+            thread.setDaemon(true);
+            return thread;
+        });
+        ticker.scheduleWithFixedDelay(this::tick, TICK_MILLIS, TICK_MILLIS, TimeUnit.MILLISECONDS);
+    }
+
+    /** Brings every device up to date. */
+    public void refresh() {
+        refreshAll(false);
+    }
+
+    /** The periodic refresh: leaves what follows the focused application to the focus events. */
+    void tick() {
+        refreshAll(true);
+    }
+
+    private void refreshAll(boolean tick) {
+        try {
+            outputDevices().forEach(out -> refresh(out, tick));
+        } catch (RuntimeException e) {
+            log.debug("Feedback refresh failed", e);
+        }
+    }
+
+    void refresh(String serial, boolean tick) {
+        outputDevices().stream().filter(o -> o.serial().equals(serial)).forEach(out -> refresh(out, tick));
+    }
+
+    /** Runs on the feedback thread only, so a device's writes never wait on anything an input thread holds. */
+    private void refresh(FeedbackOutputs out, boolean tick) {
+        if (dark || stopped) {
+            return;
+        }
+        var serial = out.serial();
+        var profile = profileOf(serial).orElse(null);
+        if (profile == null) {
+            return;
+        }
+        for (var output : out.outputs()) {
+            try {
+                switch (output.kind()) {
+                    case level -> {
+                        var position = position(serial, profile, output.index(), tick);
+                        if (position != null) {
+                            out.writeLevel(output.index(), position);
+                        }
+                    }
+                    case light -> {
+                        if (!(tick && followsFocus(baseLayer.effectiveButton(serial, profile, output.index())))) {
+                            out.writeLight(output.index(), light(serial, profile, output.index()));
+                        }
+                    }
+                    case text -> out.writeText(output.index(), text(out, serial, profile, output));
+                }
+            } catch (RuntimeException e) {
+                log.debug("Feedback for {} control {} failed", serial, output.index(), e);
+            }
+        }
+    }
+
+    /** Where the control stands for the level of its dial actions, or null when none of them knows its level. */
+    @Nullable
+    private Integer position(String serial, Profile profile, int index, boolean tick) {
+        var commands = baseLayer.effectiveDial(serial, profile, index);
+        if (commands == null || (tick && followsFocus(commands))) {
+            return null;
+        }
+        for (var command : commands.getCommands()) {
+            if (command instanceof DialAction && command instanceof LevelReadable readable) {
+                var level = readable.readLevel(serial, index);
+                if (level != null) {
+                    var settings = baseLayer.effectiveKnobSetting(serial, profile, index);
+                    return SoftTakeover.positionFor(new DialValue(settings, curves.forControl(settings), 0), command, level);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The light's condition template, else its button's action state (mute included), else lit while held. */
+    private LightState light(String serial, Profile profile, int index) {
+        var setting = outputSetting(serial, profile, index);
+        var commands = baseLayer.effectiveButton(serial, profile, index);
+        if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
+            var rendered = render(setting.getCondition(), new TemplateScope(serial, index, true, commands, null, null, null));
+            return switch (StringUtils.trimToEmpty(rendered).toLowerCase(Locale.ROOT)) {
+                case "true", "on", "1", "yes" -> LightState.on;
+                case "blink" -> LightState.blink;
+                default -> LightState.off;
+            };
+        }
+        var state = actionState(serial, index, commands);
+        if (state != null) {
+            return state ? LightState.on : LightState.off;
+        }
+        return pressed.contains(serial + ":" + index) ? LightState.on : LightState.off;
+    }
+
+    @Nullable
+    private Boolean actionState(String serial, int control, @Nullable Commands commands) {
+        if (!Commands.hasCommands(commands)) {
+            return null;
+        }
+        for (var command : commands.getCommands()) {
+            if (command instanceof StateReadable readable) {
+                var state = readable.readState(serial, control);
+                if (state != null) {
+                    return state;
+                }
+            }
+        }
+        for (var resolver : muteResolvers) {
+            try {
+                var muted = resolver.resolve(commands, MuteStateResolver.FOLLOW);
+                if (muted.isPresent()) {
+                    return muted.get();
+                }
+            } catch (RuntimeException e) {
+                log.debug("Mute resolver {} failed", resolver.getClass().getSimpleName(), e);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The display's text template, rendered for the control it belongs with: the device's fader, else its first knob.
+     * Without a template a timecode display shows the time, and a display the name of that control's active bank, else
+     * what its action names (the selected Discord member), else the action's label.
+     */
+    private String text(FeedbackOutputs out, String serial, Profile profile, Output output) {
+        var setting = outputSetting(serial, profile, output.index());
+        var template = setting == null ? null : setting.getText();
+        if (StringUtils.isBlank(template)) {
+            if (output.controlKind() == ControlKind.segmentDisplay) {
+                var now = LocalTime.now();
+                return TIME_FORMAT.formatted(now.getHour(), now.getMinute(), now.getSecond());
+            }
+        }
+        var control = attachedControl(out).orElse(output.index());
+        if (StringUtils.isBlank(template)) {
+            var bank = baseLayer.activeBankName(serial, profile, control);
+            var named = namedText(serial, control, baseLayer.effectiveDial(serial, profile, control));
+            if (bank != null || named != null) {
+                return bank == null ? named : named == null ? bank : bank + "\n" + named; // a second line goes to the next display line
+            }
+            template = DEFAULT_DISPLAY;
+        }
+        var scope = new TemplateScope(serial, control, false, baseLayer.effectiveDial(serial, profile, control), null, null, null);
+        return render(template, scope);
+    }
+
+    @Nullable
+    private static String namedText(String serial, int control, @Nullable Commands commands) {
+        if (commands == null) {
+            return null;
+        }
+        for (var command : commands.getCommands()) {
+            if (command instanceof DisplayText named) {
+                var text = named.displayText(serial, control);
+                if (text != null) {
+                    return text;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean followsFocus(@Nullable Commands commands) {
+        return commands != null && commands.getCommands().stream().anyMatch(FocusDependent.class::isInstance);
+    }
+
+    private static Optional<Integer> attachedControl(FeedbackOutputs out) {
+        return out.outputs().stream().filter(o -> o.controlKind() == ControlKind.fader).findFirst()
+                  .or(() -> out.outputs().stream().filter(o -> o.kind() == FeedbackOutputs.Kind.level).findFirst())
+                  .map(Output::index);
+    }
+
+    @Nullable
+    private OutputSetting outputSetting(String serial, Profile profile, int index) {
+        var own = profile.getOutputData().get(index);
+        if (own != null) {
+            return own;
+        }
+        return baseLayer.baseLayer(serial).filter(b -> b != profile).map(b -> b.getOutputData().get(index)).orElse(null);
+    }
+
+    protected List<FeedbackOutputs> outputDevices() {
+        if (midi == null || !midi.isResolvable()) {
+            return List.of();
+        }
+        var provider = midi.get();
+        return provider.feedbackDevices().stream().flatMap(serial -> provider.feedbackOutputs(serial).stream()).toList();
+    }
+
+    protected Optional<Profile> profileOf(String serial) {
+        return devices.getDevice(serial).map(Device::currentProfile);
+    }
+
+    protected String render(String template, TemplateScope scope) {
+        return templates.render(template, scope, () -> template);
+    }
+}

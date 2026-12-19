@@ -48,6 +48,7 @@ import com.getpcpanel.integration.obs.command.CommandObsSetScene;
 import com.getpcpanel.integration.obs.command.CommandObsSetSourceVolume;
 import com.getpcpanel.integration.osc.command.CommandOscSend;
 import com.getpcpanel.integration.profile.command.CommandProfile;
+import com.getpcpanel.integration.profile.command.CommandSelectBank;
 import com.getpcpanel.integration.program.command.CommandRun;
 import com.getpcpanel.integration.program.command.CommandShortcut;
 import com.getpcpanel.commands.command.CommandValueOutput;
@@ -80,6 +81,9 @@ import com.getpcpanel.integration.discord.command.CommandDiscordLeaveVoice;
 import com.getpcpanel.integration.discord.command.CommandDiscordMute;
 import com.getpcpanel.integration.discord.command.CommandDiscordScreenShare;
 import com.getpcpanel.integration.discord.command.CommandDiscordToggleVideo;
+import com.getpcpanel.integration.discord.command.CommandDiscordSelectUser;
+import com.getpcpanel.integration.discord.command.CommandDiscordSelectedUserMute;
+import com.getpcpanel.integration.discord.command.CommandDiscordSelectedUserVolume;
 import com.getpcpanel.integration.discord.command.CommandDiscordVolume;
 import com.getpcpanel.integration.discord.command.CommandDiscordSelfDeafen;
 import com.getpcpanel.integration.discord.command.CommandDiscordSelfInputVolume;
@@ -117,14 +121,19 @@ import com.getpcpanel.integration.volume.FocusVolumeTarget;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
+import com.getpcpanel.rest.model.ws.WsBanksChangedEvent;
 import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
+import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
 import com.getpcpanel.integration.device.dto.BrightnessSource;
 import com.getpcpanel.profile.dto.SaveBackup;
 import com.getpcpanel.rest.model.dto.HistoryDto;
 import com.getpcpanel.profile.dto.CurveMode;
 import com.getpcpanel.profile.dto.CurvePoint;
+import com.getpcpanel.profile.dto.Bank;
+import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
 import com.getpcpanel.integration.mqtt.dto.MqttSettings;
@@ -290,6 +299,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandObsSetScene.class,
         CommandObsSetSourceVolume.class,
         CommandProfile.class,
+        CommandSelectBank.class,
         CommandRun.class,
         CommandShortcut.class,
 
@@ -344,6 +354,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandDiscord.class,
         CommandDiscordMute.class,
         CommandDiscordVolume.class,
+        CommandDiscordSelectUser.class,
+        CommandDiscordSelectedUserVolume.class,
+        CommandDiscordSelectedUserMute.class,
         CommandDiscordScreenShare.class,
         CommandDiscordToggleVideo.class,
         CommandDiscordSelfMute.class,
@@ -483,6 +496,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         VisualizerSource.SourceKind.class,
         VisualizerResource.VisualizerStatusDto.class,
         KnobSetting.class,
+        OutputSetting.class,
+        Bank.class,
+        Bank[].class,
+        ControlBanks.class,
         MqttSettings.class,
         HomeAssistantSettings.class,
         WaveLinkSettings.class,
@@ -519,6 +536,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WsAlertsLitEvent.class,
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.
         WsBrightnessOwnerEvent.class,
+        WsBanksChangedEvent.class,
+        WsOutputChangedEvent.class,
         BrightnessOwner.class,
         BrightnessSource.class,
         CurvePoint.class,

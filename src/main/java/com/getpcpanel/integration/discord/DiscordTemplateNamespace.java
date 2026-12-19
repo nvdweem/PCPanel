@@ -24,6 +24,8 @@ import jakarta.inject.Inject;
 public class DiscordTemplateNamespace implements TemplateNamespace {
     @Inject
     DiscordService discord;
+    @Inject
+    DiscordSelection selection;
 
     @Override
     public String name() {
@@ -37,7 +39,7 @@ public class DiscordTemplateNamespace implements TemplateNamespace {
 
     @Override
     public Object root(TemplateScope scope) {
-        return new Root(discord, scope);
+        return new Root(discord, selection, scope);
     }
 
     @TemplateData
@@ -45,11 +47,23 @@ public class DiscordTemplateNamespace implements TemplateNamespace {
     @TemplateDoc("Discord: your voice state and voice channel members")
     public static final class Root {
         private final DiscordService discord;
+        private final DiscordSelection selection;
         private final TemplateScope scope;
 
-        Root(DiscordService discord, TemplateScope scope) {
+        Root(DiscordService discord, DiscordSelection selection, TemplateScope scope) {
             this.discord = discord;
+            this.selection = selection;
             this.scope = scope;
+        }
+
+        /** The voice channel member this control has selected (the Discord "selected member" actions). */
+        @TemplateDoc("The member this control has selected")
+        @Nullable
+        public UserView getSelected() {
+            if (scope.serial() == null || !discord.isAuthenticated()) {
+                return null;
+            }
+            return selection.selected(scope.serial(), scope.control()).map(UserView::of).orElse(null);
         }
 
         @TemplateDoc("Whether it is connected")

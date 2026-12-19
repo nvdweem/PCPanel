@@ -2,6 +2,8 @@ package com.getpcpanel.rest;
 
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.integration.device.BrightnessService;
 import com.getpcpanel.integration.device.BrightnessService.BrightnessOwnerChangedEvent;
@@ -29,7 +31,11 @@ import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
 import com.getpcpanel.rest.model.ws.WsAssignmentChangedEvent;
 import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsButtonEvent;
+import com.getpcpanel.rest.model.ws.WsBanksChangedEvent;
 import com.getpcpanel.rest.model.ws.WsControlSettingChangedEvent;
+import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
+import com.getpcpanel.profile.dto.ControlBanks;
+import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.rest.model.ws.WsDeviceConnectedEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceDisconnectedEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceRenamedEvent;
@@ -150,6 +156,14 @@ public class EventBroadcaster {
         broadcast(new WsAssignmentChangedEvent(event.serial(), event.profile(), event.kind(), event.index(), event.commands()));
     }
 
+    public void onBanksChanged(@Observes BanksChangedEvent event) {
+        broadcast(new WsBanksChangedEvent(event.serial(), event.profile(), event.index(), event.banks()));
+    }
+
+    public void onOutputChanged(@Observes OutputChangedEvent event) {
+        broadcast(new WsOutputChangedEvent(event.serial(), event.profile(), event.index(), event.output()));
+    }
+
     public void onSettingChanged(@Observes KnobSettingChangedEvent event) {
         broadcast(new WsControlSettingChangedEvent(event.serial(), event.profile(), event.index(), event.settings()));
     }
@@ -192,6 +206,14 @@ public class EventBroadcaster {
     }
 
     public record KnobSettingChangedEvent(String serial, String profile, int index, KnobSetting settings) {
+    }
+
+    /** A control's banks in {@code profile} changed. */
+    public record BanksChangedEvent(String serial, String profile, int index, @Nullable ControlBanks banks) {
+    }
+
+    /** What display or light {@code index} shows in {@code profile} changed. */
+    public record OutputChangedEvent(String serial, String profile, int index, @Nullable OutputSetting output) {
     }
 
     public record AssignmentChangedEvent(String serial, String profile, Kinds kind, int index, Commands commands) {

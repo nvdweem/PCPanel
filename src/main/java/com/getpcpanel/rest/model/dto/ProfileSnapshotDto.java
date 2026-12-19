@@ -4,7 +4,9 @@ import java.util.Map;
 
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.profile.dto.OutputSetting;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
@@ -20,7 +22,9 @@ public record ProfileSnapshotDto(
         Map<Integer, Commands> dblButtonData,
         Map<Integer, Commands> releaseButtonData,
         Map<Integer, Commands> holdButtonData,
-        Map<Integer, KnobSetting> knobSettings
+        Map<Integer, KnobSetting> knobSettings,
+        Map<Integer, OutputSetting> outputData,
+        Map<Integer, ControlBanks> banks
 ) {
     public static ProfileSnapshotDto from(Profile profile) {
         return new ProfileSnapshotDto(
@@ -30,7 +34,9 @@ public record ProfileSnapshotDto(
                 profile.getDblButtonData(),
                 profile.getReleaseButtonData(),
                 profile.getHoldButtonData(),
-                profile.getKnobSettings()
+                profile.getKnobSettings(),
+                profile.getOutputData(),
+                profile.getBanks()
         );
     }
 }

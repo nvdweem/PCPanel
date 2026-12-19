@@ -34,6 +34,7 @@ import com.getpcpanel.picker.PickerWindowService;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent;
+import com.getpcpanel.rest.EventBroadcaster.BanksChangedEvent;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent.Kinds;
 import com.getpcpanel.util.concurrent.AppThreads;
 import com.getpcpanel.util.concurrent.Debouncer;
@@ -345,9 +346,17 @@ public class ChooseAppService implements InputCapture {
         var before = baseLayer.effectiveDial(chosen.serial, profile, chosen.control);
         var result = ChooseAppAssignment.apply(before, target, chosen.options.mode(), this::choosable);
         if (result.changed()) {
-            profile.setDialData(chosen.control, result.commands());
+            // into the bank the dial runs, so choosing never overwrites the actions of a bank that is not running
+            var intoBank = baseLayer.setActiveBankDial(chosen.serial, profile, chosen.control, result.commands());
+            if (!intoBank) {
+                profile.setDialData(chosen.control, result.commands());
+            }
             save.save();
-            eventBus.fire(new AssignmentChangedEvent(chosen.serial, profile.getName(), Kinds.dial, chosen.control, result.commands()));
+            if (intoBank) {
+                eventBus.fire(new BanksChangedEvent(chosen.serial, profile.getName(), chosen.control, profile.getBanks().get(chosen.control)));
+            } else {
+                eventBus.fire(new AssignmentChangedEvent(chosen.serial, profile.getName(), Kinds.dial, chosen.control, result.commands()));
+            }
             if (result.action() != null && chosen.options.pickup()) {
                 takeover.requirePickup(chosen.serial, chosen.control, result.action());
             }

@@ -2,6 +2,8 @@ package com.getpcpanel.device.rest;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import org.apache.commons.lang3.StringUtils;
 import java.util.Optional;
 
 import com.getpcpanel.commands.Commands;
@@ -14,8 +16,11 @@ import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent;
+import com.getpcpanel.rest.EventBroadcaster.BanksChangedEvent;
+import com.getpcpanel.rest.EventBroadcaster.OutputChangedEvent;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent.Kinds;
 import com.getpcpanel.rest.EventBroadcaster.DeviceRenamedEvent;
 import com.getpcpanel.rest.EventBroadcaster.LightingChangedEvent;
@@ -287,6 +292,24 @@ public class DeviceResource {
         return Response.ok().build();
     }
 
+    /** What a control's outputs show in the profile; an empty setting shows the defaults. */
+    @PUT
+    @Path("/{serial}/profiles/{profile}/outputs/{index}")
+    public Response setOutput(@PathParam("serial") String serial,
+            @PathParam("profile") String profileName,
+            @PathParam("index") int index,
+            OutputSetting setting) {
+        var data = getProfile(serial, profileName).getOutputData();
+        if (setting == null || (StringUtils.isBlank(setting.getText()) && StringUtils.isBlank(setting.getCondition()))) {
+            data.remove(index);
+        } else {
+            data.put(index, setting);
+        }
+        saveService.save();
+        eventBus.fire(new OutputChangedEvent(serial, profileName, index, data.get(index)));
+        return Response.ok().build();
+    }
+
     @GET
     @Path("/{serial}/profiles/{profile}/knobsettings/{index}")
     public KnobSetting getKnobSettings(@PathParam("serial") String serial,
@@ -405,6 +428,16 @@ public class DeviceResource {
         if (update.holdButton() != null) {
             profile.setHoldButtonData(index, update.holdButton());
             eventBus.fire(new AssignmentChangedEvent(serial, profileName, Kinds.holdbutton, index, update.holdButton()));
+            changed = true;
+        }
+
+        if (update.banks() != null) {
+            if ((update.banks().getBanks() == null || update.banks().getBanks().isEmpty()) && StringUtils.isBlank(update.banks().getFirstName())) {
+                profile.getBanks().remove(index);
+            } else {
+                profile.getBanks().put(index, update.banks());
+            }
+            eventBus.fire(new BanksChangedEvent(serial, profileName, index, profile.getBanks().get(index)));
             changed = true;
         }
 

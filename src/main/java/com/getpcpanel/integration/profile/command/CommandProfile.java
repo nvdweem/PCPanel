@@ -34,7 +34,7 @@ public class CommandProfile extends Command implements DeviceAction, StateReadab
     /** On while the device runs this profile. */
     @Nullable
     @Override
-    public Boolean readState(String serial) {
+    public Boolean readState(String serial, int control) {
         return CdiHelper.getBean(DeviceHolder.class).getDevice(serial).map(d -> StringUtils.equals(profile, d.currentProfile().getName())).orElse(null);
     }
 

@@ -5,6 +5,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
+import com.getpcpanel.device.feedback.FeedbackOutputs;
+import java.util.HashMap;
+import java.util.function.LongSupplier;
 import jakarta.enterprise.event.Observes;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -75,7 +80,23 @@ public class MidiProvider implements DeviceProvider {
     /** providerConfig key prefix of a template control's index ({@code tpl.<control id>}). */
     public static final String CFG_TEMPLATE_INDEX = "tpl.";
 
+    /** How long after a fader moves, or after its position is sent, a matching report counts as the hand or the echo. */
+    static final long ECHO_WINDOW_NANOS = 300_000_000L;
+
     @Inject MidiTransport transport;
+    /** Monotonic nanoseconds; tests replace it. */
+    LongSupplier clock = System::nanoTime;
+    /** How far a motor fader may settle from the position it was sent and still be that position reported back. */
+    static final int SETTLE_TOLERANCE = 2;
+    /**
+     * Where a save's reconcile runs: off the saving thread, which holds the save service's lock while this provider
+     * holds its own lock around a save.
+     */
+    Executor reconcileRunner = Executors.newSingleThreadExecutor(r -> {
+        var thread = new Thread(r, "midi-reconcile");
+        thread.setDaemon(true);
+        return thread;
+    });
     @Inject MidiTemplateRegistry templates;
     @Inject SaveService saveService;
     @Inject Event<Object> eventBus;
@@ -273,7 +294,11 @@ public class MidiProvider implements DeviceProvider {
     }
 
     /** Reopens every open device whose stored template differs from the one it runs, as after an undo. */
-    public synchronized void onSave(@Observes SaveService.SaveEvent event) {
+    public void onSave(@Observes SaveService.SaveEvent event) {
+        reconcileRunner.execute(this::reconcileAll);
+    }
+
+    private synchronized void reconcileAll() {
         List.copyOf(devices.keySet()).forEach(this::reconcile);
     }
 
@@ -335,9 +360,14 @@ public class MidiProvider implements DeviceProvider {
                        .map(cfg::get).mapToInt(v -> NumberUtils.toInt(v == null ? "" : v.trim(), -1)).max().orElse(-1) + 1;
     }
 
-    /** The open connection of a connected device, for sending to it. */
-    public Optional<MidiConnection> connection(String deviceId) {
-        return Optional.ofNullable(devices.get(deviceId)).map(d -> d.connection);
+    /** What an open template device can show; empty for a learned device or one that cannot be sent to. */
+    public Optional<FeedbackOutputs> feedbackOutputs(String deviceId) {
+        return Optional.ofNullable(devices.get(deviceId)).filter(MidiDevice::canShow).map(d -> d);
+    }
+
+    /** The serials of the open devices that can show something. */
+    public List<String> feedbackDevices() {
+        return StreamEx.ofValues(devices).filter(MidiDevice::canShow).map(d -> d.deviceId).toList();
     }
 
     /** The template a device runs from, as stored (it may not be installed). */
@@ -391,7 +421,7 @@ public class MidiProvider implements DeviceProvider {
     }
 
     /** One connected MIDI device: owns its connection, its index assigner and the learned controls. */
-    final class MidiDevice {
+    final class MidiDevice implements FeedbackOutputs {
         private final String deviceId;
         private final String midiId;
         private final String name;
@@ -480,7 +510,15 @@ public class MidiProvider implements DeviceProvider {
         /** Handles one inbound MIDI message. A bad/unknown message never kills the receiver. */
         void onMessage(MidiMessage msg) {
             if (codec != null) {
-                onTemplateMessage(msg);
+                // decoded under the device's lock, fired after it: an observer may wait for the feedback thread,
+                // which writes to this device
+                for (var event : decodeTemplateMessage(msg)) {
+                    try {
+                        eventBus.fire(event);
+                    } catch (RuntimeException e) {
+                        log.error("Error handling MIDI input on {}", name, e); // a failing observer never closes the device
+                    }
+                }
                 return;
             }
             try {
@@ -494,7 +532,8 @@ public class MidiProvider implements DeviceProvider {
             }
         }
 
-        private synchronized void onTemplateMessage(MidiMessage msg) {
+        private synchronized List<Object> decodeTemplateMessage(MidiMessage msg) {
+            var out = new ArrayList<Object>();
             try {
                 var events = codec.decode(msg);
                 if (events.isEmpty()) {
@@ -506,12 +545,190 @@ public class MidiProvider implements DeviceProvider {
                         continue;
                     }
                     switch (event) {
-                        case MidiTemplateCodec.Analog a -> eventBus.fire(new KnobRotateEvent(deviceId, idx, a.value(), false));
-                        case MidiTemplateCodec.Button b -> eventBus.fire(new ButtonPressEvent(deviceId, idx, b.pressed()));
+                        case MidiTemplateCodec.Analog a -> {
+                            if (!isEcho(a)) {
+                                out.add(new KnobRotateEvent(deviceId, idx, a.value(), false));
+                            }
+                        }
+                        case MidiTemplateCodec.Button b -> {
+                            onTouch(b);
+                            out.add(new ButtonPressEvent(deviceId, idx, b.pressed()));
+                        }
                     }
                 }
             } catch (Throwable t) {
                 log.error("Error handling MIDI message on {}", name, t);
+            }
+            return out;
+        }
+
+        // ── feedback ─────────────────────────────────────────────────────
+
+        /** Level, light state or text last sent, by control id. */
+        private final Map<String, Object> shown = new HashMap<>();
+        private final Map<String, Long> levelSentAt = new HashMap<>();
+        private final Map<String, Long> inputAt = new HashMap<>();
+        private final Set<String> touched = new HashSet<>();
+        @Nullable private List<Output> outputs;
+
+        boolean canShow() {
+            var c = connection;
+            return template != null && c != null && c.canSend();
+        }
+
+        @Override
+        public String serial() {
+            return deviceId;
+        }
+
+        @Override
+        public synchronized List<Output> outputs() {
+            if (outputs == null) {
+                var list = new ArrayList<Output>();
+                if (template != null) {
+                    for (var control : template.controls()) {
+                        var idx = templateIndex.get(control.id());
+                        if (idx == null) {
+                            continue;
+                        }
+                        if (MidiTemplateCodec.showsLevel(control) || control.kind().relative()) {
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.level));
+                        }
+                        if (MidiTemplateCodec.showsLight(control)) {
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.light));
+                        }
+                        if (MidiTemplateCodec.showsText(control)) {
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.text));
+                        }
+                    }
+                }
+                outputs = List.copyOf(list);
+            }
+            return outputs;
+        }
+
+        @Override
+        public synchronized void writeLevel(int index, int value) {
+            var control = controlAt(index);
+            if (control == null) {
+                return;
+            }
+            var v = Math.clamp(value, 0, 255);
+            if (control.kind().relative()) {
+                if (movedRecently(control.id())) {
+                    return; // being turned: its own position is newer than the level read back
+                }
+                codec.seed(control.id(), v);
+            }
+            if (control.kind() == MidiTemplate.ControlKind.fader && handOn(control.id())) {
+                return;
+            }
+            if (Objects.equals(shown.get(control.id()), v)) {
+                return;
+            }
+            send(codec.encodeLevel(control.id(), v));
+            shown.put(control.id(), v);
+            levelSentAt.put(control.id(), clock.getAsLong());
+        }
+
+        @Override
+        public synchronized void writeLight(int index, MidiTemplateCodec.LightState state) {
+            var control = controlAt(index);
+            if (control == null || Objects.equals(shown.get(control.id()), state)) {
+                return;
+            }
+            send(codec.encodeLight(control.id(), state));
+            shown.put(control.id(), state);
+        }
+
+        @Override
+        public synchronized void writeText(int index, String text) {
+            var control = controlAt(index);
+            if (control == null || Objects.equals(shown.get(control.id()), text)) {
+                return;
+            }
+            send(codec.encodeText(control.id(), text));
+            shown.put(control.id(), text);
+        }
+
+        @Override
+        public synchronized void blank() {
+            for (var output : outputs()) {
+                switch (output.kind()) {
+                    case light -> writeLight(output.index(), MidiTemplateCodec.LightState.off);
+                    case text -> writeText(output.index(), "");
+                    case level -> {
+                    }
+                }
+            }
+        }
+
+        @Nullable
+        private MidiTemplate.TemplateControl controlAt(int index) {
+            if (template == null) {
+                return null;
+            }
+            return StreamEx.of(template.controls()).findFirst(c -> Integer.valueOf(index).equals(templateIndex.get(c.id()))).orElse(null);
+        }
+
+        /**
+         * Whether a hand is on the fader: its touch sensor is held, or, without a sensor, it moved within the echo window.
+         */
+        private boolean handOn(String faderId) {
+            if (template.controls().stream().anyMatch(c -> c.kind() == MidiTemplate.ControlKind.touch)) {
+                return !touched.isEmpty();
+            }
+            return movedRecently(faderId);
+        }
+
+        private boolean movedRecently(String controlId) {
+            var at = inputAt.get(controlId);
+            return at != null && clock.getAsLong() - at < ECHO_WINDOW_NANOS;
+        }
+
+        /** The device moving its fader to what was just sent reports that position back; that is not the user's input. */
+        private boolean isEcho(MidiTemplateCodec.Analog input) {
+            var sentAt = levelSentAt.get(input.controlId());
+            var now = clock.getAsLong();
+            var relative = template.controls().stream().anyMatch(c -> c.id().equals(input.controlId()) && c.kind().relative());
+            if (!relative && sentAt != null && now - sentAt < ECHO_WINDOW_NANOS
+                && shown.get(input.controlId()) instanceof Integer sent && Math.abs(sent - input.value()) <= SETTLE_TOLERANCE) {
+                return true;
+            }
+            inputAt.put(input.controlId(), now);
+            if (!relative) {
+                shown.put(input.controlId(), input.value()); // the fader is where the hand put it
+            }
+            return false;
+        }
+
+        private void onTouch(MidiTemplateCodec.Button button) {
+            var control = StreamEx.of(template.controls()).findFirst(c -> c.id().equals(button.controlId())).orElse(null);
+            if (control == null || control.kind() != MidiTemplate.ControlKind.touch) {
+                return;
+            }
+            if (button.pressed()) {
+                touched.add(control.id());
+            } else {
+                touched.remove(control.id());
+            }
+        }
+
+        private void send(List<byte[]> messages) {
+            var c = connection;
+            if (c == null || !c.canSend()) {
+                return;
+            }
+            for (var m : messages) {
+                try {
+                    if ((m[0] & 0xFF) == 0xF0) {
+                        c.sendSysex(m);
+                    } else {
+                        c.send(new MidiMessage(m[0] & 0xFF, m.length > 1 ? m[1] & 0x7F : 0, m.length > 2 ? m[2] & 0x7F : 0));
+                    }
+                } catch (RuntimeException e) {
+                    log.debug("Could not send to MIDI device {}: {}", name, e.getMessage());
+                }
             }
         }
 
@@ -556,8 +773,6 @@ public class MidiProvider implements DeviceProvider {
             if (ds == null) {
                 ds = newDeviceSave(save, deviceId);
             }
-            ds.setProviderId(PROVIDER_ID);
-            ds.setDeviceKindId(template == null ? DEVICE_KIND_ID : TemplateDescriptorFactory.KIND_PREFIX + template.id());
             // Merged into what is stored, so a learned device's map and a template's indices survive switching between them.
             var cfg = ds.getProviderConfig() == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(ds.getProviderConfig());
             cfg.put(CFG_NAME, name);
@@ -567,6 +782,8 @@ public class MidiProvider implements DeviceProvider {
             if (!isNew && cfg.equals(ds.getProviderConfig()) && PROVIDER_ID.equals(ds.getProviderId()) && kind.equals(ds.getDeviceKindId())) {
                 return; // nothing to write: no undo step for a device that opens as it was
             }
+            ds.setProviderId(PROVIDER_ID);
+            ds.setDeviceKindId(kind);
             ds.setProviderConfig(cfg);
             saveService.save();
         }

@@ -7,7 +7,7 @@ import javax.annotation.Nullable;
  * Mute and deafen actions report their state through the {@code MuteStateResolver}s instead.
  */
 public interface StateReadable {
-    /** Whether the action's state is on for the device {@code serial}, or null when it is unknown. */
+    /** Whether the action, on control {@code control} of device {@code serial}, is on; null when that is unknown. */
     @Nullable
-    Boolean readState(String serial);
+    Boolean readState(String serial, int control);
 }

@@ -17,7 +17,8 @@ public abstract sealed class CommandDiscord extends Command
         permits CommandDiscordMute, CommandDiscordVolume, CommandDiscordScreenShare, CommandDiscordToggleVideo,
         CommandDiscordSelfMute, CommandDiscordSelfDeafen, CommandDiscordUserMute,
         CommandDiscordSelfInputVolume, CommandDiscordSelfOutputVolume, CommandDiscordUserVolume,
-        CommandDiscordJoinVoice, CommandDiscordLeaveVoice {
+        CommandDiscordJoinVoice, CommandDiscordLeaveVoice,
+        CommandDiscordSelectUser, CommandDiscordSelectedUserVolume, CommandDiscordSelectedUserMute {
     protected DiscordService getDiscordService() {
         return CdiHelper.getBean(DiscordService.class);
     }

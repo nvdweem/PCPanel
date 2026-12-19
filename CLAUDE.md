@@ -325,8 +325,45 @@ directory; `midi-templates/**` is in `quarkus.native.resources.includes`) and th
 (`TemplateDescriptorFactory`) carries a `DeviceLayout` the UI draws (`TemplateDeviceComponent`), and gives every control
 one index from a single space (`tpl.<control id>` keys in `providerConfig`, stable across template edits), so a dial and a
 button never share a profile slot; a learned device numbers CC and note controls apart. Standalone buttons open the control
-page as index `b<n>` (`controlRouteIndex`). The X-TOUCH ONE ships in Mackie Control mode
-(`behringer-x-touch-one-mc.json`, button numbers from the Mackie Control map). A device is described by a data
+page as index `b<n>`, a display or light of its own as `o<n>` (`controlRouteIndex`). The X-TOUCH ONE ships in Mackie
+Control mode (`behringer-x-touch-one-mc.json`, button numbers from the Mackie Control map). Template and learned indices
+never overlap (`MidiProvider.nextFreeIndex`); a template switch is one save, and `MidiProvider.onSave` reopens a device
+whose stored template differs from the one it runs (an undo).
+
+**Feedback (`device/feedback/`):** `FeedbackService` shows each control's state on devices that can
+(`FeedbackOutputs`, which an open template `MidiDevice` implements): a motor fader or LED ring follows the level of the
+control's dial actions (`LevelReadable`, mapped back through the control's curve by `SoftTakeover.positionFor`), a light
+its button's condition template, else its action's state (`StateReadable`, then the `MuteStateResolver`s), else lit
+while held, and a display its text template (`Profile.outputData`, `OutputSetting`; default `{{ name }}` of the
+device's fader, a timecode display the time). It refreshes on a 100 ms tick, started only once such a device connects,
+and on input, profile, save and dark events; the timer reads only what integrations already hold. The device sends only
+what changed, holds its fader while the template's touch control is held (without one, for 300 ms after the fader
+moves), drops its own position reported back within 300 ms, and seeds an encoder's ticks from the written level. Dark
+panels and exit (`@Priority(1)`) blank lights and displays. Levels are read from the volume, Discord, Wave Link and
+Sonar actions; Voicemeeter and OBS levels are not (a DLL read and an uncached value). Event observers only queue work
+for the feedback thread, and a template device fires its input events after releasing its lock, so input never waits on
+a refresh. Controls with a `FocusDependent` action are refreshed on focus changes, not on the tick.
+
+**Banks (`profile/BankService`, `BankSwitcher`):** a control can hold further banks of actions (`Profile.banks`,
+`ControlBanks`: the control's own actions are the first bank, named `firstName`; each further `Bank` has dial actions and
+optionally its own press actions). Which bank runs is kept in memory only (`BankService`, per device and control, every
+run starts on the first), so a switch writes nothing. `BaseLayerService.effectiveDial/effectiveButton/effectiveDialData`
+resolve the active bank (an index past the banks is the first), so everything that reads a control's actions through
+them follows it, the startup sync included; code that looks for any use of a target (`EverythingElse`,
+`VolumeCoordinatorService`, `SonarService`) also scans every bank (`Profile.bankCommands`). *Select bank*
+(`CommandSelectBank`) switches the next, previous or first bank, or one by id, of its own control or another
+(`TemplateContext`), firing `BankChangedEvent`; the overlay names the bank and a template device's display shows it by
+default. The control page edits a further bank's dial and press actions through the same save as the control's own
+(`ControlAssignmentsUpdateDto.banks`). Choosing an app for a dial that runs a further bank writes into that bank
+(`BaseLayerService.setActiveBankDial`).
+
+**Live Discord member selection (`integration/discord/DiscordSelection`):** each device control can select a member of
+your Discord voice channel, in memory only. Members are ordered by display name with you left out (the RPC client keeps
+them in a hash map, so Discord's own order is not available); a control starts on the first, moves on to the next by name
+when its member leaves, and stays put when someone joins. *Select a member* steps it, *selected member's volume*
+(level readable through `LevelReadable.readLevel(serial, control)`, the per-control read SoftTakeover and feedback use)
+and *mute the selected member* (state readable) act on it, `{{ discord.selected }}` names it, and the display of a control
+with the volume action shows it by default (`DisplayText`; "—" when nobody is there). A device is described by a data
 `DeviceDescriptor` (analog/digital inputs with source ranges, light/analog outputs, capabilities)
 rather than the `DeviceType` enum, which is now PCPanel-provider-internal. Each provider normalizes
 its raw analog values to the canonical **0–255** internal domain at its edge (PCPanel RGB and Maple 0–100,

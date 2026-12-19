@@ -60,6 +60,23 @@
               }
             </section>
           } @else {
+            @if (bankable()) {
+              <div class="bank-strip" role="group" aria-label="Banks">
+                @for (name of bankNames(); track $index) {
+                  <button type="button" class="bank-chip" [class.on]="editBank() === $index" (click)="selectBank($index)">{{ name }}</button>
+                }
+                <button type="button" class="bank-chip add" (click)="addBank()"><pc-icon name="plus" [size]="12"></pc-icon> Add bank</button>
+                <span class="bank-edit">
+                  <input class="bank-name" [value]="bankNames()[editBank()]" aria-label="Bank name"
+                         (change)="renameBank(editBank(), $any($event.target).value)">
+                  @if (editBank() > 0) {
+                    <button type="button" class="pc-btn ghost icon" title="Delete bank" (click)="deleteBank(editBank())">
+                      <pc-icon name="trash" [size]="13"></pc-icon>
+                    </button>
+                  }
+                </span>
+              </div>
+            }
             @for (v of slots(); track v.slot) {
               @let slot = v.slot;
               @let cmds = sig(slot)().commands;
@@ -171,6 +188,21 @@
                       </div>
                     }
                   </div>
+                }
+              </section>
+            }
+            @if (outputFields().length) {
+              <section class="slot-card outputs-card">
+                <div class="slot-head">
+                  <span class="slot-glyph">▭</span>
+                  <span class="slot-meta"><span class="slot-name">Shows</span></span>
+                </div>
+                @for (f of outputFields(); track f.key) {
+                  <label class="output-field">
+                    <span class="micro-label">{{ f.label }}</span>
+                    <pc-template-input [mono]="false" [placeholder]="f.placeholder" [context]="templateContext('press')"
+                                       [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
+                  </label>
                 }
               </section>
             }

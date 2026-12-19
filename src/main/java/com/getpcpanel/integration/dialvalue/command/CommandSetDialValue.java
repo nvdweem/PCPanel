@@ -189,7 +189,7 @@ public class CommandSetDialValue extends Command implements DeviceAction, DialAc
             return (float) brightnessNow(device);
         }
         if (target instanceof LevelReadable readable) {
-            var level = readable.readLevel();
+            var level = readable.readLevel(device, TemplateContext.current().control());
             return level == null ? null : level * 100f;
         }
         return null;

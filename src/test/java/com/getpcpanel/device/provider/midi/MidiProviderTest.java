@@ -18,6 +18,8 @@ import jakarta.enterprise.util.TypeLiteral;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
+import com.getpcpanel.device.feedback.FeedbackOutputs;
 
 import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
@@ -44,6 +46,7 @@ class MidiProviderTest {
         provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test",
                 java.nio.file.Path.of("target", "no-user-templates"));
         provider.eventBus = events;
+        provider.reconcileRunner = Runnable::run;
         provider.saveService = new SaveService() {
             @Override public Save get() { return save; }
             @Override public void save() { saves.incrementAndGet(); }
@@ -488,6 +491,156 @@ class MidiProviderTest {
         assertEquals(1, saves.get());
     }
 
+    // ── feedback outputs ─────────────────────────────────────────────────────
+
+    private FeedbackOutputs templateOutputs() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "feedback");
+        transport.sent.clear();
+        return provider.feedbackOutputs(id).orElseThrow();
+    }
+
+    private int indexOf(FeedbackOutputs outputs, String controlId) {
+        return outputs.outputs().stream().filter(o -> o.controlId().equals(controlId)).findFirst().orElseThrow().index();
+    }
+
+    private static String hex(List<byte[]> messages) {
+        return messages.stream().map(java.util.HexFormat.of()::formatHex).collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    @Test
+    void outputsListWhatTheTemplateCanShow() {
+        var outputs = templateOutputs();
+
+        var kinds = outputs.outputs().stream().collect(java.util.stream.Collectors.toMap(FeedbackOutputs.Output::controlId, FeedbackOutputs.Output::kind));
+        assertEquals(FeedbackOutputs.Kind.level, kinds.get("fader"));
+        assertEquals(FeedbackOutputs.Kind.level, kinds.get("pan"));
+        assertEquals(FeedbackOutputs.Kind.light, kinds.get("play"));
+        assertEquals(FeedbackOutputs.Kind.text, kinds.get("strip"));
+        assertFalse(kinds.containsKey("touch"));
+    }
+
+    @Test
+    void levelIsSentOnceUntilItChanges() {
+        var outputs = templateOutputs();
+        var fader = indexOf(outputs, "fader");
+
+        outputs.writeLevel(fader, 255);
+        outputs.writeLevel(fader, 255);
+
+        assertEquals("e07f7f", hex(transport.sent));
+    }
+
+    @Test
+    void noMotorWhileTouched() {
+        var outputs = templateOutputs();
+        var fader = indexOf(outputs, "fader");
+        transport.feed(0x90, 104, 127); // touch
+
+        outputs.writeLevel(fader, 255);
+        assertTrue(transport.sent.isEmpty());
+
+        transport.feed(0x90, 104, 0); // release
+        outputs.writeLevel(fader, 255);
+        assertEquals("e07f7f", hex(transport.sent));
+    }
+
+    @Test
+    void ownOutputComingBackIsNotInput() {
+        var outputs = templateOutputs();
+        outputs.writeLevel(indexOf(outputs, "fader"), 255);
+        events.clear();
+
+        transport.feed(0xE0, 0x7F, 0x7F);
+
+        assertTrue(events.all(KnobRotateEvent.class).isEmpty());
+    }
+
+    @Test
+    void writingARelativeControlSeedsWhereItsTicksStart() {
+        var outputs = templateOutputs();
+        outputs.writeLevel(indexOf(outputs, "pan"), 200);
+        events.clear();
+
+        transport.feed(0xB0, 16, 1); // one tick clockwise
+
+        assertEquals(204, events.first(KnobRotateEvent.class).value());
+    }
+
+    @Test
+    void lightAndTextAreSentOnChange() {
+        var outputs = templateOutputs();
+
+        outputs.writeLight(indexOf(outputs, "play"), MidiTemplateCodec.LightState.on);
+        outputs.writeLight(indexOf(outputs, "play"), MidiTemplateCodec.LightState.on);
+        outputs.writeText(indexOf(outputs, "strip"), "Hi");
+        outputs.writeText(indexOf(outputs, "strip"), "Hi");
+
+        assertEquals(2, transport.sent.size());
+        assertEquals("905e7f", hex(transport.sent.subList(0, 1)));
+    }
+
+    @Test
+    void anEncoderBeingTurnedIsNotReseeded() {
+        var outputs = templateOutputs();
+        transport.feed(0xB0, 16, 1); // 0 → 4
+        outputs.writeLevel(indexOf(outputs, "pan"), 200); // a level read back late
+        events.clear();
+
+        transport.feed(0xB0, 16, 1);
+
+        assertEquals(8, events.first(KnobRotateEvent.class).value());
+    }
+
+    @Test
+    void aFaderSettlingNearWhereItWasSentIsNotInput() {
+        var outputs = templateOutputs();
+        outputs.writeLevel(indexOf(outputs, "fader"), 255);
+        events.clear();
+
+        transport.feed(0xE0, 0x7F, 0x7E); // 253
+
+        assertTrue(events.all(KnobRotateEvent.class).isEmpty());
+    }
+
+    @Test
+    void aSaveReconcilesOffTheSavingThread() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+        var queued = new ArrayList<Runnable>();
+        provider.reconcileRunner = queued::add;
+        save.getDeviceSave(id).getProviderConfig().remove(MidiProvider.CFG_TEMPLATE);
+        events.clear();
+
+        provider.onSave(new SaveService.SaveEvent(save, false));
+        assertTrue(events.all(DeviceConnectedEvent.class).isEmpty(), "nothing reopens on the thread that saved");
+
+        queued.forEach(Runnable::run);
+        assertEquals("midi", events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
+    }
+
+    @Test
+    void aFailingObserverDoesNotCloseATemplateDevice() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "feedback");
+        events.failInput = true;
+        events.clear();
+
+        transport.feed(0x90, 94, 127);
+        events.failInput = false;
+        transport.feed(0x90, 94, 0);
+
+        assertEquals(2, events.all(ButtonPressEvent.class).size(), "both presses arrive: the device stayed open");
+        assertTrue(events.all(DeviceDisconnectedEvent.class).isEmpty());
+    }
+
+    @Test
+    void noOutputsForALearnedDevice() {
+        var id = startAndOpenOne();
+
+        assertTrue(provider.feedbackOutputs(id).isEmpty());
+    }
+
     @Test
     void unknownTemplateIsRefused() {
         var id = startAndOpenOne();
@@ -527,12 +680,17 @@ class MidiProviderTest {
                 throw new IllegalStateException("in use by another program");
             }
             this.listener = listener;
-            return new FakeConnection(id);
+            return new FakeConnection(id, sent);
         }
 
+        /** As the platform transports' input loops do: a listener that throws is told of it through onError. */
         void feed(int status, int data1, int data2) {
             if (listener != null) {
-                listener.onShort(new MidiMessage(status, data1, data2));
+                try {
+                    listener.onShort(new MidiMessage(status, data1, data2));
+                } catch (RuntimeException e) {
+                    listener.onError(e);
+                }
             }
         }
 
@@ -546,19 +704,24 @@ class MidiProviderTest {
             listener = null;
         }
 
+        /** Everything sent to any open connection, short messages as their three bytes. */
+        final List<byte[]> sent = new java.util.concurrent.CopyOnWriteArrayList<>();
+
         private static final class FakeConnection implements MidiConnection {
             private final String id;
+            private final List<byte[]> sent;
             private boolean open = true;
 
-            private FakeConnection(String id) {
+            private FakeConnection(String id, List<byte[]> sent) {
                 this.id = id;
+                this.sent = sent;
             }
 
             @Override public String deviceId() { return id; }
             @Override public boolean isOpen() { return open; }
-            @Override public boolean canSend() { return false; }
-            @Override public void send(MidiMessage message) { }
-            @Override public void sendSysex(byte[] data) { }
+            @Override public boolean canSend() { return open; }
+            @Override public void send(MidiMessage m) { sent.add(new byte[] { (byte) m.status(), (byte) m.data1(), (byte) m.data2() }); }
+            @Override public void sendSysex(byte[] data) { sent.add(data.clone()); }
             @Override public void close() { open = false; }
         }
     }
@@ -567,7 +730,16 @@ class MidiProviderTest {
     private static final class RecordingEvent implements Event<Object> {
         private final List<Object> fired = new ArrayList<>();
 
-        @Override public void fire(Object event) { fired.add(event); }
+        /** Makes input events throw, as a failing observer would. */
+        boolean failInput;
+
+        @Override
+        public void fire(Object event) {
+            fired.add(event);
+            if (failInput && (event instanceof KnobRotateEvent || event instanceof ButtonPressEvent)) {
+                throw new IllegalStateException("observer failed");
+            }
+        }
         @Override public <U> CompletionStage<U> fireAsync(U event) { fired.add(event); return null; }
         @Override public <U> CompletionStage<U> fireAsync(U event, jakarta.enterprise.event.NotificationOptions options) { fired.add(event); return null; }
         @Override public Event<Object> select(Annotation... qualifiers) { return this; }

@@ -74,8 +74,8 @@ public class SoftTakeover {
                 required.remove(control, cmd);
                 continue;
             }
-            var current = readable.readLevel();
-            if (pickup.allow(target, current, now, readable.levelTarget())) {
+            var current = readable.readLevel(serial, knob);
+            if (pickup.allow(target, current, now, readable.levelTarget(serial, knob))) {
                 allowed.add(cmd);
                 required.remove(control, cmd); // picked up: from here on the setting decides again
             } else if (waiting == null && current != null) {
@@ -109,7 +109,7 @@ public class SoftTakeover {
      * The raw control position (0..255) whose level for {@code cmd} comes closest to {@code level}: where the control has
      * to go, in the units the control and the overlay use, whatever curve, trim or inversion sits in between.
      */
-    static int positionFor(DialValue dial, Command cmd, float level) {
+    public static int positionFor(DialValue dial, Command cmd, float level) {
         var best = 0;
         var bestDistance = Float.MAX_VALUE;
         for (var position = 0; position <= 255; position++) {

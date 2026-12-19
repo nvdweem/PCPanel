@@ -6,7 +6,11 @@ import java.util.Optional;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.getpcpanel.commands.Commands;
+import com.getpcpanel.profile.dto.Bank;
+import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
@@ -47,6 +51,8 @@ import one.util.streamex.StreamEx;
 public class BaseLayerService {
     @Inject
     SaveService saveService;
+    @Inject
+    public BankService banks;
 
     /** The device's base-layer profile, if one is flagged. */
     public Optional<Profile> baseLayer(String serial) {
@@ -70,13 +76,76 @@ public class BaseLayerService {
     }
 
     // ── instance API (resolves the base layer from persistence) ──────────────────
+    /** The control's dial actions: those of its active bank. */
     @Nullable
     public Commands effectiveDial(String serial, Profile active, int knob) {
+        var bank = activeBankEntry(serial, active, knob);
+        if (bank != null) {
+            return bank.getDialData() == null ? Commands.EMPTY : bank.getDialData();
+        }
         return effectiveDial(active, fallbackFor(serial, active), knob);
     }
 
+    /** The control's press actions: those of its active bank when the bank has its own. */
     public Commands effectiveButton(String serial, Profile active, int button) {
+        var bank = activeBankEntry(serial, active, button);
+        if (bank != null && bank.getButtonData() != null) {
+            return bank.getButtonData();
+        }
         return effectiveButton(active, fallbackFor(serial, active), button);
+    }
+
+    /** The banks the control runs: the active profile's, else the base layer's; null when it has none. */
+    @Nullable
+    public ControlBanks controlBanks(String serial, Profile active, int control) {
+        var own = active.getBanks().get(control);
+        if (own != null && !own.getBanks().isEmpty()) {
+            return own;
+        }
+        var base = fallbackFor(serial, active);
+        var inherited = base == null ? null : base.getBanks().get(control);
+        return inherited != null && !inherited.getBanks().isEmpty() ? inherited : null;
+    }
+
+    /** The index of the bank the control runs, 0 for its own actions; an index past its banks is the first bank. */
+    public int activeBank(String serial, Profile active, int control) {
+        var cb = controlBanks(serial, active, control);
+        if (cb == null || banks == null) {
+            return 0;
+        }
+        var index = banks.activeIndex(serial, control);
+        return index > 0 && index <= cb.getBanks().size() ? index : 0;
+    }
+
+    /** The name of the bank the control runs, or null when the control has no banks. */
+    @Nullable
+    public String activeBankName(String serial, Profile active, int control) {
+        var cb = controlBanks(serial, active, control);
+        if (cb == null) {
+            return null;
+        }
+        var index = activeBank(serial, active, control);
+        var name = index == 0 ? cb.getFirstName() : cb.getBanks().get(index - 1).getName();
+        return StringUtils.defaultIfBlank(name, "Bank " + (index + 1));
+    }
+
+    /**
+     * Puts {@code commands} in place of the dial actions of the bank the control runs, when that is a further bank; false
+     * when it runs its own actions, which the caller writes as usual.
+     */
+    public boolean setActiveBankDial(String serial, Profile active, int control, Commands commands) {
+        var bank = activeBankEntry(serial, active, control);
+        if (bank == null) {
+            return false;
+        }
+        bank.setDialData(commands);
+        return true;
+    }
+
+    @Nullable
+    private Bank activeBankEntry(String serial, Profile active, int control) {
+        var index = activeBank(serial, active, control);
+        return index == 0 ? null : controlBanks(serial, active, control).getBanks().get(index - 1);
     }
 
     @Nullable
@@ -99,7 +168,18 @@ public class BaseLayerService {
     }
 
     public Map<Integer, Commands> effectiveDialData(String serial, Profile active) {
-        return effectiveDialData(active, fallbackFor(serial, active));
+        var base = fallbackFor(serial, active);
+        var data = effectiveDialData(active, base);
+        var banked = new java.util.TreeSet<>(active.getBanks().keySet());
+        if (base != null) {
+            banked.addAll(base.getBanks().keySet());
+        }
+        for (var control : banked) {
+            if (activeBank(serial, active, control) > 0) {
+                data.put(control, effectiveDial(serial, active, control));
+            }
+        }
+        return data;
     }
 
     /**

@@ -65,4 +65,14 @@ class XTouchOneTemplateTest {
         assertEquals(2, text.size(), "both lines of the strip");
         assertEquals('P', text.getFirst()[7]);
     }
+
+    @Test
+    void eachLineOfTheTextGoesToItsOwnLine() {
+        var text = new MidiTemplateCodec(template()).encodeText("display", "Alice\nMuted");
+
+        assertEquals('A', text.getFirst()[7]);
+        assertEquals(0x00, text.getFirst()[6], "first line at offset 0");
+        assertEquals('M', text.get(1)[7]);
+        assertEquals(0x38, text.get(1)[6], "second line at offset 0x38");
+    }
 }

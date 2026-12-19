@@ -633,9 +633,25 @@ export class CommandFieldsComponent {
         { value: 'mic', label: 'Your mic' }, { value: 'output', label: 'Your output' }, ...this.discordUserOpts(),
       ];
       case 'profiles': return this.profiles().map(p => ({ value: p, label: p }));
+      case 'banks': return this.bankOpts();
       case 'ha-servers': return (this.data.haServers.value() ?? []).map(s => ({ value: s.id, label: s.name }));
       default: return [];
     }
+  }
+
+  /** A step through the target control's banks, or one of them, as the active profile names them. */
+  private bankOpts(): SelectOption[] {
+    const context = this.templateContext();
+    const chosen = Number(this.val('control') ?? -1);
+    const control = chosen >= 0 ? chosen : context?.control;
+    const snap = context?.serial ? this.deviceState.devices()[context.serial] : undefined;
+    const banks = control === undefined || control === null ? undefined : snap?.currentProfileSnapshot?.banks?.[String(control)];
+    return [
+      { value: 'next', label: 'Next bank' },
+      { value: 'previous', label: 'Previous bank' },
+      { value: 'first', label: banks?.firstName || 'Bank 1' },
+      ...(banks?.banks ?? []).map((b, i) => ({ value: b.id, label: b.name || `Bank ${i + 2}` })),
+    ];
   }
 
   /** The strips or buses (per the command's `ct`) by 0-based index, named as Voicemeeter labels them when connected. */

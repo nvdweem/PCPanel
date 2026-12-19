@@ -13,7 +13,7 @@ export type CommandKind = 'dial' | 'button';
 export type Integration = 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'homeassistant' | 'sonar';
 export type LiveSource =
   | 'obs-scenes' | 'obs-sources' | 'vm-advanced' | 'vm-advanced-buttons' | 'vm-indices'
-  | 'wl-channels' | 'wl-inputs' | 'wl-mixes' | 'wl-outputs' | 'profiles'
+  | 'wl-channels' | 'wl-inputs' | 'wl-mixes' | 'wl-outputs' | 'profiles' | 'banks'
   | 'discord-users' | 'discord-channels' | 'discord-mute-targets' | 'discord-volume-targets'
   | 'ha-servers';
 
@@ -210,6 +210,14 @@ const FIELD_DEFS: FieldDef_[] = [
     type: P + 'CommandProfile',
     buildEmpty: () => ({ _type: P + 'CommandProfile', profile: '' }),
     fields: [{ kind: 'select-live', key: 'profile', label: 'Profile', source: 'profiles' }],
+  },
+  {
+    type: 'profile.select-bank',
+    buildEmpty: () => ({ _type: 'profile.select-bank', control: -1, bank: 'next' }),
+    fields: [
+      { kind: 'control', key: 'control', label: 'Control', defaultLabel: 'This control' },
+      { kind: 'select-live', key: 'bank', label: 'Bank', source: 'banks' },
+    ],
   },
   {
     type: P + 'CommandAnalogBands',
@@ -462,6 +470,31 @@ const FIELD_DEFS: FieldDef_[] = [
     fields: [
       { kind: 'select-live', key: 'target', label: 'Target', source: 'discord-volume-targets', searchable: true },
       { kind: 'toggle', key: 'clearMuteOnChange', label: 'Unmute/undeafen when changed' },
+    ],
+  },
+  {
+    type: 'discord.select-user',
+    buildEmpty: () => ({ _type: 'discord.select-user', control: -1, step: 'next' }),
+    fields: [
+      { kind: 'control', key: 'control', label: 'Control', defaultLabel: 'This control' },
+      { kind: 'select', key: 'step', label: 'Member', options: [
+        { value: 'next', label: 'Next member' },
+        { value: 'previous', label: 'Previous member' },
+        { value: 'first', label: 'First member' },
+      ] },
+    ],
+  },
+  {
+    type: 'discord.selected-user-volume',
+    buildEmpty: () => ({ _type: 'discord.selected-user-volume', clearMuteOnChange: false, dialParams: dialParams(), invert: false }),
+    fields: [{ kind: 'toggle', key: 'clearMuteOnChange', label: 'Unmute when changed' }],
+  },
+  {
+    type: 'discord.selected-user-mute',
+    buildEmpty: () => ({ _type: 'discord.selected-user-mute', control: -1, muteType: 'toggle' }),
+    fields: [
+      { kind: 'control', key: 'control', label: 'Control', defaultLabel: 'This control' },
+      { kind: 'mute', key: 'muteType', label: 'Action' },
     ],
   },
   {

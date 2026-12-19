@@ -16,6 +16,7 @@ public class ProfileCommandModule implements CommandModule {
     @Override
     public List<Class<? extends Command>> commandTypes() {
         return List.of(
-                CommandProfile.class);
+                CommandProfile.class,
+                CommandSelectBank.class);
     }
 }

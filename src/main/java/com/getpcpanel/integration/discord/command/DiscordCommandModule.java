@@ -17,6 +17,9 @@ public class DiscordCommandModule implements CommandModule {
     public List<Class<? extends Command>> commandTypes() {
         return List.of(
                 CommandDiscordJoinVoice.class,
+                CommandDiscordSelectUser.class,
+                CommandDiscordSelectedUserVolume.class,
+                CommandDiscordSelectedUserMute.class,
                 CommandDiscordLeaveVoice.class,
                 CommandDiscordMute.class,
                 CommandDiscordScreenShare.class,

@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1, "id": "feedback", "name": "Feedback device",
+  "layout": { "width": 100, "height": 100 },
+  "controls": [
+    { "id": "fader", "kind": "fader", "input": { "type": "pitchBend", "channel": 0, "number": 0 },
+      "outputs": [ { "recipe": "sameAsInput" } ], "rect": { "x": 0, "y": 0, "w": 10, "h": 10 } },
+    { "id": "touch", "kind": "touch", "input": { "type": "note", "channel": 0, "number": 104 },
+      "outputs": [], "rect": { "x": 10, "y": 0, "w": 10, "h": 10 } },
+    { "id": "pan", "kind": "encoder", "input": { "type": "cc", "channel": 0, "number": 16, "encoding": "signMagnitude", "step": 4 },
+      "outputs": [ { "recipe": "mackieRing", "number": 48 } ], "rect": { "x": 20, "y": 0, "w": 10, "h": 10 } },
+    { "id": "play", "kind": "button", "input": { "type": "note", "channel": 0, "number": 94 },
+      "outputs": [ { "recipe": "noteLed" } ], "rect": { "x": 30, "y": 0, "w": 10, "h": 10 } },
+    { "id": "strip", "kind": "display", "outputs": [ { "recipe": "mackieScribble", "line": 0, "width": 7 } ],
+      "rect": { "x": 40, "y": 0, "w": 10, "h": 10 } }
+  ]
+}
