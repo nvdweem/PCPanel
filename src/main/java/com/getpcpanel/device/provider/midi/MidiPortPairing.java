@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
@@ -32,14 +34,29 @@ public final class MidiPortPairing {
     }
 
     public static List<Paired> pair(List<RawPort> inputs, List<RawPort> outputs) {
+        return pair(inputs, outputs, (in, out) -> false);
+    }
+
+    /**
+     * Pairs as {@link #pair(List, List)}, but an output that {@code samePhysical} says belongs to the same device as an
+     * input (macOS: the same entity) goes with that input before any name is compared.
+     */
+    public static List<Paired> pair(List<RawPort> inputs, List<RawPort> outputs, BiPredicate<RawPort, RawPort> samePhysical) {
         var unpairedOutputs = new ArrayList<>(outputs);
         var pairs = new ArrayList<RawPort[]>();
         for (var in : inputs) {
+            pairs.add(new RawPort[] { in, takeFirst(unpairedOutputs, out -> samePhysical.test(in, out)) });
+        }
+        for (var pair : pairs) {
+            if (pair[1] != null) {
+                continue;
+            }
+            var in = pair[0];
             var out = take(unpairedOutputs, in.name(), RawPort::name);
             if (out == null) {
                 out = take(unpairedOutputs, baseName(in.name()), o -> baseName(o.name()));
             }
-            pairs.add(new RawPort[] { in, out });
+            pair[1] = out;
         }
         for (var out : unpairedOutputs) {
             pairs.add(new RawPort[] { null, out });
@@ -67,9 +84,14 @@ public final class MidiPortPairing {
 
     @Nullable
     private static RawPort take(List<RawPort> candidates, String key, Function<RawPort, String> keyOf) {
+        return takeFirst(candidates, candidate -> keyOf.apply(candidate).equals(key));
+    }
+
+    @Nullable
+    private static RawPort takeFirst(List<RawPort> candidates, Predicate<RawPort> match) {
         for (var it = candidates.iterator(); it.hasNext(); ) {
             var candidate = it.next();
-            if (keyOf.apply(candidate).equals(key)) {
+            if (match.test(candidate)) {
                 it.remove();
                 return candidate;
             }

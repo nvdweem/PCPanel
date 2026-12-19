@@ -72,6 +72,28 @@ class MidiPortPairingTest {
     }
 
     @Test
+    void samePhysicalDeviceWinsOverName() {
+        // Two identical controllers listed in opposite order: the predicate (macOS: same entity) pairs them right.
+        var paired = MidiPortPairing.pair(
+                List.of(new RawPort("X-Touch One", 1), new RawPort("X-Touch One", 2)),
+                List.of(new RawPort("X-Touch One", 2), new RawPort("X-Touch One", 1)),
+                (in, out) -> in.handle().equals(out.handle()));
+
+        assertEquals(2, paired.size());
+        assertEquals(1, paired.get(0).out().handle());
+        assertEquals(2, paired.get(1).out().handle());
+        assertEquals("X-Touch One #2", paired.get(1).id());
+    }
+
+    @Test
+    void namePairingStillAppliesWithoutPhysicalMatch() {
+        var paired = MidiPortPairing.pair(List.of(new RawPort("A In", 1)), List.of(new RawPort("A Out", 2)), (in, out) -> false);
+
+        assertEquals(1, paired.size());
+        assertNotNull(paired.getFirst().out());
+    }
+
+    @Test
     void baseNameStripsWindowsPrefixAndDirectionSuffix() {
         assertEquals("x-touch", MidiPortPairing.baseName("MIDIIN3 (X-Touch)"));
         assertEquals("launchpad", MidiPortPairing.baseName("Launchpad Output"));

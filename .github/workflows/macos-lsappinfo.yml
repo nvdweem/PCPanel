@@ -1,6 +1,7 @@
 # Runs the macOS-only tests that need the real OS on GitHub's macOS images: the process lookup
 # (OsxProcessHelper) against lsappinfo (the frontmost app and the running-app list), the system media-key
-# NSEvents (built, never posted) and the Accessibility check with its prompt options.
+# NSEvents (built, never posted), the Accessibility check with its prompt options, and the CoreMIDI transport against
+# a virtual source and destination.
 # Manual only: macOS runners are the expensive ones. The test log prints the raw lsappinfo output of
 # each image, which shows the format a macOS version answers in.
 
@@ -38,5 +39,5 @@ jobs:
       - name: Test against macOS
         run: >
           ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.mactest=true
-          -Dtest='OsxProcessHelperMacTest,OsxProcessHelperTest,OsxSystemMediaKeysMacTest,OsxPermissionHelperMacTest,CoreAudioWrapperMacTest,MacWakeDisplaysMacTest' -Dsurefire.failIfNoSpecifiedTests=false
+          -Dtest='OsxProcessHelperMacTest,OsxProcessHelperTest,OsxSystemMediaKeysMacTest,OsxPermissionHelperMacTest,CoreAudioWrapperMacTest,MacWakeDisplaysMacTest,OsxMidiTransportMacTest' -Dsurefire.failIfNoSpecifiedTests=false
 
