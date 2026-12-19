@@ -2,6 +2,8 @@ package com.getpcpanel.profile.setup;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -20,6 +22,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.setup.dto.SetupExport;
 import com.getpcpanel.report.ProfileRedactor;
 
@@ -36,9 +40,16 @@ public class SetupExporter {
     private static final Set<String> DISCORD_PERSONAL = Set.of("username", "target", "userId", "channelId", "channelName", "guildId", "guildName");
     private static final Pattern ENDPOINT_ID = Pattern.compile("\\{0\\.0\\.[01]\\.00000000}\\.\\{[0-9a-fA-F-]{36}}");
     private static final Pattern SECRET_PARAM = Pattern.compile("(?i).*(password|passwd|secret|token|key|auth|sig|signature|session|credential).*");
+    private static final Pattern USER_INFO = Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@?#]*@");
+    /** A JSON string field: group 1 is the name with its colon, group 2 the bare name. */
+    private static final Pattern JSON_SECRET = Pattern.compile("(\"([^\"\\\\]+)\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"");
     private static final Pattern SECRET_HEADER = Pattern.compile("(?i)(authorization|proxy-authorization|cookie|.*token.*|.*key.*|.*secret.*|.*auth.*)");
 
-    public record Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord) {
+    /** {@code curves} is the user's curve library; the ones the profile's controls use go along. */
+    public record Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves) {
+        public Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord) {
+            this(name, author, description, keepDiscord, List.of());
+        }
     }
 
     private final ObjectMapper mapper;
@@ -61,9 +72,11 @@ public class SetupExporter {
         put(controls, ids, "settings", profile.getKnobSettings());
         put(controls, ids, "banks", profile.getBanks());
         put(controls, ids, "output", profile.getOutputData());
-        references.toIds(controls, ids::idOf);
-
         var review = new ArrayList<String>();
+        var unnamed = references.toIds(controls, ids::idOf);
+        if (unnamed > 0) {
+            review.add("left out " + unnamed + (unnamed == 1 ? " action" : " actions") + " naming a control this device has no name for");
+        }
         var discordNames = new TreeSet<String>();
         controls.fields().forEachRemaining(control -> clean(control.getKey(), control.getValue(), options.keepDiscord(), endpointName, review, discordNames));
 
@@ -79,6 +92,11 @@ public class SetupExporter {
         }
         setup.put("target", SetupTarget.of(descriptor));
         setup.set("controls", controls);
+        var used = profile.getKnobSettings().values().stream().filter(Objects::nonNull).map(KnobSetting::getCurve).filter(Objects::nonNull).collect(Collectors.toSet());
+        var curves = options.curves().stream().filter(c -> c != null && used.contains(c.id())).toList();
+        if (!curves.isEmpty()) {
+            setup.set("curves", mapper.valueToTree(curves));
+        }
         try {
             return new SetupExport(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(setup), List.copyOf(review), List.copyOf(discordNames));
         } catch (Exception e) {
@@ -110,7 +128,9 @@ public class SetupExporter {
         if (node instanceof ArrayNode array) {
             for (var i = array.size() - 1; i >= 0; i--) {
                 var element = array.get(i);
-                if (element instanceof ObjectNode command && !keepDiscord && namesDiscordMember(command)) {
+                if (element.isTextual() && ENDPOINT_ID.matcher(element.asText()).find()) {
+                    array.set(i, TextNode.valueOf(nameEndpoints(control, element.asText(), endpointName, review)));
+                } else if (element instanceof ObjectNode command && !keepDiscord && namesDiscordMember(command)) {
                     review.add(control + ": left out a Discord action naming a member or channel");
                     array.remove(i);
                 } else {
@@ -123,6 +143,11 @@ public class SetupExporter {
             return;
         }
         var type = object.path("_type").asText("");
+        if ("output.http-request".equals(type)) {
+            object.put("headers", cleanHeaders(object.path("headers").asText("")));
+            object.put("url", cleanUrl(object.path("url").asText("")));
+            object.put("body", cleanBody(object.path("body").asText("")));
+        }
         reviewCommand(control, type, object, review);
         if (type.toLowerCase(Locale.ROOT).contains("discord")) {
             DISCORD_PERSONAL.forEach(f -> {
@@ -135,23 +160,51 @@ public class SetupExporter {
         if (type.startsWith("homeassistant.")) {
             object.remove("server");
         }
-        if ("output.http-request".equals(type)) {
-            object.put("headers", cleanHeaders(object.path("headers").asText("")));
-            object.put("url", cleanUrl(object.path("url").asText("")));
-        }
         var names = new ArrayList<String>();
         object.fieldNames().forEachRemaining(names::add);
+        var audio = isAudioCommand(type);
         for (var name : names) {
             var value = object.get(name);
+            if (audio && !name.endsWith("Name")) { // a device id of another platform (a PulseAudio sink) as its device's name
+                if (value.isTextual() && !ENDPOINT_ID.matcher(value.asText()).find() && endpointName.apply(value.asText()) != null) {
+                    object.put(name, endpointName.apply(value.asText()));
+                    continue;
+                }
+                if (value instanceof ArrayNode list) {
+                    for (var i = 0; i < list.size(); i++) {
+                        var element = list.get(i);
+                        if (element.isTextual() && !ENDPOINT_ID.matcher(element.asText()).find() && endpointName.apply(element.asText()) != null) {
+                            list.set(i, TextNode.valueOf(endpointName.apply(element.asText())));
+                        }
+                    }
+                }
+            }
             if (value.isTextual() && ProfileRedactor.SECRET_FIELD.matcher(name).matches()) {
                 object.remove(name);
             } else if (value.isTextual() && ENDPOINT_ID.matcher(value.asText()).find()) {
-                var text = ENDPOINT_ID.matcher(value.asText()).replaceAll(m -> StringUtils.defaultString(endpointName.apply(m.group())).replace("$", "\\$"));
-                object.set(name, TextNode.valueOf(text));
+                object.set(name, TextNode.valueOf(nameEndpoints(control, value.asText(), endpointName, review)));
             } else {
                 clean(control, value, keepDiscord, endpointName, review, discordNames);
             }
         }
+    }
+
+    /** Windows audio endpoint ids in {@code text} as their device's name; an id of a device not connected now stays, listed. */
+    private static String nameEndpoints(String control, String text, Function<String, String> endpointName, List<String> review) {
+        return ENDPOINT_ID.matcher(text).replaceAll(m -> {
+            var name = endpointName.apply(m.group());
+            if (name == null) {
+                review.add(control + ": an audio device that isn't connected now, kept as its id (the importer picks one)");
+                return m.group().replace("$", "\\$");
+            }
+            return name.replace("\\", "\\\\").replace("$", "\\$");
+        });
+    }
+
+    /** Whether {@code type} is a volume-feature action, whose fields may name audio devices. */
+    private boolean isAudioCommand(String type) {
+        var clazz = references.typeOf(type);
+        return clazz != null && clazz.getName().contains(".volume.");
     }
 
     private static boolean namesDiscordMember(ObjectNode command) {
@@ -165,21 +218,26 @@ public class SetupExporter {
         switch (type) {
             case "program.run" -> review.add(control + ": runs " + command.path("command").asText(""));
             case "program.shortcut" -> review.add(control + ": opens " + command.path("shortcut").asText(""));
-            case "output.http-request" -> review.add(control + ": sends a request to " + host(command.path("url").asText("")));
-            case "mqtt.publish" -> review.add(control + ": publishes to MQTT topic " + command.path("topic").asText(""));
+            case "output.http-request" -> review.add(control + ": sends " + command.path("method").asText("") + " " + command.path("url").asText("")
+                                                     + excerpt(command.path("body").asText("")));
+            case "mqtt.publish" -> review.add(control + ": publishes" + excerpt(command.path("payload").asText("")) + " to MQTT topic " + command.path("topic").asText(""));
+            case "homeassistant.action", "homeassistant.value" -> review.add(control + ": runs Home Assistant" + excerpt(command.path("action").asText("")));
+            case "keyboard.keystroke" -> review.add(control + ": types" + excerpt(command.path("keystroke").asText("") + " " + command.path("text").asText("")));
             case "osc.send" -> review.add(control + ": sends OSC " + command.path("address").asText(""));
             default -> {
             }
         }
     }
 
-    private static String host(String url) {
-        try {
-            var host = java.net.URI.create(url.trim()).getHost();
-            return host == null ? url : host;
-        } catch (IllegalArgumentException e) {
-            return url;
-        }
+    private static String excerpt(String text) {
+        var t = text.strip();
+        return t.isEmpty() ? "" : " " + (t.length() > 200 ? t.substring(0, 200) + "…" : t);
+    }
+
+    /** A request body with the values of secret-named fields (JSON or form) removed. */
+    static String cleanBody(String body) {
+        var json = JSON_SECRET.matcher(body).replaceAll(m -> SECRET_PARAM.matcher(m.group(2)).matches() ? m.group(1) + "\"\"" : m.group().replace("\\", "\\\\").replace("$", "\\$"));
+        return json.contains("{") || !json.contains("=") ? json : cleanParams(json);
     }
 
     static String cleanHeaders(String headers) {
@@ -194,20 +252,25 @@ public class SetupExporter {
     }
 
     static String cleanUrl(String url) {
+        url = USER_INFO.matcher(url).replaceFirst("$1");
         var query = url.indexOf('?');
         if (query < 0) {
             return url;
         }
         var fragment = url.indexOf('#', query);
         var end = fragment < 0 ? url.length() : fragment;
-        var params = url.substring(query + 1, end).split("&", -1);
+        return url.substring(0, query + 1) + cleanParams(url.substring(query + 1, end)) + url.substring(end);
+    }
+
+    private static String cleanParams(String query) {
+        var params = query.split("&", -1);
         for (var i = 0; i < params.length; i++) {
             var eq = params[i].indexOf('=');
             var name = eq < 0 ? params[i] : params[i].substring(0, eq);
-            if (eq >= 0 && SECRET_PARAM.matcher(name).matches()) {
+            if (eq >= 0 && SECRET_PARAM.matcher(name.strip()).matches()) {
                 params[i] = name + "=";
             }
         }
-        return url.substring(0, query + 1) + String.join("&", params) + url.substring(end);
+        return String.join("&", params);
     }
 }

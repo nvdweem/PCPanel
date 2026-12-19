@@ -1,6 +1,7 @@
 package com.getpcpanel.device.provider.midi.platform.linux;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
@@ -305,7 +306,7 @@ public class AlsaMidiTransport implements MidiTransport {
             var offset = 0;
             while (offset < data.length) {
                 event.clear();
-                var chunk = java.util.Arrays.copyOfRange(data, offset, data.length);
+                var chunk = Arrays.copyOfRange(data, offset, data.length);
                 var used = alsa.snd_midi_event_encode(encoder, chunk, chunk.length, event);
                 if (used <= 0) {
                     log.debug("MIDI send failed: encode returned {}", used);

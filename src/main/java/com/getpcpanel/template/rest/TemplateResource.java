@@ -13,6 +13,7 @@ import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.template.TemplateCatalog;
 import com.getpcpanel.template.TemplateFunctions;
 import com.getpcpanel.template.TemplateScope;
+import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.template.TemplateService;
 import com.getpcpanel.template.rest.dto.TemplateCatalogDto;
 import com.getpcpanel.template.rest.dto.TemplatePreviewDto;
@@ -41,6 +42,7 @@ public class TemplateResource {
     @Inject BaseLayerService baseLayer;
     @Inject DeviceHolder devices;
     @Inject CurveService curves;
+    @Inject FeedbackService feedback;
 
     @GET
     @Path("/catalog")
@@ -59,11 +61,13 @@ public class TemplateResource {
     }
 
     /** The scope a template of this control's {@code slot} renders in, from the control's saved actions and current position. */
-    private TemplateScope scope(@Nullable String serial, int control, @Nullable String slot, @Nullable Double min, @Nullable Double max, @Nullable String formula) {
+    private TemplateScope scope(@Nullable String serial, int index, @Nullable String slot, @Nullable Double min, @Nullable Double max, @Nullable String formula) {
         if (StringUtils.isBlank(serial)) {
             return TemplateScope.EMPTY;
         }
-        var kind = StringUtils.defaultIfBlank(slot, "rotate");
+        var display = "display".equals(slot); // a display's text renders for the control it belongs with, as a dial
+        var control = display ? feedback.displayControl(serial, index) : index;
+        var kind = display ? "rotate" : StringUtils.defaultIfBlank(slot, "rotate");
         var button = kind.equals("press") || kind.equals("dblpress") || kind.equals("release") || kind.equals("hold");
         var profile = saveService.getProfile(serial).orElse(null);
         Commands commands = profile == null ? null : switch (kind) {

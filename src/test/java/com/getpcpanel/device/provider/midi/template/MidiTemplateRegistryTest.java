@@ -26,6 +26,28 @@ class MidiTemplateRegistryTest {
     }
 
     @Test
+    void anImportWithATakenIdBecomesACopy() {
+        var first = registry.importUser(template("builtin", "Shared"));
+        var second = registry.importUser(template("builtin", "Shared"));
+
+        assertEquals("builtin-copy", first.id());
+        assertEquals("Shared (copy)", first.name());
+        assertEquals("builtin-copy-2", second.id());
+        assertTrue(registry.find("builtin-copy-2").isPresent());
+    }
+
+    @Test
+    void anImportWithANewIdKeepsIt() {
+        assertEquals("fresh", registry.importUser(template("fresh", "Fresh")).id());
+    }
+
+    @Test
+    void anOversizedOrBrokenImportIsRefused() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> registry.importUser("{" + " ".repeat(300 * 1024) + "}"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> registry.importUser("not json"));
+    }
+
+    @Test
     void loadsBuiltInsFromIndex() {
         var found = registry.find("builtin");
 

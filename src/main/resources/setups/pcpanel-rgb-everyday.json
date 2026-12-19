@@ -55,7 +55,8 @@
           {
             "_type": "volume.process",
             "processName": [
-              "Discord.exe"
+              "Discord.exe",
+              "Discord"
             ],
             "isUnMuteOnVolumeChange": false,
             "dialParams": {
@@ -69,7 +70,8 @@
           {
             "_type": "volume.process-mute",
             "processName": [
-              "Discord.exe"
+              "Discord.exe",
+              "Discord"
             ],
             "muteType": "toggle"
           }
@@ -82,7 +84,8 @@
           {
             "_type": "volume.process",
             "processName": [
-              "Spotify.exe"
+              "Spotify.exe",
+              "spotify"
             ],
             "isUnMuteOnVolumeChange": false,
             "dialParams": {
@@ -96,7 +99,8 @@
           {
             "_type": "volume.process-mute",
             "processName": [
-              "Spotify.exe"
+              "Spotify.exe",
+              "spotify"
             ],
             "muteType": "toggle"
           }

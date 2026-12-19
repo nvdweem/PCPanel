@@ -2,29 +2,31 @@ package com.getpcpanel.device.rest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
-import java.util.Optional;
 
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.integration.device.BrightnessService;
+import com.getpcpanel.profile.BankService;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.LightingChangedToDefaultEvent;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.KnobSetting;
-import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.OutputSetting;
+import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent.Kinds;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent;
 import com.getpcpanel.rest.EventBroadcaster.BanksChangedEvent;
-import com.getpcpanel.rest.EventBroadcaster.OutputChangedEvent;
-import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent.Kinds;
 import com.getpcpanel.rest.EventBroadcaster.DeviceRenamedEvent;
-import com.getpcpanel.rest.EventBroadcaster.LightingChangedEvent;
 import com.getpcpanel.rest.EventBroadcaster.KnobSettingChangedEvent;
+import com.getpcpanel.rest.EventBroadcaster.LightingChangedEvent;
+import com.getpcpanel.rest.EventBroadcaster.OutputChangedEvent;
 import com.getpcpanel.rest.EventBroadcaster.VisualColorsChangedEvent;
 import com.getpcpanel.rest.model.dto.ControlAssignmentsUpdateDto;
 import com.getpcpanel.rest.model.dto.DeviceDto;
@@ -53,6 +55,7 @@ import one.util.streamex.StreamEx;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class DeviceResource {
+    @Inject BankService bankService;
     @Inject DeviceHolder deviceHolder;
     @Inject SaveService saveService;
     @Inject BrightnessService brightnessService;
@@ -371,7 +374,7 @@ public class DeviceResource {
      * profile/lighting operations work without a live device. Falls back to a solid-color default
      * when capabilities were never back-filled (e.g. a legacy save for a device never reconnected).
      */
-    public static java.util.function.Supplier<LightingConfig> defaultLightingFor(DeviceSave deviceSave) {
+    public static Supplier<LightingConfig> defaultLightingFor(DeviceSave deviceSave) {
         var caps = deviceSave.getCapabilities();
         return caps == null
                 ? () -> LightingConfig.createAllColor("#0065FF")
@@ -432,6 +435,10 @@ public class DeviceResource {
         }
 
         if (update.banks() != null) {
+            var deviceSave = saveService.get().getDeviceSave(serial);
+            if (deviceSave != null && (profileName.equals(deviceSave.getCurrentProfileName()) || profile.isBaseLayer())) { // the banks it runs
+                bankService.follow(serial, index, profile.getBanks().get(index), update.banks());
+            }
             if ((update.banks().getBanks() == null || update.banks().getBanks().isEmpty()) && StringUtils.isBlank(update.banks().getFirstName())) {
                 profile.getBanks().remove(index);
             } else {

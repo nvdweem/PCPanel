@@ -292,8 +292,8 @@
             } ]
           }
         },
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -555,13 +555,13 @@
           }
         },
         "outputData" : {
-          "63" : {
-            "text" : "text-65",
-            "condition" : "condition-64"
-          },
           "66" : {
             "text" : "text-68",
             "condition" : "condition-67"
+          },
+          "63" : {
+            "text" : "text-65",
+            "condition" : "condition-64"
           }
         },
         "banks" : {
@@ -586,8 +586,8 @@
             } ]
           }
         },
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -1842,29 +1842,93 @@
           }
         },
         "banks" : {
-          "45" : {
-            "firstName" : "firstName-50",
-            "banks" : [ {
-              "id" : "id-46",
-              "name" : "name-47"
-            }, {
-              "id" : "id-48",
-              "name" : "name-49"
-            } ]
-          },
           "51" : {
             "firstName" : "firstName-56",
             "banks" : [ {
               "id" : "id-52",
-              "name" : "name-53"
+              "name" : "name-53",
+              "dialData" : {
+                "commands" : [ {
+                  "_type" : "device.brightness",
+                  "dialParams" : {
+                    "invert" : true,
+                    "moveStart" : 134,
+                    "moveEnd" : 135
+                  },
+                  "invert" : true
+                } ],
+                "type" : "allAtOnce"
+              },
+              "buttonData" : {
+                "commands" : [ {
+                  "_type" : "program.end-program",
+                  "specific" : true,
+                  "name" : "name-136"
+                } ],
+                "type" : "allAtOnce"
+              }
             }, {
               "id" : "id-54",
-              "name" : "name-55"
+              "name" : "name-55",
+              "dialData" : {
+                "commands" : [ {
+                  "_type" : "device.brightness",
+                  "dialParams" : {
+                    "invert" : true,
+                    "moveStart" : 134,
+                    "moveEnd" : 135
+                  },
+                  "invert" : true
+                } ],
+                "type" : "allAtOnce"
+              }
+            } ]
+          },
+          "45" : {
+            "firstName" : "firstName-50",
+            "banks" : [ {
+              "id" : "id-46",
+              "name" : "name-47",
+              "dialData" : {
+                "commands" : [ {
+                  "_type" : "device.brightness",
+                  "dialParams" : {
+                    "invert" : true,
+                    "moveStart" : 134,
+                    "moveEnd" : 135
+                  },
+                  "invert" : true
+                } ],
+                "type" : "allAtOnce"
+              },
+              "buttonData" : {
+                "commands" : [ {
+                  "_type" : "program.end-program",
+                  "specific" : true,
+                  "name" : "name-136"
+                } ],
+                "type" : "allAtOnce"
+              }
+            }, {
+              "id" : "id-48",
+              "name" : "name-49",
+              "dialData" : {
+                "commands" : [ {
+                  "_type" : "device.brightness",
+                  "dialParams" : {
+                    "invert" : true,
+                    "moveStart" : 134,
+                    "moveEnd" : 135
+                  },
+                  "invert" : true
+                } ],
+                "type" : "allAtOnce"
+              }
             } ]
           }
         },
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -2237,16 +2301,6 @@
           }
         },
         "banks" : {
-          "63" : {
-            "firstName" : "firstName-68",
-            "banks" : [ {
-              "id" : "id-64",
-              "name" : "name-65"
-            }, {
-              "id" : "id-66",
-              "name" : "name-67"
-            } ]
-          },
           "69" : {
             "firstName" : "firstName-74",
             "banks" : [ {
@@ -2256,10 +2310,20 @@
               "id" : "id-72",
               "name" : "name-73"
             } ]
+          },
+          "63" : {
+            "firstName" : "firstName-68",
+            "banks" : [ {
+              "id" : "id-64",
+              "name" : "name-65"
+            }, {
+              "id" : "id-66",
+              "name" : "name-67"
+            } ]
           }
         },
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -2784,8 +2848,8 @@
             } ]
           }
         },
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -3057,16 +3121,6 @@
           }
         },
         "banks" : {
-          "107" : {
-            "firstName" : "firstName-112",
-            "banks" : [ {
-              "id" : "id-108",
-              "name" : "name-109"
-            }, {
-              "id" : "id-110",
-              "name" : "name-111"
-            } ]
-          },
           "113" : {
             "firstName" : "firstName-118",
             "banks" : [ {
@@ -3076,10 +3130,20 @@
               "id" : "id-116",
               "name" : "name-117"
             } ]
+          },
+          "107" : {
+            "firstName" : "firstName-112",
+            "banks" : [ {
+              "id" : "id-108",
+              "name" : "name-109"
+            }, {
+              "id" : "id-110",
+              "name" : "name-111"
+            } ]
           }
         },
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],

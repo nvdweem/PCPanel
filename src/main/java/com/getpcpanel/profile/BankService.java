@@ -1,7 +1,14 @@
 package com.getpcpanel.profile;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+
+import javax.annotation.Nullable;
+
+import com.getpcpanel.profile.dto.Bank;
+import com.getpcpanel.profile.dto.ControlBanks;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -26,6 +33,24 @@ public class BankService {
         } else {
             active.put(new Key(serial, control), index);
         }
+    }
+
+    /** Keeps a control on the bank it runs when its banks are edited: where that bank moved, or its own actions once it is gone. */
+    public void follow(String serial, int control, @Nullable ControlBanks before, @Nullable ControlBanks after) {
+        var index = activeIndex(serial, control);
+        if (index <= 0 || before == null || before.getBanks() == null || index > before.getBanks().size()) {
+            return;
+        }
+        var id = before.getBanks().get(index - 1).getId();
+        var banks = after == null || after.getBanks() == null ? List.<Bank>of() : after.getBanks();
+        var moved = 0;
+        for (var i = 0; i < banks.size(); i++) {
+            if (Objects.equals(banks.get(i).getId(), id)) {
+                moved = i + 1;
+                break;
+            }
+        }
+        setActive(serial, control, moved);
     }
 
     /** Moves {@code delta} banks along, wrapping around {@code count} banks; returns the new index. */

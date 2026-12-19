@@ -71,7 +71,7 @@ const KNOB_SLOTS: SlotView[] = [
   { slot: 'release', title: 'On release', glyph: '○' },
 ];
 /** A template field for what one output of the control shows. */
-interface OutputField { key: keyof OutputSetting; label: string; placeholder: string; }
+interface OutputField { key: keyof OutputSetting; label: string; placeholder: string; context: TemplateContext; }
 const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
 const TURN_SLOTS: SlotView[] = [KNOB_SLOTS[0]];
 const BUTTON_SLOTS: SlotView[] = KNOB_SLOTS.slice(1);
@@ -208,6 +208,20 @@ export class ControlComponent {
     if (index === 0) data.firstName = name.trim() || undefined;
     else data.banks[index - 1].name = name.trim() || undefined;
     this.bankData.set(data);
+    this.save();
+  }
+
+  /** Moves a further bank one place along; the control's own actions stay first. */
+  moveBank(index: number, delta: number): void {
+    const target = index + delta;
+    const count = this.bankData()?.banks?.length ?? 0;
+    if (index <= 0 || target <= 0 || target > count) return;
+    this.keepBankEdits();
+    const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
+    const [bank] = data.banks.splice(index - 1, 1);
+    data.banks.splice(target - 1, 0, bank);
+    this.bankData.set(data);
+    this.editBank.set(target);
     this.save();
   }
 
@@ -653,12 +667,13 @@ export class ControlComponent {
     const fields: OutputField[] = [];
     const display = d.layout.items.find(i => i.index === idx && (i.kind === 'display' || i.kind === 'segmentDisplay'));
     if (display) {
+      const context = { serial: this.serial(), control: idx, slot: 'display' }; // renders as the device does: for its fader
       fields.push(display.kind === 'segmentDisplay'
-        ? { key: 'text', label: 'Shows', placeholder: 'The time' }
-        : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader' });
+        ? { key: 'text', label: 'Shows', placeholder: 'The time', context }
+        : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader', context });
     }
     if (d.lightOutputs.some(l => l.index === idx)) {
-      fields.push({ key: 'condition', label: 'Light on when', placeholder: 'Its action is on, else while pressed — or e.g. {{ muted }}' });
+      fields.push({ key: 'condition', label: 'Light on when', placeholder: 'Its action is on, else while pressed — or e.g. {{ muted }}', context: this.templateContext('press') });
     }
     return fields;
   });

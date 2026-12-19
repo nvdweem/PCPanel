@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { DeviceService } from '../../services/device.service';
 import {
   IconComponent, ModalComponent, SegmentedComponent, SegmentOption,
@@ -74,6 +75,10 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
             <span class="field-label">Template</span>
             <pc-select [block]="true" [options]="templateOptions()" [(value)]="templateId" [panelWidth]="320"></pc-select>
           </label>
+          <div class="template-links">
+            <button type="button" class="pc-btn ghost small" (click)="openBuilder('new')">Build a template</button>
+            <button type="button" class="pc-btn ghost small" [disabled]="!templateId()" (click)="openBuilder(templateId()!)">Edit this template</button>
+          </div>
         } @else {
         <label class="field">
           <span class="field-label">Serial port</span>
@@ -126,6 +131,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
     </pc-modal>
   `,
   styles: [`
+    .template-links { display: flex; gap: 6px; margin-top: -4px; }
     .add-body { width: 332px; display: flex; flex-direction: column; gap: 14px; }
     .lead { font-size: 12.5px; color: var(--text-2); line-height: 1.5; margin: 0; }
     .field { display: flex; flex-direction: column; gap: 6px; }
@@ -145,6 +151,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
 export class AddDeviceModalComponent {
   private readonly deviceService = inject(DeviceService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
   readonly open = input<boolean>(false);
   readonly dismiss = output<void>();
@@ -177,7 +184,10 @@ export class AddDeviceModalComponent {
     const device = this.midiDevices().find(d => d.id === this.midiId());
     const suggested = new Set((device?.suggestions ?? []).map(t => t.id));
     const all = this.midiTemplates();
+    const stored = device?.templateId;
+    const elsewhere = stored && !all.some(t => t.id === stored) ? [{ value: stored, label: stored }] : []; // a template this computer lacks
     return [
+      ...elsewhere,
       ...all.filter(t => suggested.has(t.id)).map(t => ({ value: t.id, label: t.name, badge: 'MATCH' })),
       ...all.filter(t => !suggested.has(t.id)).map(t => ({ value: t.id, label: t.name, hint: t.builtIn ? undefined : 'yours' })),
       { value: LEARN, label: 'Learn controls as they are used' },
@@ -285,5 +295,17 @@ export class AddDeviceModalComponent {
 
   close(): void {
     this.dismiss.emit();
+  }
+
+  /** The template builder, for template `id` ('new' for a new one), learning from the chosen device. */
+  openBuilder(id: string): void {
+    const device = this.midiDevices().find(d => d.id === this.midiId());
+    const queryParams: Record<string, string> = {};
+    if (device) {
+      queryParams['device'] = device.id;
+      if (id === 'new') queryParams['name'] = device.name;
+    }
+    this.close();
+    this.router.navigate(['/midi/templates', id], { queryParams });
   }
 }

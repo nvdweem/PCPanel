@@ -20,25 +20,24 @@ import com.getpcpanel.commands.meta.ControlReference;
 
 /** Translates the {@link ControlReference} fields of serialized commands between this install's indices and control ids. */
 public final class ControlReferences {
-    private final Map<String, Set<String>> fieldsByType = new HashMap<>();
-    private final Set<String> knownTypes = new HashSet<>();
+    private final Map<Class<?>, Set<String>> fieldsByType = new HashMap<>();
+    /** Every id an action is written under (its current one and older ones) → its class. A class name alone is none. */
+    private final Map<String, Class<? extends Command>> typeById = new HashMap<>();
 
     public ControlReferences(Collection<Class<? extends Command>> commandTypes) {
         for (var type : commandTypes) {
-            knownTypes.add(type.getName());
             var meta = type.getAnnotation(CommandMeta.class);
             if (meta != null) {
-                knownTypes.addAll(List.of(meta.legacyIds()));
+                List.of(meta.legacyIds()).forEach(id -> typeById.put(id, type));
             }
             var name = type.getAnnotation(JsonTypeName.class);
-            if (name == null) {
-                continue;
+            if (name != null) {
+                typeById.put(name.value(), type);
             }
-            knownTypes.add(name.value());
             for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
                 for (var field : c.getDeclaredFields()) {
                     if (field.isAnnotationPresent(ControlReference.class)) {
-                        fieldsByType.computeIfAbsent(name.value(), k -> new HashSet<>()).add(field.getName());
+                        fieldsByType.computeIfAbsent(type, k -> new HashSet<>()).add(field.getName());
                     }
                 }
             }
@@ -47,21 +46,34 @@ public final class ControlReferences {
 
     /** Whether {@code type} names an action this version has. */
     public boolean isKnownType(String type) {
-        return knownTypes.contains(type);
+        return typeById.containsKey(type);
     }
 
-    /** Writes every control reference in {@code tree} as the id {@code idOf} gives; -1 and indices without an id stay. */
-    public void toIds(JsonNode tree, IntFunction<String> idOf) {
+    /** The action an id names, under its current id or an older one; null for anything else. */
+    @javax.annotation.Nullable
+    public Class<? extends Command> typeOf(String type) {
+        return typeById.get(type);
+    }
+
+    /**
+     * Writes every control reference in {@code tree} as the id {@code idOf} gives (-1 stays); an action naming a control
+     * without an id is removed, since its index means another control elsewhere. Returns how many were removed.
+     */
+    public int toIds(JsonNode tree, IntFunction<String> idOf) {
+        var removed = new int[1];
         walk(tree, (command, field) -> {
             var value = command.get(field);
             if (value != null && value.isInt() && value.asInt() >= 0) {
                 var id = idOf.apply(value.asInt());
-                if (id != null) {
-                    command.put(field, id);
+                if (id == null) {
+                    removed[0]++;
+                    return false;
                 }
+                command.put(field, id);
             }
             return true;
         });
+        return removed[0];
     }
 
     /**
@@ -95,7 +107,8 @@ public final class ControlReferences {
         var keep = true;
         if (node instanceof ObjectNode object) {
             var type = object.path("_type").asText(null);
-            var fields = type == null ? null : fieldsByType.get(type);
+            var command = type == null ? null : typeById.get(type);
+            var fields = command == null ? null : fieldsByType.get(command);
             if (fields != null) {
                 for (var field : fields) {
                     keep &= visitor.visit(object, field);

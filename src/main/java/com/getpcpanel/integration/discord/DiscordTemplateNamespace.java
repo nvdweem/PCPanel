@@ -134,6 +134,11 @@ public class DiscordTemplateNamespace implements TemplateNamespace {
             return new UserView(user.displayName(), user.volume(), user.mute());
         }
 
+        @TemplateDoc("Name, as Discord shows it")
+        public String name() {
+            return displayName;
+        }
+
         @Override
         public String toString() {
             return displayName;

@@ -7,15 +7,17 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import javax.annotation.Nullable;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.integration.osc.dto.OSCBinding;
+import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
-import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.OutputSetting;
-import com.getpcpanel.integration.osc.dto.OSCBinding;
 
 import one.util.streamex.StreamEx;
 import lombok.Data;
@@ -41,10 +43,10 @@ public class Profile {
     private List<String> activateApplications = new ArrayList<>();
     private String activationShortcut;
     private Map<Integer, OSCBinding> oscBinding = new HashMap<>(); // Button/dial to OSC binding
-    /** What the outputs of a control show (a display's text, a light's condition), by control index. */
-    private Map<Integer, OutputSetting> outputData = new HashMap<>();
-    /** A control's further banks of actions, by control index. */
-    private Map<Integer, ControlBanks> banks = new HashMap<>();
+    /** What the outputs of a control show (a display's text, a light's condition), by control index; read by the feedback thread. */
+    private Map<Integer, OutputSetting> outputData = new ConcurrentHashMap<>();
+    /** A control's further banks of actions, by control index; read by the feedback thread. */
+    private Map<Integer, ControlBanks> banks = new ConcurrentHashMap<>();
 
     /**
      * Builds a profile with its initial lighting from a supplier, decoupled from {@link DeviceType}.
@@ -52,6 +54,26 @@ public class Profile {
     public Profile(String name, Supplier<LightingConfig> defaultLighting) {
         this.name = name;
         lightingConfig = defaultLighting.get();
+    }
+
+    public void setOutputData(@Nullable Map<Integer, OutputSetting> outputData) {
+        this.outputData = concurrentCopy(outputData);
+    }
+
+    public void setBanks(@Nullable Map<Integer, ControlBanks> banks) {
+        this.banks = concurrentCopy(banks);
+    }
+
+    private static <V> Map<Integer, V> concurrentCopy(@Nullable Map<Integer, V> source) {
+        var copy = new ConcurrentHashMap<Integer, V>();
+        if (source != null) {
+            source.forEach((k, v) -> {
+                if (k != null && v != null) {
+                    copy.put(k, v);
+                }
+            });
+        }
+        return copy;
     }
 
     /** @deprecated use {@link #Profile(String, Supplier)}; kept as a shim during the device-layer transition. */

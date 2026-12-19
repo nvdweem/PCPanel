@@ -1,6 +1,7 @@
 package com.getpcpanel.profile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -40,6 +41,39 @@ class BankResolutionTest {
         active.getBanks().put(0, new ControlBanks("Game", List.of(
                 new Bank("b2", "Chat", cmds("second"), null),
                 new Bank("b3", "Music", cmds("third"), cmds("third-press")))));
+    }
+
+    @Test
+    void aPressThatSwitchedBanksIsStillThatControlsPress() {
+        var ran = service.effectiveButton(SERIAL, active, 0);
+        banks.setActive(SERIAL, 0, 2); // the press selected the next bank
+
+        assertTrue(service.isPress(SERIAL, active, 0, ran));
+        assertTrue(service.isPress(SERIAL, active, 0, service.effectiveButton(SERIAL, active, 0)));
+        assertFalse(service.isPress(SERIAL, active, 0, cmds("elsewhere")));
+    }
+
+    @Test
+    void choosingAnAppIntoABaseLayerBankChangesOnlyTheActiveProfile() {
+        var base = new Profile();
+        base.setName("base");
+        base.setBaseLayer(true);
+        var baseBank = new Bank("bb", "Base bank", cmds("base"), null);
+        base.getBanks().put(5, new ControlBanks("Own", List.of(baseBank)));
+        var save = new Save();
+        var deviceSave = new DeviceSave(save, "pcpanel", () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#000000"));
+        deviceSave.getProfiles().add(base);
+        save.getDevices().put(SERIAL, deviceSave);
+        service.saveService = org.mockito.Mockito.mock(SaveService.class);
+        org.mockito.Mockito.when(service.saveService.get()).thenReturn(save);
+        banks.setActive(SERIAL, 5, 1);
+
+        assertTrue(service.bankedControls(SERIAL, active).contains(5), "the base layer's banked control counts");
+        assertTrue(service.setActiveBankDial(SERIAL, active, 5, cmds("chosen")));
+
+        assertEquals("base", nameOf(baseBank.getDialData()));
+        assertEquals("chosen", nameOf(active.getBanks().get(5).getBanks().getFirst().getDialData()));
+        assertEquals("chosen", nameOf(service.effectiveDial(SERIAL, active, 5)));
     }
 
     @Test

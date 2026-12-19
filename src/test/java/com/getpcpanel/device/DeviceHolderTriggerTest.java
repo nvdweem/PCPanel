@@ -99,6 +99,47 @@ class DeviceHolderTriggerTest {
         assertEquals(List.of(new KnobRotateEvent(SERIAL, 2, 90, true)), fired);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void runsTheBaseLayersDialsForControlsTheProfileLeavesOpen() {
+        var save = new com.getpcpanel.profile.Save();
+        var deviceSave = new com.getpcpanel.profile.DeviceSave(save, "pcpanel", () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#000000"));
+        var profile = deviceSave.getProfiles().getFirst();
+        var base = new Profile("base", DeviceType.PCPANEL_PRO);
+        base.setBaseLayer(true);
+        base.setDialData(1, volume());
+        deviceSave.getProfiles().add(base);
+        save.getDevices().put(SERIAL, deviceSave);
+        var device = mock(Device.class);
+        when(device.getSerialNumber()).thenReturn(SERIAL);
+        when(device.currentProfile()).thenReturn(profile);
+        when(device.hasKnobRotation(1)).thenReturn(true);
+        when(device.getKnobRotation(1)).thenReturn(40);
+
+        var fired = new ArrayList<Object>();
+        var sut = new DeviceHolder() {
+            @Override
+            public Collection<Device> all() {
+                return List.of(device);
+            }
+
+            @Override
+            public Optional<Device> getDevice(String key) {
+                return Optional.of(device);
+            }
+        };
+        sut.baseLayer = new com.getpcpanel.profile.BaseLayerService();
+        sut.baseLayer.banks = new com.getpcpanel.profile.BankService();
+        sut.baseLayer.saveService = mock(com.getpcpanel.profile.SaveService.class);
+        when(sut.baseLayer.saveService.get()).thenReturn(save);
+        sut.eventBus = mock(Event.class);
+        org.mockito.Mockito.doAnswer(i -> fired.add(i.getArgument(0))).when(sut.eventBus).fire(org.mockito.ArgumentMatchers.any());
+
+        sut.triggerCommandsOf(CommandVolumeProcess.class, Function.identity(), true);
+
+        assertEquals(List.of(new KnobRotateEvent(SERIAL, 1, 40, true)), fired);
+    }
+
     private static Commands volume() {
         return new Commands(List.<Command>of(new CommandVolumeProcess(List.of("System Sounds"), "", false, null)), CommandsType.allAtOnce);
     }

@@ -51,7 +51,7 @@ public final class CommandDiscordSelectedUserVolume extends CommandDiscord imple
             return;
         }
         selected(context.device(), TemplateContext.current().control())
-                .ifPresent(user -> service.applyUserVolume(user.username(), context.dial().getValue(this, 0, 1), clearMuteOnChange));
+                .ifPresent(user -> service.applyMemberVolume(user.id(), context.dial().getValue(this, 0, 1), clearMuteOnChange));
     }
 
     @Nullable

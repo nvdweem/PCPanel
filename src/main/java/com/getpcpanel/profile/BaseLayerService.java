@@ -1,8 +1,12 @@
 package com.getpcpanel.profile;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 
@@ -50,7 +54,7 @@ import one.util.streamex.StreamEx;
 @ApplicationScoped
 public class BaseLayerService {
     @Inject
-    SaveService saveService;
+    public SaveService saveService;
     @Inject
     public BankService banks;
 
@@ -95,6 +99,21 @@ public class BaseLayerService {
         return effectiveButton(active, fallbackFor(serial, active), button);
     }
 
+    /**
+     * Whether {@code commands} are the press actions of {@code button} in any of its banks: a press that switched the
+     * control's bank ran the actions of the bank it left.
+     */
+    public boolean isPress(String serial, Profile active, int button, @Nullable Commands commands) {
+        if (commands == null) {
+            return false;
+        }
+        if (commands == effectiveButton(active, fallbackFor(serial, active), button)) {
+            return true;
+        }
+        var banks = controlBanks(serial, active, button);
+        return banks != null && banks.getBanks() != null && banks.getBanks().stream().anyMatch(b -> b != null && b.getButtonData() == commands);
+    }
+
     /** The banks the control runs: the active profile's, else the base layer's; null when it has none. */
     @Nullable
     public ControlBanks controlBanks(String serial, Profile active, int control) {
@@ -134,12 +153,29 @@ public class BaseLayerService {
      * when it runs its own actions, which the caller writes as usual.
      */
     public boolean setActiveBankDial(String serial, Profile active, int control, Commands commands) {
-        var bank = activeBankEntry(serial, active, control);
-        if (bank == null) {
+        var index = activeBank(serial, active, control);
+        var banks = index == 0 ? null : controlBanks(serial, active, control);
+        if (banks == null) {
             return false;
         }
-        bank.setDialData(commands);
+        if (active.getBanks().get(control) != banks) { // the base layer's banks: the active profile takes a copy of its own
+            banks = new ControlBanks(banks.getFirstName(), banks.getBanks().stream()
+                                                               .map(b -> new Bank(b.getId(), b.getName(), b.getDialData(), b.getButtonData()))
+                                                               .collect(Collectors.toCollection(ArrayList::new)));
+            active.getBanks().put(control, banks);
+        }
+        banks.getBanks().get(index - 1).setDialData(commands);
         return true;
+    }
+
+    /** The controls with banks: the active profile's and the base layer's. */
+    public SortedSet<Integer> bankedControls(String serial, Profile active) {
+        var banked = new TreeSet<>(active.getBanks().keySet());
+        var base = fallbackFor(serial, active);
+        if (base != null) {
+            banked.addAll(base.getBanks().keySet());
+        }
+        return banked;
     }
 
     @Nullable
@@ -170,11 +206,7 @@ public class BaseLayerService {
     public Map<Integer, Commands> effectiveDialData(String serial, Profile active) {
         var base = fallbackFor(serial, active);
         var data = effectiveDialData(active, base);
-        var banked = new java.util.TreeSet<>(active.getBanks().keySet());
-        if (base != null) {
-            banked.addAll(base.getBanks().keySet());
-        }
-        for (var control : banked) {
+        for (var control : bankedControls(serial, active)) {
             if (activeBank(serial, active, control) > 0) {
                 data.put(control, effectiveDial(serial, active, control));
             }

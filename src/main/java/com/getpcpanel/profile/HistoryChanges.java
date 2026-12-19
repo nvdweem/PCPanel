@@ -53,7 +53,7 @@ final class HistoryChanges {
             changes.add("Device " + name);
             return;
         }
-        var labels = after.path("capabilities").path("analogInputs");
+        var labels = after.path("capabilities");
         var beforeProfiles = byName(before.path("profiles"));
         var afterProfiles = byName(after.path("profiles"));
         for (var entry : afterProfiles.entrySet()) {
@@ -107,8 +107,22 @@ final class HistoryChanges {
         return result;
     }
 
-    private static String label(JsonNode labels, int index) {
-        var label = labels.path(index).path("label").asText("");
+    /** A control's name: the input or layout item with that index, else (a description without indices) the analog input at that position. */
+    private static String label(JsonNode capabilities, int index) {
+        for (var list : new String[] { "analogInputs", "digitalInputs" }) {
+            for (var spec : capabilities.path(list)) {
+                if (spec.path("index").asInt(-1) == index && !spec.path("label").asText("").isBlank()) {
+                    return spec.path("label").asText();
+                }
+            }
+        }
+        for (var item : capabilities.path("layout").path("items")) {
+            if (item.path("index").asInt(-1) == index && !item.path("label").asText("").isBlank()) {
+                return item.path("label").asText();
+            }
+        }
+        var byPosition = capabilities.path("analogInputs").path(index);
+        var label = byPosition.has("index") ? "" : byPosition.path("label").asText("");
         return label.isBlank() ? "Control " + (index + 1) : label;
     }
 

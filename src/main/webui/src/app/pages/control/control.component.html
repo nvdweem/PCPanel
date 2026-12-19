@@ -70,6 +70,10 @@
                   <input class="bank-name" [value]="bankNames()[editBank()]" aria-label="Bank name"
                          (change)="renameBank(editBank(), $any($event.target).value)">
                   @if (editBank() > 0) {
+                    <button type="button" class="pc-btn ghost icon" title="Move bank left" [disabled]="editBank() <= 1"
+                            (click)="moveBank(editBank(), -1)"><pc-icon name="chevron-left" [size]="13"></pc-icon></button>
+                    <button type="button" class="pc-btn ghost icon" title="Move bank right" [disabled]="editBank() >= bankNames().length - 1"
+                            (click)="moveBank(editBank(), 1)"><pc-icon name="chevron-right" [size]="13"></pc-icon></button>
                     <button type="button" class="pc-btn ghost icon" title="Delete bank" (click)="deleteBank(editBank())">
                       <pc-icon name="trash" [size]="13"></pc-icon>
                     </button>
@@ -200,7 +204,7 @@
                 @for (f of outputFields(); track f.key) {
                   <label class="output-field">
                     <span class="micro-label">{{ f.label }}</span>
-                    <pc-template-input [mono]="false" [placeholder]="f.placeholder" [context]="templateContext('press')"
+                    <pc-template-input [mono]="false" [placeholder]="f.placeholder" [context]="f.context"
                                        [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
                   </label>
                 }

@@ -8,8 +8,10 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Nullable;
 
@@ -77,12 +79,16 @@ public class FeedbackService {
 
     /** Where feedback work runs: the feedback thread, so no event thread ever waits on a device. */
     Executor runner = this::onFeedbackThread;
+    private final AtomicBoolean discordRefreshQueued = new AtomicBoolean();
     /** Held buttons, as {@code serial:index}. */
     private final Set<String> pressed = ConcurrentHashMap.newKeySet();
     private volatile boolean dark;
     private volatile boolean stopped;
     private final Object tickerLock = new Object();
     @Nullable private ScheduledExecutorService ticker;
+    /** Ticks without a device that shows anything; the ticker stops after {@link #IDLE_TICKS}. */
+    private int idleTicks;
+    static final int IDLE_TICKS = 50;
 
     void onConnected(@Observes DeviceHolder.DeviceFullyConnectedEvent event) {
         if (!outputDevices().isEmpty()) {
@@ -125,8 +131,21 @@ public class FeedbackService {
     }
 
     /** Discord's state changes without a level the tick would see change soon enough: a member joining or muting. */
-    void onDiscordChanged(@Observes DiscordChangedEvent event) {
-        runner.execute(this::refresh);
+    /** Discord sends a burst of voice updates at a time; one refresh waits for all of them. */
+    void onDiscordChanged(@Observes @Nullable DiscordChangedEvent event) {
+        if (outputDevices().isEmpty()) {
+            return;
+        }
+        if (discordRefreshQueued.compareAndSet(false, true)) {
+            runner.execute(() -> {
+                discordRefreshQueued.set(false);
+                refresh();
+            });
+        }
+    }
+
+    void onRefreshAsked(@Observes FeedbackRefreshEvent event) {
+        runner.execute(() -> refresh(event.serial(), false));
     }
 
     void onFocusChanged(@Observes WindowFocusChangedEvent event) {
@@ -145,7 +164,7 @@ public class FeedbackService {
     }
 
     /** Runs before the providers close their devices, so the devices are left dark. */
-    void onShutdown(@Observes @Priority(1) ShutdownEvent event) {
+    void onShutdown(@Observes @Priority(1) @Nullable ShutdownEvent event) {
         stopped = true;
         runner.execute(() -> outputDevices().forEach(FeedbackOutputs::blank));
         ScheduledExecutorService running;
@@ -168,11 +187,15 @@ public class FeedbackService {
             running = ticker;
         }
         if (running != null && !running.isShutdown()) {
-            running.execute(work);
+            try {
+                running.execute(work);
+            } catch (RejectedExecutionException e) {
+                // the ticker stopped meanwhile: there is no device to show it
+            }
         }
     }
 
-    private void startTicking() {
+    void startTicking() {
         synchronized (tickerLock) {
             startTickingLocked();
         }
@@ -187,7 +210,31 @@ public class FeedbackService {
             thread.setDaemon(true);
             return thread;
         });
+        idleTicks = 0;
+        discordRefreshQueued.set(false); // one queued on a ticker that stopped never ran
         ticker.scheduleWithFixedDelay(this::tick, TICK_MILLIS, TICK_MILLIS, TimeUnit.MILLISECONDS);
+    }
+
+    boolean isTicking() {
+        synchronized (tickerLock) {
+            return ticker != null;
+        }
+    }
+
+    /** Ends the ticker once no device has shown anything for a while; the next device to connect starts it again. */
+    private boolean stopWhenIdle() {
+        if (!outputDevices().isEmpty()) {
+            idleTicks = 0;
+            return false;
+        }
+        synchronized (tickerLock) {
+            if (++idleTicks < IDLE_TICKS || ticker == null || !outputDevices().isEmpty()) { // one may have connected meanwhile
+                return false;
+            }
+            ticker.shutdown();
+            ticker = null;
+            return true;
+        }
     }
 
     /** Brings every device up to date. */
@@ -197,6 +244,9 @@ public class FeedbackService {
 
     /** The periodic refresh: leaves what follows the focused application to the focus events. */
     void tick() {
+        if (stopWhenIdle()) {
+            return;
+        }
         refreshAll(true);
     }
 
@@ -232,7 +282,9 @@ public class FeedbackService {
                         }
                     }
                     case light -> {
-                        if (!(tick && followsFocus(baseLayer.effectiveButton(serial, profile, output.index())))) {
+                        var setting = outputSetting(serial, profile, output.index());
+                        var ownCondition = setting != null && StringUtils.isNotBlank(setting.getCondition());
+                        if (!tick || ownCondition || !followsFocus(baseLayer.effectiveButton(serial, profile, output.index()))) { // focus events refresh the rest
                             out.writeLight(output.index(), light(serial, profile, output.index()));
                         }
                     }
@@ -353,6 +405,14 @@ public class FeedbackService {
 
     private static boolean followsFocus(@Nullable Commands commands) {
         return commands != null && commands.getCommands().stream().anyMatch(FocusDependent.class::isInstance);
+    }
+
+    /** The control a display's text renders for (the device's fader); any other output renders for its own control. */
+    public int displayControl(String serial, int outputIndex) {
+        return outputDevices().stream().filter(o -> o.serial().equals(serial)).findFirst()
+                              .filter(out -> out.outputs().stream().anyMatch(o -> o.index() == outputIndex && o.kind() == FeedbackOutputs.Kind.text))
+                              .flatMap(FeedbackService::attachedControl)
+                              .orElse(outputIndex);
     }
 
     private static Optional<Integer> attachedControl(FeedbackOutputs out) {

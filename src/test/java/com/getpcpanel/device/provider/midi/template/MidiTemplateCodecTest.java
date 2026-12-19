@@ -75,6 +75,11 @@ class MidiTemplateCodecTest {
     // ── decoding ──────────────────────────────────────────────────────────
 
     @Test
+    void punctuationADisplayLacksBecomesItsAsciiLook() {
+        assertEquals("- -'\"..", new String(MidiTemplateCodec.ascii("\u2014 \u2013\u2019\u201C\u2026", 7), java.nio.charset.StandardCharsets.US_ASCII).trim());
+    }
+
+    @Test
     void ccScalesTo255() {
         assertEquals(List.of(new Analog("knob", 255)), decode(0xB0, 7, 127));
         assertEquals(List.of(new Analog("knob", 0)), decode(0xB0, 7, 0));
@@ -140,11 +145,42 @@ class MidiTemplateCodecTest {
     }
 
     @Test
-    void relativeClampsAtEnds() {
-        codec.seed("jog", 250);
-        assertEquals(List.of(new Analog("jog", 255)), decode(0xB0, 60, 63));
-        codec.seed("jog", 3);
-        assertEquals(List.of(new Analog("jog", 0)), decode(0xB0, 60, 127));
+    void anOnOffControlsFirstReleaseIsNoRelease() {
+        var onOff = new MidiTemplateCodec(MidiTemplate.read("""
+                {"formatVersion": 1, "id": "t", "name": "T", "layout": {"width": 10, "height": 10}, "controls": [
+                 {"id": "b", "kind": "button", "input": {"type": "ccButton", "channel": 0, "number": 9}, "outputs": [],
+                  "rect": {"x": 0, "y": 0, "w": 1, "h": 1}}]}"""));
+
+        assertTrue(onOff.decode(new com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage(0xB0, 9, 0)).isEmpty());
+        assertEquals(1, onOff.decode(new com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage(0xB0, 9, 127)).size());
+    }
+
+    @Test
+    void oneReadingMovesAWheelLessThanAWrap() {
+        assertEquals(List.of(new Analog("jog", MidiTemplateCodec.MAX_MOVE)), decode(0xB0, 60, 0x3F), "63 ticks of 4");
+    }
+
+    @Test
+    void anEncoderStopsAtItsEnds() {
+        codec.seed("pan", 250);
+        assertEquals(List.of(new Analog("pan", 255)), decode(0xB0, 16, 63));
+        codec.seed("pan", 3);
+        assertEquals(List.of(new Analog("pan", 0)), decode(0xB0, 16, 127));
+    }
+
+    @Test
+    void aWheelFollowingALevelStopsAtItsEnds() {
+        codec.seed("jog", 2); // seeded: it shows a level, such as a volume
+        assertEquals(List.of(new Analog("jog", 0)), decode(0xB0, 60, 0x40 | 2));
+    }
+
+    @Test
+    void aWheelTurnsEndlessly() {
+        for (var i = 0; i < 63; i++) {
+            decode(0xB0, 60, 4); // 63 × 16 = 1008: from 0 around to 240
+        }
+        assertEquals(List.of(new Analog("jog", 4)), decode(0xB0, 60, 5), "240 + 20 wraps to 4");
+        assertEquals(List.of(new Analog("jog", 252)), decode(0xB0, 60, 0x40 | 2), "and back down through 0");
     }
 
     @Test

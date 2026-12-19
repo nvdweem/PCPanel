@@ -10,6 +10,15 @@ class CommandStepActionsTest {
         return new CommandStepActions(10, null, null);
     }
 
+    @org.junit.jupiter.api.Test
+    void aWheelPassingItsEndKeepsStepping() {
+        var sut = new CommandStepActions(20, null, null);
+        sut.advance(250, true);
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, sut.advance(7, false), "250 → 7 is a short turn up through the end");
+        org.junit.jupiter.api.Assertions.assertEquals(-1, sut.advance(250, false), "and back down through it");
+    }
+
     @Test
     void initialReadingOnlySetsTheAnchor() {
         var sut = tenSteps();

@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.util.io.PcPanelRoot;
+
 import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -47,7 +49,20 @@ public class MidiTemplateRegistry {
     }
 
     public MidiTemplateRegistry() {
-        this("midi-templates", Path.of(System.getProperty("pcpanel.root", System.getProperty("user.home") + "/.pcpanel"), "midi-templates"));
+        this("midi-templates", dataDir().resolve("midi-templates"));
+    }
+
+    /** The app's data folder: {@code pcpanel.root} as configured (the dev profile has its own), else as resolved for this OS. */
+    private static Path dataDir() {
+        try {
+            var configured = org.eclipse.microprofile.config.ConfigProvider.getConfig().getOptionalValue("pcpanel.root", String.class);
+            if (configured.isPresent() && !configured.get().isBlank()) {
+                return Path.of(configured.get());
+            }
+        } catch (IllegalStateException e) {
+            // no config (a plain test): the resolved folder
+        }
+        return PcPanelRoot.resolve();
     }
 
     public MidiTemplateRegistry(String resourceDir, Path userDir) {
@@ -180,6 +195,33 @@ public class MidiTemplateRegistry {
         }
         reload();
         return template;
+    }
+
+    public static final int MAX_IMPORT = 256 * 1024;
+
+    /**
+     * Adds a template someone shared as a user template. One whose id is taken becomes a copy ({@code <id>-copy},
+     * {@code <id>-copy-2}, …, named "… (copy)"), so an import never replaces a template. Throws
+     * {@link IllegalArgumentException} for one that is too large or not a valid template.
+     */
+    public synchronized MidiTemplate importUser(String json) {
+        if (json == null || json.length() > MAX_IMPORT) {
+            throw new IllegalArgumentException("This template is too large");
+        }
+        var template = MidiTemplate.read(json);
+        if (template.id() == null || template.name() == null) {
+            throw new IllegalArgumentException("This template has no id or name");
+        }
+        if (templates().containsKey(template.id())) {
+            var base = StringUtils.left(template.id(), 80) + "-copy"; // room for the suffix within an id's 100 characters
+            var id = base;
+            for (var i = 2; templates().containsKey(id); i++) {
+                id = base + "-" + i;
+            }
+            template = new MidiTemplate(template.formatVersion(), id, template.name() + " (copy)", template.author(), template.description(),
+                    template.match(), template.controls(), template.layout(), template.setups());
+        }
+        return saveUser(template);
     }
 
     /** Removes the user's template {@code id}; a built-in it replaced comes back. */

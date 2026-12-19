@@ -620,6 +620,153 @@ class MidiProviderTest {
     }
 
     @Test
+    void aDeviceRunningAnEditedTemplateReopensOnIt(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "feedback");
+        var feedback = provider.templates.find("feedback").orElseThrow();
+        events.clear();
+
+        provider.templates.saveUser(new com.getpcpanel.device.provider.midi.template.MidiTemplate(feedback.formatVersion(), feedback.id(), "Edited",
+                feedback.author(), feedback.description(), feedback.match(), feedback.controls(), feedback.layout(), feedback.setups()));
+        provider.templatesChanged();
+
+        assertEquals(1, events.all(DeviceConnectedEvent.class).size(), "reopened on the edited template");
+    }
+
+    @Test
+    void renamingAControlKeepsItsIndex() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "feedback");
+        var config = provider.saveService.get().getDeviceSave(id).getProviderConfig();
+        var index = config.get(MidiProvider.CFG_TEMPLATE_INDEX + "play");
+
+        provider.renameControls("feedback", java.util.Map.of("play", "start"));
+
+        config = provider.saveService.get().getDeviceSave(id).getProviderConfig();
+        assertEquals(index, config.get(MidiProvider.CFG_TEMPLATE_INDEX + "start"));
+        org.junit.jupiter.api.Assertions.assertFalse(config.containsKey(MidiProvider.CFG_TEMPLATE_INDEX + "play"));
+    }
+
+    @Test
+    void learningSeesWhatTheDeviceSends() throws Exception {
+        var id = startAndOpenOne();
+        var seen = new java.util.ArrayList<MidiTransport.MidiMessage>();
+
+        var session = provider.learn(id, seen::add).orElseThrow();
+        transport.feed(0xB0, 7, 10);
+        session.close();
+        transport.feed(0xB0, 7, 11);
+
+        assertEquals(List.of(new MidiTransport.MidiMessage(0xB0, 7, 10)), seen);
+    }
+
+    @Test
+    void whileLearningTheDeviceRunsNoActions() throws Exception {
+        var id = startAndOpenOne();
+        var session = provider.learn(id, m -> { }).orElseThrow();
+        events.clear();
+
+        transport.feed(0xB0, 7, 10);
+        assertTrue(events.all(KnobRotateEvent.class).isEmpty());
+
+        session.close();
+        transport.feed(0xB0, 7, 11);
+        assertEquals(1, events.all(KnobRotateEvent.class).size());
+    }
+
+    @Test
+    void aMessageThatEndsAnIdleLearnSessionStillRunsItsAction() throws Exception {
+        var id = startAndOpenOne();
+        var session = new java.util.concurrent.atomic.AtomicReference<AutoCloseable>();
+        session.set(provider.learn(id, m -> {
+            try {
+                session.get().close(); // the builder went away: the session ends on the next message
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }).orElseThrow());
+        events.clear();
+
+        transport.feed(0xB0, 7, 10);
+
+        assertEquals(1, events.all(KnobRotateEvent.class).size());
+    }
+
+    @Test
+    void learningGoesOnWhenTheDeviceReopens() throws Exception {
+        var id = startAndOpenOne();
+        var seen = new java.util.ArrayList<MidiTransport.MidiMessage>();
+        provider.learn(id, seen::add).orElseThrow();
+
+        provider.setTemplate(id, "feedback"); // reopens the device
+        transport.feed(0x90, 94, 127);
+
+        assertEquals(1, seen.size());
+    }
+
+    @Test
+    void afterATestTheDeviceShowsItsStateAgain() {
+        var outputs = templateOutputs();
+        provider.testRunner = Runnable::run;
+        provider.testPause = ms -> { };
+        var play = provider.templates.find("feedback").orElseThrow().controls().stream().filter(c -> c.id().equals("play")).findFirst().orElseThrow();
+        outputs.writeLight(indexOf(outputs, "play"), MidiTemplateCodec.LightState.on);
+
+        provider.testOutput(MidiProvider.deviceIdFor("nanoKONTROL"), play); // ends with the light off
+        transport.sent.clear();
+        outputs.writeLight(indexOf(outputs, "play"), MidiTemplateCodec.LightState.on);
+
+        assertEquals("905e7f", hex(transport.sent), "the light is lit again, not left as the test left it");
+    }
+
+    @Test
+    void aTestHoldsItsControlUntilItEnds() {
+        var outputs = templateOutputs();
+        provider.testRunner = Runnable::run;
+        var play = provider.templates.find("feedback").orElseThrow().controls().stream().filter(c -> c.id().equals("play")).findFirst().orElseThrow();
+        var duringTest = new java.util.ArrayList<String>();
+        provider.testPause = ms -> {
+            transport.sent.clear();
+            outputs.writeLight(indexOf(outputs, "play"), MidiTemplateCodec.LightState.off); // a feedback refresh mid-test
+            duringTest.add(hex(transport.sent));
+        };
+        events.clear();
+
+        provider.testOutput(MidiProvider.deviceIdFor("nanoKONTROL"), play);
+
+        assertEquals(List.of(""), duringTest, "the refresh leaves the sample showing");
+        assertEquals(1, events.all(com.getpcpanel.device.feedback.FeedbackRefreshEvent.class).size(), "then the device shows its state again");
+    }
+
+    @Test
+    void aBrokenOutputIsNotTried() {
+        var id = startAndOpenOne();
+        var broken = new com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl("x", com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind.display, null, null,
+                List.of(new com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputBinding(com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputRecipe.sysex, null, null, null, null, null, null, null, null, null, null)),
+                new com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect(0, 0, 1, 1, null));
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> provider.testOutput(id, broken));
+    }
+
+    @Test
+    void testingAnOutputSendsASample() {
+        var id = startAndOpenOne();
+        provider.testRunner = Runnable::run;
+        provider.testPause = ms -> { };
+        transport.sent.clear();
+        var button = new com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl("b", com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind.button, null,
+                new com.getpcpanel.device.provider.midi.template.MidiTemplate.InputBinding(com.getpcpanel.device.provider.midi.template.MidiTemplate.InputType.note, 0, 94, null, null),
+                List.of(new com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputBinding(com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputRecipe.noteLed,
+                        null, null, null, null, null, null, null, null, null, null)),
+                new com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect(0, 0, 1, 1, null));
+
+        assertTrue(provider.testOutput(id, button));
+        assertEquals("905e7f 905e00", hex(transport.sent));
+        assertFalse(provider.testOutput("midi:nobody", button));
+    }
+
+    @Test
     void aFailingObserverDoesNotCloseATemplateDevice() {
         var id = startAndOpenOne();
         provider.setTemplate(id, "feedback");

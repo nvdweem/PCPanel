@@ -1,30 +1,38 @@
 package com.getpcpanel.device.provider.midi;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Executor;
-import com.getpcpanel.device.feedback.FeedbackOutputs;
-import java.util.HashMap;
-import java.util.function.LongSupplier;
-import jakarta.enterprise.event.Observes;
-import org.apache.commons.lang3.math.NumberUtils;
-import org.apache.commons.lang3.StringUtils;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 
 import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DigitalInputSpec;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
+import com.getpcpanel.device.feedback.FeedbackOutputs;
+import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
+import com.getpcpanel.device.provider.DeviceProvider;
+import com.getpcpanel.device.provider.midi.MidiProtocol.MidiEvent;
+import com.getpcpanel.device.provider.midi.MidiProtocol.MidiKind;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiConnection;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiListener;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
@@ -32,10 +40,8 @@ import com.getpcpanel.device.provider.midi.MidiTransport.MidiPortInfo;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateValidator;
 import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
-import com.getpcpanel.device.provider.DeviceProvider;
-import com.getpcpanel.device.provider.midi.MidiProtocol.MidiEvent;
-import com.getpcpanel.device.provider.midi.MidiProtocol.MidiKind;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
@@ -45,6 +51,7 @@ import com.getpcpanel.profile.SaveService;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
@@ -92,16 +99,35 @@ public class MidiProvider implements DeviceProvider {
      * Where a save's reconcile runs: off the saving thread, which holds the save service's lock while this provider
      * holds its own lock around a save.
      */
-    Executor reconcileRunner = Executors.newSingleThreadExecutor(r -> {
-        var thread = new Thread(r, "midi-reconcile");
-        thread.setDaemon(true);
-        return thread;
-    });
+    /** Plays the samples of an output test, which pause between their steps. */
+    Executor testRunner = idleExecutor("midi-output-test");
+    LongConsumer testPause = ms -> {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    };
+
+    Executor reconcileRunner = idleExecutor("midi-reconcile");
+    /** One thread that runs tasks in order and ends after a while without work, so an idle app holds none. */
+    private static Executor idleExecutor(String name) {
+        var executor = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
+            var thread = new Thread(r, name);
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.allowCoreThreadTimeOut(true);
+        return executor;
+    }
+
     @Inject MidiTemplateRegistry templates;
     @Inject SaveService saveService;
     @Inject Event<Object> eventBus;
 
     private final Map<String, MidiDevice> devices = new ConcurrentHashMap<>();
+    /** Template builders learning from a device, by device id. */
+    private final Map<String, Consumer<MidiMessage>> learners = new ConcurrentHashMap<>();
     /** Why a present port did not open (another program holds it…), by MIDI id; cleared when it opens. */
     private final Map<String, String> openProblems = new ConcurrentHashMap<>();
     /** Ports whose open failure was logged at WARN; later failures of the same port log at DEBUG. */
@@ -278,6 +304,9 @@ public class MidiProvider implements DeviceProvider {
             }
             cfg.putAll(ds.getProviderConfig());
         }
+        if (!cfg.containsKey(CFG_NAME)) {
+            nameOf(deviceId).ifPresent(name -> cfg.put(CFG_NAME, name)); // a save without config still learns the port's name
+        }
         if (template == null) {
             cfg.remove(CFG_TEMPLATE);
         } else {
@@ -291,6 +320,47 @@ public class MidiProvider implements DeviceProvider {
         ds.setProviderConfig(cfg);
         saveService.save();
         reconcile(deviceId);
+    }
+
+    /** Reopens every device whose template was edited, so it runs the saved version. */
+    public void templatesChanged() {
+        reconcileRunner.execute(this::reconcileAll);
+    }
+
+    /**
+     * Carries the controls renamed in template {@code templateId} over to their new ids (old id → new id) on every device
+     * running it, so the actions stored under a control's index stay with it. Saves when anything moved.
+     */
+    public synchronized void renameControls(String templateId, Map<String, String> renames) {
+        var save = saveService.get();
+        if (save == null || renames.isEmpty()) {
+            return;
+        }
+        var changed = false;
+        for (var ds : save.getDevices().values()) {
+            var cfg = ds.getProviderConfig();
+            if (cfg == null || !PROVIDER_ID.equals(ds.getProviderId()) || !templateId.equals(cfg.get(CFG_TEMPLATE))) {
+                continue;
+            }
+            var next = new LinkedHashMap<>(cfg);
+            var moved = new LinkedHashMap<String, String>();
+            renames.forEach((from, to) -> {
+                var index = next.remove(CFG_TEMPLATE_INDEX + from);
+                if (index != null && !from.equals(to)) {
+                    moved.put(CFG_TEMPLATE_INDEX + to, index);
+                } else if (index != null) {
+                    moved.put(CFG_TEMPLATE_INDEX + from, index);
+                }
+            });
+            next.putAll(moved); // after every removal, so a swap of two ids keeps both
+            if (!next.equals(cfg)) {
+                ds.setProviderConfig(next);
+                changed = true;
+            }
+        }
+        if (changed) {
+            saveService.save();
+        }
     }
 
     /** Reopens every open device whose stored template differs from the one it runs, as after an undo. */
@@ -308,7 +378,7 @@ public class MidiProvider implements DeviceProvider {
             return;
         }
         var stored = templateFor(device.name, persistedConfigFor(deviceId));
-        if (Objects.equals(stored == null ? null : stored.id(), device.template == null ? null : device.template.id())) {
+        if (Objects.equals(stored, device.template)) { // another template, or the same one edited
             return;
         }
         device.close();
@@ -361,6 +431,66 @@ public class MidiProvider implements DeviceProvider {
     }
 
     /** What an open template device can show; empty for a learned device or one that cannot be sent to. */
+    /** Hands every message device {@code deviceId} sends to {@code listener} until the returned handle closes; empty for an unknown device. */
+    public Optional<AutoCloseable> learn(String deviceId, Consumer<MidiMessage> listener) {
+        if (!devices.containsKey(deviceId)) {
+            return Optional.empty();
+        }
+        learners.put(deviceId, listener); // by device id, so learning goes on when the device reopens
+        return Optional.of(() -> learners.remove(deviceId, listener));
+    }
+
+    /**
+     * Shows a sample on {@code control}'s outputs of device {@code deviceId}: its level at 25 % then 75 %, its light on then
+     * off, its text "PCPanel" then blank. False when the device is unknown or can't receive.
+     */
+    public boolean testOutput(String deviceId, MidiTemplate.TemplateControl control) {
+        var r = control.rect();
+        var layout = new MidiTemplate.Layout(Math.max(1, r.x() + r.w()), Math.max(1, r.y() + r.h())); // only the control's outputs are checked
+        var sample = new MidiTemplate(MidiTemplate.FORMAT_VERSION, "test", "test", null, null, null, List.of(control), layout, null);
+        var problems = MidiTemplateValidator.problems(sample);
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", problems));
+        }
+        var device = devices.get(deviceId);
+        if (device == null || !device.canReceive()) {
+            return false;
+        }
+        var codec = new MidiTemplateCodec(sample);
+        var id = control.id();
+        testRunner.execute(() -> {
+            device.startSample(id);
+            try {
+                if (MidiTemplateCodec.showsLevel(control)) {
+                    device.sample(id, codec.encodeLevel(id, 64), true);
+                    testPause.accept(700);
+                    device.sample(id, codec.encodeLevel(id, 191), true);
+                }
+                if (MidiTemplateCodec.showsLight(control)) {
+                    device.sample(id, codec.encodeLight(id, MidiTemplateCodec.LightState.on), false);
+                    testPause.accept(700);
+                    device.sample(id, codec.encodeLight(id, MidiTemplateCodec.LightState.off), false);
+                }
+                if (MidiTemplateCodec.showsText(control)) {
+                    device.sample(id, codec.encodeText(id, "PCPanel"), false);
+                    testPause.accept(1500);
+                    device.sample(id, codec.encodeText(id, ""), false);
+                }
+            } catch (RuntimeException e) {
+                log.warn("Could not try an output of {}: {}", device.name, e.getMessage());
+            } finally {
+                device.endSample(id);
+                eventBus.fire(new FeedbackRefreshEvent(deviceId));
+            }
+        });
+        return true;
+    }
+
+    /** Whether device {@code deviceId} is open. */
+    public boolean isOpen(String deviceId) {
+        return devices.containsKey(deviceId);
+    }
+
     public Optional<FeedbackOutputs> feedbackOutputs(String deviceId) {
         return Optional.ofNullable(devices.get(deviceId)).filter(MidiDevice::canShow).map(d -> d);
     }
@@ -509,6 +639,17 @@ public class MidiProvider implements DeviceProvider {
 
         /** Handles one inbound MIDI message. A bad/unknown message never kills the receiver. */
         void onMessage(MidiMessage msg) {
+            var learning = learners.get(deviceId);
+            if (learning != null) { // while a template is built, the device's input only teaches it: no action runs
+                try {
+                    learning.accept(msg);
+                } catch (RuntimeException e) {
+                    log.debug("Learning on {} failed: {}", name, e.getMessage());
+                }
+                if (learners.get(deviceId) == learning) {
+                    return;
+                } // a session that ended on this message (its builder went away) leaves the message to the device
+            }
             if (codec != null) {
                 // decoded under the device's lock, fired after it: an observer may wait for the feedback thread,
                 // which writes to this device
@@ -566,6 +707,8 @@ public class MidiProvider implements DeviceProvider {
 
         /** Level, light state or text last sent, by control id. */
         private final Map<String, Object> shown = new HashMap<>();
+        /** Controls under an output test, which feedback leaves alone. */
+        private final Set<String> sampling = new HashSet<>();
         private final Map<String, Long> levelSentAt = new HashMap<>();
         private final Map<String, Long> inputAt = new HashMap<>();
         private final Set<String> touched = new HashSet<>();
@@ -610,7 +753,7 @@ public class MidiProvider implements DeviceProvider {
         @Override
         public synchronized void writeLevel(int index, int value) {
             var control = controlAt(index);
-            if (control == null) {
+            if (control == null || sampling.contains(control.id())) {
                 return;
             }
             var v = Math.clamp(value, 0, 255);
@@ -634,7 +777,7 @@ public class MidiProvider implements DeviceProvider {
         @Override
         public synchronized void writeLight(int index, MidiTemplateCodec.LightState state) {
             var control = controlAt(index);
-            if (control == null || Objects.equals(shown.get(control.id()), state)) {
+            if (control == null || sampling.contains(control.id()) || Objects.equals(shown.get(control.id()), state)) {
                 return;
             }
             send(codec.encodeLight(control.id(), state));
@@ -644,7 +787,7 @@ public class MidiProvider implements DeviceProvider {
         @Override
         public synchronized void writeText(int index, String text) {
             var control = controlAt(index);
-            if (control == null || Objects.equals(shown.get(control.id()), text)) {
+            if (control == null || sampling.contains(control.id()) || Objects.equals(shown.get(control.id()), text)) {
                 return;
             }
             send(codec.encodeText(control.id(), text));
@@ -712,6 +855,33 @@ public class MidiProvider implements DeviceProvider {
             } else {
                 touched.remove(control.id());
             }
+        }
+
+        boolean canReceive() {
+            var c = connection;
+            return c != null && c.canSend();
+        }
+
+        /**
+         * Sends a sample of {@code controlId}'s output. What the device shows of it is no longer known, so the next refresh
+         * sends its real state again; a level sample counts as one the fader may echo.
+         */
+        synchronized void sample(String controlId, List<byte[]> messages, boolean level) {
+            send(messages);
+            if (level) {
+                levelSentAt.put(controlId, clock.getAsLong());
+            }
+        }
+
+        /** Holds a control for an output test: feedback leaves it alone until {@link #endSample}. */
+        synchronized void startSample(String controlId) {
+            sampling.add(controlId);
+        }
+
+        /** Ends an output test; what the device showed of the control is no longer known, so the next refresh sends it. */
+        synchronized void endSample(String controlId) {
+            sampling.remove(controlId);
+            shown.remove(controlId);
         }
 
         private void send(List<byte[]> messages) {

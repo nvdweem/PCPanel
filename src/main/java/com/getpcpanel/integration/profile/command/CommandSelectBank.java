@@ -41,14 +41,14 @@ public class CommandSelectBank extends Command implements DeviceAction, StateRea
         this.bank = bank;
     }
 
-    private int target(int own) {
-        return control >= 0 ? control : own;
+    private int target(String serial, int own) {
+        return control >= 0 ? control : CdiHelper.getBean(BankSwitcher.class).ownControl(serial, own);
     }
 
     @Override
     public void execute(DeviceActionParameters context) {
         var own = TemplateContext.current().control();
-        var name = CdiHelper.getBean(BankSwitcher.class).select(context.device(), target(own), bank);
+        var name = CdiHelper.getBean(BankSwitcher.class).select(context.device(), target(context.device(), own), bank);
         if (name != null) {
             ButtonFeedbackEvent.forCurrentControl(name, null).ifPresent(CdiHelper::fire);
         }
@@ -57,7 +57,7 @@ public class CommandSelectBank extends Command implements DeviceAction, StateRea
     @Nullable
     @Override
     public Boolean readState(String serial, int control) {
-        return CdiHelper.getBean(BankSwitcher.class).isActive(serial, target(control), bank);
+        return CdiHelper.getBean(BankSwitcher.class).isActive(serial, target(serial, control), bank);
     }
 
     @Override

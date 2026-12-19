@@ -50,7 +50,7 @@ public final class CommandDiscordSelectedUserMute extends CommandDiscord impleme
             return;
         }
         CdiHelper.getBean(DiscordSelection.class).selected(context.device(), target(TemplateContext.current().control()))
-                 .ifPresent(user -> service.toggleUserMute(user.username(), muteType));
+                 .ifPresent(user -> service.toggleMemberMute(user.id(), muteType));
     }
 
     @Nullable

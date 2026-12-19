@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Nullable;
 
@@ -225,7 +226,7 @@ public class DeejSerialProvider implements DeviceProvider {
         // AtomicBoolean (not a plain volatile): close() is reachable concurrently from the serial reader
         // thread (onError) and a caller thread (removeManual/stop/connect-replace); the CAS makes the
         // "fire disconnect exactly once" decision atomic.
-        private final java.util.concurrent.atomic.AtomicBoolean connectedFired = new java.util.concurrent.atomic.AtomicBoolean(false);
+        private final AtomicBoolean connectedFired = new AtomicBoolean(false);
         private volatile boolean closed;
 
         DeejDevice(String deviceId, String portName, int baud, NoiseReduction noise) {

@@ -1,8 +1,13 @@
 package com.getpcpanel.profile.setup;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
@@ -17,6 +22,7 @@ import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.ControlBanks;
+import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.OutputSetting;
@@ -29,18 +35,37 @@ import com.getpcpanel.profile.setup.dto.SetupPreview;
  */
 public class SetupImporter {
     static final int MAX_LENGTH = 512 * 1024;
-    private static final Set<String> RUNS_THINGS = Set.of("program.run", "program.shortcut", "program.end-program", "keyboard.keystroke",
-            "output.http-request", "mqtt.publish", "osc.send", "homeassistant.action", "homeassistant.value");
+    static final int MAX_CURVES = 32;
+    static final int MAX_CURVE_POINTS = 64;
+    static final int MAX_NAME = 64;
+    /** Actions that run things on this PC or beyond it, by their current id. */
+    static final Set<String> RUNS_THINGS = Set.of("program.run", "program.shortcut", "program.end-program", "keyboard.keystroke",
+            "output.http-request", "mqtt.publish", "osc.send", "homeassistant.action", "homeassistant.value", "clipboard.set",
+            "obs.action", "discord.join-voice", "voicemeeter.advanced-button");
 
     private final ObjectMapper mapper;
     private final ControlReferences references;
+    private final Function<String, String> endpointIdForName;
+    private final Map<Class<?>, String> runsThings = new HashMap<>();
 
     public SetupImporter(ObjectMapper mapper, ControlReferences references) {
-        this.mapper = mapper;
-        this.references = references;
+        this(mapper, references, name -> null);
     }
 
-    private record Parsed(SetupPreview preview, ObjectNode controls, ControlIds ids) {
+    /** {@code endpointIdForName} finds a connected audio device's id from the name a setup names it by, or gives null. */
+    public SetupImporter(ObjectMapper mapper, ControlReferences references, Function<String, String> endpointIdForName) {
+        this.mapper = mapper;
+        this.references = references;
+        this.endpointIdForName = endpointIdForName;
+        RUNS_THINGS.forEach(id -> {
+            var type = references.typeOf(id);
+            if (type != null) {
+                runsThings.put(type, id);
+            }
+        });
+    }
+
+    private record Parsed(SetupPreview preview, ObjectNode controls, ControlIds ids, List<CurveDefinition> curves) {
     }
 
     public SetupPreview preview(DeviceDescriptor descriptor, String text) {
@@ -49,11 +74,21 @@ public class SetupImporter {
 
     /** A new profile named {@code name} holding the setup's actions; the caller adds it to the device and saves. */
     public Profile apply(DeviceDescriptor descriptor, String text, String name, boolean confirmed, Supplier<LightingConfig> lighting) {
+        return apply(descriptor, text, name, confirmed, lighting, CurveDefinition::id);
+    }
+
+    /**
+     * As above; {@code addCurve} adds a curve the setup carries to the user's library and answers the id it got there
+     * (another when the library holds a different curve of that id), which the controls then use.
+     */
+    public Profile apply(DeviceDescriptor descriptor, String text, String name, boolean confirmed, Supplier<LightingConfig> lighting,
+            Function<CurveDefinition, String> addCurve) {
         var parsed = parse(descriptor, text);
         if (!parsed.preview().runs().isEmpty() && !confirmed) {
             throw new SetupException("This setup runs programs or sends requests; confirm them first");
         }
         var profile = new Profile(name, lighting);
+        resolveAudioDevices(parsed.controls());
         parsed.controls().fields().forEachRemaining(entry -> {
             var index = parsed.ids().indexOf(entry.getKey());
             if (index == null) {
@@ -69,6 +104,12 @@ public class SetupImporter {
             read(control, "banks", ControlBanks.class).ifPresent(b -> profile.getBanks().put(index, b));
             read(control, "output", OutputSetting.class).ifPresent(o -> profile.getOutputData().put(index, o));
         });
+        var curveIds = new HashMap<String, String>();
+        for (var curve : parsed.curves()) {
+            curveIds.put(curve.id(), addCurve.apply(curve));
+        }
+        profile.getKnobSettings().values().stream().filter(Objects::nonNull).filter(s -> curveIds.containsKey(s.getCurve()))
+               .forEach(s -> s.setCurve(curveIds.get(s.getCurve())));
         return profile;
     }
 
@@ -111,9 +152,32 @@ public class SetupImporter {
         controls.fields().forEachRemaining(entry -> checkReadable(entry.getValue()));
         var runs = new ArrayList<String>();
         controls.fields().forEachRemaining(entry -> collectRuns(entry.getKey(), entry.getValue(), runs));
-        var preview = new SetupPreview(StringUtils.defaultIfBlank(setup.path("name").asText(""), "Setup"), text(setup, "author"), text(setup, "description"),
+        var preview = new SetupPreview(tidyName(setup.path("name").asText("")), text(setup, "author"), text(setup, "description"),
                 applied, List.copyOf(skipped), List.copyOf(runs));
-        return new Parsed(preview, controls, ids);
+        return new Parsed(preview, controls, ids, curves(setup.path("curves")));
+    }
+
+    /** The response curves a setup carries: at most {@value #MAX_CURVES}, each with an id and at most {@value #MAX_CURVE_POINTS} points. */
+    private List<CurveDefinition> curves(JsonNode node) {
+        var result = new ArrayList<CurveDefinition>();
+        if (!node.isArray()) {
+            return result;
+        }
+        for (var entry : node) {
+            if (result.size() >= MAX_CURVES) {
+                break;
+            }
+            try {
+                var curve = mapper.treeToValue(entry, CurveDefinition.class);
+                if (curve != null && StringUtils.isNotBlank(curve.id()) && curve.id().length() <= 64
+                        && (curve.points() == null || curve.points().size() <= MAX_CURVE_POINTS)) {
+                    result.add(curve);
+                }
+            } catch (JsonProcessingException | IllegalArgumentException e) {
+                // not a curve: its controls run straight through
+            }
+        }
+        return result;
     }
 
     private void checkTypes(JsonNode node) {
@@ -137,13 +201,13 @@ public class SetupImporter {
         read(control, "output", OutputSetting.class);
     }
 
-    private <T> java.util.Optional<T> read(JsonNode control, String slot, Class<T> type) {
+    private <T> Optional<T> read(JsonNode control, String slot, Class<T> type) {
         var node = control.get(slot);
         if (node == null || node.isNull()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         try {
-            return java.util.Optional.ofNullable(mapper.treeToValue(node, type));
+            return Optional.ofNullable(mapper.treeToValue(node, type));
         } catch (InvalidTypeIdException e) {
             throw new SetupException("This setup uses an action this version doesn't know: " + e.getTypeId());
         } catch (JsonProcessingException | IllegalArgumentException e) {
@@ -151,13 +215,21 @@ public class SetupImporter {
         }
     }
 
-    private static void collectRuns(String control, JsonNode node, List<String> runs) {
+    /** A profile name: one line, at most {@value #MAX_NAME} characters. */
+    static String tidyName(String name) {
+        var tidy = name.replaceAll("\\p{Cntrl}+", " ").replaceAll("\\s+", " ").strip();
+        tidy = tidy.length() > MAX_NAME ? tidy.substring(0, MAX_NAME).strip() : tidy;
+        return tidy.isEmpty() ? "Setup" : tidy;
+    }
+
+    private void collectRuns(String control, JsonNode node, List<String> runs) {
         if (node instanceof ArrayNode array) {
             array.forEach(element -> collectRuns(control, element, runs));
         } else if (node instanceof ObjectNode object) {
-            var type = object.path("_type").asText("");
-            if (RUNS_THINGS.contains(type)) {
-                runs.add(control + ": " + describe(type, object));
+            var type = references.typeOf(object.path("_type").asText(""));
+            var id = type == null ? null : runsThings.get(type);
+            if (id != null) {
+                runs.add(control + ": " + describe(id, object));
             }
             object.forEach(child -> collectRuns(control, child, runs));
         }
@@ -165,14 +237,55 @@ public class SetupImporter {
 
     private static String describe(String type, ObjectNode command) {
         return switch (type) {
-            case "program.run" -> "runs " + command.path("command").asText("");
-            case "program.shortcut" -> "opens " + command.path("shortcut").asText("");
-            case "program.end-program" -> "ends " + command.path("name").asText("a program");
-            case "keyboard.keystroke" -> "types keystrokes";
-            case "output.http-request" -> "sends a request to " + command.path("url").asText("");
-            case "mqtt.publish" -> "publishes to MQTT " + command.path("topic").asText("");
-            case "osc.send" -> "sends OSC " + command.path("address").asText("");
-            default -> "runs a Home Assistant action";
+            case "program.run" -> "runs " + field(command, "command");
+            case "program.shortcut" -> "opens " + field(command, "shortcut");
+            case "program.end-program" -> "ends " + field(command, "name");
+            case "keyboard.keystroke" -> "types " + field(command, "keystroke") + " " + field(command, "text");
+            case "output.http-request" -> "sends " + field(command, "method") + " " + field(command, "url") + " " + field(command, "body");
+            case "mqtt.publish" -> "publishes " + field(command, "payload") + " to MQTT " + field(command, "topic");
+            case "osc.send" -> "sends OSC " + field(command, "address");
+            case "clipboard.set" -> "puts on the clipboard: " + field(command, "text");
+            case "obs.action" -> "controls OBS (" + field(command, "action") + ")";
+            case "discord.join-voice" -> "joins a Discord voice channel " + field(command, "channelName");
+            case "voicemeeter.advanced-button" -> "changes Voicemeeter " + field(command, "fullParam") + " " + field(command, "stringValue");
+            default -> "runs Home Assistant " + field(command, "action");
         };
+    }
+
+    private static String field(ObjectNode command, String name) {
+        var value = command.path(name).asText("").strip();
+        return value.length() > 200 ? value.substring(0, 200) + "…" : value;
+    }
+
+    /** A setup names audio devices by name; on this PC that becomes the id of the connected device of that name. */
+    private void resolveAudioDevices(JsonNode node) {
+        if (node instanceof ArrayNode array) {
+            for (var i = 0; i < array.size(); i++) {
+                resolveAudioDevices(array.get(i));
+            }
+        } else if (node instanceof ObjectNode object) {
+            var type = references.typeOf(object.path("_type").asText(""));
+            var names = new ArrayList<String>();
+            object.fieldNames().forEachRemaining(names::add);
+            for (var name : names) {
+                var value = object.get(name);
+                if (type != null && type.getName().contains(".volume.") && !name.endsWith("Name")) {
+                    if (value.isTextual()) {
+                        var id = endpointIdForName.apply(value.asText());
+                        if (id != null) {
+                            object.put(name, id);
+                        }
+                    } else if (value instanceof ArrayNode list) {
+                        for (var i = 0; i < list.size(); i++) {
+                            var id = list.get(i).isTextual() ? endpointIdForName.apply(list.get(i).asText()) : null;
+                            if (id != null) {
+                                list.set(i, com.fasterxml.jackson.databind.node.TextNode.valueOf(id));
+                            }
+                        }
+                    }
+                }
+                resolveAudioDevices(value);
+            }
+        }
     }
 }

@@ -287,7 +287,7 @@ public class Overlay {
         if (commands == null) {
             return null;
         }
-        if (commands == baseLayer.effectiveButton(serial, profile, button)) {
+        if (baseLayer.isPress(serial, profile, button, commands)) {
             return OverlaySlot.PRESS;
         }
         if (commands == baseLayer.effectiveDblButton(serial, profile, button)) {

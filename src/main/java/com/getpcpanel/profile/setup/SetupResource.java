@@ -2,7 +2,6 @@ package com.getpcpanel.profile.setup;
 
 import java.util.List;
 
-import com.getpcpanel.profile.setup.dto.SetupExport;
 import com.getpcpanel.profile.setup.dto.SetupExportRequest;
 import com.getpcpanel.profile.setup.dto.SetupPreview;
 import com.getpcpanel.profile.setup.dto.ShareLinkDto;
@@ -31,8 +30,12 @@ public class SetupResource {
     @Path("/{serial}/export")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public SetupExport export(@PathParam("serial") String serial, SetupExportRequest request) {
-        return setups.export(serial, request);
+    public Response export(@PathParam("serial") String serial, SetupExportRequest request) {
+        try {
+            return Response.ok(setups.export(serial, request)).build();
+        } catch (SetupException e) {
+            return refused(e);
+        }
     }
 
     @POST

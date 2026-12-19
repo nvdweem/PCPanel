@@ -328,14 +328,26 @@ button never share a profile slot; a learned device numbers CC and note controls
 page as index `b<n>`, a display or light of its own as `o<n>` (`controlRouteIndex`). The X-TOUCH ONE ships in Mackie
 Control mode (`behringer-x-touch-one-mc.json`, button numbers from the Mackie Control map). Template and learned indices
 never overlap (`MidiProvider.nextFreeIndex`); a template switch is one save, and `MidiProvider.onSave` reopens a device
-whose stored template differs from the one it runs (an undo).
+whose stored template differs from the one it runs (an undo), or whose template was edited
+(`MidiProvider.templatesChanged`, compared by content); a builder save passes its control renames (`?rename=old:new`), which
+`MidiProvider.renameControls` carries over to the `tpl.<id>` indices of every device running the template. The **template builder** (route `midi/templates/:id`, `new` for a
+new one; reached from *Add device → MIDI*) learns a device through `MidiLearnService` (one polled session per device;
+`MidiProvider.learn` hands it every message; `LearnedSource` guesses the kind and binding), tries an output on the device
+(`MidiProvider.testOutput`: level 25 % → 75 %, light on → off, text "PCPanel"), and saves, deletes, imports (a taken id
+becomes `<id>-copy`) and shares templates (`MidiResource`, the share link from `DiscussionLinks`). Setups a template
+carries (`setups`) are offered as starter setups for devices running it. Learners are kept by device id (`MidiProvider.learners`), so learning goes on
+when a device reopens, and while one learns the device runs no actions; a poll of an ended session is a 404, which stops the builder's learning. An output test holds its control
+(`MidiDevice.startSample`/`endSample`: feedback leaves it alone meanwhile) and then fires `FeedbackRefreshEvent`, so the
+device shows its real state again, a level that follows the focused app included. A bean reached only through
+`CdiHelper` must be `@Unremovable` (or observe an event, or be injected somewhere), or Arc removes it from every packaged
+build; `CdiLookupGuardTest` fails on one that isn't.
 
 **Feedback (`device/feedback/`):** `FeedbackService` shows each control's state on devices that can
 (`FeedbackOutputs`, which an open template `MidiDevice` implements): a motor fader or LED ring follows the level of the
 control's dial actions (`LevelReadable`, mapped back through the control's curve by `SoftTakeover.positionFor`), a light
 its button's condition template, else its action's state (`StateReadable`, then the `MuteStateResolver`s), else lit
 while held, and a display its text template (`Profile.outputData`, `OutputSetting`; default `{{ name }}` of the
-device's fader, a timecode display the time). It refreshes on a 100 ms tick, started only once such a device connects,
+device's fader, a timecode display the time). It refreshes on a 100 ms tick, started only once such a device connects (and stopped after 5 s without one),
 and on input, profile, save and dark events; the timer reads only what integrations already hold. The device sends only
 what changed, holds its fader while the template's touch control is held (without one, for 300 ms after the fader
 moves), drops its own position reported back within 300 ms, and seeds an encoder's ticks from the written level. Dark
@@ -352,7 +364,7 @@ resolve the active bank (an index past the banks is the first), so everything th
 them follows it, the startup sync included; code that looks for any use of a target (`EverythingElse`,
 `VolumeCoordinatorService`, `SonarService`) also scans every bank (`Profile.bankCommands`). *Select bank*
 (`CommandSelectBank`) switches the next, previous or first bank, or one by id, of its own control or another
-(`TemplateContext`), firing `BankChangedEvent`; the overlay names the bank and a template device's display shows it by
+(`TemplateContext`; "this control" on a control without banks is the device's one control with banks), firing `BankChangedEvent`; editing a control's banks keeps it on the bank it runs (`BankService.follow`); the overlay names the bank and a template device's display shows it by
 default. The control page edits a further bank's dial and press actions through the same save as the control's own
 (`ControlAssignmentsUpdateDto.banks`). Choosing an app for a dial that runs a further bank writes into that bank
 (`BaseLayerService.setActiveBankDial`).
@@ -366,9 +378,14 @@ fields, secret header and URL query values; removed, never masked, since an impo
 Home Assistant server ids, writes Windows endpoint ids as the device's name, and leaves out Discord actions naming a member or
 channel unless they are kept (a blank Discord target means "yourself"). `SetupImporter` treats a setup as untrusted: 512 KiB,
 format and target checked, every `_type` must be a registered command (Jackson alone tolerates unknown ones), controls the
-device lacks skipped, and actions that run things on the PC (`RUNS_THINGS`) listed for a confirm (`?confirmed=true`).
-Applying adds a new profile in one save. Starter setups ship in `src/main/resources/setups/` (listed in `index.json`,
-`setups/**` in both native resource lists); `StarterSetupsTest` applies each on its device kind. Sharing opens a prefilled
+device lacks skipped, and actions that run things on the PC (`RUNS_THINGS`) listed, with what they send, type or run, for a
+confirm (`?confirmed=true`). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
+is still one; a bare class name is no action id and is refused. Audio devices named in a setup become the id of the
+connected device of that name on apply. A relative control of kind `wheel` turns endlessly (its position wraps) unless it was
+seeded from a level it shows (a volume), `encoder` stops at its ends; *Step actions* treats a jump over three quarters of the range as a wrap.
+A setup carries the response curves its controls use (`curves`); applying adds each to the library under its id, or a
+free `<id>-<n>` when the library has a different curve of that id. Applying adds a new profile in one save. Starter setups ship in `src/main/resources/setups/` (listed in `index.json`,
+`setups/**` in both native resource lists), and a template's own setups are offered as `<template id>:<setup id>`; `StarterSetupsTest` applies each on its device kind. Sharing opens a prefilled
 GitHub Discussions post (`DiscussionLinks`, category `templates-and-setups`; a file too large for the URL is attached by hand).
 
 **Live Discord member selection (`integration/discord/DiscordSelection`):** each device control can select a member of

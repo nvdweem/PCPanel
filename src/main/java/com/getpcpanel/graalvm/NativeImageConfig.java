@@ -122,6 +122,7 @@ import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
 import com.getpcpanel.profile.setup.dto.SetupExport;
+import com.getpcpanel.rest.model.dto.LearnedSourceDto;
 import com.getpcpanel.profile.setup.dto.SetupExportRequest;
 import com.getpcpanel.profile.setup.dto.SetupPreview;
 import com.getpcpanel.profile.setup.dto.ShareLinkDto;
@@ -545,6 +546,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WsBanksChangedEvent.class,
         SetupExport.class,
         ShareLinkDto.class,
+        LearnedSourceDto.class,
+        LearnedSourceDto[].class,
         ShareRequest.class,
         SetupPreview.class,
         SetupExportRequest.class,

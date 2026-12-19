@@ -1,6 +1,7 @@
 package com.getpcpanel.device.feedback;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -70,12 +71,66 @@ class FeedbackServiceTest {
             runner = Runnable::run;
         }
 
-        @Override protected List<FeedbackOutputs> outputDevices() { return List.of(outputs); }
+        List<FeedbackOutputs> present;
+
+        @Override protected List<FeedbackOutputs> outputDevices() { return present == null ? List.of(outputs) : present; }
         @Override protected Optional<Profile> profileOf(String serial) { return Optional.of(profile); }
         @Override protected String render(String template, TemplateScope scope) {
             lastScope = scope;
             return rendered.isEmpty() ? template : rendered;
         }
+    }
+
+    @Test
+    void aDisplayRendersForTheFaderItBelongsWith() {
+        assertEquals(FADER, service.displayControl(SERIAL, STRIP));
+        assertEquals(PLAY, service.displayControl(SERIAL, PLAY), "a light renders for itself");
+        assertEquals(STRIP, service.displayControl("other", STRIP), "a device without feedback renders for the control itself");
+    }
+
+    @Test
+    void aBurstOfDiscordUpdatesQueuesOneRefresh() {
+        var queued = new ArrayList<Runnable>();
+        service.runner = queued::add;
+
+        for (var i = 0; i < 5; i++) {
+            service.onDiscordChanged(null);
+        }
+        assertEquals(1, queued.size());
+
+        queued.removeFirst().run();
+        service.onDiscordChanged(null);
+        assertEquals(1, queued.size(), "an update after the refresh ran queues the next one");
+    }
+
+    @Test
+    void noDiscordRefreshIsQueuedWhileNoDeviceShowsAnything() {
+        var queued = new ArrayList<Runnable>();
+        service.runner = queued::add;
+        service.present = List.of();
+
+        service.onDiscordChanged(null);
+        service.present = null;
+        service.onDiscordChanged(null);
+
+        assertEquals(1, queued.size(), "only once a device shows something");
+    }
+
+    @Test
+    void tickingStopsOnceNoDeviceShowsAnything() {
+        service.startTicking();
+        assertTrue(service.isTicking());
+
+        service.present = List.of();
+        for (var i = 0; i < FeedbackService.IDLE_TICKS; i++) {
+            service.tick();
+        }
+
+        assertFalse(service.isTicking());
+        service.present = null;
+        service.startTicking();
+        assertTrue(service.isTicking(), "a device that connects again starts it again");
+        service.onShutdown(null);
     }
 
     @Test
@@ -133,6 +188,17 @@ class FeedbackServiceTest {
         service.refresh();
 
         assertEquals(LightState.blink, outputs.lights.get(PLAY));
+    }
+
+    @Test
+    void aLightWithItsOwnConditionKeepsUpdatingWhenItsActionFollowsFocus() {
+        profile.setButtonData(PLAY, commands(new FocusStateCommand()));
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "{{ muted }}"));
+        service.rendered = "on";
+
+        service.tick();
+
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
     }
 
     @Test
@@ -308,6 +374,11 @@ class FeedbackServiceTest {
         @Override public void execute(DialActionParameters context) { }
         @Nullable @Override public DialCommandParams getDialParams() { return null; }
         @Override public Float readLevel() { return level; }
+    }
+
+    private static final class FocusStateCommand extends Command implements ButtonAction, com.getpcpanel.commands.command.FocusDependent {
+        @Override public String buildLabel() { return "Focus"; }
+        @Override public void execute() { }
     }
 
     private static final class StateCommand extends Command implements ButtonAction, StateReadable {

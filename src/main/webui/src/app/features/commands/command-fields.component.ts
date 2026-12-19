@@ -645,7 +645,8 @@ export class CommandFieldsComponent {
     const chosen = Number(this.val('control') ?? -1);
     const control = chosen >= 0 ? chosen : context?.control;
     const snap = context?.serial ? this.deviceState.devices()[context.serial] : undefined;
-    const banks = control === undefined || control === null ? undefined : snap?.currentProfileSnapshot?.banks?.[String(control)];
+    const key = control === undefined || control === null ? undefined : String(control);
+    const banks = key === undefined ? undefined : snap?.currentProfileSnapshot?.banks?.[key] ?? snap?.baseLayerSnapshot?.banks?.[key];
     return [
       { value: 'next', label: 'Next bank' },
       { value: 'previous', label: 'Previous bank' },

@@ -2,6 +2,7 @@ package com.getpcpanel.integration.device;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.curve.CurveService;
 
 import java.util.Comparator;
@@ -11,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -141,13 +143,23 @@ public class BrightnessService {
      */
     static Optional<BrightnessControl> bestBrightnessControl(List<Profile> profiles) {
         return profiles.stream()
-                       .flatMap(p -> p.getDialData().entrySet().stream()
+                       .flatMap(p -> dials(p)
                                       .map(e -> e.getValue().getCommand(CommandBrightness.class)
                                                  .map(cmd -> new BrightnessControl(e.getKey(), p.getName(), cmd, p.getKnobSettings().get(e.getKey())))
                                                  .orElse(null))
                                       .filter(Objects::nonNull))
                        .min(Comparator.comparing((BrightnessControl b) -> !b.shaped())
                                       .thenComparingInt(BrightnessControl::index));
+    }
+
+    /** A profile's dial actions by control, its further banks' included. */
+    private static Stream<Map.Entry<Integer, Commands>> dials(Profile p) {
+        var banks = p.getBanks().entrySet().stream()
+                     .filter(e -> e.getValue() != null && e.getValue().getBanks() != null)
+                     .flatMap(e -> e.getValue().getBanks().stream()
+                                    .filter(b -> b != null && b.getDialData() != null)
+                                    .map(b -> Map.entry(e.getKey(), b.getDialData())));
+        return Stream.concat(p.getDialData().entrySet().stream().filter(e -> e.getValue() != null), banks);
     }
 
     record BrightnessControl(int index, String profile, CommandBrightness command, @Nullable KnobSetting knobSetting) {

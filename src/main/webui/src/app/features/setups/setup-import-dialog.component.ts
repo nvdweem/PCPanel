@@ -22,7 +22,7 @@ import { refusal, SetupService } from '../../services/setup.service';
           @if (p.description) { <div class="desc">{{ p.description }}</div> }
           <div class="sub">Sets up {{ p.controls }} {{ p.controls === 1 ? 'control' : 'controls' }} in a new profile.</div>
           @if (p.skipped.length) {
-            <div class="note">Left out, this device doesn't have them: {{ p.skipped.join(', ') }}</div>
+            <div class="note">Left out, not on this device: {{ p.skipped.join(', ') }}</div>
           }
           @if (p.runs.length) {
             <div class="note warn">
@@ -46,7 +46,7 @@ import { refusal, SetupService } from '../../services/setup.service';
             }
           }
           <div class="section">A shared setup</div>
-          <textarea class="pc-input paste" rows="5" placeholder="Paste a setup here" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
+          <textarea class="pc-input paste" rows="5" placeholder="Paste a setup here" aria-label="Paste a setup" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
           <div class="actions">
             <label class="pc-btn ghost file">Open a file
               <input type="file" accept=".json,application/json" (change)="readFile($event)">
@@ -109,7 +109,9 @@ export class SetupImportDialogComponent {
   }
 
   readFile(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // so picking the same file again reads it again
     file?.text().then(text => { this.text.set(text); this.check(text); });
   }
 

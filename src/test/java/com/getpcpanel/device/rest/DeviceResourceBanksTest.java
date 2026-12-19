@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.BankService;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.Bank;
@@ -38,6 +39,7 @@ class DeviceResourceBanksTest {
         sut.saveService = mock(SaveService.class);
         when(sut.saveService.get()).thenReturn(save);
         sut.eventBus = mock(Event.class);
+        sut.bankService = new BankService();
     }
 
     private ControlAssignmentsUpdateDto banks(ControlBanks banks) {
@@ -51,6 +53,33 @@ class DeviceResourceBanksTest {
         sut.setControlAssignments("s", profile.getName(), 4, banks(banks));
 
         assertEquals("Chat", profile.getBanks().get(4).getBanks().getFirst().getName());
+    }
+
+    @Test
+    void theRunningBankIsFollowedWhenTheBanksChange() {
+        var a = new Bank("a", "A", Commands.EMPTY, null);
+        var b = new Bank("b", "B", Commands.EMPTY, null);
+        var c = new Bank("c", "C", Commands.EMPTY, null);
+        profile.getBanks().put(4, new ControlBanks("Own", List.of(a, b, c)));
+        sut.bankService.setActive("s", 4, 2); // b
+
+        sut.setControlAssignments("s", profile.getName(), 4, banks(new ControlBanks("Own", List.of(b, a, c))));
+        assertEquals(1, sut.bankService.activeIndex("s", 4), "b moved to the front");
+
+        sut.setControlAssignments("s", profile.getName(), 4, banks(new ControlBanks("Own", List.of(a, c))));
+        assertEquals(0, sut.bankService.activeIndex("s", 4), "with b deleted the control runs its own actions");
+    }
+
+    @Test
+    void editingAProfileTheDeviceDoesNotRunLeavesItsBankAlone() {
+        var other = new Profile("other", () -> LightingConfig.createAllColor("#000000"));
+        other.getBanks().put(4, new ControlBanks("Own", List.of(new Bank("a", "A", Commands.EMPTY, null), new Bank("b", "B", Commands.EMPTY, null))));
+        sut.saveService.get().getDevices().get("s").getProfiles().add(other);
+        sut.bankService.setActive("s", 4, 2);
+
+        sut.setControlAssignments("s", "other", 4, banks(new ControlBanks("Own", List.of())));
+
+        assertEquals(2, sut.bankService.activeIndex("s", 4));
     }
 
     @Test

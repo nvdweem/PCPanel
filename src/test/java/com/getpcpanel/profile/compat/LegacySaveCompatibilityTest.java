@@ -173,6 +173,17 @@ class LegacySaveCompatibilityTest {
     }
 
     @Test
+    @DisplayName("the current fixture's banks carry dial and press actions that read back as commands")
+    void currentFixtureBanksCarryActions() throws IOException {
+        var save = mapper.readValue(read(CURRENT), Save.class);
+        var banks = save.getDevices().values().stream().flatMap(d -> d.getProfiles().stream())
+                        .flatMap(p -> p.getBanks().values().stream()).flatMap(b -> b.getBanks().stream()).toList();
+
+        org.junit.jupiter.api.Assertions.assertTrue(banks.stream().anyMatch(b -> b.getDialData() != null && !b.getDialData().getCommands().isEmpty()), "a bank with dial actions");
+        org.junit.jupiter.api.Assertions.assertTrue(banks.stream().anyMatch(b -> b.getButtonData() != null && !b.getButtonData().getCommands().isEmpty()), "a bank with press actions");
+    }
+
+    @Test
     @DisplayName("the current fixture covers every persisted setting")
     void currentFixtureCoversEverySetting() throws IOException {
         var present = mapper.readTree(read(CURRENT));

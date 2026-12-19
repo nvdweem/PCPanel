@@ -37,6 +37,21 @@ class CommandDiscordSelectedUserTest {
     }
 
     @Test
+    void theSelectedMemberIsReachedByIdEvenWithoutAUsername() {
+        members.set(0, new DiscordVoiceUser("1", "", "Alice", null, 150, false));
+        var service = org.mockito.Mockito.mock(com.getpcpanel.integration.discord.DiscordService.class);
+        org.mockito.Mockito.when(service.isAuthenticated()).thenReturn(true);
+        FakeCdi.register(com.getpcpanel.integration.discord.DiscordService.class, service);
+
+        new CommandDiscordSelectedUserVolume(false, null).execute(new com.getpcpanel.commands.command.DialAction.DialActionParameters("dev", false,
+                new com.getpcpanel.commands.DialValue(null, com.getpcpanel.commands.curve.Curve.LINEAR, 255)));
+        new CommandDiscordSelectedUserMute(-1, null).execute(new com.getpcpanel.commands.command.DeviceAction.DeviceActionParameters("dev"));
+
+        org.mockito.Mockito.verify(service).applyMemberVolume("1", 1f, false);
+        org.mockito.Mockito.verify(service).toggleMemberMute(org.mockito.ArgumentMatchers.eq("1"), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void volumeReadsTheSelectedMember() {
         var volume = new CommandDiscordSelectedUserVolume(false, null);
 

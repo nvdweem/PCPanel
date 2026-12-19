@@ -12,10 +12,14 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.getpcpanel.commands.curve.Curves;
 import com.getpcpanel.commands.CommandModule;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.rest.DeviceResource;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
+import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.SaveService;
@@ -40,6 +44,7 @@ public class SetupService {
     @Inject @All List<CommandModule> modules;
     @Inject SaveService saveService;
     @Inject ISndCtrl sndCtrl;
+    @Inject MidiTemplateRegistry templates;
 
     private volatile ControlReferences references;
 
@@ -55,50 +60,112 @@ public class SetupService {
         var profile = deviceSave.getProfile(request.profile()).orElseThrow(() -> new NotFoundException("Profile not found: " + request.profile()));
         var names = new HashMap<String, String>();
         sndCtrl.devices().forEach(d -> names.put(d.id(), d.name()));
-        var options = new SetupExporter.Options(StringUtils.defaultIfBlank(request.name(), profile.getName()), request.author(), request.description(), request.keepDiscord());
+        var options = new SetupExporter.Options(StringUtils.defaultIfBlank(request.name(), profile.getName()), request.author(), request.description(),
+                request.keepDiscord(), saveService.get().getCurves());
         return new SetupExporter(mapper, references()).export(descriptor(deviceSave), profile, options, names::get);
     }
 
     public SetupPreview preview(String serial, String text) {
-        return new SetupImporter(mapper, references()).preview(descriptor(deviceSave(serial)), text);
+        return importer().preview(descriptor(deviceSave(serial)), text);
+    }
+
+    private SetupImporter importer() {
+        return new SetupImporter(mapper, references(), name -> sndCtrl.devices().stream().filter(d -> name.equals(d.name())).map(d -> d.id()).findFirst().orElse(null));
     }
 
     /** Adds the setup to the device as a new profile (never replacing one) in one save. */
     public Profile apply(String serial, String text, boolean confirmed) {
         var deviceSave = deviceSave(serial);
-        var importer = new SetupImporter(mapper, references());
+        var importer = importer();
         var descriptor = descriptor(deviceSave);
         var name = uniqueName(deviceSave, importer.preview(descriptor, text).name());
-        var profile = importer.apply(descriptor, text, name, confirmed, DeviceResource.defaultLightingFor(deviceSave));
+        var profile = importer.apply(descriptor, text, name, confirmed, DeviceResource.defaultLightingFor(deviceSave), this::addCurve);
         deviceSave.getProfiles().add(profile);
         saveService.save();
         log.info("Added profile {} to {} from a setup", name, serial);
         return profile;
     }
 
+    /** Adds a setup's curve to the library under its id, or under a free one when the library has a different curve of that id. */
+    private String addCurve(CurveDefinition curve) {
+        var save = saveService.get();
+        var library = new ArrayList<>(save.getCurves());
+        var id = placeCurve(library, curve);
+        if (library.size() != save.getCurves().size()) {
+            save.setCurves(library);
+        }
+        return id;
+    }
+
+    /**
+     * The id {@code curve} runs under in {@code library}: its own when the curve there (or the built-in of that id)
+     * shapes alike, else the first free {@code <id>-<n>}, added to {@code library}. A built-in id is never added: a
+     * library entry under it would retune every control using the built-in.
+     */
+    static String placeCurve(List<CurveDefinition> library, CurveDefinition curve) {
+        var id = curve.id();
+        for (var n = 2; ; n++) {
+            var taken = id;
+            var existing = library.stream().filter(c -> c.id().equals(taken)).findFirst()
+                                  .or(() -> Curves.BUILT_INS.stream().filter(c -> c.id().equals(taken)).findFirst());
+            if (existing.isEmpty()) {
+                library.add(new CurveDefinition(id, curve.name(), curve.mode(), curve.amount(), curve.points()));
+                return id;
+            }
+            if (sameCurve(existing.get(), curve)) {
+                return id;
+            }
+            id = curve.id() + "-" + n;
+        }
+    }
+
+    /** Whether two curves shape a control alike (their names aside). */
+    static boolean sameCurve(CurveDefinition a, CurveDefinition b) {
+        var pointsA = a.points() == null ? List.of() : a.points();
+        var pointsB = b.points() == null ? List.of() : b.points();
+        return a.mode() == b.mode() && a.amount() == b.amount() && pointsA.equals(pointsB);
+    }
+
     /** The setups that ship with the app for this device, or for every device when {@code serial} is blank. */
     public List<StarterSetupDto> starters(String serial) {
         var target = StringUtils.isBlank(serial) ? null : SetupTarget.of(descriptor(deviceSave(serial)));
         var result = new ArrayList<StarterSetupDto>();
-        for (var file : starterFiles()) {
-            starterText(file).ifPresent(text -> {
-                try {
-                    var tree = mapper.readTree(text);
-                    var starter = new StarterSetupDto(tree.path("id").asText(file), tree.path("name").asText(file), tree.path("description").asText(null),
-                            tree.path("target").asText(""));
-                    if (target == null || target.equals(starter.target())) {
-                        result.add(starter);
-                    }
-                } catch (IOException e) {
-                    log.warn("Unable to read starter setup {}", file, e);
+        for (var text : starterTexts()) {
+            try {
+                var tree = mapper.readTree(text);
+                var starter = new StarterSetupDto(tree.path("id").asText("setup"), tree.path("name").asText("Setup"), tree.path("description").asText(null),
+                        tree.path("target").asText(""));
+                if (target == null || target.equals(starter.target())) {
+                    result.add(starter);
                 }
-            });
+            } catch (IOException e) {
+                log.warn("Unable to read a starter setup", e);
+            }
         }
         return result;
     }
 
+    /** The setups that ship with the app, then those the device templates carry, the latter's ids prefixed with their template's. */
+    private List<String> starterTexts() {
+        var texts = new ArrayList<String>();
+        starterFiles().forEach(file -> starterText(file).ifPresent(texts::add));
+        for (var template : templates.all()) {
+            if (template.setups() == null) {
+                continue;
+            }
+            template.setups().forEach(setup -> {
+                if (setup instanceof ObjectNode object) {
+                    var copy = object.deepCopy();
+                    copy.put("id", template.id() + ":" + object.path("id").asText("setup"));
+                    texts.add(copy.toString());
+                }
+            });
+        }
+        return texts;
+    }
+
     public Optional<String> starter(String id) {
-        return starterFiles().stream().map(this::starterText).flatMap(Optional::stream).filter(text -> {
+        return starterTexts().stream().filter(text -> {
             try {
                 return id.equals(mapper.readTree(text).path("id").asText());
             } catch (IOException e) {

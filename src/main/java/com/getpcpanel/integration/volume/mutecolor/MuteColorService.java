@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -193,8 +194,8 @@ class MuteColorService implements IOverrideColorProviderProvider {
      */
     private Map<Integer, Commands> controlCommandsForMute(String serial, Profile profile) {
         var merged = new HashMap<>(baseLayer.effectiveDialData(serial, profile));
-        var pressed = new java.util.TreeSet<>(profile.getButtonData().keySet());
-        pressed.addAll(profile.getBanks().keySet()); // a bank can bring press actions of its own
+        var pressed = new TreeSet<>(profile.getButtonData().keySet());
+        pressed.addAll(baseLayer.bankedControls(serial, profile)); // a bank can bring press actions of its own
         for (var idx : pressed) {
             var button = baseLayer.effectiveButton(serial, profile, idx);
             if (Commands.hasCommands(button)) {

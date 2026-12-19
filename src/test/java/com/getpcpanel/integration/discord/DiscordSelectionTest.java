@@ -35,6 +35,13 @@ class DiscordSelectionTest {
     }
 
     @Test
+    void aMemberIsNamedAsDiscordShowsThem() {
+        var view = DiscordTemplateNamespace.UserView.of(new DiscordVoiceUser("1", "alice", "Alice", null, 100, false));
+
+        assertEquals("Alice", view.name());
+    }
+
+    @Test
     void startsOnTheFirstByName() {
         assertEquals("Alice", selectedName(0));
     }

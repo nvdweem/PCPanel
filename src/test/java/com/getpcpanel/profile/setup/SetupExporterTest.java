@@ -45,6 +45,17 @@ class SetupExporterTest {
     }
 
     @Test
+    void aLinuxSinkIsNamedLikeAWindowsEndpoint() throws Exception {
+        var sink = "alsa_output.pci-0000_00_1f.3.analog-stereo";
+        profile.getDialData().put(0, commands("{\"_type\":\"volume.device\",\"deviceId\":\"" + sink + "\"}"));
+
+        var export = EXPORTER.export(DescriptorFactory.forType(DeviceType.PCPANEL_PRO), profile,
+                new SetupExporter.Options("Mixer", null, null, false), Map.of(sink, "Built-in Audio")::get);
+
+        assertEquals("Built-in Audio", tree(export).at("/controls/knob0/dial/commands/0/deviceId").asText());
+    }
+
+    @Test
     void controlsAreNamedByIdWithTheirActions() throws Exception {
         profile.getButtonData().put(0, commands("{\"_type\":\"keyboard.media\",\"button\":\"playPause\"}"));
 
@@ -68,6 +79,40 @@ class SetupExporterTest {
         assertTrue(export.json().contains("room=1"));
         assertTrue(export.json().contains("Accept: text/plain"));
         assertTrue(export.review().stream().anyMatch(r -> r.contains("example.org")), export.review().toString());
+    }
+
+    @Test
+    void credentialsInAddressesAndBodiesAreRemoved() throws Exception {
+        profile.getButtonData().put(1, commands("""
+                {"_type":"output.http-request","url":"https://user:hunter2@example.org/hook","method":"POST","headers":"",
+                 "body":"{\\"api_key\\":\\"hunter2\\",\\"room\\":1}"}"""));
+
+        var export = export(false);
+
+        assertFalse(export.json().contains("hunter2"), export.json());
+        assertTrue(export.review().stream().anyMatch(r -> r.contains("https://example.org/hook")), export.review().toString());
+    }
+
+    @Test
+    void anUnknownAudioDeviceKeepsItsIdAndIsListed() throws Exception {
+        var other = "{0.0.0.00000000}.{99999999-2222-3333-4444-555555555555}";
+        profile.getDialData().put(0, commands("{\"_type\":\"volume.device\",\"deviceId\":\"" + other + "\",\"unMuteOnVolumeChange\":false}"));
+        profile.getButtonData().put(1, commands("{\"_type\":\"keyboard.media\",\"button\":\"next\",\"apps\":[\"" + ENDPOINT + "\"]}"));
+
+        var export = export(false);
+
+        assertEquals(other, tree(export).at("/controls/knob0/dial/commands/0/deviceId").asText());
+        assertTrue(export.review().stream().anyMatch(r -> r.contains("audio device")), export.review().toString());
+        assertEquals("Speakers", tree(export).at("/controls/knob1/press/commands/0/apps/0").asText(), "ids inside lists too");
+    }
+
+    @Test
+    void aReferenceToAControlWithoutIdIsLeftOut() throws Exception {
+        profile.getButtonData().put(0, commands("{\"_type\":\"profile.select-bank\",\"control\":40,\"bank\":\"next\"}"));
+
+        var export = export(false);
+
+        assertEquals(0, tree(export).at("/controls/knob0/press/commands").size());
     }
 
     @Test

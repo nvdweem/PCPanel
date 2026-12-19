@@ -7,6 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 
+import io.quarkus.arc.Unremovable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -16,6 +17,7 @@ import one.util.streamex.IntStreamEx;
  * Switches the bank a control runs. A target is {@link #NEXT}, {@link #PREVIOUS}, {@link #FIRST} (the control's own
  * actions) or a bank's id. Nothing is saved and no action runs; {@link BankChangedEvent} tells what follows the control.
  */
+@Unremovable
 @ApplicationScoped
 public class BankSwitcher {
     public static final String NEXT = "next";
@@ -51,6 +53,19 @@ public class BankSwitcher {
         banks.setActive(serial, control, index);
         eventBus.fire(new BankChangedEvent(serial, control, index));
         return baseLayer.activeBankName(serial, profile, control);
+    }
+
+    /**
+     * The control "this control" means for an action on {@code own}: itself when it has banks, else the device's one
+     * control with banks (a standalone button switching its strip's fader), else itself.
+     */
+    public int ownControl(String serial, int own) {
+        var profile = devices.getDevice(serial).map(Device::currentProfile).orElse(null);
+        if (profile == null || baseLayer.controlBanks(serial, profile, own) != null) {
+            return own;
+        }
+        var banked = baseLayer.bankedControls(serial, profile);
+        return banked.size() == 1 ? banked.first() : own;
     }
 
     /** Whether the control runs bank {@code target}; null for a step or a control without banks. */

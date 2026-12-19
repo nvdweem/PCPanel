@@ -1,11 +1,20 @@
 package com.getpcpanel.device.rest;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
+
+import javax.annotation.Nullable;
 
 import com.getpcpanel.device.provider.DeviceProviderRegistry;
+import com.getpcpanel.device.provider.midi.MidiLearnService;
 import com.getpcpanel.device.provider.midi.MidiProvider;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry.TemplateInfo;
+import com.getpcpanel.profile.setup.DiscussionLinks;
+import com.getpcpanel.profile.setup.dto.ShareLinkDto;
+import com.getpcpanel.rest.model.dto.LearnedSourceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
 import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
@@ -13,6 +22,7 @@ import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
@@ -20,6 +30,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -36,6 +47,7 @@ import one.util.streamex.StreamEx;
 public class MidiResource {
     @Inject DeviceProviderRegistry registry;
     @Inject MidiTemplateRegistry templates;
+    @Inject MidiLearnService learn;
 
     private MidiProvider midi() {
         return registry.find(MidiProvider.PROVIDER_ID, MidiProvider.class)
@@ -62,12 +74,118 @@ public class MidiResource {
     @Path("/devices/{id}/template")
     @Consumes(MediaType.APPLICATION_JSON)
     public Response setTemplate(@PathParam("id") String id, SetMidiTemplateDto body) {
+        var templateId = body == null ? null : body.templateId();
+        if (templateId != null && templates.find(templateId).isEmpty()) {
+            return refused(new IllegalArgumentException("No MIDI template " + templateId));
+        }
         try {
-            midi().setTemplate(id, body == null ? null : body.templateId());
+            midi().setTemplate(id, templateId);
         } catch (IllegalArgumentException e) {
             throw new NotFoundException(e.getMessage());
         }
         return Response.noContent().build();
+    }
+
+    @GET
+    @Path("/templates/{id}")
+    @Produces(MediaType.TEXT_PLAIN)
+    public String getTemplate(@PathParam("id") String id) {
+        return templates.find(id).map(MidiTemplate::write).orElseThrow(() -> new NotFoundException("No template " + id));
+    }
+
+    /** Saves a template as the user's (under the id it holds); devices running it reopen on the saved version. */
+    @PUT
+    @Path("/templates")
+    @Consumes(MediaType.TEXT_PLAIN)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response saveTemplate(@QueryParam("rename") @Nullable List<String> renames, String json) {
+        try {
+            checkSize(json);
+            var saved = templates.saveUser(MidiTemplate.read(json));
+            var moved = new LinkedHashMap<String, String>();
+            if (renames != null) {
+                renames.stream().map(r -> r.split(":", 2)).filter(p -> p.length == 2 && !p[0].isBlank() && !p[1].isBlank())
+                       .forEach(p -> moved.put(p[0], p[1]));
+            }
+            midiIfPresent().ifPresent(midi -> {
+                midi.renameControls(saved.id(), moved);
+                midi.templatesChanged();
+            });
+            return Response.ok(templates.info(saved.id()).map(MidiResource::dto).orElseThrow()).build();
+        } catch (IllegalArgumentException e) {
+            return refused(e);
+        }
+    }
+
+    @DELETE
+    @Path("/templates/{id}")
+    public Response deleteTemplate(@PathParam("id") String id) {
+        templates.deleteUser(id);
+        midiIfPresent().ifPresent(MidiProvider::templatesChanged);
+        return Response.noContent().build();
+    }
+
+    /** Adds a shared template; one whose id is taken becomes a copy. */
+    @POST
+    @Path("/templates/import")
+    @Consumes(MediaType.TEXT_PLAIN)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response importTemplate(String json) {
+        try {
+            var saved = templates.importUser(json);
+            return Response.ok(templates.info(saved.id()).map(MidiResource::dto).orElseThrow()).build();
+        } catch (IllegalArgumentException e) {
+            return refused(e);
+        }
+    }
+
+    @POST
+    @Path("/templates/{id}/share-link")
+    @Produces(MediaType.APPLICATION_JSON)
+    public ShareLinkDto shareTemplate(@PathParam("id") String id) {
+        var template = templates.find(id).orElseThrow(() -> new NotFoundException("No template " + id));
+        return DiscussionLinks.share(template.name(), template.description(), template.write());
+    }
+
+    @POST
+    @Path("/devices/{id}/learn")
+    public Response startLearning(@PathParam("id") String id) {
+        return learn.start(id) ? Response.noContent().build() : Response.status(Response.Status.NOT_FOUND).build();
+    }
+
+    @GET
+    @Path("/devices/{id}/learn")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<LearnedSourceDto> learned(@PathParam("id") String id) {
+        return learn.poll(id).orElseThrow(() -> new NotFoundException("Not learning from " + id));
+    }
+
+    @DELETE
+    @Path("/devices/{id}/learn")
+    public Response stopLearning(@PathParam("id") String id) {
+        learn.stop(id);
+        return Response.noContent().build();
+    }
+
+    /**
+     * Shows a sample on control {@code control}'s outputs as {@code json} (a template being built) describes them. 204 when
+     * sent, 409 when the device can't receive.
+     */
+    @POST
+    @Path("/devices/{id}/test-output")
+    @Consumes(MediaType.TEXT_PLAIN)
+    public Response testOutput(@PathParam("id") String id, @QueryParam("control") String control, String json) {
+        try {
+            checkSize(json);
+            var target = StreamEx.of(MidiTemplate.read(json).controls()).findFirst(c -> c.id().equals(control))
+                                 .orElseThrow(() -> new IllegalArgumentException("No control " + control));
+            if (!midi().isOpen(id)) {
+                throw new NotFoundException("No MIDI device " + id);
+            }
+            return midi().testOutput(id, target) ? Response.noContent().build() : Response.status(Response.Status.CONFLICT).build();
+        } catch (IllegalArgumentException e) {
+            return refused(e);
+        }
     }
 
     @POST
@@ -75,6 +193,20 @@ public class MidiResource {
     public Response rescan() {
         midi().rescan();
         return Response.noContent().build();
+    }
+
+    private Optional<MidiProvider> midiIfPresent() {
+        return registry.find(MidiProvider.PROVIDER_ID, MidiProvider.class);
+    }
+
+    private static void checkSize(String json) {
+        if (json == null || json.length() > MidiTemplateRegistry.MAX_IMPORT) {
+            throw new IllegalArgumentException("This template is too large");
+        }
+    }
+
+    private static Response refused(IllegalArgumentException e) {
+        return Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(String.valueOf(e.getMessage())).build();
     }
 
     private static MidiTemplateInfoDto dto(TemplateInfo info) {

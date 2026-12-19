@@ -51,6 +51,12 @@ class BankSwitcherTest {
     }
 
     @Test
+    void aButtonWithoutBanksSwitchesTheDevicesOnlyBankedControl() {
+        assertEquals(3, switcher.ownControl(SERIAL, 7));
+        assertEquals(3, switcher.ownControl(SERIAL, 3));
+    }
+
+    @Test
     void stepsThroughTheBanksAndBack() {
         assertEquals("Chat", switcher.select(SERIAL, 3, BankSwitcher.NEXT));
         assertEquals("Music", switcher.select(SERIAL, 3, BankSwitcher.NEXT));

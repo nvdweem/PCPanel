@@ -30,6 +30,18 @@ class HistoryChangesTest {
     }
 
     @Test
+    void aControlIsNamedByItsIndexNotItsPosition() throws Exception {
+        var before = MAPPER.readTree("""
+                {"devices": {"S1": {"capabilities": {"analogInputs": [{"index": 7, "label": "Fader"}],
+                  "digitalInputs": [{"index": 3, "label": "Select"}]}, "profiles": [{"name": "A"}]}}}""");
+        var after = MAPPER.readTree("""
+                {"devices": {"S1": {"capabilities": {"analogInputs": [{"index": 7, "label": "Fader"}],
+                  "digitalInputs": [{"index": 3, "label": "Select"}]}, "profiles": [{"name": "A", "buttonData": {"3": {"commands": [{"x": 1}]}}}]}}}""");
+
+        assertEquals(List.of("Select actions · A"), HistoryChanges.describe(before, after));
+    }
+
+    @Test
     void lightingAndSettings() throws Exception {
         var before = save("""
                 {"name": "A", "lightingConfig": {"mode": 1}}""");

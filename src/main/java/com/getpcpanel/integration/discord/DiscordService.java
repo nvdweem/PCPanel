@@ -538,11 +538,16 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
             log.warn("Discord user '{}' not found (not in your voice channel / not seen yet)", username);
             return false;
         }
+        rememberTargeted(id);
+        return applyMemberVolume(id, fraction, unmute);
+    }
+
+    /** Sets how loudly you hear the voice channel member {@code id}; the roster is left alone (a live member needs no entry). */
+    public boolean applyMemberVolume(String id, float fraction, boolean unmute) {
         if (isSelf(id)) {
             log.warn("Discord 'user volume' can't target yourself — that's how loud you hear someone else. Use the mic or output volume target instead.");
             return false;
         }
-        rememberTargeted(id);
         // Clear the local mute first (before the volume frame) for the same reason as self-volume, and only
         // when actually muted so a moving dial doesn't re-send unmute every tick.
         if (unmute && isUserMuted(id)) {
@@ -558,13 +563,18 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
             log.warn("Discord user '{}' not found (not in your voice channel / not seen yet)", username);
             return false;
         }
+        rememberTargeted(id);
+        return toggleMemberMute(id, type);
+    }
+
+    /** Toggles the local mute of the voice channel member {@code id}; the roster is left alone. */
+    public boolean toggleMemberMute(String id, MuteType type) {
         if (isSelf(id)) {
             // Discord rejects SET_USER_VOICE_SETTINGS on your own id (error 4010); "mute yourself" just means self-mute.
             log.info("Discord 'user mute' targeted yourself — muting self instead. Bind the 'Self Mute' command to do this directly.");
             toggleSelfMute(type);
             return true;
         }
-        rememberTargeted(id);
         var current = getVoiceUsers().stream().filter(u -> id.equals(u.id())).findFirst().map(DiscordVoiceUser::mute).orElse(false);
         setUserMute(id, type.convert(current));
         return true;

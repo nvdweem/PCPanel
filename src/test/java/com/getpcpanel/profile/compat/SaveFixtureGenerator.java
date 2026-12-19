@@ -90,6 +90,7 @@ public final class SaveFixtureGenerator {
         populator.topUp(save);
         assignNewCommands(populator, save, carriedOver);
         assignReleaseSlots(save);
+        assignBankActions(save);
 
         var json = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(save);
         Files.writeString(Path.of(args[1]), json, StandardCharsets.UTF_8);
@@ -143,6 +144,26 @@ public final class SaveFixtureGenerator {
         if (buttons.size() == 2) {
             target.getReleaseButtonData().put(0, new Commands(List.of(buttons.get(0)), CommandsType.allAtOnce));
             target.getReleaseButtonData().put(1, new Commands(buttons, CommandsType.sequential));
+        }
+    }
+
+    /** Gives the banks without actions a copy of their profile's first dial and press actions, so bank commands round-trip too. */
+    private static void assignBankActions(Save save) {
+        for (var profile : save.getDevices().values().stream().flatMap(d -> d.getProfiles().stream()).toList()) {
+            var dial = profile.getDialData().values().stream().filter(c -> !c.getCommands().isEmpty()).findFirst().orElse(null);
+            var press = profile.getButtonData().values().stream().filter(c -> !c.getCommands().isEmpty()).findFirst().orElse(null);
+            for (var controlBanks : profile.getBanks().values()) {
+                var first = true;
+                for (var bank : controlBanks.getBanks()) {
+                    if (bank.getDialData() == null && dial != null) {
+                        bank.setDialData(new Commands(dial.getCommands(), dial.getType()));
+                    }
+                    if (first && bank.getButtonData() == null && press != null) {
+                        bank.setButtonData(new Commands(press.getCommands(), press.getType())); // the next bank keeps the control's own press
+                    }
+                    first = false;
+                }
+            }
         }
     }
 

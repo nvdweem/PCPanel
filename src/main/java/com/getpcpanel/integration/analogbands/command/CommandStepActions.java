@@ -40,6 +40,8 @@ public class CommandStepActions extends Command implements DialAction, NestedCom
     static final int MAX_STEPS = 255;
     static final int MAX_STEPS_PER_READING = 64;
     private static final double MAX_RAW = 255;
+    /** A jump over three quarters of the range is an endless wheel wrapping around. */
+    private static final double WRAP = 192;
 
     /** How many steps the control's full travel is split into. */
     private final int stepsPerTurn;
@@ -86,11 +88,15 @@ public class CommandStepActions extends Command implements DialAction, NestedCom
             return 0;
         }
         var step = MAX_RAW / stepsPerTurn;
-        var steps = (int) ((raw - anchor + 1e-9 * Math.signum(raw - anchor)) / step); // truncates towards zero: only whole steps count
+        var delta = raw - anchor;
+        if (Math.abs(delta) > WRAP) {
+            delta -= Math.signum(delta) * (MAX_RAW + 1); // an endless wheel passed its end: a short turn, not most of one
+        }
+        var steps = (int) ((delta + 1e-9 * Math.signum(delta)) / step); // truncates towards zero: only whole steps count
         if (steps == 0) {
             return 0;
         }
-        anchor += steps * step;
+        anchor = ((anchor + steps * step) % (MAX_RAW + 1) + MAX_RAW + 1) % (MAX_RAW + 1);
         return Math.max(-MAX_STEPS_PER_READING, Math.min(MAX_STEPS_PER_READING, steps));
     }
 

@@ -804,6 +804,14 @@ export interface HomeAssistantSettings {
     enableDiscovery: boolean;
 }
 
+export interface InputBinding {
+    channel: number;
+    encoding?: RelativeEncoding;
+    number: number;
+    step?: number;
+    type: InputType;
+}
+
 export interface InstalledAppDto {
     exe: string;
     icon?: string;
@@ -844,6 +852,14 @@ export interface KnobSetting {
     releaseOverlayName: string;
     turnOverlayIcon: string;
     turnOverlayName: string;
+}
+
+export interface LearnedSourceDto {
+    binding: InputBinding;
+    count: number;
+    key: string;
+    kind: string;
+    lastValue: number;
 }
 
 export interface LevelReadable {
@@ -1486,6 +1502,8 @@ export type DialType = "GAIN" | "AUDIBILITY" | "COMP" | "GATE" | "LIMIT" | "EQGA
 
 export type DiscoveryMode = "AUTO" | "MANUAL";
 
+export type InputType = "cc" | "cc14" | "pitchBend" | "note" | "ccButton" | "programChange";
+
 export type KeystrokeType = "KEY" | "TEXT";
 
 export type Kinds = "dial" | "button" | "dblbutton" | "releasebutton" | "holdbutton";
@@ -1503,6 +1521,8 @@ export type MuteType = "mute" | "unmute" | "toggle";
 export type ObsActionType = "START_STREAM" | "STOP_STREAM" | "TOGGLE_STREAM" | "START_RECORD" | "STOP_RECORD" | "TOGGLE_RECORD" | "TOGGLE_RECORD_PAUSE" | "START_VIRTUAL_CAM" | "STOP_VIRTUAL_CAM" | "TOGGLE_VIRTUAL_CAM" | "TOGGLE_REPLAY_BUFFER" | "SAVE_REPLAY_BUFFER";
 
 export type OverlayPosition = "topLeft" | "topMiddle" | "topRight" | "middleLeft" | "middleMiddle" | "middleRight" | "bottomLeft" | "bottomMiddle" | "bottomRight";
+
+export type RelativeEncoding = "signMagnitude" | "twosComplement" | "binaryOffset";
 
 export type SINGLE_KNOB_MODE = "NONE" | "STATIC" | "VOLUME_GRADIENT" | "AUDIO_LEVEL" | "SENSOR";
 

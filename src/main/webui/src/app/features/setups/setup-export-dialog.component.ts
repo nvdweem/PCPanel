@@ -42,6 +42,10 @@ import { refusal, SetupService } from '../../services/setup.service';
               <ul>@for (line of r.review; track $index) { <li>{{ line }}</li> }</ul>
             </div>
           }
+          <details class="file">
+            <summary>Show the file</summary>
+            <textarea class="pc-input" readonly rows="8" aria-label="The exported setup" [value]="r.json"></textarea>
+          </details>
           <div class="actions">
             <button class="pc-btn ghost" (click)="download(r)"><pc-icon name="download" [size]="13"></pc-icon> Download</button>
             <button class="pc-btn ghost" (click)="copy(r)"><pc-icon name="copy" [size]="13"></pc-icon> Copy</button>
@@ -64,6 +68,8 @@ import { refusal, SetupService } from '../../services/setup.service';
     .sub { font-size: 12px; color: var(--text-3); }
     .note { font-size: 12px; color: var(--text-2); background: var(--raised); border-radius: 8px; padding: 8px 10px; }
     .note ul { margin: 4px 0 0; padding-left: 18px; }
+    .file summary { font-size: 12px; color: var(--text-2); cursor: pointer; }
+    .file textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font-family: var(--font-mono); font-size: 11px; resize: vertical; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   `],
 })
@@ -86,7 +92,10 @@ export class SetupExportDialogComponent {
   private readonly reset = effect(() => {
     if (this.open()) {
       const profile = this.profile() ?? '';
-      untracked(() => { this.name.set(profile); this.result.set(null); this.keepDiscord.set(false); });
+      untracked(() => {
+        this.name.set(profile); this.description.set(''); this.author.set('');
+        this.result.set(null); this.keepDiscord.set(false);
+      });
     }
   });
 
@@ -120,12 +129,18 @@ export class SetupExportDialogComponent {
   }
 
   share(r: SetupExport): void {
-    this.setups.shareLink({ title: this.name().trim(), description: this.description().trim() || undefined, json: r.json }).subscribe(link => {
-      if (!link.fits) {
-        this.download(r);
-        this.toast.show('Attach the downloaded file to your post');
-      }
-      window.open(link.url, '_blank', 'noopener');
+    // opened during the click, so the browser doesn't block it as a popup; it goes to the post once the link is built
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    this.setups.shareLink({ title: this.name().trim(), description: this.description().trim() || undefined, json: r.json }).subscribe({
+      next: link => {
+        if (!link.fits) {
+          this.download(r);
+          this.toast.show('Attach the downloaded file to your post');
+        }
+        if (tab) tab.location.href = link.url; else window.open(link.url, '_blank', 'noopener');
+      },
+      error: () => { tab?.close(); this.toast.show('Could not open the post', { kind: 'error' }); },
     });
   }
 }

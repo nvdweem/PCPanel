@@ -6,10 +6,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import com.getpcpanel.device.provider.midi.MidiProtocol;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputBinding;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputType;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputBinding;
@@ -19,7 +22,8 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl
 /**
  * Translates between a template's MIDI messages and control values. Decoding turns an incoming message into the events
  * of the controls it belongs to: a value on the canonical 0–255 scale, or a button press or release. A relative control
- * (encoder, wheel) keeps a position that its ticks move and that {@link #seed} sets, clamped to 0–255. Encoding turns a
+ * (encoder, wheel) keeps a position that its ticks move and that {@link #seed} sets: an encoder's stops at 0 and 255, a wheel's wraps around
+ * unless it was seeded (it shows a level). Encoding turns a
  * level, a light state or a text into the messages the control's outputs describe.
  *
  * <p>Not thread-safe: decoding and {@link #seed} share the relative controls' positions, so the owner calls both under one lock.
@@ -38,6 +42,8 @@ public final class MidiTemplateCodec {
     private final List<TemplateControl> inputs;
     private final Map<String, TemplateControl> byId = new HashMap<>();
     private final Map<String, Integer> positions = new HashMap<>();
+    /** Relative controls seeded from a level they show; a wheel among them stops at its ends. */
+    private final Set<String> levelled = ConcurrentHashMap.newKeySet();
     private final Map<String, Integer> fourteenBit = new HashMap<>();
     private final Map<String, Boolean> ccButtonState = new HashMap<>();
 
@@ -105,7 +111,7 @@ public final class MidiTemplateCodec {
             case ccButton -> {
                 if (command == 0xB0 && d1 == input.number()) {
                     var pressed = d2 >= 64;
-                    if (!Boolean.valueOf(pressed).equals(ccButtonState.put(id, pressed))) {
+                    if (pressed != Boolean.TRUE.equals(ccButtonState.put(id, pressed))) { // a first "off" is no release
                         out.add(new Button(id, pressed));
                     }
                 }
@@ -126,13 +132,23 @@ public final class MidiTemplateCodec {
             case binaryOffset -> value - 64;
         };
         var step = input.step() == null ? DEFAULT_STEP : input.step();
-        var position = Math.clamp(positions.getOrDefault(control.id(), 0) + (long) ticks * step, 0, 255);
+        var moved = positions.getOrDefault(control.id(), 0) + Math.clamp((long) ticks * step, -MAX_MOVE, MAX_MOVE);
+        // a wheel turns endlessly (a jog wheel), unless it shows a level (a volume): then, like an encoder, it stops at its ends
+        var endless = control.kind() == ControlKind.wheel && !levelled.contains(control.id());
+        var position = endless ? (int) Math.floorMod(moved, 256L) : (int) Math.clamp(moved, 0, 255);
         positions.put(control.id(), position);
         return new Analog(control.id(), position);
     }
 
+    /**
+     * The most one reading moves a relative control: under a quarter turn of the 0–255 range, so a wheel's wrap (a jump
+     * of more than three quarters, as Step actions reads it) is never mistaken for a fast turn.
+     */
+    public static final int MAX_MOVE = 63;
+
     /** Sets where a relative control's ticks move from, e.g. the level of what it controls. */
     public void seed(String controlId, int value) {
+        levelled.add(controlId);
         positions.put(controlId, Math.clamp(value, 0, 255));
     }
 
@@ -334,9 +350,14 @@ public final class MidiTemplateCodec {
         return bytes.toByteArray();
     }
 
-    /** {@code text} as printable ASCII, accents removed and anything else as {@code ?}, padded or cut to {@code width}. */
+    /**
+     * {@code text} as printable ASCII: accents removed, dashes, quotes and an ellipsis as their ASCII look, anything else
+     * as {@code ?}, padded or cut to {@code width}.
+     */
     static byte[] ascii(String text, int width) {
-        var plain = Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        var punctuated = (text == null ? "" : text).replaceAll("[\\u2012-\\u2015\\u2212]", "-").replaceAll("[\\u2018\\u2019\\u201A\\u2032]", "'")
+                                                   .replaceAll("[\\u201C\\u201D\\u201E\\u2033]", "\"").replace("\u2026", "...");
+        var plain = Normalizer.normalize(punctuated, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         var out = new byte[width];
         for (var i = 0; i < width; i++) {
             var c = i < plain.length() ? plain.charAt(i) : ' ';

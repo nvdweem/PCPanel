@@ -47,6 +47,15 @@ class BrightnessServiceTest {
     }
 
     @Test
+    void aBrightnessDialInABankCounts() {
+        var p = profile("a");
+        p.getBanks().put(3, new com.getpcpanel.profile.dto.ControlBanks("Own", List.of(
+                new com.getpcpanel.profile.dto.Bank("b", "Lights", new Commands(List.of(new CommandBrightness(null)), CommandsType.allAtOnce), null))));
+
+        assertEquals(3, BrightnessService.bestBrightnessControl(List.of(p)).orElseThrow().index());
+    }
+
+    @Test
     void noBrightnessControlAnywhereYieldsNothing() {
         assertTrue(BrightnessService.bestBrightnessControl(List.of(profile("a"), profile("b"))).isEmpty());
     }
