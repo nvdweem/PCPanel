@@ -8,8 +8,9 @@ import javax.annotation.Nullable;
  * Where a device's controls sit on its picture, in the units of {@code width} × {@code height}. Each item names its
  * control, its kind (as a template names it: fader, knob, encoder, wheel, button, touch, pad, display, segmentDisplay,
  * led), the index its input or output has in the descriptor, optionally an icon the picture shows instead of the label,
- * whether the picture shows neither ({@code hideLabel}), how many LEDs a ring around it has ({@code ringLeds}), its own color unlit ({@code buttonColor}) and its light's
- * color lit ({@code lightColor}). {@code decorations} is what is printed around the controls.
+ * whether the picture shows neither ({@code hideLabel}), how many LEDs a ring around it has ({@code ringLeds}), its own color unlit ({@code buttonColor}), its light's
+ * color lit ({@code lightColor}) a meter's LEDs ({@code segments}) and the index of
+ * the control whose level it shows by default ({@code follows}). {@code decorations} is what is printed around the controls.
  */
 public record DeviceLayout(double width, double height, List<Item> items, @Nullable List<Decoration> decorations) {
     public DeviceLayout {
@@ -22,14 +23,15 @@ public record DeviceLayout(double width, double height, List<Item> items, @Nulla
 
     public record Item(String controlId, String kind, int index, double x, double y, double w, double h,
                        @Nullable Double rotation, String label, @Nullable String icon, boolean hideLabel, @Nullable Integer ringLeds,
-                       @Nullable String buttonColor, @Nullable String lightColor) {
+                       @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
+                       @Nullable Integer follows) {
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null);
+            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null);
         }
 
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label,
                 @Nullable String icon) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null);
+            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null);
         }
     }
 

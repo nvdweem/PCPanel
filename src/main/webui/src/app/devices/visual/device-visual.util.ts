@@ -154,6 +154,13 @@ export function describeCommand(cmd: Command | undefined, data: IntegrationDataS
     case 'wavelink.change-mute': { const n = wlNameOf(data, c.id1); return n ? `${mutePrefix(cmd)}${n} — Wave Link` : ''; }
     case 'wavelink.main-output': { const n = wlNameOf(data, c.id) || c.name; return n ? `${n} — Wave Link` : ''; }
     case 'wavelink.add-focus-to-channel': { const n = wlNameOf(data, c.id) || c.name; return n ? `Add focus → ${n} — Wave Link` : ''; }
+    case 'keyboard.media': {
+      // The key as the action's editor names it, and the app it goes to first when one is listed.
+      const field = COMMAND_BY_TYPE.get(c._type)?.fields?.find((f: any) => f.key === 'button') as any;
+      const key = field?.options?.find((o: any) => o.value === c.button)?.label ?? '';
+      const app = appName(c.apps);
+      return key && app ? `${key} — ${app}` : key;
+    }
     case 'discord.volume': {
       // mic/output are your own; anything else is another member's username (raw when Discord is offline).
       if (!c.target || c.target === 'mic') return 'Mic — Discord';

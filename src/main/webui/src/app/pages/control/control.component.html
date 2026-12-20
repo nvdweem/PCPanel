@@ -15,7 +15,7 @@
     <div class="control-screen">
       <!-- ── Rail: the lighting row and the device (pick another control) ───────────────────────────── -->
       <aside class="rail" #rail>
-        @if (lighting.hasGlobalLighting()) { <pc-lighting-bar class="rail-row"></pc-lighting-bar> }
+        @if (lighting.hasVisualizer()) { <pc-lighting-bar class="rail-row"></pc-lighting-bar> }
         <div class="rail-device">
           <div #railDevice class="rail-device-zoom" [style.zoom]="railZoom()">
             <pc-device-renderer [serial]="s.serial" [showLabels]="true" [showChips]="showAssignments()"
@@ -53,6 +53,16 @@
 
           @if (view() === 'outputs') {
             <section class="slot-card outputs-card">
+              @if (meterField(); as mf) {
+                <div class="output-field">
+                  <pc-light-target label="Shows the level of" [followLabel]="mf.follow" [extra]="meterExtra"
+                                   [value]="meterSource()" (valueChange)="setAudioSource($event)"></pc-light-target>
+                  @if (meterSource() === meterValueKey) {
+                    <pc-template-input [mono]="false" placeholder="A number from 0 to 100" [context]="mf.context"
+                                       [value]="outputSetting().levelValue || ''" (valueChange)="setOutput('levelValue', $event)"></pc-template-input>
+                  }
+                </div>
+              }
               @if (levelField(); as lf) {
                 <div class="output-field">
                   <span class="micro-label">{{ lf.label }}</span>

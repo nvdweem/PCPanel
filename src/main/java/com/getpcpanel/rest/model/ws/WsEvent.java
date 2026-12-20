@@ -14,6 +14,7 @@ import com.getpcpanel.rest.model.dto.DeviceSnapshotDto;
         @Type(value = WsBrightnessOwnerEvent.class, name = "brightness_owner"),
         @Type(value = WsOutputChangedEvent.class, name = "output_changed"),
         @Type(value = WsOutputLevelsEvent.class, name = "output_levels"),
+        @Type(value = WsOutputFollowingEvent.class, name = "output_following"),
         @Type(value = WsButtonEvent.class, name = "button_press"),
         @Type(value = WsDeviceConnectedEvent.class, name = "device_connected"),
         @Type(value = WsDeviceDisconnectedEvent.class, name = "device_disconnected"),

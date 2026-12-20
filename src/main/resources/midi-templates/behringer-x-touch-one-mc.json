@@ -3,10 +3,11 @@
   "id": "behringer-x-touch-one-mc",
   "name": "Behringer X-TOUCH ONE (Mackie Control mode)",
   "author": "PCPanel",
-  "description": "The X-TOUCH ONE in its factory Mackie Control mode. Button numbers follow the Mackie Control standard; unverified on hardware.",
+  "description": "The X-TOUCH ONE in its factory Mackie Control mode. It shows one of eight channels; PCPanel keeps it on channel 4, so Channel ◀, Channel ▶ and Select are three buttons of their own.",
   "match": {
     "portName": "X-Touch One"
   },
+  "mackieStrip": 3,
   "layout": {
     "width": 200,
     "height": 256,
@@ -242,12 +243,14 @@
         {
           "recipe": "mackieScribble",
           "line": 0,
-          "width": 7
+          "width": 7,
+          "offset": 21
         },
         {
           "recipe": "mackieScribble",
           "line": 1,
-          "width": 7
+          "width": 7,
+          "offset": 21
         }
       ],
       "rect": {
@@ -258,25 +261,44 @@
       }
     },
     {
+      "id": "meter",
+      "kind": "meter",
+      "label": "Meter",
+      "segments": 8,
+      "follows": "fader",
+      "outputs": [
+        {
+          "recipe": "mackieMeter",
+          "number": 3
+        }
+      ],
+      "rect": {
+        "x": 37,
+        "y": 53,
+        "w": 3,
+        "h": 21
+      }
+    },
+    {
       "id": "pan",
       "kind": "encoder",
       "label": "Encoder",
       "input": {
         "type": "cc",
         "channel": 0,
-        "number": 16,
+        "number": 19,
         "encoding": "signMagnitude",
         "step": 4
       },
       "push": {
         "type": "note",
         "channel": 0,
-        "number": 32
+        "number": 35
       },
       "outputs": [
         {
           "recipe": "mackieRing",
-          "number": 48
+          "number": 51
         }
       ],
       "rect": {
@@ -367,7 +389,7 @@
       "label": "Fader",
       "input": {
         "type": "pitchBend",
-        "channel": 0,
+        "channel": 3,
         "number": 0
       },
       "outputs": [
@@ -389,7 +411,7 @@
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 104
+        "number": 107
       },
       "outputs": [],
       "rect": {
@@ -427,20 +449,15 @@
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 24
+        "number": 27
       },
-      "outputs": [
-        {
-          "recipe": "noteLed"
-        }
-      ],
+      "outputs": [],
       "rect": {
         "x": 108,
         "y": 60,
         "w": 18,
         "h": 10
-      },
-      "lightColor": "#5BD17A"
+      }
     },
     {
       "id": "mute",
@@ -449,7 +466,7 @@
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 16
+        "number": 19
       },
       "outputs": [
         {
@@ -471,7 +488,7 @@
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 8
+        "number": 11
       },
       "outputs": [
         {
@@ -493,7 +510,7 @@
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 0
+        "number": 3
       },
       "outputs": [
         {
@@ -840,13 +857,9 @@
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 48
+        "number": 26
       },
-      "outputs": [
-        {
-          "recipe": "noteLed"
-        }
-      ],
+      "outputs": [],
       "rect": {
         "x": 57,
         "y": 172,
@@ -862,13 +875,9 @@
       "input": {
         "type": "note",
         "channel": 0,
-        "number": 49
+        "number": 28
       },
-      "outputs": [
-        {
-          "recipe": "noteLed"
-        }
-      ],
+      "outputs": [],
       "rect": {
         "x": 82,
         "y": 172,

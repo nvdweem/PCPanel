@@ -72,7 +72,8 @@ final class VisualizerPainter {
         var high = parse(cfg.getHighColor(), parse(VisualizerConfig.DEFAULT_HIGH, 0));
         var pulse = style == VisualizerStyle.PULSE;
         var bands = pulse ? filled(music.overall()) : music.bands();
-        var lights = allLights || ArrayUtils.isEmpty(cfg.getLights()) ? null : cfg.getLights();
+        var lights = allLights || cfg.lightsMode(false) != VisualizerConfig.LightsMode.PICKED ? null
+                : cfg.getLights() == null ? new String[0] : cfg.getLights();
 
         var knobs = new String[layout.knobs()];
         for (var i = 0; i < knobs.length; i++) {

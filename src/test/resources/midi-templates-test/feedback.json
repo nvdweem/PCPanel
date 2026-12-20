@@ -4,6 +4,8 @@
   "controls": [
     { "id": "fader", "kind": "fader", "input": { "type": "pitchBend", "channel": 0, "number": 0 },
       "outputs": [ { "recipe": "sameAsInput" } ], "rect": { "x": 0, "y": 0, "w": 10, "h": 10 } },
+    { "id": "meter", "kind": "meter", "follows": "fader",
+      "outputs": [ { "recipe": "mackieMeter", "number": 0 } ], "rect": { "x": 50, "y": 50, "w": 2, "h": 10 } },
     { "id": "touch", "kind": "touch", "input": { "type": "note", "channel": 0, "number": 104 },
       "outputs": [], "rect": { "x": 10, "y": 0, "w": 10, "h": 10 } },
     { "id": "pan", "kind": "encoder", "input": { "type": "cc", "channel": 0, "number": 16, "encoding": "signMagnitude", "step": 4 },

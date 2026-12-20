@@ -93,6 +93,30 @@ class MidiTemplateValidatorTest {
     }
 
     @Test
+    void aMeterHasTwoToThirtyTwoSegments() {
+        var meter = "{\"id\": \"m\", \"kind\": \"meter\", \"segments\": %d, \"outputs\": [{\"recipe\": \"mackieMeter\", \"number\": 0}], " + RECT + "}";
+        assertEquals("", problems(template(meter.formatted(8))));
+        assertTrue(problems(template(meter.formatted(1))).contains("segment"));
+        assertTrue(problems(template(meter.formatted(33))).contains("segment"));
+        assertTrue(problems(template("{\"id\": \"b\", \"kind\": \"button\", \"segments\": 8, \"outputs\": [], " + RECT + "}")).contains("segment"));
+    }
+
+    @Test
+    void aMeterFollowsAControlOfTheTemplate() {
+        var meter = "{\"id\": \"m\", \"kind\": \"meter\", \"follows\": \"%s\", \"outputs\": [{\"recipe\": \"mackieMeter\", \"number\": 0}], " + RECT + "}";
+        var fader = "{\"id\": \"f\", \"kind\": \"fader\", \"input\": {\"type\": \"pitchBend\", \"channel\": 0, \"number\": 0}, \"outputs\": [], " + RECT + "}";
+        assertEquals("", problems(template(fader + ", " + meter.formatted("f"))));
+        assertTrue(problems(template(fader + ", " + meter.formatted("nope"))).contains("nope"));
+        assertTrue(problems(template(fader.replace("\"outputs\": []", "\"follows\": \"f\", \"outputs\": []"))).contains("follows"));
+    }
+
+    @Test
+    void aMackieMeterIsOnAMeter() {
+        assertTrue(problems(template("{\"id\": \"b\", \"kind\": \"button\", \"input\": {\"type\": \"note\", \"channel\": 0, \"number\": 1}, "
+                + "\"outputs\": [{\"recipe\": \"mackieMeter\", \"number\": 0}], " + RECT + "}")).contains("mackieMeter"));
+    }
+
+    @Test
     void onlyAKnobIsPressedThroughItsPush() {
         var result = problems(template("{\"id\": \"b\", \"kind\": \"button\", \"input\": {\"type\": \"note\", \"channel\": 0, \"number\": 1}, "
                 + "\"push\": {\"type\": \"note\", \"channel\": 0, \"number\": 2}, \"outputs\": [], " + RECT + "}"));

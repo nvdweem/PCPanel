@@ -166,7 +166,9 @@ export class TemplateInputComponent implements AfterViewInit {
     });
     this.previewRequests.pipe(
       debounceTime(300),
-      switchMap(source => source.includes('{{') ? this.templates.preview(source, this.context()).pipe(catchError(() => of(null))) : of(null)),
+      // a light's field says what even a plain value does with the light
+      switchMap(source => source.includes('{{') || (this.lightVerdict() && source.trim())
+        ? this.templates.preview(source, this.context()).pipe(catchError(() => of(null))) : of(null)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(p => this.preview.set(p));
     // Keep the height and preview in step with values set from outside (profile switch, command change).

@@ -64,7 +64,8 @@ public final class TemplateDescriptorFactory {
             }
             var r = control.rect();
             items.add(new DeviceLayout.Item(control.id(), control.kind().name(), index, r.x(), r.y(), r.w(), r.h(), r.rotation(), label, control.icon(),
-                    Boolean.TRUE.equals(control.hideLabel()), control.ringLeds(), control.buttonColor(), control.lightColor()));
+                    Boolean.TRUE.equals(control.hideLabel()), control.ringLeds(), control.buttonColor(), control.lightColor(), control.segments(),
+                    control.follows() == null ? null : indexMap.get(control.follows())));
         }
         var decorations = new ArrayList<DeviceLayout.Decoration>();
         var printed = template.layout().decorations();

@@ -27,7 +27,7 @@ class XTouchOneTemplateTest {
     void theEncoderIsPressedLikeAPcPanelKnob() {
         var t = template();
         assertTrue(t.controls().stream().noneMatch(c -> c.id().equals("pan-push")));
-        assertEquals(List.of(new Button("pan", true)), new MidiTemplateCodec(t).decode(new MidiMessage(0x90, 32, 127)));
+        assertEquals(List.of(new Button("pan", true)), new MidiTemplateCodec(t).decode(new MidiMessage(0x90, 35, 127)));
 
         var d = TemplateDescriptorFactory.build("midi", "X", t, new java.util.LinkedHashMap<>());
         var dial = d.analogInputs().stream().filter(a -> a.id().equals("pan")).findFirst().orElseThrow();
@@ -70,12 +70,12 @@ class XTouchOneTemplateTest {
     }
 
     @Test
-    void hasThirtyFourLitButtons() {
+    void selectAndTheChannelArrowsHaveNoLightOfTheirOwn() {
         var lit = template().controls().stream()
                             .filter(c -> c.kind() == ControlKind.button && c.outputs().stream().anyMatch(o -> o.recipe() == OutputRecipe.noteLed))
                             .count();
 
-        assertEquals(34, lit);
+        assertEquals(31, lit);
     }
 
     @Test
@@ -89,8 +89,8 @@ class XTouchOneTemplateTest {
     void decodesFaderTouchAndJog() {
         var codec = new MidiTemplateCodec(template());
 
-        assertEquals(List.of(new Analog("fader", 127)), codec.decode(new MidiMessage(0xE0, 0x00, 0x40)));
-        assertEquals(List.of(new Button("fader-touch", true)), codec.decode(new MidiMessage(0x90, 104, 127)));
+        assertEquals(List.of(new Analog("fader", 127)), codec.decode(new MidiMessage(0xE3, 0x00, 0x40)));
+        assertEquals(List.of(new Button("fader-touch", true)), codec.decode(new MidiMessage(0x90, 107, 127)));
         codec.seed("jog", 100);
         assertEquals(List.of(new Analog("jog", 102)), codec.decode(new MidiMessage(0xB0, 60, 1)));
         assertEquals(List.of(new Button("play", true)), codec.decode(new MidiMessage(0x90, 94, 127)));
@@ -100,8 +100,8 @@ class XTouchOneTemplateTest {
     void encodesMotorLedAndDisplay() {
         var codec = new MidiTemplateCodec(template());
 
-        assertArrayEquals(new byte[] { (byte) 0xE0, 0x7F, 0x7F }, codec.encodeLevel("fader", 255).getFirst());
-        assertArrayEquals(new byte[] { (byte) 0x90, 16, 127 }, codec.encodeLight("mute", LightState.on).getFirst());
+        assertArrayEquals(new byte[] { (byte) 0xE3, 0x7F, 0x7F }, codec.encodeLevel("fader", 255).getFirst());
+        assertArrayEquals(new byte[] { (byte) 0x90, 19, 127 }, codec.encodeLight("mute", LightState.on).getFirst());
         var text = codec.encodeText("display", "PCPanel");
         assertEquals(2, text.size(), "both lines of the strip");
         assertEquals('P', text.getFirst()[7]);
@@ -112,8 +112,19 @@ class XTouchOneTemplateTest {
         var text = new MidiTemplateCodec(template()).encodeText("display", "Alice\nMuted");
 
         assertEquals('A', text.getFirst()[7]);
-        assertEquals(0x00, text.getFirst()[6], "first line at offset 0");
+        assertEquals(21, text.getFirst()[6], "the fourth strip of the first line");
         assertEquals('M', text.get(1)[7]);
-        assertEquals(0x38, text.get(1)[6], "second line at offset 0x38");
+        assertEquals(0x38 + 21, text.get(1)[6], "the fourth strip of the second line");
+    }
+
+    @Test
+    void theChannelArrowsAndSelectAreThreeButtons() {
+        var codec = new MidiTemplateCodec(template());
+
+        // kept on the fourth strip, the device selects the one before or after it, or that one itself
+        assertEquals(List.of(new Button("channel-left", true)), codec.decode(new MidiMessage(0x90, 26, 127)));
+        assertEquals(List.of(new Button("select", true)), codec.decode(new MidiMessage(0x90, 27, 127)));
+        assertEquals(List.of(new Button("channel-right", true)), codec.decode(new MidiMessage(0x90, 28, 127)));
+        assertEquals(3, template().mackieStrip());
     }
 }

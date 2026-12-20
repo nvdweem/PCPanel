@@ -119,7 +119,9 @@ export class TemplateBuilderComponent {
   readonly preview = computed<TemplatePreview>(() => {
     const t = this.landingTemplate();
     const values: Record<number, number> = {};
+    const meter = this.testMeter();
     t.controls.forEach((c, i) => {
+      if (meter && c.id === meter.id) values[i] = meter.level;
       const l = this.level(c);
       if (l !== null) values[i] = l * 255;
     });
@@ -129,6 +131,7 @@ export class TemplateBuilderComponent {
         items: t.controls.map((c, i) => ({
           controlId: c.id, kind: c.kind, index: i, x: c.rect.x, y: c.rect.y, w: c.rect.w, h: c.rect.h, rotation: c.rect.rotation,
           label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor,
+          ringLeds: c.ringLeds, segments: c.segments,
         })),
         decorations: (t.layout.decorations ?? []).map((d, i) => ({
           kind: d.kind, index: i, x: d.rect.x, y: d.rect.y, w: d.rect.w, h: d.rect.h, rotation: d.rect.rotation,
@@ -305,7 +308,7 @@ export class TemplateBuilderComponent {
     const size = this.controlSize(kind);
     const control: ControlJson = {
       id: freeId(t, kind), kind, input: outputOnly(kind) ? undefined : input ?? { type: 'note', channel: 0, number: 0 },
-      outputs: kind === 'fader' && input?.type === 'pitchBend' ? [{ recipe: 'sameAsInput' }] : [],
+      outputs: kind === 'fader' && input?.type === 'pitchBend' ? [{ recipe: 'sameAsInput' }] : kind === 'meter' ? [{ recipe: 'mackieMeter', number: 0 }] : [],
       rect: { ...this.placeAt(at, size), ...size },
     };
     this.edit(x => x.controls.push(control));
@@ -424,6 +427,11 @@ export class TemplateBuilderComponent {
     this.templates.testOutput(device, this.template(), control).subscribe({
       next: () => {
         this.toast.show('Look at the device');
+        if (c?.kind === 'meter') {
+          // As the device: twelve steps up, 100 ms apart, then silent.
+          for (let step = 1; step <= 12; step++) setTimeout(() => this.testMeter.set({ id: control, level: 255 * step / 12 }), (step - 1) * 100);
+          setTimeout(() => this.testMeter.update(m => m?.id === control ? null : m), 1200);
+        }
         if (c && showsLight(c)) {
           // As the device: a level output is tried first for 0.7 s, then the light is on for 0.7 s.
           const before = showsLevel(c) ? 700 : 0;
@@ -737,6 +745,24 @@ export class TemplateBuilderComponent {
 
   /** The control whose light an output test has lit, drawn lit for as long as the device shows it. */
   readonly testLit = signal<string | null>(null);
+  /** The meter an output test fills, and how far, drawn as the device shows it. */
+  readonly testMeter = signal<{ id: string; level: number } | null>(null);
+
+  setSegments(value: string): void {
+    const n = Math.round(Number(value));
+    this.editSelected(c => { c.segments = value === '' || !(n >= 2) ? undefined : Math.min(n, 32); });
+  }
+
+  setFollows(id: string | null): void {
+    this.editSelected(c => { c.follows = id || undefined; });
+  }
+
+  /** The controls a meter can follow: the ones with actions that set a level. */
+  followOptions(c: ControlJson): { value: string; label: string }[] {
+    return [{ value: '', label: 'Nothing: the default speakers' },
+      ...this.template().controls.filter(o => o.id !== c.id && !outputOnly(o.kind) && o.kind !== 'button' && o.kind !== 'touch' && o.kind !== 'pad')
+        .map(o => ({ value: o.id, label: o.label || o.id }))];
+  }
 
   setRingLeds(value: string): void {
     const n = Math.round(Number(value));

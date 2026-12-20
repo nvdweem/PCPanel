@@ -116,6 +116,38 @@ class VisualizerPainterTest {
     }
 
     @Test
+    void allDrivesEveryLightWhateverWasPicked() {
+        var cfg = config(VisualizerStyle.TWO_COLORS);
+        cfg.setLights(new String[] { "knob:1" });
+        cfg.setLightsMode(VisualizerConfig.LightsMode.ALL);
+
+        var paint = VisualizerPainter.paint(cfg, PRO, Music.QUIET, NO_POSITIONS, 0, false);
+
+        assertNotNull(paint.knobs()[0]);
+        assertNotNull(paint.logo());
+    }
+
+    @Test
+    void pickingNothingDrivesNothing() {
+        var cfg = config(VisualizerStyle.TWO_COLORS);
+        cfg.setLightsMode(VisualizerConfig.LightsMode.PICKED);
+
+        var paint = VisualizerPainter.paint(cfg, PRO, Music.QUIET, NO_POSITIONS, 0, false);
+
+        assertNull(paint.knobs()[0]);
+        assertNull(paint.logo());
+    }
+
+    @Test
+    void aSaveWithoutTheChoiceKeepsItsMeaning() {
+        var cfg = new VisualizerConfig();
+        assertEquals(VisualizerConfig.LightsMode.ALL, cfg.lightsMode(false));
+        assertEquals(VisualizerConfig.LightsMode.UNASSIGNED, cfg.lightsMode(true), "a template device starts on what shows nothing else");
+        cfg.setLights(new String[] { "knob:1" });
+        assertEquals(VisualizerConfig.LightsMode.PICKED, cfg.lightsMode(false));
+    }
+
+    @Test
     void aMovedControlShowsItsPosition() {
         var positions = nan(9);
         positions[0] = 0.5f;

@@ -7,6 +7,7 @@ import { PlatformService } from '../../services/platform.service';
 import { DebugService } from '../../services/debug.service';
 import { IconComponent, SpinnerComponent } from '../../ui';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
+import { TemplateAssignmentsComponent } from '../../devices/visual/template-assignments.component';
 import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
 import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
@@ -22,7 +23,7 @@ const MIN_DEVICE_ZOOM = 0.6;
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, LightingBarComponent],
+  imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent],
   providers: [LightingEditor],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
@@ -56,8 +57,13 @@ export class HomeComponent {
 
   /** "Show control assignments in UI" setting — gates the device-visual chips. */
   /** The lighting row only on a device with lighting of its own; without it the device gets the room. */
-  readonly hasLighting = computed(() => this.lighting.hasGlobalLighting());
+  readonly hasLighting = computed(() => this.lighting.hasVisualizer());
   readonly showAssignments = computed(() => this.settings.current()?.mainUIIcons ?? true);
+  /** A template device has too many small controls for chips under each, so its actions are listed beside it. */
+  readonly showList = computed(() => this.showAssignments() && !!this.selected()?.descriptor?.layout);
+  /** The template device control under the pointer, in the drawing or the list, which both mark. */
+  readonly hovered = signal<number | null>(null);
+  private readonly listEl = viewChild('list', { read: ElementRef<HTMLElement> });
 
   constructor() {
     effect(() => this.lighting.serial.set(this.selectedSerial()));
@@ -83,7 +89,9 @@ export class HomeComponent {
     const bar = this.barEl()?.nativeElement as HTMLElement | undefined;
     const hintHeight = (hint ? hint.offsetHeight + parseFloat(getComputedStyle(hint).marginTop) : 0)
       + (bar ? bar.offsetHeight + parseFloat(getComputedStyle(bar).marginBottom) : 0);
-    const availableWidth = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const list = this.listEl()?.nativeElement as HTMLElement | undefined;
+    const listWidth = list ? list.offsetWidth + 24 : 0;
+    const availableWidth = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - listWidth;
     // The stage's own height, not its client height: a horizontal scrollbar (a chip sticking out past the stage) must
     // not change the room the fit measures, or the fit would show and hide that scrollbar in turn.
     const height = stage.offsetHeight - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
@@ -100,7 +108,7 @@ export class HomeComponent {
   onControlClick(e: ControlClick): void {
     const serial = this.selectedSerial();
     if (!serial) return;
-    this.views.open(e);
+    this.views.open(e, this.lighting.hasGlobalLighting());
     const queryParams: Record<string, string> = {};
     if (e.slot) queryParams['slot'] = e.slot;            // open a specific press/double-press tab
     if (e.profile) queryParams['profile'] = e.profile;   // edit the base-layer profile instead of the active one

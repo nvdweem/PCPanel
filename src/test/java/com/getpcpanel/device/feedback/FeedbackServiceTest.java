@@ -32,6 +32,7 @@ import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.OutputSetting;
+import com.getpcpanel.profile.dto.VisualizerConfig.LightsMode;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
 import com.getpcpanel.template.TemplateScope;
 
@@ -42,17 +43,22 @@ class FeedbackServiceTest {
     private static final int STRIP = 2;
     private static final int TIME = 3;
     private static final int ASSIGN = 4;
+    private static final int RING = 5;
+    private static final int JOG = 6;
+    private static final int METER = 7;
 
     private FakeOutputs outputs;
     private Profile profile;
     private TestService service;
     private final List<MuteStateResolver> resolvers = new ArrayList<>();
+    private final List<FollowingOutputsChangedEvent> followingEvents = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         outputs = new FakeOutputs();
         profile = new Profile("p", () -> LightingConfig.createAllColor("#000000"));
         resolvers.clear();
+        followingEvents.clear();
         service = new TestService();
     }
 
@@ -70,6 +76,7 @@ class FeedbackServiceTest {
             };
             muteResolvers = resolvers;
             runner = Runnable::run;
+            followingChanged = followingEvents::add;
         }
 
         List<FeedbackOutputs> present;
@@ -226,6 +233,39 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void aMeterCanShowAValue() {
+        var setting = new OutputSetting();
+        setting.setLevel(OutputSetting.LevelSource.value);
+        setting.setLevelValue("{{ 25 }}");
+        profile.getOutputData().put(METER, setting);
+        service.rendered = "25";
+
+        service.refresh();
+
+        assertEquals(64, outputs.meters.get(METER), "25 of 100");
+    }
+
+    @Test
+    void aMeterValueThatIsNoNumberShowsNothing() {
+        var setting = new OutputSetting();
+        setting.setLevel(OutputSetting.LevelSource.value);
+        setting.setLevelValue("{{ name }}");
+        profile.getOutputData().put(METER, setting);
+        service.rendered = "Fader";
+
+        service.refresh();
+
+        assertEquals(0, outputs.meters.get(METER));
+    }
+
+    @Test
+    void aMeterShowingItsAudioSourceIsLeftToTheAudioMeters() {
+        service.refresh();
+
+        assertTrue(outputs.meters.isEmpty());
+    }
+
+    @Test
     void aLevelCanShowAValueOfItsOwn() {
         profile.setDialData(FADER, commands(new LevelCommand(0.5f)));
         var setting = new OutputSetting();
@@ -349,6 +389,91 @@ class FeedbackServiceTest {
         assertEquals(127, outputs.levels.get(FADER));
     }
 
+    private java.util.Set<Integer> following() {
+        service.refresh();
+        return followingEvents.isEmpty() ? java.util.Set.of() : followingEvents.getLast().outputs();
+    }
+
+    @Test
+    void lightsThatFollowAConditionOrTheirActionsStateAreReported() {
+        assertEquals(java.util.Set.of(METER), following(), "a light lit only while held follows nothing; a meter shows its source");
+
+        profile.setButtonData(PLAY, commands(new StateCommand(false)));
+        assertEquals(java.util.Set.of(PLAY, METER), following(), "its action's state, on or off");
+
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "true"));
+        assertEquals(java.util.Set.of(METER), following(), "fixed on");
+
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "{{ muted }}"));
+        assertEquals(java.util.Set.of(PLAY, METER), following());
+    }
+
+    @Test
+    void aRingFollowsTheLevelItShows() {
+        profile.setDialData(RING, commands(new LevelCommand(0.5f)));
+        assertEquals(java.util.Set.of(RING, METER), following());
+
+        var none = new OutputSetting();
+        none.setLevel(OutputSetting.LevelSource.none);
+        profile.getOutputData().put(RING, none);
+        assertEquals(java.util.Set.of(METER), following(), "a ring set to show nothing");
+
+        var value = new OutputSetting();
+        value.setLevel(OutputSetting.LevelSource.value);
+        value.setLevelValue("50");
+        profile.getOutputData().put(RING, value);
+        assertEquals(java.util.Set.of(RING, METER), following());
+    }
+
+    @Test
+    void whichOutputsFollowSomethingIsReportedOnlyWhenItChanges() {
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+        service.refresh();
+        service.refresh();
+        service.tick();
+
+        assertEquals(1, followingEvents.size());
+    }
+
+    private List<Integer> visualized(LightsMode mode, String... picked) {
+        return service.visualizerOutputs(SERIAL, mode, java.util.Set.of(picked)).stream().map(FeedbackOutputs.Output::index).sorted().toList();
+    }
+
+    @Test
+    void allIsEveryLightRingAndMeterWhateverTheyShow() {
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+        profile.setDialData(RING, commands(new LevelCommand(0.5f)));
+
+        assertEquals(List.of(PLAY, RING, METER), visualized(LightsMode.ALL), "never a fader, a display, or a wheel without a ring");
+    }
+
+    @Test
+    void unassignedIsWhatFollowsNothing() {
+        assertEquals(List.of(PLAY, RING), visualized(LightsMode.UNASSIGNED), "a meter always shows its source");
+
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+        assertEquals(List.of(RING), visualized(LightsMode.UNASSIGNED));
+
+        profile.setButtonData(PLAY, commands(new StateCommand(null)));
+        assertEquals(List.of(PLAY, RING), visualized(LightsMode.UNASSIGNED), "an action that knows no state shows nothing");
+
+        profile.setDialData(RING, commands(new LevelCommand(0.5f)));
+        assertEquals(List.of(PLAY), visualized(LightsMode.UNASSIGNED));
+    }
+
+    @Test
+    void pickedIsWhatWasPickedWhateverItShows() {
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+
+        assertEquals(List.of(PLAY, METER), visualized(LightsMode.PICKED, "control:" + PLAY, "control:" + METER, "control:" + STRIP));
+        assertEquals(List.of(), visualized(LightsMode.PICKED));
+    }
+
+    @Test
+    void theVisualizerUsesNothingOnADeviceWithoutOutputs() {
+        assertEquals(List.of(), service.visualizerOutputs("other", LightsMode.ALL, java.util.Set.of()));
+    }
+
     // ── fakes ──────────────────────────────────────────────────────────────
 
     private static Commands commands(Command... list) {
@@ -369,12 +494,17 @@ class FeedbackServiceTest {
                     new Output(PLAY, "play", ControlKind.button, Kind.light),
                     new Output(STRIP, "strip", ControlKind.display, Kind.text),
                     new Output(TIME, "time", ControlKind.segmentDisplay, Kind.text),
-                    new Output(ASSIGN, "assign", ControlKind.segmentDisplay, Kind.text, 2));
+                    new Output(ASSIGN, "assign", ControlKind.segmentDisplay, Kind.text, 2),
+                    new Output(RING, "ring", ControlKind.encoder, Kind.level),
+                    new Output(JOG, "jog", ControlKind.wheel, Kind.level, 0, null, false),
+                    new Output(METER, "meter", ControlKind.meter, Kind.meter));
         }
 
         @Override public void writeLevel(int index, int value) { levels.put(index, value); }
         final Map<Integer, Integer> shownLevels = new java.util.HashMap<>();
         @Override public void showLevel(int index, int value) { shownLevels.put(index, value); }
+        final Map<Integer, Integer> meters = new java.util.HashMap<>();
+        @Override public void showMeter(int index, int value) { meters.put(index, value); }
         final Map<Integer, Integer> seeds = new java.util.HashMap<>();
         @Override public void seedLevel(int index, int value) { seeds.put(index, value); }
         @Override public void writeLight(int index, LightState state) { lights.put(index, state); }

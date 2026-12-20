@@ -666,6 +666,7 @@ export interface DeviceSnapshotDto extends WsEvent {
     hasLogoLed: boolean;
     lightingConfig: LightingConfig;
     logoColor: string;
+    outputFollowing: number[];
     outputLevels: { [index: string]: number };
     outputLights: { [index: string]: string };
     profiles: string[];
@@ -841,6 +842,7 @@ export interface InstalledAppDto {
 export interface Item {
     buttonColor?: string;
     controlId: string;
+    follows?: number;
     h: number;
     hideLabel: boolean;
     icon?: string;
@@ -850,6 +852,7 @@ export interface Item {
     lightColor?: string;
     ringLeds?: number;
     rotation?: number;
+    segments?: number;
     w: number;
     x: number;
     y: number;
@@ -1012,6 +1015,7 @@ export interface OutputCommandModule extends CommandModule {
 }
 
 export interface OutputSetting {
+    audioSource?: string;
     condition?: string;
     level?: LevelSource;
     levelValue?: string;
@@ -1302,6 +1306,7 @@ export interface TemplateVariableDto {
 export interface VisualizerConfig {
     highColor?: string;
     lights: string[];
+    lightsMode?: LightsMode;
     lowColor?: string;
     sources: VisualizerSource[];
     style: VisualizerStyle;
@@ -1443,7 +1448,7 @@ export interface WsDeviceRenamedEvent extends WsEvent {
 }
 
 export interface WsEvent {
-    type: "device_snapshot" | "alerts_lit" | "assignment_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_levels" | "profile_switched" | "visual_colors_changed";
+    type: "device_snapshot" | "alerts_lit" | "assignment_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "visual_colors_changed";
 }
 
 export interface WsHistoryChangedEvent extends WsEvent {
@@ -1481,6 +1486,12 @@ export interface WsOutputChangedEvent extends WsEvent {
     profile: string;
     serial: string;
     type: "output_changed";
+}
+
+export interface WsOutputFollowingEvent extends WsEvent {
+    outputs: number[];
+    serial: string;
+    type: "output_following";
 }
 
 export interface WsOutputLevelsEvent extends WsEvent {
@@ -1554,6 +1565,8 @@ export type LightGroupKind = "DIAL" | "SLIDER" | "SLIDER_LABEL" | "LOGO" | "GENE
 
 export type LightingMode = "ALL_COLOR" | "ALL_RAINBOW" | "ALL_WAVE" | "ALL_BREATH" | "SINGLE_COLOR" | "CUSTOM";
 
+export type LightsMode = "ALL" | "UNASSIGNED" | "PICKED";
+
 export type Mode = "SCREEN" | "PROCESS" | "FOCUS";
 
 export type MuteType = "mute" | "unmute" | "toggle";
@@ -1586,4 +1599,4 @@ export type VolumeButton = "mute" | "next" | "prev" | "stop" | "playPause";
 
 export type WaveLinkCommandTarget = "Input" | "Channel" | "Mix" | "Output" | "MixMaster";
 
-export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent;
+export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent;

@@ -2,6 +2,7 @@ package com.getpcpanel.device.provider.midi.template;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -47,6 +48,10 @@ class MidiTemplateCodecTest {
                   "outputs": [ { "recipe": "mackieScribble", "line": 1 } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } },
                 { "id": "time", "kind": "segmentDisplay",
                   "outputs": [ { "recipe": "mackieTimecode", "width": 10 } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } },
+                { "id": "meter", "kind": "meter", "follows": "fader", "segments": 8,
+                  "outputs": [ { "recipe": "mackieMeter", "number": 1 } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } },
+                { "id": "ccMeter", "kind": "meter",
+                  "outputs": [ { "recipe": "ccValue", "number": 90 } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } },
                 { "id": "custom", "kind": "display",
                   "outputs": [ { "recipe": "sysex", "pattern": "F0 7D 01 {value7} {text:3} F7" } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } }
               ]
@@ -233,6 +238,42 @@ class MidiTemplateCodecTest {
         assertArrayEquals(bytes(0xB0, 48, 0x20 | 6), codec.encodeLevel("pan", 128).getFirst());
         assertArrayEquals(bytes(0xB0, 48, 0x20 | 11), codec.encodeLevel("pan", 255).getFirst());
         assertArrayEquals(bytes(0xB0, 48, 0x20 | 1), codec.encodeLevel("pan", 5).getFirst());
+    }
+
+    @Test
+    void aMackieMeterSendsItsStripAndLevelAsChannelPressure() {
+        assertEquals("d010", hex(codec.encodeMeter("meter", 0)));
+        assertEquals("d016", hex(codec.encodeMeter("meter", 128)));
+        assertEquals("d01c", hex(codec.encodeMeter("meter", 254)), "nearly full is the top segment, not yet clipping");
+    }
+
+    @Test
+    void aFullMeterLightsItsClipLightUntilItFalls() {
+        assertEquals("d01c d01e", hex(codec.encodeMeter("meter", 255)));
+        assertEquals("d01c", hex(codec.encodeMeter("meter", 255)), "already lit");
+        assertEquals("d01f d016", hex(codec.encodeMeter("meter", 128)));
+    }
+
+    @Test
+    void aMeterCanTakeItsLevelAsACc() {
+        assertEquals("b05a7f", hex(codec.encodeMeter("ccMeter", 255)));
+        assertTrue(MidiTemplateCodec.showsMeter(control("ccMeter")));
+    }
+
+    @Test
+    void aMeterIsNoLevelOutput() {
+        var meter = control("meter");
+
+        assertTrue(MidiTemplateCodec.showsMeter(meter));
+        assertFalse(MidiTemplateCodec.showsLevel(meter), "feedback does not move it to a control's level");
+    }
+
+    private static MidiTemplate.TemplateControl control(String id) {
+        return MidiTemplate.read(TEMPLATE).controls().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    private static String hex(List<byte[]> messages) {
+        return String.join(" ", messages.stream().map(java.util.HexFormat.of()::formatHex).toList());
     }
 
     @Test

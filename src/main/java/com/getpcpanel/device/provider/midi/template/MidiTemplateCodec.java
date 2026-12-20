@@ -10,6 +10,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
+import javax.annotation.Nullable;
+
 import com.getpcpanel.device.provider.midi.MidiProtocol;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
@@ -37,6 +39,10 @@ public final class MidiTemplateCodec {
     private static final int TIMECODE_FIRST_CC = 0x40;
     private static final int TIMECODE_WIDTH = 10;
     private static final int MACKIE_RING_FILL = 0x20;
+    /** A Mackie meter's top level; above it are the codes that set ({@code 0xE}) and clear ({@code 0xF}) its clip light. */
+    private static final int MACKIE_METER_TOP = 12;
+    private static final int MACKIE_CLIP_ON = 0xE;
+    private static final int MACKIE_CLIP_OFF = 0xF;
     private static final Pattern SLOT = Pattern.compile("\\{text:(\\d+)}|\\{value7}|([0-9A-Fa-f]{2})");
 
     private final List<TemplateControl> inputs;
@@ -46,6 +52,8 @@ public final class MidiTemplateCodec {
     private final Set<String> levelled = ConcurrentHashMap.newKeySet();
     private final Map<String, Integer> fourteenBit = new HashMap<>();
     private final Map<String, Boolean> ccButtonState = new HashMap<>();
+    /** The meters whose clip light is lit. */
+    private final Set<String> clipping = ConcurrentHashMap.newKeySet();
 
     public MidiTemplateCodec(MidiTemplate template) {
         inputs = template.controls().stream().filter(c -> c.input() != null).toList();
@@ -167,6 +175,30 @@ public final class MidiTemplateCodec {
 
     // ── encoding ──────────────────────────────────────────────────────────
 
+    static final int MACKIE_STRIPS = 8;
+    /** The SELECT button and light of the first Mackie channel strip; the next strips follow it. */
+    private static final int MACKIE_SELECT = 24;
+
+    /** Whether the message is a press of a Mackie strip's SELECT, which a single-strip device also sends when it moves on. */
+    public static boolean selectsMackieStrip(MidiMessage message) {
+        return message.status() == 0x90 && message.data2() > 0
+                && message.data1() >= MACKIE_SELECT && message.data1() < MACKIE_SELECT + MACKIE_STRIPS;
+    }
+
+    /** The messages that leave only Mackie strip {@code strip} selected; none for null. */
+    public static List<byte[]> encodeMackieStrip(@Nullable Integer strip) {
+        var out = new ArrayList<byte[]>();
+        for (var i = 0; strip != null && i < MACKIE_STRIPS; i++) {
+            if (i != strip) {
+                out.add(shortMessage(0x90, 0, MACKIE_SELECT + i, 0));
+            }
+        }
+        if (strip != null) {
+            out.add(shortMessage(0x90, 0, MACKIE_SELECT + strip, 127));
+        }
+        return out;
+    }
+
     /** The messages that show {@code value} (0–255) on the control: a motor fader, an LED ring, a value in a SysEx. */
     public List<byte[]> encodeLevel(String controlId, int value) {
         var control = byId.get(controlId);
@@ -190,6 +222,44 @@ public final class MidiTemplateCodec {
             }
         }
         return out;
+    }
+
+    /**
+     * The messages that show {@code value} (0–255) on a meter. A Mackie meter's clip light comes on at full scale and goes
+     * off once the level falls.
+     */
+    public List<byte[]> encodeMeter(String controlId, int value) {
+        var control = byId.get(controlId);
+        var out = new ArrayList<byte[]>();
+        if (control == null) {
+            return out;
+        }
+        var v = Math.clamp(value, 0, 255);
+        for (var output : control.outputs()) {
+            switch (output.recipe()) {
+                case mackieMeter -> {
+                    var strip = (output.number() == null ? 0 : output.number()) << 4;
+                    var channel = output.channel() == null ? 0 : output.channel();
+                    var clip = v == 255;
+                    if (!clip && clipping.remove(controlId)) {
+                        out.add(channelPressure(channel, strip | MACKIE_CLIP_OFF));
+                    }
+                    out.add(channelPressure(channel, strip | (v * MACKIE_METER_TOP + 127) / 255));
+                    if (clip && clipping.add(controlId)) {
+                        out.add(channelPressure(channel, strip | MACKIE_CLIP_ON));
+                    }
+                }
+                case ccValue -> out.add(shortMessage(0xB0, channel(output, control), number(output, control), v * 127 / 255));
+                case sysex -> out.add(sysex(output.pattern(), "", v));
+                default -> {
+                }
+            }
+        }
+        return out;
+    }
+
+    private static byte[] channelPressure(int channel, int value) {
+        return new byte[] { (byte) (0xD0 | (channel & 0x0F)), (byte) (value & 0x7F) };
     }
 
     /** The messages that light, dim or blink the control's light. */
@@ -241,7 +311,7 @@ public final class MidiTemplateCodec {
 
     /** Whether the control shows a position: a motor, an LED ring, a value in a SysEx. */
     public static boolean showsLevel(MidiTemplate.TemplateControl control) {
-        return control.outputs().stream().anyMatch(o -> switch (o.recipe()) {
+        return control.kind() != MidiTemplate.ControlKind.meter && control.outputs().stream().anyMatch(o -> switch (o.recipe()) {
             case sameAsInput -> !control.kind().digital();
             case ccValue -> o.on() == null && !control.kind().digital();
             case mackieRing -> true;
@@ -254,6 +324,12 @@ public final class MidiTemplateCodec {
     public static boolean showsLight(MidiTemplate.TemplateControl control) {
         return control.outputs().stream().anyMatch(o -> o.recipe() == OutputRecipe.noteLed
                 || (o.recipe() == OutputRecipe.ccValue && o.on() != null));
+    }
+
+    /** Whether the control is a meter with an output. */
+    public static boolean showsMeter(MidiTemplate.TemplateControl control) {
+        return control.kind() == MidiTemplate.ControlKind.meter && control.outputs().stream()
+                .anyMatch(o -> o.recipe() == OutputRecipe.mackieMeter || o.recipe() == OutputRecipe.ccValue || o.recipe() == OutputRecipe.sysex);
     }
 
     /** Whether the control shows text. */

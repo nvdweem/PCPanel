@@ -28,6 +28,8 @@ public final class MidiTemplateValidator {
     static final int MAX_DECORATIONS = 100;
     static final int MIN_RING_LEDS = 3;
     static final int MAX_RING_LEDS = 32;
+    static final int MIN_METER_SEGMENTS = 2;
+    static final int MAX_METER_SEGMENTS = 32;
     static final int MAX_DECORATION_TEXT = 64;
     /** A picture embedded in the template, never a link: a shared template must not load anything from elsewhere. */
     private static final Pattern IMAGE = Pattern.compile("data:image/(?:png|jpeg|webp|svg\\+xml);base64,[A-Za-z0-9+/]+={0,2}");
@@ -51,6 +53,9 @@ public final class MidiTemplateValidator {
         }
         if (t.layout() == null || t.layout().width() <= 0 || t.layout().height() <= 0) {
             problems.add("The template has no layout size");
+        }
+        if (t.mackieStrip() != null && (t.mackieStrip() < 0 || t.mackieStrip() >= MidiTemplateCodec.MACKIE_STRIPS)) {
+            problems.add("The template keeps Mackie strip " + t.mackieStrip() + " selected, not 0–7");
         }
         var ids = new HashSet<String>();
         var listening = new HashMap<String, String>();
@@ -79,6 +84,17 @@ public final class MidiTemplateValidator {
                 if (!round || control.ringLeds() < MIN_RING_LEDS || control.ringLeds() > MAX_RING_LEDS) {
                     problems.add("Control " + name + " has " + control.ringLeds() + " LEDs in a ring; a knob, encoder or wheel has "
                             + MIN_RING_LEDS + "–" + MAX_RING_LEDS);
+                }
+            }
+            if (control.segments() != null && (control.kind() != MidiTemplate.ControlKind.meter
+                    || control.segments() < MIN_METER_SEGMENTS || control.segments() > MAX_METER_SEGMENTS)) {
+                problems.add("Control " + name + " has " + control.segments() + " segments; a meter has " + MIN_METER_SEGMENTS + "–" + MAX_METER_SEGMENTS);
+            }
+            if (control.follows() != null) {
+                if (control.kind() != MidiTemplate.ControlKind.meter) {
+                    problems.add("Control " + name + " follows another control, which only a meter does");
+                } else if (t.controls().stream().noneMatch(c -> control.follows().equals(c.id()) && c != control)) {
+                    problems.add("Control " + name + " follows '" + control.follows() + "', which is not a control of the template");
                 }
             }
             checkInput(control, name, problems);
@@ -175,6 +191,13 @@ public final class MidiTemplateValidator {
             if (output.recipe() == null) {
                 problems.add("Control " + name + " has an output without a recipe");
                 continue;
+            }
+            if (output.recipe() == OutputRecipe.mackieMeter) {
+                if (control.kind() != MidiTemplate.ControlKind.meter) {
+                    problems.add("Control " + name + " has a mackieMeter output, which only a meter has");
+                } else if (output.number() != null && output.number() > 7) {
+                    problems.add("Control " + name + " has meter strip " + output.number() + ", not 0–7");
+                }
             }
             if (output.recipe() == OutputRecipe.sameAsInput && control.input() == null) {
                 problems.add("Control " + name + " repeats its input but has none");

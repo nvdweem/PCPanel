@@ -1,10 +1,8 @@
 package com.getpcpanel.integration.volume.level;
 
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -14,13 +12,7 @@ import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
-import com.getpcpanel.integration.volume.EverythingElse;
-import com.getpcpanel.integration.volume.command.CommandVolumeDevice;
-import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
-import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.integration.volume.platform.AudioLevelMeter;
-import com.getpcpanel.integration.volume.platform.AudioSession;
-import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
@@ -52,7 +44,8 @@ import one.util.streamex.StreamEx;
  * action, the device of a Device-volume action, the focused app of a focus dial), else the default output.
  *
  * <p>One thread samples the {@link AudioLevelMeter} ({@link #INTERVAL_MS}) only while a connected device shows such a
- * light, and feeds the result in as a color override, below the mute colors. Without a meter the light shows its
+ * light or has a meter ({@link AudioMeters}, fed from the same sample: the Windows meter belongs to this thread), and feeds
+ * the result in as a color override, below the mute colors. Without a meter the light shows its
  * loud color (see {@code OutputInterpreter}).
  */
 @Log4j2
@@ -63,20 +56,17 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
     static final long INTERVAL_MS = 50;
     private static final long IDLE_INTERVAL_MS = 500;
     private static final long UI_REFRESH_MS = 250;
-    /** Quietest level shown, in dB below full scale; louder maps linearly up to 0 dB. */
-    static final float FLOOR_DB = 60;
     /** How much of the previous level remains per sample, so the light falls back smoothly between beats. */
     static final float DECAY = 0.8f;
     /** Index of the logo among a device's lights (knobs and sliders count from 0). */
     private static final int LOGO = -1;
-    /** A source naming an app rather than an audio device. */
-    static final String APP_PREFIX = "app:";
 
     @Inject DeviceHolder devices;
     @Inject BaseLayerService baseLayer;
-    @Inject ISndCtrl sndCtrl;
     @Inject AudioLevelMeter meter;
     @Inject CurveService curves;
+    @Inject AudioLevelSources sources;
+    @Inject AudioMeters meters;
     @Inject Event<VisualColorsChangedEvent> visualColorsChanged;
 
     private final ColorOverrideHolder holder = new ColorOverrideHolder();
@@ -139,6 +129,12 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
                 relight(device, lc);
             }
         }
+        if (meters.wanted() && meter.supported()) {
+            anyActive = true;
+            meters.show(levels == null ? meter.sample() : levels);
+        } else {
+            meters.show(AudioLevelMeter.Levels.NONE);
+        }
         return anyActive;
     }
 
@@ -190,13 +186,13 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
         var knobLen = lc == null ? 0 : lc.knobConfigs().length;
         var count = knobLen + (lc == null ? 0 : lc.sliderConfigs().length);
         var changed = false;
-        var sessions = levels == null ? null : sndCtrl.getAllSessions();
+        var sessions = levels == null ? null : sources.sessions();
         var curve = curves.resolve(lc == null ? null : lc.getAudioLevelCurve());
         for (var i = LOGO; i < count; i++) {
             var light = lights.get(i);
             String color = null;
             if (light != null && levels != null) {
-                var level = smooth(serial + '|' + i, (float) curve.apply(shape(peakFor(light, levels, sessions))));
+                var level = smooth(serial + '|' + i, (float) curve.apply(shape(sources.peak(light.commands(), light.source(), levels, sessions))));
                 color = blend(light.quiet(), light.loud(), level);
             }
             if (i == LOGO) {
@@ -210,49 +206,9 @@ public class AudioLevelLightService implements IOverrideColorProviderProvider {
         return changed;
     }
 
-    private float peakFor(Light light, AudioLevelMeter.Levels levels, Collection<AudioSession> sessions) {
-        var source = StringUtils.trimToEmpty(light.source());
-        if (source.startsWith(APP_PREFIX)) {
-            var app = source.substring(APP_PREFIX.length());
-            return sessionPeak(levels, sessions, s -> s.matches(app));
-        }
-        if (!source.isEmpty()) {
-            // An exact name wins: Wave Link names virtual devices after what they carry, so names contain each other.
-            var devices = sndCtrl.devices();
-            var exact = StreamEx.of(devices).filter(d -> StringUtils.equalsIgnoreCase(d.name(), source)).toList();
-            return StreamEx.of(exact.isEmpty() ? StreamEx.of(devices).filter(d -> StringUtils.containsIgnoreCase(d.name(), source)).toList() : exact)
-                           .map(d -> levels.device(d.id()))
-                           .max(Float::compare).orElse(0f);
-        }
-        for (var cmd : light.commands().getCommands()) {
-            if (cmd instanceof CommandVolumeProcess p && p.getProcessName() != null) {
-                // An app group is metered as every app: a light has no notion of which apps another control claims.
-                var names = p.getProcessName().stream().anyMatch(EverythingElse::isToken) ? null : p.getProcessName();
-                return sessionPeak(levels, sessions, s -> names == null ? !s.isSystemSounds() : names.stream().anyMatch(s::matches));
-            }
-            if (cmd instanceof CommandVolumeDevice d) {
-                return StringUtils.isBlank(d.getDeviceId()) ? levels.defaultOutput() : levels.device(d.getDeviceId());
-            }
-            if (cmd instanceof CommandVolumeFocus) {
-                var focus = sndCtrl.getFocusApplication();
-                return StringUtils.isBlank(focus) ? 0f
-                        : sessionPeak(levels, sessions, s -> s.executable() != null && StringUtils.equalsIgnoreCase(s.executable().getPath(), focus) || s.matches(focus));
-            }
-        }
-        return levels.defaultOutput();
-    }
-
-    private static float sessionPeak(AudioLevelMeter.Levels levels, Collection<AudioSession> sessions, Predicate<AudioSession> which) {
-        return StreamEx.of(sessions).filter(which).map(levels::session).max(Float::compare).orElse(0f);
-    }
-
-    /** A linear peak as 0..1 on a dB scale from {@link #FLOOR_DB} below full scale up to full scale. */
+    /** A linear peak as 0..1 on a dB scale; see {@link AudioLevelSources#shape}. */
     static float shape(float peak) {
-        if (peak <= 0) {
-            return 0;
-        }
-        var db = 20 * (float) Math.log10(peak);
-        return Math.max(0, Math.min(1, (db + FLOOR_DB) / FLOOR_DB));
+        return AudioLevelSources.shape(peak);
     }
 
     /** Rises at once, falls back by {@link #DECAY} per sample. */

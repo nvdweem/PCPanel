@@ -1,7 +1,9 @@
 package com.getpcpanel.device.feedback;
 
 import java.time.LocalTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -12,6 +14,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
 
@@ -43,6 +46,7 @@ import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.WindowFocusChangedEvent;
 import com.getpcpanel.profile.dto.OutputSetting;
+import com.getpcpanel.profile.dto.VisualizerConfig.LightsMode;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
 import com.getpcpanel.template.TemplateScope;
 import com.getpcpanel.template.TemplateService;
@@ -51,6 +55,7 @@ import io.quarkus.arc.All;
 import io.quarkus.runtime.ShutdownEvent;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -78,9 +83,13 @@ public class FeedbackService {
     @Inject CurveService curves;
     @Inject TemplateService templates;
     @Inject @All List<MuteStateResolver> muteResolvers;
+    @Inject Event<FollowingOutputsChangedEvent> followingEvent;
 
     /** Where feedback work runs: the feedback thread, so no event thread ever waits on a device. */
     Executor runner = this::onFeedbackThread;
+    Consumer<FollowingOutputsChangedEvent> followingChanged = e -> followingEvent.fire(e);
+    /** Per device, the outputs last reported to follow something. */
+    private final Map<String, Set<Integer>> following = new ConcurrentHashMap<>();
     private final AtomicBoolean discordRefreshQueued = new AtomicBoolean();
     /** Held buttons, as {@code serial:index}. */
     private final Set<String> pressed = ConcurrentHashMap.newKeySet();
@@ -274,8 +283,12 @@ public class FeedbackService {
         if (profile == null) {
             return;
         }
+        var follows = new HashSet<Integer>();
         for (var output : out.outputs()) {
             try {
+                if (visualizable(output) && follows(serial, profile, output)) {
+                    follows.add(output.index());
+                }
                 switch (output.kind()) {
                     case level -> showLevel(out, serial, profile, output, tick);
                     case light -> {
@@ -286,11 +299,51 @@ public class FeedbackService {
                         }
                     }
                     case text -> out.writeText(output.index(), text(out, serial, profile, output));
+                    case meter -> {
+                        var setting = outputSetting(serial, profile, output.index());
+                        if (setting != null && setting.isMeterValue()) { // the audio-level thread shows the others
+                            var value = levelValue(serial, profile, output.index(), setting.getLevelValue());
+                            out.showMeter(output.index(), value == null ? 0 : value);
+                        }
+                    }
                 }
             } catch (RuntimeException e) {
                 log.debug("Feedback for {} control {} failed", serial, output.index(), e);
             }
         }
+        if (!follows.equals(following.getOrDefault(serial, Set.of()))) {
+            following.put(serial, Set.copyOf(follows));
+            followingChanged.accept(new FollowingOutputsChangedEvent(serial, follows));
+        }
+    }
+
+    /** Whether the music visualizer can show on an output: a light, a meter, or an LED ring (never a fader or display). */
+    private static boolean visualizable(Output output) {
+        return switch (output.kind()) {
+            case light, meter -> true;
+            case level -> output.shows() && output.controlKind() != ControlKind.fader;
+            case text -> false;
+        };
+    }
+
+    /**
+     * Whether an output follows something: a light its condition template or (without a fixed condition) its actions'
+     * state, a ring its actions' level or a value of its own, and a meter always its source.
+     */
+    private boolean follows(String serial, Profile profile, Output output) {
+        var setting = outputSetting(serial, profile, output.index());
+        return switch (output.kind()) {
+            case light -> setting != null && StringUtils.isNotBlank(setting.getCondition())
+                    ? setting.getCondition().contains("{{")
+                    : actionState(serial, output.index(), baseLayer.effectiveButton(serial, profile, output.index())) != null;
+            case level -> {
+                var source = setting == null || setting.getLevel() == null ? OutputSetting.LevelSource.actions : setting.getLevel();
+                yield source == OutputSetting.LevelSource.value
+                        || source == OutputSetting.LevelSource.actions && position(serial, profile, output.index(), false) != null;
+            }
+            case meter -> true;
+            case text -> false;
+        };
     }
 
     /** A fader or ring shows its actions' level, nothing, or a value of its own (the actions' level still seeds an encoder). */
@@ -453,6 +506,41 @@ public class FeedbackService {
 
     private static boolean followsFocus(@Nullable Commands commands) {
         return commands != null && commands.getCommands().stream().anyMatch(FocusDependent.class::isInstance);
+    }
+
+    /** The outputs of device {@code serial}, if it has any. */
+    public Optional<FeedbackOutputs> outputsOf(String serial) {
+        return outputDevices().stream().filter(o -> o.serial().equals(serial)).findFirst();
+    }
+
+    /**
+     * The outputs of device {@code serial} the music visualizer shows on: in {@link LightsMode#ALL} every light, LED ring
+     * and meter; in {@link LightsMode#UNASSIGNED} those that follow nothing (see {@link #follows}); in
+     * {@link LightsMode#PICKED} those named in {@code picked} as {@code control:<index>}. Never a fader or a display.
+     */
+    public List<Output> visualizerOutputs(String serial, LightsMode mode, Set<String> picked) {
+        var out = outputsOf(serial).orElse(null);
+        var profile = out == null ? null : profileOf(serial).orElse(null);
+        if (profile == null) {
+            return List.of();
+        }
+        return out.outputs().stream().filter(FeedbackService::visualizable).filter(output -> switch (mode) {
+            case ALL -> true;
+            case PICKED -> picked.contains(controlKey(output.index()));
+            case UNASSIGNED -> {
+                try {
+                    yield !follows(serial, profile, output);
+                } catch (RuntimeException e) {
+                    log.debug("Unable to tell whether {} control {} shows anything", serial, output.index(), e);
+                    yield false;
+                }
+            }
+        }).toList();
+    }
+
+    /** How the music visualizer's picks name a template device's control. */
+    public static String controlKey(int index) {
+        return "control:" + index;
     }
 
     /** The control a display's text renders for (the device's fader); any other output renders for its own control. */

@@ -15,10 +15,12 @@ import com.fasterxml.jackson.databind.SerializationFeature;
  * A MIDI device template: how to recognize a controller, its controls with the MIDI messages they send and accept,
  * and the layout the UI draws it with. Stored and shared as JSON; fields this version does not know are ignored, so a
  * template from a newer version still reads. {@code setups} holds starter setups that are carried along as-is.
+ * {@code mackieStrip} is for a device that shows one Mackie channel strip at a time, whichever of its 0–7 is selected, and
+ * selects another by itself: the strip its controls are described for, which is kept selected.
  */
 public record MidiTemplate(int formatVersion, String id, String name, @Nullable String author,
         @Nullable String description, @Nullable MatchRule match, List<TemplateControl> controls,
-        Layout layout, @Nullable List<JsonNode> setups) {
+        Layout layout, @Nullable List<JsonNode> setups, @Nullable Integer mackieStrip) {
     public static final int FORMAT_VERSION = 1;
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
@@ -28,6 +30,11 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
 
     public MidiTemplate {
         controls = controls == null ? List.of() : List.copyOf(controls);
+    }
+
+    public MidiTemplate(int formatVersion, String id, String name, @Nullable String author, @Nullable String description,
+            @Nullable MatchRule match, List<TemplateControl> controls, Layout layout, @Nullable List<JsonNode> setups) {
+        this(formatVersion, id, name, author, description, match, controls, layout, setups, null);
     }
 
     /** Recognizes a device: a case-insensitive part of its MIDI port name. */
@@ -74,26 +81,28 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
      * knob's does. {@code hideLabel}: the picture shows the control's shape without its name or icon. {@code ringLeds}: how
      * many LEDs the picture draws in a knob's, encoder's or wheel's ring (11 without it). {@code buttonColor}: the color of the
      * control itself, as it looks unlit; {@code lightColor}: the color its light shows when lit (both {@code #RRGGBB}).
+     * A meter has {@code segments} LEDs (else 8) and {@code follows} names the control whose actions it meters by default.
      */
     public record TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input,
             List<OutputBinding> outputs, Rect rect, @Nullable String icon, @Nullable InputBinding push, @Nullable Boolean hideLabel,
-            @Nullable Integer ringLeds, @Nullable String buttonColor, @Nullable String lightColor) {
+            @Nullable Integer ringLeds, @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
+            @Nullable String follows) {
         public TemplateControl {
             outputs = outputs == null ? List.of() : List.copyOf(outputs);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect) {
-            this(id, kind, label, input, outputs, rect, null, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, null, null, null, null, null, null, null, null);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
                 @Nullable String icon) {
-            this(id, kind, label, input, outputs, rect, icon, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, icon, null, null, null, null, null, null, null);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
                 @Nullable String icon, @Nullable InputBinding push) {
-            this(id, kind, label, input, outputs, rect, icon, push, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, icon, push, null, null, null, null, null, null);
         }
 
         public String displayLabel() {
@@ -113,11 +122,13 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
     }
 
     public enum ControlKind {
-        fader, knob, encoder, wheel, button, touch, pad, display, segmentDisplay, led;
+        fader, knob, encoder, wheel, button, touch, pad, display, segmentDisplay, led,
+        /** A row of LEDs showing an audio level. */
+        meter;
 
         /** Output only: the device shows something, nothing is sent from it. */
         public boolean outputOnly() {
-            return this == display || this == segmentDisplay || this == led;
+            return this == display || this == segmentDisplay || this == led || this == meter;
         }
 
         public boolean relative() {
@@ -146,7 +157,10 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
         sameAsInput, noteLed, ccValue,
         /** A Mackie V-Pot LED ring: CC {@code number}, filled from the left, positions 1–11. */
         mackieRing,
-        mackieScribble, mackieTimecode, sysex
+        mackieScribble, mackieTimecode,
+        /** A Mackie channel meter: channel pressure, strip {@code number} (0–7) in the high nibble, level 0–12 in the low one. */
+        mackieMeter,
+        sysex
     }
 
     public static MidiTemplate read(String json) {

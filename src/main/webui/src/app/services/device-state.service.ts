@@ -196,6 +196,7 @@ export class DeviceStateService implements OnDestroy {
       case 'banks_changed':
       case 'output_changed':
       case 'output_levels':
+      case 'output_following':
       case 'control_setting_changed':
       case 'new_version_available':
       case 'history_changed':
@@ -270,6 +271,10 @@ export class DeviceStateService implements OnDestroy {
 
       case 'output_levels':
         this._devices.update(patch(event.serial, d => ({...d, outputLevels: event.levels, outputLights: event.lights ?? {}})));
+        return true;
+
+      case 'output_following':
+        this._devices.update(patch(event.serial, d => ({...d, outputFollowing: event.outputs ?? []})));
         return true;
 
       case 'banks_changed':

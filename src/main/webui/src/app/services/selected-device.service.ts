@@ -2,6 +2,16 @@ import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { DeviceStateService } from './device-state.service';
 import { DeviceSnapshotDto } from '../models/generated/backend.types';
 
+const STORAGE_KEY = 'pcpanel.selectedDevice';
+
+function readRemembered(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** Tracks the currently-selected device on the Home screen and exposes
  *  convenience views over the live device map. */
 @Injectable({ providedIn: 'root' })
@@ -19,8 +29,13 @@ export class SelectedDeviceService {
     return s ? this.state.devices()[s] ?? null : null;
   });
 
+  /** The device picked last, kept across reloads; it is selected as soon as it is listed. */
+  private readonly remembered = readRemembered();
+  /** Whether a device was picked since the page loaded: then the remembered one no longer takes over. */
+  private picked = false;
+
   constructor() {
-    // Auto-select the first device, and recover if the selected one disappears.
+    // Select the remembered device, else the first, and recover if the selected one disappears.
     effect(() => {
       const devices = this.devices();
       const current = this._selected();
@@ -28,14 +43,20 @@ export class SelectedDeviceService {
         if (current !== null) this._selected.set(null);
         return;
       }
-      if (!current || !devices.some(d => d.serial === current)) {
+      if (!this.picked && this.remembered && current !== this.remembered && devices.some(d => d.serial === this.remembered)) {
+        this._selected.set(this.remembered);
+      } else if (!current || !devices.some(d => d.serial === current)) {
         this._selected.set(devices[0].serial);
       }
     });
   }
 
   select(serial: string): void {
+    this.picked = true;
     this._selected.set(serial);
+    try {
+      localStorage.setItem(STORAGE_KEY, serial);
+    } catch { /* storage unavailable: the pick lasts until the page reloads */ }
   }
 
   friendlyType(type: string): string {

@@ -19,6 +19,7 @@ import { CommandPickerComponent } from '../../features/commands/command-picker.c
 import { MappingPreviewComponent } from '../../features/commands/mapping-preview.component';
 import { DialParams } from '../../features/commands/mapping-curve.util';
 import { ControlLightingComponent } from '../../features/lighting/control-lighting.component';
+import { LightTargetComponent } from '../../features/lighting/light-target.component';
 import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
 import { LightingParamsComponent } from '../../features/lighting/lighting-params.component';
 import { LightingEditor } from '../../features/lighting/lighting-editor.service';
@@ -99,6 +100,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
     MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent, SegmentedComponent,
+    LightTargetComponent,
   ],
   providers: [LightingEditor],
   templateUrl: './control.component.html',
@@ -283,9 +285,29 @@ export class ControlComponent {
   readonly deviceHasOutputs = computed(() => {
     const d = this.caps.descriptor();
     return !!d?.layout && (d.analogOutputs.length > 0 || d.lightOutputs.length > 0
-      || d.layout.items.some(i => i.kind === 'display' || i.kind === 'segmentDisplay'));
+      || d.layout.items.some(i => i.kind === 'display' || i.kind === 'segmentDisplay' || i.kind === 'meter'));
   });
-  readonly hasOutputs = computed(() => this.outputFields().length > 0 || !!this.levelField());
+  readonly hasOutputs = computed(() => this.outputFields().length > 0 || !!this.levelField() || !!this.meterField());
+
+  /** A meter: what it shows the level of, by default what the control it follows controls. */
+  readonly meterField = computed<{ follow: string; context: TemplateContext } | null>(() => {
+    const d = this.caps.descriptor();
+    const meter = d?.layout?.items.find(i => i.index === this.idx() && i.kind === 'meter');
+    if (!meter || this.isLogo()) return null;
+    const followed = meter.follows == null ? undefined : d!.layout!.items.find(i => i.index === meter.follows);
+    return { follow: followed ? `What ${followed.label} controls (else default speakers)` : 'Default speakers', context: this.templateContext('rotate') };
+  });
+
+  /** The meter's "A value" choice: a number from a template instead of how loud something plays. */
+  readonly meterValueKey = '\u0000value';
+  readonly meterExtra: SelectOption<string>[] = [{ value: this.meterValueKey, label: 'A value' }];
+  readonly meterSource = computed(() => this.outputSetting().level === 'value' ? this.meterValueKey : this.outputSetting().audioSource ?? '');
+
+  setAudioSource(value: string): void {
+    this.setOutputs(value === this.meterValueKey
+      ? { level: 'value', audioSource: undefined }
+      : { level: undefined, levelValue: undefined, audioSource: value || undefined });
+  }
   /** The overlay icon whose picker is open. */
   readonly iconPickerOpen = signal<OverlayIconKey | null>(null);
 
@@ -668,7 +690,7 @@ export class ControlComponent {
   // ── navigation ──────────────────────────────────────────────────────────────
   /** Another control picked on the rail's device: open it in place of this one. */
   pickControl(e: ControlClick): void {
-    this.views.pick(e);
+    this.views.pick(e, this.lighting.hasGlobalLighting());
     if (e.slot === undefined && e.profile === undefined && controlRouteIndex(e) === this.index()) return;
     const queryParams: Record<string, string> = {};
     if (e.slot) queryParams['slot'] = e.slot;
@@ -831,7 +853,7 @@ function emptyCommands(): Commands {
 
 function normalizeOutput(o: OutputSetting): OutputSetting {
   return { text: o.text || undefined, condition: o.condition || undefined,
-    level: o.level && o.level !== 'actions' ? o.level : undefined, levelValue: o.levelValue || undefined };
+    level: o.level && o.level !== 'actions' ? o.level : undefined, levelValue: o.levelValue || undefined, audioSource: o.audioSource || undefined };
 }
 
 function clone<T>(v: T | undefined): T | undefined {

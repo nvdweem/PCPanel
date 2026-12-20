@@ -48,6 +48,7 @@ up to date when you add or remove an event or an observer.
 | `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen into a running bank) | `EventBroadcaster` (→ UI) |
 | `EventBroadcaster.OutputChangedEvent` | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `OutputLevelsChangedEvent` | `MidiProvider.MidiDevice` (a level output sent a new value) | `EventBroadcaster` (→ UI, and the snapshot) |
+| `FollowingOutputsChangedEvent` | `FeedbackService` (which outputs follow something changed: a light's condition template or actions' state, a ring's level, a meter) | `EventBroadcaster` (→ UI, and the snapshot) |
 | `DiscordSelectionChangedEvent` | `DiscordSelection` (*Select a member*) | `FeedbackService` |
 | `LightingChangedEvent` (`EventBroadcaster.LightingChangedEvent`) | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `LightingChangedToDefaultEvent` | `Device`, `DeviceResource` | `MuteColorService`, `VoiceMeeterMuteService` |

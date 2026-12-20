@@ -63,7 +63,7 @@ class MidiTemplateRegistryTest {
 
         assertEquals("My version", registry.find("builtin").orElseThrow().name());
         assertFalse(registry.info("builtin").orElseThrow().builtIn());
-        assertEquals(2, registry.all().size(), "the user's version in place of the built-in, beside the other built-in");
+        assertEquals(3, registry.all().size(), "the user's version in place of the built-in, beside the other built-ins");
     }
 
     @Test
@@ -75,7 +75,7 @@ class MidiTemplateRegistryTest {
 
         assertTrue(registry.find("good").isPresent());
         assertTrue(registry.find("builtin").isPresent());
-        assertEquals(3, registry.all().size(), "two built-ins and the good user template");
+        assertEquals(4, registry.all().size(), "three built-ins and the good user template");
     }
 
     @Test

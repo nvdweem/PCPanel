@@ -15,7 +15,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
   template: `
     @if (editor.config(); as cfg) {
       <div class="bar">
-        @if (editor.hasGlobalLighting()) {
+        @if (editor.hasVisualizer()) {
           <button class="pc-icon-btn" title="Music visualizer" aria-label="Music visualizer"
                   [class.accent]="editor.visualizerOn()" [class.open]="vizOpen()"
                   cdkOverlayOrigin #viz="cdkOverlayOrigin" (click)="vizOpen.set(!vizOpen())">
@@ -28,6 +28,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
             <div class="pc-popup pop" [pcPopupFit]="viz">
               <pc-visualizer-card [config]="cfg.visualizer" [knobCount]="editor.knobCount()" [sliderCount]="editor.sliderCount()"
                                   [hasLabels]="editor.isPro()" [hasLogo]="editor.hasLogo()" [perControl]="editor.isCustom()"
+                                  [template]="editor.visualizerOnly()" [serial]="editor.serial() ?? ''"
                                   (configChange)="editor.setVisualizer($event)"></pc-visualizer-card>
             </div>
           </ng-template>

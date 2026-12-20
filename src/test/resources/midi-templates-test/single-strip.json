@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "id": "single-strip",
+  "name": "Single strip device",
+  "mackieStrip": 3,
+  "layout": {
+    "width": 100,
+    "height": 100
+  },
+  "controls": [
+    {
+      "id": "right",
+      "kind": "button",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 28
+      },
+      "outputs": [],
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      }
+    },
+    {
+      "id": "strip",
+      "kind": "display",
+      "outputs": [
+        {
+          "recipe": "mackieScribble",
+          "line": 0,
+          "offset": 21,
+          "width": 7
+        }
+      ],
+      "rect": {
+        "x": 40,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      }
+    }
+  ]
+}

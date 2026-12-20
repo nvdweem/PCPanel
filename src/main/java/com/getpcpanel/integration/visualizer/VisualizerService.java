@@ -3,17 +3,22 @@ package com.getpcpanel.integration.visualizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.FeedbackOutputs;
+import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
@@ -77,6 +82,10 @@ import lombok.extern.log4j.Log4j2;
  * <p>Each profile's {@link VisualizerConfig#getSources()} is an ordered list; it listens to the first that has sound
  * ({@link #pick}). With several devices showing it, the first device with a source that has sound decides.
  *
+ * <p>A MIDI device with outputs shows it on the lights, LED rings and meters its config names
+ * ({@link FeedbackService#visualizerOutputs}),
+ * painted by {@link MidiVisualizerPainter} and held from feedback while it shows; never while the panels are dark.
+ *
  * <p>The colors go out as color overrides, below notification lights and above mute colors. A profile whose
  * lighting is a single color or an animation is sent as per-control lighting while the visualizer shows (see
  * {@link #substitute}), since an animation can't be mixed with single lights; then every light is the visualizer's.
@@ -117,6 +126,7 @@ public class VisualizerService implements IOverrideColorProviderProvider {
     @Inject SleepDetector sleep;
     @Inject SaveService save;
     @Inject Event<VisualColorsChangedEvent> visualColorsChanged;
+    @Inject FeedbackService feedback;
 
     LongSupplier clock = System::currentTimeMillis;
     private final ColorOverrideHolder holder = new ColorOverrideHolder();
@@ -155,6 +165,10 @@ public class VisualizerService implements IOverrideColorProviderProvider {
 
     /** Devices the visualizer currently drives, with their layout: read by {@link #substitute} on other threads. */
     private final Map<String, Layout> showing = new ConcurrentHashMap<>();
+    /** MIDI devices it shows on: only the visualizer thread touches it, under {@link #stepping}. */
+    private final Set<String> midiShowing = new HashSet<>();
+    /** Per MIDI device, the outputs it may use, looked up again with each look at what plays. */
+    private final Map<String, List<FeedbackOutputs.Output>> midiOutputs = new HashMap<>();
     /** Recent control moves: per device, per analog control, the position 0..1 and when. */
     private final Map<String, float[]> positions = new ConcurrentHashMap<>();
     private final Map<String, long[]> movedAt = new ConcurrentHashMap<>();
@@ -252,6 +266,7 @@ public class VisualizerService implements IOverrideColorProviderProvider {
     void onShutdown(@Observes @Priority(1) ShutdownEvent e) {
         synchronized (stepping) {
             shutDown = true;
+            releaseMidiExcept(Set.of());
         }
         stop();
     }
@@ -306,8 +321,11 @@ public class VisualizerService implements IOverrideColorProviderProvider {
         }
     }
 
-    /** A device that wants the visualizer, with its settings. */
-    private record Want(Device device, VisualizerConfig config, Layout layout, boolean allLights) {
+    /** A device that wants the visualizer, with its settings; a MIDI device has no layout. */
+    private record Want(Device device, VisualizerConfig config, @Nullable Layout layout, boolean allLights) {
+        boolean midi() {
+            return layout == null;
+        }
     }
 
     /** One update. Returns how long to wait before the next, or -1 to park until woken. */
@@ -326,6 +344,8 @@ public class VisualizerService implements IOverrideColorProviderProvider {
 
         if (now - gateAt >= (capturing ? GATE_WHILE_CAPTURING_MS : WATCH_MS)) {
             gateAt = now;
+            midiOutputs.clear(); // what the outputs show may have changed since: look again
+
             var playing = gate.check();
             preferred = null;
             for (var want : wants) {
@@ -381,6 +401,10 @@ public class VisualizerService implements IOverrideColorProviderProvider {
                 continue;
             }
             shown.add(serial);
+            if (want.midi()) {
+                paintMidi(serial, want.config(), music);
+                continue;
+            }
             var moves = activePositions(serial, now);
             animating |= moves != null;
             paint(want, VisualizerPainter.paint(want.config(), want.layout(), music, moves == null ? nan(0) : moves, (now - startedAt) / 1000.0, want.allLights()), now);
@@ -404,7 +428,13 @@ public class VisualizerService implements IOverrideColorProviderProvider {
             } catch (Exception e) {
                 continue;
             }
-            if (type == null || lc == null || lc.getVisualizer() == null || !lc.getVisualizer().enabled()) {
+            if (lc == null || lc.getVisualizer() == null || !lc.getVisualizer().enabled()) {
+                continue;
+            }
+            if (type == null) {
+                if (feedback != null && !sleep.isDark() && feedback.outputsOf(device.getSerialNumber()).isPresent()) {
+                    result.add(new Want(device, lc.getVisualizer(), null, false));
+                }
                 continue;
             }
             result.add(new Want(device, lc.getVisualizer(), layout(type), lc.lightingMode() != LightingMode.CUSTOM));
@@ -579,8 +609,35 @@ public class VisualizerService implements IOverrideColorProviderProvider {
         relight(want.device(), now, first);
     }
 
+    private void paintMidi(String serial, VisualizerConfig config, Music music) {
+        var outputs = feedback.outputsOf(serial).orElse(null);
+        if (outputs == null) {
+            return;
+        }
+        var free = midiOutputs.computeIfAbsent(serial, s -> feedback.visualizerOutputs(s, config.lightsMode(true),
+                config.getLights() == null ? Set.of() : Arrays.stream(config.getLights()).filter(Objects::nonNull).collect(Collectors.toSet())));
+        var frame = MidiVisualizerPainter.paint(free, music);
+        outputs.showVisual(frame.levels(), frame.lights());
+        midiShowing.add(serial);
+    }
+
+    /** Hands every MIDI device not in {@code keep} back to feedback. */
+    private void releaseMidiExcept(Set<String> keep) {
+        for (var serial : List.copyOf(midiShowing)) {
+            if (keep.contains(serial)) {
+                continue;
+            }
+            midiShowing.remove(serial);
+            midiOutputs.remove(serial);
+            if (feedback != null) {
+                feedback.outputsOf(serial).ifPresent(FeedbackOutputs::releaseVisual);
+            }
+        }
+    }
+
     /** Hands every device not in {@code keep} back to its own lighting. */
     private void clearExcept(Set<String> keep) {
+        releaseMidiExcept(keep);
         for (var serial : List.copyOf(showing.keySet())) {
             if (keep.contains(serial)) {
                 continue;

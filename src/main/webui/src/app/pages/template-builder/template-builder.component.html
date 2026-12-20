@@ -148,6 +148,14 @@
               </div>
             </div>
           }
+          @if (c.kind === 'meter') {
+            <label class="field"><span>LEDs</span>
+              <input class="pc-input" type="number" min="2" max="32" placeholder="8" [value]="c.segments ?? ''" (change)="setSegments($any($event.target).value)">
+            </label>
+            <label class="field"><span>Shows the level of what this controls</span>
+              <pc-select [block]="true" [options]="followOptions(c)" [value]="c.follows ?? ''" (valueChange)="setFollows($event)"></pc-select>
+            </label>
+          }
           @if (ringed(c)) {
             <label class="field"><span>LEDs in its ring</span>
               <input class="pc-input" type="number" min="3" max="32" placeholder="11" [value]="c.ringLeds ?? ''" (change)="setRingLeds($any($event.target).value)">

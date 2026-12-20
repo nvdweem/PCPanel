@@ -270,8 +270,12 @@ Per-control mode. The switch is *Actions | Color | Outputs*: Color only on a dev
 chosen view shows its first one and the choice stays. The logo and an output-only control make their own view the choice.
 Outputs holds a display's *Shows*, a light's *Light on when* and a level output's source (`OutputSetting.level`: its
 actions, nothing, or `levelValue`, a 0–100 template; such a value is shown with `FeedbackOutputs.showLevel` while the
-actions' level only seeds an encoder through `seedLevel`). Opening a control from Home starts on Actions, or on Color for a right-click; on the rail a
-right-click opens Color, an action chip Actions, and a plain click keeps the choice. Popups (`PopupFitDirective`) end above the bottom bar.
+actions' level only seeds an encoder through `seedLevel`). Opening a control from Home starts on Actions, or for a right-click on Color (Outputs on a
+device without colored lights); on the rail a right-click does the same, an action chip opens Actions, and a plain click
+keeps the choice. A template device's drawing marks a control with actions (its icon, else a dot, top right) and a
+light that follows something (a bulb, top left): a condition template, or its actions' state, as `FeedbackService` reports
+it (`FollowingOutputsChangedEvent`, the snapshot's `outputFollowing`, which also lists rings showing a level and meters); a
+fixed value doesn't count. Popups (`PopupFitDirective`) end above the bottom bar.
 
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every
@@ -322,10 +326,14 @@ starts receiving a moment after it opens.
 
 **MIDI templates (`device/provider/midi/template/`):** a MIDI device either learns its controls as they are used, or
 runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
-encoder, wheel, button, touch, pad, display, segmentDisplay, led), the MIDI message each sends (`cc`, `cc14`,
+encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,
 `pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels) and accepts (output
-*recipes*: `sameAsInput`, `noteLed`, `ccValue`, `mackieRing`, `mackieScribble`, `mackieTimecode`, `sysex` patterns), and a
-layout. A knob, encoder or wheel may name its `push` (a note or button CC): the press shares the knob's index, so the knob
+*recipes*: `sameAsInput`, `noteLed`, `ccValue`, `mackieRing`, `mackieScribble`, `mackieTimecode`, `mackieMeter`, `sysex` patterns), and a
+layout. A *meter* (`segments` LEDs, 2–32) shows an audio level, by default of what the control it `follows` drives, else
+its output setting's `audioSource` (as the *Audio level* light's); `AudioMeters` feeds it from the audio-level light
+service's thread (the Windows meter belongs to that thread), and the device resends a level while it is above 0, since
+a Mackie meter falls by itself. With its output setting's `level` at `value` a meter shows `levelValue` instead (a 0–100
+template, as an LED ring's), which `FeedbackService` renders on its tick and `AudioMeters` leaves alone. A knob, encoder or wheel may name its `push` (a note or button CC): the press shares the knob's index, so the knob
 has rotate and press actions on one control page, as a PCPanel knob does (`AnalogInputSpec.hasButton`). A layout can also hold *decorations*
 (`Layout.decorations`: text, image), what is printed on the device around its controls, drawn under them and
 never picked; a control can hide its name and icon (`hideLabel`), and a knob, encoder or wheel sets its ring's LED count (`ringLeds`, 3–32, else 11); a control's `buttonColor` is how it looks unlit and `lightColor` what its light shows lit (`#RRGGBB`); the drawing lights it while the device was told to (`OutputLevelsChangedEvent.lights`, the snapshot's `outputLights`). A picture is a `data:image/(png|jpeg|webp|svg+xml);base64,`
@@ -340,7 +348,7 @@ directory; `midi-templates/**` is in `quarkus.native.resources.includes`) and th
 one index from a single space (`tpl.<control id>` keys in `providerConfig`, stable across template edits), so a dial and a
 button never share a profile slot; a learned device numbers CC and note controls apart. Standalone buttons open the control
 page as index `b<n>`, a display or light of its own as `o<n>` (`controlRouteIndex`). The X-TOUCH ONE ships in Mackie
-Control mode (`behringer-x-touch-one-mc.json`, button numbers from the Mackie Control map). Template and learned indices
+Control mode (`behringer-x-touch-one-mc.json`, button numbers from the Mackie Control map). It shows one of Mackie's eight channel strips at a time (each with its own fader channel, touch, SELECT, mute, meter and scribble numbers) and moves to another by itself: Channel ◀ ▶ send SELECT of the strip before or after. `mackieStrip` (3, the fourth, so ◀, ▶ and Select are three different notes) names the strip the device keeps selected: `MidiDevice` lights its SELECT before the first output and after every SELECT press, and turns it off when dark; without a selected strip the device shows `SELECT BANK` and no strip lights. *Master* sends nothing and puts the fader on pitch-bend channel 9 until pressed again. A motor fader let go returns to the last position it was sent, so on release of the touch sensor the device is sent the position it reported last (`keepFaders`). Template and learned indices
 never overlap (`MidiProvider.nextFreeIndex`); a template switch is one save, and `MidiProvider.onSave` reopens a device
 whose stored template differs from the one it runs (an undo), or whose template was edited
 (`MidiProvider.templatesChanged`, compared by content); a builder save passes its control renames (`?rename=old:new`), which
@@ -614,7 +622,20 @@ every 3 s, so the next source gets its turn. `BandAnalyzer` (pure, allocation-fr
 `CUSTOM` config while the visualizer shows (`VisualizerService.substitute`, applied in
 `OutputInterpreter.sendDeviceLighting`, which `Device` uses); lighting that overrules the device — `SleepDetector`'s
 all-off — calls `sendLightingConfig` directly and is never substituted. Like `AlertService`, it stops on the priority-1 `ShutdownEvent` (a step in progress finishes, nothing is sent after), so it can't relight a panel after `SleepDetector`'s lights-off at exit, and `PanelsDarkEvent` wakes it to park (or carry on, see dark frames above). `VisualizerBenchmark` (test scope, a `main`) times
-the per-frame work; about 9 µs per frame in the native image.
+the per-frame work; about 9 µs per frame in the native image. A MIDI template device (no `DeviceType`; the setting is its profile's
+`LightingConfig.visualizer`, edited from the lighting bar's visualizer button, which a template device has without the
+LIGHTING select) shows it on the outputs `FeedbackService.visualizerOutputs` picks by `VisualizerConfig.lightsMode`:
+`ALL` every light, LED ring and meter; `UNASSIGNED` those that follow nothing (`FeedbackService.follows`: not a light
+with a condition template or whose actions report a state, not a ring showing a level, never a meter); `PICKED` the
+`control:<index>` entries of `lights`. Never a fader or display. A save without the mode reads as `PICKED` when it has
+picks, else `ALL` on a PCPanel and `UNASSIGNED` on a template device (`lightsMode(template)`). The visualizer popup picks
+lights on the device's own drawing (`DeviceRendererComponent.picks`/`toggle`, which a PCPanel's drawing has too); a
+click there switches to `PICKED`, starting from what the mode showed. `MidiVisualizerPainter` makes each row of three or more
+lights (rows by bottom edge, as the action list orders them) a bar of one band, the bottom row the bass, flashes shorter
+rows on the beat, gives one ring the bass and one meter the whole mix (several take the bands). The frame goes to
+`FeedbackOutputs.showVisual`, which holds those controls from feedback and the audio meters until `releaseVisual` (when
+it stops, the panels go dark, or at shutdown) hands them back dark with a `FeedbackRefreshEvent`; `blank()` lets go too.
+It never shows on a dark MIDI device.
 
 **Sensor lights (`sensors/`):** the *Sensor* light mode (`SENSOR` on knob, slider, slider label and logo, configured by a nested
 `SensorLightConfig`: sensor id, min/max, low/mid/high colors) blends a hardware reading into a color. `SensorService` reads

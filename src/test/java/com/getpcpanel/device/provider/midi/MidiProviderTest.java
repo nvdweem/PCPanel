@@ -546,6 +546,73 @@ class MidiProviderTest {
     }
 
     @Test
+    void aFaderLetGoIsSentWhereTheHandLeftIt() {
+        var outputs = templateOutputs();
+        outputs.writeLevel(indexOf(outputs, "fader"), 0);
+        transport.sent.clear();
+        transport.feed(0x90, 104, 127);
+        transport.feed(0xE0, 0x05, 0x40);
+        transport.feed(0xE0, 0x13, 0x41);
+        assertTrue(transport.sent.isEmpty(), "not while it is held");
+
+        transport.feed(0x90, 104, 0);
+        assertEquals("e01341", hex(transport.sent));
+
+        transport.sent.clear();
+        transport.feed(0x90, 104, 127);
+        transport.feed(0x90, 104, 0);
+        assertTrue(transport.sent.isEmpty(), "touched but not moved");
+    }
+
+    private static final String KEEP_STRIP = "901800 901900 901a00 901c00 901d00 901e00 901f00 901b7f";
+
+    private FeedbackOutputs singleStripOutputs() {
+        provider.setTemplate(startAndOpenOne(), "single-strip");
+        transport.sent.clear();
+        return provider.feedbackOutputs(MidiProvider.deviceIdFor("nanoKONTROL")).orElseThrow();
+    }
+
+    @Test
+    void aSingleStripDeviceIsPutOnItsStripBeforeAnythingShows() {
+        var outputs = singleStripOutputs();
+
+        outputs.writeText(indexOf(outputs, "strip"), "Hi");
+
+        assertEquals(KEEP_STRIP, hex(transport.sent.subList(0, 8)));
+        assertEquals(9, transport.sent.size());
+    }
+
+    @Test
+    void aSingleStripDeviceThatSelectsAnotherIsPutBack() {
+        var outputs = singleStripOutputs();
+        outputs.writeText(indexOf(outputs, "strip"), "Hi");
+        transport.sent.clear();
+        events.clear();
+
+        transport.feed(0x90, 28, 127);
+        transport.feed(0x90, 28, 0);
+
+        assertEquals(KEEP_STRIP, hex(transport.sent));
+        assertEquals(2, events.all(ButtonPressEvent.class).size(), "and the button still runs its actions");
+    }
+
+    @Test
+    void aDarkSingleStripDeviceIsSelectedAgainOnceItShowsSomething() {
+        var outputs = singleStripOutputs();
+        outputs.writeText(indexOf(outputs, "strip"), "Hi");
+        transport.sent.clear();
+
+        outputs.blank();
+        assertEquals("901b00", hex(transport.sent.subList(transport.sent.size() - 1, transport.sent.size())));
+        transport.sent.clear();
+        transport.feed(0x90, 28, 127);
+        assertTrue(transport.sent.isEmpty(), "stays dark");
+
+        outputs.writeText(indexOf(outputs, "strip"), "Hi");
+        assertEquals(KEEP_STRIP, hex(transport.sent.subList(0, 8)));
+    }
+
+    @Test
     void ownOutputComingBackIsNotInput() {
         var outputs = templateOutputs();
         outputs.writeLevel(indexOf(outputs, "fader"), 255);
@@ -642,6 +709,139 @@ class MidiProviderTest {
     private com.getpcpanel.device.feedback.OutputLevelsChangedEvent lastShown() {
         return events.fired.stream().filter(com.getpcpanel.device.feedback.OutputLevelsChangedEvent.class::isInstance)
                            .map(com.getpcpanel.device.feedback.OutputLevelsChangedEvent.class::cast).reduce((a, b) -> b).orElseThrow();
+    }
+
+    @Test
+    void aMeterIsAnOutputOfItsOwn() {
+        var outputs = templateOutputs();
+
+        var meter = outputs.outputs().stream().filter(o -> o.controlId().equals("meter")).toList();
+        assertEquals(List.of(FeedbackOutputs.Kind.meter), meter.stream().map(FeedbackOutputs.Output::kind).toList());
+    }
+
+    @Test
+    void aMeterFollowsTheControlItsTemplateNames() {
+        var outputs = templateOutputs();
+
+        assertEquals(indexOf(outputs, "fader"), outputs.followedIndex(indexOf(outputs, "meter")));
+        assertEquals(-1, outputs.followedIndex(indexOf(outputs, "fader")));
+    }
+
+    @Test
+    void aMeterResendsItsLevelWhileItShowsSound() {
+        var outputs = templateOutputs();
+        var meter = indexOf(outputs, "meter");
+
+        outputs.showMeter(meter, 128);
+        outputs.showMeter(meter, 128); // the device lets a meter fall by itself
+        outputs.showMeter(meter, 0);
+        outputs.showMeter(meter, 0);
+
+        assertEquals("d006 d006 d000", hex(transport.sent));
+    }
+
+    private static String sorted(String hex) {
+        return java.util.Arrays.stream(hex.split(" ")).filter(t -> !t.isEmpty()).sorted().collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    @Test
+    void aVisualizerFrameShowsOnItsOutputsAndHoldsThemFromFeedback() {
+        var outputs = templateOutputs();
+        var pan = indexOf(outputs, "pan");
+        var meter = indexOf(outputs, "meter");
+        var play = indexOf(outputs, "play");
+
+        outputs.showVisual(java.util.Map.of(pan, 255, meter, 128), java.util.Map.of(play, MidiTemplateCodec.LightState.on));
+        assertEquals("905e7f b0302b d006", sorted(hex(transport.sent)));
+        transport.sent.clear();
+
+        outputs.writeLight(play, MidiTemplateCodec.LightState.off);
+        outputs.showLevel(pan, 10);
+        outputs.showMeter(meter, 50);
+        assertEquals("", hex(transport.sent), "feedback and the audio meters leave the visualizer's outputs alone");
+    }
+
+    @Test
+    void aVisualizerFrameSendsOnlyWhatChangedExceptAMeterThatShowsSound() {
+        var outputs = templateOutputs();
+        var pan = indexOf(outputs, "pan");
+        var meter = indexOf(outputs, "meter");
+        var play = indexOf(outputs, "play");
+        outputs.showVisual(java.util.Map.of(pan, 255, meter, 128), java.util.Map.of(play, MidiTemplateCodec.LightState.on));
+        transport.sent.clear();
+
+        outputs.showVisual(java.util.Map.of(pan, 255, meter, 128), java.util.Map.of(play, MidiTemplateCodec.LightState.on));
+
+        assertEquals("d006", hex(transport.sent), "a meter falls by itself, so it is sent again");
+    }
+
+    @Test
+    void lettingGoDarkensWhatItHeldAndHandsItBackToFeedback() {
+        var outputs = templateOutputs();
+        var pan = indexOf(outputs, "pan");
+        var meter = indexOf(outputs, "meter");
+        var play = indexOf(outputs, "play");
+        outputs.showVisual(java.util.Map.of(pan, 255, meter, 128), java.util.Map.of(play, MidiTemplateCodec.LightState.on));
+        transport.sent.clear();
+        events.clear();
+
+        outputs.releaseVisual();
+
+        assertEquals("905e00 b03020 d000", sorted(hex(transport.sent)));
+        assertEquals(1, events.all(com.getpcpanel.device.feedback.FeedbackRefreshEvent.class).size());
+        transport.sent.clear();
+        outputs.writeLight(play, MidiTemplateCodec.LightState.on);
+        assertEquals("905e7f", hex(transport.sent));
+    }
+
+    @Test
+    void anOutputMissingFromTheNextFrameIsLetGo() {
+        var outputs = templateOutputs();
+        var pan = indexOf(outputs, "pan");
+        var play = indexOf(outputs, "play");
+        outputs.showVisual(java.util.Map.of(pan, 255), java.util.Map.of(play, MidiTemplateCodec.LightState.on));
+        transport.sent.clear();
+
+        outputs.showVisual(java.util.Map.of(pan, 255), java.util.Map.of());
+        outputs.writeLight(play, MidiTemplateCodec.LightState.on);
+
+        assertEquals("905e00 905e7f", hex(transport.sent));
+    }
+
+    @Test
+    void aVisualizerFrameIsNotWhereAnEncoderTurnsFrom() {
+        var outputs = templateOutputs();
+        var pan = indexOf(outputs, "pan");
+        outputs.seedLevel(pan, 100);
+        outputs.showVisual(java.util.Map.of(pan, 200), java.util.Map.of());
+        events.clear();
+
+        transport.feed(0xB0, 16, 1);
+
+        assertEquals(104, events.first(KnobRotateEvent.class).value());
+    }
+
+    @Test
+    void blankingLetsGoOfTheVisualizer() {
+        var outputs = templateOutputs();
+        var play = indexOf(outputs, "play");
+        outputs.showVisual(java.util.Map.of(), java.util.Map.of(play, MidiTemplateCodec.LightState.on));
+        transport.sent.clear();
+
+        outputs.blank();
+        outputs.writeLight(play, MidiTemplateCodec.LightState.on);
+
+        var sent = hex(transport.sent);
+        assertTrue(sent.startsWith("905e00 ") && sent.endsWith(" 905e7f"), sent);
+    }
+
+    @Test
+    void anOutputKnowsWhereItSitsAndWhetherItShows() {
+        var outputs = templateOutputs();
+        var pan = outputs.outputs().stream().filter(o -> o.controlId().equals("pan")).findFirst().orElseThrow();
+
+        assertEquals(new com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect(20, 0, 10, 10, null), pan.rect());
+        assertTrue(pan.shows());
     }
 
     @Test
@@ -782,6 +982,21 @@ class MidiProviderTest {
         outputs.writeLight(indexOf(outputs, "play"), MidiTemplateCodec.LightState.on);
 
         assertEquals("905e7f", hex(transport.sent), "the light is lit again, not left as the test left it");
+    }
+
+    @Test
+    void aTestedMeterSweepsUpToFullAndFallsSilent() {
+        var outputs = templateOutputs();
+        provider.testRunner = Runnable::run;
+        var meter = provider.templates.find("feedback").orElseThrow().controls().stream().filter(c -> c.id().equals("meter")).findFirst().orElseThrow();
+        provider.testPause = ms -> outputs.showMeter(indexOf(outputs, "meter"), 200); // the audio thread, mid-test
+
+        provider.testOutput(MidiProvider.deviceIdFor("nanoKONTROL"), meter);
+
+        var sent = hex(transport.sent);
+        assertTrue(sent.contains("d00c d00e"), "full, with the clip light: " + sent);
+        assertTrue(sent.endsWith("d00f d000"), "then silent: " + sent);
+        assertEquals(12 + 3, transport.sent.size(), "twelve steps, the clip light on and off, silence; the audio thread leaves it alone: " + sent);
     }
 
     @Test
@@ -931,7 +1146,7 @@ class MidiProviderTest {
             @Override public String deviceId() { return id; }
             @Override public boolean isOpen() { return open; }
             @Override public boolean canSend() { return open; }
-            @Override public void send(MidiMessage m) { sent.add(new byte[] { (byte) m.status(), (byte) m.data1(), (byte) m.data2() }); }
+            @Override public void send(MidiMessage m) { sent.add(MidiByteParser.encode(m)); }
             @Override public void sendSysex(byte[] data) { sent.add(data.clone()); }
             @Override public void close() { open = false; }
         }

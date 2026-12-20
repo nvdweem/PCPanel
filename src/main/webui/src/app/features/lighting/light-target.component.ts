@@ -45,10 +45,13 @@ export class LightTargetComponent {
   readonly value = input<string | null | undefined>('');
   /** Also offer Voicemeeter's strips and buses (only the muted color can follow those). */
   readonly voicemeeter = input(false);
+  /** Choices listed after the "follow this control" one, such as a meter's "A value". */
+  readonly extra = input<SelectOption<string>[]>([]);
   readonly valueChange = output<string>();
 
   readonly options = computed<SelectOption<string>[]>(() => [
     { value: '', label: this.followLabel() },
+    ...this.extra(),
     ...this.data.deviceItems().map(d => ({ value: d.label, label: d.label + (d.sub ? ` (${d.sub.toLowerCase()})` : '') })),
     ...this.data.processItems().map(p => ({ value: APP_TARGET_PREFIX + p.key, label: p.label + ' (app)' })),
     ...(this.voicemeeter() ? this.voicemeeterItems() : []),

@@ -90,6 +90,10 @@ public class MidiProvider implements DeviceProvider {
 
     /** How long after a fader moves, or after its position is sent, a matching report counts as the hand or the echo. */
     static final long ECHO_WINDOW_NANOS = 300_000_000L;
+    /** How often the drawing hears of a meter's level. */
+    static final long METER_UI_NANOS = 100_000_000L;
+    /** The steps an output test fills a meter in, 100 ms apart. */
+    private static final int METER_TEST_STEPS = 12;
 
     @Inject MidiTransport transport;
     /** Monotonic nanoseconds; tests replace it. */
@@ -445,7 +449,10 @@ public class MidiProvider implements DeviceProvider {
      * Shows a sample on {@code control}'s outputs of device {@code deviceId}: its level at 25 % then 75 %, its light on then
      * off, its text "PCPanel" then blank. False when the device is unknown or can't receive.
      */
-    public boolean testOutput(String deviceId, MidiTemplate.TemplateControl control) {
+    public boolean testOutput(String deviceId, MidiTemplate.TemplateControl tested) {
+        // tried on its own: a meter's control to follow is not part of the sample
+        var control = new MidiTemplate.TemplateControl(tested.id(), tested.kind(), tested.label(), tested.input(), tested.outputs(), tested.rect(),
+                tested.icon(), tested.push(), tested.hideLabel(), tested.ringLeds(), tested.buttonColor(), tested.lightColor(), tested.segments(), null);
         var r = control.rect();
         var layout = new MidiTemplate.Layout(Math.max(1, r.x() + r.w()), Math.max(1, r.y() + r.h())); // only the control's outputs are checked
         var sample = new MidiTemplate(MidiTemplate.FORMAT_VERSION, "test", "test", null, null, null, List.of(control), layout, null);
@@ -471,6 +478,13 @@ public class MidiProvider implements DeviceProvider {
                     device.sampleLight(id, codec.encodeLight(id, MidiTemplateCodec.LightState.on), MidiTemplateCodec.LightState.on);
                     testPause.accept(700);
                     device.sampleLight(id, codec.encodeLight(id, MidiTemplateCodec.LightState.off), MidiTemplateCodec.LightState.off);
+                }
+                if (MidiTemplateCodec.showsMeter(control)) {
+                    for (var step = 1; step <= METER_TEST_STEPS; step++) { // sent again and again: a meter falls by itself
+                        device.sample(id, codec.encodeMeter(id, 255 * step / METER_TEST_STEPS), false);
+                        testPause.accept(100);
+                    }
+                    device.sample(id, codec.encodeMeter(id, 0), false);
                 }
                 if (MidiTemplateCodec.showsText(control)) {
                     device.sample(id, codec.encodeText(id, "PCPanel"), false);
@@ -677,6 +691,9 @@ public class MidiProvider implements DeviceProvider {
         private synchronized List<Object> decodeTemplateMessage(MidiMessage msg) {
             var out = new ArrayList<Object>();
             try {
+                if (stripSelected && MidiTemplateCodec.selectsMackieStrip(msg)) {
+                    transmit(MidiTemplateCodec.encodeMackieStrip(template.mackieStrip())); // the device just selected another by itself
+                }
                 var events = codec.decode(msg);
                 if (events.isEmpty()) {
                     log.debug("{}: no control of template {} sends {}", name, template.id(), msg);
@@ -689,6 +706,7 @@ public class MidiProvider implements DeviceProvider {
                     switch (event) {
                         case MidiTemplateCodec.Analog a -> {
                             if (!isEcho(a)) {
+                                movedTo.put(a.controlId(), msg);
                                 out.add(new KnobRotateEvent(deviceId, idx, a.value(), false));
                             }
                         }
@@ -710,9 +728,18 @@ public class MidiProvider implements DeviceProvider {
         private final Map<String, Object> shown = new HashMap<>();
         /** Controls under an output test, which feedback leaves alone. */
         private final Set<String> sampling = new HashSet<>();
+        /** Controls the music visualizer shows on, which feedback leaves alone. */
+        private final Set<String> visual = new HashSet<>();
         private final Map<String, Long> levelSentAt = new HashMap<>();
+        /** What each meter shows, by control id. */
+        private final Map<String, Integer> meters = new HashMap<>();
+        private long meterFiredAt = Long.MIN_VALUE / 2;
         private final Map<String, Long> inputAt = new HashMap<>();
         private final Set<String> touched = new HashSet<>();
+        /** Where the hand last put each control, as the device sent it. */
+        private final Map<String, MidiMessage> movedTo = new HashMap<>();
+        /** Whether the template's Mackie strip was selected since the device last went dark. */
+        private boolean stripSelected;
         @Nullable private List<Output> outputs;
 
         boolean canShow() {
@@ -735,14 +762,18 @@ public class MidiProvider implements DeviceProvider {
                         if (idx == null) {
                             continue;
                         }
+                        var rect = control.rect();
                         if (MidiTemplateCodec.showsLevel(control) || control.kind().relative()) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.level));
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.level, 0, rect, MidiTemplateCodec.showsLevel(control)));
                         }
                         if (MidiTemplateCodec.showsLight(control)) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.light));
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.light, 0, rect, true));
+                        }
+                        if (MidiTemplateCodec.showsMeter(control)) {
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.meter, 0, rect, true));
                         }
                         if (MidiTemplateCodec.showsText(control)) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.text, MidiTemplateCodec.textWidth(control)));
+                            list.add(new Output(idx, control.id(), control.kind(), Kind.text, MidiTemplateCodec.textWidth(control), rect, true));
                         }
                     }
                 }
@@ -772,7 +803,7 @@ public class MidiProvider implements DeviceProvider {
         @Override
         public synchronized void showLevel(int index, int value) {
             var control = controlAt(index);
-            if (control == null || sampling.contains(control.id())) {
+            if (control == null || held(control.id())) {
                 return;
             }
             var v = Math.clamp(value, 0, 255);
@@ -816,6 +847,9 @@ public class MidiProvider implements DeviceProvider {
                 if (idx != null && MidiTemplateCodec.showsLevel(control) && shown.get(control.id()) instanceof Integer level) {
                     levels.put(idx, level);
                 }
+                if (idx != null && meters.get(control.id()) instanceof Integer level && level > 0) {
+                    levels.put(idx, level);
+                }
             }
             return levels;
         }
@@ -823,7 +857,7 @@ public class MidiProvider implements DeviceProvider {
         @Override
         public synchronized void writeLight(int index, MidiTemplateCodec.LightState state) {
             var control = controlAt(index);
-            if (control == null || sampling.contains(control.id()) || Objects.equals(shown.get(control.id()), state)) {
+            if (control == null || held(control.id()) || Objects.equals(shown.get(control.id()), state)) {
                 return;
             }
             send(codec.encodeLight(control.id(), state));
@@ -834,7 +868,7 @@ public class MidiProvider implements DeviceProvider {
         @Override
         public synchronized void writeText(int index, String text) {
             var control = controlAt(index);
-            if (control == null || sampling.contains(control.id()) || Objects.equals(shown.get(control.id()), text)) {
+            if (control == null || held(control.id()) || Objects.equals(shown.get(control.id()), text)) {
                 return;
             }
             send(codec.encodeText(control.id(), text));
@@ -843,12 +877,131 @@ public class MidiProvider implements DeviceProvider {
 
         @Override
         public synchronized void blank() {
+            letGo(Set.copyOf(visual));
             for (var output : outputs()) {
                 switch (output.kind()) {
                     case light -> writeLight(output.index(), MidiTemplateCodec.LightState.off);
                     case text -> writeText(output.index(), "");
+                    case meter -> showMeter(output.index(), 0);
                     case level -> {
                     }
+                }
+            }
+            if (stripSelected) { // its SELECT light goes off too, until something is shown again
+                var select = MidiTemplateCodec.encodeMackieStrip(template.mackieStrip()).getLast();
+                transmit(List.of(new byte[] { select[0], select[1], 0 }));
+                stripSelected = false;
+            }
+        }
+
+        @Override
+        public synchronized int followedIndex(int index) {
+            var control = controlAt(index);
+            var followed = control == null || control.follows() == null ? null : templateIndex.get(control.follows());
+            return followed == null ? -1 : followed;
+        }
+
+        /**
+         * Sends a meter its level again and again while it shows sound, as a device lets a meter fall by itself; silence is
+         * sent once. The drawing hears of it at most every {@link #METER_UI_NANOS}, and at once when it falls silent.
+         */
+        @Override
+        public synchronized void showMeter(int index, int value) {
+            var control = controlAt(index);
+            if (control == null || !MidiTemplateCodec.showsMeter(control) || held(control.id())) {
+                return;
+            }
+            var v = Math.clamp(value, 0, 255);
+            var before = meters.get(control.id());
+            if (v == 0 && (before == null || before == 0)) {
+                return;
+            }
+            send(codec.encodeMeter(control.id(), v));
+            meters.put(control.id(), v);
+            var now = clock.getAsLong();
+            if (v == 0 || now - meterFiredAt >= METER_UI_NANOS) {
+                meterFiredAt = now;
+                fireShown();
+            }
+        }
+
+        private boolean held(String controlId) {
+            return sampling.contains(controlId) || visual.contains(controlId);
+        }
+
+        @Override
+        public synchronized void showVisual(Map<Integer, Integer> levels, Map<Integer, MidiTemplateCodec.LightState> lights) {
+            var frame = new HashSet<String>();
+            var changed = false;
+            for (var entry : levels.entrySet()) {
+                var control = controlAt(entry.getKey());
+                if (control == null || sampling.contains(control.id())) {
+                    continue;
+                }
+                frame.add(control.id());
+                var v = Math.clamp(entry.getValue(), 0, 255);
+                if (MidiTemplateCodec.showsMeter(control)) {
+                    if (v > 0 || !Integer.valueOf(0).equals(meters.getOrDefault(control.id(), 0))) {
+                        send(codec.encodeMeter(control.id(), v)); // a meter falls by itself, so it is sent while it shows sound
+                        changed |= !Integer.valueOf(v).equals(meters.put(control.id(), v));
+                    }
+                } else if (MidiTemplateCodec.showsLevel(control) && !Objects.equals(shown.get(control.id()), v)) {
+                    send(codec.encodeLevel(control.id(), v)); // shown only: not where an encoder turns from
+                    shown.put(control.id(), v);
+                    changed = true;
+                }
+            }
+            for (var entry : lights.entrySet()) {
+                var control = controlAt(entry.getKey());
+                if (control == null || sampling.contains(control.id())) {
+                    continue;
+                }
+                frame.add(control.id());
+                if (!Objects.equals(shown.get(control.id()), entry.getValue())) {
+                    send(codec.encodeLight(control.id(), entry.getValue()));
+                    shown.put(control.id(), entry.getValue());
+                    changed = true;
+                }
+            }
+            var gone = new HashSet<>(visual);
+            gone.removeAll(frame);
+            visual.addAll(frame);
+            if (!gone.isEmpty()) {
+                letGo(gone);
+                eventBus.fire(new FeedbackRefreshEvent(deviceId));
+            }
+            var now = clock.getAsLong();
+            if (changed && now - meterFiredAt >= METER_UI_NANOS) {
+                meterFiredAt = now;
+                fireShown();
+            }
+        }
+
+        @Override
+        public synchronized void releaseVisual() {
+            if (visual.isEmpty()) {
+                return;
+            }
+            letGo(Set.copyOf(visual));
+            fireShown();
+            eventBus.fire(new FeedbackRefreshEvent(deviceId));
+        }
+
+        /** Hands controls back from the visualizer, dark: feedback shows on them again from its next refresh. */
+        private void letGo(Set<String> controlIds) {
+            visual.removeAll(controlIds);
+            for (var id : controlIds) {
+                var idx = templateIndex.get(id);
+                var control = idx == null ? null : controlAt(idx);
+                if (control == null) {
+                    continue;
+                }
+                if (MidiTemplateCodec.showsMeter(control)) {
+                    showMeter(idx, 0);
+                } else if (MidiTemplateCodec.showsLight(control)) {
+                    writeLight(idx, MidiTemplateCodec.LightState.off);
+                } else if (MidiTemplateCodec.showsLevel(control) && control.kind() != MidiTemplate.ControlKind.fader) {
+                    showLevel(idx, 0);
                 }
             }
         }
@@ -876,12 +1029,12 @@ public class MidiProvider implements DeviceProvider {
             return at != null && clock.getAsLong() - at < ECHO_WINDOW_NANOS;
         }
 
-        /** The device moving its fader to what was just sent reports that position back; that is not the user's input. */
+        /** The device moving its fader to what was just sent reports that position back; that is not the user's input. With a hand on the fader every move is the hand's. */
         private boolean isEcho(MidiTemplateCodec.Analog input) {
             var sentAt = levelSentAt.get(input.controlId());
             var now = clock.getAsLong();
             var relative = template.controls().stream().anyMatch(c -> c.id().equals(input.controlId()) && c.kind().relative());
-            if (!relative && sentAt != null && now - sentAt < ECHO_WINDOW_NANOS
+            if (!relative && touched.isEmpty() && sentAt != null && now - sentAt < ECHO_WINDOW_NANOS
                 && shown.get(input.controlId()) instanceof Integer sent && Math.abs(sent - input.value()) <= SETTLE_TOLERANCE) {
                 return true;
             }
@@ -901,6 +1054,25 @@ public class MidiProvider implements DeviceProvider {
                 touched.add(control.id());
             } else {
                 touched.remove(control.id());
+                if (touched.isEmpty()) {
+                    keepFaders();
+                }
+            }
+        }
+
+        /** Sends each fader the position the hand left it at: a motor fader let go returns to the last position it was sent. */
+        private void keepFaders() {
+            for (var control : template.controls()) {
+                var at = control.kind() == MidiTemplate.ControlKind.fader ? movedTo.remove(control.id()) : null;
+                if (at == null || held(control.id()) || !MidiTemplateCodec.showsLevel(control)) {
+                    continue;
+                }
+                if (control.input().type() == MidiTemplate.InputType.pitchBend) { // its exact position, finer than 0–255
+                    send(List.of(new byte[] { (byte) at.status(), (byte) at.data1(), (byte) at.data2() }));
+                } else if (shown.get(control.id()) instanceof Integer level) {
+                    send(codec.encodeLevel(control.id(), level));
+                }
+                levelSentAt.put(control.id(), clock.getAsLong());
             }
         }
 
@@ -940,7 +1112,16 @@ public class MidiProvider implements DeviceProvider {
             fireShown();
         }
 
+        /** Sends what a control shows, on the template's Mackie strip. */
         private void send(List<byte[]> messages) {
+            if (template != null && template.mackieStrip() != null && !stripSelected && !messages.isEmpty()) {
+                stripSelected = true;
+                transmit(MidiTemplateCodec.encodeMackieStrip(template.mackieStrip()));
+            }
+            transmit(messages);
+        }
+
+        private void transmit(List<byte[]> messages) {
             var c = connection;
             if (c == null || !c.canSend()) {
                 return;

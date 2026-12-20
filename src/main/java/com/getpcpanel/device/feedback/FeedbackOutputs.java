@@ -1,8 +1,12 @@
 package com.getpcpanel.device.feedback;
 
 import java.util.List;
+import java.util.Map;
+
+import javax.annotation.Nullable;
 
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState;
 
 /**
@@ -15,14 +19,25 @@ public interface FeedbackOutputs {
         /** A position, 0–255: a motor fader, an LED ring, or where an encoder's ticks start. */
         level,
         light,
-        text
+        text,
+        /** An audio level, 0–255, shown on a row of LEDs; its source decides it, not a control's actions. */
+        meter
     }
 
-    /** One thing the device can show, on the control at {@code index}. */
-    /** {@code width}: the characters a text output holds, 0 when not known. */
-    record Output(int index, String controlId, ControlKind controlKind, Kind kind, int width) {
+    /**
+     * One thing the device can show, on the control at {@code index}.
+     *
+     * @param width the characters a text output holds, 0 when not known
+     * @param rect  where the control sits in the device's drawing, null when it has no place there
+     * @param shows whether the device shows it: false for a relative control's level, which only seeds its ticks
+     */
+    record Output(int index, String controlId, ControlKind controlKind, Kind kind, int width, @Nullable Rect rect, boolean shows) {
         public Output(int index, String controlId, ControlKind controlKind, Kind kind) {
-            this(index, controlId, controlKind, kind, 0);
+            this(index, controlId, controlKind, kind, 0, null, true);
+        }
+
+        public Output(int index, String controlId, ControlKind controlKind, Kind kind, int width) {
+            this(index, controlId, controlKind, kind, width, null, true);
         }
     }
 
@@ -42,6 +57,27 @@ public interface FeedbackOutputs {
     }
 
     void writeLight(int index, LightState state);
+
+    /** The index of the control a meter follows, or -1. */
+    default int followedIndex(int index) {
+        return -1;
+    }
+
+    /** Shows an audio level (0–255) on a meter. */
+    default void showMeter(int index, int value) {
+    }
+
+    /**
+     * Shows a frame of the music visualizer: a level (0–255) on each level output and meter in {@code levels}, a state
+     * on each light in {@code lights}. Those outputs are the visualizer's until it lets them go: feedback no longer
+     * reaches them. An output held before and missing from this frame is let go.
+     */
+    default void showVisual(Map<Integer, Integer> levels, Map<Integer, LightState> lights) {
+    }
+
+    /** Lets go of every output the visualizer holds: they go dark, and feedback shows on them again. */
+    default void releaseVisual() {
+    }
 
     /** Shows {@code text}, one line per line of the display. */
     void writeText(int index, String text);

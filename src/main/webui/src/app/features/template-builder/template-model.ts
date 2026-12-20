@@ -11,10 +11,12 @@ export interface TemplateJson {
   controls: ControlJson[];
   layout: { width: number; height: number; decorations?: DecorationJson[] };
   setups?: unknown[];
+  /** The Mackie channel strip (0–7) a single-strip device is kept on. */
+  mackieStrip?: number;
 }
 
-export type ControlKind = 'fader' | 'knob' | 'encoder' | 'wheel' | 'button' | 'touch' | 'pad' | 'display' | 'segmentDisplay' | 'led';
-export type Recipe = 'sameAsInput' | 'noteLed' | 'ccValue' | 'mackieRing' | 'mackieScribble' | 'mackieTimecode' | 'sysex';
+export type ControlKind = 'fader' | 'knob' | 'encoder' | 'wheel' | 'button' | 'touch' | 'pad' | 'display' | 'segmentDisplay' | 'led' | 'meter';
+export type Recipe = 'sameAsInput' | 'noteLed' | 'ccValue' | 'mackieRing' | 'mackieScribble' | 'mackieTimecode' | 'mackieMeter' | 'sysex';
 
 export interface RectJson { x: number; y: number; w: number; h: number; rotation?: number }
 
@@ -73,13 +75,17 @@ export interface ControlJson {
   buttonColor?: string;
   /** The color its light shows when lit (#RRGGBB). */
   lightColor?: string;
+  /** A meter's LEDs (8 without it). */
+  segments?: number;
+  /** The id of the control whose level a meter shows by default. */
+  follows?: string;
 }
 
 export const KINDS: { value: ControlKind; label: string }[] = [
   { value: 'fader', label: 'Fader' }, { value: 'knob', label: 'Knob' }, { value: 'encoder', label: 'Encoder' },
   { value: 'wheel', label: 'Jog wheel' }, { value: 'button', label: 'Button' }, { value: 'touch', label: 'Touch sensor' },
   { value: 'pad', label: 'Pad' }, { value: 'display', label: 'Text display' }, { value: 'segmentDisplay', label: 'Number display' },
-  { value: 'led', label: 'Light' },
+  { value: 'led', label: 'Light' }, { value: 'meter', label: 'Meter' },
 ];
 
 export const INPUT_TYPES: { value: InputType; label: string }[] = [
@@ -104,6 +110,7 @@ export const RECIPES: { value: Recipe; label: string; fields: OutputField[]; adv
   { value: 'mackieRing', label: 'LED ring (Mackie)', fields: ['number'] },
   { value: 'mackieScribble', label: 'Text display (Mackie)', fields: ['line', 'offset', 'width', 'deviceId'] },
   { value: 'mackieTimecode', label: 'Timecode display (Mackie)', fields: ['width'] },
+  { value: 'mackieMeter', label: 'Meter (Mackie)', fields: ['channel', 'number'] },
   { value: 'sysex', label: 'Custom SysEx', fields: ['pattern'], advanced: true },
 ];
 
@@ -128,7 +135,7 @@ export function emptyTemplate(): TemplateJson {
 }
 
 export function outputOnly(kind: ControlKind): boolean {
-  return kind === 'display' || kind === 'segmentDisplay' || kind === 'led';
+  return kind === 'display' || kind === 'segmentDisplay' || kind === 'led' || kind === 'meter';
 }
 
 /** A control id not used yet, from `base`. */
@@ -146,6 +153,7 @@ export function defaultSize(kind: ControlKind, layout: { width: number }): { w: 
     case 'fader': return { w: u, h: u * 5 };
     case 'display': case 'segmentDisplay': return { w: u * 6, h: u * 1.5 };
     case 'wheel': return { w: u * 4, h: u * 4 };
+    case 'meter': return { w: u * 0.4, h: u * 3 };
     case 'knob': case 'encoder': return { w: u * 1.6, h: u * 1.6 };
     default: return { w: u * 1.4, h: u };
   }

@@ -2,6 +2,7 @@ package com.getpcpanel.rest.model.dto;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
@@ -49,6 +50,8 @@ public record DeviceSnapshotDto(
         Map<Integer, Integer> outputLevels,
         // Which lights the device was last told to show, by output index: on or blink (an unlit light is absent).
         Map<Integer, String> outputLights,
+        // Which lights follow a condition or their actions' state, by output index.
+        Set<Integer> outputFollowing,
         List<String> dialColors,
         List<String> sliderLabelColors,
         List<List<String>> sliderColors,
@@ -66,7 +69,8 @@ public record DeviceSnapshotDto(
     }
 
     public static DeviceSnapshotDto from(Device device, DeviceSave deviceSave, ProVisualColorsService proVisualColorsService,
-            @Nullable BrightnessOwner brightnessOwner, Map<Integer, Integer> outputLevels, Map<Integer, String> outputLights) {
+            @Nullable BrightnessOwner brightnessOwner, Map<Integer, Integer> outputLevels, Map<Integer, String> outputLights,
+            Set<Integer> outputFollowing) {
         var dt = device.deviceType();
         var descriptor = device.descriptor();
         var profile = device.currentProfile();
@@ -102,6 +106,7 @@ public record DeviceSnapshotDto(
                 knobValues,
                 outputLevels,
                 outputLights,
+                outputFollowing,
                 visualColors.dialColors(),
                 visualColors.sliderLabelColors(),
                 visualColors.sliderColors(),
@@ -144,6 +149,7 @@ public record DeviceSnapshotDto(
                 IntStream.range(0, size).mapToObj(i -> 0).toList(),
                 Map.of(),
                 Map.of(),
+                Set.of(),
                 List.of(),
                 List.of(),
                 List.of(),

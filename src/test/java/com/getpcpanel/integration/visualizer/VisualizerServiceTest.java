@@ -474,6 +474,141 @@ class VisualizerServiceTest {
     }
 
     /** A capture that plays noise when {@link #loud}, else silence. */
+    // ── MIDI devices ──────────────────────────────────────────────────────
+
+    private static final String MIDI = "midi:x";
+    private final List<VisualizerConfig.LightsMode> modes = new ArrayList<>();
+
+    /** A MIDI device with a row of three free lights and a meter, alone or beside the PCPanel. */
+    private MidiOutputs midiDevice(boolean alone) {
+        var midi = mock(Device.class);
+        when(midi.getSerialNumber()).thenReturn(MIDI);
+        when(midi.lightingConfig()).thenAnswer(i -> lighting);
+        when(service.devices.all()).thenReturn(alone ? List.of(midi) : List.of(device, midi));
+        when(service.devices.getDevice(MIDI)).thenReturn(Optional.of(midi));
+        var outputs = new MidiOutputs();
+        service.feedback = new com.getpcpanel.device.feedback.FeedbackService() {
+            @Override
+            public Optional<com.getpcpanel.device.feedback.FeedbackOutputs> outputsOf(String serial) {
+                return MIDI.equals(serial) ? Optional.of(outputs) : Optional.empty();
+            }
+
+            @Override
+            public List<com.getpcpanel.device.feedback.FeedbackOutputs.Output> visualizerOutputs(String serial,
+                    VisualizerConfig.LightsMode mode, Set<String> picked) {
+                modes.add(mode);
+                return MIDI.equals(serial) ? outputs.free : List.of();
+            }
+        };
+        return outputs;
+    }
+
+    @Test
+    void aMidiDeviceShowsTheMusicOnTheOutputsThatShowNothingElse() {
+        var midi = midiDevice(true);
+        visualizer(VisualizerWhen.PLAYING);
+        gate.playing = List.of("spotify.exe");
+        capture.loud = true;
+
+        assertEquals(VisualizerService.FRAME_MS, step(0));
+
+        assertEquals(1, capture.starts);
+        assertTrue(midi.frames > 0);
+        assertEquals(Set.of(0, 1, 2), midi.lights.keySet());
+        assertEquals(Set.of(3), midi.levels.keySet());
+        assertFalse(service.isShowing(MIDI), "it has no lighting to substitute");
+    }
+
+    @Test
+    void aMidiDeviceStartsOnItsUnassignedOutputsAndFollowsTheChosenMode() {
+        midiDevice(true);
+        visualizer(VisualizerWhen.ALWAYS);
+        step(0);
+        assertEquals(VisualizerConfig.LightsMode.UNASSIGNED, modes.getLast());
+
+        lighting.getVisualizer().setLightsMode(VisualizerConfig.LightsMode.ALL);
+        step(VisualizerService.WATCH_MS);
+        assertEquals(VisualizerConfig.LightsMode.ALL, modes.getLast());
+    }
+
+    @Test
+    void aMidiDeviceIsLetGoWhenTheMusicStops() {
+        var midi = midiDevice(false);
+        visualizer(VisualizerWhen.PLAYING);
+        gate.playing = List.of("spotify.exe");
+        capture.loud = true;
+        step(0);
+
+        gate.playing = List.of();
+        capture.loud = false;
+        for (var i = 0; i < 100 && midi.releases == 0; i++) {
+            step(VisualizerService.WATCH_MS);
+        }
+
+        assertEquals(1, midi.releases);
+    }
+
+    @Test
+    void aMidiDeviceShowsNothingWhileThePanelsAreDark() {
+        var midi = midiDevice(true);
+        visualizer(VisualizerWhen.ALWAYS);
+        step(0);
+        assertTrue(midi.frames > 0);
+
+        save.setVisualizerWhileLocked(true);
+        when(sleep.isDark()).thenReturn(true);
+        when(sleep.isDarkButAwake()).thenReturn(true);
+        step(VisualizerService.WATCH_MS);
+
+        assertEquals(1, midi.releases);
+    }
+
+    @Test
+    void aMidiDeviceIsLetGoAtShutdown() {
+        var midi = midiDevice(true);
+        visualizer(VisualizerWhen.ALWAYS);
+        step(0);
+
+        service.onShutdown(null);
+
+        assertEquals(1, midi.releases);
+    }
+
+    private static final class MidiOutputs implements com.getpcpanel.device.feedback.FeedbackOutputs {
+        final List<Output> free = List.of(
+                light(0, 10), light(1, 20), light(2, 30),
+                new Output(3, "meter", com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind.meter, Kind.meter, 0,
+                        new com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect(50, 0, 2, 10, null), true));
+        java.util.Map<Integer, Integer> levels = java.util.Map.of();
+        java.util.Map<Integer, com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState> lights = java.util.Map.of();
+        int frames;
+        int releases;
+
+        private static Output light(int index, double x) {
+            return new Output(index, "l" + index, com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind.button, Kind.light, 0,
+                    new com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect(x, 0, 5, 5, null), true);
+        }
+
+        @Override public String serial() { return MIDI; }
+        @Override public List<Output> outputs() { return free; }
+        @Override public void writeLevel(int index, int value) { }
+        @Override public void writeLight(int index, com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState state) { }
+        @Override public void writeText(int index, String text) { }
+        @Override public void blank() { }
+
+        @Override
+        public void showVisual(java.util.Map<Integer, Integer> levels, java.util.Map<Integer, com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState> lights) {
+            this.levels = levels;
+            this.lights = lights;
+            frames++;
+        }
+
+        @Override
+        public void releaseVisual() {
+            releases++;
+        }
+    }
+
     private static final class FakeCapture implements LoopbackCapture {
         boolean open;
         boolean input;

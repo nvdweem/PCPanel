@@ -1,10 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap, timer } from 'rxjs';
 import { ColorPickerComponent, IconComponent, IconName, SegmentedComponent, SegmentOption, SelectComponent, SelectOption } from '../../ui';
 import { IntegrationDataService } from '../commands/integration-data.service';
-import { VisualizerConfig, VisualizerSource, VisualizerStyle as Style, VisualizerWhen as When } from '../../models/generated/backend.types';
+import { LightsMode, VisualizerConfig, VisualizerSource, VisualizerStyle as Style, VisualizerWhen as When } from '../../models/generated/backend.types';
+import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
+import { visualizable } from '../../devices/visual/template-device.component';
+import { DeviceStateService } from '../../services/device-state.service';
+import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 
 interface VisualizerStatus {
   available: boolean;
@@ -15,7 +19,6 @@ interface VisualizerStatus {
   listening?: VisualizerSource | null;
 }
 interface Preset { name: string; style: Style; low?: string; high?: string; }
-interface LightChip { key: string; label: string; }
 
 const DEFAULT_LOW = '#2040FF';
 const DEFAULT_HIGH = '#FF2D95';
@@ -60,7 +63,7 @@ export const VISUALIZER_PRESETS: Preset[] = [
 @Component({
   selector: 'pc-visualizer-card',
   standalone: true,
-  imports: [ColorPickerComponent, IconComponent, SegmentedComponent, SelectComponent],
+  imports: [ColorPickerComponent, IconComponent, SegmentedComponent, SelectComponent, DeviceRendererComponent],
   template: `
     <div class="block">
       <span class="micro-label">MUSIC VISUALIZER</span>
@@ -96,6 +99,9 @@ export const VISUALIZER_PRESETS: Preset[] = [
         </div>
         <span class="hint">It listens to the first one that has sound.</span>
 
+        @if (template()) {
+          <span class="hint">Each row of lights is a bar, the bottom row the bass; lights on their own flash on the beat.</span>
+        } @else {
         <span class="lbl">Presets</span>
         <div class="presets">
           @for (p of presets; track p.name) {
@@ -115,21 +121,17 @@ export const VISUALIZER_PRESETS: Preset[] = [
           <pc-color-picker [label]="cfg().style === 'PULSE' ? 'Color' : 'Loud'" [value]="cfg().highColor || defaultHigh" (valueChange)="patch({ highColor: $event })"></pc-color-picker>
         }
 
+        }
+
         <span class="lbl">Lights</span>
-        @if (perControl()) {
-          <div class="chip-rows">
-            <div class="chips">
-              <button class="pc-chip toggle" [class.on]="!cfg().lights.length" (click)="patch({ lights: [] })">All</button>
-            </div>
-            @for (row of lightRows(); track $index) {
-              <div class="chips">
-                @for (chip of row; track chip.key) {
-                  <button class="pc-chip toggle" [class.on]="cfg().lights.includes(chip.key)" (click)="toggleLight(chip.key)">{{ chip.label }}</button>
-                }
-              </div>
-            }
+        @if (template() || perControl()) {
+          <pc-segmented [options]="modeOptions()" [value]="mode()" (valueChange)="setMode($any($event))"></pc-segmented>
+          <!-- The device as Home draws it, scaled as a whole to the popup's width. -->
+          <div class="pick" #pick>
+            <pc-device-renderer #drawing [serial]="serial()" [showLabels]="true" [flat]="true" [style.zoom]="fit()"
+                                [width]="pickWidth" [picks]="shownPicks()" (toggle)="toggle($event)"></pc-device-renderer>
           </div>
-          <span class="hint">Lights you leave out keep their own look.</span>
+          <span class="hint">Click a control to toggle it.</span>
         } @else {
           <span class="hint">All of them while it shows. To keep some lights as they are, switch the mode to Per-control.</span>
         }
@@ -143,6 +145,7 @@ export const VISUALIZER_PRESETS: Preset[] = [
     .lbl { font-size: 13px; color: var(--text-2); margin-top: 4px; }
     .hint { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
     .hint.warn { color: var(--warn, #FFB020); }
+    .pick { display: flex; justify-content: center; overflow: hidden; padding: 12px 0; }
     .chip-rows { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
     .chips { display: flex; flex-wrap: nowrap; gap: 6px; }
     .pc-chip.toggle { min-width: 48px; justify-content: center; cursor: pointer; border: 1px solid var(--line); background: var(--input); color: var(--text-2); font: inherit; font-size: 12px; }
@@ -180,6 +183,10 @@ export class VisualizerCardComponent {
   readonly hasLogo = input<boolean>(false);
   /** Whether the profile's lighting is per control, so single lights can be left out. */
   readonly perControl = input<boolean>(false);
+  /** A template device: it shows on lights, rings and meters of their own colors, so there is no style to pick. */
+  readonly template = input<boolean>(false);
+  /** The device, drawn to pick its lights on. */
+  readonly serial = input<string>('');
   readonly configChange = output<VisualizerConfig>();
 
   readonly presets = VISUALIZER_PRESETS;
@@ -209,23 +216,83 @@ export class VisualizerCardComponent {
       when: c?.when ?? 'OFF',
       sources: c?.sources ?? [{ kind: 'OUTPUT' }],
       lights: c?.lights ?? [],
+      lightsMode: c?.lightsMode,
       style: c?.style ?? 'RAINBOW',
       lowColor: c?.lowColor ?? DEFAULT_LOW,
       highColor: c?.highColor ?? DEFAULT_HIGH,
     };
   });
 
-  /** The lights in device order, one row per kind: knobs, slider labels, sliders, the logo. */
-  readonly lightRows = computed<LightChip[][]>(() => {
-    const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-    const rows: LightChip[][] = [
-      range(this.knobCount()).map(i => ({ key: `knob:${i}`, label: `K${i + 1}` })),
-      this.hasLabels() ? range(this.sliderCount()).map(i => ({ key: `label:${i}`, label: `L${i + 1}` })) : [],
-      range(this.sliderCount()).map(i => ({ key: `slider:${i}`, label: `S${i + 1}` })),
-      this.hasLogo() ? [{ key: 'logo', label: 'Logo' }] : [],
-    ];
-    return rows.filter(r => r.length);
+  /** How wide a template device is drawn in the popup. */
+  readonly pickWidth = 388;
+  private readonly pickBox = viewChild<ElementRef<HTMLElement>>('pick');
+  private readonly drawing = viewChild('drawing', { read: ElementRef<HTMLElement> });
+  /** The zoom that fits the drawing, laid out at its own size, into the popup. */
+  readonly fit = signal(1);
+  private readonly fitter = afterRenderEffect(() => {
+    const box = this.pickBox()?.nativeElement;
+    const el = this.drawing()?.nativeElement;
+    this.shownPicks();
+    if (!box || !el) return;
+    const natural = el.offsetWidth; // offsetWidth ignores the element's own zoom
+    if (natural > 0) this.fit.set(Math.min(1, box.clientWidth / natural));
   });
+  private readonly snap = inject(DeviceStateService).snapshotFor(this.serial);
+  private readonly caps = inject(DeviceCapabilitiesService).forSerial(this.serial);
+
+  /** Every light it can show on, as the picks name them: a PCPanel's knobs, slider labels, sliders and logo, a template
+   *  device's lights, LED rings and meters. */
+  readonly lightKeys = computed<string[]>(() => {
+    if (this.template()) {
+      const d = this.caps.descriptor();
+      const lights = new Set((d?.lightOutputs ?? []).map(o => o.index));
+      const rings = new Set((d?.analogOutputs ?? []).map(o => o.index));
+      return (d?.layout?.items ?? []).filter(it => visualizable(it.kind, rings.has(it.index), lights.has(it.index))).map(it => 'control:' + it.index);
+    }
+    const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+    return [
+      ...range(this.knobCount()).map(i => `knob:${i}`),
+      ...(this.hasLabels() ? range(this.sliderCount()).map(i => `label:${i}`) : []),
+      ...range(this.sliderCount()).map(i => `slider:${i}`),
+      ...(this.hasLogo() ? ['logo'] : []),
+    ];
+  });
+
+  readonly modeOptions = computed<SegmentOption<LightsMode>[]>(() => this.template()
+    ? [{ value: 'ALL', label: 'All' }, { value: 'UNASSIGNED', label: 'Unassigned' }, { value: 'PICKED', label: 'Picked' }]
+    : [{ value: 'ALL', label: 'All' }, { value: 'PICKED', label: 'Picked' }]);
+
+  /** Which lights it shows on; a save without the choice: the picked ones if any, else all (a template device: the unassigned). */
+  readonly mode = computed<LightsMode>(() => {
+    const c = this.cfg();
+    return c.lightsMode ?? (c.lights.length ? 'PICKED' : this.template() ? 'UNASSIGNED' : 'ALL');
+  });
+
+  /** The lights it shows on in the chosen mode: all, those that follow nothing (as the device reports), or the picked. */
+  readonly shownPicks = computed<ReadonlySet<string>>(() => {
+    switch (this.mode()) {
+      case 'PICKED': return new Set(this.cfg().lights);
+      case 'UNASSIGNED': {
+        const following = new Set((this.snap()?.outputFollowing ?? []).map(i => 'control:' + i));
+        return new Set(this.lightKeys().filter(k => !following.has(k)));
+      }
+      default: return new Set(this.lightKeys());
+    }
+  });
+
+  /** Picked starts from what the previous mode showed when nothing was picked yet. */
+  setMode(mode: LightsMode): void {
+    const lights = mode === 'PICKED' && !this.cfg().lights.length ? [...this.shownPicks()] : this.cfg().lights;
+    this.patch({ lightsMode: mode, lights });
+  }
+
+  /** A click toggles one light, starting from what the current mode shows. */
+  toggle(key: string): void {
+    const picks = new Set(this.shownPicks());
+    if (picks.has(key)) picks.delete(key);
+    else picks.add(key);
+    this.patch({ lightsMode: 'PICKED', lights: this.lightKeys().filter(k => picks.has(k)) });
+  }
 
   patch(part: Partial<VisualizerConfig>): void {
     this.configChange.emit({ ...this.cfg(), ...part });
@@ -302,12 +369,6 @@ export class VisualizerCardComponent {
   isListening(s: VisualizerSource): boolean {
     const l = this.status()?.listening;
     return !!l && sourceKey(l) === sourceKey(s);
-  }
-
-  /** "All" is the empty list; picking single lights narrows it, and removing the last goes back to all. */
-  toggleLight(key: string): void {
-    const lights = this.cfg().lights;
-    this.patch({ lights: lights.includes(key) ? lights.filter(k => k !== key) : [...lights, key] });
   }
 
   isPreset(p: Preset): boolean {

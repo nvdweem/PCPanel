@@ -114,6 +114,13 @@ export class LightingEditor {
   readonly isCustom = computed(() => this.mode() === 'CUSTOM');
   readonly modeChip = computed(() => MODE_CHIPS.find(c => c.value === this.mode()) ?? MODE_CHIPS[0]);
   /** Whether the music visualizer shows at all (it takes the lights over in any mode). */
+  /** A template device whose lights, rings or meters can show the music: it has the visualizer and no lighting modes. */
+  readonly visualizerOnly = computed(() => {
+    const d = this.caps.descriptor();
+    return !this.hasGlobalLighting() && !!d?.layout
+      && (d.lightOutputs.length > 0 || d.analogOutputs.length > 0 || d.layout.items.some(i => i.kind === 'meter'));
+  });
+  readonly hasVisualizer = computed(() => this.hasGlobalLighting() || this.visualizerOnly());
   readonly visualizerOn = computed(() => (this.config()?.visualizer?.when ?? 'OFF') !== 'OFF');
 
   // ── generic patch ─────────────────────────────────────────────────────────────

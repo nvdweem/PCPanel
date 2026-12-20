@@ -37,8 +37,13 @@ public class VisualizerConfig {
     @Setter(AccessLevel.NONE)
     @JsonIgnore
     @Nullable private String[] apps;
-    /** The lights it drives, as {@code knob:N}, {@code slider:N}, {@code label:N} or {@code logo}; empty is all. */
+    /**
+     * The lights it drives when {@link #lightsMode} is {@link LightsMode#PICKED}: {@code knob:N}, {@code slider:N},
+     * {@code label:N} or {@code logo} on a PCPanel, {@code control:N} (a light, LED ring or meter) on a template device.
+     */
     private String[] lights = {};
+    /** Which lights it drives; null in a save from before the choice, read by {@link #lightsMode(boolean)}. */
+    @Nullable private LightsMode lightsMode;
     private VisualizerStyle style = VisualizerStyle.RAINBOW;
     /** {@link VisualizerStyle#TWO_COLORS}: the quiet color. */
     @Nullable private String lowColor = DEFAULT_LOW;
@@ -51,6 +56,29 @@ public class VisualizerConfig {
         PLAYING,
         /** Whenever the profile is active; quiet is dark. */
         ALWAYS
+    }
+
+    public enum LightsMode {
+        /** Every light, whatever else it shows. */
+        ALL,
+        /** Only the lights, rings and meters that show nothing else (a template device; a PCPanel's are all of them). */
+        UNASSIGNED,
+        /** Those in {@link #lights}. */
+        PICKED
+    }
+
+    /**
+     * Which lights it drives. Without a choice: the picked ones when there are any, else all of them on a PCPanel and the
+     * unassigned ones on a template device.
+     */
+    public LightsMode lightsMode(boolean template) {
+        if (lightsMode != null) {
+            return lightsMode;
+        }
+        if (lights != null && lights.length > 0) {
+            return LightsMode.PICKED;
+        }
+        return template ? LightsMode.UNASSIGNED : LightsMode.ALL;
     }
 
     public enum VisualizerStyle {
@@ -93,6 +121,7 @@ public class VisualizerConfig {
         c.when = when;
         c.sources = getSources().clone();
         c.lights = lights == null ? new String[0] : lights.clone();
+        c.lightsMode = lightsMode;
         c.style = style;
         c.lowColor = lowColor;
         c.highColor = highColor;

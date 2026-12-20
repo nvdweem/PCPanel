@@ -219,7 +219,7 @@ public class MidiTemplateRegistry {
                 id = base + "-" + i;
             }
             template = new MidiTemplate(template.formatVersion(), id, template.name() + " (copy)", template.author(), template.description(),
-                    template.match(), template.controls(), template.layout(), template.setups());
+                    template.match(), template.controls(), template.layout(), template.setups(), template.mackieStrip());
         }
         return saveUser(template);
     }

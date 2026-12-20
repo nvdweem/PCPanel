@@ -46,7 +46,9 @@ class TemplateDescriptorFactoryTest {
                  "controls": [{"id": "pan", "kind": "encoder", "ringLeds": 13, "input": {"type": "cc", "channel": 0, "number": 16, "encoding": "signMagnitude"},
                                "outputs": [], "rect": {"x": 10, "y": 10, "w": 10, "h": 10}},
                               {"id": "rec", "kind": "button", "hideLabel": true, "buttonColor": "#C8CCD2", "lightColor": "#FF5A5A", "input": {"type": "note", "channel": 0, "number": 95},
-                               "outputs": [], "rect": {"x": 40, "y": 40, "w": 10, "h": 10}}]}""");
+                               "outputs": [], "rect": {"x": 40, "y": 40, "w": 10, "h": 10}},
+                              {"id": "meter", "kind": "meter", "segments": 8, "follows": "pan",
+                               "outputs": [{"recipe": "mackieMeter", "number": 0}], "rect": {"x": 60, "y": 40, "w": 2, "h": 10}}]}""");
 
         var layout = TemplateDescriptorFactory.build("midi", "X", t, new LinkedHashMap<>()).layout();
 
@@ -64,6 +66,8 @@ class TemplateDescriptorFactoryTest {
         assertTrue(layout.items().get(1).hideLabel());
         assertEquals("#C8CCD2", layout.items().get(1).buttonColor());
         assertEquals("#FF5A5A", layout.items().get(1).lightColor());
+        assertEquals(8, layout.items().get(2).segments());
+        assertEquals(layout.items().getFirst().index(), layout.items().get(2).follows(), "a meter knows the control whose level it shows");
         assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(layout).contains("base64"), "a device's saved layout holds no picture");
     }
 

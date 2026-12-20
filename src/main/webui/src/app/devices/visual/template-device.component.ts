@@ -9,6 +9,7 @@ import { PcKnobComponent } from './pc-knob.component';
 import { IconComponent, IconName, isIconName } from '../../ui/icon/icon.component';
 import { PcFaderComponent } from './pc-fader.component';
 import { analogPct } from './device-visual.util';
+import { AssignmentChipsService } from './assignment-chips.service';
 import { ControlClick, ControlKind } from './control-click';
 import { DeviceLayout } from '../../models/generated/backend.types';
 
@@ -35,6 +36,8 @@ interface ItemVM {
   ring: boolean;
   /** How many of the ring's LEDs are lit: what the device was last sent, not the control's position. */
   litLeds: number;
+  /** A meter's segments, from the bottom (or left) up. */
+  meterSegments: { tone: 'low' | 'mid' | 'high'; on: boolean }[];
   /** The ring's LEDs: where each sits and how large it is drawn. */
   leds: RingLed[];
   icon: IconName | null;
@@ -43,6 +46,14 @@ interface ItemVM {
   buttonColor: string | null;
   /** The color its light shows when lit; null lights it in the accent color. */
   lightColor: string | null;
+  assigned: boolean;
+  /** The icon of its actions, shown in its corner for quick reference; null shows a dot. */
+  badge: string | null;
+  /** Its light follows something (a condition template, or its actions' state), not lit only while held or fixed on or off. */
+  conditional: boolean;
+  /** While picking the visualizer's lights: whether it shows the music, or can't (a fader, a display); null otherwise. */
+  vis: 'on' | 'off' | 'na' | null;
+  hl: boolean;
   /** Whether the device was told to light it: on, blink, or null for off. */
   lit: 'on' | 'blink' | null;
   left: number;
@@ -51,6 +62,8 @@ interface ItemVM {
   height: number;
   rotation: number;
   pct: number;
+  /** A wheel's turn in degrees: its 0–255 position is one full turn, so a wheel that wraps around turns on. */
+  turn: number;
   clickKind: ControlKind | null;
   selected: boolean;
 }
@@ -96,6 +109,13 @@ function ledCount(count: number | undefined | null): number {
   return count ? Math.max(3, Math.min(32, Math.round(count))) : RING_LEDS;
 }
 
+/** A meter's segments showing {@code level} (0–255): the top one red, the two below it amber, the rest green. */
+function meterSegments(count: number, level: number): { tone: 'low' | 'mid' | 'high'; on: boolean }[] {
+  const n = Math.max(2, Math.min(32, count));
+  const lit = Math.round(level / 255 * n);
+  return Array.from({ length: n }, (_, i) => ({ tone: i === n - 1 ? 'high' : i >= n - 3 ? 'mid' : 'low', on: i < lit }));
+}
+
 function hexOrNull(color: string | undefined | null): string | null {
   return color && /^#[0-9a-f]{6}$/i.test(color) ? color : null;
 }
@@ -132,7 +152,7 @@ function ringLayout(count: number): RingLed[] {
   imports: [NgTemplateOutlet, PcKnobComponent, PcFaderComponent, IconComponent],
   template: `
     @if (layout(); as l) {
-      <div class="chassis" [class.flat]="flat()" [class.bare]="bare()" [style.zoom]="zoom()">
+      <div class="chassis" [class.flat]="flat()" [class.bare]="bare()" [style.zoom]="zoom()" [style.--zoom]="zoom()">
         <div class="surface" [style.width.px]="l.width * base" [style.height.px]="l.height * base">
           @for (d of decorations(); track $index) {
             <div [class]="'deco deco-' + d.kind" aria-hidden="true"
@@ -154,17 +174,33 @@ function ringLayout(count: number): RingLed[] {
                  [attr.role]="it.clickKind ? 'button' : null" [attr.tabindex]="it.clickKind ? 0 : null"
                  [attr.aria-label]="it.clickKind ? 'Configure ' + it.label : it.label" [title]="it.label"
                  (click)="click(it, false, $event)" (contextmenu)="click(it, true, $event)"
-                 (keydown.enter)="click(it, false, $event)">
+                 (keydown.enter)="click(it, false, $event)" [class.hl]="it.hl"
+                 [class.vis-on]="it.vis === 'on'" [class.vis-off]="it.vis === 'off'" [class.vis-na]="it.vis === 'na'"
+                 (mouseenter)="it.clickKind && hover.emit(it.index)" (mouseleave)="it.clickKind && hover.emit(null)">
+              @if (it.badge) { <img class="badge" [src]="it.badge" alt="" aria-hidden="true"> }
+              @else if (it.assigned) { <span class="dot" aria-hidden="true"></span> }
+              @if (it.conditional) {
+                <span class="cond" aria-hidden="true">
+                  <pc-icon name="lightbulb" [size]="7" [strokeWidth]="2.6"></pc-icon>
+                </span>
+              }
               @switch (it.kind) {
                 @case ('fader') {
                   <pc-fader [value]="it.pct" [width]="it.width" [height]="it.height"></pc-fader>
                 }
                 @case ('knob') { <ng-container *ngTemplateOutlet="dial; context: { $implicit: it }"></ng-container> }
                 @case ('encoder') { <ng-container *ngTemplateOutlet="dial; context: { $implicit: it }"></ng-container> }
-                @case ('wheel') { <div class="wheel"><div class="wheel-dimple"></div></div> }
+                @case ('wheel') { <div class="wheel" [style.transform]="'rotate(' + it.turn + 'deg)'"><div class="wheel-dimple"></div></div> }
                 @case ('display') { <div class="screen mono"></div> }
                 @case ('segmentDisplay') { <div class="screen segments mono"></div> }
                 @case ('led') { <div class="led"></div> }
+                @case ('meter') {
+                  <div class="meter" [class.across]="it.width > it.height">
+                    @for (seg of it.meterSegments; track $index) {
+                      <span class="seg" [class]="'seg ' + seg.tone" [class.on]="seg.on"></span>
+                    }
+                  </div>
+                }
                 @default {
                   @if (it.hideLabel) {
                   } @else if (it.icon) {
@@ -208,8 +244,6 @@ function ringLayout(count: number): RingLed[] {
     .item { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 6px; outline: none; }
     .item.clickable { cursor: pointer; }
     .item.clickable:focus-visible { box-shadow: 0 0 0 2px var(--accent-border-2); }
-    /* Picking a control (the control page's rail), as on a PCPanel: the selected one is boxed in amber around the whole
-       control, the others outlined on hover. */
     /* A control of its own color: its border, a tint, and its name or icon in that color. */
     .item.capped.kind-button, .item.capped.kind-pad {
       border-color: color-mix(in srgb, var(--cap) 50%, var(--raised-line)); background-color: color-mix(in srgb, var(--cap) 14%, var(--raised));
@@ -224,16 +258,39 @@ function ringLayout(count: number): RingLed[] {
     .item.lit .led, .item.blink .led { background: var(--light, var(--accent)); box-shadow: 0 0 8px var(--light, var(--accent)); }
     .item.blink { animation: blink 1s steps(1, end) infinite; }
     @keyframes blink { 50% { border-color: var(--raised-line); background-color: var(--raised); box-shadow: none; } }
+    /* Picking a control (the control page's rail), as on a PCPanel: the selected one is boxed in amber around the whole
+       control, the others outlined on hover. */
     .item.selected { outline: 2px solid var(--accent); outline-offset: 3px; box-shadow: 0 0 0 3px var(--accent-tint); background-color: var(--accent-tint); z-index: 1; }
     .item.selected .pad-label, .item.selected .pad-icon { color: var(--accent-text); }
     /* A round control is boxed in a circle, as a button's box follows its rounded corners. */
     .kind-knob, .kind-encoder, .kind-wheel { border-radius: 50%; }
     :host(.picking) .item.clickable:not(.selected):hover { outline: 1px solid var(--line-2); outline-offset: 3px; box-shadow: 0 0 0 3px rgba(255,255,255,0.04); }
     .kind-button, .kind-pad {
-      background: var(--raised); border: 1px solid var(--raised-line); overflow: hidden;
+      background: var(--raised); border: 1px solid var(--raised-line);
     }
     .kind-button:hover, .kind-pad:hover, .kind-touch:hover { border-color: var(--accent-border-2); }
     .kind-touch { background: rgba(255,255,255,0.04); border: 1px solid var(--raised-line); }
+    /* A control with actions carries a dot; the one whose row is hovered in the list beside it is outlined. */
+    .dot { position: absolute; top: 2px; right: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); pointer-events: none; z-index: 1; }
+    .badge {
+      position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 3px; object-fit: contain; pointer-events: none; z-index: 2;
+      background: #0C0D11; box-shadow: 0 0 0 1px #0C0D11;
+    }
+    /* A light with a condition carries a bulb, placed as the dot is but in the other corner. */
+    .cond { position: absolute; top: 1px; left: 1px; display: flex; color: var(--accent); pointer-events: none; z-index: 1; }
+    .kind-fader .dot { top: -6px; right: -6px; }
+    /* On a round control, at the top right of its circle rather than of its box. */
+    .kind-knob .dot, .kind-encoder .dot, .kind-wheel .dot { top: calc(14.6% - 2px); right: calc(14.6% - 2px); }
+    .kind-knob .badge, .kind-encoder .badge, .kind-wheel .badge { top: calc(14.6% - 6px); right: calc(14.6% - 6px); }
+    .kind-knob .cond, .kind-encoder .cond, .kind-wheel .cond { top: calc(14.6% - 3px); left: calc(14.6% - 3px); }
+    .kind-fader .cond { top: -7px; left: -7px; }
+    .item.hl { outline: 2px solid var(--accent); outline-offset: 3px; z-index: 1; }
+    /* Picking the visualizer's lights: the ones it uses glow, the rest fade, what it can't use fades further. */
+    .item.vis-on { outline: calc(2px / var(--zoom, 1)) solid var(--accent); outline-offset: calc(2px / var(--zoom, 1));
+      background-color: var(--accent-tint); z-index: 1; }
+    .item.vis-off { opacity: .55; }
+    .item.vis-na { opacity: .25; pointer-events: none; }
+    .item.vis-on, .item.vis-off { cursor: pointer; }
     .ringed { position: relative; display: flex; align-items: center; justify-content: center; }
     .led-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     .led-ring circle { fill: #2A2E37; }
@@ -241,7 +298,7 @@ function ringLayout(count: number): RingLed[] {
     .pad-icon { color: #8A909B; display: flex; }
     .pad-label {
       font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.03em; color: #8A909B;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; max-width: 100%; box-sizing: border-box;
     }
     .wheel {
       width: 100%; height: 100%; border-radius: 50%; position: relative;
@@ -251,6 +308,13 @@ function ringLayout(count: number): RingLed[] {
     .screen { width: 100%; height: 100%; border-radius: 4px; background: #0A1A12; border: 1px solid #1E2A22; }
     .screen.segments { background: #160C08; border-color: #2A1A12; }
     .led { width: 60%; height: 60%; border-radius: 50%; background: #2A2E37; }
+    /* A meter: segments from the bottom up (left to right when wider than tall), green, then amber, then red at the top. */
+    .meter { width: 100%; height: 100%; display: flex; flex-direction: column-reverse; gap: 1px; }
+    .meter.across { flex-direction: row; }
+    .seg { flex: 1; border-radius: 1px; background: #23272F; }
+    .seg.on.low { background: #5BD17A; box-shadow: 0 0 4px rgba(91,209,122,0.6); }
+    .seg.on.mid { background: #FFB020; box-shadow: 0 0 4px rgba(255,176,32,0.6); }
+    .seg.on.high { background: #FF5A5A; box-shadow: 0 0 4px rgba(255,90,90,0.7); }
     /* What is printed on the device: under the controls, never picked. */
     .deco { position: absolute; pointer-events: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
     .deco-text { color: #8A909B; white-space: nowrap; overflow: hidden; line-height: 1; font-family: var(--font-sans, inherit); letter-spacing: 0.03em; }
@@ -274,12 +338,57 @@ export class TemplateDeviceComponent {
   readonly selectedKind = input<ControlClick['kind'] | null>(null);
   readonly selectedIndex = input<number>(-1);
   readonly controlClick = output<ControlClick>();
+  /** Marks the controls that have actions with a dot. */
+  readonly showDots = input<boolean>(false);
+  /**
+   * Picking the music visualizer's lights: the controls it uses, as {@code control:<index>}. A click on a light, ring or
+   * meter toggles it ({@link toggle}) instead of opening it; null is the usual drawing.
+   */
+  readonly picks = input<ReadonlySet<string> | null>(null);
+  readonly toggle = output<string>();
+  /** The control to outline, by index: the one whose row is hovered in the list of actions. */
+  readonly highlightIndex = input<number | null>(null);
+  /** The control under the pointer, by index, or null. */
+  readonly hover = output<number | null>();
+  private readonly chips = inject(AssignmentChipsService);
+  /** The controls with actions (in the active profile or the base layer) by index, with the icon of the first action that has one. */
+  private readonly assigned = computed(() => {
+    const s = this.snap();
+    const layout = this.layout();
+    const out = new Map<number, string | null>();
+    if (!this.showDots() || !s || !layout) return out;
+    for (const it of layout.items) {
+      const chips = this.chips.controlChips(s.currentProfileSnapshot, s.baseLayerSnapshot, it.index, true);
+      if (chips.length) out.set(it.index, chips.find(c => c.icon)?.icon ?? null);
+    }
+    return out;
+  });
+
+  /**
+   * The controls whose light follows something: what the device reports (a condition template, or a state its actions
+   * report), and any condition template in the active profile or the base layer, shown at once while it is edited. A fixed
+   * value doesn't count.
+   */
+  private readonly conditional = computed(() => {
+    const s = this.snap();
+    const lights = this.lights();
+    const out = new Set<number>((s?.outputFollowing ?? []).filter(i => lights.has(i))); // rings and meters follow things too
+    if (!this.showDots() || !s) return new Set<number>();
+    for (const p of [s.baseLayerSnapshot, s.currentProfileSnapshot]) {
+      for (const [index, setting] of Object.entries(p?.outputData ?? {})) {
+        if (setting?.condition?.includes('{{')) out.add(Number(index));
+      }
+    }
+    return out;
+  });
 
   private readonly templates = inject(MidiTemplateService);
   readonly snap = this.state.snapshotFor(this.serial);
   private readonly caps = this.capsService.forSerial(this.serial);
   readonly layout = computed(() => this.preview()?.layout ?? this.caps.descriptor()?.layout ?? null);
   /** The knobs and encoders with a level output: an LED ring. */
+  /** The controls with a light. */
+  readonly lights = computed(() => new Set((this.caps.descriptor()?.lightOutputs ?? []).map(o => o.index)));
   readonly rings = computed(() => new Set(this.preview()?.rings ?? (this.caps.descriptor()?.analogOutputs ?? []).map(o => o.index)));
 
 
@@ -337,7 +446,8 @@ export class TemplateDeviceComponent {
   readonly items = computed<ItemVM[]>(() => {
     const l = this.layout();
     if (!l) return [];
-    const s = this.snap();
+    // While picking the visualizer's lights the drawing shows no live output, so a pick can't be taken for a lit light.
+    const s = this.picks() ? null : this.snap();
     const values = this.preview()?.values;
     const lights = this.preview()?.lights ?? s?.outputLights;
     const scale = BASE_SCALE;
@@ -348,10 +458,18 @@ export class TemplateDeviceComponent {
         buttonColor: hexOrNull(it.buttonColor), lightColor: hexOrNull(it.lightColor), lit: lightState(lights?.[it.index]),
         left: it.x * scale, top: it.y * scale, width: it.w * scale, height: it.h * scale, rotation: it.rotation ?? 0,
         pct: analogPct(values ? values[it.index] : s?.analogValues?.[it.index]),
+        turn: it.kind === 'wheel' ? ((values ? values[it.index] : s?.analogValues?.[it.index]) ?? 0) * 360 / 256 : 0,
         litLeds: litLeds(s?.outputLevels?.[it.index] ?? 0, ledCount(it.ringLeds)),
         leds: ringLayout(ledCount(it.ringLeds)),
+        meterSegments: it.kind === 'meter' ? meterSegments(it.segments ?? 8, s?.outputLevels?.[it.index] ?? values?.[it.index] ?? 0) : [],
         clickKind,
         selected: !!clickKind && clickKind === this.selectedKind() && it.index === this.selectedIndex(),
+        assigned: !!clickKind && clickKind !== 'output' && this.assigned().has(it.index),
+        badge: clickKind && clickKind !== 'output' ? this.assigned().get(it.index) ?? null : null,
+        conditional: this.conditional().has(it.index),
+        vis: this.picks() ? (visualizable(it.kind, this.rings().has(it.index), this.lights().has(it.index))
+          ? (this.picks()!.has('control:' + it.index) ? 'on' : 'off') : 'na') : null,
+        hl: !!clickKind && it.index === this.highlightIndex(),
       };
     });
   });
@@ -376,10 +494,20 @@ export class TemplateDeviceComponent {
   }
 
   click(it: ItemVM, contextClicked: boolean, event: Event): void {
+    if (it.vis) {
+      event.preventDefault();
+      if (it.vis !== 'na') this.toggle.emit('control:' + it.index);
+      return;
+    }
     if (!it.clickKind) return;
     if (contextClicked) event.preventDefault();
     this.controlClick.emit({ kind: it.clickKind, index: it.index, contextClicked, event });
   }
+}
+
+/** Whether the music visualizer can show on a control: a light, a meter, or a ring (never a fader or a display). */
+export function visualizable(kind: string, ring: boolean, light: boolean): boolean {
+  return light || kind === 'meter' || (ring && kind !== 'fader');
 }
 
 /** The control-page kind of a layout item, or null for one that only shows something. */
@@ -388,7 +516,7 @@ function clickKindOf(kind: string): ControlKind | null {
     case 'fader': return 'slider';
     case 'knob': case 'encoder': case 'wheel': return 'dial';
     case 'button': case 'touch': case 'pad': return 'button';
-    case 'display': case 'segmentDisplay': case 'led': return 'output';
+    case 'display': case 'segmentDisplay': case 'led': case 'meter': return 'output';
     default: return null;
   }
 }

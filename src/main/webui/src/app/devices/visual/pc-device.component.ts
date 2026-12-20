@@ -2,21 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { NgTemplateOutlet } from '@angular/common';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { IntegrationDataService } from '../../features/commands/integration-data.service';
-import { Commands, LightingConfig } from '../../models/generated/backend.types';
+import { AssignmentChipsService, ChipVM } from './assignment-chips.service';
+import { LightingConfig } from '../../models/generated/backend.types';
 import { PcKnobComponent } from './pc-knob.component';
 import { PcFaderComponent } from './pc-fader.component';
 import { PcLogoComponent } from './pc-logo.component';
-import { analogPct, controlVisual, knobColor, ledScreenColor, overlayIconImageSrc, processNameOf, shortLabel } from './device-visual.util';
+import { analogPct, controlVisual, knobColor, ledScreenColor } from './device-visual.util';
 import { resolveVolGrad } from '../pcpanel/lighting-animation';
 import { ControlClick, ControlKind } from './control-click';
 
 export type { ControlClick, ControlKind } from './control-click';
 
-/** One assignment chip. `tag` marks a non-turn slot (P = single-press, PP = double-press);
- *  the turn chip has no tag but may carry the controlled app icon. `baseLayer` marks a fallback
- *  inherited from the device's base-layer profile (the active profile has nothing on this slot). */
-interface ChipVM { tag?: string; icon?: string; label: string; slot?: 'press' | 'dblpress'; baseLayer?: boolean; }
 interface KnobVM { index: number; label: string; pct: number; color: string; off: boolean; selected: boolean; chips: ChipVM[]; anim: string; dur: string; bmin: number; }
 interface FaderVM { index: number; label: string; pct: number; colors: string[]; labelColor: string; off: boolean; selected: boolean; chips: ChipVM[]; anim: string; dur: string; bmin: number; }
 
@@ -28,25 +24,6 @@ function nearBlack(hex: string): boolean {
   return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) < 8;
 }
 
-/** The Wave Link channel id a command acts on (so its Elgato icon can be looked up), or undefined. */
-function wlChannelIdOf(cmd: Record<string, any>): string | undefined {
-  switch (cmd['_type']?.split('.').pop() ?? '') {
-    case 'CommandWaveLinkChannelEffect': return cmd['channelId'];
-    case 'CommandWaveLinkAddFocusToChannel': return cmd['id'];
-    case 'CommandWaveLinkChangeLevel':
-    case 'CommandWaveLinkChangeMute':
-      return cmd['commandType'] === 'Channel' || cmd['commandType'] === 'Mix' ? cmd['id1'] : undefined;
-    default: return undefined;
-  }
-}
-
-/** The Wave Link mix a command controls as a whole (its master level/mute), or undefined. */
-function wlMixIdOf(cmd: Record<string, any>): string | undefined {
-  const type = cmd['_type']?.split('.').pop() ?? '';
-  const isChange = type === 'CommandWaveLinkChangeLevel' || type === 'CommandWaveLinkChangeMute';
-  return isChange && cmd['commandType'] === 'MixMaster' ? cmd['id1'] : undefined;
-}
-
 /**
  * The on-screen device — the focal point of the editor. Renders the live
  * snapshot (knob positions, LED colors, animation) for Pro / Mini / RGB and
@@ -54,7 +31,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
  */
 @Component({
   selector: 'pc-device',
-  host: { '[class.picking]': 'selectedKind() !== null', '[style.--knob-size.px]': 'knobSize()' },
+  host: { '[class.picking]': 'selectedKind() !== null || picks() !== null', '[class.picking-lights]': 'picks() !== null', '[style.--knob-size.px]': 'knobSize()' },
   standalone: true,
   imports: [NgTemplateOutlet, PcKnobComponent, PcFaderComponent, PcLogoComponent],
   template: `
@@ -76,10 +53,11 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
           </div>
           <div class="sliders">
             @for (f of faders(); track f.index) {
-              <div class="slot fader-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + f.label" [class.picked]="f.selected"
+              <div class="slot fader-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + f.label" [class.picked]="picks() ? vis('slider:' + $index) : f.selected"
                    (click)="emit('slider', f.index, false, $event)" (contextmenu)="emit('slider', f.index, true, $event)"
                    (keydown.enter)="emit('slider', f.index, false, $event)" (keydown.space)="emit('slider', f.index, false, $event); $event.preventDefault()">
-                <span class="s-label" [style.color]="f.off ? 'var(--text-3)' : f.labelColor"
+                <span class="s-label" [class.picked]="isPro() && vis('label:' + $index)"
+                      (click)="pickLabel($index, $event)" [style.color]="f.off ? 'var(--text-3)' : f.labelColor"
                       [style.text-shadow]="f.off ? 'none' : '0 0 9px ' + f.labelColor + 'AA'">{{ f.label }}</span>
                 <pc-fader [value]="f.pct" [colors]="f.colors" [off]="f.off"
                           [height]="faderHeight()" [animClass]="f.anim" [animDuration]="f.dur" [breathMin]="f.bmin"></pc-fader>
@@ -98,7 +76,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
             }
           </div>
           @if (hasLogo()) {
-            <div class="logo-wrap" role="button" tabindex="0" aria-label="Configure logo lighting" [class.picked]="selectedKind() === 'logo'"
+            <div class="logo-wrap" role="button" tabindex="0" aria-label="Configure logo lighting" [class.picked]="picks() ? vis('logo') : selectedKind() === 'logo'"
                  (click)="emit('logo', 0, false, $event)" (contextmenu)="emit('logo', 0, true, $event)"
                  (keydown.enter)="emit('logo', 0, false, $event)" (keydown.space)="emit('logo', 0, false, $event); $event.preventDefault()">
               <pc-logo [color]="logo().color" [off]="logo().off" [animClass]="logo().anim"
@@ -117,7 +95,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
     }
 
     <ng-template #knobTpl let-k>
-      <div class="slot knob-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + k.label" [class.picked]="k.selected"
+      <div class="slot knob-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + k.label" [class.picked]="picks() ? vis('knob:' + k.index) : k.selected"
            (click)="emit('dial', k.index, false, $event)" (contextmenu)="emit('dial', k.index, true, $event)"
            (keydown.enter)="emit('dial', k.index, false, $event)" (keydown.space)="emit('dial', k.index, false, $event); $event.preventDefault()">
         <pc-knob [value]="k.pct" [color]="k.color" [off]="k.off" [size]="knobSize()"
@@ -172,6 +150,11 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
     }
     :host(.picking) .fader-slot:not(.picked):hover { box-shadow: 0 0 0 8px rgba(255,255,255,0.04); outline: 1px solid var(--line-2); outline-offset: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; }
     :host(.picking) .knob-slot:not(.picked):hover .k-label { color: var(--text-1); }
+    /* Picking the visualizer's lights, where several are boxed at once: knob boxes stay clear of each other. */
+    :host(.picking-lights) .knob-slot.picked, :host(.picking-lights) .knob-slot:hover { padding: 8px 16px 10px; margin: -8px -16px -10px; }
+    /* Picking the visualizer's lights: a slider's label is a light of its own, boxed like a control. */
+    :host(.picking) .s-label { border-radius: 4px; padding: 1px 4px; margin: -1px -4px; }
+    :host(.picking) .s-label.picked { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-tint); }
     .fader-slot { gap: 9px; width: 65px; }
     .k-label, .s-label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: #8A909B; }
     /* Zero width so a wide chip overflows symmetrically into the inter-control gaps
@@ -199,7 +182,7 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
 export class PcDeviceComponent {
   private readonly state = inject(DeviceStateService);
   private readonly capsService = inject(DeviceCapabilitiesService);
-  private readonly integrations = inject(IntegrationDataService);
+  private readonly chips = inject(AssignmentChipsService);
 
   readonly serial = input.required<string>();
   readonly showLabels = input<boolean>(true);
@@ -211,6 +194,12 @@ export class PcDeviceComponent {
   readonly selectedIndex = input<number>(-1);
 
   readonly controlClick = output<ControlClick>();
+  /**
+   * Picking the music visualizer's lights: the ones it uses, as {@code knob:N}, {@code slider:N}, {@code label:N} or
+   * {@code logo}. A click toggles one ({@link toggle}) instead of opening it; null is the usual drawing.
+   */
+  readonly picks = input<ReadonlySet<string> | null>(null);
+  readonly toggle = output<string>();
 
   readonly snap = this.state.snapshotFor(this.serial);
   private readonly caps = this.capsService.forSerial(this.serial);
@@ -222,75 +211,10 @@ export class PcDeviceComponent {
   private readonly config = computed<LightingConfig | null>(() => this.snap()?.lightingConfig ?? null);
 
   /** process-name (lowercased) → icon data-URI, for assignment chips. */
-  private readonly processIconMap = computed(() => {
-    const m = new Map<string, string>();
-    for (const p of this.integrations.processes.value() ?? []) {
-      if (p.name && p.icon) m.set(p.name.toLowerCase(), p.icon);
-    }
-    return m;
-  });
-
-  /** App icon for a process / overlay-icon name, if one is known. */
-  private appIcon(name: string | undefined): string | undefined {
-    return name ? this.processIconMap().get(name.toLowerCase()) : undefined;
-  }
-
-  /** The per-control overlay-icon override as an <img> src: an image value (data-URI / URL / asset path /
-   *  local file) is shown as that image; a process name resolves to its app icon. */
-  private overlayIconSrc(overlay: string | undefined): string | undefined {
-    return overlayIconImageSrc(overlay) ?? this.appIcon(overlay);
-  }
-
-  /** Best icon for a slot's command, mirroring the Windows overlay: the controlled app's icon
-   *  for a process command, or the Elgato channel image for Wave Link. Returns undefined for
-   *  commands with no stable icon (e.g. focus-volume, whose icon tracks the live focused app
-   *  and so is deliberately left blank in this static preview). */
-  private commandIcon(cmds: Commands | null | undefined): string | undefined {
-    const cmd = cmds?.commands?.[0] as Record<string, any> | undefined;
-    if (!cmd) return undefined;
-    const appIc = this.appIcon(processNameOf(cmds));
-    if (appIc) return appIc;
-    const mixId = wlMixIdOf(cmd);
-    if (mixId) return this.integrations.wlMixes().find(m => m.id === mixId)?.image || undefined;
-    const channelId = wlChannelIdOf(cmd);
-    if (channelId) return this.integrations.wlChannels().find(c => c.id === channelId)?.image || undefined;
-    return undefined;
-  }
-
-  /** One slot's chip: the active profile's command, or — when the active profile leaves the slot
-   *  blank — the base-layer fallback (flagged so it renders distinctly and edits the base layer).
-   *  Each carries the icon the overlay would show (per-control overlay-icon override wins). */
-  private slotChip(active: Commands | undefined, base: Commands | undefined,
-                   opts: { tag?: string; slot?: 'press' | 'dblpress'; activeOverlay?: string; baseOverlay?: string }): ChipVM | null {
-    const data = this.integrations;
-    const activeLabel = shortLabel(active, data);
-    if (activeLabel) {
-      return { tag: opts.tag, label: activeLabel, icon: opts.activeOverlay ?? this.commandIcon(active), slot: opts.slot };
-    }
-    const baseLabel = shortLabel(base, data);
-    if (baseLabel) {
-      return { tag: opts.tag, label: baseLabel, icon: opts.baseOverlay ?? this.commandIcon(base), slot: opts.slot, baseLayer: true };
-    }
-    return null;
-  }
-
   /** Assignment chips for a knob: turn (dial), single-press and double-press, each shown when the
    *  active profile OR the base layer has a command for that slot. */
   private knobChips(i: number): ChipVM[] {
-    const prof = this.snap()?.currentProfileSnapshot;
-    const base = this.snap()?.baseLayerSnapshot;
-    const key = String(i);
-    const activeOverlay = this.overlayIconSrc(prof?.knobSettings?.[key]?.overlayIcon);
-    const baseOverlay = this.overlayIconSrc(base?.knobSettings?.[key]?.overlayIcon);
-    const out: ChipVM[] = [];
-    const push = (active: Commands | undefined, baseCmd: Commands | undefined, tag?: string, slot?: 'press' | 'dblpress') => {
-      const chip = this.slotChip(active, baseCmd, { tag, slot, activeOverlay, baseOverlay });
-      if (chip) out.push(chip);
-    };
-    push(prof?.dialData?.[key], base?.dialData?.[key]);
-    push(prof?.buttonData?.[key], base?.buttonData?.[key], 'P', 'press');
-    push(prof?.dblButtonData?.[key], base?.dblButtonData?.[key], 'PP', 'dblpress');
-    return out;
+    return this.chips.controlChips(this.snap()?.currentProfileSnapshot, this.snap()?.baseLayerSnapshot, i);
   }
 
   /** Sliders map only their analog movement, so just the single turn chip (active or base-layer). */
@@ -298,9 +222,9 @@ export class PcDeviceComponent {
     const prof = this.snap()?.currentProfileSnapshot;
     const base = this.snap()?.baseLayerSnapshot;
     const key = String(analogIdx);
-    const chip = this.slotChip(prof?.dialData?.[key], base?.dialData?.[key], {
-      activeOverlay: this.overlayIconSrc(prof?.knobSettings?.[key]?.overlayIcon),
-      baseOverlay: this.overlayIconSrc(base?.knobSettings?.[key]?.overlayIcon),
+    const chip = this.chips.slotChip(prof?.dialData?.[key], base?.dialData?.[key], {
+      activeOverlay: this.chips.overlayIconSrc(prof?.knobSettings?.[key]?.overlayIcon),
+      baseOverlay: this.chips.overlayIconSrc(base?.knobSettings?.[key]?.overlayIcon),
     });
     return chip ? [chip] : [];
   }
@@ -363,8 +287,26 @@ export class PcDeviceComponent {
     return { color: vis.fill, off: nearBlack(vis.fill), anim: vis.animClass, dur: vis.animDuration, bmin: vis.breathMin };
   });
 
+  /** Whether the music visualizer uses a light, while picking them. */
+  vis(key: string): boolean {
+    return !!this.picks()?.has(key);
+  }
+
+  /** A slider's label is a light of its own while picking; otherwise a click on it opens the slider. */
+  pickLabel(index: number, event: Event): void {
+    if (!this.picks() || !this.isPro()) return;
+    event.stopPropagation();
+    this.toggle.emit('label:' + index);
+  }
+
   emit(kind: ControlKind, index: number, contextClicked: boolean, event: Event): void {
     if (contextClicked) event.preventDefault();
+    if (this.picks()) {
+      // the picks number sliders by position, the drawing by analog index
+      this.toggle.emit(kind === 'dial' ? 'knob:' + index
+        : kind === 'slider' ? 'slider:' + this.faders().findIndex(f => f.index === index) : 'logo');
+      return;
+    }
     this.controlClick.emit({ kind, index, contextClicked, event });
   }
 

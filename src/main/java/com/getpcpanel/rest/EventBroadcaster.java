@@ -7,7 +7,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.rest.model.ws.WsOutputFollowingEvent;
 import com.getpcpanel.rest.model.ws.WsOutputLevelsEvent;
+import com.getpcpanel.device.feedback.FollowingOutputsChangedEvent;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.integration.device.BrightnessService;
@@ -80,6 +82,8 @@ public class EventBroadcaster {
     private final Set<String> offlineShown = ConcurrentHashMap.newKeySet();
     /** What each device's outputs show, by serial. */
     private final Map<String, OutputLevelsChangedEvent> outputLevels = new ConcurrentHashMap<>();
+    /** Which lights of each device follow something, by serial. */
+    private final Map<String, Set<Integer>> following = new ConcurrentHashMap<>();
     @Nullable private volatile Save offlineSave;
 
     private boolean shouldSkipBroadcast() {
@@ -118,7 +122,7 @@ public class EventBroadcaster {
     /** The device's full state for the UI, as sent when it connects and to every client that connects later. */
     DeviceSnapshotDto snapshot(Device device, DeviceSave save) {
         return DeviceSnapshotDto.from(device, save, proVisualColorsService, brightnessService.owner(device.getSerialNumber()).orElse(null),
-                shown(device).levels(), shown(device).lights());
+                shown(device).levels(), shown(device).lights(), following.getOrDefault(device.getSerialNumber(), Set.of()));
     }
 
     private OutputLevelsChangedEvent shown(Device device) {
@@ -129,6 +133,11 @@ public class EventBroadcaster {
     void onOutputLevels(@Observes OutputLevelsChangedEvent event) {
         outputLevels.put(event.serial(), event);
         broadcast(new WsOutputLevelsEvent(event.serial(), event.levels(), event.lights()));
+    }
+
+    void onFollowingOutputs(@Observes FollowingOutputsChangedEvent event) {
+        following.put(event.serial(), event.outputs());
+        broadcast(new WsOutputFollowingEvent(event.serial(), event.outputs()));
     }
 
     public void onDeviceDisconnected(@Observes DeviceDisconnectedEvent event) {
