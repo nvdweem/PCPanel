@@ -1172,7 +1172,13 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
   dial slot) is fine; an *applicability* gate (count > 1, "only matters when…") is not. One decided
   exception: the control page shows a press slot's all-at-once / in-sequence toggle once it has 2+ actions,
   as the redesign specified. And the "Add action" picker leaves out the commands of an integration the user has
-  switched off (one switched on but not connected stays, grayed out).
+  switched off (one switched on but not connected stays, grayed out). What the device can't do is a scope
+  boundary too: a setting that can never take effect there (a feedback color on a device without colored
+  lights) isn't shown.
+- **Building from the design canvas** ("PCPanel UI — current state"): where the canvas leaves a question
+  open, don't guess. Add it to the canvas as a note (an orange "QUESTION ·" sticky in the page's handover
+  row: what is built now, what is to decide, the options), so the designer continues there. "What isn't
+  drawn stays as built" doesn't keep a setting that can never apply.
 - **Never describe what is absent.** No UI copy, docs, or prose about what is unavailable or "not
   possible" ("X isn't available", "Discord exposes no API for it"). Only describe what IS there. If
   something can't be done, add no control and say nothing. Keep settings copy terse — a short label, not
