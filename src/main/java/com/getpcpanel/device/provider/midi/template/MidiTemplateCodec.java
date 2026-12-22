@@ -315,6 +315,17 @@ public final class MidiTemplateCodec {
                       .mapToInt(o -> o.width() == null ? TIMECODE_WIDTH : o.width()).max().orElse(0);
     }
 
+    /** The lines of text a display shows, each on its own output; null for a control that shows no text. */
+    public static @Nullable Integer textLines(MidiTemplate.TemplateControl control) {
+        if (control.kind() != MidiTemplate.ControlKind.display && control.kind() != MidiTemplate.ControlKind.segmentDisplay) {
+            return null;
+        }
+        var lines = (int) control.outputs().stream()
+                                .filter(o -> o.recipe() == OutputRecipe.mackieScribble || o.recipe() == OutputRecipe.mackieTimecode || o.recipe() == OutputRecipe.sysex)
+                                .count();
+        return lines == 0 ? null : lines;
+    }
+
     /** Whether the control shows a position: a motor, an LED ring, a value in a SysEx. */
     public static boolean showsLevel(MidiTemplate.TemplateControl control) {
         return control.kind() != MidiTemplate.ControlKind.meter && control.outputs().stream().anyMatch(o -> switch (o.recipe()) {

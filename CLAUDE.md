@@ -268,7 +268,9 @@ with its own settings popup, and Color shows the control's per-control colors, o
 Per-control mode. The switch is *Actions | Color | Outputs*: Color only on a device with colored lights, Outputs only on one that shows things
 (a template device's motor faders, rings, lights, displays), each disabled on a control without it; a control without the
 chosen view shows its first one and the choice stays. The logo and an output-only control make their own view the choice.
-Outputs holds a display's *Shows*, a light's *Light on when* and a level output's source (`OutputSetting.level`: its
+Outputs holds a display's *Shows* (a field per line when `DeviceLayout.Item.lines` > 1, stored as one text joined by line
+breaks, which `MidiTemplateCodec.encodeText` splits over the display's text outputs; each field `live`, re-rendered every
+second under *Now*), a light's *Light on when* and a level output's source (`OutputSetting.level`: its
 actions, nothing, or `levelValue`, a 0–100 template; such a value is shown with `FeedbackOutputs.showLevel` while the
 actions' level only seeds an encoder through `seedLevel`). Opening a control from Home starts on Actions, or for a right-click on Color (Outputs on a
 device without colored lights); on the rail a right-click does the same, an action chip opens Actions, and a plain click

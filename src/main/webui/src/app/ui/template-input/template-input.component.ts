@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CdkConnectedOverlay, ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
-import { Subject, debounceTime, of, switchMap, catchError } from 'rxjs';
+import { Subject, debounceTime, interval, of, switchMap, catchError } from 'rxjs';
 import { IconComponent } from '../icon/icon.component';
 import { TemplateContext, TemplateService } from '../../services/template.service';
 import { TemplatePreviewDto } from '../../models/generated/backend.types';
@@ -35,9 +35,11 @@ import { CompletionContext, CompletionItem, applyCompletion, completionContext, 
         } @else if (p.literalTags.length > 0) {
           <span>Not a variable, shown as text: {{ p.literalTags.join(', ') }}</span>
         } @else {
-          <span class="plabel">Preview</span><span class="pval">{{ p.output }}</span>
+          <span class="plabel">{{ live() ? 'Now' : 'Preview' }}</span><span class="pval">{{ p.output }}</span>
           @if (lightVerdict()) {
-            <span class="verdict" [class.on]="lightState(p.output) !== 'off'">{{ lightState(p.output) === 'blink' ? 'blinks' : 'light ' + lightState(p.output) }}</span>
+            @let state = lightState(p.output);
+            <span class="arrow">→</span>
+            <span class="verdict"><span class="dot" [class.on]="state !== 'off'" [class.blink]="state === 'blink'"></span>{{ state === 'blink' ? 'blinks' : 'light ' + state }}</span>
           }
         }
       </div>
@@ -76,8 +78,11 @@ import { CompletionContext, CompletionItem, applyCompletion, completionContext, 
     .preview .plabel { text-transform: uppercase; letter-spacing: .04em; font-size: 10px; flex: none; padding-top: 1px; }
     .preview .pval { color: var(--text-soft); font-family: var(--font-mono, monospace); white-space: pre-wrap; word-break: break-word; }
     .preview.err { color: var(--err-text); }
-    .preview .verdict { flex: none; padding: 0 6px; border-radius: 4px; background: rgba(255,255,255,0.06); color: var(--text-2); }
-    .preview .verdict.on { background: var(--accent-tint); color: var(--accent-text); }
+    .preview .arrow { flex: none; }
+    .preview .verdict { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+    .preview .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.12); }
+    .preview .dot.on { background: var(--accent, #FFB020); box-shadow: 0 0 6px var(--accent, #FFB020); }
+    .preview .dot.blink { animation: pcp-blink 1s steps(1) infinite; }
     .panel {
       background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
       padding: 5px; max-height: 320px; overflow-y: auto; min-width: 280px; max-width: 460px;
@@ -108,7 +113,9 @@ export class TemplateInputComponent implements AfterViewInit {
   readonly mono = input<boolean>(true);
   readonly context = input<TemplateContext | null>(null);
   readonly showPreview = input<boolean>(true);
-  /** The field decides whether a light is on: the preview also says what the light does with the output. */
+  /** The field drives an output: the line under it shows what it renders now and follows changes every second. */
+  readonly live = input<boolean>(false);
+  /** The field decides whether a light is on: the line under it also says what the light does with the output. */
   readonly lightVerdict = input<boolean>(false);
 
   readonly open = signal(false);
@@ -171,6 +178,11 @@ export class TemplateInputComponent implements AfterViewInit {
         ? this.templates.preview(source, this.context()).pipe(catchError(() => of(null))) : of(null)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(p => this.preview.set(p));
+    interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.live() && !document.hidden) {
+        this.previewRequests.next(this.value() ?? '');
+      }
+    });
     // Keep the height and preview in step with values set from outside (profile switch, command change).
     effect(() => {
       const v = this.value();

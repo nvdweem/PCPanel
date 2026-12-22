@@ -80,31 +80,39 @@
               }
               @for (f of outputFields(); track f.key) {
                 <div class="output-field">
-                  <span class="micro-label">{{ f.label }}</span>
-                  <pc-template-input [mono]="false" [placeholder]="f.placeholder" [context]="f.context" [lightVerdict]="f.key === 'condition'"
-                                     [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
-                  @if (f.key === 'condition') {
-                    <details class="cond-help">
-                      <summary><pc-icon name="chevron-right" [size]="12"></pc-icon>Examples</summary>
-                      <div class="help-body">
-                        <p>The light is on for <code>true</code>, <code>on</code>, <code>1</code> or <code>yes</code>, blinks for
-                          <code>blink</code> and is off for anything else.</p>
-                        <p>To compare a value, show <code>on</code> from an if block: <code>{{ compareExample }}</code></p>
-                        <ul>
-                          @for (ex of conditionExamples; track ex.template) {
-                            <li class="ex">
-                              <div class="ex-text"><code class="ex-code">{{ ex.template }}</code><span>{{ ex.text }}</span></div>
-                              <button type="button" class="pc-btn ghost small" [attr.aria-label]="'Copy ' + ex.template" (click)="copyExample(ex.template)">
-                                <pc-icon name="copy" [size]="12"></pc-icon> Copy</button>
-                            </li>
-                          }
-                        </ul>
+                  <div class="output-head">
+                    <span class="micro-label">{{ f.label }}</span>
+                    @if (f.key === 'condition') {
+                      <button type="button" class="pc-btn ghost small" [attr.aria-expanded]="examplesOpen()" (click)="examplesOpen.set(!examplesOpen())">
+                        Examples <pc-icon [name]="examplesOpen() ? 'chevron-up' : 'chevron-down'" [size]="12"></pc-icon></button>
+                    }
+                  </div>
+                  @if (f.lines) {
+                    @for (line of textLines(f.lines); track $index) {
+                      <div class="output-line">
+                        <span class="line-label">Line {{ $index + 1 }}</span>
+                        <pc-template-input [mono]="false" [live]="true" [placeholder]="$index === 0 ? f.placeholder : ''" [context]="f.context"
+                                           [value]="line" (valueChange)="setTextLine($index, f.lines, $event)"></pc-template-input>
                       </div>
-                    </details>
+                    }
+                  } @else {
+                    <pc-template-input [mono]="false" [live]="true" [placeholder]="f.placeholder" [context]="f.context" [lightVerdict]="f.key === 'condition'"
+                                       [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
                   }
                 </div>
               }
             </section>
+            @if (examplesOpen() && hasCondition()) {
+              <ul class="examples">
+                @for (ex of conditionExamples; track ex.template) {
+                  <li class="ex">
+                    <div class="ex-text"><code class="ex-code">{{ ex.template }}</code><span>{{ ex.text }}</span></div>
+                    <button type="button" class="pc-btn ghost icon small" title="Copy" [attr.aria-label]="'Copy ' + ex.template" (click)="copyExample(ex.template)">
+                      <pc-icon name="copy" [size]="14"></pc-icon></button>
+                  </li>
+                }
+              </ul>
+            }
           } @else if (view() === 'color') {
             <section class="color-card">
               @if (lightingMode() === 'CUSTOM' && lightingKind(); as kind) {

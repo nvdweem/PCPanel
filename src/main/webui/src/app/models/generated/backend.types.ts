@@ -864,6 +864,7 @@ export interface Item {
     kind: string;
     label: string;
     lightColor?: string;
+    lines?: number;
     ringLeds?: number;
     rotation?: number;
     segments?: number;

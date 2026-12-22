@@ -38,14 +38,15 @@ public record DeviceLayout(double width, double height, List<Item> items, @Nulla
     public record Item(String controlId, String kind, int index, double x, double y, double w, double h,
                        @Nullable Double rotation, String label, @Nullable String icon, boolean hideLabel, @Nullable Integer ringLeds,
                        @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
-                       @Nullable Integer follows, @Nullable String switchesTo, @Nullable String worksIn, boolean silent, boolean steps) {
+                       @Nullable Integer follows, @Nullable String switchesTo, @Nullable String worksIn, boolean silent, boolean steps,
+                       @Nullable Integer lines) {
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null, null, null, false, false);
+            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null, null, null, false, false, null);
         }
 
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label,
                 @Nullable String icon) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null, null, null, false, false);
+            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null, null, null, false, false, null);
         }
     }
 

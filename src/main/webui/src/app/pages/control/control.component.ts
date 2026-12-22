@@ -30,6 +30,7 @@ import { ControlClick, controlRouteIndex } from '../../devices/visual/control-cl
 import { counterpart, DeviceFunctionService } from '../../devices/visual/device-functions';
 import { FunctionSwitchComponent } from '../../devices/visual/function-switch.component';
 import { clickKindOf } from '../../devices/visual/template-device.component';
+import { KINDS } from '../../features/template-builder/template-model';
 import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
 import { copyText } from '../../services/copy-text';
@@ -77,13 +78,16 @@ const KNOB_SLOTS: SlotView[] = [
   { slot: 'release', title: 'On release', glyph: '○' },
 ];
 /** A template field for what one output of the control shows. */
-interface OutputField { key: 'text' | 'condition'; label: string; placeholder: string; context: TemplateContext; }
+/** An output's template field; a display that shows several lines has one field per line, stored as one text with a line break between them. */
+interface OutputField { key: 'text' | 'condition'; label: string; placeholder: string; context: TemplateContext; lines?: number; }
 /** A level output: a motor fader moves with its actions or stays put; an LED ring can also show a value of its own. */
 interface LevelField { label: string; options: SegmentOption<LevelChoice>[]; context: TemplateContext; }
 type LevelChoice = 'actions' | 'none' | 'value';
 const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
 const TURN_SLOTS: SlotView[] = [KNOB_SLOTS[0]];
 const BUTTON_SLOTS: SlotView[] = KNOB_SLOTS.slice(1);
+/** The layout kinds that only show something; their items are numbered apart from the controls that send. */
+const OUTPUT_KINDS = ['display', 'segmentDisplay', 'led', 'meter'];
 /** Last entry of the curve picker: opens the library rather than selecting a curve. */
 const EDIT_CURVES = '__edit-curves__';
 /** Largest zoom of the device in the rail; it shrinks to fit a narrower or shorter rail. */
@@ -514,7 +518,12 @@ export class ControlComponent {
     if (named) return named;
     return this.isSlider() ? `S${this.sliderNum() + 1}` : `K${this.idx() + 1}`;
   });
-  readonly controlTypeLabel = computed(() => this.isOutput() ? 'OUTPUT' : this.isButton() ? 'BUTTON' : this.isSlider() ? 'SLIDER' : 'KNOB');
+  readonly controlTypeLabel = computed(() => this.isOutput() ? this.outputKindLabel() : this.isButton() ? 'BUTTON' : this.isSlider() ? 'SLIDER' : 'KNOB');
+  /** An output says what it is where its device's drawing names its kind: a text display, a light, a meter. */
+  private readonly outputKindLabel = computed(() => {
+    const kind = this.caps.descriptor()?.layout?.items.find(i => i.index === this.idx() && OUTPUT_KINDS.includes(i.kind))?.kind;
+    return (KINDS.find(k => k.value === kind)?.label ?? 'Output').toUpperCase();
+  });
   /** The control kind per-control colors are edited for; a standalone button's light is not a color. */
   readonly lightingKind = computed<'dial' | 'slider' | 'logo' | null>(() => {
     const kind = this.selectedKind();
@@ -804,14 +813,27 @@ export class ControlComponent {
       const context = { serial: this.serial(), control: idx, slot: 'display' }; // renders as the device does: for its fader
       fields.push(display.kind === 'segmentDisplay'
         ? { key: 'text', label: 'Shows', placeholder: 'The time, or the running bank on a short one', context }
-        : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader', context });
+        : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader', context, lines: (display.lines ?? 1) > 1 ? display.lines : undefined });
     }
     if (d.lightOutputs.some(l => l.index === idx)) {
       fields.push({ key: 'condition', label: 'Light on when', placeholder: 'Its action is on, else while pressed — or e.g. {{ muted }}', context: this.templateContext('press') });
     }
     return fields;
   });
-  readonly compareExample = '{{#if x > 70}}on{{/if}}';
+  readonly hasCondition = computed(() => this.outputFields().some(f => f.key === 'condition'));
+  readonly examplesOpen = signal(false);
+
+  /** The display text, one entry per line; a text with more lines than the display keeps the rest on its last line. */
+  textLines(count: number): string[] {
+    const parts = (this.outputSetting().text || '').split('\n');
+    return Array.from({ length: count }, (_, i) => i < count - 1 ? parts[i] ?? '' : parts.slice(i).join('\n'));
+  }
+
+  setTextLine(index: number, count: number, value: string): void {
+    const lines = this.textLines(count);
+    lines[index] = value.replace(/\n/g, ' '); // a line break in a line would push the lines below it down
+    this.setOutput('text', lines.join('\n').replace(/\n+$/, ''));
+  }
 
   /** Puts an example on the clipboard, to paste where it is wanted; the field keeps what it holds. */
   copyExample(template: string): void {
@@ -822,8 +844,6 @@ export class ControlComponent {
   /** Light conditions to start from; every name in them is a template variable that exists. */
   readonly conditionExamples: { template: string; text: string }[] = [
     { template: '{{ muted }}', text: 'On while what its actions control is muted' },
-    { template: '{{ audio.defaultInput.muted }}', text: 'On while the default microphone is muted' },
-    { template: '{{ discord.selfMuted }}', text: 'On while your Discord microphone is muted' },
     { template: '{{#if audio.defaultOutput.volume > 70}}on{{/if}}', text: 'On while the default output is above 70 %' },
     { template: '{{#if audio.defaultInput.muted}}blink{{/if}}', text: 'Blinks while the default microphone is muted' },
   ];
