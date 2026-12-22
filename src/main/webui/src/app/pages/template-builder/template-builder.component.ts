@@ -63,7 +63,7 @@ export class TemplateBuilderComponent {
 
   readonly kinds = KINDS;
   readonly decorationKinds = DECORATIONS;
-  readonly inputTypes = INPUT_TYPES.map(t => ({ value: t.value, label: t.label }) as SelectOption);
+  readonly inputTypes = [{ value: '', label: 'Nothing' }, ...INPUT_TYPES.map(t => ({ value: t.value, label: t.label }))] as SelectOption[];
   readonly encodings = ENCODINGS.map(e => ({ value: e.value, label: e.label }) as SelectOption);
   readonly recipes = RECIPES.map(r => ({ value: r.value, label: r.label }) as SelectOption);
   /** The kinds a control that sends something can be; Text display, Digits, Light and Meter only show. */
@@ -393,7 +393,7 @@ export class TemplateBuilderComponent {
     const t = this.template();
     const size = this.controlSize(kind);
     const control: ControlJson = {
-      id: freeId(t, kind), kind, input: outputOnly(kind) ? undefined : input ?? { type: 'note', channel: 0, number: 0 },
+      id: freeId(t, kind), kind, input: outputOnly(kind) ? undefined : input, // one added by hand sends nothing until it is given a message
       outputs: kind === 'fader' && input?.type === 'pitchBend' ? [{ recipe: 'sameAsInput' }] : kind === 'meter' ? [{ recipe: 'mackieMeter', number: 0 }] : [],
       rect: { ...this.placeAt(at, size), ...size },
     };
@@ -482,12 +482,19 @@ export class TemplateBuilderComponent {
       c.kind = kind as ControlKind;
       if (isRound(c.kind)) c.rect.w = c.rect.h = Math.min(c.rect.w, c.rect.h);
       if (outputOnly(c.kind)) c.input = undefined;
-      else if (!c.input) c.input = { type: 'note', channel: 0, number: 0 };
     });
   }
 
   setInput(key: keyof InputBinding, value: string): void {
     this.editSelected(c => {
+      if (key === 'type' && !value) { // Nothing: the control sends no message
+        c.input = undefined;
+        return;
+      }
+      if (key === 'type' && !c.input) {
+        c.input = { type: value as InputType, channel: 0, number: 0 };
+        return;
+      }
       if (!c.input) return;
       const input = c.input as unknown as Record<string, unknown>;
       if (key === 'type') input['type'] = value as InputType;

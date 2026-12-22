@@ -224,12 +224,13 @@
           }
         </div>
 
-        @if (c.input; as input) {
+        @if (!outputOnly(c.kind)) {
           <div class="ed-card">
             <h4>What it sends</h4>
             <label class="field"><span>Message</span>
-              <pc-select [block]="true" [options]="inputTypes" [value]="input.type" (valueChange)="setInput('type', $event)"></pc-select>
+              <pc-select [block]="true" [options]="inputTypes" [value]="c.input?.type ?? ''" (valueChange)="setInput('type', $event)"></pc-select>
             </label>
+            @if (c.input; as input) {
             <div class="row">
               <label class="field"><span>Channel</span>
                 <pc-select [block]="true" [options]="channels" [value]="'' + input.channel" (valueChange)="setInput('channel', $event)"></pc-select>
@@ -247,6 +248,7 @@
               <label class="field"><span>Step per tick (of 255)</span>
                 <input class="pc-input" type="number" min="1" max="64" [value]="input.step ?? 4" (change)="setInput('step', $any($event.target).value)">
               </label>
+            }
             }
           </div>
         }
