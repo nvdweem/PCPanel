@@ -128,6 +128,7 @@
               <div class="bank-strip" role="group" aria-label="Banks">
                 @if (hasBanks()) {
                   @for (name of bankNames(); track $index) {
+                    @if (bankDrop() === $index) { <span class="bank-drop"></span> }
                     @if (namingBank() === $index) {
                       <span class="pc-chip toggle on naming">
                         <input class="bank-name" [value]="name" aria-label="Bank name" pcAutofocus (focus)="$any($event.target).select()"
@@ -135,14 +136,22 @@
                                (blur)="nameBank($index, $any($event.target).value)">
                       </span>
                     } @else if (editBank() === $index) {
-                      <button type="button" class="pc-chip toggle on" (dblclick)="namingBank.set($index)">
+                      <button type="button" class="pc-chip toggle on" [attr.data-bank]="$index" [class.dragged]="bankDrag()?.index === $index"
+                              [attr.title]="$index > 0 ? 'Drag to change the order' : null"
+                              (pointerdown)="bankPointerDown($event, $index)" (dblclick)="namingBank.set($index)">
                         {{ name }}
                         <span class="chip-icon" title="Rename" (click)="$event.stopPropagation(); namingBank.set($index)"><pc-icon name="pencil" [size]="12"></pc-icon></span>
                         <span class="chip-icon" title="Remove from this control" (click)="$event.stopPropagation(); removeBank($index)"><pc-icon name="x" [size]="12"></pc-icon></span>
                       </button>
                     } @else {
-                      <button type="button" class="pc-chip toggle" (click)="selectBank($index)">{{ name }}</button>
+                      <button type="button" class="pc-chip toggle" [attr.data-bank]="$index" [class.dragged]="bankDrag()?.index === $index"
+                              [attr.title]="$index > 0 ? 'Drag to change the order' : null"
+                              (pointerdown)="bankPointerDown($event, $index)" (click)="bankClicked($index)">{{ name }}</button>
                     }
+                  }
+                  @if (bankDrop() === bankNames().length) { <span class="bank-drop"></span> }
+                  @if (bankDrag(); as d) {
+                    @if (d.moved) { <span class="pc-chip toggle bank-ghost" [style.left.px]="d.x" [style.top.px]="d.y">{{ bankNames()[d.index] }}</span> }
                   }
                 }
                 <span class="bank-add" cdkOverlayOrigin #bankAdd="cdkOverlayOrigin">

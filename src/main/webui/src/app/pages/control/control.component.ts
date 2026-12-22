@@ -219,6 +219,78 @@ export class ControlComponent {
     return [...found].map(([name, id]) => ({ name, id }));
   });
 
+  /** A bank chip being dragged to another place: where the pointer is, and whether it moved far enough to be a drag. */
+  readonly bankDrag = signal<{ index: number; x: number; y: number; moved: boolean; startX: number; startY: number } | null>(null);
+  /** Where the dragged bank lands: before the chip with this index (one past the last: at the end). */
+  readonly bankDrop = signal<number | null>(null);
+  private bankDragged = false;
+
+  /** A further bank can be dragged to another place; the control's own (first) bank stays first. */
+  bankPointerDown(event: PointerEvent, index: number): void {
+    if (index === 0 || event.button !== 0 || (event.target as HTMLElement).closest('.chip-icon')) return;
+    const chip = event.currentTarget as HTMLElement;
+    chip.setPointerCapture(event.pointerId);
+    this.bankDrag.set({ index, x: event.clientX, y: event.clientY, moved: false, startX: event.clientX, startY: event.clientY });
+    const move = (e: PointerEvent) => this.bankPointerMove(e, chip);
+    const end = (e: PointerEvent) => {
+      chip.removeEventListener('pointermove', move);
+      chip.removeEventListener('pointerup', end);
+      chip.removeEventListener('pointercancel', end);
+      this.bankPointerUp(e.type === 'pointerup');
+    };
+    chip.addEventListener('pointermove', move);
+    chip.addEventListener('pointerup', end);
+    chip.addEventListener('pointercancel', end);
+  }
+
+  private bankPointerMove(event: PointerEvent, chip: HTMLElement): void {
+    const drag = this.bankDrag();
+    if (!drag) return;
+    const moved = drag.moved || Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4;
+    this.bankDrag.set({ ...drag, x: event.clientX + 8, y: event.clientY + 10, moved });
+    if (!moved) return;
+    // the nearest further bank decides: before it on its left half, after it on its right half
+    let best: { index: number; after: boolean; distance: number } | null = null;
+    for (const el of Array.from(chip.parentElement?.querySelectorAll<HTMLElement>('[data-bank]') ?? [])) {
+      const index = +el.dataset['bank']!;
+      if (index === 0) continue;
+      const r = el.getBoundingClientRect();
+      const distance = Math.hypot(event.clientX - (r.left + r.width / 2), event.clientY - (r.top + r.height / 2));
+      if (!best || distance < best.distance) best = { index, after: event.clientX > r.left + r.width / 2, distance };
+    }
+    this.bankDrop.set(best ? best.index + (best.after ? 1 : 0) : null);
+  }
+
+  private bankPointerUp(drop: boolean): void {
+    const drag = this.bankDrag();
+    const slot = this.bankDrop();
+    this.bankDrag.set(null);
+    this.bankDrop.set(null);
+    if (!drag?.moved) return;
+    this.bankDragged = true; // the click that ends a drag doesn't select
+    setTimeout(() => this.bankDragged = false);
+    if (drop && slot != null) this.moveBank(drag.index, slot);
+  }
+
+  bankClicked(index: number): void {
+    if (!this.bankDragged) this.selectBank(index);
+  }
+
+  /** Moves further bank {@code from} to before the chip at {@code slot}; the bank being edited stays the one edited. */
+  private moveBank(from: number, slot: number): void {
+    const to = slot > from ? slot - 1 : slot;
+    const count = this.bankData()?.banks?.length ?? 0;
+    if (from < 1 || to < 1 || to > count || to === from) return;
+    this.keepBankEdits();
+    const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
+    const editing = this.editBank() > 0 ? data.banks[this.editBank() - 1] : null;
+    const [bank] = data.banks.splice(from - 1, 1);
+    data.banks.splice(to - 1, 0, bank);
+    this.bankData.set(data);
+    if (editing) this.editBank.set(data.banks.indexOf(editing) + 1);
+    this.save();
+  }
+
   selectBank(index: number, keepEdits = true): void {
     if (keepEdits) this.keepBankEdits();
     this.editBank.set(index);

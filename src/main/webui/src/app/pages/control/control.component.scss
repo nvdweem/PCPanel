@@ -139,6 +139,9 @@
   background: var(--accent-tint); border-color: var(--accent-border-2); color: var(--accent-text); gap: 6px; padding-right: 8px;
 }
 .bank-strip .pc-chip.naming { cursor: text; padding-right: 10px; }
+.bank-strip .pc-chip.dragged { opacity: .35; }
+.bank-strip .bank-drop { width: 2px; align-self: stretch; border-radius: 2px; background: var(--accent); margin: 0 -5px; }
+.bank-ghost { position: fixed; z-index: 1000; pointer-events: none; box-shadow: 0 8px 20px rgba(0,0,0,.6); border-color: var(--text-3); }
 .bank-strip .chip-icon { display: inline-flex; opacity: .75; position: relative; top: 1px; }
 .bank-strip .chip-icon:hover { opacity: 1; }
 .bank-strip .pc-chip.dashed { font: inherit; font-size: 12.5px; }
