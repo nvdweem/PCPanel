@@ -156,7 +156,7 @@
           <label class="field"><span>Id</span><input class="pc-input mono" [value]="c.id" (change)="renameSelected($any($event.target).value)"></label>
           @if (!outputOnly(c.kind)) {
             <label class="field"><span>Kind</span>
-              <pc-select [block]="true" [options]="kindOptions" [value]="c.kind" (valueChange)="setKind($event)"></pc-select>
+              <pc-select [block]="true" [options]="kindOptions" [iconSize]="23" [triggerIcon]="false" [value]="c.kind" (valueChange)="setKind($event)"></pc-select>
             </label>
           }
           @if (c.kind === 'button') {
@@ -304,9 +304,26 @@
           <label class="field"><span>Id</span><input class="pc-input mono" [value]="template().id" (change)="setInfo('id', $any($event.target).value)"></label>
           <label class="field"><span>Made by</span><input class="pc-input" [value]="template().author ?? ''" (change)="setInfo('author', $any($event.target).value)"></label>
           <label class="field"><span>Description</span><input class="pc-input" [value]="template().description ?? ''" (change)="setInfo('description', $any($event.target).value)"></label>
-          <label class="field"><span>Suggested for MIDI devices named</span>
-            <input class="pc-input" [value]="template().match?.portName ?? ''" (change)="setPortName($any($event.target).value)">
-          </label>
+          <div class="field"><span>Suggested for MIDI devices named</span>
+            <span class="suggest" cdkOverlayOrigin #suggestOrigin="cdkOverlayOrigin">
+              <input class="pc-input" [class.with-arrow]="devices().length" [class.open]="suggestOpen()" aria-label="Suggested for MIDI devices named"
+                     [value]="template().match?.portName ?? ''" (change)="setPortName($any($event.target).value)">
+              @if (devices().length) {
+                <button type="button" class="suggest-arrow" title="Connected MIDI devices" aria-label="Connected MIDI devices"
+                        (click)="suggestOpen.set(!suggestOpen())"><pc-icon name="chevron-down" [size]="13" [strokeWidth]="2.5"></pc-icon></button>
+              }
+            </span>
+            <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="suggestOrigin" [cdkConnectedOverlayOpen]="suggestOpen()"
+                         [cdkConnectedOverlayPositions]="below" [cdkConnectedOverlayHasBackdrop]="true" [cdkConnectedOverlayWidth]="266"
+                         cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                         (backdropClick)="suggestOpen.set(false)" (detach)="suggestOpen.set(false)">
+              <div class="list-panel wide" role="listbox">
+                @for (d of devices(); track d.id) {
+                  <button type="button" role="option" class="opt" (click)="suggestOpen.set(false); setPortName(d.name)"><span class="opt-label">{{ d.name }}</span></button>
+                }
+              </div>
+            </ng-template>
+          </div>
           <div class="row">
             <label class="field"><span>Width</span><input class="pc-input" type="number" min="1" [value]="template().layout.width" (change)="setLayout('width', $any($event.target).value)"></label>
             <label class="field"><span>Height</span><input class="pc-input" type="number" min="1" [value]="template().layout.height" (change)="setLayout('height', $any($event.target).value)"></label>

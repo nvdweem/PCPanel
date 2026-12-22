@@ -67,7 +67,7 @@ export class TemplateBuilderComponent {
   readonly encodings = ENCODINGS.map(e => ({ value: e.value, label: e.label }) as SelectOption);
   readonly recipes = RECIPES.map(r => ({ value: r.value, label: r.label }) as SelectOption);
   /** The kinds a control that sends something can be; Text display, Digits, Light and Meter only show. */
-  readonly kindOptions = KINDS.filter(k => !outputOnly(k.value)).map(k => ({ value: k.value, label: k.label }) as SelectOption);
+  readonly kindOptions = KINDS.filter(k => !outputOnly(k.value)).map(k => ({ value: k.value, label: SHORT_KIND[k.value] ?? k.label, icon: kindDrawing(k.value) }) as SelectOption);
   readonly fieldLabels = FIELD_LABELS;
   readonly channels: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: `Channel ${i + 1}` }));
 
@@ -856,6 +856,8 @@ export class TemplateBuilderComponent {
   // ── learning ────────────────────────────────────────────────────────────
 
   readonly learnListOpen = signal(false);
+  /** The list of connected MIDI devices beside "Suggested for MIDI devices named". */
+  readonly suggestOpen = signal(false);
   /** The pointer is on the (?) of Learn from device, or the button has the keyboard focus. */
   readonly learnHelp = signal(false);
   readonly learningName = computed(() => this.devices().find(d => d.id === this.device())?.name ?? 'the device');
@@ -1215,4 +1217,23 @@ function tileDrawing(kind: ControlKind): TemplatePreview {
     values: { 0: kind === 'fader' ? 90 : 150 },
     lights: kind === 'led' ? { 0: 'on' } : {},
   };
+}
+
+/** The Kind list's drawing of `kind`, on whole pixels in 23 × 23; Button, Touch and Pad are equally wide. */
+function kindDrawing(kind: ControlKind): string {
+  const body = '#2E333C';
+  const edge = '#6A707B';
+  const light = '#B9BEC7';
+  const shapes: Partial<Record<ControlKind, string>> = {
+    fader: `<rect x="11" y="2" width="1" height="19" fill="${edge}"/><rect x="7" y="13" width="9" height="5" rx="1" fill="${light}"/>`,
+    knob: `<circle cx="11.5" cy="11.5" r="8" fill="${body}" stroke="${edge}"/><line x1="11.5" y1="11.5" x2="11.5" y2="5" stroke="${light}" stroke-width="1.5" stroke-linecap="round"/>`,
+    encoder: `<circle cx="11.5" cy="11.5" r="10.5" fill="none" stroke="${edge}" stroke-dasharray="1 2"/><circle cx="11.5" cy="11.5" r="7" fill="${body}" stroke="${edge}"/>`
+      + `<line x1="11.5" y1="11.5" x2="11.5" y2="6" stroke="${light}" stroke-width="1.5" stroke-linecap="round"/>`,
+    wheel: `<circle cx="11.5" cy="11.5" r="10.5" fill="${body}" stroke="${edge}"/><circle cx="15" cy="7" r="2" fill="#0B0C0F"/>`,
+    button: `<rect x="2.5" y="7.5" width="18" height="8" rx="2" fill="${body}" stroke="${edge}"/>`,
+    touch: `<rect x="2.5" y="7.5" width="18" height="8" rx="4" fill="none" stroke="${edge}" stroke-dasharray="2 1.5"/><circle cx="11.5" cy="11.5" r="1.5" fill="${light}"/>`,
+    pad: `<rect x="2.5" y="3.5" width="18" height="16" rx="2" fill="${body}" stroke="${edge}"/>`,
+  };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 23 23">${shapes[kind] ?? ''}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

@@ -41,6 +41,13 @@
 .tile-text.screen-text { top: 10px; padding-left: 4px; font-size: 7px; line-height: 9px; color: #5FD47E; text-align: left; }
 .tile-text.digits { top: 12px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 1px; color: #FF6A3D; }
 .tile-print { font-size: 9px; letter-spacing: .08em; font-weight: 600; color: #8A909B; }
+.suggest { position: relative; display: flex; }
+.suggest .pc-input.with-arrow { padding-right: 34px; }
+.suggest .pc-input.open { border-color: var(--accent-border-2); }
+.suggest-arrow { position: absolute; right: 6px; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 6px;
+  border: none; background: none; color: var(--text-3); cursor: pointer; }
+.suggest-arrow:hover { color: var(--text-1); }
+.list-panel.wide { width: 100%; }
 .list-panel { width: 196px; box-sizing: border-box; display: flex; flex-direction: column; padding: 5px;
   background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
   .opt { display: flex; align-items: center; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-soft);

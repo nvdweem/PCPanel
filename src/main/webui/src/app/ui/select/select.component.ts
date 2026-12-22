@@ -42,7 +42,7 @@ class ManagedOption<T> implements Highlightable {
             role="combobox" [attr.aria-expanded]="open()" (click)="toggle()" (keydown)="onKey($event)">
       @if (microLabel()) { <span class="micro-label">{{ microLabel() }}</span> }
       <ng-content select="[selectPrefix]"></ng-content>
-      @if (selectedIcon(); as icon) { <img class="ico" [src]="icon" alt=""> }
+      @if (triggerIcon() && selectedIcon(); as icon) { <img class="ico" [src]="icon" alt=""> }
       <span class="val" [style.font-family]="selectedFont()">{{ selectedLabel() }}</span>
       <pc-icon name="chevron-down" [size]="13" [strokeWidth]="2.5"></pc-icon>
     </button>
@@ -69,7 +69,7 @@ class ManagedOption<T> implements Highlightable {
                     [attr.aria-selected]="item.opt.value === value()" [disabled]="item.disabled"
                     (click)="pick(item.opt)" (mouseenter)="setActive(i)">
               @if (item.opt.status) { <pc-status-dot [kind]="item.opt.status" [size]="7"></pc-status-dot> }
-              @if (item.opt.icon) { <img class="ico" [src]="item.opt.icon" alt=""> }
+              @if (item.opt.icon) { <img class="ico" [class.drawing]="iconSize() > 18" [src]="item.opt.icon" alt="" [style.width.px]="iconSize()" [style.height.px]="iconSize()"> }
               <span class="opt-label" [style.font-family]="item.opt.font">{{ item.opt.label }}</span>
               @if (item.opt.hint) { <span class="hint">{{ item.opt.hint }}</span> }
               @if (item.opt.badge) { <span class="badge">{{ item.opt.badge }}</span> }
@@ -102,6 +102,9 @@ class ManagedOption<T> implements Highlightable {
     .micro-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: .04em; }
     .val { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ico { width: 18px; height: 18px; object-fit: contain; flex: none; }
+    /* A larger drawing keeps the row's height: it reaches into the row's padding. */
+    .ico.drawing { margin: -6px 5px -6px 0; }
+    .ico.drawing ~ .opt-label { text-box: trim-both cap alphabetic; }
     .group { padding: 8px 11px 4px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--text-3); text-transform: uppercase; }
     pc-icon { color: var(--text-2); }
     .panel {
@@ -142,6 +145,10 @@ export class SelectComponent<T = string> {
   readonly valueChange = output<T>();
   readonly placeholder = input<string>('Select…');
   readonly microLabel = input<string>('');
+  /** Size of the options' icons; above 18 they are drawings that reach into the row's padding. */
+  readonly iconSize = input<number>(18);
+  /** Show the chosen option's icon in the button too. */
+  readonly triggerIcon = input<boolean>(true);
   readonly block = input<boolean>(false);
   readonly panelWidth = input<number | string>('auto');
   readonly footerLabel = input<string>('');
