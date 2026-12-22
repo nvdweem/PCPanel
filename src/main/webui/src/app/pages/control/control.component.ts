@@ -339,8 +339,23 @@ export class ControlComponent {
   readonly hasActions = computed(() => !this.isLogo() && !this.isOutput());
   /** Whether the control has actions: a display or light only shows something, and a button the template gives no message sends nothing. */
   readonly controlActs = computed(() => this.hasActions() && !this.layoutItem()?.silent);
-  /** What the Actions view says for a control without actions. */
-  readonly noActionsText = computed(() => `${this.isOutput() ? 'The ' + lowerFirst(this.title()) : this.title()} cannot have actions`);
+  /** What the Actions view says for a control without actions: what it does and where that is set, where the app knows. */
+  readonly noActionsText = computed(() => {
+    const item = this.layoutItem();
+    const name = this.isOutput() ? 'The ' + lowerFirst(this.title()) : this.title();
+    if (item && this.isOutput() && (item.kind === 'display' || item.kind === 'segmentDisplay')) return `${name} shows text. Set it under Outputs.`;
+    if (item && this.isOutput() && item.kind === 'led') return `${name} is on, off or blinking. Set it under Outputs.`;
+    if (item?.silent && item.switchesTo) {
+      const layout = this.caps.descriptor()?.layout;
+      const nameOf = (id: string) => layout?.functions?.find(f => f.id === id)?.name ?? id;
+      // with a second button that switches back to normal, each button switches one way
+      const oneWay = layout?.items.some(i => i !== item && i.switchesTo === 'normal');
+      return oneWay || item.switchesTo === 'normal'
+        ? `${name} switches the device to ${nameOf(item.switchesTo)}.`
+        : `${name} switches the device between ${nameOf('normal')} and ${nameOf(item.switchesTo)}.`;
+    }
+    return `${name} cannot have actions`;
+  });
   /** A control without actions (the logo, a display) makes its own view the choice, however the page was opened. */
   private readonly ownViewChosen = effect(() => {
     if (!this.hasActions()) {
