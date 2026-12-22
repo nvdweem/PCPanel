@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, MidiDeviceDto, MidiTemplateInfoDto, OutputSetting, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
+import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, MidiDeviceDto, MidiDeviceStatusDto, MidiTemplateInfoDto, OutputSetting, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
 
 /**
  * Percent-encodes one URL path segment. Profile names are user-chosen free text, and the browser
@@ -40,6 +40,32 @@ export class DeviceService {
   /** Runs the MIDI device from template {@code templateId}, or learns its controls when null. */
   setMidiTemplate(id: string, templateId: string | null): Observable<void> {
     return this.http.put<void>(`/api/midi/devices/${seg(id)}/template`, { templateId });
+  }
+
+  /** Adds a MIDI device with template {@code templateId}, or a new, empty one when null; resolves to the template it runs. */
+  addMidiDevice(id: string, templateId: string | null, learn: boolean): Observable<MidiTemplateInfoDto> {
+    return this.http.post<MidiTemplateInfoDto>(`/api/midi/devices/${seg(id)}/add`, { templateId, learn });
+  }
+
+  removeMidiDevice(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/midi/devices/${seg(id)}`);
+  }
+
+  setMidiLearning(id: string, on: boolean): Observable<void> {
+    return this.http.put<void>(`/api/midi/devices/${seg(id)}/learning`, { on });
+  }
+
+  setMidiConnected(id: string, on: boolean): Observable<void> {
+    return this.http.put<void>(`/api/midi/devices/${seg(id)}/connected`, { on });
+  }
+
+  midiStatus(): Observable<Record<string, MidiDeviceStatusDto>> {
+    return this.http.get<Record<string, MidiDeviceStatusDto>>('/api/midi/status');
+  }
+
+  /** The names of the devices that run template {@code id}. */
+  midiTemplateDevices(id: string): Observable<string[]> {
+    return this.http.get<string[]>(`/api/midi/templates/${seg(id)}/devices`);
   }
 
   listSerialPorts(): Observable<SerialPortDto[]> {

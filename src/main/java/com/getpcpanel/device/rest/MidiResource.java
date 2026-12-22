@@ -84,7 +84,11 @@ public class MidiResource {
             return refused(new IllegalArgumentException("No MIDI template " + templateId));
         }
         try {
-            midi().setTemplate(id, templateId);
+            if (templateId == null) {
+                midi().newTemplate(id); // every device has a template: none chosen is a new, empty one
+            } else {
+                midi().setTemplate(id, templateId);
+            }
         } catch (IllegalArgumentException e) {
             throw new NotFoundException(e.getMessage());
         }

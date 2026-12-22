@@ -954,6 +954,20 @@ class MidiProviderTest {
     }
 
     @Test
+    void changingToANewTemplateGivesTheDeviceAnEmptyOne(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        transport.addInput("nanoKONTROL", "Korg");
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        var first = provider.add(id, null, false);
+
+        var templateId = provider.newTemplate(id);
+
+        assertNotEquals(first, templateId);
+        assertTrue(provider.templates.find(templateId).orElseThrow().controls().isEmpty());
+        assertEquals(templateId, provider.templateIdOf(id));
+    }
+
+    @Test
     void aControlUsedWhileLearningIsAddedToTheTemplate(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
         provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
         transport.addInput("nanoKONTROL", "Korg");

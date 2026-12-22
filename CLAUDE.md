@@ -324,8 +324,18 @@ through the teVirtualMIDI driver that loopMIDI installs; Linux: a desktop Linux 
 WSL's kernel nor GitHub's Linux runners have sound support) or, on macOS, in the macOS native tests workflow. With Windows MIDI Services an opened input
 starts receiving a moment after it opens.
 
-**MIDI templates (`device/provider/midi/template/`):** a MIDI device either learns its controls as they are used, or
-runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
+**MIDI devices are opened only once added** (`MidiProvider.add`, `POST /api/midi/devices/{id}/add`, which makes a
+`DeviceSave`; `wanted()` skips the others and those with `midi.disconnected`), and are removed with
+`DELETE /api/midi/devices/{id}`. The sidebar's gear (`features/midi-device/device-gear.component.ts`) switches learning
+(`midi.learn`) and the connection, changes the template (`null` gives the device a new, empty one: `newTemplate`) and
+removes the device; `GET /api/midi/status` gives each device's template and flags. While learning, a control the template
+lacks is added to it as it is used (`MidiProvider.learnOnUse` → `TemplateLearning.add`: the next free spot, four to a
+row, the template growing downward; a CC button that turns out to be a knob is changed); a built-in template is first
+copied and the device moved to the copy. A device added without a template gets an empty one named after its port
+(`TemplateLearning.empty`), and a device whose template is deleted gets a new empty one (`templateGone`).
+
+**MIDI templates (`device/provider/midi/template/`):** a MIDI device saved before templates (no `midi.template`) still
+learns its controls in a mode of its own; every other one runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,
 `pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels) and accepts (output
 *recipes*: `sameAsInput`, `noteLed`, `ccValue`, `mackieRing`, `mackieScribble`, `mackieTimecode`, `mackieMeter`, `sysex` patterns), and a
@@ -353,7 +363,7 @@ never overlap (`MidiProvider.nextFreeIndex`); a template switch is one save, and
 whose stored template differs from the one it runs (an undo), or whose template was edited
 (`MidiProvider.templatesChanged`, compared by content); a builder save passes its control renames (`?rename=old:new`), which
 `MidiProvider.renameControls` carries over to the `tpl.<id>` indices of every device running the template. The **template builder** (route `midi/templates/:id`, `new` for a
-new one; reached from *Add device → MIDI*) learns a device through `MidiLearnService` (one polled session per device;
+new one; reached from *Add device → MIDI* and the device gear) learns a device through `MidiLearnService` (one polled session per device;
 `MidiProvider.learn` hands it every message; `LearnedSource` guesses the kind and binding), tries an output on the device
 (`MidiProvider.testOutput`: level 25 % → 75 %, light on → off, text "PCPanel"), and saves, deletes, imports (a taken id
 becomes `<id>-copy`) and shares templates (`MidiResource`, the share link from `DiscussionLinks`). Setups a template

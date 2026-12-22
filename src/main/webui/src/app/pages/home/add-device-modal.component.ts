@@ -3,17 +3,17 @@ import { Router } from '@angular/router';
 import { DeviceService } from '../../services/device.service';
 import {
   IconComponent, ModalComponent, SegmentedComponent, SegmentOption,
-  SelectComponent, SelectOption, SpinnerComponent, ToastService,
+  SelectComponent, SelectOption, SpinnerComponent, SplitButtonComponent, ToastService,
 } from '../../ui';
+import { midiTemplateOptions, NEW_TEMPLATE } from '../../features/midi-device/midi-templates';
+import { MidiStatusService } from '../../features/midi-device/midi-status.service';
+import { SelectedDeviceService } from '../../services/selected-device.service';
 import { MidiDeviceDto, MidiTemplateInfoDto, SerialPortDto } from '../../models/generated/backend.types';
 
 const BAUD_OPTIONS: SelectOption<number>[] = [9600, 19200, 38400, 57600, 115200]
   .map(b => ({ value: b, label: String(b) }));
 
 type SerialKind = 'maple' | 'deej' | 'midi';
-
-/** The template choice that learns a MIDI device's controls as they are used. */
-const LEARN = '';
 
 const KIND_OPTIONS: SegmentOption<SerialKind>[] = [
   { value: 'maple', label: 'PCPanel Maple' },
@@ -35,7 +35,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
 @Component({
   selector: 'app-add-device-modal',
   standalone: true,
-  imports: [ModalComponent, SelectComponent, SegmentedComponent, SpinnerComponent, IconComponent],
+  imports: [ModalComponent, SelectComponent, SegmentedComponent, SpinnerComponent, IconComponent, SplitButtonComponent],
   template: `
     <pc-modal [open]="open()" heading="Add a device" [width]="380" (dismiss)="close()">
       <div class="add-body">
@@ -75,10 +75,6 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
             <span class="field-label">Template</span>
             <pc-select [block]="true" [options]="templateOptions()" [(value)]="templateId" [panelWidth]="320"></pc-select>
           </label>
-          <div class="template-links">
-            <button type="button" class="pc-btn ghost small" (click)="openBuilder('new')">Build a template</button>
-            <button type="button" class="pc-btn ghost small" [disabled]="!templateId()" (click)="openBuilder(templateId()!)">Edit this template</button>
-          </div>
         } @else {
         <label class="field">
           <span class="field-label">Serial port</span>
@@ -123,15 +119,23 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
 
         <div class="actions">
           <button class="pc-btn ghost" (click)="close()">Cancel</button>
-          <button class="pc-btn primary" [disabled]="(kind() === 'midi' ? !midiId() : !port()) || saving()" (click)="confirm()">
-            @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> } Add device
-          </button>
+          @if (kind() === 'midi') {
+            <!-- A new template almost always needs the editor; an existing one is ready to use. -->
+            <pc-split-button [label]="newTemplate() ? 'Add and edit' : 'Add'" [more]="[newTemplate() ? 'Add and learn' : 'Add and edit']"
+                             moreLabel="More ways to add" [disabled]="!midiId() || saving()"
+                             (run)="addMidi(newTemplate() ? 'edit' : 'add')" (pick)="addMidi($event === 'Add and learn' ? 'learn' : 'edit')">
+              @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> }
+            </pc-split-button>
+          } @else {
+            <button class="pc-btn primary" [disabled]="!port() || saving()" (click)="confirm()">
+              @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> } Add device
+            </button>
+          }
         </div>
       </div>
     </pc-modal>
   `,
   styles: [`
-    .template-links { display: flex; gap: 6px; margin-top: -4px; }
     .add-body { width: 332px; display: flex; flex-direction: column; gap: 14px; }
     .lead { font-size: 12.5px; color: var(--text-2); line-height: 1.5; margin: 0; }
     .field { display: flex; flex-direction: column; gap: 6px; }
@@ -174,25 +178,17 @@ export class AddDeviceModalComponent {
   readonly midiTemplates = signal<MidiTemplateInfoDto[]>([]);
   readonly loadingMidi = signal(false);
   readonly midiId = signal<string | undefined>(undefined);
-  readonly templateId = signal<string | undefined>(LEARN);
+  readonly templateId = signal<string | undefined>(NEW_TEMPLATE);
+  readonly newTemplate = computed(() => this.templateId() === NEW_TEMPLATE);
+  private readonly statuses = inject(MidiStatusService);
+  private readonly facade = inject(SelectedDeviceService);
 
   readonly midiOptions = computed<SelectOption[]>(() =>
     this.midiDevices().map(d => ({ value: d.id, label: d.name, hint: d.problem ? 'in use' : d.connected ? undefined : 'not open' })));
   readonly midiProblem = computed(() => this.midiDevices().find(d => d.id === this.midiId())?.problem ?? null);
-  /** Templates made for the chosen device first, then the others, then learning the controls. */
-  readonly templateOptions = computed<SelectOption[]>(() => {
-    const device = this.midiDevices().find(d => d.id === this.midiId());
-    const suggested = new Set((device?.suggestions ?? []).map(t => t.id));
-    const all = this.midiTemplates();
-    const stored = device?.templateId;
-    const elsewhere = stored && !all.some(t => t.id === stored) ? [{ value: stored, label: stored }] : []; // a template this computer lacks
-    return [
-      ...elsewhere,
-      ...all.filter(t => suggested.has(t.id)).map(t => ({ value: t.id, label: t.name, badge: 'MATCH' })),
-      ...all.filter(t => !suggested.has(t.id)).map(t => ({ value: t.id, label: t.name, hint: t.builtIn ? undefined : 'yours' })),
-      { value: LEARN, label: 'Learn controls as they are used' },
-    ];
-  });
+  /** A new template first, then those made for the chosen device, then the others. */
+  readonly templateOptions = computed<SelectOption[]>(() =>
+    midiTemplateOptions(this.midiTemplates(), this.midiDevices().find(d => d.id === this.midiId())));
 
   readonly portOptions = computed<SelectOption[]>(() =>
     this.ports().map(p => ({ value: p.port, label: p.port, hint: p.description })));
@@ -248,14 +244,10 @@ export class AddDeviceModalComponent {
   pickMidi(id: string | undefined): void {
     this.midiId.set(id);
     const device = this.midiDevices().find(d => d.id === id);
-    this.templateId.set(device?.templateId ?? device?.suggestions[0]?.id ?? LEARN);
+    this.templateId.set(device?.templateId ?? device?.suggestions[0]?.id ?? NEW_TEMPLATE);
   }
 
   confirm(): void {
-    if (this.kind() === 'midi') {
-      this.confirmMidi();
-      return;
-    }
     const port = this.port();
     if (!port || this.saving()) return;
     this.saving.set(true);
@@ -276,15 +268,25 @@ export class AddDeviceModalComponent {
     });
   }
 
-  private confirmMidi(): void {
+  /**
+   * Adds the MIDI device: "add" and "learn" show it on Home (learning switched on with "learn"), "edit" opens its template
+   * in the editor.
+   */
+  addMidi(then: 'add' | 'edit' | 'learn'): void {
     const id = this.midiId();
     if (!id || this.saving()) return;
     this.saving.set(true);
-    this.deviceService.setMidiTemplate(id, this.templateId() || null).subscribe({
-      next: () => {
+    const template = this.newTemplate() ? null : this.templateId() ?? null;
+    this.deviceService.addMidiDevice(id, template, then === 'learn').subscribe({
+      next: added => {
         this.saving.set(false);
-        this.toast.show('Device added', { kind: 'success' });
+        this.statuses.refresh();
         this.close();
+        if (then === 'edit') this.router.navigate(['/midi/templates', added.id], { queryParams: { device: id } });
+        else {
+          this.facade.select(id);
+          this.router.navigate(['/']);
+        }
       },
       error: () => {
         this.saving.set(false);
@@ -295,17 +297,5 @@ export class AddDeviceModalComponent {
 
   close(): void {
     this.dismiss.emit();
-  }
-
-  /** The template builder, for template `id` ('new' for a new one), learning from the chosen device. */
-  openBuilder(id: string): void {
-    const device = this.midiDevices().find(d => d.id === this.midiId());
-    const queryParams: Record<string, string> = {};
-    if (device) {
-      queryParams['device'] = device.id;
-      if (id === 'new') queryParams['name'] = device.name;
-    }
-    this.close();
-    this.router.navigate(['/midi/templates', id], { queryParams });
   }
 }

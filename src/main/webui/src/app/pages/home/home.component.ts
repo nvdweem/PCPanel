@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
+import { MidiStatusService } from '../../features/midi-device/midi-status.service';
 import { SettingsService } from '../../services/settings.service';
 import { PlatformService } from '../../services/platform.service';
 import { DebugService } from '../../services/debug.service';
@@ -71,6 +72,9 @@ export class HomeComponent {
 
   /** A device whose template has a second function (Master, Layer B): the switch above it picks which one is drawn. */
   readonly hasFunctions = computed(() => !!this.selected()?.descriptor?.layout?.functions?.length);
+  private readonly midiStatus = inject(MidiStatusService);
+  /** A MIDI device whose template has no controls yet: it grows as the device is used, or in the editor. */
+  readonly emptyTemplate = computed(() => this.selected()?.descriptor?.layout?.items.length === 0);
   private readonly shownFunction = this.functions.shownFor(this.selectedSerial);
 
   constructor() {
@@ -135,6 +139,13 @@ export class HomeComponent {
     if (!item) return;
     const next = pressed ? afterPress(item, this.shownFunction()) : item.worksIn;
     if (next) this.functions.show(serial, next);
+  }
+
+  /** The selected MIDI device's template, in the editor. */
+  editTemplate(): void {
+    const serial = this.selectedSerial();
+    const templateId = serial ? this.midiStatus.of(serial)?.templateId : undefined;
+    if (templateId) this.router.navigate(['/midi/templates', templateId], { queryParams: { device: serial } });
   }
 
   onControlClick(e: ControlClick): void {

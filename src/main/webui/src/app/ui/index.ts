@@ -13,6 +13,7 @@ export type { ConnState } from './connection-dot/connection-dot.component';
 export { SelectComponent } from './select/select.component';
 export type { SelectOption } from './select/select.component';
 export { MenuComponent } from './menu/menu.component';
+export { SplitButtonComponent } from './split-button/split-button.component';
 export type { MenuItem } from './menu/menu.component';
 export { ModalComponent } from './modal/modal.component';
 export { ColorPickerComponent } from './color-picker/color-picker.component';

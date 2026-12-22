@@ -338,6 +338,19 @@ public class MidiProvider implements DeviceProvider {
         return template.id();
     }
 
+    /** Gives device {@code deviceId} a new, empty template named after it; returns its id. */
+    public synchronized String newTemplate(String deviceId) {
+        var cfg = persistedConfigFor(deviceId);
+        var name = nameOf(deviceId).orElseGet(() -> cfg == null ? null : cfg.get(CFG_NAME));
+        if (name == null) {
+            throw new IllegalArgumentException("No MIDI device " + deviceId);
+        }
+        var template = templates.saveUser(TemplateLearning.empty(name));
+        store(deviceId, template, c -> {
+        });
+        return template.id();
+    }
+
     /** Switches learning the controls the template lacks, as they are used, on or off for device {@code deviceId}. */
     public synchronized void setLearning(String deviceId, boolean on) {
         updateConfig(deviceId, cfg -> setFlag(cfg, CFG_LEARN, on));

@@ -110,10 +110,11 @@ export class AppFrameComponent {
   });
 
   /** A saved device that isn't connected can be forgotten, as can a manually added one (Deej, the PCPanel Maple);
-   *  a connected PCPanel or MIDI device is detected again, so it can't. */
+   *  a connected PCPanel is detected again, so it can't. A MIDI device is removed from its gear in the sidebar. */
   readonly removable = computed(() => {
     const d = this.device();
-    return !!d && (!d.connected || MANUAL_PROVIDERS.includes(d.descriptor?.providerId ?? ''));
+    if (!d || d.descriptor?.providerId === 'midi' || d.serial.startsWith('midi:')) return false;
+    return !d.connected || MANUAL_PROVIDERS.includes(d.descriptor?.providerId ?? '');
   });
 
   commitRename(value: string): void {
