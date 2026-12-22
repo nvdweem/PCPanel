@@ -43,6 +43,7 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
     /** Where a control that sends steps reads the current value: an entity, and its attribute (empty: its state). */
     @Nullable private final String readEntity;
     @Nullable private final String readAttribute;
+    @Nullable private final Boolean wrap;
 
     @JsonCreator
     public CommandHomeAssistantValue(
@@ -54,7 +55,8 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
             @JsonProperty("dialParams") DialCommandParams dialParams,
             @JsonProperty("stepValue") @Nullable Double stepValue,
             @JsonProperty("readEntity") @Nullable String readEntity,
-            @JsonProperty("readAttribute") @Nullable String readAttribute) {
+            @JsonProperty("readAttribute") @Nullable String readAttribute,
+            @JsonProperty("wrap") @Nullable Boolean wrap) {
         super(server);
         this.action = action;
         this.min = min;
@@ -64,6 +66,7 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
         this.stepValue = stepValue;
         this.readEntity = readEntity;
         this.readAttribute = readAttribute;
+        this.wrap = wrap;
     }
 
     @Override

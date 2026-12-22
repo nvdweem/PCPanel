@@ -145,8 +145,14 @@ type Cmd = Record<string, any>;
             </div>
           }
           @case ('toggle') {
-            <div class="row-between">
-              <span class="rlabel">{{ $any(f).label }}</span>
+            <div class="row-between toggle-row">
+              <span class="rlabel" [class.help-label]="$any(f).help">{{ $any(f).label }}
+                @if ($any(f).help) {
+                  <span class="help" tabindex="0" (mouseenter)="helpOpen.set($any(f).key)" (mouseleave)="helpOpen.set(null)"
+                        (focus)="helpOpen.set($any(f).key)" (blur)="helpOpen.set(null)"><pc-icon name="help-circle" [size]="13"></pc-icon></span>
+                  @if (helpOpen() === $any(f).key) { <div class="tip" role="tooltip">{{ $any(f).help }}</div> }
+                }
+              </span>
               <pc-toggle [value]="!!val($any(f).key)" [disabled]="toggleDisabled($any(f))" (valueChange)="set($any(f).key, $event)"></pc-toggle>
             </div>
           }
@@ -496,6 +502,7 @@ type Cmd = Record<string, any>;
     .group-head { position: relative; display: flex; align-items: center; height: 14px; }
     .group-head .micro-label { margin: 0; padding: 0; }
     .group-grid { display: grid; gap: 12px; }
+    .group-grid > .toggle-row { grid-column: 1 / -1; }
     .help { display: inline-flex; margin-left: 6px; color: var(--text-3); cursor: help; outline: none; }
     .help:hover, .help:focus-visible { color: var(--text-2); }
     .help-label { position: relative; display: inline-flex; align-items: center; }
@@ -1140,6 +1147,7 @@ function readingKey(source: StepReading, cmd: Cmd): string {
     case 'mqtt': return t('readTopic') ? 'mqtt:' + t('readTopic') + '\n' + t('readProperty') : '';
     case 'osc': return t('readAddress') ? 'osc:' + t('readAddress') : '';
     case 'ha': return t('readEntity') ? 'ha:' + String(cmd['server'] ?? '') + '\n' + t('readEntity') + '\n' + t('readAttribute') : '';
+    case 'http': return t('readUrl') ? 'http:' + t('readUrl') + '\n' + t('readProperty') : '';
   }
 }
 

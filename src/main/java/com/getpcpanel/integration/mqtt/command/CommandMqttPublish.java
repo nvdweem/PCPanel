@@ -45,8 +45,9 @@ public class CommandMqttPublish extends CommandValueOutput {
             @JsonProperty("dialParams") @Nullable DialCommandParams dialParams,
             @JsonProperty("stepValue") @Nullable Double stepValue,
             @JsonProperty("readTopic") @Nullable String readTopic,
-            @JsonProperty("readProperty") @Nullable String readProperty) {
-        super(min, max, formula, dialParams, stepValue);
+            @JsonProperty("readProperty") @Nullable String readProperty,
+            @JsonProperty("wrap") @Nullable Boolean wrap) {
+        super(min, max, formula, dialParams, stepValue, wrap);
         this.topic = topic;
         this.payload = payload;
         this.readTopic = readTopic;

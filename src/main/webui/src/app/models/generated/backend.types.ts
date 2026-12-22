@@ -259,6 +259,8 @@ export interface CommandHttpRequest extends CommandValueOutput {
     body?: string;
     headers?: string;
     method: string;
+    readProperty?: string;
+    readUrl?: string;
     url: string;
 }
 
@@ -1311,6 +1313,7 @@ export interface SteppedOutput {
     max?: number;
     min?: number;
     stepValue?: number;
+    wrap?: boolean;
 }
 
 export interface TemplateCatalogDto {

@@ -8,9 +8,9 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.StepReadingSource;
+import com.getpcpanel.commands.StepReadings;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -43,18 +43,6 @@ public class MqttStepReadings implements StepReadingSource {
 
     @Nullable
     Double number(byte[] payload, String property) {
-        var text = new String(payload, StandardCharsets.UTF_8).strip();
-        try {
-            if (property.isBlank()) {
-                return Double.valueOf(text);
-            }
-            JsonNode node = mapper.readTree(text);
-            for (var part : property.split("\\.")) {
-                node = node == null ? null : node.get(part);
-            }
-            return node == null || !node.isNumber() && !node.isTextual() ? null : Double.valueOf(node.asText());
-        } catch (Exception e) {
-            return null;
-        }
+        return StepReadings.number(mapper, new String(payload, StandardCharsets.UTF_8), property);
     }
 }

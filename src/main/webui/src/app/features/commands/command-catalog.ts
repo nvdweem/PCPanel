@@ -29,7 +29,8 @@ export type FieldDef = (
   | { kind: 'number'; key: string; label: string; min?: number; max?: number }
   | { kind: 'percent'; key: string; label: string }    // 0–100: number box beside a slider
   // enabledWhenReadable: the toggle is disabled unless an action in the nested Commands under this key has a readable level
-  | { kind: 'toggle'; key: string; label: string; enabledWhenReadable?: string }
+  // help: a (?) beside the label that explains it
+  | { kind: 'toggle'; key: string; label: string; enabledWhenReadable?: string; help?: string }
   | { kind: 'select'; key: string; label: string; options: { value: string; label: string }[] }
   // allowCustom: the options are suggestions; typed text that matches none is accepted as the value
   | { kind: 'select-live'; key: string; label: string; source: LiveSource; searchable?: boolean; allowCustom?: boolean }
@@ -54,8 +55,8 @@ export type FieldDef = (
   | { kind: 'group'; label: string; help?: string; cols?: number }  // a heading over the fields below it (in `cols` columns), with an optional (?)
 ) & { showWhen?: { key: string; equals: string }; slot?: CommandKind; steps?: boolean };
 
-/** Where an action on a control that sends steps reads its current value, as the backend names it (mqtt:, osc:, ha:). */
-export type StepReading = 'mqtt' | 'osc' | 'ha';
+/** Where an action on a control that sends steps reads its current value, as the backend names it (mqtt:, osc:, ha:, http:). */
+export type StepReading = 'mqtt' | 'osc' | 'ha' | 'http';
 
 const READ_HELP = 'A step only goes up or down, so the app has to know the current value. Fill in where it can read that. If you leave this empty, it goes on from the last value it sent.';
 
@@ -66,6 +67,7 @@ function rangeAndStep(): FieldDef[] {
     { kind: 'number', key: 'min', label: 'Lowest value', steps: true },
     { kind: 'number', key: 'max', label: 'Highest value', steps: true },
     { kind: 'number', key: 'stepValue', label: 'Change per step', steps: true },
+    { kind: 'toggle', key: 'wrap', label: 'Wrap around', help: 'After the highest value comes the lowest, and before the lowest comes the highest.', steps: true },
   ];
 }
 
@@ -318,6 +320,9 @@ const FIELD_DEFS: FieldDef_[] = [
       { kind: 'textarea', key: 'headers', label: 'Headers (one Name: Value per line)', rows: 3, placeholder: 'Content-Type: application/json\nAuthorization: Bearer …', template: true },
       { kind: 'textarea', key: 'body', label: 'Body', rows: 4, placeholder: '{ "value": {{ value }} }', template: true },
       ...positionMapping('x is 0..1 — e.g. x*255 or 2000+x*4000'),
+      { kind: 'group', label: 'READ THE CURRENT VALUE', help: READ_HELP, cols: 2, steps: true },
+      { kind: 'text', key: 'readUrl', label: 'URL', placeholder: 'http://wled.local/json/state', mono: true, now: { sent: 'url', reading: 'http' }, steps: true },
+      { kind: 'text', key: 'readProperty', label: 'Property, if it is JSON', placeholder: 'bri', mono: true, steps: true },
       ...rangeAndStep(),
     ],
   },

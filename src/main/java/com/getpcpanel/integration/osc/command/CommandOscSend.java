@@ -42,14 +42,15 @@ public class CommandOscSend extends CommandValueOutput {
             @JsonProperty("formula") @Nullable String formula,
             @JsonProperty("dialParams") @Nullable DialCommandParams dialParams,
             @JsonProperty("stepValue") @Nullable Double stepValue,
-            @JsonProperty("readAddress") @Nullable String readAddress) {
-        super(min, max, formula, dialParams, stepValue);
+            @JsonProperty("readAddress") @Nullable String readAddress,
+            @JsonProperty("wrap") @Nullable Boolean wrap) {
+        super(min, max, formula, dialParams, stepValue, wrap);
         this.address = address;
         this.readAddress = readAddress;
     }
 
     public CommandOscSend(String address, @Nullable Double min, @Nullable Double max, @Nullable String formula, @Nullable DialCommandParams dialParams) {
-        this(address, min, max, formula, dialParams, null, null);
+        this(address, min, max, formula, dialParams, null, null, null);
     }
 
     @Override

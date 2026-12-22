@@ -23,4 +23,13 @@ public interface SteppedOutput {
 
     /** What it sends to (a topic, an address, an action), which names the value it sent last. */
     String sentKey();
+
+    /** After the highest value comes the lowest, and before the lowest the highest; else it stops at both. */
+    @Nullable
+    Boolean getWrap();
+
+    /** Where it reads gives no answer: it goes on from the value it sent last, instead of sending nothing. */
+    default boolean noAnswerGoesOn() {
+        return false;
+    }
 }

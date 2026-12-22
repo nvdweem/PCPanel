@@ -19,7 +19,11 @@ class ValueStepsTest {
         serial = UUID.randomUUID().toString();
     }
 
-    private record Output(@Nullable Double getMin, @Nullable Double getMax, @Nullable Double getStepValue) implements SteppedOutput {
+    private record Output(@Nullable Double getMin, @Nullable Double getMax, @Nullable Double getStepValue, @Nullable Boolean getWrap) implements SteppedOutput {
+        Output(@Nullable Double min, @Nullable Double max, @Nullable Double step) {
+            this(min, max, step, null);
+        }
+
         @Override
         @Nullable
         public String readingKey() {
@@ -49,5 +53,16 @@ class ValueStepsTest {
         ValueSteps.next(serial, 2, output, 1);
         assertEquals(0.02d, ValueSteps.next(serial, 2, output, 1), 1e-9);
         assertEquals(1d, ValueSteps.next(serial, 2, output, 100));
+    }
+
+    @Test
+    @DisplayName("with wrap around, after the highest value comes the lowest, and before the lowest the highest")
+    void wrapsAround() {
+        var output = new Output(0d, 360d, 10d, true);
+        ValueSteps.next(serial, 3, output, 1); // 0
+        assertEquals(350d, ValueSteps.next(serial, 3, output, 35));
+        assertEquals(360d, ValueSteps.next(serial, 3, output, 2));
+        assertEquals(0d, ValueSteps.next(serial, 3, output, 1));
+        assertEquals(360d, ValueSteps.next(serial, 3, output, -1));
     }
 }

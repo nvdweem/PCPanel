@@ -428,7 +428,9 @@ jumps" is skipped, and `CommandDispatcher` adds up the steps of a control's wait
 *Stepped switch* (`CommandAnalogBands.step`, `wrap`) and *Action per step* take the steps as they are. The value outputs
 (MQTT, OSC, HTTP, Home Assistant value; `SteppedOutput`, `ValueSteps`) move between `min` and `max` by `stepValue`, from the
 value read where they read (`readingKey`, answered by a `StepReadingSource` per integration: `MqttService.watch`, the OSC
-listener, HA `GET /api/states`) or the value they sent last; reading but having received nothing they send nothing.
+listener, HA `GET /api/states`; HTTP is asked: `HttpStepReadings` GETs `readUrl` when a step needs it, i.e. after a pause
+of `READ_BACK_MS`, and without an answer goes on from the value sent last) or the value they sent last; reading but having
+received nothing they send nothing. With `wrap` a step past one end goes to that end, and from there to the other end.
 `GET /api/steps/now` feeds the editor's NOW line. The control page hides VALUE, the curve, trim and the input mapping for such a
 control, and `pc-command-fields [steps]` shows the step fields (catalog `steps: true|false`, `group` headings).
 A setup carries the response curves its controls use (`curves`); applying adds each to the library under its id, or a

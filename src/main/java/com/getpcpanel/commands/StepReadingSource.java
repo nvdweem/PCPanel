@@ -13,4 +13,10 @@ public interface StepReadingSource {
     /** The value last received for {@code what} (the key after the prefix), or null when nothing has come in; starts listening. */
     @Nullable
     Double latest(String what);
+
+    /** The current value for a step: {@link #latest} for a source that is told of changes, a fresh read for one that is asked. */
+    @Nullable
+    default Double read(String what) {
+        return latest(what);
+    }
 }

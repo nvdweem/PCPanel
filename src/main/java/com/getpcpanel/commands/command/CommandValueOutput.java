@@ -30,14 +30,16 @@ public abstract class CommandValueOutput extends Command implements DialAction, 
     @Nullable private final String formula;
     @Nullable private final DialCommandParams dialParams;
     @Nullable private final Double stepValue;
+    @Nullable private final Boolean wrap;
 
     protected CommandValueOutput(@Nullable Double min, @Nullable Double max, @Nullable String formula, @Nullable DialCommandParams dialParams,
-            @Nullable Double stepValue) {
+            @Nullable Double stepValue, @Nullable Boolean wrap) {
         this.min = min;
         this.max = max;
         this.formula = formula;
         this.dialParams = dialParams;
         this.stepValue = stepValue;
+        this.wrap = wrap;
     }
 
     @Override
