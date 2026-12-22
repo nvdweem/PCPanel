@@ -2,6 +2,7 @@ package com.getpcpanel.device.rest;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import javax.annotation.Nullable;
@@ -14,8 +15,11 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry.TemplateInfo;
 import com.getpcpanel.profile.setup.DiscussionLinks;
 import com.getpcpanel.profile.setup.dto.ShareLinkDto;
+import com.getpcpanel.rest.model.dto.AddMidiDeviceDto;
 import com.getpcpanel.rest.model.dto.LearnedSourceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
+import com.getpcpanel.rest.model.dto.MidiDeviceStatusDto;
+import com.getpcpanel.rest.model.dto.MidiSwitchDto;
 import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 
@@ -34,6 +38,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import one.util.streamex.EntryStream;
 import one.util.streamex.StreamEx;
 
 /**
@@ -86,6 +91,67 @@ public class MidiResource {
         return Response.noContent().build();
     }
 
+    /** Adds a MIDI device with its template (a new, empty one when none is named) and opens it. */
+    @POST
+    @Path("/devices/{id}/add")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response addDevice(@PathParam("id") String id, AddMidiDeviceDto body) {
+        try {
+            var templateId = midi().add(id, body == null ? null : body.templateId(), body != null && body.learn());
+            return Response.ok(templates.info(templateId).map(MidiResource::dto).orElseThrow()).build();
+        } catch (IllegalArgumentException e) {
+            return refused(e);
+        }
+    }
+
+    /** Removes a MIDI device and its actions; the template stays. */
+    @DELETE
+    @Path("/devices/{id}")
+    public Response removeDevice(@PathParam("id") String id) {
+        midi().remove(id);
+        return Response.noContent().build();
+    }
+
+    /** Switches learning controls as they are used on or off. */
+    @PUT
+    @Path("/devices/{id}/learning")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response setLearning(@PathParam("id") String id, MidiSwitchDto body) {
+        try {
+            midi().setLearning(id, body != null && body.on());
+        } catch (IllegalArgumentException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+        return Response.noContent().build();
+    }
+
+    /** Lets go of a MIDI device so another program can use it, or connects it again. */
+    @PUT
+    @Path("/devices/{id}/connected")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response setConnected(@PathParam("id") String id, MidiSwitchDto body) {
+        try {
+            midi().setConnected(id, body != null && body.on());
+        } catch (IllegalArgumentException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+        return Response.noContent().build();
+    }
+
+    /** Every added MIDI device's template, learning and connection choice, by device id. */
+    @GET
+    @Path("/status")
+    public Map<String, MidiDeviceStatusDto> statuses() {
+        return EntryStream.of(midi().statuses()).mapValues(s -> new MidiDeviceStatusDto(s.templateId(), s.learning(), s.disconnected())).toCustomMap(LinkedHashMap::new);
+    }
+
+    /** The names of the devices that run template {@code id}. */
+    @GET
+    @Path("/templates/{id}/devices")
+    public List<String> devicesUsing(@PathParam("id") String id) {
+        return midiIfPresent().map(m -> m.devicesUsing(id)).orElse(List.of());
+    }
+
     @GET
     @Path("/templates/{id}")
     @Produces(MediaType.TEXT_PLAIN)
@@ -121,7 +187,10 @@ public class MidiResource {
     @Path("/templates/{id}")
     public Response deleteTemplate(@PathParam("id") String id) {
         templates.deleteUser(id);
-        midiIfPresent().ifPresent(MidiProvider::templatesChanged);
+        midiIfPresent().ifPresent(midi -> {
+            midi.templateGone(id);
+            midi.templatesChanged();
+        });
         return Response.noContent().build();
     }
 

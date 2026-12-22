@@ -2,6 +2,7 @@ package com.getpcpanel.device.provider.midi;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +19,7 @@ import jakarta.enterprise.util.TypeLiteral;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
 
@@ -51,6 +53,18 @@ class MidiProviderTest {
             @Override public Save get() { return save; }
             @Override public void save() { saves.incrementAndGet(); }
         };
+        transport.onAdd = this::added; // only a device that was added opens
+    }
+
+    /** Adds the device on port {@code port}, as Add a device does, unless it was added already. */
+    private void added(String port) {
+        var id = MidiProvider.deviceIdFor(port);
+        if (save.getDeviceSave(id) == null) {
+            var ds = new com.getpcpanel.profile.DeviceSave(save, "midi", () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#0065FF"));
+            ds.setDisplayName(port);
+            ds.setProviderId(MidiProvider.PROVIDER_ID);
+            save.getDevices().put(id, ds);
+        }
     }
 
     private final java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
@@ -340,6 +354,8 @@ class MidiProviderTest {
 
     @Test
     void legacyJavaxIdIsAdopted() {
+        transport.onAdd = port -> {
+        }; // saved under the old id only
         var legacy = new com.getpcpanel.profile.DeviceSave(save, MidiProvider.PROVIDER_ID, () -> null);
         legacy.setProviderConfig(new java.util.LinkedHashMap<>(java.util.Map.of(MidiProvider.CFG_NAME, "nanoKONTROL", "cc7.ch0", "0")));
         save.getDevices().put("midi:nanoKONTROL | Korg", legacy);
@@ -908,6 +924,163 @@ class MidiProviderTest {
     }
 
     @Test
+    void aPortThatWasNotAddedStaysClosed() {
+        transport.onAdd = port -> {
+        };
+        transport.addInput("nanoKONTROL", "Korg");
+        provider.start();
+
+        assertTrue(events.all(DeviceConnectedEvent.class).isEmpty(), "another program can use it");
+        assertFalse(provider.detected().getFirst().connected());
+        assertNull(save.getDeviceSave(MidiProvider.deviceIdFor("nanoKONTROL")), "nothing is saved for it");
+    }
+
+    @Test
+    void addingWithoutATemplateMakesAnEmptyOneNamedAfterTheDevice(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        transport.onAdd = port -> {
+        };
+        transport.addInput("nanoKONTROL", "Korg");
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+
+        var templateId = provider.add(id, null, true);
+
+        var template = provider.templates.find(templateId).orElseThrow();
+        assertEquals("nanoKONTROL", template.name());
+        assertTrue(template.controls().isEmpty());
+        assertEquals(templateId, provider.templateIdOf(id));
+        assertTrue(provider.statuses().get(id).learning());
+        assertEquals("midi-template:" + templateId, events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
+    }
+
+    @Test
+    void aControlUsedWhileLearningIsAddedToTheTemplate(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        transport.addInput("nanoKONTROL", "Korg");
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        var templateId = provider.add(id, null, true);
+
+        transport.feed(0xB0, 7, 40);
+        transport.feed(0x90, 36, 127);
+
+        var controls = provider.templates.find(templateId).orElseThrow().controls();
+        assertEquals(List.of("cc7", "note36"), controls.stream().map(c -> c.id()).toList());
+        assertEquals("CC 7", controls.getFirst().label());
+        assertEquals(MidiTemplate.ControlKind.knob, controls.getFirst().kind());
+        assertEquals(MidiTemplate.ControlKind.button, controls.get(1).kind());
+        assertEquals(2, events.all(DeviceConnectedEvent.class).getLast().descriptor().layout().items().size(), "the drawing shows both");
+
+        transport.feed(0xB0, 7, 41);
+        assertEquals(1, events.all(KnobRotateEvent.class).size(), "a learned control runs its actions");
+    }
+
+    @Test
+    void learningOffLeavesTheTemplateAsItIs(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        transport.addInput("nanoKONTROL", "Korg");
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        var templateId = provider.add(id, null, false);
+
+        transport.feed(0xB0, 7, 40);
+
+        assertTrue(provider.templates.find(templateId).orElseThrow().controls().isEmpty());
+        assertFalse(provider.statuses().get(id).learning());
+    }
+
+    @Test
+    void learningOnABuiltInTemplateMovesTheDeviceToACopy(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        transport.addInput("nanoKONTROL", "Korg");
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        provider.add(id, "builtin", true);
+
+        transport.feed(0xB0, 7, 40);
+
+        var copy = provider.templateIdOf(id);
+        assertNotEquals("builtin", copy);
+        assertEquals("Built-in device copy", provider.templates.find(copy).orElseThrow().name());
+        assertEquals(3, provider.templates.find(copy).orElseThrow().controls().size());
+        assertEquals(2, provider.templates.find("builtin").orElseThrow().controls().size(), "the built-in stays as it is");
+    }
+
+    @Test
+    void aCcButtonThatTurnsOutToBeAKnobBecomesOne(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        transport.addInput("nanoKONTROL", "Korg");
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        var templateId = provider.add(id, null, true);
+
+        transport.feed(0xB0, 7, 127);
+        assertEquals(MidiTemplate.ControlKind.button, provider.templates.find(templateId).orElseThrow().controls().getFirst().kind());
+        transport.feed(0xB0, 7, 90);
+        transport.feed(0xB0, 7, 80);
+
+        assertEquals(MidiTemplate.ControlKind.knob, provider.templates.find(templateId).orElseThrow().controls().getFirst().kind());
+    }
+
+    @Test
+    void aDisconnectedDeviceStaysClosedUntilConnected() {
+        var id = startAndOpenOne();
+        events.clear();
+
+        provider.setConnected(id, false);
+        provider.rescan();
+
+        assertNotNull(events.first(DeviceDisconnectedEvent.class));
+        assertTrue(events.all(DeviceConnectedEvent.class).isEmpty(), "it stays closed");
+        assertTrue(provider.statuses().get(id).disconnected());
+
+        provider.setConnected(id, true);
+        assertNotNull(events.first(DeviceConnectedEvent.class));
+    }
+
+    @Test
+    void aRemovedDeviceIsClosedAndForgotten() {
+        var id = startAndOpenOne();
+        events.clear();
+        transport.onAdd = port -> {
+        };
+
+        provider.remove(id);
+        provider.rescan();
+
+        assertNotNull(events.first(DeviceDisconnectedEvent.class));
+        assertNull(save.getDeviceSave(id));
+        assertTrue(events.all(DeviceConnectedEvent.class).isEmpty());
+    }
+
+    @Test
+    void aDeviceWhoseTemplateIsDeletedGetsAnEmptyOne(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+        transport.addInput("nanoKONTROL", "Korg");
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        var templateId = provider.add(id, null, false);
+        assertEquals(List.of("nanoKONTROL"), provider.devicesUsing(templateId));
+
+        provider.templates.deleteUser(templateId);
+        provider.templateGone(templateId);
+
+        var now = provider.templateIdOf(id);
+        assertNotEquals(templateId, now);
+        assertTrue(provider.templates.find(now).orElseThrow().controls().isEmpty());
+    }
+
+    @Test
+    void learningFromADeviceThatWasNotAddedOpensItForAsLongAsItLasts() throws Exception {
+        transport.onAdd = port -> {
+        };
+        transport.addInput("nanoKONTROL", "Korg");
+        var seen = new ArrayList<MidiTransport.MidiMessage>();
+
+        var handle = provider.learn(MidiProvider.deviceIdFor("nanoKONTROL"), seen::add).orElseThrow();
+        transport.feed(0xB0, 7, 10);
+        handle.close();
+
+        assertEquals(1, seen.size());
+        assertTrue(events.all(DeviceConnectedEvent.class).isEmpty(), "it is not added by it");
+    }
+
+    @Test
     void renamingAControlKeepsItsIndex() {
         var id = startAndOpenOne();
         provider.setTemplate(id, "feedback");
@@ -1092,8 +1265,13 @@ class MidiProviderTest {
         boolean failListing;
         int failOpens;
 
+        /** Called with each port plugged in. */
+        java.util.function.Consumer<String> onAdd = id -> {
+        };
+
         void addInput(String id, String vendor) {
             ports.add(new MidiPortInfo(id, id, true, false));
+            onAdd.accept(id);
         }
 
         void removeInput(String id) {

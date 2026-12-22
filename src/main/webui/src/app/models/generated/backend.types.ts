@@ -13,6 +13,11 @@ export interface AddMapleDeviceDto {
     port: string;
 }
 
+export interface AddMidiDeviceDto {
+    learn: boolean;
+    templateId?: string;
+}
+
 export interface AnalogBand {
     color?: string;
     commands?: Commands;
@@ -956,6 +961,16 @@ export interface MidiDeviceDto {
     problem?: string;
     suggestions: MidiTemplateInfoDto[];
     templateId?: string;
+}
+
+export interface MidiDeviceStatusDto {
+    disconnected: boolean;
+    learning: boolean;
+    templateId?: string;
+}
+
+export interface MidiSwitchDto {
+    on: boolean;
 }
 
 export interface MidiTemplateInfoDto {

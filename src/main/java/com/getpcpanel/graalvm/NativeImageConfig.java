@@ -175,6 +175,7 @@ import com.getpcpanel.rest.model.dto.LightingTraceStateDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
 import com.getpcpanel.rest.model.dto.DeviceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
+import com.getpcpanel.rest.model.dto.MidiDeviceStatusDto;
 import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import com.getpcpanel.rest.model.dto.OnboardingDto;
@@ -449,6 +450,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         // MIDI REST DTOs serialized by Jackson
         MidiDeviceDto.class,
         MidiDeviceDto[].class,
+        MidiDeviceStatusDto.class,
         MidiTemplateInfoDto.class,
         MidiTemplateInfoDto[].class,
         SetMidiTemplateDto.class,
