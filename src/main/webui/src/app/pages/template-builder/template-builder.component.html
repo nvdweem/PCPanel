@@ -131,12 +131,13 @@
           }
           @for (c of shownControls(); track c.id) {
             <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="isSelected(c.id)"
+                 [class.dim]="choosingPress() && !takesPress(c.id)"
                  [style.left.%]="c.rect.x / template().layout.width * 100" [style.top.%]="c.rect.y / template().layout.height * 100"
                  [style.width.%]="c.rect.w / template().layout.width * 100" [style.height.%]="c.rect.h / template().layout.height * 100"
                  [class.pressed]="(level(c) ?? 0) > 0 && (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad')"
                  tabindex="0" role="button" [attr.aria-label]="(c.label || c.id) + ', ' + c.kind" [attr.aria-pressed]="isSelected(c.id)"
                  [title]="c.label || c.id"
-                 (focus)="isSelected(c.id) || pick(c.id)"
+                 (focus)="isSelected(c.id) || choosingPress() || pick(c.id)"
                  (pointerdown)="startDrag($event, c.id, 'move')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
               <span class="resize" (pointerdown)="startDrag($event, c.id, 'resize')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()"></span>
             </div>
@@ -180,8 +181,11 @@
           <label class="field"><span>Id</span><input class="pc-input mono" [value]="c.id" (change)="renameSelected($any($event.target).value)"></label>
           @if (!outputOnly(c.kind)) {
             <label class="field"><span>Kind</span>
-              <pc-select [block]="true" [options]="kindOptions" [iconSize]="23" [triggerIcon]="false" [value]="c.kind" (valueChange)="setKind($event)"></pc-select>
+              <pc-select [block]="true" [options]="selectedKindOptions()" [iconSize]="23" [triggerIcon]="false" [value]="choosingPress() ? 'press' : c.kind" (valueChange)="setKind($event)"></pc-select>
             </label>
+          }
+          @if (choosingPress()) {
+            <div class="field"><span>Which knob</span><div class="pc-input choose-hint">Click it, or turn it</div></div>
           }
           @if (c.kind === 'button') {
             <label class="field"><span>Switches to</span>
@@ -268,6 +272,9 @@
                   <input class="pc-input" type="number" min="0" max="127" [value]="push.number" (change)="setPush('number', $any($event.target).value)">
                 </label>
               </div>
+            }
+            @if (c.push) {
+              <button class="pc-btn ghost separate" (click)="separatePress()">Make it a separate button</button>
             }
           </div>
         }

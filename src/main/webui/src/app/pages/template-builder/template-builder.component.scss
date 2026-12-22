@@ -76,6 +76,10 @@
 .handle.sel { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-tint); background-color: var(--accent-tint); }
 .handle:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .handle.pressed { background-color: var(--accent-tint); }
+.handle.dim { background-color: color-mix(in srgb, var(--canvas) 65%, transparent); cursor: default; }
+.handle.dim:hover { box-shadow: none; }
+.choose-hint { display: flex; align-items: center; border-color: var(--accent-border-2); color: var(--text-2); }
+.separate { width: 100%; justify-content: center; margin-top: 14px; }
 .handle.deco:hover { outline: 1px dashed var(--line-2); box-shadow: none; }
 .handle.deco.sel { outline: 1px solid var(--accent); box-shadow: none; background: none; }
 .handle .resize { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; cursor: nwse-resize; opacity: 0;

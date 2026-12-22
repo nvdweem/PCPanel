@@ -68,6 +68,12 @@ export class TemplateBuilderComponent {
   readonly recipes = RECIPES.map(r => ({ value: r.value, label: r.label }) as SelectOption);
   /** The kinds a control that sends something can be; Text display, Digits, Light and Meter only show. */
   readonly kindOptions = KINDS.filter(k => !outputOnly(k.value)).map(k => ({ value: k.value, label: SHORT_KIND[k.value] ?? k.label, icon: kindDrawing(k.value) }) as SelectOption);
+  /** The Kind list of a control: for one that sends a press, while the template has a knob or encoder, "Press of a knob" last. */
+  readonly selectedKindOptions = computed<SelectOption[]>(() => {
+    const c = this.selected();
+    return c && this.sendsPress(c) && this.template().controls.some(k => k.kind === 'knob' || k.kind === 'encoder')
+      ? [...this.kindOptions, { value: PRESS_OF_KNOB, label: 'Press of a knob' }] : this.kindOptions;
+  });
   readonly fieldLabels = FIELD_LABELS;
   readonly channels: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: `Channel ${i + 1}` }));
 
@@ -312,6 +318,10 @@ export class TemplateBuilderComponent {
    */
   @HostListener('window:keydown', ['$event'])
   canvasKeys(event: KeyboardEvent): void {
+    if (this.choosingPress()) {
+      if (event.key === 'Escape') { event.preventDefault(); this.choosingPress.set(null); }
+      if (!(event.ctrlKey || event.metaKey)) return; // nothing else happens while a knob is chosen; undo still works
+    }
     const el = event.target as HTMLElement | null;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
       || el.closest('.inspector, pc-select, [role=listbox], [role=dialog]'))) return;
@@ -476,6 +486,13 @@ export class TemplateBuilderComponent {
   }
 
   setKind(kind: string): void {
+    const choosing = this.choosingPress();
+    this.choosingPress.set(null);
+    if (kind === PRESS_OF_KNOB) {
+      this.choosingPress.set(this.selectedId());
+      return;
+    }
+    if (choosing && kind === this.selected()?.kind) return; // back to what it was: the button stays
     const id = this.selectedId();
     if (id) this.guessed.delete(id); // a kind picked by hand is never changed by learning
     this.editSelected(c => {
@@ -614,6 +631,10 @@ export class TemplateBuilderComponent {
   startDrag(event: PointerEvent, target: Target, mode: 'move' | 'resize'): void {
     event.stopPropagation();
     event.preventDefault();
+    if (this.choosingPress()) { // a click on a knob that can take the press chooses it; nothing is dragged
+      if (typeof target === 'string' && this.takesPress(target)) this.makePress(target);
+      return;
+    }
     releaseFocus();
     if (event.shiftKey && typeof target === 'string' && mode === 'move') {
       this.toggleSelected(target);
@@ -661,6 +682,7 @@ export class TemplateBuilderComponent {
   ];
 
   pick(target: Target | null): void {
+    if (this.choosingPress()) return; // nothing is selected while a knob is chosen
     this.alsoSelected.set([]);
     if (typeof target === 'number') {
       this.selectedId.set(null);
@@ -770,6 +792,7 @@ export class TemplateBuilderComponent {
   private boxStart?: { x: number; y: number };
 
   startBox(event: PointerEvent): void {
+    if (this.choosingPress()) return;
     releaseFocus();
     this.pick(null);
     const at = this.layoutPoint(event);
@@ -1090,6 +1113,10 @@ export class TemplateBuilderComponent {
       if (source.key.startsWith('pc:')) continue; // a program change is no control
       const kind = source.kind as ControlKind;
       const known = this.controlFor(source);
+      if (this.choosingPress()) { // turning a knob chooses it; nothing else is learned meanwhile
+        if (known && sourceKey(known.input) === source.key && this.takesPress(known.id)) this.makePress(known.id);
+        continue;
+      }
       if (!known) {
         let id = '';
         const shown = this.shownFunction();
@@ -1119,6 +1146,51 @@ export class TemplateBuilderComponent {
   /** Knobs, encoders and wheels can be pressed, like a PCPanel knob. */
   pressable(c: ControlJson): boolean {
     return c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel';
+  }
+
+  /** The control learned as a button that is being made the press of a knob: the knob is chosen on the canvas. */
+  readonly choosingPress = signal<string | null>(null);
+
+  /** A control that sends a press (a note, or a control change that is on or off). */
+  sendsPress(c: ControlJson): boolean {
+    return (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad') && (c.input?.type === 'note' || c.input?.type === 'ccButton');
+  }
+
+  /** A knob or encoder without a press of its own can take one. */
+  takesPress(id: string): boolean {
+    const c = this.template().controls.find(x => x.id === id);
+    return !!c && (c.kind === 'knob' || c.kind === 'encoder') && !c.push;
+  }
+
+  /** The button being chosen for becomes the press of knob `knobId`: it is gone, and the knob is selected. One undo takes it back. */
+  private makePress(knobId: string): void {
+    const buttonId = this.choosingPress();
+    this.choosingPress.set(null);
+    this.edit(t => {
+      const button = t.controls.find(c => c.id === buttonId);
+      const knob = t.controls.find(c => c.id === knobId);
+      if (!button?.input || !knob) return;
+      knob.push = { type: button.input.type, channel: button.input.channel, number: button.input.number };
+      t.controls = t.controls.filter(c => c !== button);
+      forgetFunction(t, button.id);
+    });
+    this.pick(knobId);
+  }
+
+  /** The selected knob's press becomes a button again, at the next free spot with the same message, and is selected. */
+  separatePress(): void {
+    const knobId = this.selectedId();
+    let id = '';
+    this.edit(t => {
+      const knob = t.controls.find(c => c.id === knobId);
+      if (!knob?.push) return;
+      const push = knob.push;
+      knob.push = undefined;
+      id = addLearned(t, 'button', { type: push.type, channel: push.channel, number: push.number });
+      const shown = this.shownFunction();
+      if (shown !== NORMAL_FUNCTION) t.controls[t.controls.length - 1].worksIn = shown;
+    });
+    if (id) this.pick(id);
   }
 
   readonly pushTypes: SelectOption[] = [
@@ -1390,6 +1462,8 @@ function bounds(rects: RectJson[]): RectJson {
 
 /** The marker the Icon select uses for "show nothing" (`hideLabel`). */
 const HIDDEN = '-';
+/** The last item of the Kind list of a control that sends a press. */
+const PRESS_OF_KNOB = 'press';
 
 function shapeOf(t: TemplateJson, target: Target): { rect: RectJson } | undefined {
   return typeof target === 'number' ? t.layout.decorations?.[target] : t.controls.find(c => c.id === target);
