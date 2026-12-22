@@ -66,7 +66,8 @@
   background-color: #0E1014; background-image: linear-gradient(180deg, #121419, #0C0D11); overflow: hidden; }
 /* A faint grid to place things by, over the device's own surface. */
 .canvas::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 2% 4%; }
+  background-image: radial-gradient(circle, rgba(255,255,255,0.07) 1px, transparent 1.5px);
+  background-size: var(--dot, 8px) var(--dot, 8px); background-position: calc(var(--dot, 8px) / -2) calc(var(--dot, 8px) / -2); }
 .drawing { position: absolute; inset: 0; pointer-events: none; }
 /* Handles: invisible over the drawing; hover outlines, the picked one is boxed in amber as on the control page. */
 .handle { position: absolute; box-sizing: border-box; border-radius: 6px; cursor: grab; user-select: none; z-index: 1; outline: none; }
@@ -84,6 +85,11 @@
   background: var(--accent-tint); border: 1px solid var(--accent); color: var(--accent-text); font-size: 12px; }
 .landing { position: absolute; z-index: 3; pointer-events: none; border: 1px dashed var(--accent); border-radius: 6px; }
 .landing.round { border-radius: 50%; }
+.box { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--accent); background: var(--accent-tint); border-radius: 2px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.row-btns:has(.pc-icon-btn) { gap: 6px; }
+.ed-card .fl { font-size: 11.5px; color: var(--text-2); margin: 14px 0 8px; display: block; }
+.ed-card h4 + .fl { margin-top: 2px; }
 .guide { position: absolute; z-index: 3; pointer-events: none; background: var(--accent); opacity: .7; }
 .guide.v { top: 0; bottom: 0; width: 1px; }
 .guide.h { left: 0; right: 0; height: 1px; }

@@ -77,6 +77,16 @@ export class TemplateBuilderComponent {
   readonly builtIn = signal(false);
   readonly dirty = signal(false);
   readonly selectedId = signal<string | null>(null);
+  /** The other controls selected with {@link selectedId} (Shift-click, or a box dragged over them); they move together. */
+  readonly alsoSelected = signal<string[]>([]);
+  readonly selection = computed(() => {
+    const id = this.selectedId();
+    return id === null ? [] : [id, ...this.alsoSelected().filter(x => x !== id)];
+  });
+  readonly multiple = computed(() => this.selection().length > 1);
+  isSelected(id: string): boolean {
+    return this.selection().includes(id);
+  }
   readonly selected = computed(() => this.template().controls.find(c => c.id === this.selectedId()) ?? null);
   /** The picked decoration's place in the layout's list; a control and a decoration are never picked at once. */
   readonly selectedDeco = signal<number | null>(null);
@@ -296,7 +306,8 @@ export class TemplateBuilderComponent {
 
   /**
    * Keys for the canvas: Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y undo and redo; Delete or Backspace removes what is selected, the
-   * arrow keys move it (with Shift resize it), Escape lets go of it. Inside a field of the side panel keys stay the field's.
+   * arrow keys move it one dot (with Shift resize it), Escape lets go of it, and typing a letter starts renaming the
+   * selected control. Inside a field of the side panel keys stay the field's.
    */
   @HostListener('window:keydown', ['$event'])
   canvasKeys(event: KeyboardEvent): void {
@@ -304,16 +315,35 @@ export class TemplateBuilderComponent {
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
       || el.closest('.inspector, pc-select, [role=listbox], [role=dialog]'))) return;
     if (!(event.ctrlKey || event.metaKey || event.altKey)) {
-      if (event.defaultPrevented || el?.classList.contains('handle')) return; // a focused handle handles its own keys
+      if (event.defaultPrevented) return;
       const target: Target | null = this.selectedDeco() ?? this.selectedId();
       if (target === null) return;
       if (event.key === 'Escape') { this.selectedDeco.set(null); this.selectedId.set(null); return; }
+      if (typeof target === 'string' && !this.multiple() && event.key.length === 1 && event.key !== ' ') {
+        event.preventDefault();
+        this.typeName(event.key);
+        return;
+      }
       this.nudge(event, target);
       return;
     }
     const key = event.key.toLowerCase();
     if (key === 'z' && !event.shiftKey) { event.preventDefault(); this.undo(); }
     else if ((key === 'z' && event.shiftKey) || key === 'y') { event.preventDefault(); this.redo(); }
+  }
+
+  private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
+
+  /** Typing with a control selected renames it: the Name field takes the focus with what was typed as the new name. */
+  private typeName(typed: string): void {
+    this.setLabel(typed);
+    setTimeout(() => {
+      const field = this.nameField()?.nativeElement;
+      if (!field) return;
+      field.value = typed;
+      field.focus();
+      field.setSelectionRange(typed.length, typed.length);
+    });
   }
 
   private editSelected(change: (c: ControlJson) => void, group?: string): void {
@@ -383,12 +413,13 @@ export class TemplateBuilderComponent {
   }
 
   removeSelected(): void {
-    const id = this.selectedId();
+    const ids = this.selection();
     this.edit(t => {
-      t.controls = t.controls.filter(c => c.id !== id);
-      if (id) forgetFunction(t, id);
+      t.controls = t.controls.filter(c => !ids.includes(c.id));
+      ids.forEach(id => forgetFunction(t, id));
     });
     this.selectedId.set(null);
+    this.alsoSelected.set([]);
   }
 
   renameSelected(value: string): void {
@@ -518,25 +549,15 @@ export class TemplateBuilderComponent {
 
   // ── canvas ──────────────────────────────────────────────────────────────
 
-  private drag?: { target: Target; mode: 'move' | 'resize'; startX: number; startY: number; rect: RectJson; scale: number; moving: boolean };
-  /** The edges and centers a drag lines up with, in layout units, drawn as guides while dragging. */
-  readonly guides = signal<{ x: number[]; y: number[] }>({ x: [], y: [] });
-
-  private scale(): number {
-    const el = this.canvas()?.nativeElement;
-    return el ? el.clientWidth / this.template().layout.width : 1;
-  }
-
-  private grid(): number {
-    return Math.max(this.template().layout.width / 100, 0.25);
-  }
+  /** The distance between the dots of the canvas, in layout units: what the arrow keys move and the grid snaps to. */
+  readonly dot = computed(() => this.template().layout.width / DOTS_ACROSS);
 
   private snap(v: number): number {
-    const grid = this.grid();
-    return Math.round(v / grid) * grid;
+    const dot = this.dot();
+    return Math.round(v / dot) * dot;
   }
 
-  /** Arrow keys move the focused control one step, with Shift they resize it; Delete removes it. */
+  /** Arrow keys move what is selected one dot, with Shift they resize it; Delete removes it. */
   nudge(event: KeyboardEvent, target: Target): void {
     const steps: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -548,36 +569,91 @@ export class TemplateBuilderComponent {
     if (!step) return;
     event.preventDefault();
     const { width, height } = this.template().layout;
-    const unit = this.grid();
+    const unit = this.dot();
+    const targets: Target[] = typeof target === 'string' ? this.selection() : [target];
     this.edit(t => {
-      const c = shapeOf(t, target);
-      if (!c) return;
-      if (event.shiftKey) {
+      if (!event.shiftKey) {
+        const shapes = targets.map(x => shapeOf(t, x)).filter(c => !!c);
+        const box = bounds(shapes.map(c => c.rect));
+        const dx = clamp(step[0] * unit, -box.x, width - box.x - box.w);
+        const dy = clamp(step[1] * unit, -box.y, height - box.y - box.h);
+        shapes.forEach(c => { c.rect.x += dx; c.rect.y += dy; });
+        return;
+      }
+      for (const x of targets) {
+        const c = shapeOf(t, x);
+        if (!c) continue;
         c.rect.w = clamp(c.rect.w + step[0] * unit, 0.5, width - c.rect.x);
         c.rect.h = clamp(c.rect.h + step[1] * unit, 0.5, height - c.rect.y);
-        if (typeof target === 'string' && isRound((c as ControlJson).kind)) c.rect.h = c.rect.w = Math.min(Math.max(c.rect.w, c.rect.h), width - c.rect.x, height - c.rect.y);
-      } else {
-        c.rect.x = clamp(c.rect.x + step[0] * unit, 0, width - c.rect.w);
-        c.rect.y = clamp(c.rect.y + step[1] * unit, 0, height - c.rect.h);
+        if (typeof x === 'string' && isRound((c as ControlJson).kind)) c.rect.h = c.rect.w = Math.min(Math.max(c.rect.w, c.rect.h), width - c.rect.x, height - c.rect.y);
       }
     }, 'nudge');
+  }
+
+  private drag?: {
+    target: Target; mode: 'move' | 'resize'; startX: number; startY: number; rect: RectJson; scale: number; moving: boolean;
+    /** Where each of the other selected controls was when the drag began: they move with the dragged one. */
+    group: { id: string; rect: RectJson }[];
+  };
+  /** The edges, centers and gaps a drag snaps to, in layout units, drawn as guides while dragging. */
+  readonly guides = signal<{ x: number[]; y: number[] }>({ x: [], y: [] });
+
+  private scale(): number {
+    const el = this.canvas()?.nativeElement;
+    return el ? el.clientWidth / this.template().layout.width : 1;
   }
 
   startDrag(event: PointerEvent, target: Target, mode: 'move' | 'resize'): void {
     event.stopPropagation();
     event.preventDefault();
     releaseFocus();
-    this.pick(target);
+    if (event.shiftKey && typeof target === 'string' && mode === 'move') {
+      this.toggleSelected(target);
+      if (!this.isSelected(target)) return;
+    } else if (!(typeof target === 'string' && this.isSelected(target) && mode === 'move')) {
+      this.pick(target);
+    } else {
+      this.selectedId.set(target); // the dragged one leads; the others stay selected
+    }
     const shape = shapeOf(this.template(), target);
     if (!shape) return;
     (event.target as HTMLElement).setPointerCapture(event.pointerId);
-    this.drag = { target, mode, startX: event.clientX, startY: event.clientY, rect: { ...shape.rect }, scale: this.scale(), moving: false };
+    const group = mode === 'move' && typeof target === 'string'
+      ? this.selection().filter(id => id !== target).flatMap(id => {
+        const c = this.template().controls.find(x => x.id === id);
+        return c ? [{ id, rect: { ...c.rect } }] : [];
+      }) : [];
+    this.drag = { target, mode, startX: event.clientX, startY: event.clientY, rect: { ...shape.rect }, scale: this.scale(), moving: false, group };
+  }
+
+  /** Shift-click: adds a control to the selection, or takes it out. */
+  private toggleSelected(id: string): void {
+    const now = this.selection();
+    if (now.includes(id)) {
+      const rest = now.filter(x => x !== id);
+      this.selectedId.set(rest[0] ?? null);
+      this.alsoSelected.set(rest.slice(1));
+    } else {
+      this.selectedDeco.set(null);
+      this.selectedId.set(now[0] ?? id);
+      this.alsoSelected.set(now.length ? [...now.slice(1), id] : []);
+    }
   }
 
   /** Picks a control (by id) or a decoration (by its place in the list). */
   readonly releaseFocus = releaseFocus;
+  readonly DOTS_ACROSS = DOTS_ACROSS;
+  readonly ALIGNS: { side: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'; label: string; icon: IconName }[] = [
+    { side: 'left', label: 'Left', icon: 'align-left' },
+    { side: 'center', label: 'Center', icon: 'align-center' },
+    { side: 'right', label: 'Right', icon: 'align-right' },
+    { side: 'top', label: 'Top', icon: 'align-top' },
+    { side: 'middle', label: 'Middle', icon: 'align-middle' },
+    { side: 'bottom', label: 'Bottom', icon: 'align-bottom' },
+  ];
 
   pick(target: Target | null): void {
+    this.alsoSelected.set([]);
     if (typeof target === 'number') {
       this.selectedId.set(null);
       this.selectedDeco.set(target);
@@ -588,9 +664,8 @@ export class TemplateBuilderComponent {
   }
 
   /**
-   * Moves or resizes by whole grid steps from where the shape was, so a shape off the grid keeps its place relative to
-   * the grid, and lines it up with the edges and centers of the others when it comes close. Nothing moves until the
-   * pointer has gone a few pixels, so a click only picks.
+   * Moves or resizes, snapping to the edges, centers and gaps of nearby controls, else to the dots; with Alt it goes where
+   * the pointer puts it. Nothing moves until the pointer has gone a few pixels, so a click only picks.
    */
   moveDrag(event: PointerEvent): void {
     const d = this.drag;
@@ -603,45 +678,72 @@ export class TemplateBuilderComponent {
       this.checkpoint();
       this.lastGroup = 'drag';
     }
-    // Where the pointer puts it: lined up with a neighbor when one is close, else on the grid.
+    const free = event.altKey;
     const rawX = px / d.scale;
     const rawY = py / d.scale;
     const t = this.template();
     const { width, height } = t.layout;
     const current = shapeOf(t, d.target);
     if (!current) return;
-    const others = otherRects(t, d.target);
+    const moving = new Set<Target>([d.target, ...d.group.map(g => g.id)]);
+    const others = otherRects(t, moving);
     const near = ALIGN_PX / d.scale;
     const rect = { ...current.rect };
     const guides: { x: number[]; y: number[] } = { x: [], y: [] };
     if (d.mode === 'move') {
-      const x = d.rect.x + rawX;
-      const y = d.rect.y + rawY;
-      const ax = align([x, x + rect.w / 2, x + rect.w], others.flatMap(o => [o.x, o.x + o.w / 2, o.x + o.w]), near);
-      const ay = align([y, y + rect.h / 2, y + rect.h], others.flatMap(o => [o.y, o.y + o.h / 2, o.y + o.h]), near);
-      rect.x = ax ? x + ax.shift : this.snap(x);
-      rect.y = ay ? y + ay.shift : this.snap(y);
-      if (ax) guides.x.push(ax.line);
-      if (ay) guides.y.push(ay.line);
-      rect.x = clamp(rect.x, 0, width - rect.w);
-      rect.y = clamp(rect.y, 0, height - rect.h);
-    } else {
-      const right = d.rect.x + d.rect.w + rawX;
-      const bottom = d.rect.y + d.rect.h + rawY;
+      // The dragged control with the others selected: the box they make snaps, and stays inside the layout.
+      const box = bounds([{ ...d.rect }, ...d.group.map(g => g.rect)]);
+      const x = box.x + rawX;
+      const y = box.y + rawY;
+      let bx = x;
+      let by = y;
+      if (!free) {
+        const ax = align([x, x + box.w / 2, x + box.w], others.flatMap(o => [o.x, o.x + o.w / 2, o.x + o.w]), near)
+          ?? gapAlign(x, box.w, others.filter(o => o.y < y + box.h && y < o.y + o.h).map(o => ({ a: o.x, b: o.x + o.w })), near);
+        const ay = align([y, y + box.h / 2, y + box.h], others.flatMap(o => [o.y, o.y + o.h / 2, o.y + o.h]), near)
+          ?? gapAlign(y, box.h, others.filter(o => o.x < x + box.w && x < o.x + o.w).map(o => ({ a: o.y, b: o.y + o.h })), near);
+        bx = ax ? x + ax.shift : this.snap(x);
+        by = ay ? y + ay.shift : this.snap(y);
+        if (ax) guides.x.push(...ax.lines);
+        if (ay) guides.y.push(...ay.lines);
+      }
+      bx = clamp(bx, 0, width - box.w);
+      by = clamp(by, 0, height - box.h);
+      const dx = bx - box.x;
+      const dy = by - box.y;
+      rect.x = d.rect.x + dx;
+      rect.y = d.rect.y + dy;
+      this.guides.set(guides);
+      if (rect.x === current.rect.x && rect.y === current.rect.y) return;
+      this.edit(next => {
+        const c = shapeOf(next, d.target);
+        if (c) c.rect = rect;
+        for (const g of d.group) {
+          const o = next.controls.find(x => x.id === g.id);
+          if (o) o.rect = { ...g.rect, x: g.rect.x + dx, y: g.rect.y + dy };
+        }
+      }, 'drag');
+      return;
+    }
+    const right = d.rect.x + d.rect.w + rawX;
+    const bottom = d.rect.y + d.rect.h + rawY;
+    let r = right;
+    let b = bottom;
+    if (!free) {
       const ax = align([right], others.flatMap(o => [o.x, o.x + o.w]), near);
       const ay = align([bottom], others.flatMap(o => [o.y, o.y + o.h]), near);
-      rect.w = Math.max(0.5, (ax ? right + ax.shift : this.snap(right)) - rect.x);
-      rect.h = Math.max(0.5, (ay ? bottom + ay.shift : this.snap(bottom)) - rect.y);
-      if (ax) guides.x.push(ax.line);
-      if (ay) guides.y.push(ay.line);
-      rect.w = clamp(rect.w, 0.5, width - rect.x);
-      rect.h = clamp(rect.h, 0.5, height - rect.y);
-      if (typeof d.target === 'string' && isRound((current as ControlJson).kind)) {
-        rect.w = rect.h = Math.min(Math.max(rect.w, rect.h), width - rect.x, height - rect.y); // a round control stays round
-      }
+      r = ax ? right + ax.shift : this.snap(right);
+      b = ay ? bottom + ay.shift : this.snap(bottom);
+      if (ax) guides.x.push(...ax.lines);
+      if (ay) guides.y.push(...ay.lines);
+    }
+    rect.w = clamp(r - rect.x, 0.5, width - rect.x);
+    rect.h = clamp(b - rect.y, 0.5, height - rect.y);
+    if (typeof d.target === 'string' && isRound((current as ControlJson).kind)) {
+      rect.w = rect.h = Math.min(Math.max(rect.w, rect.h), width - rect.x, height - rect.y); // a round control stays round
     }
     this.guides.set(guides);
-    if (rect.x === current.rect.x && rect.y === current.rect.y && rect.w === current.rect.w && rect.h === current.rect.h) return;
+    if (rect.w === current.rect.w && rect.h === current.rect.h) return;
     this.edit(x => {
       const c = shapeOf(x, d.target);
       if (c) c.rect = rect;
@@ -652,6 +754,94 @@ export class TemplateBuilderComponent {
     this.drag = undefined;
     this.lastGroup = undefined;
     this.guides.set({ x: [], y: [] });
+  }
+
+  // ── a box dragged over the canvas selects the controls it touches ──────
+
+  readonly box = signal<RectJson | null>(null);
+  private boxStart?: { x: number; y: number };
+
+  startBox(event: PointerEvent): void {
+    releaseFocus();
+    this.pick(null);
+    const at = this.layoutPoint(event);
+    if (!at) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.boxStart = at;
+  }
+
+  moveBox(event: PointerEvent): void {
+    const start = this.boxStart;
+    if (!start) return;
+    const r = this.canvas()?.nativeElement.getBoundingClientRect();
+    if (!r) return;
+    const scale = this.scale();
+    const { width, height } = this.template().layout;
+    const x = clamp((event.clientX - r.left) / scale, 0, width);
+    const y = clamp((event.clientY - r.top) / scale, 0, height);
+    this.box.set({ x: Math.min(x, start.x), y: Math.min(y, start.y), w: Math.abs(x - start.x), h: Math.abs(y - start.y) });
+  }
+
+  endBox(): void {
+    const box = this.box();
+    this.boxStart = undefined;
+    this.box.set(null);
+    if (!box || box.w * this.scale() < DRAG_START_PX && box.h * this.scale() < DRAG_START_PX) return;
+    const hit = this.shownControls().filter(c => overlaps(c.rect, box)).map(c => c.id);
+    this.selectedDeco.set(null);
+    this.selectedId.set(hit[0] ?? null);
+    this.alsoSelected.set(hit.slice(1));
+  }
+
+  // ── several controls: align, space evenly, same size ──────────────────
+
+  /** Lines the selected controls up with the box they make: its left, center or right, top, middle or bottom. */
+  alignSelection(side: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'): void {
+    const ids = this.selection();
+    this.edit(t => {
+      const cs = t.controls.filter(c => ids.includes(c.id));
+      const b = bounds(cs.map(c => c.rect));
+      for (const c of cs) {
+        if (side === 'left') c.rect.x = b.x;
+        if (side === 'center') c.rect.x = b.x + (b.w - c.rect.w) / 2;
+        if (side === 'right') c.rect.x = b.x + b.w - c.rect.w;
+        if (side === 'top') c.rect.y = b.y;
+        if (side === 'middle') c.rect.y = b.y + (b.h - c.rect.h) / 2;
+        if (side === 'bottom') c.rect.y = b.y + b.h - c.rect.h;
+      }
+    });
+  }
+
+  /** Spaces the selected controls evenly between the first and the last, in a row or in a column. */
+  spaceSelection(axis: 'row' | 'column'): void {
+    const ids = this.selection();
+    const [pos, size] = axis === 'row' ? ['x', 'w'] as const : ['y', 'h'] as const;
+    this.edit(t => {
+      const cs = t.controls.filter(c => ids.includes(c.id)).sort((a, b) => a.rect[pos] - b.rect[pos]);
+      if (cs.length < 3) return;
+      const first = cs[0].rect;
+      const last = cs[cs.length - 1].rect;
+      const gap = (last[pos] + last[size] - first[pos] - cs.reduce((n, c) => n + c.rect[size], 0)) / (cs.length - 1);
+      let at = first[pos] + first[size] + gap;
+      for (const c of cs.slice(1, -1)) {
+        c.rect[pos] = at;
+        at += c.rect[size] + gap;
+      }
+    });
+  }
+
+  /** Gives the selected controls the size of the one selected first. */
+  sameSize(): void {
+    const ids = this.selection();
+    const lead = this.template().controls.find(c => c.id === ids[0])?.rect;
+    if (!lead) return;
+    const { width, height } = this.template().layout;
+    this.edit(t => {
+      for (const c of t.controls.filter(x => ids.includes(x.id))) {
+        c.rect.w = Math.min(lead.w, width - c.rect.x);
+        c.rect.h = Math.min(lead.h, height - c.rect.y);
+      }
+    });
   }
 
   // ── adding by dragging in ───────────────────────────────────────────────
@@ -1110,7 +1300,10 @@ export class TemplateBuilderComponent {
 
   private readonly selectionKept = effect(() => {
     const id = this.selectedId();
-    if (id && !this.template().controls.some(c => c.id === id)) untracked(() => this.selectedId.set(null));
+    const controls = this.template().controls;
+    if (id && !controls.some(c => c.id === id)) untracked(() => this.selectedId.set(null));
+    const also = this.alsoSelected();
+    if (also.some(x => !controls.some(c => c.id === x))) untracked(() => this.alsoSelected.set(also.filter(x => controls.some(c => c.id === x))));
   });
 }
 
@@ -1124,6 +1317,8 @@ const GROUP_MS = 1500;
 const DRAG_START_PX = 4;
 /** How close, in pixels, an edge or center comes before it lines up with another's. */
 const ALIGN_PX = 6;
+/** How many dots the canvas has across: the grid things snap to, and an arrow key's step. */
+const DOTS_ACROSS = 50;
 const SHORT_KIND: Partial<Record<ControlKind, string>> = {
   encoder: 'Encoder', wheel: 'Jog', touch: 'Touch', display: 'Text display', segmentDisplay: 'Digits',
 };
@@ -1132,24 +1327,54 @@ function isRound(kind: ControlKind): boolean {
   return kind === 'knob' || kind === 'encoder' || kind === 'wheel';
 }
 
-/** Every other shape's rectangle: what a dragged one lines up with. */
-function otherRects(t: TemplateJson, target: Target): RectJson[] {
+/** The rectangles of the shapes that are not being moved: what a dragged one lines up with. */
+function otherRects(t: TemplateJson, moving: Set<Target>): RectJson[] {
   return [
-    ...t.controls.filter(c => c.id !== target).map(c => c.rect),
-    ...(t.layout.decorations ?? []).filter((_, i) => i !== target).map(d => d.rect),
+    ...t.controls.filter(c => !moving.has(c.id)).map(c => c.rect),
+    ...(t.layout.decorations ?? []).filter((_, i) => !moving.has(i)).map(d => d.rect),
   ];
 }
 
 /** The smallest shift (within `near`) that puts one of `mine` on one of `lines`, and that line. */
-function align(mine: number[], lines: number[], near: number): { shift: number; line: number } | null {
-  let best: { shift: number; line: number } | null = null;
+function align(mine: number[], lines: number[], near: number): { shift: number; lines: number[] } | null {
+  let best: { shift: number; lines: number[] } | null = null;
   for (const m of mine) {
     for (const l of lines) {
       const shift = l - m;
-      if (Math.abs(shift) <= near && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, line: l };
+      if (Math.abs(shift) <= near && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, lines: [l] };
     }
   }
   return best;
+}
+
+/**
+ * Snaps a span at `start`, `size` long, to the gap its neighbors in the same row (or column) keep between them: the
+ * smallest shift within `near` that puts it that far from the neighbor before or after it. The lines are its edges there.
+ */
+function gapAlign(start: number, size: number, row: { a: number; b: number }[], near: number): { shift: number; lines: number[] } | null {
+  const sorted = [...row].sort((p, q) => p.a - q.a);
+  const gaps = new Set<number>();
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i].a - sorted[i - 1].b;
+    if (gap > 0) gaps.add(Math.round(gap * 1000) / 1000);
+  }
+  let best: { shift: number; lines: number[] } | null = null;
+  for (const gap of gaps) {
+    for (const n of sorted) {
+      for (const at of [n.b + gap, n.a - gap - size]) {
+        const shift = at - start;
+        if (Math.abs(shift) <= near && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, lines: [at, at + size] };
+      }
+    }
+  }
+  return best;
+}
+
+/** The box around `rects`. */
+function bounds(rects: RectJson[]): RectJson {
+  const x = Math.min(...rects.map(r => r.x));
+  const y = Math.min(...rects.map(r => r.y));
+  return { x, y, w: Math.max(...rects.map(r => r.x + r.w)) - x, h: Math.max(...rects.map(r => r.y + r.h)) - y };
 }
 
 /** The marker the Icon select uses for "show nothing" (`hideLabel`). */

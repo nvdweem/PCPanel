@@ -97,7 +97,8 @@
     <section class="center">
       <div class="canvas-wrap" #canvasWrap>
         <div class="canvas" #canvas [class.learning]="learning()" [style.width.px]="canvasWidth()" [style.aspect-ratio]="template().layout.width + ' / ' + template().layout.height"
-             (pointerdown)="releaseFocus(); pick(null)">
+             [style.--dot.px]="canvasWidth() / DOTS_ACROSS"
+             (pointerdown)="startBox($event)" (pointermove)="moveBox($event)" (pointerup)="endBox()" (pointercancel)="endBox()">
           <!-- The template drawn as the device page draws it; the handles above it only pick, move and resize. -->
           @if (canvasWidth() > 0) {
             <pc-template-device class="drawing" [preview]="preview()" [shownFunction]="shownFunction()" [width]="canvasWidth()" [bare]="true" [flat]="true"></pc-template-device>
@@ -107,6 +108,10 @@
           }
           @for (g of guides().y; track $index) {
             <div class="guide h" [style.top.%]="g / template().layout.height * 100"></div>
+          }
+          @if (box(); as b) {
+            <div class="box" [style.left.%]="b.x / template().layout.width * 100" [style.top.%]="b.y / template().layout.height * 100"
+                 [style.width.%]="b.w / template().layout.width * 100" [style.height.%]="b.h / template().layout.height * 100"></div>
           }
           @if (placing()?.landing; as l) {
             <div class="landing" [class.round]="!placing()!.deco && (placing()!.kind === 'knob' || placing()!.kind === 'encoder' || placing()!.kind === 'wheel')"
@@ -118,20 +123,20 @@
                  [style.left.%]="d.rect.x / template().layout.width * 100" [style.top.%]="d.rect.y / template().layout.height * 100"
                  [style.width.%]="d.rect.w / template().layout.width * 100" [style.height.%]="d.rect.h / template().layout.height * 100"
                  tabindex="0" role="button" [attr.aria-label]="decoLabel(d) + (d.text ? ', ' + d.text : '')"
-                 (focus)="pick(i)" (keydown)="nudge($event, i)"
+                 (focus)="pick(i)"
                  (pointerdown)="startDrag($event, i, 'move')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
               @if (d.kind === 'image' && !d.image) { <span class="empty">Picture</span> }
               <span class="resize" (pointerdown)="startDrag($event, i, 'resize')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()"></span>
             </div>
           }
           @for (c of shownControls(); track c.id) {
-            <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="c.id === selectedId()"
+            <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="isSelected(c.id)"
                  [style.left.%]="c.rect.x / template().layout.width * 100" [style.top.%]="c.rect.y / template().layout.height * 100"
                  [style.width.%]="c.rect.w / template().layout.width * 100" [style.height.%]="c.rect.h / template().layout.height * 100"
                  [class.pressed]="(level(c) ?? 0) > 0 && (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad')"
-                 tabindex="0" role="button" [attr.aria-label]="(c.label || c.id) + ', ' + c.kind" [attr.aria-pressed]="c.id === selectedId()"
+                 tabindex="0" role="button" [attr.aria-label]="(c.label || c.id) + ', ' + c.kind" [attr.aria-pressed]="isSelected(c.id)"
                  [title]="c.label || c.id"
-                 (focus)="pick(c.id)" (keydown)="nudge($event, c.id)"
+                 (focus)="isSelected(c.id) || pick(c.id)"
                  (pointerdown)="startDrag($event, c.id, 'move')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
               <span class="resize" (pointerdown)="startDrag($event, c.id, 'resize')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()"></span>
             </div>
@@ -144,12 +149,31 @@
     </section>
 
     <aside class="inspector">
-      @if (selected(); as c) {
+      @if (multiple()) {
+        <div class="ed-card">
+          <h4>{{ selection().length }} controls
+            <button class="pc-icon-btn" title="Delete" aria-label="Delete the controls" (click)="removeSelected()"><pc-icon name="trash" [size]="15"></pc-icon></button>
+          </h4>
+          <span class="fl">Align</span>
+          <div class="row-btns">
+            @for (a of ALIGNS; track a.side) {
+              <button class="pc-icon-btn" [title]="a.label" [attr.aria-label]="a.label" (click)="alignSelection(a.side)"><pc-icon [name]="a.icon" [size]="16" [strokeWidth]="1.7"></pc-icon></button>
+            }
+          </div>
+          <span class="fl">Space evenly</span>
+          <div class="row-btns">
+            <button class="pc-btn ghost" (click)="spaceSelection('row')">In a row</button>
+            <button class="pc-btn ghost" (click)="spaceSelection('column')">In a column</button>
+          </div>
+          <span class="fl">Size</span>
+          <div class="row-btns"><button class="pc-btn ghost" (click)="sameSize()">Make all the same size</button></div>
+        </div>
+      } @else if (selected(); as c) {
         <div class="ed-card">
           <h4>{{ c.label || c.id }}
             <button class="pc-icon-btn" title="Delete" aria-label="Delete the control" (click)="removeSelected()"><pc-icon name="trash" [size]="15"></pc-icon></button>
           </h4>
-          <label class="field"><span>Name on screen</span><input class="pc-input" [value]="c.label ?? ''" (change)="setLabel($any($event.target).value)"></label>
+          <label class="field"><span>Name on screen</span><input #nameField class="pc-input" [value]="c.label ?? ''" (change)="setLabel($any($event.target).value)"></label>
           <label class="field"><span>Icon</span>
             <pc-select [block]="true" [options]="iconOptions" [value]="iconChoice(c)" (valueChange)="setIcon($event)"></pc-select>
           </label>
