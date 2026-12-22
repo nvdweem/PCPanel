@@ -5,6 +5,8 @@ import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.ButtonAction;
 import javax.annotation.Nullable;
 
+import com.getpcpanel.commands.SteppedOutput;
+import com.getpcpanel.commands.ValueSteps;
 import com.getpcpanel.util.ValueInterpolator;
 
 import lombok.Getter;
@@ -17,25 +19,43 @@ import lombok.ToString;
  * (via {@code min}/{@code max} or the {@code formula}) to the number substituted for
  * <code>{{ value }}</code> in the subclass's templated fields; on a button there is no position, so the
  * value resolves at full scale (x = 1.0). The dispatcher prefers the dial path when a dial value is
- * present (see {@link Command#toRunnable}).
+ * present (see {@link Command#toRunnable}). On a control that sends steps the value moves between {@code min} and
+ * {@code max} by {@code stepValue} per step instead ({@link ValueSteps}), and the formula does not apply.
  */
 @Getter
 @ToString(callSuper = true)
-public abstract class CommandValueOutput extends Command implements DialAction, ButtonAction {
+public abstract class CommandValueOutput extends Command implements DialAction, ButtonAction, SteppedOutput {
     @Nullable private final Double min;
     @Nullable private final Double max;
     @Nullable private final String formula;
     @Nullable private final DialCommandParams dialParams;
+    @Nullable private final Double stepValue;
 
-    protected CommandValueOutput(@Nullable Double min, @Nullable Double max, @Nullable String formula, @Nullable DialCommandParams dialParams) {
+    protected CommandValueOutput(@Nullable Double min, @Nullable Double max, @Nullable String formula, @Nullable DialCommandParams dialParams,
+            @Nullable Double stepValue) {
         this.min = min;
         this.max = max;
         this.formula = formula;
         this.dialParams = dialParams;
+        this.stepValue = stepValue;
+    }
+
+    @Override
+    @Nullable
+    public String readingKey() {
+        return null;
     }
 
     @Override
     public void execute(DialActionParameters context) {
+        var steps = context.dial().steps();
+        if (steps != null) {
+            var value = ValueSteps.next(steps.serial(), steps.knob(), this, steps.ticks());
+            if (value != null) {
+                send(value, false);
+            }
+            return;
+        }
         // A moving dial fires a stream of events, so the dial path is rate-limitable (immediate = false).
         send(ValueInterpolator.translate(context.dial().getValue(this, 0f, 1f), min, max, formula), false);
     }

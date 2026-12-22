@@ -3,7 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, mo
 import { OverlayModule } from '@angular/cdk/overlay';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { RouterLink } from '@angular/router';
-import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource } from './command-catalog';
+import { HttpClient } from '@angular/common/http';
+import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource, StepReading } from './command-catalog';
 import { CommandPickerComponent } from './command-picker.component';
 import { mappingCurve, TrimRange } from './mapping-curve.util';
 import { deviceSelectOptions, NamedDevice } from './device-options.util';
@@ -38,7 +39,51 @@ type Cmd = Record<string, any>;
       }
     } @else {
     <div class="fields">
-      @for (f of visibleFields(); track f.kind + ($any(f).key || '')) {
+      @for (g of fieldGroups(); track $index) {
+        @if (g.head; as h) {
+          <div class="step-group" [class.divided]="!$first">
+            <div class="group-head">
+              <span class="micro-label">{{ h.label }}</span>
+              @if (h.help) {
+                <span class="help" tabindex="0" (mouseenter)="helpOpen.set(h.label)" (mouseleave)="helpOpen.set(null)"
+                      (focus)="helpOpen.set(h.label)" (blur)="helpOpen.set(null)"><pc-icon name="help-circle" [size]="13"></pc-icon></span>
+                @if (helpOpen() === h.label) { <div class="tip" role="tooltip">{{ h.help }}</div> }
+              }
+            </div>
+            <div class="group-grid" [style.grid-template-columns]="'repeat(' + g.cols + ', minmax(0, 1fr))'">
+              @for (f of g.fields; track f.kind + ($any(f).key || '')) {
+                <ng-container [ngTemplateOutlet]="fieldTpl" [ngTemplateOutletContext]="{ $implicit: f }"></ng-container>
+              }
+            </div>
+          </div>
+        } @else {
+          @for (f of g.fields; track f.kind + ($any(f).key || '')) {
+            <ng-container [ngTemplateOutlet]="fieldTpl" [ngTemplateOutletContext]="{ $implicit: f }"></ng-container>
+          }
+        }
+      }
+
+      @if (steps() && takesLevel() && !hasOwnStep()) {
+        <div class="field-block">
+          <div class="flabel">Change per step (%)</div>
+          <div class="percent-row">
+            <pc-slider [value]="stepPercent()" [min]="1" [max]="10" (valueChange)="setDial('step', $event)"></pc-slider>
+            <input class="pc-input mono percent-input" type="number" min="1" max="10"
+                   [value]="stepPercent()" (input)="setDial('step', clampStep(+$any($event.target).value))">
+          </div>
+        </div>
+      }
+
+      @if (showMapping() && command()['dialParams'] && !steps()) {
+        <ng-container [ngTemplateOutlet]="mappingTpl"></ng-container>
+      }
+
+      @if (!visibleFields().length && !(showMapping() && command()['dialParams']) && !(steps() && takesLevel())) {
+        <div class="no-fields">No options for this action.</div>
+      }
+    </div>
+    }
+    <ng-template #fieldTpl let-f>
         @switch (f.kind) {
           @case ('text') {
             <div class="field-block">
@@ -48,7 +93,10 @@ type Cmd = Record<string, any>;
                                    [value]="val($any(f).key) || ''" (valueChange)="set($any(f).key, $event)"></pc-template-input>
               } @else {
                 <input class="pc-input" [class.mono]="$any(f).mono" [placeholder]="$any(f).placeholder || ''"
-                       [value]="val($any(f).key)" (input)="set($any(f).key, $any($event.target).value)">
+                       [value]="val($any(f).key) ?? ''" (input)="set($any(f).key, $any($event.target).value)">
+              }
+              @if ($any(f).now) {
+                <div class="preview"><span class="plabel">Now</span><span class="pval">{{ nowText() }}</span></div>
               }
             </div>
           }
@@ -75,15 +123,15 @@ type Cmd = Record<string, any>;
                 <pc-icon name="settings" [size]="13"></pc-icon> Manage servers
               </a>
               @if ($any(f).withValue) {
-                <div class="ha-hint">Use <code>{{ valueToken }}</code> where the mapped dial value should go.</div>
+                <div class="ha-hint">Use <code>{{ valueToken }}</code> where the {{ steps() ? 'value' : 'mapped dial value' }} should go.</div>
               }
             </div>
           }
           @case ('number') {
             <div class="field-block">
               <div class="flabel">{{ $any(f).label }}</div>
-              <input class="pc-input mono" type="number" [min]="$any(f).min" [max]="$any(f).max"
-                     [value]="val($any(f).key)" (input)="set($any(f).key, +$any($event.target).value)">
+              <input class="pc-input mono" type="number" [min]="$any(f).min" [max]="$any(f).max" [placeholder]="numberPlaceholder($any(f).key)"
+                     [value]="val($any(f).key) ?? ''" (input)="setNumber($any(f).key, $any($event.target).value)">
             </div>
           }
           @case ('percent') {
@@ -259,15 +307,28 @@ type Cmd = Record<string, any>;
           }
           @case ('analog-bands') {
             <div class="bands">
-              <div class="bands-hint">Split the travel into positions. Entering a position runs its actions once; moving within it does nothing. Leave gaps between positions for a dead zone.</div>
+              @if (steps()) {
+                <div class="bands-hint">A step goes to the next or the previous position and runs its actions once. It starts at position 1.</div>
+                <div class="row-between">
+                  <span class="rlabel help-label">Wrap around
+                    <span class="help" tabindex="0" (mouseenter)="helpOpen.set('wrap')" (mouseleave)="helpOpen.set(null)"
+                          (focus)="helpOpen.set('wrap')" (blur)="helpOpen.set(null)"><pc-icon name="help-circle" [size]="13"></pc-icon></span>
+                    @if (helpOpen() === 'wrap') { <div class="tip" role="tooltip">After the last position comes the first, and before the first comes the last.</div> }
+                  </span>
+                  <pc-toggle [value]="!!val('wrap')" (valueChange)="set('wrap', $event)"></pc-toggle>
+                </div>
+              } @else {
+                <div class="bands-hint">Split the travel into positions. Entering a position runs its actions once; moving within it does nothing. Leave gaps between positions for a dead zone.</div>
+              }
               @for (b of bands(); track $index; let bi = $index) {
                 <div class="band">
                   <div class="band-head">
                     <span class="band-no" [style.background]="b.color || '#3A3F4A'">{{ bi + 1 }}</span>
-                    <span class="band-range">{{ b.start }}–{{ b.end }}%</span>
+                    @if (!steps()) { <span class="band-range">{{ b.start }}–{{ b.end }}%</span> }
                     <span class="band-action-label">{{ bandSummary(b) }}</span>
                     <button class="band-del" (click)="removeBand(bi)"><pc-icon name="trash" [size]="13"></pc-icon></button>
                   </div>
+                  @if (!steps()) {
                   <div class="band-grid">
                     <div class="pc-field">
                       <div class="pc-field-label">From %</div>
@@ -278,6 +339,7 @@ type Cmd = Record<string, any>;
                       <input class="pc-field-input" type="number" min="0" max="100" [value]="b.end" (input)="setBand(bi, 'end', +$any($event.target).value)">
                     </div>
                   </div>
+                  }
                   <div class="row-between">
                     <span class="rlabel">Feedback color</span>
                     <pc-toggle [value]="!!b.color?.trim()" (valueChange)="setBandColorOn(bi, $event)"></pc-toggle>
@@ -316,11 +378,13 @@ type Cmd = Record<string, any>;
           @case ('step-actions') {
             <div class="bands">
               <div class="bands-hint">Runs the actions once for every step the control moves: for example the Up arrow per step up and the Down arrow per step down, or Ctrl + scroll to zoom.</div>
+              @if (!steps()) {
               <div class="pc-field">
                 <div class="pc-field-label">Steps per full turn (up to 255, every position)</div>
                 <input class="pc-field-input" type="number" min="1" max="255" [value]="val('stepsPerTurn') ?? 20" (input)="set('stepsPerTurn', +$any($event.target).value)">
               </div>
-              @if ((val('stepsPerTurn') ?? 20) > 100) {
+              }
+              @if (!steps() && (val('stepsPerTurn') ?? 20) > 100) {
                 <div class="bands-hint warn">Above about 100 steps, turn slowly: a quick turn sends several keystrokes at once and apps can miss some of them.</div>
               }
               @for (side of stepSides; track side.key) {
@@ -376,17 +440,8 @@ type Cmd = Record<string, any>;
             </div>
           }
         }
-      }
-
-      @if (showMapping() && command()['dialParams']) {
-        <ng-container [ngTemplateOutlet]="mappingTpl"></ng-container>
-      }
-
-      @if (!def().fields.length && !(showMapping() && command()['dialParams'])) {
-        <div class="no-fields">No options for this action.</div>
-      }
-    </div>
-    }
+      
+    </ng-template>
     <ng-template #mappingTpl let-only="only">
         <div class="mapping" [class.only]="only">
           <div class="flabel">Input mapping</div>
@@ -434,6 +489,21 @@ type Cmd = Record<string, any>;
     .field-block { display: flex; flex-direction: column; }
     .flabel { font-size: 11.5px; color: var(--text-2); margin-bottom: 8px; }
     .row-between { display: flex; align-items: center; justify-content: space-between; }
+    .step-group { display: flex; flex-direction: column; gap: 12px; }
+    .step-group.divided { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+    .group-head { position: relative; display: flex; align-items: center; height: 14px; }
+    .group-head .micro-label { margin: 0; padding: 0; }
+    .group-grid { display: grid; gap: 12px; }
+    .help { display: inline-flex; margin-left: 6px; color: var(--text-3); cursor: help; outline: none; }
+    .help:hover, .help:focus-visible { color: var(--text-2); }
+    .help-label { position: relative; display: inline-flex; align-items: center; }
+    .help-label .help { margin-left: 6px; }
+    .tip { position: absolute; top: 22px; left: 0; width: 320px; box-sizing: border-box; padding: 10px 12px; z-index: 20;
+      font-size: 12.5px; line-height: 1.5; color: var(--text-2); background: var(--popover); border: 1px solid var(--raised-line);
+      border-radius: var(--r-md); box-shadow: var(--sh-menu); }
+    .preview { margin-top: 4px; font-size: 11.5px; color: var(--text-3); display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+    .preview .plabel { text-transform: uppercase; letter-spacing: .04em; font-size: 10px; flex: none; }
+    .preview .pval { color: var(--text-soft); font-family: var(--font-mono, monospace); word-break: break-word; }
     .percent-row { display: flex; align-items: center; gap: 12px; }
     .percent-input { width: 72px; flex: none; }
     .rlabel { font-size: 12.5px; color: var(--text-soft); }
@@ -500,6 +570,13 @@ export class CommandFieldsComponent {
   /** The control's trim range, which bounds what that shape produces. */
   readonly trim = input<TrimRange | null>(null);
   readonly profiles = input<string[]>([]);
+  /**
+   * The control sends steps (a jog wheel): an action with a level gets its change per step instead of the input
+   * mapping, one with a value of its own its range and step, and a stepped switch steps through its positions.
+   */
+  readonly steps = input<boolean>(false);
+  /** The (?) whose explanation shows. */
+  readonly helpOpen = signal<string | null>(null);
   /** The kind of slot the command sits in, so a field meant for the other kind stays out; null shows every field. */
   readonly slotKind = input<CommandKind | null>(null);
   /** The control this command belongs to, so template fields offer its variables and preview against it. */
@@ -554,14 +631,90 @@ export class CommandFieldsComponent {
     return srv.url.replace(/\/+$/, '') + '/config/developer-tools/action';
   });
 
-  /** Fields whose optional `showWhen` condition (another field equals a value) is met and that belong to this slot. */
+  /**
+   * Fields whose optional `showWhen` condition (another field equals a value) is met and that belong to this slot, and
+   * to a control that sends steps or one that does not.
+   */
   visibleFields(): FieldDef[] {
     const slot = this.slotKind();
+    const steps = this.steps();
     return this.def().fields.filter(f => {
       const w = (f as any).showWhen as { key: string; equals: string } | undefined;
-      return (!w || this.val(w.key) === w.equals) && (!f.slot || !slot || f.slot === slot);
+      return (!w || this.val(w.key) === w.equals) && (!f.slot || !slot || f.slot === slot) && (f.steps === undefined || f.steps === steps);
     });
   }
+
+  /** The visible fields in their groups: those before the first group heading have none. */
+  fieldGroups(): { head: Extract<FieldDef, { kind: 'group' }> | null; cols: number; fields: FieldDef[] }[] {
+    const groups: { head: Extract<FieldDef, { kind: 'group' }> | null; cols: number; fields: FieldDef[] }[] = [{ head: null, cols: 1, fields: [] }];
+    for (const f of this.visibleFields()) {
+      if (f.kind === 'group') groups.push({ head: f, cols: f.cols ?? 1, fields: [] });
+      else groups[groups.length - 1].fields.push(f);
+    }
+    return groups.filter(g => g.head || g.fields.length);
+  }
+
+  /** Whether the action sets a level, which the input mapping (or, on steps, the change per step) shapes. */
+  takesLevel(): boolean {
+    return !!this.command()['dialParams'] || 'dialParams' in this.def().buildEmpty();
+  }
+
+  /** Whether the action has a change per step of its own, in its own values. */
+  hasOwnStep(): boolean {
+    return this.def().fields.some(f => (f as any).key === 'stepValue');
+  }
+
+  /** An empty number field shows what the backend uses: the change per step is a fiftieth of the range. */
+  numberPlaceholder(key: string): string {
+    if (key !== 'stepValue') return '';
+    const step = Math.abs((this.val('max') ?? 100) - (this.val('min') ?? 0)) / 50;
+    return formatNumber(step);
+  }
+
+  /** A number field; an emptied change per step is unset again, so its default applies. */
+  setNumber(key: string, text: string): void {
+    this.set(key, text === '' && key === 'stepValue' ? null : +text);
+  }
+
+  stepPercent(): number {
+    return this.command()['dialParams']?.step ?? 2;
+  }
+
+  clampStep(v: number): number {
+    return Math.min(10, Math.max(1, Math.round(v) || 1));
+  }
+
+  // ── NOW: what an action with a value of its own goes on from, on a control that sends steps ──
+
+  private readonly http = inject(HttpClient);
+  private readonly stepNow = signal<StepNowDto | null>(null);
+  /** The field that shows NOW, which says where the action reads and what it sends to. */
+  private readonly nowField = computed(() => this.steps() ? this.def().fields.find(f => f.kind === 'text' && f.now) as Extract<FieldDef, { kind: 'text' }> | undefined : undefined);
+
+  readonly nowText = computed(() => {
+    const now = this.stepNow();
+    if (!now) return '…';
+    if (now.received) return now.value == null ? 'nothing received yet' : formatNumber(now.value);
+    return now.value == null ? 'nothing sent yet' : formatNumber(now.value) + ' (the last value sent)';
+  });
+
+  private readonly _nowPoll = effect(onCleanup => {
+    const field = this.nowField();
+    const ctx = this.templateContext();
+    if (!field?.now || !ctx?.serial || ctx.control == null) return;
+    const now = field.now;
+    const ask = () => {
+      const cmd = this.command();
+      const params: Record<string, string> = {
+        device: ctx.serial!, control: String(ctx.control), sent: now.reading + '|' + (cmd[now.sent] ?? ''),
+        reading: readingKey(now.reading, cmd),
+      };
+      this.http.get<StepNowDto>('/api/steps/now', { params }).subscribe({ next: r => this.stepNow.set(r), error: () => this.stepNow.set(null) });
+    };
+    ask();
+    const timer = setInterval(ask, 1000);
+    onCleanup(() => clearInterval(timer));
+  });
 
   val(key: string): any { return this.command()[key]; }
   /** An app target as shown on its chip. */
@@ -596,7 +749,23 @@ export class CommandFieldsComponent {
   }
 
   set(key: string, value: any): void {
-    this.command.update(c => ({ ...c, [key]: value }));
+    this.command.update(c => ({ ...c, [key]: value, ...this.followingRead(c, key, value) }));
+  }
+
+  /**
+   * On a control that sends steps the field where an action reads is filled in from what it sends to while it is
+   * empty or still the same: OSC reads the address it sends to, Home Assistant the entity of the pasted action.
+   */
+  private followingRead(c: Cmd, key: string, value: any): Cmd {
+    if (!this.steps()) return {};
+    if (key === 'address' && this.def().fields.some(f => (f as any).key === 'readAddress')) {
+      return !c['readAddress'] || c['readAddress'] === c['address'] ? { readAddress: value } : {};
+    }
+    if (key === 'action' && this.def().fields.some(f => (f as any).key === 'readEntity')) {
+      const before = entityOf(c['action']);
+      return !c['readEntity'] || c['readEntity'] === before ? { readEntity: entityOf(value) ?? c['readEntity'] ?? '' } : {};
+    }
+    return {};
   }
   setDial(key: string, value: any): void {
     this.command.update(c => ({ ...c, dialParams: { ...(c['dialParams'] ?? {}), [key]: value } }));
@@ -955,4 +1124,26 @@ function wlOpts(arr: { id: string; name?: string }[]): SelectOption[] { return a
 const VM_MAX_STRIPS = 8;
 function vmOpts(groups: VoiceMeeterParams[] | undefined): SelectOption[] {
   return (groups ?? []).flatMap(g => g.params.map(p => ({ value: p, label: p, group: g.name })));
+}
+
+/** What an action on a control that sends steps goes on from now, as /api/steps/now says. */
+interface StepNowDto { value: number | null; received: boolean }
+
+/** Where an action reads its current value, as the backend names it; empty when nothing is filled in. */
+function readingKey(source: StepReading, cmd: Cmd): string {
+  const t = (k: string) => String(cmd[k] ?? '').trim();
+  switch (source) {
+    case 'mqtt': return t('readTopic') ? 'mqtt:' + t('readTopic') + '\n' + t('readProperty') : '';
+    case 'osc': return t('readAddress') ? 'osc:' + t('readAddress') : '';
+    case 'ha': return t('readEntity') ? 'ha:' + String(cmd['server'] ?? '') + '\n' + t('readEntity') + '\n' + t('readAttribute') : '';
+  }
+}
+
+/** The entity a pasted Home Assistant action is for, or null. */
+function entityOf(yaml: unknown): string | null {
+  return /entity_id:\s*\[?\s*["']?([\w.]+)/.exec(String(yaml ?? ''))?.[1] ?? null;
+}
+
+function formatNumber(v: number): string {
+  return Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000);
 }

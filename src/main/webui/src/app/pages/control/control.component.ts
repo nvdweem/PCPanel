@@ -608,7 +608,7 @@ export class ControlComponent {
     const k = this.knob();
     const overlay = this.slotOverlay(slot);
     const overlaySet = !!overlay && (!!k[overlay.icon] || !!k[overlay.name]);
-    if (slot === 'rotate') return overlaySet || k.minTrim !== 0 || k.maxTrim !== 100;
+    if (slot === 'rotate') return overlaySet || !this.sendsSteps() && (k.minTrim !== 0 || k.maxTrim !== 100);
     return overlaySet || (k.buttonDebounce ?? DEFAULT_DEBOUNCE) !== DEFAULT_DEBOUNCE;
   }
   /** A slot without actions has no gear, unless its settings were changed (so they stay reachable). */
@@ -827,6 +827,12 @@ export class ControlComponent {
     { template: '{{#if audio.defaultOutput.volume > 70}}on{{/if}}', text: 'On while the default output is above 70 %' },
     { template: '{{#if audio.defaultInput.muted}}blink{{/if}}', text: 'Blinks while the default microphone is muted' },
   ];
+
+  /**
+   * The control turns in steps rather than to a position (a jog wheel, an encoder that sends steps): it has no value,
+   * response curve or trim, and its actions step their own level.
+   */
+  readonly sendsSteps = computed(() => !!this.caps.descriptor()?.layout?.items.some(i => i.index === this.idx() && i.steps));
 
   /** The control's motor fader or LED ring, when it has one. */
   readonly levelField = computed<LevelField | null>(() => {

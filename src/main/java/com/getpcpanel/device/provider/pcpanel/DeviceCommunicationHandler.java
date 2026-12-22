@@ -339,7 +339,11 @@ public class DeviceCommunicationHandler {
         return output.isIdle();
     }
 
-    public record KnobRotateEvent(String serialNum, int knob, int value, boolean initial) {
+    /** A knob's new position; {@code ticks} the steps a control that sends steps turned (negative downwards), else null. */
+    public record KnobRotateEvent(String serialNum, int knob, int value, boolean initial, @Nullable Integer ticks) {
+        public KnobRotateEvent(String serialNum, int knob, int value, boolean initial) {
+            this(serialNum, knob, value, initial, null);
+        }
     }
 
     public record ButtonPressEvent(String serialNum, int button, boolean pressed) {

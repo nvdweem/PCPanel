@@ -112,7 +112,7 @@ class XTouchOneTemplateTest {
         assertEquals(List.of(new Analog("fader", 127)), codec.decode(new MidiMessage(0xE3, 0x00, 0x40)));
         assertEquals(List.of(new Button("fader-touch", true)), codec.decode(new MidiMessage(0x90, 107, 127)));
         codec.seed("jog", 100);
-        assertEquals(List.of(new Analog("jog", 102)), codec.decode(new MidiMessage(0xB0, 60, 1)));
+        assertEquals(List.of(new Analog("jog", 102, 1)), codec.decode(new MidiMessage(0xB0, 60, 1)));
         assertEquals(List.of(new Button("play", true)), codec.decode(new MidiMessage(0x90, 94, 127)));
     }
 

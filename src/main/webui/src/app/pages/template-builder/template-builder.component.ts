@@ -152,6 +152,7 @@ export class TemplateBuilderComponent {
           label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor,
           ringLeds: c.ringLeds, segments: c.segments, switchesTo: c.switchesTo, worksIn: c.worksIn,
           silent: (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad') && !c.input,
+          steps: !!c.input?.encoding,
         })),
         decorations: (t.layout.decorations ?? []).map((d, i) => ({
           kind: d.kind, index: i, x: d.rect.x, y: d.rect.y, w: d.rect.w, h: d.rect.h, rotation: d.rect.rotation,
@@ -1435,7 +1436,7 @@ function tileDrawing(kind: ControlKind): TemplatePreview {
   return {
     layout: {
       width: 48, height: 40, decorations: [],
-      items: [{ controlId: kind, kind, index: 0, x: (48 - w) / 2, y: (40 - h) / 2, w, h, label: '', hideLabel: true, silent: false, ringLeds: levelled ? 11 : undefined }],
+      items: [{ controlId: kind, kind, index: 0, x: (48 - w) / 2, y: (40 - h) / 2, w, h, label: '', hideLabel: true, silent: false, steps: false, ringLeds: levelled ? 11 : undefined }],
     },
     pictures: [],
     rings: levelled ? [0] : [],

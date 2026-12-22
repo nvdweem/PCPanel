@@ -16,6 +16,10 @@ public record PCPanelControlEvent(String serialNum, int knob, Commands cmd, bool
         DIAL, PRESS, RELEASE, HOLD
     }
 
+    public PCPanelControlEvent withVol(@Nullable DialValue newVol) {
+        return new PCPanelControlEvent(serialNum, knob, cmd, initial, newVol, source);
+    }
+
     public Runnable buildRunnable() {
         Runnable run = switch (cmd.getType()) {
             case allAtOnce -> () -> StreamEx.of(cmd.getCommands()).map(c -> c.toRunnable(initial, serialNum, vol)).forEach(Runnable::run);

@@ -67,6 +67,8 @@ public class MqttService {
     private String availabilityTopic = "";
     // Topic filter -> listener, remembered so subscriptions can be re-applied on (re)connect.
     private final Map<String, IMqttMessageListener> subscriptions = new ConcurrentHashMap<>();
+    /** Topics read without being answered (what a control that sends steps reads), kept across reconnects. */
+    private final Map<String, IMqttMessageListener> watches = new ConcurrentHashMap<>();
 
     public boolean isConnected() {
         return mqttClient != null && mqttClient.isConnected();
@@ -282,6 +284,20 @@ public class MqttService {
         }
     }
 
+    /** Hands every message on {@code topic} to {@code consumer}, retained ones included, and leaves the topic as it is. */
+    public void watch(String topic, Consumer<byte[]> consumer) {
+        IMqttMessageListener listener = (t, message) -> {
+            try {
+                consumer.accept(message.getPayload());
+            } catch (Exception e) {
+                log.debug("Failed to read MQTT message on {}", t, e);
+            }
+        };
+        if (watches.putIfAbsent(topic, listener) == null && isConnected()) {
+            doSubscribe(topic, listener);
+        }
+    }
+
     private void doSubscribe(String topic, IMqttMessageListener listener) {
         var client = mqttClient;
         if (client == null) {
@@ -303,6 +319,11 @@ public class MqttService {
             log.info("Connected to MQTT server{}", reconnect ? " (reconnect)" : "");
             send(availabilityTopic, "online", true);
             subscriptions.forEach(MqttService.this::doSubscribe);
+            watches.forEach((topic, listener) -> {
+                if (!subscriptions.containsKey(topic)) {
+                    doSubscribe(topic, listener);
+                }
+            });
         }
 
         @Override

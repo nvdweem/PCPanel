@@ -64,8 +64,14 @@ public final class MidiTemplateCodec {
         String controlId();
     }
 
-    /** A control's value on the 0–255 scale. */
-    public record Analog(String controlId, int value) implements ControlEvent {
+    /**
+     * A control's value on the 0–255 scale. A control that sends steps (a jog wheel, a relative encoder) also gives the
+     * steps it turned ({@code ticks}, negative downwards); its value is then the position those steps moved it to.
+     */
+    public record Analog(String controlId, int value, @Nullable Integer ticks) implements ControlEvent {
+        public Analog(String controlId, int value) {
+            this(controlId, value, null);
+        }
     }
 
     public record Button(String controlId, boolean pressed) implements ControlEvent {
@@ -149,7 +155,7 @@ public final class MidiTemplateCodec {
         var endless = control.kind() == ControlKind.wheel && !levelled.contains(control.id());
         var position = endless ? (int) Math.floorMod(moved, 256L) : (int) Math.clamp(moved, 0, 255);
         positions.put(control.id(), position);
-        return new Analog(control.id(), position);
+        return new Analog(control.id(), position, ticks);
     }
 
     /**

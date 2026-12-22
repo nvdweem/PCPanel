@@ -14,6 +14,7 @@ import javax.annotation.Nullable;
  * A device that switches its controls to a second function by itself lists the functions in {@code functions}, normal
  * first; a switching button names its target ({@code switchesTo}) and a control its function ({@code worksIn}, null in
  * every function), as the template does. {@code silent}: a button that sends nothing, so it can have no actions.
+ * {@code steps}: a turning control that sends steps rather than a position (a jog wheel, a relative encoder).
  */
 public record DeviceLayout(double width, double height, List<Item> items, @Nullable List<Decoration> decorations,
                            @Nullable List<Function> functions) {
@@ -37,14 +38,14 @@ public record DeviceLayout(double width, double height, List<Item> items, @Nulla
     public record Item(String controlId, String kind, int index, double x, double y, double w, double h,
                        @Nullable Double rotation, String label, @Nullable String icon, boolean hideLabel, @Nullable Integer ringLeds,
                        @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
-                       @Nullable Integer follows, @Nullable String switchesTo, @Nullable String worksIn, boolean silent) {
+                       @Nullable Integer follows, @Nullable String switchesTo, @Nullable String worksIn, boolean silent, boolean steps) {
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null, null, null, false);
+            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null, null, null, false, false);
         }
 
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label,
                 @Nullable String icon) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null, null, null, false);
+            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null, null, null, false, false);
         }
     }
 

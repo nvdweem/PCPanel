@@ -94,6 +94,28 @@ class HomeAssistantClient {
         }
     }
 
+    /**
+     * {@code GET /api/states/{entity}}: the entity's state, or one of its attributes when {@code attribute} is filled
+     * in, as a number; null when it is not one or the request fails. Asynchronous, like {@link #callService}.
+     */
+    public java.util.concurrent.CompletableFuture<Double> number(String entity, String attribute) {
+        return SharedHttpClient.get().sendAsync(request("/api/states/" + java.net.URLEncoder.encode(entity, java.nio.charset.StandardCharsets.UTF_8)).GET().build(),
+                        HttpResponse.BodyHandlers.ofString())
+                .thenApply(resp -> {
+                    if (!isSuccess(resp.statusCode())) {
+                        return null;
+                    }
+                    try {
+                        var json = mapper.readTree(resp.body());
+                        var node = attribute.isBlank() ? json.get("state") : json.path("attributes").get(attribute);
+                        return node == null || node.isNull() ? null : Double.valueOf(node.asText());
+                    } catch (Exception e) {
+                        return null;
+                    }
+                })
+                .exceptionally(e -> null);
+    }
+
     private static boolean isSuccess(int statusCode) {
         return statusCode >= 200 && statusCode < 300;
     }

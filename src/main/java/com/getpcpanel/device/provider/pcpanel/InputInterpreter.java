@@ -6,6 +6,7 @@ import com.getpcpanel.device.InputCapture;
 import com.getpcpanel.device.PanelTestService;
 
 import javax.annotation.Nullable;
+import com.getpcpanel.commands.DialSteps;
 import com.getpcpanel.commands.DialValue;
 
 import static com.getpcpanel.commands.Commands.hasCommands;
@@ -83,7 +84,11 @@ public final class InputInterpreter {
                 return;
             }
             var settings = save.getProfile(event.serialNum()).map(p -> baseLayer.effectiveKnobSetting(event.serialNum(), p, event.knob())).orElse(null);
-            doDialAction(event.serialNum(), event.initial(), event.knob(), new DialValue(settings, curves.forControl(settings), value));
+            var dial = new DialValue(settings, curves.forControl(settings), value);
+            if (event.ticks() != null) {
+                dial = new DialValue(dial.settings(), value, new DialSteps(event.serialNum(), event.knob(), event.ticks()));
+            }
+            doDialAction(event.serialNum(), event.initial(), event.knob(), dial);
         });
     }
 
@@ -214,7 +219,8 @@ public final class InputInterpreter {
             .map(p -> baseLayer.effectiveDial(serialNum, p, knob))
             .filter(Commands::hasCommands)
             .ifPresent(data -> {
-                var result = takeover.filter(serialNum, knob, data, v, initial);
+                // steps move a level from where it is, so they never jump and "no volume jumps" has nothing to hold back
+                var result = v.steps() != null ? new SoftTakeover.Result(data, null) : takeover.filter(serialNum, knob, data, v, initial);
                 if (hasCommands(result.allowed())) {
                     eventBus.fire(new PCPanelControlEvent(serialNum, knob, result.allowed(), initial, v, PCPanelControlEvent.Source.DIAL));
                 }

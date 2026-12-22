@@ -25,8 +25,21 @@ public interface DialAction {
     record DialActionParameters(String device, boolean initial, DialValue dial) {
     }
 
-    record DialCommandParams(boolean invert, @Nullable Integer moveStart, @Nullable Integer moveEnd) {
-        public static final DialCommandParams DEFAULT = new DialCommandParams(false, null, null);
+    /**
+     * How an action takes the control's position: inverted, and with dead zones at the start and end of its travel.
+     * {@code step} is the change per step (1–10 %) on a control that sends steps instead, such as a jog wheel.
+     */
+    record DialCommandParams(boolean invert, @Nullable Integer moveStart, @Nullable Integer moveEnd, @Nullable Integer step) {
+        public static final DialCommandParams DEFAULT = new DialCommandParams(false, null, null, null);
+        public static final int DEFAULT_STEP = 2;
+
+        public DialCommandParams(boolean invert, @Nullable Integer moveStart, @Nullable Integer moveEnd) {
+            this(invert, moveStart, moveEnd, null);
+        }
+
+        public int stepNonNull() {
+            return step == null ? DEFAULT_STEP : Math.clamp(step, 1, 10);
+        }
 
         public int moveStartNonNull() {
             return moveStart == null ? 0 : moveStart;
@@ -37,7 +50,7 @@ public interface DialAction {
         }
 
         public DialCommandParams withInvert(Boolean newValue) {
-            return new DialCommandParams(newValue, moveStart, moveEnd);
+            return new DialCommandParams(newValue, moveStart, moveEnd, step);
         }
     }
 }

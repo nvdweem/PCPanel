@@ -36,6 +36,9 @@ import one.util.streamex.StreamEx;
  * position unchanged), giving a noisy reading natural hysteresis. The current position is tracked on
  * this in-memory instance and is not persisted.
  *
+ * <p>On a control that sends steps (a jog wheel) the bands' ranges do not apply: the switch starts at the first position
+ * and each step goes to the next or the previous one, stopping at the first and the last unless {@link #wrap} goes round.
+ *
  * <p>Each band's commands run through the normal {@link PCPanelControlEvent} machinery, so a band can
  * hold any command(s) — most usefully a {@link CommandProfile}, which makes one dial select between
  * many profiles.
@@ -49,6 +52,8 @@ public class CommandAnalogBands extends Command implements DialAction, NestedCom
     private static final int MAX_RAW = 255;
 
     private final List<AnalogBand> bands;
+    /** On a control that sends steps: after the last position comes the first, and before the first the last. */
+    private final boolean wrap;
 
     /** The band the control currently rests on, or -1 before the first reading / while in a gap with no prior position.
      *  volatile: written by advance() on the command-handler thread, read by getCurrentColor() from CDI observer
@@ -56,8 +61,13 @@ public class CommandAnalogBands extends Command implements DialAction, NestedCom
     @JsonIgnore private volatile int currentBand = -1;
 
     @JsonCreator
-    public CommandAnalogBands(@Nullable @JsonProperty("bands") List<AnalogBand> bands) {
+    public CommandAnalogBands(@Nullable @JsonProperty("bands") List<AnalogBand> bands, @Nullable @JsonProperty("wrap") Boolean wrap) {
         this.bands = bands == null ? List.of() : List.copyOf(bands);
+        this.wrap = Boolean.TRUE.equals(wrap);
+    }
+
+    public CommandAnalogBands(@Nullable List<AnalogBand> bands) {
+        this(bands, null);
     }
 
     @Override
@@ -67,7 +77,8 @@ public class CommandAnalogBands extends Command implements DialAction, NestedCom
 
     @Override
     public void execute(DialActionParameters context) {
-        var transition = advance(context.dial().value(), context.initial());
+        var ticks = context.dial().ticks();
+        var transition = ticks != null ? step(ticks) : advance(context.dial().value(), context.initial());
         if (transition.changed()) {
             // The selected position moved: refresh the per-position LED feedback for this device.
             CdiHelper.getBean(AnalogBandColorService.class).refresh(context.device());
@@ -95,6 +106,20 @@ public class CommandAnalogBands extends Command implements DialAction, NestedCom
         currentBand = band;
         var fire = !initial && Commands.hasCommands(bands.get(band).commands());
         return new BandTransition(band, true, fire);
+    }
+
+    /** Moves {@code ticks} positions from the current one (the first before any step), as {@link #advance} reports it. */
+    public BandTransition step(int ticks) {
+        if (bands.isEmpty() || ticks == 0) {
+            return new BandTransition(currentBand, false, false);
+        }
+        var from = Math.max(currentBand, 0);
+        var to = wrap ? Math.floorMod(from + ticks, bands.size()) : Math.clamp(from + ticks, 0, bands.size() - 1);
+        if (to == currentBand) {
+            return new BandTransition(currentBand, false, false);
+        }
+        currentBand = to;
+        return new BandTransition(to, true, to != from && Commands.hasCommands(bands.get(to).commands()));
     }
 
     // (BandTransition lives in the analogbands package so it stays out of the generated TS contract.)

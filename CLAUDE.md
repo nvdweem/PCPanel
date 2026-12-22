@@ -417,6 +417,18 @@ confirm (`?confirmed=true`). Actions are recognized by class (`ControlReferences
 is still one; a bare class name is no action id and is refused. Audio devices named in a setup become the id of the
 connected device of that name on apply. A relative control of kind `wheel` turns endlessly (its position wraps) unless it was
 seeded from a level it shows (a volume), `encoder` stops at its ends; *Step actions* treats a jump over three quarters of the range as a wrap.
+**Controls that send steps** (a template input with an `encoding`: the jog wheel, a relative encoder; `DeviceLayout.Item.steps`)
+also give their steps: `MidiTemplateCodec.Analog.ticks` → `KnobRotateEvent.ticks` → `DialValue.steps` (`DialSteps`). An action
+that asks `dial.getValue(this, …)` then gets its own level moved by its change per step (`DialCommandParams.step`, 1–10 %,
+default 2) from the level it reads back (`LevelReadable`) or else the level it set last, never the position; a level it set
+wins for `READ_BACK_MS` over a read-back that lags. One reading gives each action one level (`DialSteps.levels`), "no volume
+jumps" is skipped, and `CommandDispatcher` adds up the steps of a control's waiting events instead of keeping the latest.
+*Stepped switch* (`CommandAnalogBands.step`, `wrap`) and *Action per step* take the steps as they are. The value outputs
+(MQTT, OSC, HTTP, Home Assistant value; `SteppedOutput`, `ValueSteps`) move between `min` and `max` by `stepValue`, from the
+value read where they read (`readingKey`, answered by a `StepReadingSource` per integration: `MqttService.watch`, the OSC
+listener, HA `GET /api/states`) or the value they sent last; reading but having received nothing they send nothing.
+`GET /api/steps/now` feeds the editor's NOW line. The control page hides VALUE, the curve, trim and the input mapping for such a
+control, and `pc-command-fields [steps]` shows the step fields (catalog `steps: true|false`, `group` headings).
 A setup carries the response curves its controls use (`curves`); applying adds each to the library under its id, or a
 free `<id>-<n>` when the library has a different curve of that id. Applying adds a new profile in one save. Starter setups ship in `src/main/resources/setups/` (listed in `index.json`,
 `setups/**` in both native resource lists), and a template's own setups are offered as `<template id>:<setup id>`; `StarterSetupsTest` applies each on its device kind. Sharing opens a prefilled

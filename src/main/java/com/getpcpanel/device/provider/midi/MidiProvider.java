@@ -989,7 +989,7 @@ public class MidiProvider implements DeviceProvider {
                         case MidiTemplateCodec.Analog a -> {
                             if (!isEcho(a)) {
                                 movedTo.put(a.controlId(), msg);
-                                out.add(new KnobRotateEvent(deviceId, idx, a.value(), false));
+                                out.add(new KnobRotateEvent(deviceId, idx, a.value(), false, a.ticks()));
                             }
                         }
                         case MidiTemplateCodec.Button b -> {

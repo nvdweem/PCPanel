@@ -31,6 +31,8 @@ import lombok.ToString;
 @CommandMeta(label = "OSC send", category = CommandCategory.system, kinds = {CommandKind.dial, CommandKind.button}, icon = "sliders", legacyIds = {"com.getpcpanel.commands.command.CommandOscSend"})
 public class CommandOscSend extends CommandValueOutput {
     private final String address;
+    /** Where a control that sends steps reads the current value. */
+    @Nullable private final String readAddress;
 
     @JsonCreator
     public CommandOscSend(
@@ -38,9 +40,27 @@ public class CommandOscSend extends CommandValueOutput {
             @JsonProperty("min") @Nullable Double min,
             @JsonProperty("max") @Nullable Double max,
             @JsonProperty("formula") @Nullable String formula,
-            @JsonProperty("dialParams") @Nullable DialCommandParams dialParams) {
-        super(min, max, formula, dialParams);
+            @JsonProperty("dialParams") @Nullable DialCommandParams dialParams,
+            @JsonProperty("stepValue") @Nullable Double stepValue,
+            @JsonProperty("readAddress") @Nullable String readAddress) {
+        super(min, max, formula, dialParams, stepValue);
         this.address = address;
+        this.readAddress = readAddress;
+    }
+
+    public CommandOscSend(String address, @Nullable Double min, @Nullable Double max, @Nullable String formula, @Nullable DialCommandParams dialParams) {
+        this(address, min, max, formula, dialParams, null, null);
+    }
+
+    @Override
+    @Nullable
+    public String readingKey() {
+        return StringUtils.isBlank(readAddress) ? null : "osc:" + readAddress.strip();
+    }
+
+    @Override
+    public String sentKey() {
+        return "osc|" + StringUtils.defaultString(address);
     }
 
     @Override

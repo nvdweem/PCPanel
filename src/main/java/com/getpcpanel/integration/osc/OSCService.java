@@ -46,6 +46,8 @@ public class OSCService {
     private List<OSCConnectionInfo> prevOscConnections;
     @Getter private boolean listening;
     @Getter private final Set<String> addresses = new HashSet<>();
+    /** The number last received on each address, for actions on a control that sends steps. */
+    private final java.util.Map<String, Float> received = new java.util.concurrent.ConcurrentHashMap<>();
     private boolean addressCapLogged;
 
     /** Whether OSC is turned on in the user's settings (gates both the listener and the send targets). */
@@ -110,6 +112,10 @@ public class OSCService {
         if (packet instanceof OSCBundle bundle) {
             bundle.getPackets().forEach(this::readPacket);
         } else if (packet instanceof OSCMessage message) {
+            if (!message.getArguments().isEmpty() && message.getArguments().getFirst() instanceof Number number
+                    && (received.size() < MAX_ADDRESSES || received.containsKey(message.getAddress()))) {
+                received.put(message.getAddress(), number.floatValue());
+            }
             if (CharSequence.compare("f", message.getInfo().getArgumentTypeTags()) == 0) {
                 if (addresses.size() < MAX_ADDRESSES || addresses.contains(message.getAddress())) {
                     addresses.add(message.getAddress());
@@ -157,6 +163,12 @@ public class OSCService {
                 send(target, "/pcpanel/" + profile.getName() + "/button" + button.button(), button.pressed() ? 1f : 0f);
             }
         });
+    }
+
+    /** The number last received on {@code address}, or null. */
+    @javax.annotation.Nullable
+    public Float received(String address) {
+        return received.get(address);
     }
 
     /**

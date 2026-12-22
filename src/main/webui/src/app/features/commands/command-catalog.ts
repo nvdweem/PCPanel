@@ -22,7 +22,9 @@ export type LiveSource =
 // `slot` shows a field only on a control slot of that kind, for a command offered on both (a press-only option).
 export type FieldDef = (
   // template: the field is a {{ }} template, edited with variable completion and a live preview
-  | { kind: 'text'; key: string; label: string; placeholder?: string; mono?: boolean; template?: boolean }
+  // now: on a control that sends steps, a NOW line under it with the value received where the action reads (`reading`),
+  // or else the value it sent last to the field `sent` names
+  | { kind: 'text'; key: string; label: string; placeholder?: string; mono?: boolean; template?: boolean; now?: { sent: string; reading: StepReading } }
   | { kind: 'textarea'; key: string; label: string; placeholder?: string; rows?: number; template?: boolean }
   | { kind: 'number'; key: string; label: string; min?: number; max?: number }
   | { kind: 'percent'; key: string; label: string }    // 0–100: number box beside a slider
@@ -49,7 +51,32 @@ export type FieldDef = (
   | { kind: 'analog-bands' }                    // CommandAnalogBands: ordered ranges, each with a color + nested action
   | { kind: 'step-actions' }                    // CommandStepActions: step size + nested up/down actions
   | { kind: 'nested-commands'; key: string; label: string; commandKind: CommandKind }  // a Commands list of actions of one kind
-) & { showWhen?: { key: string; equals: string }; slot?: CommandKind };
+  | { kind: 'group'; label: string; help?: string; cols?: number }  // a heading over the fields below it (in `cols` columns), with an optional (?)
+) & { showWhen?: { key: string; equals: string }; slot?: CommandKind; steps?: boolean };
+
+/** Where an action on a control that sends steps reads its current value, as the backend names it (mqtt:, osc:, ha:). */
+export type StepReading = 'mqtt' | 'osc' | 'ha';
+
+const READ_HELP = 'A step only goes up or down, so the app has to know the current value. Fill in where it can read that. If you leave this empty, it goes on from the last value it sent.';
+
+/** The fields of an action with a value of its own on a control that sends steps: its lowest and highest value and its change per step. */
+function rangeAndStep(): FieldDef[] {
+  return [
+    { kind: 'group', label: 'RANGE AND STEP', cols: 3, steps: true },
+    { kind: 'number', key: 'min', label: 'Lowest value', steps: true },
+    { kind: 'number', key: 'max', label: 'Highest value', steps: true },
+    { kind: 'number', key: 'stepValue', label: 'Change per step', steps: true },
+  ];
+}
+
+/** The fields that map a position to a value, which a control that sends steps has no use for. */
+function positionMapping(formulaPlaceholder: string): FieldDef[] {
+  return [
+    { kind: 'number', key: 'min', label: 'Value at 0% (no formula)', steps: false },
+    { kind: 'number', key: 'max', label: 'Value at 100% (no formula)', steps: false },
+    { kind: 'text', key: 'formula', label: 'Translate formula (optional)', placeholder: formulaPlaceholder, mono: true, steps: false },
+  ];
+}
 
 export interface CommandDef {
   type: string;
@@ -280,6 +307,7 @@ const FIELD_DEFS: FieldDef_[] = [
     type: P + 'CommandHttpRequest',
     buildEmpty: () => ({ _type: P + 'CommandHttpRequest', url: '', method: 'GET', headers: '', body: '', min: 0, max: 100, formula: '', dialParams: dialParams(), invert: false }),
     fields: [
+      { kind: 'group', label: 'SET THE VALUE', steps: true },
       { kind: 'text', key: 'url', label: 'URL', placeholder: 'https://host/path?v={{ value }}', mono: true, template: true },
       {
         kind: 'select', key: 'method', label: 'Method', options: [
@@ -289,30 +317,34 @@ const FIELD_DEFS: FieldDef_[] = [
       },
       { kind: 'textarea', key: 'headers', label: 'Headers (one Name: Value per line)', rows: 3, placeholder: 'Content-Type: application/json\nAuthorization: Bearer …', template: true },
       { kind: 'textarea', key: 'body', label: 'Body', rows: 4, placeholder: '{ "value": {{ value }} }', template: true },
-      { kind: 'number', key: 'min', label: 'Value at 0% (no formula)' },
-      { kind: 'number', key: 'max', label: 'Value at 100% (no formula)' },
-      { kind: 'text', key: 'formula', label: 'Translate formula (optional)', placeholder: 'x is 0..1 — e.g. x*255 or 2000+x*4000', mono: true },
+      ...positionMapping('x is 0..1 — e.g. x*255 or 2000+x*4000'),
+      ...rangeAndStep(),
     ],
   },
   {
     type: P + 'CommandMqttPublish',
     buildEmpty: () => ({ _type: P + 'CommandMqttPublish', topic: '', payload: '', min: 0, max: 100, formula: '', dialParams: dialParams(), invert: false }),
     fields: [
+      { kind: 'group', label: 'SET THE VALUE', steps: true },
       { kind: 'text', key: 'topic', label: 'Topic', placeholder: 'home/livingroom/light', mono: true, template: true },
       { kind: 'textarea', key: 'payload', label: 'Payload', rows: 3, placeholder: '{{ value }} or e.g. {"brightness": {{ value }}}', template: true },
-      { kind: 'number', key: 'min', label: 'Value at 0% (no formula)' },
-      { kind: 'number', key: 'max', label: 'Value at 100% (no formula)' },
-      { kind: 'text', key: 'formula', label: 'Translate formula (optional)', placeholder: 'x is 0..1 — e.g. x*255', mono: true },
+      ...positionMapping('x is 0..1 — e.g. x*255'),
+      { kind: 'group', label: 'READ THE CURRENT VALUE', help: READ_HELP, cols: 2, steps: true },
+      { kind: 'text', key: 'readTopic', label: 'Topic', placeholder: 'zigbee2mqtt/desk-lamp', mono: true, now: { sent: 'topic', reading: 'mqtt' }, steps: true },
+      { kind: 'text', key: 'readProperty', label: 'Property, if it is JSON', placeholder: 'brightness', mono: true, steps: true },
+      ...rangeAndStep(),
     ],
   },
   {
     type: P + 'CommandOscSend',
     buildEmpty: () => ({ _type: P + 'CommandOscSend', address: '', min: 0, max: 100, formula: '', dialParams: dialParams(), invert: false }),
     fields: [
+      { kind: 'group', label: 'SET THE VALUE', steps: true },
       { kind: 'text', key: 'address', label: 'OSC address', placeholder: '/track/1/volume', mono: true, template: true },
-      { kind: 'number', key: 'min', label: 'Value at 0% (no formula)' },
-      { kind: 'number', key: 'max', label: 'Value at 100% (no formula)' },
-      { kind: 'text', key: 'formula', label: 'Translate formula (optional)', placeholder: 'x is 0..1 — e.g. x or x*127', mono: true },
+      ...positionMapping('x is 0..1 — e.g. x or x*127'),
+      { kind: 'group', label: 'READ THE CURRENT VALUE', help: READ_HELP, steps: true },
+      { kind: 'text', key: 'readAddress', label: 'OSC address', placeholder: '/track/1/volume', mono: true, now: { sent: 'address', reading: 'osc' }, steps: true },
+      ...rangeAndStep(),
     ],
   },
 
@@ -529,11 +561,14 @@ const FIELD_DEFS: FieldDef_[] = [
     buildEmpty: () => ({ _type: HA + 'CommandHomeAssistantValue', server: '', action: '', min: 0, max: 100, formula: '', dialParams: dialParams(), invert: false }),
     fields: [
       { kind: 'select-live', key: 'server', label: 'Server', source: 'ha-servers' },
+      { kind: 'group', label: 'SET THE VALUE', steps: true },
       { kind: 'textarea', key: 'action', label: 'Action (paste YAML from Home Assistant)', rows: 6, placeholder: 'action: light.turn_on\ntarget:\n  entity_id: light.living_room\ndata:\n  brightness: {{ value }}', template: true },
       { kind: 'ha-help', withValue: true },
-      { kind: 'number', key: 'min', label: 'Value at 0% (no formula)' },
-      { kind: 'number', key: 'max', label: 'Value at 100% (no formula)' },
-      { kind: 'text', key: 'formula', label: 'Translate formula (optional)', placeholder: 'x is 0..1 — e.g. x*255 or 2000+x*4000', mono: true },
+      ...positionMapping('x is 0..1 — e.g. x*255 or 2000+x*4000'),
+      { kind: 'group', label: 'READ THE CURRENT VALUE', help: READ_HELP, cols: 2, steps: true },
+      { kind: 'text', key: 'readEntity', label: 'Entity', placeholder: 'media_player.living_room', mono: true, now: { sent: 'action', reading: 'ha' }, steps: true },
+      { kind: 'text', key: 'readAttribute', label: 'Attribute', placeholder: 'volume_level', mono: true, steps: true },
+      ...rangeAndStep(),
     ],
   },
   {

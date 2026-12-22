@@ -67,6 +67,20 @@ class CommandDispatcherTest {
     }
 
     @Test
+    @DisplayName("steps of a control that sends steps add up while they wait, instead of the latest replacing them")
+    void stepsAddUp() {
+        var dispatcher = dispatcher();
+        var ran = new ArrayList<Integer>();
+        var command = new DialCommand(dial -> ran.add(dial.ticks()));
+        dispatcher.onCommand(event("serial", 4, Source.DIAL, steps(2), command));
+        dispatcher.onCommand(event("serial", 4, Source.DIAL, steps(-1), command));
+        dispatcher.onCommand(event("serial", 4, Source.DIAL, steps(3), command));
+
+        dispatcher.map.remove("serial|DIAL|4").run();
+        assertEquals(List.of(4), ran);
+    }
+
+    @Test
     @DisplayName("a throwing command does not stop the handler; later commands still run")
     void throwingCommandIsIsolated() throws Exception {
         var dispatcher = startedDispatcher();
@@ -209,6 +223,34 @@ class CommandDispatcherTest {
 
     private static DialValue dial(int value) {
         return new DialValue(null, Curve.LINEAR, value);
+    }
+
+    private static DialValue steps(int ticks) {
+        return new DialValue(dial(0).settings(), 0, new DialSteps("serial", 4, ticks));
+    }
+
+    private static final class DialCommand extends Command implements DialAction {
+        private final java.util.function.Consumer<DialValue> onDial;
+
+        DialCommand(java.util.function.Consumer<DialValue> onDial) {
+            this.onDial = onDial;
+        }
+
+        @Override
+        public void execute(DialActionParameters context) {
+            onDial.accept(context.dial());
+        }
+
+        @Override
+        @Nullable
+        public DialCommandParams getDialParams() {
+            return null;
+        }
+
+        @Override
+        public String buildLabel() {
+            return "dial";
+        }
     }
 
     private static final class ButtonCommand extends Command implements ButtonAction {

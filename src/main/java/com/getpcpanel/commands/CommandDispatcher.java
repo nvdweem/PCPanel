@@ -28,6 +28,8 @@ public final class CommandDispatcher {
     /** Null only in tests that construct the dispatcher without a container. */
     @Inject @Nullable IntegrationUseNotifier useNotifier;
     final Map<String, Runnable> map = new ConcurrentHashMap<>();
+    /** The events of controls that send steps, waiting to run, by the same key as {@link #map}. */
+    private final Map<String, PCPanelControlEvent> pendingSteps = new ConcurrentHashMap<>();
     final HandlerThread handler = new HandlerThread();
     private final WatchdogThread watchdog = new WatchdogThread();
     /** The command in flight, or null when the handler is idle. Written by the handler thread only. */
@@ -79,7 +81,19 @@ public final class CommandDispatcher {
         // index, so without the discriminator a quick tap could have the release overwrite the still-
         // pending press in this coalescing map and the press would be lost. The separators also remove
         // the latent serial/knob concatenation ambiguity (e.g. "AB"+1 vs "A"+"B1").
-        map.put(event.serialNum() + '|' + event.source() + '|' + event.knob(), event.buildRunnable());
+        var key = event.serialNum() + '|' + event.source() + '|' + event.knob();
+        if (event.vol() != null && event.vol().steps() != null) {
+            // Steps add up: a step that comes in before the previous ones ran is added to them, not put in their place.
+            pendingSteps.merge(key, event, (before, next) -> next.withVol(next.vol().plusTicks(before.vol().ticks())));
+            map.put(key, () -> {
+                var steps = pendingSteps.remove(key);
+                if (steps != null) {
+                    steps.buildRunnable().run();
+                }
+            });
+        } else {
+            map.put(key, event.buildRunnable());
+        }
         handler.doNotify();
     }
 

@@ -31,6 +31,9 @@ import lombok.ToString;
 public class CommandMqttPublish extends CommandValueOutput {
     private final String topic;
     private final String payload;
+    /** Where a control that sends steps reads the current value: a topic, and a property when the message is JSON. */
+    @Nullable private final String readTopic;
+    @Nullable private final String readProperty;
 
     @JsonCreator
     public CommandMqttPublish(
@@ -39,10 +42,26 @@ public class CommandMqttPublish extends CommandValueOutput {
             @JsonProperty("min") @Nullable Double min,
             @JsonProperty("max") @Nullable Double max,
             @JsonProperty("formula") @Nullable String formula,
-            @JsonProperty("dialParams") @Nullable DialCommandParams dialParams) {
-        super(min, max, formula, dialParams);
+            @JsonProperty("dialParams") @Nullable DialCommandParams dialParams,
+            @JsonProperty("stepValue") @Nullable Double stepValue,
+            @JsonProperty("readTopic") @Nullable String readTopic,
+            @JsonProperty("readProperty") @Nullable String readProperty) {
+        super(min, max, formula, dialParams, stepValue);
         this.topic = topic;
         this.payload = payload;
+        this.readTopic = readTopic;
+        this.readProperty = readProperty;
+    }
+
+    @Override
+    @Nullable
+    public String readingKey() {
+        return StringUtils.isBlank(readTopic) ? null : "mqtt:" + readTopic.strip() + '\n' + StringUtils.strip(StringUtils.defaultString(readProperty));
+    }
+
+    @Override
+    public String sentKey() {
+        return "mqtt|" + StringUtils.defaultString(topic);
     }
 
     @Override

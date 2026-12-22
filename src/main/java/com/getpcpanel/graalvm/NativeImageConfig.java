@@ -177,6 +177,7 @@ import com.getpcpanel.rest.model.dto.DeviceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceStatusDto;
 import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
+import com.getpcpanel.rest.model.dto.StepNowDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import com.getpcpanel.rest.model.dto.OnboardingDto;
 import com.getpcpanel.rest.model.dto.InstalledAppDto;
@@ -453,6 +454,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         MidiDeviceStatusDto.class,
         MidiTemplateInfoDto.class,
         MidiTemplateInfoDto[].class,
+        StepNowDto.class,
         SetMidiTemplateDto.class,
         // MIDI templates: read and written by their own ObjectMapper (MidiTemplate.read/write)
         MidiTemplate.class,

@@ -104,4 +104,22 @@ class CommandAnalogBandsTest {
         bands.advance(raw(90), false);
         assertEquals("#0000ff", bands.getCurrentColor());
     }
+
+    @Test
+    void aStepGoesToTheNextOrThePreviousPositionFromTheFirst() {
+        var bands = threeBands();
+        var t = bands.step(1);
+        assertEquals(1, t.band());
+        assertTrue(t.fire());
+        assertEquals(2, bands.step(5).band(), "it stops at the last position");
+        assertFalse(bands.step(1).changed());
+        assertEquals(0, bands.step(-9).band(), "and at the first");
+    }
+
+    @Test
+    void wrapAroundGoesFromTheLastToTheFirst() {
+        var bands = new CommandAnalogBands(threeBands().getBands(), true);
+        assertEquals(2, bands.step(-1).band(), "before the first comes the last");
+        assertEquals(0, bands.step(1).band(), "after the last comes the first");
+    }
 }

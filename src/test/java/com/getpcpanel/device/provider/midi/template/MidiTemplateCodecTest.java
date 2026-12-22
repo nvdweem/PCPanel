@@ -65,8 +65,11 @@ class MidiTemplateCodecTest {
         codec = new MidiTemplateCodec(MidiTemplate.read(TEMPLATE));
     }
 
+    /** The events of a message, by control and value: {@link #stepsAreGivenWithThePosition} covers the steps. */
     private List<ControlEvent> decode(int status, int d1, int d2) {
-        return codec.decode(new MidiMessage(status, d1, d2));
+        return codec.decode(new MidiMessage(status, d1, d2)).stream()
+                .map(e -> e instanceof Analog a ? (ControlEvent) new Analog(a.controlId(), a.value()) : e)
+                .toList();
     }
 
     private static byte[] bytes(int... values) {
@@ -126,6 +129,14 @@ class MidiTemplateCodecTest {
     @Test
     void programChangePressesAndReleases() {
         assertEquals(List.of(new Button("program", true), new Button("program", false)), decode(0xC0, 5, 0));
+    }
+
+    @Test
+    void stepsAreGivenWithThePosition() {
+        codec.seed("jog", 100);
+        assertEquals(List.of(new Analog("jog", 104, 1)), codec.decode(new MidiMessage(0xB0, 60, 1)));
+        assertEquals(List.of(new Analog("jog", 92, -3)), codec.decode(new MidiMessage(0xB0, 60, 67)));
+        assertEquals(List.of(new Analog("knob", 255, null)), codec.decode(new MidiMessage(0xB0, 7, 127)), "a control with a position sends no steps");
     }
 
     @Test

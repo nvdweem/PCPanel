@@ -125,6 +125,7 @@ export interface Command {
 export interface CommandAnalogBands extends Command, DialAction {
     _type: "analogbands.ranges";
     bands?: AnalogBand[];
+    wrap?: boolean;
 }
 
 export interface CommandBrightness extends Command, DialAction {
@@ -245,12 +246,12 @@ export interface CommandHomeAssistantAction extends CommandHomeAssistant, Button
     action: string;
 }
 
-export interface CommandHomeAssistantValue extends CommandHomeAssistant, DialAction {
+export interface CommandHomeAssistantValue extends CommandHomeAssistant, DialAction, SteppedOutput {
     _type: "homeassistant.value";
     action: string;
     formula?: string;
-    max?: number;
-    min?: number;
+    readAttribute?: string;
+    readEntity?: string;
 }
 
 export interface CommandHttpRequest extends CommandValueOutput {
@@ -281,6 +282,8 @@ export interface CommandModule {
 export interface CommandMqttPublish extends CommandValueOutput {
     _type: "mqtt.publish";
     payload: string;
+    readProperty?: string;
+    readTopic?: string;
     topic: string;
 }
 
@@ -320,6 +323,7 @@ export interface CommandOpenWebUi extends Command, ButtonAction {
 export interface CommandOscSend extends CommandValueOutput {
     _type: "osc.send";
     address: string;
+    readAddress?: string;
 }
 
 export interface CommandProfile extends Command, DeviceAction, StateReadable {
@@ -386,11 +390,9 @@ export interface CommandStepActions extends Command, DialAction {
     up?: Commands;
 }
 
-export interface CommandValueOutput extends Command, DialAction, ButtonAction {
+export interface CommandValueOutput extends Command, DialAction, ButtonAction, SteppedOutput {
     _type: "mqtt.publish" | "osc.send" | "output.http-request";
     formula?: string;
-    max?: number;
-    min?: number;
 }
 
 export interface CommandVoiceMeeter extends Command {
@@ -697,6 +699,7 @@ export interface DialCommandParams {
     invert: boolean;
     moveEnd?: number;
     moveStart?: number;
+    step?: number;
 }
 
 export interface DialValue {
@@ -865,6 +868,7 @@ export interface Item {
     rotation?: number;
     segments?: number;
     silent: boolean;
+    steps: boolean;
     switchesTo?: string;
     w: number;
     worksIn?: string;
@@ -1295,6 +1299,17 @@ export interface StarterSetupDto {
 }
 
 export interface StateReadable {
+}
+
+export interface StepNowDto {
+    received: boolean;
+    value?: number;
+}
+
+export interface SteppedOutput {
+    max?: number;
+    min?: number;
+    stepValue?: number;
 }
 
 export interface TemplateCatalogDto {

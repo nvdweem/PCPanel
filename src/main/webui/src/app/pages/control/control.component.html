@@ -181,7 +181,7 @@
                   }
                   <span class="spacer"></span>
                   <div class="slot-tools">
-                    @if (slot === 'rotate') {
+                    @if (slot === 'rotate' && !sendsSteps()) {
                       <span class="pill" title="Where the control is now"><span class="pill-label">VALUE</span><span class="pill-val value">{{ valuePct() }}%</span></span>
                       @if (curveIsShaped()) {
                         <span class="pill" title="What the actions receive, after the response curve"><span class="pill-label">ACTUAL</span><span class="pill-val actual">{{ actualPct() }}%</span></span>
@@ -203,6 +203,7 @@
                                    (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
                         <div class="pc-popup" [pcPopupFit]="gear">
                           @if (slot === 'rotate') {
+                            @if (!sendsSteps()) {
                             <div class="trim">
                               <div class="pc-field">
                                 <div class="pc-field-label">Trim min</div>
@@ -215,6 +216,7 @@
                                        (input)="setKnob('maxTrim', +$any($event.target).value)">
                               </div>
                             </div>
+                            }
                           } @else {
                             <div class="pc-field" title="Ignores extra presses that come in faster than this">
                               <div class="pc-field-label">Debounce (ms)</div>
@@ -223,7 +225,7 @@
                             </div>
                           }
                           @if (slotOverlay(slot); as f) {
-                            <ng-container *ngTemplateOutlet="overlayBlock; context: { $implicit: f, placeholder: knob().overlayName || 'Automatic', divided: true }"></ng-container>
+                            <ng-container *ngTemplateOutlet="overlayBlock; context: { $implicit: f, placeholder: knob().overlayName || 'Automatic', divided: !(slot === 'rotate' && sendsSteps()) }"></ng-container>
                           }
                         </div>
                       </ng-template>
@@ -241,7 +243,7 @@
                         <div class="ai-head" cdkDragHandle (click)="onHeadClick(slot, i)">
                           <span class="grip" title="Drag to reorder"><pc-icon name="grip" [size]="14"></pc-icon></span>
                           <span class="ai-icon"><pc-icon [name]="iconFor(cmd)" [size]="14"></pc-icon></span>
-                          @if (mapParams(slot, cmd); as mp) {
+                          @if (!sendsSteps() && mapParams(slot, cmd); as mp) {
                             <span class="map-wrap" (click)="$event.stopPropagation()">
                               <button type="button" class="map-btn" title="Input mapping" aria-label="Input mapping"
                                       [class.open]="popup() === 'map:' + key"
@@ -267,6 +269,7 @@
                         @if (expanded() === key && defFor(cmd)) {
                           <div class="ai-body">
                             <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)" [slotKind]="kindOf(slot)"
+                                               [steps]="slot === 'rotate' && sendsSteps()"
                                                [responseCurve]="activeCurve()" [trim]="knob()" [profiles]="s.profiles"
                                                [templateContext]="templateContext(slot)"></pc-command-fields>
                           </div>

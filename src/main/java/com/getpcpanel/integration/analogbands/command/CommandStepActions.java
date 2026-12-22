@@ -27,6 +27,8 @@ import one.util.streamex.StreamEx;
  * {@link #down} actions. With a keystroke on each side this scrolls, zooms or
  * changes a brush size one notch per step.
  *
+ * <p>On a control that sends steps (a jog wheel) each of its steps is one step here.
+ *
  * <p>Steps are counted from an anchor that moves a whole step at a time, so a reading that wobbles inside a step
  * never fires, and a quick turn across several steps fires once per step (up to {@link #MAX_STEPS_PER_READING}).
  * The first reading after start-up or an edit only sets the anchor. The anchor lives on this in-memory instance.
@@ -65,7 +67,8 @@ public class CommandStepActions extends Command implements DialAction, NestedCom
 
     @Override
     public void execute(DialActionParameters context) {
-        var steps = advance(context.dial().value(), context.initial());
+        var ticks = context.dial().ticks();
+        var steps = ticks != null ? Math.clamp(ticks, -MAX_STEPS_PER_READING, MAX_STEPS_PER_READING) : advance(context.dial().value(), context.initial());
         var commands = steps > 0 ? up : down;
         if (steps == 0 || !Commands.hasCommands(commands)) {
             return;
