@@ -1,26 +1,59 @@
 :host { display: block; height: 100%; }
-.page { display: flex; flex-direction: column; height: 100%; padding: 14px 18px; box-sizing: border-box; gap: 12px; }
-.bar { display: flex; align-items: center; gap: 8px; }
-.name { font-size: 16px; min-width: 200px; }
-.unsaved { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); }
+.page { display: flex; flex-direction: column; height: 100%; background: var(--canvas); color: var(--text-1); }
+
+/* The top bar: the control page's, with the template's name, its menu, Share, Save and undo/redo. */
+.topbar { height: 56px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 22px;
+  border-bottom: 1px solid var(--line-soft); }
+.back { padding: 6px 12px 6px 8px; margin-right: 4px; gap: 6px; }
+.back span { position: relative; top: -1px; }
+.name {
+  font-family: var(--font-display); font-weight: 600; font-size: 16px; border-bottom: 1.5px dashed var(--raised-line);
+  padding-bottom: 1px; cursor: pointer; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.name-input { font-size: 16px; min-width: 0; flex: 0 1 420px; }
+.pencil { border: none; background: transparent; color: var(--text-3); cursor: pointer; display: flex; padding: 2px; }
+.pencil:hover { color: var(--text-1); }
 .spacer { flex: 1; }
-.file { position: relative; overflow: hidden; }
-.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.body { flex: 1; display: grid; grid-template-columns: 1fr 340px; gap: 14px; min-height: 0; }
-.left { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow: auto; }
-.learn { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px; }
-.grow { flex: 1; }
-.show { flex: none; display: flex; align-items: center; gap: 10px; }
-.learned { border-color: var(--accent-border-2, var(--accent)); background: var(--accent-tint); }
-.learning-title { display: flex; align-items: center; gap: 8px; color: var(--accent); }
-.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
-.canvas.learning { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
-.learned { flex: none; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
-.source { display: grid; grid-template-columns: 1fr auto 32px auto; align-items: center; gap: 8px; font-size: 12px; }
-.kind { color: var(--text-2); }
-.val { color: var(--text-3); text-align: right; }
-.hint { font-size: 12px; color: var(--text-3); }
+.bar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.pc-btn.icon.open { color: var(--accent-text); background: var(--accent-tint); }
+.history { display: inline-flex; align-items: center; gap: 12px; flex: none; }
+
+.body { flex: 1; min-height: 0; display: flex; gap: 22px; padding: 22px; box-sizing: border-box; overflow: auto; }
+
+/* The controls bar: learning, what the canvas shows, and tiles to drag onto the device. */
+.controls-bar { width: 220px; flex: none; align-self: flex-start; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  border: 1px solid var(--line); border-radius: var(--r-lg); }
+.controls-bar .micro-label { margin-top: 6px; }
+.learn-wrap { position: relative; display: flex; }
+.learn-btn { width: 100%; justify-content: center; }
+.learn-btn.learning { height: 37px; }
+.learn-btn .help { display: inline-flex; }
+.tip { position: absolute; top: 42px; left: 0; width: 220px; box-sizing: border-box; z-index: 20; padding: 10px 12px;
+  background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
+  font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { height: auto; flex-direction: column; gap: 6px; padding: 10px 4px 8px; justify-content: center; font-size: 11px;
+  cursor: grab; touch-action: none; user-select: none; }
+.tile:active { cursor: grabbing; }
+.tile-drawing { position: relative; width: 48px; height: 40px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.tile-drawing pc-template-device { position: absolute; inset: 0; }
+.tile-text { position: absolute; left: 2px; right: 2px; font-family: var(--font-mono); white-space: nowrap; overflow: hidden; }
+.tile-text.screen-text { top: 10px; padding-left: 4px; font-size: 7px; line-height: 9px; color: #5FD47E; text-align: left; }
+.tile-text.digits { top: 12px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 1px; color: #FF6A3D; }
+.tile-print { font-size: 9px; letter-spacing: .08em; font-weight: 600; color: #8A909B; }
+.list-panel { width: 196px; box-sizing: border-box; display: flex; flex-direction: column; padding: 5px;
+  background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
+  .opt { display: flex; align-items: center; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-soft);
+    cursor: pointer; font-family: var(--font-ui); font-size: 13px; padding: 9px 11px; border-radius: 7px; }
+  .opt:hover { background: var(--panel); }
+  .opt-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { padding: 9px 11px; color: var(--text-3); font-size: 12.5px; }
+}
+
+/* The canvas fits the room between the bars whole (its width is set from it), so the device never needs scrolling. */
+.center { flex: 1; min-width: 320px; display: flex; flex-direction: column; }
+.center .canvas-wrap { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: flex-start; }
+.center .canvas-wrap .canvas { width: auto; flex: none; }
 .canvas-wrap { padding: 4px; }
 .canvas { position: relative; width: 100%; border: 1px solid var(--line); border-radius: var(--r-chassis, 14px); touch-action: none;
   background-color: #0E1014; background-image: linear-gradient(180deg, #121419, #0C0D11); overflow: hidden; }
@@ -40,18 +73,6 @@
 .handle .resize { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; cursor: nwse-resize; opacity: 0;
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); }
 .handle:hover .resize, .handle.sel .resize { opacity: 1; }
-.workspace { flex: 1; min-height: 320px; display: flex; gap: 10px; align-items: flex-start; }
-/* The canvas fits this room whole (its width is set from it), so the device never needs scrolling. */
-.workspace .canvas-wrap { flex: 1; min-width: 0; align-self: stretch; display: flex; justify-content: center; align-items: flex-start; }
-.workspace .canvas-wrap .canvas { width: auto; flex: none; }
-/* The palette: tiles dragged onto the device, kept in view while the canvas scrolls. */
-.palette { position: sticky; top: 0; max-height: 100%; overflow: auto; flex: none; width: 104px; display: flex; flex-direction: column; gap: 3px; padding: 6px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-.palette .group { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin: 6px 2px 2px; }
-.tile { text-align: left; font: inherit; font-size: 12px; color: var(--text-soft); background: var(--raised); border: 1px solid var(--raised-line);
-  border-radius: 6px; padding: 5px 8px; cursor: grab; touch-action: none; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile:hover { border-color: var(--accent-border-2); color: var(--text-1); }
-.tile:active { cursor: grabbing; }
 .drag-ghost { position: fixed; z-index: 50; transform: translate(-50%, -50%); pointer-events: none; padding: 6px 10px; border-radius: 6px;
   background: var(--accent-tint); border: 1px solid var(--accent); color: var(--accent-text); font-size: 12px; }
 .landing { position: absolute; z-index: 3; pointer-events: none; border: 1px dashed var(--accent); border-radius: 6px; }
@@ -61,15 +82,30 @@
 .guide.h { left: 0; right: 0; height: 1px; }
 .handle .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-3);
   border: 1px dashed var(--line-2); border-radius: 4px; }
-.color-row { display: flex; align-items: center; gap: 8px; }
-.color { width: 48px; height: 28px; padding: 0; border: 1px solid var(--raised-line); border-radius: 6px; background: none; }
-.inspector { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
-.section { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.title { font-size: 13px; color: var(--text-1); font-weight: 600; }
-.field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-2); flex: 1; }
+
+/* The right column: the app's cards, fields and buttons at the app's sizes. */
+.inspector { width: 300px; flex: none; display: flex; flex-direction: column; gap: 12px; }
+.ed-card { padding: 14px 16px 16px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.ed-card h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.field { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font-size: 11.5px; color: var(--text-2); flex: 1; min-width: 0; }
+.ed-card h4 + .field { margin-top: 2px; }
+.field .pc-input { box-sizing: border-box; width: 100%; font-size: 13px; }
 .row { display: flex; gap: 8px; align-items: flex-end; }
-.output { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--raised-line); }
-.fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.small { font-size: 12px; }
+.color-row { display: flex; align-items: center; gap: 8px; }
+.color { width: 30px; height: 20px; padding: 0; border: 1px solid var(--line-2); border-radius: 4px; background: none; }
+.output { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
+.output .row:first-child { align-items: center; }
+.fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 8px; }
+.add-output { justify-content: center; margin-top: 16px; font: inherit; font-size: 12.5px; }
+.ed-card h4 + .add-output { margin-top: 8px; }
+.hint { font-size: 11.5px; color: var(--text-3); line-height: 1.45; margin-top: 14px; }
+.grow { flex: 1; }
 .mono { font-family: var(--font-mono); }
+
+/* Dialogs */
+.lead { margin: 4px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.step { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; }
+.num { flex: 0 0 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11.5px; color: var(--text-2); }
+.step-body { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding-top: 2px; font-size: 13px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }

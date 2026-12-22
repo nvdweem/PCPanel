@@ -12,8 +12,13 @@ import { ConfirmService } from './confirm.service';
       <pc-modal [open]="true" [heading]="q.title" [width]="400" (dismiss)="confirm.answer(false)">
         @if (q.message) { <p class="msg">{{ q.message }}</p> }
         <div class="actions">
-          <button class="pc-btn ghost" pcAutofocus (click)="confirm.answer(false)">{{ q.cancel ?? 'Cancel' }}</button>
-          <button class="pc-btn" [class.danger]="q.danger" [class.primary]="!q.danger" (click)="confirm.answer(true)">{{ q.ok }}</button>
+          @if (q.stayDefault) {
+            <button class="pc-btn ghost quiet-danger" (click)="confirm.answer(true)">{{ q.ok }}</button>
+            <button class="pc-btn primary" pcAutofocus (click)="confirm.answer(false)">{{ q.cancel ?? 'Cancel' }}</button>
+          } @else {
+            <button class="pc-btn ghost" pcAutofocus (click)="confirm.answer(false)">{{ q.cancel ?? 'Cancel' }}</button>
+            <button class="pc-btn" [class.danger]="q.danger" [class.primary]="!q.danger" (click)="confirm.answer(true)">{{ q.ok }}</button>
+          }
         </div>
       </pc-modal>
     }
@@ -21,6 +26,7 @@ import { ConfirmService } from './confirm.service';
   styles: [`
     .msg { margin: 4px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .quiet-danger, .quiet-danger:hover { color: var(--err-text); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

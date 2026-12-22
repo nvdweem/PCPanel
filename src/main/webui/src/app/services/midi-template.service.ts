@@ -26,8 +26,9 @@ export class MidiTemplateService {
     return this.http.delete<void>(`/api/midi/templates/${seg(id)}`);
   }
 
-  import(json: string): Observable<MidiTemplateInfoDto> {
-    return this.http.post<MidiTemplateInfoDto>('/api/midi/templates/import', json, text);
+  /** Adds a shared template; one with the id of yours replaces it with `replace`, else it is kept next to it under a new id. */
+  import(json: string, replace = false): Observable<MidiTemplateInfoDto> {
+    return this.http.post<MidiTemplateInfoDto>('/api/midi/templates/import', json, { ...text, params: { replace } });
   }
 
   shareLink(id: string): Observable<ShareLinkDto> {

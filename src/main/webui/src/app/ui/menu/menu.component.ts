@@ -10,6 +10,11 @@ export interface MenuItem {
   danger?: boolean;
   separatorBefore?: boolean;
   active?: boolean;
+  /** Shown but not chosen; {@link title} says why. */
+  disabled?: boolean;
+  title?: string;
+  /** An icon at the end of the row, such as the external-link mark of an item that opens the browser. */
+  trailingIcon?: IconName;
 }
 
 /** Popover menu (⋮ overflow menus, right-click context menus, tray menu). */
@@ -26,9 +31,10 @@ export interface MenuItem {
         @for (item of items(); track $index) {
           @if (item.separatorBefore) { <div class="sep"></div> }
           <button type="button" class="item" [class.danger]="item.danger" [class.active]="item.active"
-                  (click)="choose(item)">
+                  [disabled]="item.disabled" [attr.title]="item.title ?? null" (click)="choose(item)">
             @if (item.icon) { <pc-icon [name]="item.icon" [size]="14"></pc-icon> }
             <span>{{ item.label }}</span>
+            @if (item.trailingIcon) { <pc-icon class="trailing" [name]="item.trailingIcon" [size]="13"></pc-icon> }
           </button>
         }
       </div>
@@ -46,8 +52,11 @@ export interface MenuItem {
     }
     .item:hover { background: var(--line); color: var(--text-1); }
     .item.active { background: var(--line); color: var(--text-1); }
-    .item.danger { color: var(--err-text); }
+    .item.danger, .item.danger pc-icon { color: var(--err-text); }
     .item pc-icon { color: var(--text-2); }
+    .item:disabled { opacity: .5; cursor: default; background: transparent; color: var(--text-4); }
+    .item:disabled pc-icon { color: var(--text-4); }
+    .item .trailing { margin-left: auto; color: var(--text-3); }
     /* The label's box is its capitals, so it centers in the row as the icon does. */
     .item span { text-box: trim-both cap alphabetic; }
     .sep { height: 1px; background: var(--line); margin: 4px 6px; }

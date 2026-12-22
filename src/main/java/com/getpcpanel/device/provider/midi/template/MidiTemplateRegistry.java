@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -200,11 +201,11 @@ public class MidiTemplateRegistry {
     public static final int MAX_IMPORT = 256 * 1024;
 
     /**
-     * Adds a template someone shared as a user template. One whose id is taken becomes a copy ({@code <id>-copy},
-     * {@code <id>-copy-2}, …, named "… (copy)"), so an import never replaces a template. Throws
-     * {@link IllegalArgumentException} for one that is too large or not a valid template.
+     * Adds a template someone shared as a user template. One whose id is taken replaces the user's template of that id
+     * when {@code replace} is set; otherwise, and always when the taken id is a built-in's, it is kept next to it with a
+     * new id, named "… (copy)". Throws {@link IllegalArgumentException} for one that is too large or not a valid template.
      */
-    public synchronized MidiTemplate importUser(String json) {
+    public synchronized MidiTemplate importUser(String json, boolean replace) {
         if (json == null || json.length() > MAX_IMPORT) {
             throw new IllegalArgumentException("This template is too large");
         }
@@ -212,14 +213,10 @@ public class MidiTemplateRegistry {
         if (template.id() == null || template.name() == null) {
             throw new IllegalArgumentException("This template has no id or name");
         }
-        if (templates().containsKey(template.id())) {
-            var base = StringUtils.left(template.id(), 80) + "-copy"; // room for the suffix within an id's 100 characters
-            var id = base;
-            for (var i = 2; templates().containsKey(id); i++) {
-                id = base + "-" + i;
-            }
-            template = new MidiTemplate(template.formatVersion(), id, template.name() + " (copy)", template.author(), template.description(),
-                    template.match(), template.controls(), template.layout(), template.setups(), template.mackieStrip());
+        var taken = info(template.id());
+        if (taken.isPresent() && (!replace || taken.get().builtIn())) {
+            template = new MidiTemplate(template.formatVersion(), UUID.randomUUID().toString(), template.name() + " (copy)", template.author(),
+                    template.description(), template.match(), template.controls(), template.layout(), template.setups(), template.mackieStrip());
         }
         return saveUser(template);
     }

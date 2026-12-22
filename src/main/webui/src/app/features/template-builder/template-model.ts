@@ -154,7 +154,73 @@ export function sourceKey(input: InputBinding | undefined): string | null {
 }
 
 export function emptyTemplate(): TemplateJson {
-  return { formatVersion: 1, id: 'my-device', name: 'My device', controls: [], layout: { width: 100, height: 50 } };
+  return { formatVersion: 1, id: 'my-device', name: 'My device', controls: [], layout: { width: LEARN_WIDTH, height: LEARN_HEIGHT } };
+}
+
+// ── learned controls: four to a row at the next free spot, as learning on Home places them (TemplateLearning.java) ──
+const LEARN_WIDTH = 200;
+const LEARN_HEIGHT = 113;
+const PER_ROW = 4;
+const CELL_LEFT = 12;
+const CELL = 44;
+const CELL_TOP = 17.5;
+const ROW = 48;
+const CELL_HEIGHT = 36;
+const CELL_BOTTOM = 11.5;
+
+function cellRect(slot: number): RectJson {
+  return { x: CELL_LEFT + CELL * (slot % PER_ROW), y: CELL_TOP + ROW * Math.floor(slot / PER_ROW), w: CELL, h: CELL_HEIGHT };
+}
+
+/** The shape of a learned control of `kind` in cell `slot`: a button its name inside, the others with their name below. */
+function learnedRect(slot: number, kind: ControlKind): RectJson {
+  const cell = cellRect(slot);
+  const cx = cell.x + CELL / 2;
+  if (kind === 'button' || kind === 'touch' || kind === 'pad') return { x: cx - 17, y: cell.y, w: 34, h: 17 };
+  if (kind === 'fader') return { x: cx - 5, y: cell.y, w: 10, h: 34 };
+  return { x: cx - 8.5, y: cell.y, w: 17, h: 17 };
+}
+
+function rectsOverlap(a: RectJson, b: RectJson): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** A control's name as the device sends it: CC 7, Note 36, Pitch bend; with its channel when that is not the first. */
+export function learnedLabel(binding: InputBinding): string {
+  const name = binding.type === 'note' ? `Note ${binding.number}` : binding.type === 'pitchBend' ? 'Pitch bend'
+    : binding.type === 'programChange' ? `Program ${binding.number}` : `CC ${binding.number}`;
+  return binding.channel === 0 ? name : `${name} ch ${binding.channel + 1}`;
+}
+
+function learnedIdBase(binding: InputBinding): string {
+  const base = binding.type === 'note' ? `note-${binding.number}` : binding.type === 'pitchBend' ? 'pitch-bend'
+    : binding.type === 'programChange' ? `program-${binding.number}` : `cc-${binding.number}`;
+  return binding.channel === 0 ? base : `${base}-ch${binding.channel + 1}`;
+}
+
+/** Adds a control for a learned `binding` of `kind` to `t` at the next free spot, the canvas growing a row when needed; its id. */
+export function addLearned(t: TemplateJson, kind: ControlKind, binding: InputBinding): string {
+  let slot = 0;
+  const shapes = [...t.controls.map(c => c.rect), ...(t.layout.decorations ?? []).map(d => d.rect)];
+  while (shapes.some(r => rectsOverlap(cellRect(slot), r))) slot++;
+  const base = learnedIdBase(binding);
+  let id = base;
+  for (let i = 2; t.controls.some(c => c.id === id); i++) id = `${base}-${i}`;
+  t.controls.push({ id, kind, label: learnedLabel(binding), input: { ...binding }, outputs: [], rect: learnedRect(slot, kind) });
+  const rows = Math.floor(slot / PER_ROW) + 1;
+  t.layout.height = Math.max(t.layout.height, LEARN_HEIGHT, CELL_TOP + ROW * (rows - 1) + CELL_HEIGHT + CELL_BOTTOM);
+  return id;
+}
+
+/** The shape of a learned control redrawn for `kind` in the cell it sits in; a shape placed by hand stays as it is. */
+export function relearnedRect(rect: RectJson, kind: ControlKind): RectJson {
+  for (let slot = 0; cellRect(slot).y <= rect.y + rect.h; slot++) {
+    for (const k of ['button', 'fader', 'knob'] as ControlKind[]) {
+      const r = learnedRect(slot, k);
+      if (r.x === rect.x && r.y === rect.y && r.w === rect.w && r.h === rect.h) return learnedRect(slot, kind);
+    }
+  }
+  return rect;
 }
 
 export function outputOnly(kind: ControlKind): boolean {

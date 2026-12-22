@@ -150,10 +150,10 @@ public final class TemplateLearning {
 
     private static String idBase(InputBinding binding) {
         var base = switch (binding.type()) {
-            case cc, cc14, ccButton -> "cc" + binding.number();
-            case note -> "note" + binding.number();
+            case cc, cc14, ccButton -> "cc-" + binding.number();
+            case note -> "note-" + binding.number();
             case pitchBend -> "pitch-bend";
-            case programChange -> "program" + binding.number();
+            case programChange -> "program-" + binding.number();
         };
         return binding.channel() == 0 ? base : base + "-ch" + (binding.channel() + 1);
     }

@@ -9,6 +9,8 @@ export interface ConfirmRequest {
   cancel?: string;
   /** Going ahead loses something (deletes, discards): the button is drawn red. */
   danger?: boolean;
+  /** Staying is what most people want (keep editing): it is the filled button on the right, and going ahead is quiet red text. */
+  stayDefault?: boolean;
 }
 
 /** Asks the person to confirm in the app's own dialog; resolves true when they go ahead. */

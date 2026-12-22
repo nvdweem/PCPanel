@@ -2,6 +2,7 @@ package com.getpcpanel.device.provider.midi.template;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,25 +27,35 @@ class MidiTemplateRegistryTest {
     }
 
     @Test
-    void anImportWithATakenIdBecomesACopy() {
-        var first = registry.importUser(template("builtin", "Shared"));
-        var second = registry.importUser(template("builtin", "Shared"));
+    void anImportWithTheIdOfABuiltInIsKeptNextToIt() {
+        var imported = registry.importUser(template("builtin", "Shared"), true);
 
-        assertEquals("builtin-copy", first.id());
-        assertEquals("Shared (copy)", first.name());
-        assertEquals("builtin-copy-2", second.id());
-        assertTrue(registry.find("builtin-copy-2").isPresent());
+        assertNotEquals("builtin", imported.id());
+        assertEquals("Shared (copy)", imported.name());
+        assertTrue(registry.info("builtin").orElseThrow().builtIn());
+    }
+
+    @Test
+    void anImportOfATemplateYouHaveReplacesItOrIsKeptBoth() {
+        registry.importUser(template("mine", "Mine"), false);
+
+        var both = registry.importUser(template("mine", "Theirs"), false);
+        var replaced = registry.importUser(template("mine", "Theirs"), true);
+
+        assertNotEquals("mine", both.id());
+        assertEquals("mine", replaced.id());
+        assertEquals("Theirs", registry.find("mine").orElseThrow().name());
     }
 
     @Test
     void anImportWithANewIdKeepsIt() {
-        assertEquals("fresh", registry.importUser(template("fresh", "Fresh")).id());
+        assertEquals("fresh", registry.importUser(template("fresh", "Fresh"), false).id());
     }
 
     @Test
     void anOversizedOrBrokenImportIsRefused() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> registry.importUser("{" + " ".repeat(300 * 1024) + "}"));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> registry.importUser("not json"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> registry.importUser("{" + " ".repeat(300 * 1024) + "}", false));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> registry.importUser("not json", false));
     }
 
     @Test

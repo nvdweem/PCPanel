@@ -198,14 +198,17 @@ public class MidiResource {
         return Response.noContent().build();
     }
 
-    /** Adds a shared template; one whose id is taken becomes a copy. */
+    /** Adds a shared template; one whose id is taken replaces yours with {@code replace}, else it is kept next to it. */
     @POST
     @Path("/templates/import")
     @Consumes(MediaType.TEXT_PLAIN)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response importTemplate(String json) {
+    public Response importTemplate(@QueryParam("replace") boolean replace, String json) {
         try {
-            var saved = templates.importUser(json);
+            var saved = templates.importUser(json, replace);
+            if (replace) {
+                midiIfPresent().ifPresent(MidiProvider::templatesChanged);
+            }
             return Response.ok(templates.info(saved.id()).map(MidiResource::dto).orElseThrow()).build();
         } catch (IllegalArgumentException e) {
             return refused(e);

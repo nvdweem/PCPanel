@@ -978,7 +978,7 @@ class MidiProviderTest {
         transport.feed(0x90, 36, 127);
 
         var controls = provider.templates.find(templateId).orElseThrow().controls();
-        assertEquals(List.of("cc7", "note36"), controls.stream().map(c -> c.id()).toList());
+        assertEquals(List.of("cc-7", "note-36"), controls.stream().map(c -> c.id()).toList());
         assertEquals("CC 7", controls.getFirst().label());
         assertEquals(MidiTemplate.ControlKind.knob, controls.getFirst().kind());
         assertEquals(MidiTemplate.ControlKind.button, controls.get(1).kind());

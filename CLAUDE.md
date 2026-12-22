@@ -364,9 +364,11 @@ whose stored template differs from the one it runs (an undo), or whose template 
 (`MidiProvider.templatesChanged`, compared by content); a builder save passes its control renames (`?rename=old:new`), which
 `MidiProvider.renameControls` carries over to the `tpl.<id>` indices of every device running the template. The **template builder** (route `midi/templates/:id`, `new` for a
 new one; reached from *Add device → MIDI* and the device gear) learns a device through `MidiLearnService` (one polled session per device;
-`MidiProvider.learn` hands it every message; `LearnedSource` guesses the kind and binding), tries an output on the device
-(`MidiProvider.testOutput`: level 25 % → 75 %, light on → off, text "PCPanel"), and saves, deletes, imports (a taken id
-becomes `<id>-copy`) and shares templates (`MidiResource`, the share link from `DiscussionLinks`). Setups a template
+`MidiProvider.learn` hands it every message; `LearnedSource` guesses the kind and binding; the builder adds each new source at
+the next free spot with `addLearned` in `template-model.ts`, the same places as `TemplateLearning`), tries an output on the device
+(`MidiProvider.testOutput`: level 25 % → 75 %, light on → off, text "PCPanel"), and saves (a template that comes with the
+app only as a copy, which the devices running it move to), deletes, imports (a taken id: `?replace=true` replaces the
+user's template, else the import gets a new id; a built-in's id is never replaced) and shares templates (`MidiResource`, the share link from `DiscussionLinks`). Setups a template
 carries (`setups`) are offered as starter setups for devices running it. Learners are kept by device id (`MidiProvider.learners`), so learning goes on
 when a device reopens, and while one learns the device runs no actions; a poll of an ended session is a 404, which stops the builder's learning. An output test holds its control
 (`MidiDevice.startSample`/`endSample`: feedback leaves it alone meanwhile) and then fires `FeedbackRefreshEvent`, so the

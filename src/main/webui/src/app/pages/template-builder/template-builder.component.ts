@@ -1,17 +1,22 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EMPTY, catchError, interval, switchMap } from 'rxjs';
+import { EMPTY, catchError, firstValueFrom, forkJoin, interval, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InputBinding, InputType, LearnedSourceDto, MidiDeviceDto, MidiTemplateInfoDto, RelativeEncoding } from '../../models/generated/backend.types';
 import { DeviceService } from '../../services/device.service';
 import { MidiTemplateService } from '../../services/midi-template.service';
 import { refusal, SetupService } from '../../services/setup.service';
-import { ConfirmService, IconComponent, IconName, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
+import { AutofocusDirective } from '../../ui/autofocus.directive';
+import {
+  ConfirmService, IconComponent, IconName, MenuComponent, MenuItem, ModalComponent, SegmentedComponent, SegmentOption, SelectComponent, SelectOption,
+  SplitButtonComponent, ToastService,
+} from '../../ui';
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MAX_PICTURE_LENGTH,
   OutputField, OutputJson, PICTURE_URL, RECIPES, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl,
-  showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions,
+  showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect,
 } from '../../features/template-builder/template-model';
 
 /**
@@ -29,7 +34,7 @@ const TEMPLATE_ICONS: [IconName, string][] = [
 ];
 
 const DISCARD_ON_LEAVE = {
-  title: 'Leave without saving?', message: 'Your changes to this template will be lost.', ok: 'Leave', cancel: 'Keep editing', danger: true,
+  title: 'Leave without saving?', message: 'Your changes to this template will be lost.', ok: 'Leave', cancel: 'Keep editing', stayDefault: true,
 };
 const DISCARD_FOR_IMPORT = {
   title: 'Open the imported template?', message: 'Your unsaved changes to this template will be lost.', ok: 'Open it', cancel: 'Keep editing', danger: true,
@@ -38,7 +43,10 @@ const DISCARD_FOR_IMPORT = {
 @Component({
   selector: 'pc-template-builder',
   standalone: true,
-  imports: [IconComponent, SelectComponent, SegmentedComponent, RouterLink, TemplateDeviceComponent],
+  imports: [
+    IconComponent, SelectComponent, SegmentedComponent, RouterLink, TemplateDeviceComponent, OverlayModule, MenuComponent, ModalComponent,
+    SplitButtonComponent, AutofocusDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-builder.component.html',
   styleUrl: './template-builder.component.scss',
@@ -58,7 +66,8 @@ export class TemplateBuilderComponent {
   readonly inputTypes = INPUT_TYPES.map(t => ({ value: t.value, label: t.label }) as SelectOption);
   readonly encodings = ENCODINGS.map(e => ({ value: e.value, label: e.label }) as SelectOption);
   readonly recipes = RECIPES.map(r => ({ value: r.value, label: r.label }) as SelectOption);
-  readonly kindOptions = KINDS.map(k => ({ value: k.value, label: k.label }) as SelectOption);
+  /** The kinds a control that sends something can be; Text display, Digits, Light and Meter only show. */
+  readonly kindOptions = KINDS.filter(k => !outputOnly(k.value)).map(k => ({ value: k.value, label: k.label }) as SelectOption);
   readonly fieldLabels = FIELD_LABELS;
   readonly channels: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: `Channel ${i + 1}` }));
 
@@ -191,8 +200,9 @@ export class TemplateBuilderComponent {
     this.editSelected(c => { c.worksIn = value || undefined; });
   }
 
-  /** Short names for the palette's tiles. */
-  readonly paletteControls = KINDS.map(k => ({ ...k, short: SHORT_KIND[k.value] ?? k.label }));
+  /** The tiles of the controls bar: each kind's short name and its drawing, as the canvas draws it. */
+  readonly paletteControls = KINDS.map(k => ({ ...k, short: SHORT_KIND[k.value] ?? k.label, drawing: tileDrawing(k.value) }));
+  readonly outputOnly = outputOnly;
 
   constructor() {
     this.devicesApi.listMidiDevices().subscribe({ next: d => this.devices.set(d), error: () => this.devices.set([]) });
@@ -202,7 +212,7 @@ export class TemplateBuilderComponent {
     if (id && id !== 'new') this.load(id);
     else {
       const name = this.route.snapshot.queryParamMap.get('name');
-      if (name) this.template.update(t => ({ ...t, name, id: freeIdForName(name), match: { portName: name } }));
+      this.template.update(t => ({ ...t, id: crypto.randomUUID(), ...(name ? { name, match: { portName: name } } : {}) }));
     }
     interval(250).pipe(
       switchMap(() => !this.learning() || !this.device() ? EMPTY : this.templates.learned(this.device()!).pipe(catchError(e => {
@@ -213,7 +223,7 @@ export class TemplateBuilderComponent {
         return EMPTY;
       }))),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(sources => this.learned.set(sources));
+    ).subscribe(sources => { this.learned.set(sources); this.takeLearned(sources); });
     this.destroyRef.onDestroy(() => this.stopLearning());
   }
 
@@ -434,6 +444,8 @@ export class TemplateBuilderComponent {
   }
 
   setKind(kind: string): void {
+    const id = this.selectedId();
+    if (id) this.guessed.delete(id); // a kind picked by hand is never changed by learning
     this.editSelected(c => {
       c.kind = kind as ControlKind;
       if (isRound(c.kind)) c.rect.w = c.rect.h = Math.min(c.rect.w, c.rect.h);
@@ -843,28 +855,60 @@ export class TemplateBuilderComponent {
 
   // ── learning ────────────────────────────────────────────────────────────
 
-  toggleLearning(): void {
-    const device = this.device();
-    if (!device) return;
-    if (this.learning()) {
-      this.stopLearning();
-      return;
-    }
-    this.templates.startLearning(device).subscribe({
+  readonly learnListOpen = signal(false);
+  /** The pointer is on the (?) of Learn from device, or the button has the keyboard focus. */
+  readonly learnHelp = signal(false);
+  readonly learningName = computed(() => this.devices().find(d => d.id === this.device())?.name ?? 'the device');
+  readonly below: ConnectedPosition[] = [
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
+    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 },
+  ];
+  /** Controls learning added whose kind is still its guess: a later message can change it (a CC button that turns). */
+  private readonly guessed = new Set<string>();
+
+  /** Starts learning from device `id`: each control used on it is added at the next free spot and selected. */
+  learnFrom(id: string): void {
+    this.learnListOpen.set(false);
+    this.learnHelp.set(false);
+    this.stopLearning();
+    this.device.set(id);
+    this.templates.startLearning(id).subscribe({
       next: () => { this.learned.set([]); this.learning.set(true); },
-      error: () => this.toast.show('Open this device first (Add device → MIDI)', { kind: 'error' }),
+      error: () => this.toast.show('Could not learn from this device', { kind: 'error' }),
     });
   }
 
-  private stopLearning(): void {
+  stopLearning(): void {
     const device = this.device();
     if (this.learning() && device) this.templates.stopLearning(device).subscribe({ error: () => undefined });
     this.learning.set(false);
   }
 
-  pickDevice(id: string): void {
-    this.stopLearning();
-    this.device.set(id);
+  /** Adds what the device sent that the template lacks, and changes a guessed kind that turned out to be another. */
+  private takeLearned(sources: LearnedSourceDto[]): void {
+    for (const source of sources) {
+      if (source.key.startsWith('pc:')) continue; // a program change is no control
+      const kind = source.kind as ControlKind;
+      const known = this.controlFor(source);
+      if (!known) {
+        let id = '';
+        const shown = this.shownFunction();
+        this.edit(t => {
+          id = addLearned(t, kind, source.binding);
+          if (shown !== NORMAL_FUNCTION) t.controls[t.controls.length - 1].worksIn = shown;
+        });
+        this.guessed.add(id);
+        this.pick(id);
+      } else if (this.guessed.has(known.id) && known.kind !== kind && sourceKey(known.input) === source.key) {
+        this.edit(t => {
+          const c = t.controls.find(x => x.id === known.id);
+          if (!c) return;
+          c.kind = kind;
+          c.input = { ...source.binding };
+          c.rect = relearnedRect(c.rect, kind);
+        });
+      }
+    }
   }
 
   /** The control that already receives what `source` sends, as its input or as a knob's press. */
@@ -881,16 +925,6 @@ export class TemplateBuilderComponent {
     { value: '', label: 'Nothing' }, { value: 'note', label: 'Note' }, { value: 'ccButton', label: 'Button CC' },
   ];
 
-  /** Whether a learned press can become the selected knob's press. */
-  canBePush(source: LearnedSourceDto): boolean {
-    const c = this.selected();
-    return !!c && this.pressable(c) && !c.push && (source.binding.type === 'note' || source.binding.type === 'ccButton');
-  }
-
-  usePush(source: LearnedSourceDto): void {
-    this.editSelected(c => { c.push = { ...source.binding }; });
-  }
-
   setPush(key: 'type' | 'channel' | 'number', value: string): void {
     this.editSelected(c => {
       if (key === 'type') {
@@ -901,17 +935,38 @@ export class TemplateBuilderComponent {
     });
   }
 
-  describe(source: LearnedSourceDto): string {
-    const [type, channel, number] = source.key.split(':');
-    const what = type === 'cc' ? `CC ${number}` : type === 'note' ? `Note ${number}` : type === 'pb' ? 'Pitch bend' : `Program ${number}`;
-    return `${what} · ch ${Number(channel) + 1}`;
-  }
-
-  kindLabel(kind: string): string {
-    return KINDS.find(k => k.value === kind)?.label ?? kind;
-  }
-
   // ── file ────────────────────────────────────────────────────────────────
+
+  // ── top bar ─────────────────────────────────────────────────────────────
+
+  readonly renamingTemplate = signal(false);
+
+  commitName(value: string): void {
+    this.renamingTemplate.set(false);
+    const name = value.trim();
+    if (name && name !== this.template().name) this.setInfo('name', name);
+  }
+
+  readonly moreOpen = signal(false);
+  readonly moreItems = computed<MenuItem[]>(() => [
+    { label: 'Import', icon: 'upload', value: 'import' },
+    { label: 'Export', icon: 'download', value: 'export' },
+    { label: 'Browse shared', icon: 'globe', value: 'browse', trailingIcon: 'external-link' },
+    {
+      label: 'Delete template', icon: 'trash', value: 'delete', separatorBefore: true, danger: !this.builtIn(),
+      disabled: this.builtIn() || !this.openedId(), title: this.builtIn() ? 'Comes with the app' : undefined,
+    },
+  ]);
+  private readonly importInput = viewChild<ElementRef<HTMLInputElement>>('importInput');
+
+  moreAction(item: MenuItem): void {
+    switch (item.value) {
+      case 'import': this.importInput()?.nativeElement.click(); break;
+      case 'export': this.download(); break;
+      case 'browse': this.browse(); break;
+      case 'delete': this.remove(); break;
+    }
+  }
 
   save(): void {
     const renames = [...this.savedIds].filter(([saved, now]) => saved !== now);
@@ -919,11 +974,9 @@ export class TemplateBuilderComponent {
       next: (info: MidiTemplateInfoDto) => {
         this.dirty.set(false);
         this.trackIds();
-        this.builtIn.set(false); // saved as the user's: deleting it brings a built-in back
         this.toast.show('Template saved', { kind: 'success' });
         if (info.id !== this.openedId()) {
           this.openedId.set(info.id);
-          this.builtIn.set(false);
           this.router.navigate(['/midi/templates', info.id], { queryParams: this.device() ? { device: this.device() } : {}, replaceUrl: true });
         }
       },
@@ -931,18 +984,47 @@ export class TemplateBuilderComponent {
     });
   }
 
+  /**
+   * Saves the edits as a new template, "… copy", and goes on editing the copy with its name ready to type over. The
+   * devices keep the original, except with a template that comes with the app: they move to the copy, which is
+   * where changes to it can go.
+   */
+  saveAsCopy(): void {
+    const original = this.openedId();
+    const fromBuiltIn = this.builtIn();
+    const copy: TemplateJson = { ...structuredClone(this.template()), id: crypto.randomUUID(), name: `${this.template().name} copy` };
+    this.templates.save(copy).subscribe({
+      next: info => {
+        const moving = fromBuiltIn && original ? this.devices().filter(d => d.templateId === original) : [];
+        (moving.length ? forkJoin(moving.map(d => this.devicesApi.setMidiTemplate(d.id, info.id))) : of([])).subscribe({
+          error: () => this.toast.show('The device could not be moved to the copy', { kind: 'error' }),
+        });
+        this.template.set(copy);
+        this.openedId.set(info.id);
+        this.builtIn.set(false);
+        this.dirty.set(false);
+        this.trackIds();
+        this.renamingTemplate.set(true);
+        this.router.navigate(['/midi/templates', info.id], { queryParams: this.device() ? { device: this.device() } : {}, replaceUrl: true });
+      },
+      error: e => this.toast.show(refusal(e, 'Could not save the copy'), { kind: 'error' }),
+    });
+  }
+
+  /** Deletes the template after asking; the devices that run it get a new, empty one. */
   async remove(): Promise<void> {
     const id = this.openedId();
     if (!id || this.builtIn()) return;
-    const users = this.devices().filter(d => d.templateId === id).map(d => d.name);
+    const users = await firstValueFrom(this.devicesApi.midiTemplateDevices(id)).catch(() => [] as string[]);
     const ok = await this.confirm.ask({
-      title: `Delete ${this.template().name}?`,
-      message: users.length ? `${users.join(', ')} ${users.length === 1 ? 'runs' : 'run'} it.` : undefined,
+      title: 'Delete this template?',
+      message: users.length === 1 ? `${users[0]} uses it. That device gets a new, empty template instead.`
+        : users.length ? `${listNames(users)} use it. Those devices get a new, empty template instead.` : undefined,
       ok: 'Delete', danger: true,
     });
     if (!ok) return;
     this.templates.delete(id).subscribe({
-      next: () => { this.toast.show('Template deleted'); this.router.navigate(['/']); },
+      next: () => { this.toast.show('Template deleted'); this.dirty.set(false); this.router.navigate(['/']); },
       error: () => this.toast.show('Could not delete the template', { kind: 'error' }),
     });
   }
@@ -957,32 +1039,45 @@ export class TemplateBuilderComponent {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  share(): void {
+  readonly shareOpen = signal(false);
+
+  /** Opens a new discussion for the template on GitHub, where the exported file is attached. */
+  openDiscussion(): void {
     const id = this.openedId();
-    if (!id || this.dirty()) {
-      this.toast.show('Save the template first', { kind: 'error' });
-      return;
-    }
     const tab = window.open('', '_blank');
     if (tab) tab.opener = null;
-    this.templates.shareLink(id).subscribe({
-      next: link => {
-        if (!link.fits) {
-          this.download();
-          this.toast.show('Attach the downloaded file to your post');
-        }
-        if (tab) tab.location.href = link.url; else window.open(link.url, '_blank', 'noopener');
-      },
-      error: () => { tab?.close(); this.toast.show('Could not open the post', { kind: 'error' }); },
-    });
+    const open = (url: string) => { if (tab) tab.location.href = url; else window.open(url, '_blank', 'noopener'); };
+    const link = id && !this.dirty() ? this.templates.shareLink(id) : this.setups.browseLink();
+    link.subscribe({ next: l => open(l.url), error: () => { tab?.close(); this.toast.show('Could not open GitHub Discussions', { kind: 'error' }); } });
+  }
+
+  /** A template being imported with the id of one you have: Replace, Keep both, or nothing. */
+  readonly importClash = signal<{ name: string; resolve: (choice: 'replace' | 'both' | null) => void } | null>(null);
+
+  answerImport(choice: 'replace' | 'both' | null): void {
+    const clash = this.importClash();
+    this.importClash.set(null);
+    clash?.resolve(choice);
   }
 
   async importFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || (this.dirty() && !await this.confirm.ask(DISCARD_FOR_IMPORT))) return;
-    file.text().then(json => this.templates.import(json).subscribe({
+    if (!file) return;
+    const json = await file.text();
+    let id: unknown;
+    try { id = JSON.parse(json)?.id; } catch { id = undefined; }
+    const have = typeof id === 'string'
+      ? (await firstValueFrom(this.devicesApi.listMidiTemplates()).catch(() => [] as MidiTemplateInfoDto[])).find(t => t.id === id) : undefined;
+    let replace = false;
+    if (have && !have.builtIn) { // one that comes with the app is never replaced: the import is kept next to it
+      const choice = await new Promise<'replace' | 'both' | null>(resolve => this.importClash.set({ name: have.name, resolve }));
+      if (!choice) return;
+      replace = choice === 'replace';
+    }
+    if (this.dirty() && !await this.confirm.ask(DISCARD_FOR_IMPORT)) return;
+    this.templates.import(json, replace).subscribe({
       next: info => {
         this.toast.show(`Added ${info.name}`, { kind: 'success' });
         this.dirty.set(false); // the person chose to open it over their changes
@@ -990,7 +1085,7 @@ export class TemplateBuilderComponent {
           .then(() => this.load(info.id));
       },
       error: e => this.toast.show(refusal(e, 'This template could not be added'), { kind: 'error' }),
-    }));
+    });
   }
 
   browse(): void {
@@ -1082,8 +1177,9 @@ function releaseFocus(): void {
   if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) el.blur();
 }
 
-function freeIdForName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'my-device';
+/** "A, B and C". */
+function listNames(names: string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 /** The Switches to choice that makes a function of the button's own. */
@@ -1099,4 +1195,24 @@ function forgetFunction(t: TemplateJson, id: string): void {
 
 function overlaps(a: RectJson, b: RectJson): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** A tile's drawing: one control of `kind` in the middle of a 48 × 40 picture. */
+function tileDrawing(kind: ControlKind): TemplatePreview {
+  const size: Record<ControlKind, [number, number]> = {
+    fader: [8, 34], knob: [24, 24], encoder: [24, 24], wheel: [32, 32], button: [30, 16], touch: [30, 16], pad: [24, 24],
+    display: [44, 22], segmentDisplay: [44, 16], led: [9, 9], meter: [7, 32],
+  };
+  const [w, h] = size[kind] ?? [24, 24];
+  const levelled = kind === 'knob' || kind === 'encoder';
+  return {
+    layout: {
+      width: 48, height: 40, decorations: [],
+      items: [{ controlId: kind, kind, index: 0, x: (48 - w) / 2, y: (40 - h) / 2, w, h, label: '', hideLabel: true, silent: false, ringLeds: levelled ? 11 : undefined }],
+    },
+    pictures: [],
+    rings: levelled ? [0] : [],
+    values: { 0: kind === 'fader' ? 90 : 150 },
+    lights: kind === 'led' ? { 0: 'on' } : {},
+  };
 }
