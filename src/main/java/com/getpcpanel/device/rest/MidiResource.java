@@ -85,14 +85,14 @@ public class MidiResource {
         }
         try {
             if (templateId == null) {
-                midi().newTemplate(id); // every device has a template: none chosen is a new, empty one
+                templateId = midi().newTemplate(id); // every device has a template: none chosen is a new, empty one
             } else {
                 midi().setTemplate(id, templateId);
             }
         } catch (IllegalArgumentException e) {
             throw new NotFoundException(e.getMessage());
         }
-        return Response.noContent().build();
+        return Response.ok(templates.info(templateId).map(MidiResource::dto).orElseThrow()).build();
     }
 
     /** Adds a MIDI device with its template (a new, empty one when none is named) and opens it. */
@@ -101,7 +101,7 @@ public class MidiResource {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response addDevice(@PathParam("id") String id, AddMidiDeviceDto body) {
         try {
-            var templateId = midi().add(id, body == null ? null : body.templateId(), body != null && body.learn());
+            var templateId = midi().add(id, body == null ? null : body.templateId());
             return Response.ok(templates.info(templateId).map(MidiResource::dto).orElseThrow()).build();
         } catch (IllegalArgumentException e) {
             return refused(e);
@@ -113,19 +113,6 @@ public class MidiResource {
     @Path("/devices/{id}")
     public Response removeDevice(@PathParam("id") String id) {
         midi().remove(id);
-        return Response.noContent().build();
-    }
-
-    /** Switches learning controls as they are used on or off. */
-    @PUT
-    @Path("/devices/{id}/learning")
-    @Consumes(MediaType.APPLICATION_JSON)
-    public Response setLearning(@PathParam("id") String id, MidiSwitchDto body) {
-        try {
-            midi().setLearning(id, body != null && body.on());
-        } catch (IllegalArgumentException e) {
-            throw new NotFoundException(e.getMessage());
-        }
         return Response.noContent().build();
     }
 
@@ -142,11 +129,11 @@ public class MidiResource {
         return Response.noContent().build();
     }
 
-    /** Every added MIDI device's template, learning and connection choice, by device id. */
+    /** Every added MIDI device's template and connection choice, by device id. */
     @GET
     @Path("/status")
     public Map<String, MidiDeviceStatusDto> statuses() {
-        return EntryStream.of(midi().statuses()).mapValues(s -> new MidiDeviceStatusDto(s.templateId(), s.learning(), s.disconnected())).toCustomMap(LinkedHashMap::new);
+        return EntryStream.of(midi().statuses()).mapValues(s -> new MidiDeviceStatusDto(s.templateId(), s.disconnected())).toCustomMap(LinkedHashMap::new);
     }
 
     /** The names of the devices that run template {@code id}. */

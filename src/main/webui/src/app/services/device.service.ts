@@ -37,22 +37,18 @@ export class DeviceService {
     return this.http.get<MidiTemplateInfoDto[]>('/api/midi/templates');
   }
 
-  /** Runs the MIDI device from template {@code templateId}, or learns its controls when null. */
-  setMidiTemplate(id: string, templateId: string | null): Observable<void> {
-    return this.http.put<void>(`/api/midi/devices/${seg(id)}/template`, { templateId });
+  /** Runs the MIDI device from template {@code templateId}, or a new, empty one when null; resolves to the template it runs. */
+  setMidiTemplate(id: string, templateId: string | null): Observable<MidiTemplateInfoDto> {
+    return this.http.put<MidiTemplateInfoDto>(`/api/midi/devices/${seg(id)}/template`, { templateId });
   }
 
   /** Adds a MIDI device with template {@code templateId}, or a new, empty one when null; resolves to the template it runs. */
-  addMidiDevice(id: string, templateId: string | null, learn: boolean): Observable<MidiTemplateInfoDto> {
-    return this.http.post<MidiTemplateInfoDto>(`/api/midi/devices/${seg(id)}/add`, { templateId, learn });
+  addMidiDevice(id: string, templateId: string | null): Observable<MidiTemplateInfoDto> {
+    return this.http.post<MidiTemplateInfoDto>(`/api/midi/devices/${seg(id)}/add`, { templateId });
   }
 
   removeMidiDevice(id: string): Observable<void> {
     return this.http.delete<void>(`/api/midi/devices/${seg(id)}`);
-  }
-
-  setMidiLearning(id: string, on: boolean): Observable<void> {
-    return this.http.put<void>(`/api/midi/devices/${seg(id)}/learning`, { on });
   }
 
   setMidiConnected(id: string, on: boolean): Observable<void> {

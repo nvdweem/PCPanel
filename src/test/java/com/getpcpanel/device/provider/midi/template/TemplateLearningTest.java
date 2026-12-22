@@ -5,21 +5,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputBinding;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.InputType;
 
 class TemplateLearningTest {
-    private static LearnedSource source(int status, int number, int value) {
-        var message = new MidiMessage(status, number, value);
-        var source = new LearnedSource(LearnedSource.keyOf(message).orElseThrow());
-        source.add(message);
-        return source;
+    /** {@code template} with a knob for a CC ({@code 0xB0}…) or a button for a note ({@code 0x90}…), named as the device sends it. */
+    private static MidiTemplate add(MidiTemplate template, int status, int number) {
+        var cc = (status & 0xF0) == 0xB0;
+        var binding = new InputBinding(cc ? InputType.cc : InputType.note, status & 0x0F, number, null, null);
+        return TemplateLearning.add(template, cc ? ControlKind.knob : ControlKind.button, binding, TemplateLearning.label(binding));
     }
 
     @Test
-    void learnedControlsSitFourInARowAndTheCanvasGrowsWhenItIsFull() {
+    void addedControlsSitFourInARowAndTheCanvasGrowsWhenItIsFull() {
         var template = TemplateLearning.empty("nanoKONTROL");
         for (var cc = 1; cc <= 9; cc++) {
-            template = TemplateLearning.add(template, source(0xB0, cc, 64));
+            template = add(template, 0xB0, cc);
         }
 
         var first = template.controls().getFirst().rect();
@@ -35,7 +37,7 @@ class TemplateLearningTest {
     void twoRowsFitTheFirstCanvas() {
         var template = TemplateLearning.empty("nanoKONTROL");
         for (var note = 1; note <= 8; note++) {
-            template = TemplateLearning.add(template, source(0x90, note, 127));
+            template = add(template, 0x90, note);
         }
 
         assertEquals(TemplateLearning.HEIGHT, template.layout().height());
@@ -44,8 +46,8 @@ class TemplateLearningTest {
 
     @Test
     void aSpotTakenByHandIsSkipped() {
-        var template = TemplateLearning.add(TemplateLearning.empty("x"), source(0xB0, 1, 64));
-        template = TemplateLearning.add(template, source(0xB1, 2, 64));
+        var template = add(TemplateLearning.empty("x"), 0xB0, 1);
+        template = add(template, 0xB1, 2);
 
         assertEquals("CC 2 ch 2", template.controls().get(1).label());
         assertTrue(template.controls().get(1).rect().x() > template.controls().get(0).rect().x());

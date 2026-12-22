@@ -49,7 +49,7 @@ const SHORT_LABEL = 4;
               <span class="dev-icon"><pc-status-dot [kind]="d.connected ? 'ok' : 'idle'" [size]="7"></pc-status-dot></span>
               <span class="dev-meta">
                 <span class="dev-name" [attr.title]="d.displayName">{{ d.displayName }}</span>
-                <span class="dev-type" [class.learning]="learning(d)">{{ typeLine(d) }}</span>
+                <span class="dev-type">{{ typeLine(d) }}</span>
               </span>
             </button>
             @if (geared) { <pc-device-gear class="dev-gear" [device]="d" [anchor]="row"></pc-device-gear> }
@@ -184,7 +184,6 @@ const SHORT_LABEL = 4;
     .dev-item { position: relative; }
     .dev-row.geared { padding-right: 40px; }
     .dev-gear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
-    .dev-type.learning { color: var(--accent-text); }
     .dev-row.offline .dev-name, .dev-row.offline .code { opacity: 0.55; }
     .branch-badge {
       font-size: 10.5px; line-height: 1; color: var(--accent-text);
@@ -226,16 +225,9 @@ export class DeviceSidebarComponent {
     return d.descriptor?.providerId === 'midi' || d.serial.startsWith('midi:');
   }
 
-  /** Whether a template device adds the controls it lacks as they are used. */
-  learning(d: DeviceSnapshotDto): boolean {
-    const s = this.midiStatus.status()[d.serial];
-    return !!s?.learning && !!s.templateId && !s.disconnected;
-  }
-
   /** The row's second line: the device's type, or what is going on with it. */
   typeLine(d: DeviceSnapshotDto): string {
     if (this.midiStatus.status()[d.serial]?.disconnected) return 'Disconnected';
-    if (this.learning(d)) return 'Learning';
     return this.typeLabel(d) + (d.connected ? '' : ' · not connected');
   }
 

@@ -101,7 +101,7 @@ public class SimulationTools {
     @Tool(description = "Feed a raw MIDI message (status, data1, data2) through the real MidiProtocol "
             + "decode + normalize, then fire a KnobRotateEvent (CONTROL_CHANGE) or ButtonPressEvent "
             + "(NOTE on/off). The control index used is the MIDI CC/note number; mapping that to a "
-            + "learned flat index requires a live MidiProvider device, so bind config by CC/note.")
+            + "template index requires a live MidiProvider device, so bind config by CC/note.")
     public MidiResult pcpanel_simulate_midi(
             @ToolArg(description = "Device serial / id") String serial,
             @ToolArg(description = "MIDI status byte (e.g. 0xB0 CC, 0x90 note-on)") int status,

@@ -73,8 +73,13 @@ export class HomeComponent {
   /** A device whose template has a second function (Master, Layer B): the switch above it picks which one is drawn. */
   readonly hasFunctions = computed(() => !!this.selected()?.descriptor?.layout?.functions?.length);
   private readonly midiStatus = inject(MidiStatusService);
-  /** A MIDI device whose template has no controls yet: it grows as the device is used, or in the editor. */
-  readonly emptyTemplate = computed(() => this.selected()?.descriptor?.layout?.items.length === 0);
+  /** A MIDI device without controls, also while it is away: they are added in the template editor. */
+  readonly emptyTemplate = computed(() => {
+    const d = this.selected();
+    const desc = d?.descriptor;
+    if (!d || !desc || !this.midiStatus.status()[d.serial]?.templateId) return false;
+    return !desc.layout?.items.length && !desc.analogInputs.length && !desc.digitalInputs.length;
+  });
   private readonly shownFunction = this.functions.shownFor(this.selectedSerial);
 
   constructor() {

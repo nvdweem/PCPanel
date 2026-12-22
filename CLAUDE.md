@@ -328,16 +328,19 @@ starts receiving a moment after it opens.
 
 **MIDI devices are opened only once added** (`MidiProvider.add`, `POST /api/midi/devices/{id}/add`, which makes a
 `DeviceSave`; `wanted()` skips the others and those with `midi.disconnected`), and are removed with
-`DELETE /api/midi/devices/{id}`. The sidebar's gear (`features/midi-device/device-gear.component.ts`) switches learning
-(`midi.learn`) and the connection, changes the template (`null` gives the device a new, empty one: `newTemplate`) and
-removes the device; `GET /api/midi/status` gives each device's template and flags. While learning, a control the template
-lacks is added to it as it is used (`MidiProvider.learnOnUse` → `TemplateLearning.add`: the next free spot, four to a
-row, the template growing downward; a CC button that turns out to be a knob is changed); a built-in template is first
-copied and the device moved to the copy. A device added without a template gets an empty one named after its port
-(`TemplateLearning.empty`), and a device whose template is deleted gets a new empty one (`templateGone`).
+`DELETE /api/midi/devices/{id}`. The sidebar's gear (`features/midi-device/device-gear.component.ts`) switches the
+connection, changes the template (`null` gives the device a new, empty one: `newTemplate`, which `PUT …/template` returns)
+and removes the device; `GET /api/midi/status` gives each device's template and flags. Controls are added only in the
+template editor: a message no control of the template sends does nothing. A device added without a template gets an empty
+one named after its port (`TemplateLearning.empty`), and opens in the editor with `?learn=1`, learning from the device (also
+after *Change template → New template*); a device whose template is deleted or missing gets a new empty one
+(`templateGone`, `templateInPlace`), and Home shows *Add controls in the template editor* for a template without controls.
+A device saved by v2.6 learned its controls as they were used (`cc7.ch0` → index, CC and notes counting from 0 apart);
+`MidiProvider.adoptLearned` makes it a template of them once, at start (a CC a knob, a note a button, named as before): a CC
+keeps its index, the notes are numbered after the CCs and their actions move in every profile (a bank or OSC binding at an
+index a CC shares stays with the CC). A leftover `midi.learn` key is ignored.
 
-**MIDI templates (`device/provider/midi/template/`):** a MIDI device saved before templates (no `midi.template`) still
-learns its controls in a mode of its own; every other one runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
+**MIDI templates (`device/provider/midi/template/`):** every MIDI device runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,
 `pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels) and accepts (output
 *recipes*: `sameAsInput`, `noteLed`, `ccValue`, `mackieRing`, `mackieScribble`, `mackieTimecode`, `mackieMeter`, `sysex` patterns), and a
@@ -358,7 +361,7 @@ directory; `midi-templates/**` is in `quarkus.native.resources.includes`) and th
 (`${pcpanel.root}/midi-templates/`, a same-id user template replaces a built-in). A template device's descriptor
 (`TemplateDescriptorFactory`) carries a `DeviceLayout` the UI draws (`TemplateDeviceComponent`), and gives every control
 one index from a single space (`tpl.<control id>` keys in `providerConfig`, stable across template edits), so a dial and a
-button never share a profile slot; a learned device numbers CC and note controls apart. Standalone buttons open the control
+button never share a profile slot. Standalone buttons open the control
 page as index `b<n>`, a display or light of its own as `o<n>` (`controlRouteIndex`). The X-TOUCH ONE ships in Mackie
 Control mode (`behringer-x-touch-one-mc.json`, button numbers from the Mackie Control map). It shows one of Mackie's eight channel strips at a time (each with its own fader channel, touch, SELECT, mute, meter and scribble numbers) and moves to another by itself: Channel ◀ ▶ send SELECT of the strip before or after. `mackieStrip` (3, the fourth, so ◀, ▶ and Select are three different notes) names the strip the device keeps selected: `MidiDevice` lights its SELECT before the first output and after every SELECT press, and turns it off when dark; without a selected strip the device shows `SELECT BANK` and no strip lights. *Master* sends nothing (checked on the device) and puts the fader on pitch-bend channel 9 until pressed again: the template's `master` button has no input and `switchesTo` its own id, which makes a second *function* named after it, and `fader` (`worksIn: normal`) and `master-fader` (`worksIn: master`) share one place. A button's `switchesTo` is `normal` or its own id (the function it makes); a control's `worksIn` is `normal` or such an id, without it every function; a control may send nothing (`DeviceLayout.Item.silent`: no input and no press; its page says what it switches, else to choose what it sends first, with *Edit template* opening the editor at it via `?control=`; a display, light or meter says to set it under Outputs). The layout lists the functions (`DeviceLayout.functions`, normal first, named after a button switching to normal, else *Normal*); the UI follows the device by itself (`DeviceFunctionService`: on Home a control of the other function, or a switching button that sends something, switches the drawing; the control page moves from a control to the one in its place, `counterpart`), since the app never learns which function a silent button chose. A motor fader let go returns to the last position it was sent, so on release of the touch sensor the device is sent the position it reported last (`keepFaders`). Template and learned indices
 never overlap (`MidiProvider.nextFreeIndex`); a template switch is one save, and `MidiProvider.onSave` reopens a device

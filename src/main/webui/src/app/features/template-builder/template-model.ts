@@ -157,7 +157,7 @@ export function emptyTemplate(): TemplateJson {
   return { formatVersion: 1, id: 'my-device', name: 'My device', controls: [], layout: { width: LEARN_WIDTH, height: LEARN_HEIGHT } };
 }
 
-// ── learned controls: four to a row at the next free spot, as learning on Home places them (TemplateLearning.java) ──
+// ── learned controls: four to a row at the next free spot, as TemplateLearning.java places them ──
 const LEARN_WIDTH = 200;
 const LEARN_HEIGHT = 113;
 const PER_ROW = 4;

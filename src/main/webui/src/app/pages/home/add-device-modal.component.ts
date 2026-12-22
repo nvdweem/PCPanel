@@ -120,12 +120,17 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
         <div class="actions">
           <button class="pc-btn ghost" (click)="close()">Cancel</button>
           @if (kind() === 'midi') {
-            <!-- A new template almost always needs the editor; an existing one is ready to use. -->
-            <pc-split-button [label]="newTemplate() ? 'Add and edit' : 'Add'" [more]="[newTemplate() ? 'Add and learn' : 'Add and edit']"
-                             moreLabel="More ways to add" [disabled]="!midiId() || saving()"
-                             (run)="addMidi(newTemplate() ? 'edit' : 'add')" (pick)="addMidi($event === 'Add and learn' ? 'learn' : 'edit')">
-              @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> }
-            </pc-split-button>
+            <!-- A new template is made in the editor; an existing one is ready to use. -->
+            @if (newTemplate()) {
+              <button class="pc-btn primary" [disabled]="!midiId() || saving()" (click)="addMidi('edit')">
+                @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> } Add and edit
+              </button>
+            } @else {
+              <pc-split-button label="Add" [more]="['Add and edit']" moreLabel="More ways to add" [disabled]="!midiId() || saving()"
+                               (run)="addMidi('add')" (pick)="addMidi('edit')">
+                @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> }
+              </pc-split-button>
+            }
           } @else {
             <button class="pc-btn primary" [disabled]="!port() || saving()" (click)="confirm()">
               @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> } Add device
@@ -269,20 +274,20 @@ export class AddDeviceModalComponent {
   }
 
   /**
-   * Adds the MIDI device: "add" and "learn" show it on Home (learning switched on with "learn"), "edit" opens its template
-   * in the editor.
+   * Adds the MIDI device: "add" shows it on Home, "edit" opens its template in the editor, learning from the device when
+   * the template is new.
    */
-  addMidi(then: 'add' | 'edit' | 'learn'): void {
+  addMidi(then: 'add' | 'edit'): void {
     const id = this.midiId();
     if (!id || this.saving()) return;
     this.saving.set(true);
     const template = this.newTemplate() ? null : this.templateId() ?? null;
-    this.deviceService.addMidiDevice(id, template, then === 'learn').subscribe({
+    this.deviceService.addMidiDevice(id, template).subscribe({
       next: added => {
         this.saving.set(false);
         this.statuses.refresh();
         this.close();
-        if (then === 'edit') this.router.navigate(['/midi/templates', added.id], { queryParams: { device: id } });
+        if (then === 'edit') this.router.navigate(['/midi/templates', added.id], { queryParams: { device: id, ...(template ? {} : { learn: 1 }) } });
         else {
           this.facade.select(id);
           this.router.navigate(['/']);

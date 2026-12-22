@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { MidiDeviceDto, MidiTemplateInfoDto } from '../../models/generated/backend.types';
 import { DeviceService } from '../../services/device.service';
 import { ModalComponent, SelectComponent, ToastService } from '../../ui';
 import { MidiStatusService } from './midi-status.service';
 import { midiTemplateOptions, NEW_TEMPLATE } from './midi-templates';
 
-/** Picks another template for a MIDI device, from the same list as Add a device. */
+/** Picks another template for a MIDI device, from the same list as Add a device; a new one opens in the editor, learning from the device. */
 @Component({
   selector: 'pc-change-template-dialog',
   standalone: true,
@@ -36,6 +37,7 @@ export class ChangeTemplateDialogComponent {
   private readonly api = inject(DeviceService);
   private readonly statuses = inject(MidiStatusService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
   readonly open = input(false);
   readonly serial = input.required<string>();
@@ -63,11 +65,13 @@ export class ChangeTemplateDialogComponent {
     const choice = this.choice();
     if (!choice || this.saving()) return;
     this.saving.set(true);
-    this.api.setMidiTemplate(this.serial(), choice === NEW_TEMPLATE ? null : choice).subscribe({
-      next: () => {
+    const fresh = choice === NEW_TEMPLATE;
+    this.api.setMidiTemplate(this.serial(), fresh ? null : choice).subscribe({
+      next: info => {
         this.saving.set(false);
         this.statuses.refresh();
         this.dismiss.emit();
+        if (fresh) this.router.navigate(['/midi/templates', info.id], { queryParams: { device: this.serial(), learn: 1 } });
       },
       error: () => {
         this.saving.set(false);

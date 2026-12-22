@@ -23,22 +23,16 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 
-import com.getpcpanel.device.descriptor.AnalogInputSpec;
-import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
-import com.getpcpanel.device.descriptor.DigitalInputSpec;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
 import com.getpcpanel.device.provider.DeviceProvider;
-import com.getpcpanel.device.provider.midi.MidiProtocol.MidiEvent;
-import com.getpcpanel.device.provider.midi.MidiProtocol.MidiKind;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiConnection;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiListener;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiPortInfo;
-import com.getpcpanel.device.provider.midi.template.LearnedSource;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
@@ -57,6 +51,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import one.util.streamex.EntryStream;
 import one.util.streamex.StreamEx;
 
 /**
@@ -66,14 +61,12 @@ import one.util.streamex.StreamEx;
  *
  * <p>Discovery is {@code AUTO}: {@link #start()} (and {@link #rescan()}) enumerate MIDI input devices
  * via the {@link MidiTransport} and open each one that was added ({@link #add}) and not disconnected by hand, so a device
- * the app was not asked to use stays free for other programs. A new device runs a template ({@link TemplateLearning} makes
- * an empty one), which can grow as it is used ({@link #CFG_LEARN}). A device added before templates existed learns: its
- * {@link DeviceDescriptor} starts
- * empty and <em>grows</em> as controls are first seen (like Deej learns its slider count): a new CC
- * adds an {@code AnalogInputSpec}, a new note adds a {@code DigitalInputSpec}, keyed by a stable index
- * from {@link MidiControlIndex}. CC and NOTE never share an index. Each message normalizes MIDI 0-127
- * to the canonical 0-255 domain and fires the same {@code KnobRotateEvent}/{@code ButtonPressEvent}
- * the {@code InputInterpreter} consumes, so a MIDI control is handled exactly like a PCPanel control.
+ * the app was not asked to use stays free for other programs. Every device runs a template ({@link TemplateLearning} makes
+ * an empty one); its controls are added in the template editor, and a message no control of the template sends does
+ * nothing. A device saved by a version without templates (its controls learned as they were used, {@code cc7.ch0} → index)
+ * gets a template of those controls once ({@link #adoptLearned}). Each message the template decodes fires the same
+ * {@code KnobRotateEvent}/{@code ButtonPressEvent} the {@code InputInterpreter} consumes, so a MIDI control is handled
+ * exactly like a PCPanel control.
  *
  * <p>All decoding lives in {@link MidiProtocol}; the MIDI subsystem is behind the mockable
  * {@link MidiTransport} so this provider is unit-tested with a fake transport and canned messages.
@@ -85,15 +78,12 @@ import one.util.streamex.StreamEx;
 @ApplicationScoped
 public class MidiProvider implements DeviceProvider {
     public static final String PROVIDER_ID = "midi";
-    public static final String DEVICE_KIND_ID = "midi";
-    /** providerConfig key holding the MIDI device's display name (the rest are learned id->index). */
+    /** providerConfig key holding the name of the MIDI device's port. */
     public static final String CFG_NAME = "midi.name";
-    /** providerConfig key holding the id of the template the device runs from; absent for a learned device. */
+    /** providerConfig key holding the id of the template the device runs from; absent only in a save from before templates. */
     public static final String CFG_TEMPLATE = "midi.template";
     /** providerConfig key prefix of a template control's index ({@code tpl.<control id>}). */
     public static final String CFG_TEMPLATE_INDEX = "tpl.";
-    /** providerConfig key, "true" while a template device learns the controls it has no control for as they are used. */
-    public static final String CFG_LEARN = "midi.learn";
     /** providerConfig key, "true" for a device let go of by hand: it stays closed, also after a restart, until connected again. */
     public static final String CFG_DISCONNECTED = "midi.disconnected";
 
@@ -142,12 +132,6 @@ public class MidiProvider implements DeviceProvider {
     private final Map<String, MidiDevice> devices = new ConcurrentHashMap<>();
     /** Template builders learning from a device, by device id. */
     private final Map<String, Consumer<MidiMessage>> learners = new ConcurrentHashMap<>();
-    /** What each source sent while its device learned on use, by {@code <device id>|<source key>}. */
-    private final Map<String, LearnedSource> learnedSources = new ConcurrentHashMap<>();
-    /** The kind learning gave each control it added, by {@code <device id>|<source key>}: changed again only while nobody changed it. */
-    private final Map<String, MidiTemplate.ControlKind> guessed = new ConcurrentHashMap<>();
-    /** Sources a control is being added or changed for, so a control turned on is added once. */
-    private final Set<String> pendingLearn = ConcurrentHashMap.newKeySet();
     /** Why a present port did not open (another program holds it…), by MIDI id; cleared when it opens. */
     private final Map<String, String> openProblems = new ConcurrentHashMap<>();
     /** Ports whose open failure was logged at WARN; later failures of the same port log at DEBUG. */
@@ -165,6 +149,11 @@ public class MidiProvider implements DeviceProvider {
 
     @Override
     public void start() {
+        try {
+            adoptAllLearned();
+        } catch (RuntimeException e) {
+            log.warn("Could not make templates of the learned MIDI devices: {}", e.getMessage());
+        }
         // MIDI is best-effort: a broken backend must never crash startup or the other providers.
         try {
             rescan();
@@ -223,7 +212,7 @@ public class MidiProvider implements DeviceProvider {
 
     /**
      * Enumerates MIDI inputs and reconciles the connected set against them: opens any input not already
-     * connected (also reconnecting persisted devices so their learned indices + bound profile survive a
+     * connected (also reconnecting persisted devices so their template indices + bound profile survive a
      * restart), and disconnects any device that has disappeared (unplugged) so the UI updates and a
      * re-plug reopens it. Idempotent and safe to call periodically.
      */
@@ -282,9 +271,11 @@ public class MidiProvider implements DeviceProvider {
     private void connect(String midiId, String name) {
         var deviceId = deviceIdFor(midiId);
         adoptLegacySave(deviceId, name);
-        var persisted = persistedConfigFor(deviceId);
-        var index = MidiControlIndex.fromPersisted(stripName(persisted));
-        var device = new MidiDevice(deviceId, midiId, name, index, templateFor(name, persisted));
+        var template = templateFor(name, persistedConfigFor(deviceId));
+        if (template == null) {
+            template = templateInPlace(deviceId, name);
+        }
+        var device = new MidiDevice(deviceId, midiId, name, template);
         devices.put(deviceId, device);
         try {
             device.open();
@@ -302,38 +293,157 @@ public class MidiProvider implements DeviceProvider {
         }
         var template = templates.find(templateId).orElse(null);
         if (template == null) {
-            log.warn("MIDI device {} uses template {}, which is not installed; its controls are learned instead", name, templateId);
+            log.warn("MIDI device {} uses template {}, which is not installed", name, templateId);
         }
         return template;
     }
 
     /**
-     * Runs the device from template {@code templateId}, or learns its controls when null: stores the choice in one save
-     * and, when the device is open, reopens it so its controls and picture follow. A device that is not open yet (its port
-     * in use by another program) keeps the choice for when it opens.
+     * The template for device {@code deviceId} that has none it can run: one of the controls it learned in a save from
+     * before templates, or a new, empty one when its template is gone.
      */
-    public synchronized void setTemplate(String deviceId, @Nullable String templateId) {
-        var template = templateId == null ? null
-                : templates.find(templateId).orElseThrow(() -> new IllegalArgumentException("No MIDI template " + templateId));
+    private MidiTemplate templateInPlace(String deviceId, String name) {
+        var save = saveService.get();
+        var ds = save == null ? null : save.getDeviceSave(deviceId);
+        if (ds != null && (ds.getProviderConfig() == null || !ds.getProviderConfig().containsKey(CFG_TEMPLATE))) {
+            return adoptLearned(deviceId, ds);
+        }
+        var empty = templates.saveUser(TemplateLearning.empty(name));
+        if (ds != null) {
+            store(deviceId, empty, cfg -> {
+            });
+        }
+        return empty;
+    }
+
+    /** Gives every MIDI device of a save from before templates a template of the controls it learned. */
+    private synchronized void adoptAllLearned() {
+        var save = saveService.get();
+        if (save == null) {
+            return;
+        }
+        for (var entry : List.copyOf(save.getDevices().entrySet())) {
+            var ds = entry.getValue();
+            var midi = PROVIDER_ID.equals(ds.getProviderId()) || entry.getKey().startsWith(PROVIDER_ID + ":");
+            if (midi && (ds.getProviderConfig() == null || !ds.getProviderConfig().containsKey(CFG_TEMPLATE))) {
+                adoptLearned(entry.getKey(), ds);
+            }
+        }
+    }
+
+    /**
+     * Makes a template of the controls device {@code deviceId} learned as they were used, before templates: each CC a
+     * knob and each note a button, named as they were, so they keep their actions. A CC keeps its index. The notes counted
+     * from 0 apart from the CCs, so they are numbered after every CC, and their actions move along in every profile; where a
+     * CC had the same index, what is not a press (its banks, its OSC binding) stays with the CC. Actions of other controls
+     * that name a control keep its index: they name a dial or its banks, which stay. A device that learned nothing gets an
+     * empty template. Stored in one save.
+     */
+    MidiTemplate adoptLearned(String deviceId, DeviceSave ds) {
+        var cfg = ds.getProviderConfig() == null ? Map.<String, String>of() : ds.getProviderConfig();
+        var name = StringUtils.defaultIfBlank(cfg.get(CFG_NAME), ds.getDisplayName());
+        var ccs = new java.util.TreeMap<Integer, String>();
+        var notes = new java.util.TreeMap<Integer, String>();
+        var base = 0;
+        for (var e : cfg.entrySet()) {
+            var idx = NumberUtils.toInt(e.getValue() == null ? "" : e.getValue().trim(), -1);
+            if (idx < 0) {
+                continue;
+            }
+            var m = LEARNED_ID.matcher(e.getKey());
+            if (m.matches() && m.group(1).equals("cc")) {
+                ccs.put(idx, e.getKey());
+                base = Math.max(base, idx + 1);
+            } else if (m.matches()) {
+                notes.put(idx, e.getKey());
+            } else if (e.getKey().startsWith(CFG_TEMPLATE_INDEX)) {
+                base = Math.max(base, idx + 1); // a template's control of before keeps its profile slot
+            }
+        }
+        var template = TemplateLearning.empty(name);
+        var indices = new LinkedHashMap<String, Integer>();
+        for (var cc : ccs.entrySet()) {
+            template = TemplateLearning.add(template, MidiTemplate.ControlKind.knob, learnedBinding(cc.getValue()), ccLabel(cc.getValue()));
+            indices.put(template.controls().getLast().id(), cc.getKey());
+        }
+        var moved = new LinkedHashMap<Integer, Integer>();
+        for (var note : notes.entrySet()) {
+            template = TemplateLearning.add(template, MidiTemplate.ControlKind.button, learnedBinding(note.getValue()), noteLabel(note.getValue()));
+            var to = base + moved.size();
+            moved.put(note.getKey(), to);
+            indices.put(template.controls().getLast().id(), to);
+        }
+        var alone = EntryStream.of(moved).filterKeys(from -> !ccs.containsKey(from)).toMap();
+        for (var profile : ds.getProfiles()) {
+            renumber(profile.getButtonData(), moved);
+            renumber(profile.getDblButtonData(), moved);
+            renumber(profile.getReleaseButtonData(), moved);
+            renumber(profile.getHoldButtonData(), moved);
+            renumber(profile.getDialData(), alone);
+            renumber(profile.getKnobSettings(), alone);
+            renumber(profile.getOscBinding(), alone);
+            renumber(profile.getOutputData(), alone);
+            renumber(profile.getBanks(), alone);
+        }
+        var saved = templates.saveUser(template);
+        log.info("MIDI device {} runs template {}, made of the {} controls it learned", name, saved.id(), indices.size());
+        store(deviceId, saved, c -> {
+            c.keySet().removeIf(k -> LEARNED_ID.matcher(k).matches());
+            indices.forEach((id, idx) -> c.put(CFG_TEMPLATE_INDEX + id, String.valueOf(idx)));
+        });
+        return saved;
+    }
+
+    /** A control id a device learned before templates: {@code cc7.ch0}, {@code note36.ch9}. */
+    private static final java.util.regex.Pattern LEARNED_ID = java.util.regex.Pattern.compile("(cc|note)(\\d+)\\.ch(\\d+)");
+
+    private static MidiTemplate.InputBinding learnedBinding(String id) {
+        var m = LEARNED_ID.matcher(id);
+        if (!m.matches()) {
+            throw new IllegalArgumentException("Not a learned control: " + id);
+        }
+        var type = m.group(1).equals("cc") ? MidiTemplate.InputType.cc : MidiTemplate.InputType.note;
+        return new MidiTemplate.InputBinding(type, Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), null, null);
+    }
+
+    /** Moves the entries of {@code map} from each index of {@code moves} to the one it maps to, all at once. */
+    private static <V> void renumber(@Nullable Map<Integer, V> map, Map<Integer, Integer> moves) {
+        if (map == null || moves.isEmpty()) {
+            return;
+        }
+        var taken = new LinkedHashMap<Integer, V>();
+        moves.forEach((from, to) -> {
+            var value = map.remove(from);
+            if (value != null) {
+                taken.put(to, value);
+            }
+        });
+        map.putAll(taken);
+    }
+
+    /**
+     * Runs the device from template {@code templateId}: stores the choice in one save and, when the device is open, reopens
+     * it so its controls and picture follow. A device that is not open yet (its port in use by another program) keeps the
+     * choice for when it opens.
+     */
+    public synchronized void setTemplate(String deviceId, String templateId) {
+        var template = templates.find(templateId).orElseThrow(() -> new IllegalArgumentException("No MIDI template " + templateId));
         store(deviceId, template, cfg -> {
         });
     }
 
     /**
      * Adds device {@code deviceId}: it runs template {@code templateId}, or a new, empty one named after it when null, and
-     * opens. With {@code learn} it learns the controls the template lacks as they are used. Returns the template's id.
+     * opens. Returns the template's id.
      */
-    public synchronized String add(String deviceId, @Nullable String templateId, boolean learn) {
+    public synchronized String add(String deviceId, @Nullable String templateId) {
         var template = templateId == null ? null
                 : templates.find(templateId).orElseThrow(() -> new IllegalArgumentException("No MIDI template " + templateId));
         if (template == null) {
             var name = nameOf(deviceId).orElseThrow(() -> new IllegalArgumentException("No MIDI device " + deviceId));
             template = templates.saveUser(TemplateLearning.empty(name));
         }
-        store(deviceId, template, cfg -> {
-            cfg.remove(CFG_DISCONNECTED);
-            setFlag(cfg, CFG_LEARN, learn);
-        });
+        store(deviceId, template, cfg -> cfg.remove(CFG_DISCONNECTED));
         rescan();
         return template.id();
     }
@@ -349,16 +459,6 @@ public class MidiProvider implements DeviceProvider {
         store(deviceId, template, c -> {
         });
         return template.id();
-    }
-
-    /** Switches learning the controls the template lacks, as they are used, on or off for device {@code deviceId}. */
-    public synchronized void setLearning(String deviceId, boolean on) {
-        updateConfig(deviceId, cfg -> setFlag(cfg, CFG_LEARN, on));
-        var device = devices.get(deviceId);
-        if (device != null) {
-            device.learning = on;
-        }
-        learnedSources.keySet().removeIf(k -> k.startsWith(deviceId + "|"));
     }
 
     /**
@@ -389,7 +489,7 @@ public class MidiProvider implements DeviceProvider {
         }
     }
 
-    /** Learning and disconnected, of every MIDI device that was added, by device id. */
+    /** The template and whether it was let go of, of every MIDI device that was added, by device id. */
     public Map<String, DeviceStatus> statuses() {
         var save = saveService.get();
         var out = new LinkedHashMap<String, DeviceStatus>();
@@ -400,14 +500,14 @@ public class MidiProvider implements DeviceProvider {
             if (PROVIDER_ID.equals(ds.getProviderId()) || id.startsWith(PROVIDER_ID + ":")) {
                 var cfg = ds.getProviderConfig() == null ? Map.<String, String>of() : ds.getProviderConfig();
                 var template = cfg.get(CFG_TEMPLATE);
-                out.put(id, new DeviceStatus(template, template == null || "true".equals(cfg.get(CFG_LEARN)), "true".equals(cfg.get(CFG_DISCONNECTED))));
+                out.put(id, new DeviceStatus(cfg.get(CFG_TEMPLATE), "true".equals(cfg.get(CFG_DISCONNECTED))));
             }
         });
         return out;
     }
 
-    /** A MIDI device as added: its template (null for one that learns its controls without one), whether it learns, and whether it was let go of. */
-    public record DeviceStatus(@Nullable String templateId, boolean learning, boolean disconnected) {
+    /** A MIDI device as added: its template (null until a save from before templates is given one), and whether it was let go of. */
+    public record DeviceStatus(@Nullable String templateId, boolean disconnected) {
     }
 
     /** The names of the devices that run template {@code templateId}. */
@@ -463,9 +563,9 @@ public class MidiProvider implements DeviceProvider {
         }
     }
 
-    /** Stores that device {@code deviceId} runs {@code template} (learns, when null), with {@code change} to its config, in one save. */
-    private void store(String deviceId, @Nullable MidiTemplate template, Consumer<Map<String, String>> change) {
-        var templateId = template == null ? null : template.id();
+    /** Stores that device {@code deviceId} runs {@code template}, with {@code change} to its config, in one save. */
+    private void store(String deviceId, MidiTemplate template, Consumer<Map<String, String>> change) {
+        var templateId = template.id();
         var save = saveService.get();
         if (save == null) {
             throw new IllegalStateException("No save loaded");
@@ -488,16 +588,12 @@ public class MidiProvider implements DeviceProvider {
         if (!cfg.containsKey(CFG_NAME)) {
             nameOf(deviceId).ifPresent(name -> cfg.put(CFG_NAME, name)); // a save without config still learns the port's name
         }
-        if (template == null) {
-            cfg.remove(CFG_TEMPLATE);
-        } else {
-            cfg.put(CFG_TEMPLATE, templateId);
-            var indices = templateIndices(cfg);
-            TemplateDescriptorFactory.assignIndices(template, indices, nextFreeIndex(cfg));
-            indices.forEach((id, idx) -> cfg.put(CFG_TEMPLATE_INDEX + id, String.valueOf(idx)));
-        }
+        cfg.put(CFG_TEMPLATE, templateId);
+        var indices = templateIndices(cfg);
+        TemplateDescriptorFactory.assignIndices(template, indices, nextFreeIndex(cfg));
+        indices.forEach((id, idx) -> cfg.put(CFG_TEMPLATE_INDEX + id, String.valueOf(idx)));
         ds.setProviderId(PROVIDER_ID);
-        ds.setDeviceKindId(template == null ? DEVICE_KIND_ID : TemplateDescriptorFactory.KIND_PREFIX + template.id());
+        ds.setDeviceKindId(TemplateDescriptorFactory.KIND_PREFIX + template.id());
         ds.setProviderConfig(cfg);
         saveService.save();
         reconcile(deviceId);
@@ -615,8 +711,8 @@ public class MidiProvider implements DeviceProvider {
     }
 
     /**
-     * One past the highest index any control of the device has had, learned or from a template, so a control new to
-     * one mode never takes over the profile slot of a control of the other.
+     * One past the highest index any control of the device has had, also one it learned before templates, so a new control
+     * never takes over the profile slot of another.
      */
     static int nextFreeIndex(@Nullable Map<String, String> cfg) {
         if (cfg == null) {
@@ -626,7 +722,6 @@ public class MidiProvider implements DeviceProvider {
                        .map(cfg::get).mapToInt(v -> NumberUtils.toInt(v == null ? "" : v.trim(), -1)).max().orElse(-1) + 1;
     }
 
-    /** What an open template device can show; empty for a learned device or one that cannot be sent to. */
     /** Hands every message device {@code deviceId} sends to {@code listener} until the returned handle closes; empty for an unknown device. */
     public Optional<AutoCloseable> learn(String deviceId, Consumer<MidiMessage> listener) {
         if (devices.containsKey(deviceId)) {
@@ -655,69 +750,6 @@ public class MidiProvider implements DeviceProvider {
             log.warn("Unable to open MIDI device {} to learn from it: {}", port.name(), e.getMessage());
             return Optional.empty();
         }
-    }
-
-    /**
-     * A message of a template device that learns on use: a source without a control gets one at the next free spot, and a
-     * control learning added is changed when what its source sends shows it is something else (a CC button that turns out
-     * to be a knob), as long as nobody changed it since.
-     */
-    private void learnOnUse(MidiDevice device, MidiMessage msg) {
-        var key = LearnedSource.keyOf(msg).filter(TemplateLearning::learnable).orElse(null);
-        if (key == null || device.template == null) {
-            return;
-        }
-        var tracked = device.deviceId + "|" + key;
-        var source = learnedSources.computeIfAbsent(tracked, k -> new LearnedSource(key));
-        source.add(msg);
-        var control = TemplateLearning.controlFor(device.template, key);
-        var changed = control != null && control.kind() == guessed.get(tracked)
-                      && (control.kind() != source.kind() || !Objects.equals(control.input(), source.binding()));
-        if ((control == null || changed) && pendingLearn.add(tracked)) {
-            reconcileRunner.execute(() -> {
-                try {
-                    learnControl(device.deviceId, key);
-                } catch (RuntimeException e) {
-                    log.warn("Could not learn a control of {}: {}", device.name, e.getMessage());
-                } finally {
-                    pendingLearn.remove(tracked);
-                }
-            });
-        }
-    }
-
-    /** Adds the control for source {@code key} to the template device {@code deviceId} runs, or changes what it is; a built-in template is copied first. */
-    private synchronized void learnControl(String deviceId, String key) {
-        var device = devices.get(deviceId);
-        var tracked = deviceId + "|" + key;
-        var source = learnedSources.get(tracked);
-        if (device == null || !device.learning || source == null) {
-            return;
-        }
-        var template = templateFor(device.name, persistedConfigFor(deviceId));
-        if (template == null) {
-            return;
-        }
-        var control = TemplateLearning.controlFor(template, key);
-        MidiTemplate next;
-        if (control == null) {
-            next = TemplateLearning.add(template, source);
-        } else if (control.kind() == guessed.get(tracked) && (control.kind() != source.kind() || !Objects.equals(control.input(), source.binding()))) {
-            next = TemplateLearning.relearn(template, control.id(), source.kind(), source.binding());
-        } else {
-            return;
-        }
-        var builtIn = templates.info(template.id()).map(MidiTemplateRegistry.TemplateInfo::builtIn).orElse(false);
-        if (builtIn) { // a template that comes with the app stays as it is: the device moves to a copy
-            next = TemplateLearning.copy(next);
-        }
-        templates.saveUser(next);
-        guessed.put(tracked, source.kind());
-        if (builtIn) {
-            store(deviceId, next, cfg -> {
-            });
-        }
-        reconcileAll();
     }
 
     /**
@@ -824,56 +856,28 @@ public class MidiProvider implements DeviceProvider {
         return ds == null ? null : ds.getProviderConfig();
     }
 
-    /** Strips the reserved name key, leaving only the learned id->index entries for rehydration. */
-    @Nullable
-    private static Map<String, String> stripName(@Nullable Map<String, String> cfg) {
-        if (cfg == null) {
-            return null;
-        }
-        var out = new LinkedHashMap<>(cfg);
-        out.remove(CFG_NAME);
-        return out;
-    }
-
-    /** Builds the descriptor for the controls learned so far on this device. */
-    static DeviceDescriptor buildDescriptor(String deviceId, String name, List<AnalogInputSpec> analog, List<DigitalInputSpec> digital) {
-        return new DeviceDescriptor(PROVIDER_ID, DEVICE_KIND_ID, name, analog, digital, List.of(), List.of(), null, null);
-    }
-
-    /** One connected MIDI device: owns its connection, its index assigner and the learned controls. */
+    /** One connected MIDI device: owns its connection and the template it runs. */
     final class MidiDevice implements FeedbackOutputs {
         private final String deviceId;
         private final String midiId;
         private final String name;
-        private final MidiControlIndex index;
-        // Insertion order = first-seen order; the descriptor is rebuilt from these on every change.
-        private final Map<String, AnalogInputSpec> analog = new LinkedHashMap<>();
-        private final Map<String, DigitalInputSpec> digital = new LinkedHashMap<>();
-        private final Set<String> known = new HashSet<>();
-        @Nullable private final MidiTemplate template;
-        @Nullable private final MidiTemplateCodec codec;
+        private final MidiTemplate template;
+        private final MidiTemplateCodec codec;
         /** Template control id → index; see {@link TemplateDescriptorFactory}. */
         private final Map<String, Integer> templateIndex = new LinkedHashMap<>();
         @Nullable private volatile MidiConnection connection;
         private volatile boolean connectedFired;
-        /** Whether controls the template lacks are added to it as they are used. */
-        volatile boolean learning;
 
-        MidiDevice(String deviceId, String midiId, String name, MidiControlIndex index, @Nullable MidiTemplate template) {
+        MidiDevice(String deviceId, String midiId, String name, MidiTemplate template) {
             this.deviceId = deviceId;
             this.midiId = midiId;
             this.name = name;
-            this.index = index;
             this.template = template;
-            codec = template == null ? null : new MidiTemplateCodec(template);
-            var cfg = persistedConfigFor(deviceId);
-            learning = template != null && cfg != null && "true".equals(cfg.get(CFG_LEARN));
+            codec = new MidiTemplateCodec(template);
         }
 
-        // synchronized on the same monitor as handle(): transport.open() wires the receiver, after which
-        // the transport's input thread can call handle() (which mutates analog/digital/known) at
-        // any moment. Without this lock, rehydrateFromPersisted() + the initial descriptor()/fire would
-        // race a concurrent handle() on those non-thread-safe collections.
+        // synchronized on the same monitor as decodeTemplateMessage(): transport.open() wires the receiver, after which the
+        // transport's input thread can decode at any moment, which reads the template indices loaded here.
         synchronized void open() {
             connection = transport.open(midiId, new MidiListener() {
                 @Override
@@ -886,13 +890,7 @@ public class MidiProvider implements DeviceProvider {
                     MidiDevice.this.onError(t);
                 }
             });
-            // Fire connect immediately with an (initially empty, possibly rehydrated) descriptor so
-            // DeviceHolder builds the device; a learned device's descriptor then grows as controls arrive.
-            if (template == null) {
-                rehydrateFromPersisted();
-            } else {
-                loadTemplateIndex();
-            }
+            loadTemplateIndex();
             connectedFired = true;
             eventBus.fire(new DeviceScanner.DeviceConnectedEvent(deviceId, null, descriptor()));
             persist();
@@ -904,34 +902,11 @@ public class MidiProvider implements DeviceProvider {
             TemplateDescriptorFactory.assignIndices(template, templateIndex, nextFreeIndex(cfg));
         }
 
-        /** Pre-populates specs for any persisted control indices so they render before being touched. */
-        private void rehydrateFromPersisted() {
-            var cfg = stripName(persistedConfigFor(deviceId));
-            if (cfg == null) {
-                return;
-            }
-            for (var id : cfg.keySet()) {
-                var idx = index.indexOfId(id);
-                if (idx == null) {
-                    continue;
-                }
-                if (id.startsWith("cc")) {
-                    analog.computeIfAbsent(id, k -> new AnalogInputSpec(idx, id, ccLabel(id), AnalogKind.KNOB, 0, MidiProtocol.RAW_MAX, false, null));
-                } else if (id.startsWith("note")) {
-                    digital.computeIfAbsent(id, k -> new DigitalInputSpec(idx, id, noteLabel(id), true));
-                }
-                known.add(id);
-            }
-        }
-
         DeviceDescriptor descriptor() {
-            if (template != null) {
-                return TemplateDescriptorFactory.build(PROVIDER_ID, name, template, templateIndex);
-            }
-            return buildDescriptor(deviceId, name, new ArrayList<>(analog.values()), new ArrayList<>(digital.values()));
+            return TemplateDescriptorFactory.build(PROVIDER_ID, name, template, templateIndex);
         }
 
-        /** Handles one inbound MIDI message. A bad/unknown message never kills the receiver. */
+        /** Handles one inbound MIDI message; one no control of the template sends does nothing. A bad message never kills the receiver. */
         void onMessage(MidiMessage msg) {
             var learning = learners.get(deviceId);
             if (learning != null) { // while a template is built, the device's input only teaches it: no action runs
@@ -944,29 +919,14 @@ public class MidiProvider implements DeviceProvider {
                     return;
                 } // a session that ended on this message (its builder went away) leaves the message to the device
             }
-            if (this.learning) {
-                learnOnUse(this, msg);
-            }
-            if (codec != null) {
-                // decoded under the device's lock, fired after it: an observer may wait for the feedback thread,
-                // which writes to this device
-                for (var event : decodeTemplateMessage(msg)) {
-                    try {
-                        eventBus.fire(event);
-                    } catch (RuntimeException e) {
-                        log.error("Error handling MIDI input on {}", name, e); // a failing observer never closes the device
-                    }
+            // decoded under the device's lock, fired after it: an observer may wait for the feedback thread, which writes to
+            // this device
+            for (var event : decodeTemplateMessage(msg)) {
+                try {
+                    eventBus.fire(event);
+                } catch (RuntimeException e) {
+                    log.error("Error handling MIDI input on {}", name, e); // a failing observer never closes the device
                 }
-                return;
-            }
-            try {
-                var decoded = MidiProtocol.decode(msg.status(), msg.data1(), msg.data2());
-                if (decoded == null) {
-                    return; // pitch-bend / program-change / system message — ignore cleanly
-                }
-                handle(decoded);
-            } catch (Throwable t) {
-                log.error("Error handling MIDI message on {}", name, t);
             }
         }
 
@@ -1026,7 +986,7 @@ public class MidiProvider implements DeviceProvider {
 
         boolean canShow() {
             var c = connection;
-            return template != null && c != null && c.canSend();
+            return c != null && c.canSend();
         }
 
         @Override
@@ -1038,25 +998,23 @@ public class MidiProvider implements DeviceProvider {
         public synchronized List<Output> outputs() {
             if (outputs == null) {
                 var list = new ArrayList<Output>();
-                if (template != null) {
-                    for (var control : template.controls()) {
-                        var idx = templateIndex.get(control.id());
-                        if (idx == null) {
-                            continue;
-                        }
-                        var rect = control.rect();
-                        if (MidiTemplateCodec.showsLevel(control) || control.kind().relative()) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.level, 0, rect, MidiTemplateCodec.showsLevel(control)));
-                        }
-                        if (MidiTemplateCodec.showsLight(control)) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.light, 0, rect, true));
-                        }
-                        if (MidiTemplateCodec.showsMeter(control)) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.meter, 0, rect, true));
-                        }
-                        if (MidiTemplateCodec.showsText(control)) {
-                            list.add(new Output(idx, control.id(), control.kind(), Kind.text, MidiTemplateCodec.textWidth(control), rect, true));
-                        }
+                for (var control : template.controls()) {
+                    var idx = templateIndex.get(control.id());
+                    if (idx == null) {
+                        continue;
+                    }
+                    var rect = control.rect();
+                    if (MidiTemplateCodec.showsLevel(control) || control.kind().relative()) {
+                        list.add(new Output(idx, control.id(), control.kind(), Kind.level, 0, rect, MidiTemplateCodec.showsLevel(control)));
+                    }
+                    if (MidiTemplateCodec.showsLight(control)) {
+                        list.add(new Output(idx, control.id(), control.kind(), Kind.light, 0, rect, true));
+                    }
+                    if (MidiTemplateCodec.showsMeter(control)) {
+                        list.add(new Output(idx, control.id(), control.kind(), Kind.meter, 0, rect, true));
+                    }
+                    if (MidiTemplateCodec.showsText(control)) {
+                        list.add(new Output(idx, control.id(), control.kind(), Kind.text, MidiTemplateCodec.textWidth(control), rect, true));
                     }
                 }
                 outputs = List.copyOf(list);
@@ -1101,11 +1059,8 @@ public class MidiProvider implements DeviceProvider {
             fireShown();
         }
 
-        /** Reports what the outputs show; a device without a template (one being learned) has no outputs to report. */
+        /** Reports what the outputs show. */
         private void fireShown() {
-            if (template == null) {
-                return;
-            }
             eventBus.fire(new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights()));
         }
 
@@ -1290,9 +1245,6 @@ public class MidiProvider implements DeviceProvider {
 
         @Nullable
         private MidiTemplate.TemplateControl controlAt(int index) {
-            if (template == null) {
-                return null;
-            }
             return StreamEx.of(template.controls()).findFirst(c -> Integer.valueOf(index).equals(templateIndex.get(c.id()))).orElse(null);
         }
 
@@ -1396,7 +1348,7 @@ public class MidiProvider implements DeviceProvider {
 
         /** Sends what a control shows, on the template's Mackie strip. */
         private void send(List<byte[]> messages) {
-            if (template != null && template.mackieStrip() != null && !stripSelected && !messages.isEmpty()) {
+            if (template.mackieStrip() != null && !stripSelected && !messages.isEmpty()) {
                 stripSelected = true;
                 transmit(MidiTemplateCodec.encodeMackieStrip(template.mackieStrip()));
             }
@@ -1421,37 +1373,6 @@ public class MidiProvider implements DeviceProvider {
             }
         }
 
-        private synchronized void handle(MidiEvent e) {
-            var idx = index.assign(e.kind(), e.channel(), e.number());
-            var id = MidiControlIndex.idFor(e.kind(), e.channel(), e.number());
-            var grew = ensureControl(e.kind(), id, idx);
-            if (grew) {
-                // The descriptor changed: re-notify so the UI re-renders and persist the new mapping.
-                // DeviceHolder rebuilds the GenericDevice on this event but now carries prior knob
-                // rotations forward, so previously-learned controls keep their cached position.
-                eventBus.fire(new DeviceScanner.DeviceConnectedEvent(deviceId, null, descriptor()));
-                persist();
-            }
-            if (e.kind() == MidiKind.ANALOG) {
-                eventBus.fire(new KnobRotateEvent(deviceId, idx, MidiProtocol.normalize7bit(e.value()), false));
-            } else {
-                eventBus.fire(new ButtonPressEvent(deviceId, idx, e.pressed()));
-            }
-        }
-
-        /** Adds a spec for a newly-seen control; returns true if the descriptor grew. */
-        private boolean ensureControl(MidiKind kind, String id, int idx) {
-            if (!known.add(id)) {
-                return false;
-            }
-            if (kind == MidiKind.ANALOG) {
-                analog.put(id, new AnalogInputSpec(idx, id, ccLabel(id), AnalogKind.KNOB, 0, MidiProtocol.RAW_MAX, false, null));
-            } else {
-                digital.put(id, new DigitalInputSpec(idx, id, noteLabel(id), true));
-            }
-            return true;
-        }
-
         private void persist() {
             var save = saveService.get();
             if (save == null) {
@@ -1462,12 +1383,11 @@ public class MidiProvider implements DeviceProvider {
             if (ds == null) {
                 ds = newDeviceSave(save, deviceId, name);
             }
-            // Merged into what is stored, so a learned device's map and a template's indices survive switching between them.
+            // Merged into what is stored, so the indices of another template's controls keep their profile slots.
             var cfg = ds.getProviderConfig() == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(ds.getProviderConfig());
             cfg.put(CFG_NAME, name);
-            cfg.putAll(index.toPersisted());
             templateIndex.forEach((id, idx) -> cfg.put(CFG_TEMPLATE_INDEX + id, String.valueOf(idx)));
-            var kind = template == null ? DEVICE_KIND_ID : TemplateDescriptorFactory.KIND_PREFIX + template.id();
+            var kind = TemplateDescriptorFactory.KIND_PREFIX + template.id();
             if (!isNew && cfg.equals(ds.getProviderConfig()) && PROVIDER_ID.equals(ds.getProviderId()) && kind.equals(ds.getDeviceKindId())) {
                 return; // nothing to write: no undo step for a device that opens as it was
             }

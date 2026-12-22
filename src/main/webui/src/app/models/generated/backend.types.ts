@@ -14,7 +14,6 @@ export interface AddMapleDeviceDto {
 }
 
 export interface AddMidiDeviceDto {
-    learn: boolean;
     templateId?: string;
 }
 
@@ -972,7 +971,6 @@ export interface MidiDeviceDto {
 
 export interface MidiDeviceStatusDto {
     disconnected: boolean;
-    learning: boolean;
     templateId?: string;
 }
 

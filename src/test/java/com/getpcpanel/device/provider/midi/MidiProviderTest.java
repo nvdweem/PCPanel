@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.annotation.Annotation;
@@ -23,7 +24,6 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
 
-import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceConnectedEvent;
@@ -38,6 +38,9 @@ class MidiProviderTest {
     private RecordingEvent events;
     private Save save;
 
+    @org.junit.jupiter.api.io.TempDir
+    java.nio.file.Path userTemplates;
+
     @BeforeEach
     void setUp() {
         provider = new MidiProvider();
@@ -46,7 +49,7 @@ class MidiProviderTest {
         save = new Save();
         provider.transport = transport;
         provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test",
-                java.nio.file.Path.of("target", "no-user-templates"));
+                userTemplates);
         provider.eventBus = events;
         provider.reconcileRunner = Runnable::run;
         provider.saveService = new SaveService() {
@@ -76,121 +79,19 @@ class MidiProviderTest {
     }
 
     @Test
-    void autoDiscoveryOpensInputAndFiresConnectWithEmptyDescriptor() {
+    void anAddedDeviceOpensOnAnEmptyTemplateNamedAfterIt() {
         var id = startAndOpenOne();
         var connect = events.first(DeviceConnectedEvent.class);
         assertNotNull(connect, "an auto-discovered MIDI input must fire a connect event");
         assertEquals(id, connect.serialNum());
         var d = connect.descriptor();
         assertEquals("midi", d.providerId());
-        assertEquals("midi", d.deviceKindId());
+        assertEquals("midi-template:" + provider.templateIdOf(id), d.deviceKindId());
         assertEquals("nanoKONTROL", d.displayName());
-        // Starts with no controls; grows as messages arrive.
         assertEquals(0, d.analogInputs().size());
         assertEquals(0, d.digitalInputs().size());
-        assertNull(d.globalLighting(), "MIDI device is lightless (no output until Phase 6)");
-    }
-
-    @Test
-    void controlChangeGrowsDescriptorAndEmitsNormalizedKnobRotate() {
-        var id = startAndOpenOne();
-        events.clear();
-
-        transport.feed(0xB0, 7, 127); // CC7 ch0 full
-
-        // Descriptor grew: a new connect event carries the learned analog input.
-        var connect = events.last(DeviceConnectedEvent.class);
-        assertNotNull(connect);
-        assertEquals(1, connect.descriptor().analogInputs().size());
-        var spec = connect.descriptor().analogInputs().get(0);
-        assertEquals("cc7.ch0", spec.id());
-        assertEquals(AnalogKind.KNOB, spec.kind());
-        assertEquals(0, spec.sourceMin());
-        assertEquals(127, spec.sourceMax());
-
-        // And a normalized KnobRotateEvent at the assigned index.
-        var knobs = events.all(KnobRotateEvent.class);
-        assertEquals(1, knobs.size());
-        assertEquals(id, knobs.get(0).serialNum());
-        assertEquals(0, knobs.get(0).knob());
-        assertEquals(255, knobs.get(0).value()); // 127 -> 255
-    }
-
-    @Test
-    void noteOnAndNoteOffEmitButtonPressAndRelease() {
-        startAndOpenOne();
-        events.clear();
-
-        transport.feed(0x90, 36, 100); // NOTE_ON ch0 note36 -> press
-        transport.feed(0x80, 36, 0);   // NOTE_OFF -> release
-
-        var buttons = events.all(ButtonPressEvent.class);
-        assertEquals(2, buttons.size());
-        assertEquals(0, buttons.get(0).button());
-        assertTrue(buttons.get(0).pressed());
-        assertFalse(buttons.get(1).pressed());
-
-        // The note became a DigitalInputSpec in the grown descriptor.
-        var connect = events.last(DeviceConnectedEvent.class);
-        assertEquals(1, connect.descriptor().digitalInputs().size());
-        assertEquals("note36.ch0", connect.descriptor().digitalInputs().get(0).id());
-    }
-
-    @Test
-    void noteOnVelocityZeroIsRelease() {
-        startAndOpenOne();
-        events.clear();
-        transport.feed(0x90, 36, 0); // NOTE_ON velocity 0 == release
-        var buttons = events.all(ButtonPressEvent.class);
-        assertEquals(1, buttons.size());
-        assertFalse(buttons.get(0).pressed());
-    }
-
-    @Test
-    void ccAndNoteDoNotShareIndices() {
-        startAndOpenOne();
-        events.clear();
-        transport.feed(0xB0, 7, 64);   // CC -> analog index 0
-        transport.feed(0x90, 36, 100); // NOTE -> digital index 0 (separate space)
-
-        var connect = events.last(DeviceConnectedEvent.class);
-        var analog = connect.descriptor().analogInputs();
-        var digital = connect.descriptor().digitalInputs();
-        assertEquals(1, analog.size());
-        assertEquals(1, digital.size());
-        assertEquals(0, analog.get(0).index());
-        assertEquals(0, digital.get(0).index());
-        // Distinct ids -> the rest of the app keys analog idx 0 and digital idx 0 to different controls.
-        assertEquals("cc7.ch0", analog.get(0).id());
-        assertEquals("note36.ch0", digital.get(0).id());
-    }
-
-    @Test
-    void indexStableAcrossRepeatedMessages() {
-        startAndOpenOne();
-        events.clear();
-        transport.feed(0xB0, 7, 10);
-        transport.feed(0xB0, 8, 10); // a second CC -> index 1
-        transport.feed(0xB0, 7, 20); // CC7 again -> still index 0
-
-        var knobs = events.all(KnobRotateEvent.class);
-        assertEquals(3, knobs.size());
-        assertEquals(0, knobs.get(0).knob());
-        assertEquals(1, knobs.get(1).knob());
-        assertEquals(0, knobs.get(2).knob()); // stable
-    }
-
-    @Test
-    void descriptorOnlyGrowsOncePerControl() {
-        startAndOpenOne();
-        events.clear();
-        transport.feed(0xB0, 7, 10);
-        transport.feed(0xB0, 7, 20);
-        transport.feed(0xB0, 7, 30);
-
-        // Only the first CC7 grew the descriptor (one extra connect event); the rest are value updates.
-        assertEquals(1, events.all(DeviceConnectedEvent.class).size());
-        assertEquals(3, events.all(KnobRotateEvent.class).size());
+        assertNull(d.globalLighting(), "MIDI device is lightless");
+        assertEquals("nanoKONTROL", provider.templates.find(provider.templateIdOf(id)).orElseThrow().name());
     }
 
     @Test
@@ -233,50 +134,11 @@ class MidiProviderTest {
     }
 
     @Test
-    void messagesPersistLearnedIndexMap() {
-        var id = startAndOpenOne();
-        transport.feed(0xB0, 7, 64);
-        transport.feed(0x90, 36, 100);
-
-        var ds = save.getDeviceSave(id);
-        assertNotNull(ds);
-        assertEquals("midi", ds.getProviderId());
-        var cfg = ds.getProviderConfig();
-        assertNotNull(cfg);
-        assertEquals("nanoKONTROL", cfg.get(MidiProvider.CFG_NAME));
-        assertEquals("0", cfg.get("cc7.ch0"));
-        assertEquals("0", cfg.get("note36.ch0"));
-    }
-
-    @Test
     void aNewDeviceIsNamedAfterItsPort() {
         var id = startAndOpenOne();
-        transport.feed(0xB0, 7, 64);
 
         assertEquals("nanoKONTROL", save.getDeviceSave(id).getDisplayName());
         assertEquals("nanoKONTROL 2", MidiProvider.freeDisplayName(save, "nanoKONTROL"));
-    }
-
-    @Test
-    void reconnectRehydratesPersistedIndicesStably() {
-        var id = startAndOpenOne();
-        transport.feed(0xB0, 7, 64);
-        transport.feed(0xB0, 8, 64); // cc8 -> index 1
-        provider.stop();
-        transport.resetConnection();
-        events.clear();
-
-        // Fresh process: the persisted save survives; reconnecting must keep cc8 at index 1.
-        provider.start();
-        var connect = events.first(DeviceConnectedEvent.class);
-        assertNotNull(connect, "persisted MIDI device reconnects on rescan");
-        assertEquals(id, connect.serialNum());
-        // The descriptor is rehydrated with both learned controls.
-        assertEquals(2, connect.descriptor().analogInputs().size());
-
-        transport.feed(0xB0, 8, 100); // cc8 again -> still index 1
-        var knobs = events.all(KnobRotateEvent.class);
-        assertEquals(1, knobs.get(knobs.size() - 1).knob());
     }
 
     @Test
@@ -364,7 +226,7 @@ class MidiProviderTest {
 
         assertNull(save.getDeviceSave("midi:nanoKONTROL | Korg"), "the old key is gone");
         assertEquals(legacy, save.getDeviceSave(MidiProvider.deviceIdFor("nanoKONTROL")), "its settings moved to the new id");
-        assertEquals(1, events.first(DeviceConnectedEvent.class).descriptor().analogInputs().size(), "learned controls survive");
+        assertEquals(1, events.first(DeviceConnectedEvent.class).descriptor().analogInputs().size(), "its learned control is in its template");
     }
 
     @Test
@@ -404,22 +266,18 @@ class MidiProviderTest {
     @Test
     void switchingTemplateReconnects() {
         var id = startAndOpenOne();
-        transport.feed(0xB0, 7, 1); // learns cc7.ch0
         events.clear();
 
         provider.setTemplate(id, "builtin");
         assertNotNull(events.first(DeviceDisconnectedEvent.class));
         assertNotNull(events.first(DeviceConnectedEvent.class));
 
-        provider.setTemplate(id, null);
-        var learned = events.all(DeviceConnectedEvent.class).getLast().descriptor();
-        assertEquals("midi", learned.deviceKindId());
-        assertEquals(1, learned.analogInputs().size(), "the learned control came back");
+        provider.setTemplate(id, "feedback");
         assertTrue(save.getDeviceSave(id).getProviderConfig().containsKey("tpl.fader"), "template indices are kept");
     }
 
     @Test
-    void missingTemplateFallsBackToLearned() {
+    void aMissingTemplateIsReplacedByAnEmptyOne() {
         var id = startAndOpenOne();
         save.getDeviceSave(id).getProviderConfig().put(MidiProvider.CFG_TEMPLATE, "gone");
         transport.removeInput("nanoKONTROL");
@@ -428,7 +286,10 @@ class MidiProviderTest {
         events.clear();
         provider.rescan();
 
-        assertEquals("midi", events.first(DeviceConnectedEvent.class).descriptor().deviceKindId());
+        var now = provider.templateIdOf(id);
+        assertNotEquals("gone", now);
+        assertTrue(provider.templates.find(now).orElseThrow().controls().isEmpty());
+        assertEquals("midi-template:" + now, events.first(DeviceConnectedEvent.class).descriptor().deviceKindId());
     }
 
     @Test
@@ -456,43 +317,15 @@ class MidiProviderTest {
     }
 
     @Test
-    void templateIndicesStartAboveLearnedOnes() {
-        var id = startAndOpenOne();
-        transport.feed(0xB0, 7, 1);  // learned cc7 → index 0
-        transport.feed(0x90, 36, 1); // learned note36 → index 0
-
-        provider.setTemplate(id, "builtin");
-
-        var d = events.all(DeviceConnectedEvent.class).getLast().descriptor();
-        assertTrue(d.analogInputs().stream().allMatch(a -> a.index() > 0));
-        assertTrue(d.digitalInputs().stream().allMatch(b -> b.index() > 0));
-    }
-
-    @Test
-    void learnedIndicesStartAboveTemplateOnes() {
-        var id = startAndOpenOne();
-        provider.setTemplate(id, "builtin");
-        var templateMax = events.all(DeviceConnectedEvent.class).getLast().descriptor().layout().items().stream()
-                                .mapToInt(i -> i.index()).max().orElseThrow();
-        provider.setTemplate(id, null);
-        events.clear();
-
-        transport.feed(0xB0, 9, 1);
-
-        var learned = events.all(DeviceConnectedEvent.class).getLast().descriptor();
-        assertTrue(learned.analogInputs().getFirst().index() > templateMax);
-    }
-
-    @Test
     void undoingATemplateSwitchReopensTheDevice() {
         var id = startAndOpenOne();
         provider.setTemplate(id, "builtin");
         events.clear();
 
-        save.getDeviceSave(id).getProviderConfig().remove(MidiProvider.CFG_TEMPLATE); // what an undo restores
+        save.getDeviceSave(id).getProviderConfig().put(MidiProvider.CFG_TEMPLATE, "feedback"); // what an undo restores
         provider.onSave(new SaveService.SaveEvent(save, false));
 
-        assertEquals("midi", events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
+        assertEquals("midi-template:feedback", events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
     }
 
     @Test
@@ -898,19 +731,18 @@ class MidiProviderTest {
         provider.setTemplate(id, "builtin");
         var queued = new ArrayList<Runnable>();
         provider.reconcileRunner = queued::add;
-        save.getDeviceSave(id).getProviderConfig().remove(MidiProvider.CFG_TEMPLATE);
+        save.getDeviceSave(id).getProviderConfig().put(MidiProvider.CFG_TEMPLATE, "feedback");
         events.clear();
 
         provider.onSave(new SaveService.SaveEvent(save, false));
         assertTrue(events.all(DeviceConnectedEvent.class).isEmpty(), "nothing reopens on the thread that saved");
 
         queued.forEach(Runnable::run);
-        assertEquals("midi", events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
+        assertEquals("midi-template:feedback", events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
     }
 
     @Test
-    void aDeviceRunningAnEditedTemplateReopensOnIt(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+    void aDeviceRunningAnEditedTemplateReopensOnIt() {
         var id = startAndOpenOne();
         provider.setTemplate(id, "feedback");
         var feedback = provider.templates.find("feedback").orElseThrow();
@@ -936,100 +768,32 @@ class MidiProviderTest {
     }
 
     @Test
-    void addingWithoutATemplateMakesAnEmptyOneNamedAfterTheDevice(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+    void addingWithoutATemplateMakesAnEmptyOneNamedAfterTheDevice() {
         transport.onAdd = port -> {
         };
         transport.addInput("nanoKONTROL", "Korg");
         var id = MidiProvider.deviceIdFor("nanoKONTROL");
 
-        var templateId = provider.add(id, null, true);
+        var templateId = provider.add(id, null);
 
         var template = provider.templates.find(templateId).orElseThrow();
         assertEquals("nanoKONTROL", template.name());
         assertTrue(template.controls().isEmpty());
         assertEquals(templateId, provider.templateIdOf(id));
-        assertTrue(provider.statuses().get(id).learning());
         assertEquals("midi-template:" + templateId, events.all(DeviceConnectedEvent.class).getLast().descriptor().deviceKindId());
     }
 
     @Test
-    void changingToANewTemplateGivesTheDeviceAnEmptyOne(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+    void changingToANewTemplateGivesTheDeviceAnEmptyOne() {
         transport.addInput("nanoKONTROL", "Korg");
         var id = MidiProvider.deviceIdFor("nanoKONTROL");
-        var first = provider.add(id, null, false);
+        var first = provider.add(id, null);
 
         var templateId = provider.newTemplate(id);
 
         assertNotEquals(first, templateId);
         assertTrue(provider.templates.find(templateId).orElseThrow().controls().isEmpty());
         assertEquals(templateId, provider.templateIdOf(id));
-    }
-
-    @Test
-    void aControlUsedWhileLearningIsAddedToTheTemplate(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
-        transport.addInput("nanoKONTROL", "Korg");
-        var id = MidiProvider.deviceIdFor("nanoKONTROL");
-        var templateId = provider.add(id, null, true);
-
-        transport.feed(0xB0, 7, 40);
-        transport.feed(0x90, 36, 127);
-
-        var controls = provider.templates.find(templateId).orElseThrow().controls();
-        assertEquals(List.of("cc-7", "note-36"), controls.stream().map(c -> c.id()).toList());
-        assertEquals("CC 7", controls.getFirst().label());
-        assertEquals(MidiTemplate.ControlKind.knob, controls.getFirst().kind());
-        assertEquals(MidiTemplate.ControlKind.button, controls.get(1).kind());
-        assertEquals(2, events.all(DeviceConnectedEvent.class).getLast().descriptor().layout().items().size(), "the drawing shows both");
-
-        transport.feed(0xB0, 7, 41);
-        assertEquals(1, events.all(KnobRotateEvent.class).size(), "a learned control runs its actions");
-    }
-
-    @Test
-    void learningOffLeavesTheTemplateAsItIs(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
-        transport.addInput("nanoKONTROL", "Korg");
-        var id = MidiProvider.deviceIdFor("nanoKONTROL");
-        var templateId = provider.add(id, null, false);
-
-        transport.feed(0xB0, 7, 40);
-
-        assertTrue(provider.templates.find(templateId).orElseThrow().controls().isEmpty());
-        assertFalse(provider.statuses().get(id).learning());
-    }
-
-    @Test
-    void learningOnABuiltInTemplateMovesTheDeviceToACopy(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
-        transport.addInput("nanoKONTROL", "Korg");
-        var id = MidiProvider.deviceIdFor("nanoKONTROL");
-        provider.add(id, "builtin", true);
-
-        transport.feed(0xB0, 7, 40);
-
-        var copy = provider.templateIdOf(id);
-        assertNotEquals("builtin", copy);
-        assertEquals("Built-in device copy", provider.templates.find(copy).orElseThrow().name());
-        assertEquals(3, provider.templates.find(copy).orElseThrow().controls().size());
-        assertEquals(2, provider.templates.find("builtin").orElseThrow().controls().size(), "the built-in stays as it is");
-    }
-
-    @Test
-    void aCcButtonThatTurnsOutToBeAKnobBecomesOne(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
-        transport.addInput("nanoKONTROL", "Korg");
-        var id = MidiProvider.deviceIdFor("nanoKONTROL");
-        var templateId = provider.add(id, null, true);
-
-        transport.feed(0xB0, 7, 127);
-        assertEquals(MidiTemplate.ControlKind.button, provider.templates.find(templateId).orElseThrow().controls().getFirst().kind());
-        transport.feed(0xB0, 7, 90);
-        transport.feed(0xB0, 7, 80);
-
-        assertEquals(MidiTemplate.ControlKind.knob, provider.templates.find(templateId).orElseThrow().controls().getFirst().kind());
     }
 
     @Test
@@ -1064,11 +828,10 @@ class MidiProviderTest {
     }
 
     @Test
-    void aDeviceWhoseTemplateIsDeletedGetsAnEmptyOne(@org.junit.jupiter.api.io.TempDir java.nio.file.Path userTemplates) {
-        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates-test", userTemplates);
+    void aDeviceWhoseTemplateIsDeletedGetsAnEmptyOne() {
         transport.addInput("nanoKONTROL", "Korg");
         var id = MidiProvider.deviceIdFor("nanoKONTROL");
-        var templateId = provider.add(id, null, false);
+        var templateId = provider.add(id, null);
         assertEquals(List.of("nanoKONTROL"), provider.devicesUsing(templateId));
 
         provider.templates.deleteUser(templateId);
@@ -1124,20 +887,22 @@ class MidiProviderTest {
     @Test
     void whileLearningTheDeviceRunsNoActions() throws Exception {
         var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
         var session = provider.learn(id, m -> { }).orElseThrow();
         events.clear();
 
-        transport.feed(0xB0, 7, 10);
+        transport.feed(0xE0, 0, 10);
         assertTrue(events.all(KnobRotateEvent.class).isEmpty());
 
         session.close();
-        transport.feed(0xB0, 7, 11);
+        transport.feed(0xE0, 0, 11);
         assertEquals(1, events.all(KnobRotateEvent.class).size());
     }
 
     @Test
     void aMessageThatEndsAnIdleLearnSessionStillRunsItsAction() throws Exception {
         var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
         var session = new java.util.concurrent.atomic.AtomicReference<AutoCloseable>();
         session.set(provider.learn(id, m -> {
             try {
@@ -1148,7 +913,7 @@ class MidiProviderTest {
         }).orElseThrow());
         events.clear();
 
-        transport.feed(0xB0, 7, 10);
+        transport.feed(0xE0, 0, 10);
 
         assertEquals(1, events.all(KnobRotateEvent.class).size());
     }
@@ -1257,10 +1022,97 @@ class MidiProviderTest {
     }
 
     @Test
-    void noOutputsForALearnedDevice() {
+    void noOutputsForATemplateWithoutControls() {
         var id = startAndOpenOne();
 
-        assertTrue(provider.feedbackOutputs(id).isEmpty());
+        assertTrue(provider.feedbackOutputs(id).orElseThrow().outputs().isEmpty());
+    }
+
+    // ── a device saved before templates ──────────────────────────────────────
+
+    private com.getpcpanel.commands.Commands commands() {
+        return new com.getpcpanel.commands.Commands(new ArrayList<>(), null);
+    }
+
+    @Test
+    void aDeviceThatLearnedItsControlsGetsATemplateOfThemWithTheNotesNumberedAfterTheCcs() {
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        added("nanoKONTROL");
+        var ds = save.getDeviceSave(id);
+        ds.setProviderConfig(new java.util.LinkedHashMap<>(java.util.Map.of(MidiProvider.CFG_NAME, "nanoKONTROL",
+                "cc7.ch0", "0", "cc8.ch0", "1", "note36.ch0", "0", "note37.ch9", "2", "midi.learn", "true")));
+        var profile = ds.getProfiles().getFirst();
+        var knob = commands();
+        var press36 = commands();
+        var press37 = commands();
+        var hold37 = commands();
+        var sharedBanks = new com.getpcpanel.profile.dto.ControlBanks();
+        var noteBanks = new com.getpcpanel.profile.dto.ControlBanks();
+        profile.getDialData().put(0, knob);
+        profile.getButtonData().put(0, press36);
+        profile.getButtonData().put(2, press37);
+        profile.getHoldButtonData().put(2, hold37);
+        profile.getBanks().put(0, sharedBanks);
+        profile.getBanks().put(2, noteBanks);
+
+        transport.addInput("nanoKONTROL", "Korg");
+        provider.start();
+
+        var templateId = provider.templateIdOf(id);
+        var template = provider.templates.find(templateId).orElseThrow();
+        assertEquals(List.of("CC 7 ch0", "CC 8 ch0", "Note 36 ch0", "Note 37 ch9"), template.controls().stream().map(c -> c.label()).toList());
+        assertEquals(List.of(MidiTemplate.ControlKind.knob, MidiTemplate.ControlKind.knob, MidiTemplate.ControlKind.button, MidiTemplate.ControlKind.button),
+                template.controls().stream().map(c -> c.kind()).toList());
+        var cfg = ds.getProviderConfig();
+        assertEquals(java.util.Map.of("tpl.cc-7", "0", "tpl.cc-8", "1", "tpl.note-36", "2", "tpl.note-37-ch10", "3"),
+                java.util.Map.of("tpl.cc-7", cfg.get("tpl.cc-7"), "tpl.cc-8", cfg.get("tpl.cc-8"), "tpl.note-36", cfg.get("tpl.note-36"),
+                        "tpl.note-37-ch10", cfg.get("tpl.note-37-ch10")));
+        assertFalse(cfg.keySet().stream().anyMatch(k -> k.startsWith("cc") || k.startsWith("note")), "nothing is learned any more");
+
+        assertSame(knob, profile.getDialData().get(0), "a CC keeps its index");
+        assertSame(press36, profile.getButtonData().get(2), "a note's press moves to its new index");
+        assertSame(press37, profile.getButtonData().get(3));
+        assertSame(hold37, profile.getHoldButtonData().get(3));
+        assertNull(profile.getButtonData().get(0));
+        assertSame(sharedBanks, profile.getBanks().get(0), "banks shared with a CC stay with it");
+        assertSame(noteBanks, profile.getBanks().get(3), "a note's own banks move along");
+        assertNull(profile.getBanks().get(2));
+
+        events.clear();
+        transport.feed(0xB0, 7, 127);
+        transport.feed(0x90, 36, 127);
+        assertEquals(0, events.first(KnobRotateEvent.class).knob());
+        assertEquals(2, events.first(ButtonPressEvent.class).button());
+
+        provider.stop();
+        transport.resetConnection();
+        provider.start();
+        assertEquals(templateId, provider.templateIdOf(id), "made once");
+    }
+
+    @Test
+    void aDeviceThatIsNotPluggedInGetsItsTemplateAtStart() {
+        var id = MidiProvider.deviceIdFor("nanoKONTROL");
+        added("nanoKONTROL");
+        save.getDeviceSave(id).setProviderConfig(new java.util.LinkedHashMap<>(java.util.Map.of(MidiProvider.CFG_NAME, "nanoKONTROL", "cc7.ch0", "0")));
+
+        provider.start();
+
+        assertEquals(1, provider.templates.find(provider.templateIdOf(id)).orElseThrow().controls().size());
+        assertNotNull(provider.statuses().get(id).templateId());
+    }
+
+    @Test
+    void aMessageNoControlSendsDoesNothing() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+        events.clear();
+
+        transport.feed(0xB0, 99, 64);
+        transport.feed(0x90, 12, 127);
+
+        assertTrue(events.all(Object.class).isEmpty(), "no action runs and nothing is added: " + events.all(Object.class));
+        assertEquals(2, provider.templates.find("builtin").orElseThrow().controls().size());
     }
 
     @Test

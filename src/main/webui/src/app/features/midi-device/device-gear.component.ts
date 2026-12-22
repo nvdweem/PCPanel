@@ -3,18 +3,18 @@ import { CdkOverlayOrigin, ConnectedPosition, OverlayModule } from '@angular/cdk
 import { Router } from '@angular/router';
 import { DeviceSnapshotDto, MidiTemplateInfoDto } from '../../models/generated/backend.types';
 import { DeviceService } from '../../services/device.service';
-import { ConfirmService, IconComponent, ToastService, ToggleComponent } from '../../ui';
+import { ConfirmService, IconComponent, ToastService } from '../../ui';
 import { ChangeTemplateDialogComponent } from './change-template-dialog.component';
 import { MidiStatusService } from './midi-status.service';
 
 /**
- * The gear of a MIDI device's row in the sidebar: learning controls as they are used, the template it runs (to edit or
- * change), letting go of the device so another program can use it, and removing it.
+ * The gear of a MIDI device's row in the sidebar: the template it runs (to edit or change), letting go of the device so
+ * another program can use it, and removing it.
  */
 @Component({
   selector: 'pc-device-gear',
   standalone: true,
-  imports: [OverlayModule, IconComponent, ToggleComponent, ChangeTemplateDialogComponent],
+  imports: [OverlayModule, IconComponent, ChangeTemplateDialogComponent],
   template: `
     <button type="button" class="gear" [class.open]="open()" title="Device settings" aria-label="Device settings"
             (click)="toggle($event)">
@@ -25,11 +25,6 @@ import { MidiStatusService } from './midi-status.service';
                  [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayWidth]="290"
                  (backdropClick)="open.set(false)" (detach)="open.set(false)">
       <div class="panel" role="menu">
-        <div class="opt row">
-          <span class="opt-label grow">Learn controls as they are used</span>
-          <pc-toggle [value]="learning()" [disabled]="!templateId()" (valueChange)="setLearning($event)"></pc-toggle>
-        </div>
-        <div class="sep"></div>
         <div class="template">
           <div class="grow">
             <div class="micro-label">TEMPLATE</div>
@@ -77,7 +72,6 @@ import { MidiStatusService } from './midi-status.service';
       font-family: var(--font-ui); font-size: 13px; padding: 0 11px; border-radius: 7px;
     }
     button.opt:hover, button.opt:focus-visible { background: var(--panel); color: var(--text-1); }
-    .opt.row { cursor: default; }
     .opt-label { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
     .ico { display: inline-flex; color: var(--text-3); }
     .danger, .danger .ico { color: var(--err-text); }
@@ -109,7 +103,6 @@ export class DeviceGearComponent {
   ];
 
   private readonly status = computed(() => this.statuses.status()[this.device().serial]);
-  readonly learning = computed(() => !!this.status()?.learning);
   readonly disconnected = computed(() => !!this.status()?.disconnected);
   readonly templateId = computed(() => this.status()?.templateId ?? null);
   readonly templateName = computed(() => {
@@ -124,13 +117,6 @@ export class DeviceGearComponent {
       this.api.listMidiTemplates().subscribe({ next: t => this.templates.set(t), error: () => {} });
     }
     this.open.set(!this.open());
-  }
-
-  setLearning(on: boolean): void {
-    this.api.setMidiLearning(this.device().serial, on).subscribe({
-      next: () => this.statuses.refresh(),
-      error: () => this.toast.show('Could not change learning', { kind: 'error' }),
-    });
   }
 
   edit(): void {

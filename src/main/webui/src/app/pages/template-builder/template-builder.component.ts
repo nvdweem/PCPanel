@@ -226,6 +226,7 @@ export class TemplateBuilderComponent {
     const id = this.route.snapshot.paramMap.get('id');
     const device = this.route.snapshot.queryParamMap.get('device');
     if (device) this.device.set(device);
+    if (device && this.route.snapshot.queryParamMap.has('learn')) this.learnFrom(device); // a new template learns from its device
     if (id && id !== 'new') this.load(id);
     else {
       const name = this.route.snapshot.queryParamMap.get('name');

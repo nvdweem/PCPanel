@@ -4,8 +4,8 @@ import { DeviceService } from '../../services/device.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
 
 /**
- * How each added MIDI device is set up: its template, whether it learns controls as they are used, and whether it was let
- * go of. Read again whenever the device list changes, and after a change made here.
+ * How each added MIDI device is set up: its template, and whether it was let go of. Read again whenever the device list
+ * changes, and after a change made here.
  */
 @Injectable({ providedIn: 'root' })
 export class MidiStatusService {

@@ -5,8 +5,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
-import javax.annotation.Nullable;
-
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
@@ -17,9 +15,9 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
 
 /**
- * Templates that grow as a device is used: an empty one named after the device, and a learned control added at the next
- * free spot. Learned controls sit four in a row on a canvas of 200 × 113 that gets taller when it is full; a button has its
- * name in it, a knob, fader, encoder or wheel has it below.
+ * Templates made for a device: an empty one named after it, and a control added at the next free spot (for the controls a
+ * device learned before templates). Such controls sit four in a row on a canvas of 200 × 113 that gets taller when it is
+ * full; a button has its name in it, a knob, fader, encoder or wheel has it below.
  */
 public final class TemplateLearning {
     public static final double WIDTH = 200;
@@ -48,43 +46,16 @@ public final class TemplateLearning {
                 new Layout(WIDTH, HEIGHT, List.of()), null, null);
     }
 
-    /** {@code template} saved under a new id, named "… copy". */
-    public static MidiTemplate copy(MidiTemplate template) {
-        return new MidiTemplate(template.formatVersion(), UUID.randomUUID().toString(), template.name() + " copy", template.author(),
-                template.description(), template.match(), template.controls(), template.layout(), template.setups(), template.mackieStrip());
-    }
-
-    /**
-     * {@code template} with a control for {@code source} at the next free spot, as what the source most likely is; the canvas
-     * grows a row when the spot is below it.
-     */
-    public static MidiTemplate add(MidiTemplate template, LearnedSource source) {
-        var kind = source.kind();
-        var binding = source.binding();
+    /** {@code template} with a {@code kind} control named {@code label} for {@code binding} at the next free spot. */
+    public static MidiTemplate add(MidiTemplate template, ControlKind kind, InputBinding binding, String label) {
         var slot = freeSlot(template);
         var rect = rectIn(slot, kind);
         var controls = new ArrayList<>(template.controls());
-        controls.add(new TemplateControl(freeId(template, idBase(binding)), kind, label(binding), binding, List.of(), rect));
+        controls.add(new TemplateControl(freeId(template, idBase(binding)), kind, label, binding, List.of(), rect));
         var rows = slot / PER_ROW + 1;
         var height = Math.max(template.layout().height(), Math.max(HEIGHT, TOP + ROW * (rows - 1) + CELL_HEIGHT + BOTTOM));
         var layout = new Layout(template.layout().width(), height, template.layout().decorations());
         return with(template, controls, layout);
-    }
-
-    /** {@code template} with control {@code id} changed to {@code kind} with {@code binding}, its shape redrawn in its cell. */
-    public static MidiTemplate relearn(MidiTemplate template, String id, ControlKind kind, InputBinding binding) {
-        var controls = new ArrayList<TemplateControl>();
-        for (var c : template.controls()) {
-            if (!c.id().equals(id)) {
-                controls.add(c);
-                continue;
-            }
-            var cell = cellOf(c.rect());
-            var rect = cell < 0 ? c.rect() : rectIn(cell, kind);
-            controls.add(new TemplateControl(c.id(), kind, c.label(), binding, c.outputs(), rect, c.icon(), c.push(), c.hideLabel(), c.ringLeds(),
-                    c.buttonColor(), c.lightColor(), c.segments(), c.follows(), c.switchesTo(), c.worksIn()));
-        }
-        return with(template, controls, template.layout());
     }
 
     private static MidiTemplate with(MidiTemplate template, List<TemplateControl> controls, Layout layout) {
@@ -106,21 +77,6 @@ public final class TemplateLearning {
 
     private static Rect cell(int slot) {
         return new Rect(LEFT + CELL * (slot % PER_ROW), TOP + ROW * (slot / PER_ROW), CELL, CELL_HEIGHT, null);
-    }
-
-    /** The cell a learned control's shape was put in, or -1 for one placed by hand. */
-    private static int cellOf(Rect rect) {
-        for (var slot = 0; slot < 4096; slot++) {
-            for (var kind : ControlKind.values()) {
-                if (rectIn(slot, kind).equals(rect)) {
-                    return slot;
-                }
-            }
-            if (cell(slot).y() > rect.y() + rect.h()) {
-                return -1;
-            }
-        }
-        return -1;
     }
 
     private static Rect rectIn(int slot, ControlKind kind) {
@@ -170,38 +126,4 @@ public final class TemplateLearning {
             }
         }
     }
-
-    /** Whether {@code template} has a control whose input is the source of {@code key} ({@code cc:0:7}, {@code note:0:36}, …). */
-    public static boolean knows(MidiTemplate template, String key) {
-        return controlFor(template, key) != null;
-    }
-
-    /** The control whose input (or push) the source of {@code key} is, or null. */
-    @Nullable
-    public static TemplateControl controlFor(MidiTemplate template, String key) {
-        for (var c : template.controls()) {
-            if (sourceOf(c.input()).equals(key) || sourceOf(c.push()).equals(key)) {
-                return c;
-            }
-        }
-        return null;
-    }
-
-    private static String sourceOf(@Nullable InputBinding binding) {
-        if (binding == null) {
-            return "";
-        }
-        return switch (binding.type()) {
-            case cc, cc14, ccButton -> "cc:" + binding.channel() + ":" + binding.number();
-            case note -> "note:" + binding.channel() + ":" + binding.number();
-            case pitchBend -> "pb:" + binding.channel() + ":0";
-            case programChange -> "pc:" + binding.channel() + ":" + binding.number();
-        };
-    }
-
-    /** Whether the source of {@code key} is one learning on Home adds: anything a control sends but a program change. */
-    public static boolean learnable(String key) {
-        return !key.startsWith("pc:");
-    }
-
 }
