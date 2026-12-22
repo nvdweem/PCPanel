@@ -640,6 +640,78 @@ public class MidiProvider implements DeviceProvider {
         }
     }
 
+    /**
+     * Removes, on every device running template {@code templateId}, the actions a control whose kind changed has no slot for
+     * any more: the presses of one that is no longer pressed, the turns (and banks) of one that no longer turns. Control ids
+     * are as saved ({@code renames}: old id → new id). One save, so an undo brings them back.
+     */
+    public synchronized void dropActionsWithoutSlot(String templateId, MidiTemplate before, MidiTemplate after, Map<String, String> renames) {
+        var save = saveService.get();
+        if (save == null) {
+            return;
+        }
+        var oldIds = EntryStream.of(renames).invert().toMap((a, b) -> a);
+        var lost = new LinkedHashMap<String, boolean[]>(); // control id → {presses lost, turns lost}
+        for (var control : after.controls()) {
+            var old = StreamEx.of(before.controls()).findFirst(c -> c.id().equals(oldIds.getOrDefault(control.id(), control.id()))).orElse(null);
+            if (old == null || old.kind() == control.kind()) {
+                continue;
+            }
+            var presses = presses(old) && !presses(control);
+            var turns = turns(old) && !turns(control);
+            if (presses || turns) {
+                lost.put(control.id(), new boolean[] { presses, turns });
+            }
+        }
+        var changed = false;
+        for (var ds : save.getDevices().values()) {
+            var cfg = ds.getProviderConfig();
+            if (lost.isEmpty() || cfg == null || !PROVIDER_ID.equals(ds.getProviderId()) || !templateId.equals(cfg.get(CFG_TEMPLATE))) {
+                continue;
+            }
+            var indices = templateIndices(cfg);
+            for (var entry : lost.entrySet()) {
+                var idx = indices.get(entry.getKey());
+                if (idx == null) {
+                    continue;
+                }
+                for (var profile : ds.getProfiles()) {
+                    if (entry.getValue()[0]) {
+                        changed |= profile.getButtonData().remove(idx) != null;
+                        changed |= profile.getDblButtonData().remove(idx) != null;
+                        changed |= profile.getReleaseButtonData().remove(idx) != null;
+                        changed |= profile.getHoldButtonData().remove(idx) != null;
+                        var banks = profile.getBanks().get(idx);
+                        if (banks != null && !entry.getValue()[1]) {
+                            for (var bank : banks.getBanks()) {
+                                changed |= bank.getButtonData() != null;
+                                bank.setButtonData(null);
+                            }
+                        }
+                    }
+                    if (entry.getValue()[1]) {
+                        changed |= profile.getDialData().remove(idx) != null;
+                        changed |= profile.getKnobSettings().remove(idx) != null;
+                        changed |= profile.getBanks().remove(idx) != null;
+                    }
+                }
+            }
+        }
+        if (changed) {
+            saveService.save();
+        }
+    }
+
+    /** Whether {@code control} has press actions: a button, touch or pad, or a knob that is pressed too. */
+    private static boolean presses(MidiTemplate.TemplateControl control) {
+        return control.kind().digital() || control.push() != null;
+    }
+
+    /** Whether {@code control} has turn actions: a fader, knob, encoder or wheel. */
+    private static boolean turns(MidiTemplate.TemplateControl control) {
+        return !control.kind().digital() && !control.kind().outputOnly();
+    }
+
     /** Reopens every open device whose stored template differs from the one it runs, as after an undo. */
     public void onSave(@Observes SaveService.SaveEvent event) {
         reconcileRunner.execute(this::reconcileAll);

@@ -1028,6 +1028,36 @@ class MidiProviderTest {
         assertTrue(provider.feedbackOutputs(id).orElseThrow().outputs().isEmpty());
     }
 
+    @Test
+    void aControlThatBecomesAnotherKindLosesTheActionsItHasNoSlotFor() {
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "builtin");
+        var before = provider.templates.find("builtin").orElseThrow();
+        var cfg = save.getDeviceSave(id).getProviderConfig();
+        var fader = Integer.parseInt(cfg.get("tpl.fader"));
+        var play = Integer.parseInt(cfg.get("tpl.play"));
+        var profile = save.getDeviceSave(id).getProfiles().getFirst();
+        profile.getDialData().put(fader, commands());
+        profile.getButtonData().put(play, commands());
+        profile.getHoldButtonData().put(play, commands());
+        var controls = new ArrayList<MidiTemplate.TemplateControl>();
+        for (var c : before.controls()) {
+            var kind = c.id().equals("play") ? MidiTemplate.ControlKind.knob : c.kind();
+            controls.add(new MidiTemplate.TemplateControl(c.id(), kind, c.label(), c.input(), c.outputs(), c.rect(), c.icon(), c.push(), c.hideLabel(),
+                    c.ringLeds(), c.buttonColor(), c.lightColor(), c.segments(), c.follows(), c.switchesTo(), c.worksIn()));
+        }
+        var after = new MidiTemplate(before.formatVersion(), before.id(), before.name(), before.author(), before.description(), before.match(),
+                controls, before.layout(), before.setups(), before.mackieStrip());
+        saves.set(0);
+
+        provider.dropActionsWithoutSlot("builtin", before, after, java.util.Map.of());
+
+        assertNull(profile.getButtonData().get(play), "a knob is not pressed");
+        assertNull(profile.getHoldButtonData().get(play));
+        assertNotNull(profile.getDialData().get(fader), "a control that stays what it was keeps its actions");
+        assertEquals(1, saves.get(), "one save, so an undo brings them back");
+    }
+
     // ── a device saved before templates ──────────────────────────────────────
 
     private com.getpcpanel.commands.Commands commands() {

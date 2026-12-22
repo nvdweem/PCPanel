@@ -338,7 +338,9 @@ after *Change template → New template*); a device whose template is deleted or
 A device saved by v2.6 learned its controls as they were used (`cc7.ch0` → index, CC and notes counting from 0 apart);
 `MidiProvider.adoptLearned` makes it a template of them once, at start (a CC a knob, a note a button, named as before): a CC
 keeps its index, the notes are numbered after the CCs and their actions move in every profile (a bank or OSC binding at an
-index a CC shares stays with the CC). A leftover `midi.learn` key is ignored.
+index a CC shares stays with the CC). A leftover `midi.learn` key is ignored. Saving a template in which a control's
+kind changed removes, on every device running it, the actions the new kind has no slot for (`dropActionsWithoutSlot`:
+presses, or turns and banks), in one save.
 
 **MIDI templates (`device/provider/midi/template/`):** every MIDI device runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,

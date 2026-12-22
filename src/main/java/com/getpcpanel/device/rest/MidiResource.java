@@ -158,7 +158,9 @@ public class MidiResource {
     public Response saveTemplate(@QueryParam("rename") @Nullable List<String> renames, String json) {
         try {
             checkSize(json);
-            var saved = templates.saveUser(MidiTemplate.read(json));
+            var next = MidiTemplate.read(json);
+            var before = templates.find(next.id()).orElse(null);
+            var saved = templates.saveUser(next);
             var moved = new LinkedHashMap<String, String>();
             if (renames != null) {
                 renames.stream().map(r -> r.split(":", 2)).filter(p -> p.length == 2 && !p[0].isBlank() && !p[1].isBlank())
@@ -166,6 +168,9 @@ public class MidiResource {
             }
             midiIfPresent().ifPresent(midi -> {
                 midi.renameControls(saved.id(), moved);
+                if (before != null) {
+                    midi.dropActionsWithoutSlot(saved.id(), before, saved, moved);
+                }
                 midi.templatesChanged();
             });
             return Response.ok(templates.info(saved.id()).map(MidiResource::dto).orElseThrow()).build();
