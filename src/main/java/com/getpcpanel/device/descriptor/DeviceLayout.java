@@ -13,7 +13,7 @@ import javax.annotation.Nullable;
  * the control whose level it shows by default ({@code follows}). {@code decorations} is what is printed around the controls.
  * A device that switches its controls to a second function by itself lists the functions in {@code functions}, normal
  * first; a switching button names its target ({@code switchesTo}) and a control its function ({@code worksIn}, null in
- * every function), as the template does. {@code silent}: a button that sends nothing, so it can have no actions.
+ * every function), as the template does. {@code silent}: a control that sends nothing yet, so it can have no actions.
  * {@code steps}: a turning control that sends steps rather than a position (a jog wheel, a relative encoder).
  */
 public record DeviceLayout(double width, double height, List<Item> items, @Nullable List<Decoration> decorations,

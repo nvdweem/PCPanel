@@ -66,7 +66,7 @@ public final class TemplateDescriptorFactory {
             items.add(new DeviceLayout.Item(control.id(), control.kind().name(), index, r.x(), r.y(), r.w(), r.h(), r.rotation(), label, control.icon(),
                     Boolean.TRUE.equals(control.hideLabel()), control.ringLeds(), control.buttonColor(), control.lightColor(), control.segments(),
                     control.follows() == null ? null : indexMap.get(control.follows()), control.switchesTo(), control.worksIn(),
-                    control.kind().digital() && control.input() == null, control.input() != null && control.input().encoding() != null,
+                    !control.kind().outputOnly() && control.input() == null && control.push() == null, control.input() != null && control.input().encoding() != null,
                     MidiTemplateCodec.textLines(control)));
         }
         var decorations = new ArrayList<DeviceLayout.Decoration>();

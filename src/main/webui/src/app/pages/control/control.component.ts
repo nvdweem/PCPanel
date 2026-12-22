@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, Eleme
 import { HistoryService } from '../../services/history.service';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
+import { MidiStatusService } from '../../features/midi-device/midi-status.service';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { DeviceStateService } from '../../services/device-state.service';
@@ -124,6 +125,7 @@ export class ControlComponent {
   private readonly settings = inject(SettingsService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly midiStatus = inject(MidiStatusService);
   private readonly location = inject(Location);
   private readonly host = inject(ElementRef<HTMLElement>);
   readonly lighting = inject(LightingEditor);
@@ -417,6 +419,7 @@ export class ControlComponent {
     const name = this.isOutput() ? 'The ' + lowerFirst(this.title()) : this.title();
     if (item && this.isOutput() && (item.kind === 'display' || item.kind === 'segmentDisplay')) return `${name} shows text. Set it under Outputs.`;
     if (item && this.isOutput() && item.kind === 'led') return `${name} is on, off or blinking. Set it under Outputs.`;
+    if (item && this.isOutput() && item.kind === 'meter') return `${name} shows a level. Set it under Outputs.`;
     if (item?.silent && item.switchesTo) {
       const layout = this.caps.descriptor()?.layout;
       const nameOf = (id: string) => layout?.functions?.find(f => f.id === id)?.name ?? id;
@@ -426,8 +429,21 @@ export class ControlComponent {
         ? `${name} switches the device to ${nameOf(item.switchesTo)}.`
         : `${name} switches the device between ${nameOf('normal')} and ${nameOf(item.switchesTo)}.`;
     }
+    if (item?.silent) return `First choose what ${name} sends. Then you can add actions here.`;
     return `${name} cannot have actions`;
   });
+  /** The template of a control that sends nothing yet, where its message is chosen. */
+  readonly templateToEdit = computed(() => {
+    const item = this.layoutItem();
+    return item?.silent && !item.switchesTo ? this.midiStatus.of(this.serial())?.templateId ?? null : null;
+  });
+
+  /** Opens the template editor with this control selected. */
+  editTemplate(): void {
+    const templateId = this.templateToEdit();
+    const item = this.layoutItem();
+    if (templateId && item) this.router.navigate(['/midi/templates', templateId], { queryParams: { device: this.serial(), control: item.controlId } });
+  }
   /** A control without actions (the logo, a display) makes its own view the choice, however the page was opened. */
   private readonly ownViewChosen = effect(() => {
     if (!this.hasActions()) {

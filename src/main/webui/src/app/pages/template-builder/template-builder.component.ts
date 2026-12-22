@@ -157,7 +157,7 @@ export class TemplateBuilderComponent {
           controlId: c.id, kind: c.kind, index: i, x: c.rect.x, y: c.rect.y, w: c.rect.w, h: c.rect.h, rotation: c.rect.rotation,
           label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor,
           ringLeds: c.ringLeds, segments: c.segments, switchesTo: c.switchesTo, worksIn: c.worksIn,
-          silent: (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad') && !c.input,
+          silent: !outputOnly(c.kind) && !c.input && !c.push,
           steps: !!c.input?.encoding,
         })),
         decorations: (t.layout.decorations ?? []).map((d, i) => ({
@@ -246,7 +246,15 @@ export class TemplateBuilderComponent {
 
   private load(id: string): void {
     this.templates.get(id).subscribe({
-      next: t => { this.template.set(t); this.undoStack.set([]); this.redoStack.set([]); this.selectedDeco.set(null); this.openedId.set(t.id); this.dirty.set(false); this.trackIds(); },
+      next: t => {
+        this.template.set(t); this.undoStack.set([]); this.redoStack.set([]); this.selectedDeco.set(null); this.openedId.set(t.id); this.dirty.set(false); this.trackIds();
+        const control = this.route.snapshot.queryParamMap.get('control'); // opened from a control's page: that control is selected
+        const opened = control ? t.controls.find(c => c.id === control) : undefined;
+        if (opened) {
+          if (opened.worksIn) this.shownFunction.set(opened.worksIn);
+          this.pick(opened.id);
+        }
+      },
       error: () => this.toast.show('Could not open the template', { kind: 'error' }),
     });
     this.devicesApi.listMidiTemplates().subscribe(list => this.builtIn.set(!!list.find(i => i.id === id)?.builtIn));

@@ -122,7 +122,9 @@
               }
             </section>
           } @else if (!controlActs()) {
-            <section class="slot-card none-card"><span class="none-text">{{ noActionsText() }}</span></section>
+            <section class="slot-card none-card"><span class="none-text">{{ noActionsText() }}</span>
+              @if (templateToEdit()) { <button class="pc-btn ghost" (click)="editTemplate()">Edit template</button> }
+            </section>
           } @else {
             @if (bankable()) {
               <div class="bank-strip" role="group" aria-label="Banks">
