@@ -10,7 +10,7 @@ import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import {
   ConfirmService, IconComponent, IconName, MenuComponent, MenuItem, ModalComponent, SegmentedComponent, SegmentOption, SelectComponent, SelectOption,
-  SplitButtonComponent, ToastService,
+  ToastService,
 } from '../../ui';
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
@@ -45,7 +45,7 @@ const DISCARD_FOR_IMPORT = {
   standalone: true,
   imports: [
     IconComponent, SelectComponent, SegmentedComponent, RouterLink, TemplateDeviceComponent, OverlayModule, MenuComponent, ModalComponent,
-    SplitButtonComponent, AutofocusDirective,
+    AutofocusDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-builder.component.html',
@@ -1142,6 +1142,8 @@ export class TemplateBuilderComponent {
 
   readonly moreOpen = signal(false);
   readonly moreItems = computed<MenuItem[]>(() => [
+    // one that comes with the app has Save as copy as its button instead
+    ...(this.builtIn() ? [] : [{ label: 'Save as copy', icon: 'copy', value: 'copy' } as MenuItem]),
     { label: 'Import', icon: 'upload', value: 'import' },
     { label: 'Export', icon: 'download', value: 'export' },
     { label: 'Browse shared', icon: 'globe', value: 'browse', trailingIcon: 'external-link' },
@@ -1154,6 +1156,7 @@ export class TemplateBuilderComponent {
 
   moreAction(item: MenuItem): void {
     switch (item.value) {
+      case 'copy': this.saveAsCopy(); break;
       case 'import': this.importInput()?.nativeElement.click(); break;
       case 'export': this.download(); break;
       case 'browse': this.browse(); break;

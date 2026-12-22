@@ -18,7 +18,7 @@
       @if (builtIn()) {
         <button class="pc-btn primary" (click)="saveAsCopy()">Save as copy</button>
       } @else {
-        <pc-split-button label="Save" [more]="['Save as copy']" moreLabel="More save options" (run)="save()" (pick)="saveAsCopy()"></pc-split-button>
+        <button class="pc-btn" [class.primary]="dirty()" [class.ghost]="!dirty()" [disabled]="!dirty()" (click)="save()">Save</button>
       }
     </div>
     <span class="history">
