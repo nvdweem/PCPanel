@@ -340,11 +340,13 @@ type Cmd = Record<string, any>;
                     </div>
                   </div>
                   }
+                  @if (colorLights()) {
                   <div class="row-between">
                     <span class="rlabel">Feedback color</span>
                     <pc-toggle [value]="!!b.color?.trim()" (valueChange)="setBandColorOn(bi, $event)"></pc-toggle>
                   </div>
-                  @if (b.color?.trim()) {
+                  }
+                  @if (colorLights() && b.color?.trim()) {
                     <pc-color-picker label="Color" [value]="b.color!" (valueChange)="setBand(bi, 'color', $event)"></pc-color-picker>
                   }
                   <div class="field-block">
@@ -575,6 +577,8 @@ export class CommandFieldsComponent {
    * mapping, one with a value of its own its range and step, and a stepped switch steps through its positions.
    */
   readonly steps = input<boolean>(false);
+  /** The device has colored lights, so a Stepped switch position can show a color of its own. */
+  readonly colorLights = input<boolean>(true);
   /** The (?) whose explanation shows. */
   readonly helpOpen = signal<string | null>(null);
   /** The kind of slot the command sits in, so a field meant for the other kind stays out; null shows every field. */
