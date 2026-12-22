@@ -136,17 +136,39 @@
   .ex-code { color: var(--text-1); overflow-wrap: anywhere; }
 }
 
-.bank-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
-.bank-chip {
-  height: 26px; padding: 0 10px; border-radius: 13px; cursor: pointer; font-size: 12px;
-  background: var(--raised); border: 1px solid var(--raised-line); color: var(--text-2, #A8AEB8);
-  display: inline-flex; align-items: center; gap: 4px;
+.bank-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bank-strip .pc-chip.toggle {
+  cursor: pointer; border: 1px solid var(--line); background: var(--input); color: var(--text-2); font: inherit; font-size: 12.5px;
 }
-.bank-chip:hover { border-color: var(--accent-border-2); }
-.bank-chip.on { border-color: var(--accent); color: var(--text-1, #E8EAED); }
-.bank-chip.add { background: transparent; border-style: dashed; }
-.bank-edit { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.bank-strip .pc-chip.toggle:hover { color: var(--text-1); }
+.bank-strip .pc-chip.toggle.on {
+  background: var(--accent-tint); border-color: var(--accent-border-2); color: var(--accent-text); gap: 6px; padding-right: 8px;
+}
+.bank-strip .pc-chip.naming { cursor: text; padding-right: 10px; }
+.bank-strip .chip-icon { display: inline-flex; opacity: .75; position: relative; top: 1px; }
+.bank-strip .chip-icon:hover { opacity: 1; }
+.bank-strip .pc-chip.dashed { font: inherit; font-size: 12.5px; }
+.bank-strip .pc-chip.dashed.open { border-color: var(--accent); color: var(--accent-text); }
 .bank-name {
-  height: 26px; width: 140px; padding: 0 8px; border-radius: 6px; font-size: 12px;
-  background: var(--raised); border: 1px solid var(--raised-line); color: inherit;
+  field-sizing: content; min-width: 2ch; padding: 0; border: none; outline: none; background: transparent;
+  font: inherit; color: var(--text-1);
+}
+.bank-name::selection { background: rgba(255, 176, 32, .28); }
+.bank-add { position: relative; display: inline-flex; }
+.bank-help { display: inline-flex; }
+.bank-tip {
+  position: absolute; top: 38px; left: 0; width: 300px; box-sizing: border-box; z-index: 20; padding: 10px 12px;
+  background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
+  font-size: 12.5px; line-height: 1.5; color: var(--text-2);
+}
+.bank-list {
+  width: 220px; box-sizing: border-box; display: flex; flex-direction: column; padding: 5px;
+  background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
+  .opt {
+    display: flex; align-items: center; width: 100%; text-align: left; border: none; background: transparent;
+    color: var(--text-soft); cursor: pointer; font-family: var(--font-ui); font-size: 13px; padding: 9px 11px; border-radius: 7px;
+  }
+  .opt:hover { background: var(--panel); }
+  .opt.footer { color: var(--accent); }
+  .opt-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

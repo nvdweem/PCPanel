@@ -118,23 +118,49 @@
           } @else {
             @if (bankable()) {
               <div class="bank-strip" role="group" aria-label="Banks">
-                @for (name of bankNames(); track $index) {
-                  <button type="button" class="bank-chip" [class.on]="editBank() === $index" (click)="selectBank($index)">{{ name }}</button>
+                @if (hasBanks()) {
+                  @for (name of bankNames(); track $index) {
+                    @if (namingBank() === $index) {
+                      <span class="pc-chip toggle on naming">
+                        <input class="bank-name" [value]="name" aria-label="Bank name" pcAutofocus (focus)="$any($event.target).select()"
+                               (keydown.enter)="$any($event.target).blur()" (keydown.escape)="namingBank.set(null)"
+                               (blur)="nameBank($index, $any($event.target).value)">
+                      </span>
+                    } @else if (editBank() === $index) {
+                      <button type="button" class="pc-chip toggle on" (dblclick)="namingBank.set($index)">
+                        {{ name }}
+                        <span class="chip-icon" title="Rename" (click)="$event.stopPropagation(); namingBank.set($index)"><pc-icon name="pencil" [size]="12"></pc-icon></span>
+                        <span class="chip-icon" title="Remove from this control" (click)="$event.stopPropagation(); removeBank($index)"><pc-icon name="x" [size]="12"></pc-icon></span>
+                      </button>
+                    } @else {
+                      <button type="button" class="pc-chip toggle" (click)="selectBank($index)">{{ name }}</button>
+                    }
+                  }
                 }
-                <button type="button" class="bank-chip add" (click)="addBank()"><pc-icon name="plus" [size]="12"></pc-icon> Add bank</button>
-                <span class="bank-edit">
-                  <input class="bank-name" [value]="bankNames()[editBank()]" aria-label="Bank name"
-                         (change)="renameBank(editBank(), $any($event.target).value)">
-                  @if (editBank() > 0) {
-                    <button type="button" class="pc-btn ghost icon" title="Move bank left" [disabled]="editBank() <= 1"
-                            (click)="moveBank(editBank(), -1)"><pc-icon name="chevron-left" [size]="13"></pc-icon></button>
-                    <button type="button" class="pc-btn ghost icon" title="Move bank right" [disabled]="editBank() >= bankNames().length - 1"
-                            (click)="moveBank(editBank(), 1)"><pc-icon name="chevron-right" [size]="13"></pc-icon></button>
-                    <button type="button" class="pc-btn ghost icon" title="Delete bank" (click)="deleteBank(editBank())">
-                      <pc-icon name="trash" [size]="13"></pc-icon>
-                    </button>
+                <span class="bank-add" cdkOverlayOrigin #bankAdd="cdkOverlayOrigin">
+                  <button type="button" class="pc-chip dashed" [class.open]="addBankOpen()" (click)="addBankClicked()">
+                    <pc-icon name="plus" [size]="12"></pc-icon> {{ hasBanks() ? 'add bank' : 'create bank' }}
+                    @if (!hasBanks()) {
+                      <span class="bank-help" tabindex="-1" (mouseenter)="bankHelp.set(true)" (mouseleave)="bankHelp.set(false)">
+                        <pc-icon name="help-circle" [size]="13"></pc-icon>
+                      </span>
+                    }
+                  </button>
+                  @if (bankHelp() && !hasBanks() && !addBankOpen()) {
+                    <div class="bank-tip" role="tooltip">Banks are sets of actions for this control. A button with the Select bank action switches between them.</div>
                   }
                 </span>
+                <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="bankAdd" [cdkConnectedOverlayOpen]="addBankOpen()"
+                             [cdkConnectedOverlayPositions]="popupBelowStart" [cdkConnectedOverlayHasBackdrop]="true"
+                             cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                             (backdropClick)="addBankOpen.set(false)" (detach)="addBankOpen.set(false)">
+                  <div class="bank-list" role="listbox">
+                    @for (b of otherBanks(); track b.name) {
+                      <button type="button" role="option" class="opt" (click)="pickBank(b)"><span class="opt-label">{{ b.name }}</span></button>
+                    }
+                    <button type="button" class="opt footer" (click)="newBank()">New bank…</button>
+                  </div>
+                </ng-template>
               </div>
             }
             @for (v of slots(); track v.slot) {

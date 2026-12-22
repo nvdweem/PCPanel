@@ -1,3 +1,4 @@
+import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { HistoryService } from '../../services/history.service';
 import { Location, NgTemplateOutlet } from '@angular/common';
@@ -103,7 +104,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
     MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent, SegmentedComponent,
-    LightTargetComponent, FunctionSwitchComponent,
+    LightTargetComponent, FunctionSwitchComponent, AutofocusDirective,
   ],
   providers: [LightingEditor],
   templateUrl: './control.component.html',
@@ -187,9 +188,31 @@ export class ControlComponent {
   private readonly bankPress = signal<Commands>(emptyCommands());
   /** Any control that turns can have banks. */
   readonly bankable = computed(() => this.ownSlots().some(v => v.slot === 'rotate'));
+  /** A control without banks shows plain actions; its first bank holds those same actions. */
+  readonly hasBanks = computed(() => !!(this.bankData()?.firstName || this.bankData()?.banks?.length));
   readonly bankNames = computed(() => {
     const data = this.bankData();
     return [data?.firstName || 'Bank 1', ...(data?.banks ?? []).map((b, i) => b.name || `Bank ${i + 2}`)];
+  });
+  /** The bank chip whose name is being typed. */
+  readonly namingBank = signal<number | null>(null);
+  readonly addBankOpen = signal(false);
+  /** The pointer is on the (?) of "create bank". */
+  readonly bankHelp = signal(false);
+  /** Banks other controls of the profile have that this one lacks, by name: what the add bank list offers. */
+  readonly otherBanks = computed(() => {
+    const s = this.snap();
+    const editing = this.editProfile();
+    const profile = editing && s?.baseLayerSnapshot?.name === editing ? s.baseLayerSnapshot : s?.currentProfileSnapshot;
+    const own = new Set(this.hasBanks() ? this.bankNames() : []);
+    const found = new Map<string, string | undefined>();
+    for (const [key, banks] of Object.entries(profile?.banks ?? {})) {
+      if (key === String(this.idx()) || !banks) continue;
+      const named = [{ id: undefined as string | undefined, name: banks.firstName || (banks.banks?.length ? 'Bank 1' : '') },
+        ...(banks.banks ?? []).map((b, i) => ({ id: b.id as string | undefined, name: b.name || `Bank ${i + 2}` }))];
+      for (const b of named) if (b.name && !own.has(b.name) && !found.has(b.name)) found.set(b.name, b.id);
+    }
+    return [...found].map(([name, id]) => ({ name, id }));
   });
 
   selectBank(index: number, keepEdits = true): void {
@@ -201,14 +224,48 @@ export class ControlComponent {
     this.expanded.set(null);
   }
 
-  addBank(): void {
+  /** "create bank" or "add bank": the banks of other controls to pick from, or at once a new bank to name. */
+  addBankClicked(): void {
+    if (this.otherBanks().length) this.addBankOpen.update(o => !o);
+    else this.newBank();
+  }
+
+  /** A bank named like one of another control: the first one holds the actions the control has, a next one is empty. */
+  pickBank(bank: { name: string; id?: string }): void {
+    this.addBankOpen.set(false);
+    this.addBank(bank.name, bank.id);
+  }
+
+  /** A bank whose name is typed in its chip. */
+  newBank(): void {
+    this.addBankOpen.set(false);
+    const index = this.addBank(this.hasBanks() ? `Bank ${this.bankNames().length + 1}` : 'Bank 1');
+    this.namingBank.set(index);
+  }
+
+  private addBank(name: string, id?: string): number {
     this.keepBankEdits();
     const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
-    const n = data.banks.length;
-    data.banks.push({ id: `bank-${Date.now().toString(36)}`, name: `Bank ${n + 2}`, dialData: emptyCommands() });
+    if (!this.hasBanks()) {
+      data.firstName = name;
+      this.bankData.set(data);
+      this.selectBank(0, false);
+      this.save();
+      return 0;
+    }
+    const taken = new Set(data.banks.map(b => b.id));
+    data.banks.push({ id: id && !taken.has(id) ? id : `bank-${Date.now().toString(36)}`, name, dialData: emptyCommands() });
     this.bankData.set(data);
-    this.selectBank(n + 1);
+    this.selectBank(data.banks.length, false);
     this.save();
+    return data.banks.length;
+  }
+
+  /** Ends typing a bank's name: an empty name keeps the one it had. */
+  nameBank(index: number, name: string): void {
+    if (this.namingBank() !== index) return;
+    this.namingBank.set(null);
+    if (name.trim() && name.trim() !== this.bankNames()[index]) this.renameBank(index, name);
   }
 
   renameBank(index: number, name: string): void {
@@ -220,27 +277,25 @@ export class ControlComponent {
     this.save();
   }
 
-  /** Moves a further bank one place along; the control's own actions stay first. */
-  moveBank(index: number, delta: number): void {
-    const target = index + delta;
-    const count = this.bankData()?.banks?.length ?? 0;
-    if (index <= 0 || target <= 0 || target > count) return;
+  /**
+   * Removes a bank from this control only. Without the first bank the next one moves into the control's own actions;
+   * without the only bank the control has plain actions again, the ones it had.
+   */
+  removeBank(index: number): void {
     this.keepBankEdits();
     const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
-    const [bank] = data.banks.splice(index - 1, 1);
-    data.banks.splice(target - 1, 0, bank);
+    if (index > 0) {
+      data.banks.splice(index - 1, 1);
+    } else if (data.banks.length) {
+      const [next] = data.banks.splice(0, 1);
+      this.rotate.set(clone(next.dialData) ?? emptyCommands());
+      this.press.set(clone(next.buttonData) ?? emptyCommands());
+      data.firstName = next.name || 'Bank 1';
+    } else {
+      data.firstName = undefined;
+    }
     this.bankData.set(data);
-    this.editBank.set(target);
-    this.save();
-  }
-
-  deleteBank(index: number): void {
-    if (index <= 0) return;
-    this.keepBankEdits();
-    const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
-    data.banks.splice(index - 1, 1);
-    this.bankData.set(data);
-    this.editBank.set(0);
+    this.selectBank(index > 0 ? index - 1 : 0, false);
     this.save();
   }
 
