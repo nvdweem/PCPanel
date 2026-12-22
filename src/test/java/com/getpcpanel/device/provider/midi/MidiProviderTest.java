@@ -235,6 +235,15 @@ class MidiProviderTest {
     }
 
     @Test
+    void aNewDeviceIsNamedAfterItsPort() {
+        var id = startAndOpenOne();
+        transport.feed(0xB0, 7, 64);
+
+        assertEquals("nanoKONTROL", save.getDeviceSave(id).getDisplayName());
+        assertEquals("nanoKONTROL 2", MidiProvider.freeDisplayName(save, "nanoKONTROL"));
+    }
+
+    @Test
     void reconnectRehydratesPersistedIndicesStably() {
         var id = startAndOpenOne();
         transport.feed(0xB0, 7, 64);

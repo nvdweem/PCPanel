@@ -37,7 +37,7 @@
               <pc-function-switch [serial]="selected()!.serial" (pick)="showFunction($event)"></pc-function-switch>
             </div>
           }
-          <div class="device-stage" #deviceStage [style.zoom]="deviceZoom()">
+          <div class="device-stage" #deviceStage [style.zoom]="deviceZoom()" [class.offline]="!selected()!.connected">
             <pc-device-renderer [serial]="selected()!.serial" [showLabels]="true" [showChips]="showAssignments()"
                                 [highlightIndex]="hovered()" (hover)="hovered.set($event)" (controlClick)="onControlClick($event)"></pc-device-renderer>
           </div>

@@ -154,7 +154,7 @@ const TEMPLATE_KIND = 'midi-template:';
     .dev-meta { display: flex; flex-direction: column; min-width: 0; }
     .dev-name { font-size: 13.5px; font-weight: 500; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dev-row.active .dev-name { color: var(--accent-text); }
-    .dev-type { font-size: 11px; color: var(--text-3); }
+    .dev-type { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dev-empty { padding: 10px 12px; color: var(--text-3); font-size: 12.5px; line-height: 1.5; }
 
     .rail-head { justify-content: center; padding: 0; }

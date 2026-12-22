@@ -300,7 +300,7 @@ public class MidiProvider implements DeviceProvider {
         var cfg = new LinkedHashMap<String, String>();
         if (ds == null) {
             var name = nameOf(deviceId).orElseThrow(() -> new IllegalArgumentException("No MIDI device " + deviceId));
-            ds = newDeviceSave(save, deviceId);
+            ds = newDeviceSave(save, deviceId, name);
             cfg.put(CFG_NAME, name);
         } else if (ds.getProviderConfig() != null) {
             if (StringUtils.equals(ds.getProviderConfig().get(CFG_TEMPLATE), templateId)) {
@@ -400,10 +400,25 @@ public class MidiProvider implements DeviceProvider {
         return StreamEx.of(listInputs()).findFirst(i -> deviceIdFor(i.id()).equals(deviceId)).map(MidiPortInfo::name);
     }
 
-    private static DeviceSave newDeviceSave(com.getpcpanel.profile.Save save, String deviceId) {
+    /** A new device's save, named after its MIDI port (X-Touch One, then X-Touch One 2 for a second one). */
+    private static DeviceSave newDeviceSave(com.getpcpanel.profile.Save save, String deviceId, String portName) {
         var ds = new DeviceSave(save, PROVIDER_ID, () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#0065FF"));
+        ds.setDisplayName(freeDisplayName(save, portName));
         save.getDevices().put(deviceId, ds);
         return ds;
+    }
+
+    static String freeDisplayName(com.getpcpanel.profile.Save save, String portName) {
+        var base = StringUtils.defaultIfBlank(portName, PROVIDER_ID).trim();
+        if (!save.doesDeviceDisplayNameExist(base)) {
+            return base;
+        }
+        for (var i = 2; ; i++) {
+            var name = base + " " + i;
+            if (!save.doesDeviceDisplayNameExist(name)) {
+                return name;
+            }
+        }
     }
 
     /** The template indices stored in {@code cfg}, by control id. */
@@ -1178,7 +1193,7 @@ public class MidiProvider implements DeviceProvider {
             var ds = save.getDeviceSave(deviceId);
             var isNew = ds == null;
             if (ds == null) {
-                ds = newDeviceSave(save, deviceId);
+                ds = newDeviceSave(save, deviceId, name);
             }
             // Merged into what is stored, so a learned device's map and a template's indices survive switching between them.
             var cfg = ds.getProviderConfig() == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(ds.getProviderConfig());

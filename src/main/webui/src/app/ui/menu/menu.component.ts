@@ -48,6 +48,8 @@ export interface MenuItem {
     .item.active { background: var(--line); color: var(--text-1); }
     .item.danger { color: var(--err-text); }
     .item pc-icon { color: var(--text-2); }
+    /* The label's box is its capitals, so it centers in the row as the icon does. */
+    .item span { text-box: trim-both cap alphabetic; }
     .sep { height: 1px; background: var(--line); margin: 4px 6px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

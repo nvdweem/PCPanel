@@ -99,9 +99,7 @@ export const VISUALIZER_PRESETS: Preset[] = [
         </div>
         <span class="hint">It listens to the first one that has sound.</span>
 
-        @if (template()) {
-          <span class="hint">Each row of lights is a bar, the bottom row the bass; lights on their own flash on the beat.</span>
-        } @else {
+        @if (!template()) {
         <span class="lbl">Presets</span>
         <div class="presets">
           @for (p of presets; track p.name) {
@@ -131,11 +129,11 @@ export const VISUALIZER_PRESETS: Preset[] = [
             <pc-device-renderer #drawing [serial]="serial()" [showLabels]="true" [flat]="true" [style.zoom]="fit()"
                                 [width]="pickWidth" [picks]="shownPicks()" (toggle)="toggle($event)"></pc-device-renderer>
           </div>
-          <span class="hint">Click a control to toggle it.</span>
+          @if (!template()) { <span class="hint">Click a control to toggle it.</span> }
         } @else {
           <span class="hint">All of them while it shows. To keep some lights as they are, switch the mode to Per-control.</span>
         }
-        <span class="hint">Nothing is recorded or saved.</span>
+        @if (!template()) { <span class="hint">Nothing is recorded or saved.</span> }
       }
     </div>
   `,

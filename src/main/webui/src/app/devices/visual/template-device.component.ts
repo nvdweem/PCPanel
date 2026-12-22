@@ -290,14 +290,14 @@ function ringLayout(count: number): RingLed[] {
       position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 3px; object-fit: contain; pointer-events: none; z-index: 2;
       background: #0C0D11; box-shadow: 0 0 0 1px #0C0D11;
     }
-    /* A light with a condition carries a bulb, placed as the dot is but in the other corner. */
-    .cond { position: absolute; top: 1px; left: 1px; display: flex; color: var(--accent); pointer-events: none; z-index: 1; }
+    /* A light with a condition carries a bulb in the other corner, its center as high and as far from the edge as the dot's. */
+    .cond { position: absolute; top: .5px; left: .5px; display: flex; color: var(--accent); pointer-events: none; z-index: 1; }
     .kind-fader .dot { top: -6px; right: -6px; }
     /* On a round control, at the top right of its circle rather than of its box. */
     .kind-knob .dot, .kind-encoder .dot, .kind-wheel .dot { top: calc(14.6% - 2px); right: calc(14.6% - 2px); }
     .kind-knob .badge, .kind-encoder .badge, .kind-wheel .badge { top: calc(14.6% - 6px); right: calc(14.6% - 6px); }
-    .kind-knob .cond, .kind-encoder .cond, .kind-wheel .cond { top: calc(14.6% - 3px); left: calc(14.6% - 3px); }
-    .kind-fader .cond { top: -7px; left: -7px; }
+    .kind-knob .cond, .kind-encoder .cond, .kind-wheel .cond { top: calc(14.6% - 3.5px); left: calc(14.6% - 3.5px); }
+    .kind-fader .cond { top: -7.5px; left: -7.5px; }
     .item.hl { outline: 2px solid var(--accent); outline-offset: 3px; z-index: 1; }
     /* Picking the visualizer's lights: the ones it uses glow, the rest fade, what it can't use fades further. */
     .item.vis-on { outline: calc(2px / var(--zoom, 1)) solid var(--accent); outline-offset: calc(2px / var(--zoom, 1));
