@@ -10,6 +10,7 @@
 .left { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow: auto; }
 .learn { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px; }
 .grow { flex: 1; }
+.show { flex: none; display: flex; align-items: center; gap: 10px; }
 .learned { border-color: var(--accent-border-2, var(--accent)); background: var(--accent-tint); }
 .learning-title { display: flex; align-items: center; gap: 8px; color: var(--accent); }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }

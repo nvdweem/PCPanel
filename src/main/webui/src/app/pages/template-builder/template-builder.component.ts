@@ -6,12 +6,12 @@ import { InputBinding, InputType, LearnedSourceDto, MidiDeviceDto, MidiTemplateI
 import { DeviceService } from '../../services/device.service';
 import { MidiTemplateService } from '../../services/midi-template.service';
 import { refusal, SetupService } from '../../services/setup.service';
-import { ConfirmService, IconComponent, IconName, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { ConfirmService, IconComponent, IconName, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MAX_PICTURE_LENGTH,
   OutputField, OutputJson, PICTURE_URL, RECIPES, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl,
-  showsLevel, sourceKey,
+  showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions,
 } from '../../features/template-builder/template-model';
 
 /**
@@ -38,7 +38,7 @@ const DISCARD_FOR_IMPORT = {
 @Component({
   selector: 'pc-template-builder',
   standalone: true,
-  imports: [IconComponent, SelectComponent, RouterLink, TemplateDeviceComponent],
+  imports: [IconComponent, SelectComponent, SegmentedComponent, RouterLink, TemplateDeviceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-builder.component.html',
   styleUrl: './template-builder.component.scss',
@@ -131,7 +131,8 @@ export class TemplateBuilderComponent {
         items: t.controls.map((c, i) => ({
           controlId: c.id, kind: c.kind, index: i, x: c.rect.x, y: c.rect.y, w: c.rect.w, h: c.rect.h, rotation: c.rect.rotation,
           label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor,
-          ringLeds: c.ringLeds, segments: c.segments,
+          ringLeds: c.ringLeds, segments: c.segments, switchesTo: c.switchesTo, worksIn: c.worksIn,
+          silent: (c.kind === 'button' || c.kind === 'touch' || c.kind === 'pad') && !c.input,
         })),
         decorations: (t.layout.decorations ?? []).map((d, i) => ({
           kind: d.kind, index: i, x: d.rect.x, y: d.rect.y, w: d.rect.w, h: d.rect.h, rotation: d.rect.rotation,
@@ -145,6 +146,50 @@ export class TemplateBuilderComponent {
     };
   });
 
+
+  // ── functions (Master, Layer B): a button that switches the device's controls to a second function ─────────────
+  readonly functions = computed(() => templateFunctions(this.template()));
+  /** The function the canvas shows: its controls, and those that work in every function. */
+  readonly shownFunction = signal(NORMAL_FUNCTION);
+  readonly showOptions = computed<SegmentOption[]>(() => this.functions().map(f => ({ value: f.id, label: f.name })));
+  readonly showSelectOptions = computed<SelectOption[]>(() => this.functions().map(f => ({ value: f.id, label: f.name })));
+  private readonly shownKept = effect(() => {
+    const shown = this.shownFunction();
+    if (!this.functions().some(f => f.id === shown)) untracked(() => this.shownFunction.set(NORMAL_FUNCTION));
+  });
+  readonly shownControls = computed(() => this.template().controls.filter(c => this.inShown(c)));
+
+  private inShown(c: ControlJson): boolean {
+    return !c.worksIn || c.worksIn === this.shownFunction();
+  }
+
+  /** What a button can switch the device to: back to normal, a function a button makes, or one of its own. */
+  readonly switchOptions = computed<SelectOption[]>(() => [
+      { value: '', label: 'Nothing' },
+      ...this.functions().map(f => ({ value: f.id, label: f.name })),
+      { value: NEW_FUNCTION, label: 'New' },
+  ]);
+
+  readonly worksInOptions = computed<SelectOption[]>(() =>
+    [{ value: '', label: 'Always' }, ...this.functions().map(f => ({ value: f.id, label: f.name }))]);
+
+  setSwitchesTo(value: string): void {
+    const id = this.selectedId();
+    if (!id) return;
+    const next = value === NEW_FUNCTION ? id : value || undefined;
+    this.edit(t => {
+      const c = t.controls.find(x => x.id === id);
+      if (!c) return;
+      if (c.switchesTo === id && next !== id) forgetFunction(t, id);
+      c.switchesTo = next;
+      if (next) delete c.worksIn;
+    });
+    if (next === id) this.shownFunction.set(id);
+  }
+
+  setWorksIn(value: string): void {
+    this.editSelected(c => { c.worksIn = value || undefined; });
+  }
 
   /** Short names for the palette's tiles. */
   readonly paletteControls = KINDS.map(k => ({ ...k, short: SHORT_KIND[k.value] ?? k.label }));
@@ -311,7 +356,13 @@ export class TemplateBuilderComponent {
       outputs: kind === 'fader' && input?.type === 'pitchBend' ? [{ recipe: 'sameAsInput' }] : kind === 'meter' ? [{ recipe: 'mackieMeter', number: 0 }] : [],
       rect: { ...this.placeAt(at, size), ...size },
     };
-    this.edit(x => x.controls.push(control));
+    const shown = this.shownFunction();
+    if (shown !== NORMAL_FUNCTION) control.worksIn = shown;
+    this.edit(x => {
+      // Added on top of a control that works in every function, the new one takes its place in this function only.
+      if (control.worksIn) x.controls.filter(o => !o.worksIn && !o.switchesTo && overlaps(o.rect, control.rect)).forEach(o => { o.worksIn = NORMAL_FUNCTION; });
+      x.controls.push(control);
+    });
     this.selectedId.set(control.id);
   }
 
@@ -323,7 +374,10 @@ export class TemplateBuilderComponent {
 
   removeSelected(): void {
     const id = this.selectedId();
-    this.edit(t => { t.controls = t.controls.filter(c => c.id !== id); });
+    this.edit(t => {
+      t.controls = t.controls.filter(c => c.id !== id);
+      if (id) forgetFunction(t, id);
+    });
     this.selectedId.set(null);
   }
 
@@ -335,7 +389,14 @@ export class TemplateBuilderComponent {
       this.toast.show('Another control has that id', { kind: 'error' });
       return;
     }
-    this.editSelected(c => { c.id = id; });
+    this.edit(t => {
+      for (const c of t.controls) {
+        if (c.id === current) c.id = id;
+        if (c.switchesTo === current) c.switchesTo = id;
+        if (c.worksIn === current) c.worksIn = id;
+      }
+    });
+    if (this.shownFunction() === current) this.shownFunction.set(id);
     this.selectedId.set(id);
     for (const [saved, now] of this.savedIds) {
       if (now === current) this.savedIds.set(saved, id);
@@ -1023,4 +1084,19 @@ function releaseFocus(): void {
 
 function freeIdForName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'my-device';
+}
+
+/** The Switches to choice that makes a function of the button's own. */
+const NEW_FUNCTION = '__new__';
+
+/** Takes away the function control `id` made: a button that switched to it switches to nothing, a control that worked in it works always. */
+function forgetFunction(t: TemplateJson, id: string): void {
+  for (const c of t.controls) {
+    if (c.switchesTo === id && c.id !== id) delete c.switchesTo;
+    if (c.worksIn === id) delete c.worksIn;
+  }
+}
+
+function overlaps(a: RectJson, b: RectJson): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }

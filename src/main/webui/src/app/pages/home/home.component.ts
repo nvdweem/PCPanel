@@ -14,6 +14,8 @@ import { LightingBarComponent } from '../../features/lighting/lighting-bar.compo
 import { LightingEditor } from '../../features/lighting/lighting-editor.service';
 import { SidebarLayoutService } from '../../features/frame/sidebar-layout.service';
 import { ControlViewService } from '../control/control-view.service';
+import { afterPress, DeviceFunctionService } from '../../devices/visual/device-functions';
+import { FunctionSwitchComponent } from '../../devices/visual/function-switch.component';
 
 /** Size of the device on the main stage when there is room for it. 1 = native, 1.5 = 50% larger. */
 const MAX_DEVICE_ZOOM = 1.5;
@@ -23,7 +25,8 @@ const MIN_DEVICE_ZOOM = 0.6;
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent],
+  imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent,
+    FunctionSwitchComponent],
   providers: [LightingEditor],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
@@ -39,6 +42,7 @@ export class HomeComponent {
   private readonly views = inject(ControlViewService);
   private readonly lighting = inject(LightingEditor);
   private readonly layout = inject(SidebarLayoutService);
+  private readonly functions = inject(DeviceFunctionService);
 
   readonly ready = this.state.ready;
   /** Real device presence, unless the debug "force no-device state" toggle overrides it to empty. */
@@ -65,8 +69,23 @@ export class HomeComponent {
   readonly hovered = signal<number | null>(null);
   private readonly listEl = viewChild('list', { read: ElementRef<HTMLElement> });
 
+  /** A device whose template has a second function (Master, Layer B): the switch above it picks which one is drawn. */
+  readonly hasFunctions = computed(() => !!this.selected()?.descriptor?.layout?.functions?.length);
+  private readonly shownFunction = this.functions.shownFor(this.selectedSerial);
+
   constructor() {
     effect(() => this.lighting.serial.set(this.selectedSerial()));
+    // The drawing follows the device: a control of another function that is used, or a switching button that sends
+    // something when pressed, shows that function.
+    const opened = Date.now(); // what was used before the page opened is not followed again
+    effect(() => {
+      const moved = this.state.lastAnalog();
+      if (moved && moved.at >= opened) untracked(() => this.followDevice(moved.serial, moved.index, false));
+    });
+    effect(() => {
+      const press = this.state.lastButton();
+      if (press?.pressed && press.at >= opened) untracked(() => this.followDevice(press.serial, press.button, true));
+    });
     // Refit whenever the window resizes the stage or the device's own size changes (another device
     // selected, assignment chips toggled). The device element exists only while one is selected.
     effect(onCleanup => {
@@ -104,6 +123,19 @@ export class HomeComponent {
   }
 
   addDevice(): void { this.layout.addDeviceOpen.set(true); }
+
+  showFunction(fn: string): void {
+    const serial = this.selectedSerial();
+    if (serial) this.functions.show(serial, fn);
+  }
+
+  private followDevice(serial: string, index: number, pressed: boolean): void {
+    if (serial !== this.selectedSerial() || !this.hasFunctions()) return;
+    const item = this.selected()?.descriptor?.layout?.items.find(it => it.index === index);
+    if (!item) return;
+    const next = pressed ? afterPress(item, this.shownFunction()) : item.worksIn;
+    if (next) this.functions.show(serial, next);
+  }
 
   onControlClick(e: ControlClick): void {
     const serial = this.selectedSerial();

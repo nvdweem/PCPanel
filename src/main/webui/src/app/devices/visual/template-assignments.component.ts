@@ -4,6 +4,7 @@ import { DeviceCapabilitiesService } from '../../services/device-capabilities.se
 import { DeviceLayout } from '../../models/generated/backend.types';
 import { AssignmentChipsService, ChipVM } from './assignment-chips.service';
 import { ControlClick, ControlKind } from './control-click';
+import { DeviceFunctionService, shownIn } from './device-functions';
 
 interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM[]; }
 
@@ -76,6 +77,8 @@ export class TemplateAssignmentsComponent {
   private readonly snap = this.state.snapshotFor(this.serial);
   private readonly caps = this.capsService.forSerial(this.serial);
   private readonly layout = computed(() => this.caps.descriptor()?.layout ?? null);
+  /** The function the drawing shows: the list shows the same controls (Master fader in place of Fader). */
+  private readonly shown = inject(DeviceFunctionService).shownFor(this.serial);
 
   readonly rows = computed<RowVM[]>(() => {
     const layout = this.layout();
@@ -83,7 +86,8 @@ export class TemplateAssignmentsComponent {
     if (!layout) return [];
     const prof = s?.currentProfileSnapshot;
     const base = s?.baseLayerSnapshot;
-    return readingOrder(layout.items).flatMap(it => {
+    const shown = this.shown();
+    return readingOrder(layout.items.filter(it => shownIn(it, shown))).flatMap(it => {
       const kind = actionKind(it.kind);
       if (!kind) return [];
       const chips = this.chips.controlChips(prof, base, it.index, kind === 'button');

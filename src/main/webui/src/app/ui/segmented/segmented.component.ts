@@ -15,7 +15,9 @@ export interface SegmentOption<T = string> { value: T; label: string; icon?: Ico
     <div class="seg" role="tablist" [class.disabled]="disabled()" [class.switch]="variant() === 'switch'">
       @for (opt of options(); track opt.value) {
         <button type="button" role="tab" class="seg-item" [class.active]="opt.value === value()"
-                [disabled]="disabled() || opt.disabled" [attr.aria-selected]="opt.value === value()" (click)="select(opt)">
+                [disabled]="disabled() || opt.disabled" [attr.aria-selected]="opt.value === value()" (click)="select(opt)"
+                (mouseenter)="pointed.emit(opt.value)" (mouseleave)="pointed.emit(null)"
+                (focus)="pointed.emit(opt.value)" (blur)="pointed.emit(null)">
           @if (opt.icon) {
             <pc-icon [name]="opt.icon" [size]="variant() === 'switch' ? 16 : 13" [strokeWidth]="2"></pc-icon>
           }
@@ -53,6 +55,8 @@ export class SegmentedComponent<T = string> {
   /** The chosen value. A click is only emitted, so the control always shows what the page holds. */
   readonly value = input<T>();
   readonly valueChange = output<T>();
+  /** The option under the pointer or with keyboard focus, null when it leaves. */
+  readonly pointed = output<T | null>();
   readonly disabled = input<boolean>(false);
   readonly variant = input<'inset' | 'switch'>('inset');
 

@@ -31,7 +31,12 @@
     } @else if (selected()) {
       <div class="device-row">
         <div class="device-col">
-          @if (hasLighting()) { <pc-lighting-bar #bar class="light-row"></pc-lighting-bar> }
+          @if (hasLighting() || hasFunctions()) {
+            <div #bar class="light-row">
+              @if (hasLighting()) { <pc-lighting-bar class="lighting"></pc-lighting-bar> } @else { <span class="lighting"></span> }
+              <pc-function-switch [serial]="selected()!.serial" (pick)="showFunction($event)"></pc-function-switch>
+            </div>
+          }
           <div class="device-stage" #deviceStage [style.zoom]="deviceZoom()">
             <pc-device-renderer [serial]="selected()!.serial" [showLabels]="true" [showChips]="showAssignments()"
                                 [highlightIndex]="hovered()" (hover)="hovered.set($event)" (controlClick)="onControlClick($event)"></pc-device-renderer>
@@ -42,7 +47,7 @@
                                    (hover)="hovered.set($event)" (controlClick)="onControlClick($event)"></pc-template-assignments>
         }
       </div>
-      <div class="hint" #hint>Click a knob or slider to configure it · press a knob for its button action</div>
+      <div class="hint" #hint>Click a control to configure it</div>
     }
   </section>
 </app-frame>

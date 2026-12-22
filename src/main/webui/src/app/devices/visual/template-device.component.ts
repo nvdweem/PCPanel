@@ -12,6 +12,7 @@ import { analogPct } from './device-visual.util';
 import { AssignmentChipsService } from './assignment-chips.service';
 import { ControlClick, ControlKind } from './control-click';
 import { DeviceLayout } from '../../models/generated/backend.types';
+import { DeviceFunctionService, NORMAL, shownIn } from './device-functions';
 
 /**
  * A layout drawn without a device: the template builder's canvas, so a template looks the same while it is edited.
@@ -66,6 +67,10 @@ interface ItemVM {
   turn: number;
   clickKind: ControlKind | null;
   selected: boolean;
+  /** A button that switches the device to the function the drawing shows: drawn pressed in, as on the device. */
+  pressed: boolean;
+  /** Stays clear while a function is pointed at in the switch above the device, which dims the rest. */
+  lifted: boolean;
 }
 
 /** Something printed on the device around its controls, placed in pixels. */
@@ -153,6 +158,7 @@ function ringLayout(count: number): RingLed[] {
   template: `
     @if (layout(); as l) {
       <div class="chassis" [class.flat]="flat()" [class.bare]="bare()" [style.zoom]="zoom()" [style.--zoom]="zoom()">
+        @if (pointed()) { <div class="dimmer" aria-hidden="true"></div> }
         <div class="surface" [style.width.px]="l.width * base" [style.height.px]="l.height * base">
           @for (d of decorations(); track $index) {
             <div [class]="'deco deco-' + d.kind" aria-hidden="true"
@@ -174,7 +180,7 @@ function ringLayout(count: number): RingLed[] {
                  [attr.role]="it.clickKind ? 'button' : null" [attr.tabindex]="it.clickKind ? 0 : null"
                  [attr.aria-label]="it.clickKind ? 'Configure ' + it.label : it.label" [title]="it.label"
                  (click)="click(it, false, $event)" (contextmenu)="click(it, true, $event)"
-                 (keydown.enter)="click(it, false, $event)" [class.hl]="it.hl"
+                 (keydown.enter)="click(it, false, $event)" [class.hl]="it.hl" [class.pressed]="it.pressed" [class.lifted]="it.lifted"
                  [class.vis-on]="it.vis === 'on'" [class.vis-off]="it.vis === 'off'" [class.vis-na]="it.vis === 'na'"
                  (mouseenter)="it.clickKind && hover.emit(it.index)" (mouseleave)="it.clickKind && hover.emit(null)">
               @if (it.badge) { <img class="badge" [src]="it.badge" alt="" aria-hidden="true"> }
@@ -238,7 +244,15 @@ function ringLayout(count: number): RingLed[] {
       background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid var(--line);
       border-radius: var(--r-chassis); padding: 10px; box-shadow: var(--sh-chassis);
     }
+    .chassis { position: relative; }
     .chassis.flat { box-shadow: 0 18px 50px rgba(0,0,0,0.5); }
+    /* Pointing at a function in the switch above the device: the rest of the device dims under a veil, its button and the
+       controls it switches stay clear above it. */
+    .dimmer { position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: rgba(14,15,19,.72); pointer-events: none; }
+    .item.lifted { z-index: 6; }
+    /* A button that switched the device to the function shown is pressed in. */
+    .item.pressed.kind-button, .item.pressed.kind-pad { background: #0A0B0E; box-shadow: inset 0 2px 4px rgba(0,0,0,.9); }
+    .item.pressed .pad-label, .item.pressed .pad-icon { color: #E8EAED; }
     .chassis.bare { padding: 0; border: none; border-radius: 0; box-shadow: none; background: none; }
     .surface { position: relative; }
     .item { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 6px; outline: none; }
@@ -350,6 +364,19 @@ export class TemplateDeviceComponent {
   readonly highlightIndex = input<number | null>(null);
   /** The control under the pointer, by index, or null. */
   readonly hover = output<number | null>();
+  /**
+   * On a device that switches to a second function by itself: the function the drawing shows (null: normal). A control
+   * of another function is left out, so two controls in one place never cover each other.
+   */
+  readonly shownFunction = input<string | null>(null);
+  /** The function pointed at in the switch above the device: its buttons and controls stay clear, the rest dims. */
+  readonly pointedFunction = input<string | null>(null);
+  private readonly functions = inject(DeviceFunctionService);
+  private readonly deviceShown = this.functions.shownFor(this.serial);
+  private readonly devicePointed = this.functions.pointedFor(this.serial);
+  /** The function drawn: the one asked for, else, for a device, the one its pages show. */
+  readonly shown = computed(() => this.shownFunction() ?? (this.preview() ? NORMAL : this.deviceShown()));
+  readonly pointed = computed(() => this.pointedFunction() ?? (this.preview() ? null : this.devicePointed()));
   private readonly chips = inject(AssignmentChipsService);
   /** The controls with actions (in the active profile or the base layer) by index, with the icon of the first action that has one. */
   private readonly assigned = computed(() => {
@@ -451,7 +478,9 @@ export class TemplateDeviceComponent {
     const values = this.preview()?.values;
     const lights = this.preview()?.lights ?? s?.outputLights;
     const scale = BASE_SCALE;
-    return l.items.map(it => {
+    const shown = this.shown();
+    const pointed = this.pointed();
+    return l.items.filter(it => shownIn(it, shown)).map(it => {
       const clickKind = clickKindOf(it.kind);
       return {
         id: it.controlId, kind: it.kind, index: it.index, label: it.label, ring: this.rings().has(it.index), icon: isIconName(it.icon) ? it.icon : null, hideLabel: !!it.hideLabel,
@@ -470,6 +499,9 @@ export class TemplateDeviceComponent {
         vis: this.picks() ? (visualizable(it.kind, this.rings().has(it.index), this.lights().has(it.index))
           ? (this.picks()!.has('control:' + it.index) ? 'on' : 'off') : 'na') : null,
         hl: !!clickKind && it.index === this.highlightIndex(),
+        pressed: !!it.switchesTo && it.switchesTo === shown,
+        // every switching button stays, so with Layer A and B both show which one is pressed in
+        lifted: !!pointed && (!!it.switchesTo || it.worksIn === pointed),
       };
     });
   });
@@ -511,7 +543,7 @@ export function visualizable(kind: string, ring: boolean, light: boolean): boole
 }
 
 /** The control-page kind of a layout item, or null for one that only shows something. */
-function clickKindOf(kind: string): ControlKind | null {
+export function clickKindOf(kind: string): ControlKind | null {
   switch (kind) {
     case 'fader': return 'slider';
     case 'knob': case 'encoder': case 'wheel': return 'dial';

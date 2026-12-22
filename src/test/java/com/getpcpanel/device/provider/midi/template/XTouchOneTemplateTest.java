@@ -75,7 +75,27 @@ class XTouchOneTemplateTest {
                             .filter(c -> c.kind() == ControlKind.button && c.outputs().stream().anyMatch(o -> o.recipe() == OutputRecipe.noteLed))
                             .count();
 
-        assertEquals(31, lit);
+        assertEquals(30, lit);
+    }
+
+    @Test
+    void masterSendsNothingAndPutsTheFaderOnChannelNine() {
+        var t = template();
+        var master = t.controls().stream().filter(c -> c.id().equals("master")).findFirst().orElseThrow();
+        assertEquals(null, master.input(), "pressing Master sends no message; the device switches by itself");
+        assertEquals(List.of("master"), t.functions());
+
+        var codec = new MidiTemplateCodec(t);
+        assertEquals(List.of(new Analog("master-fader", 127)), codec.decode(new MidiMessage(0xE8, 0x00, 0x40)));
+
+        var layout = TemplateDescriptorFactory.build("midi", "X", t, new java.util.LinkedHashMap<>()).layout();
+        assertEquals(List.of(new com.getpcpanel.device.descriptor.DeviceLayout.Function("normal", "Normal"),
+                new com.getpcpanel.device.descriptor.DeviceLayout.Function("master", "Master")), layout.functions());
+        var items = layout.items().stream().collect(java.util.stream.Collectors.toMap(
+                com.getpcpanel.device.descriptor.DeviceLayout.Item::controlId, i -> i));
+        assertTrue(items.get("master").silent());
+        assertEquals("normal", items.get("fader").worksIn());
+        assertEquals("master", items.get("master-fader").worksIn());
     }
 
     @Test

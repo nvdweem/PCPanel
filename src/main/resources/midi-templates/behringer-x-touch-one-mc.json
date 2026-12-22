@@ -402,7 +402,30 @@
         "y": 104,
         "w": 18,
         "h": 124
-      }
+      },
+      "worksIn": "normal"
+    },
+    {
+      "id": "master-fader",
+      "kind": "fader",
+      "label": "Master fader",
+      "input": {
+        "type": "pitchBend",
+        "channel": 8,
+        "number": 0
+      },
+      "outputs": [
+        {
+          "recipe": "sameAsInput"
+        }
+      ],
+      "rect": {
+        "x": 12,
+        "y": 104,
+        "w": 18,
+        "h": 124
+      },
+      "worksIn": "master"
     },
     {
       "id": "fader-touch",
@@ -425,22 +448,14 @@
       "id": "master",
       "kind": "button",
       "label": "Master",
-      "input": {
-        "type": "note",
-        "channel": 0,
-        "number": 50
-      },
-      "outputs": [
-        {
-          "recipe": "noteLed"
-        }
-      ],
+      "outputs": [],
       "rect": {
         "x": 87,
         "y": 60,
         "w": 18,
         "h": 10
-      }
+      },
+      "switchesTo": "master"
     },
     {
       "id": "select",

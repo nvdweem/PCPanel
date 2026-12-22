@@ -11,27 +11,40 @@ import javax.annotation.Nullable;
  * whether the picture shows neither ({@code hideLabel}), how many LEDs a ring around it has ({@code ringLeds}), its own color unlit ({@code buttonColor}), its light's
  * color lit ({@code lightColor}) a meter's LEDs ({@code segments}) and the index of
  * the control whose level it shows by default ({@code follows}). {@code decorations} is what is printed around the controls.
+ * A device that switches its controls to a second function by itself lists the functions in {@code functions}, normal
+ * first; a switching button names its target ({@code switchesTo}) and a control its function ({@code worksIn}, null in
+ * every function), as the template does. {@code silent}: a button that sends nothing, so it can have no actions.
  */
-public record DeviceLayout(double width, double height, List<Item> items, @Nullable List<Decoration> decorations) {
+public record DeviceLayout(double width, double height, List<Item> items, @Nullable List<Decoration> decorations,
+                           @Nullable List<Function> functions) {
     public DeviceLayout {
         decorations = decorations == null ? List.of() : List.copyOf(decorations);
+        functions = functions == null ? List.of() : List.copyOf(functions);
     }
 
     public DeviceLayout(double width, double height, List<Item> items) {
-        this(width, height, items, null);
+        this(width, height, items, null, null);
+    }
+
+    public DeviceLayout(double width, double height, List<Item> items, @Nullable List<Decoration> decorations) {
+        this(width, height, items, decorations, null);
+    }
+
+    /** A function the device switches to: {@code normal} or a button's id, with the name the app shows for it. */
+    public record Function(String id, String name) {
     }
 
     public record Item(String controlId, String kind, int index, double x, double y, double w, double h,
                        @Nullable Double rotation, String label, @Nullable String icon, boolean hideLabel, @Nullable Integer ringLeds,
                        @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
-                       @Nullable Integer follows) {
+                       @Nullable Integer follows, @Nullable String switchesTo, @Nullable String worksIn, boolean silent) {
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null);
+            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null, null, null, false);
         }
 
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label,
                 @Nullable String icon) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null);
+            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null, null, null, false);
         }
     }
 

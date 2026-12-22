@@ -452,7 +452,7 @@ public class MidiProvider implements DeviceProvider {
     public boolean testOutput(String deviceId, MidiTemplate.TemplateControl tested) {
         // tried on its own: a meter's control to follow is not part of the sample
         var control = new MidiTemplate.TemplateControl(tested.id(), tested.kind(), tested.label(), tested.input(), tested.outputs(), tested.rect(),
-                tested.icon(), tested.push(), tested.hideLabel(), tested.ringLeds(), tested.buttonColor(), tested.lightColor(), tested.segments(), null);
+                tested.icon(), tested.push(), tested.hideLabel(), tested.ringLeds(), tested.buttonColor(), tested.lightColor(), tested.segments(), null, null, null);
         var r = control.rect();
         var layout = new MidiTemplate.Layout(Math.max(1, r.x() + r.w()), Math.max(1, r.y() + r.h())); // only the control's outputs are checked
         var sample = new MidiTemplate(MidiTemplate.FORMAT_VERSION, "test", "test", null, null, null, List.of(control), layout, null);

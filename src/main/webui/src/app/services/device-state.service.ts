@@ -52,6 +52,8 @@ export class DeviceStateService implements OnDestroy {
   readonly history = signal<{ canUndo: boolean; canRedo: boolean } | null>(null);
   /** The most recent physical button press or release, for pages that follow the panel live (the panel test). */
   readonly lastButton = signal<{ serial: string; button: number; pressed: boolean; at: number } | null>(null);
+  /** The most recent physical move of a fader, knob or wheel, for pages that follow which control is used. */
+  readonly lastAnalog = signal<{ serial: string; index: number; at: number } | null>(null);
   /** The notification lights showing now, as positions in the saved notification light list. */
   readonly alertsLit = signal<number[]>([]);
 
@@ -306,6 +308,7 @@ export class DeviceStateService implements OnDestroy {
           ...d,
           analogValues,
         })));
+        this.lastAnalog.set({ serial: event.serial, index: event.knob, at: Date.now() });
         return true;
       case 'control_setting_changed':
         this._devices.update(patch(event.serial, d => ({

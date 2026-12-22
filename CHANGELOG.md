@@ -2,6 +2,7 @@
 
 <!-- Releasenotes without version are included in releases -->
 
+- **Controls with a second function**: on the X-TOUCH ONE, *Master* turns the fader into a master fader with actions of its own. *Normal | Master* above the device shows either set of controls (pointing at one marks its button and controls), and the start page follows the device as you use it. In the template builder a button *Switches to* a function and a control *Works in* one, and *Show* picks which the canvas shows.
 - A template device's drawing marks a light that follows a condition with a small bulb, and right-clicking one of its controls opens what it shows.
 - **Music visualizer on MIDI devices**: a template device's music button makes its lights, LED rings and meters follow the music, each row of lights a bar. Under *Lights* choose *All*, *Unassigned* (only what shows nothing else, so a mute light keeps showing the mute) or *Picked*, and click controls on the drawing of your device to pick them. A PCPanel picks its lights on its drawing the same way.
 - The start page keeps the device you picked when the page reloads.

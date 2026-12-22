@@ -15,7 +15,12 @@
     <div class="control-screen">
       <!-- ── Rail: the lighting row and the device (pick another control) ───────────────────────────── -->
       <aside class="rail" #rail>
-        @if (lighting.hasVisualizer()) { <pc-lighting-bar class="rail-row"></pc-lighting-bar> }
+        @if (lighting.hasVisualizer() || hasFunctions()) {
+          <div class="rail-row">
+            @if (lighting.hasVisualizer()) { <pc-lighting-bar class="lighting"></pc-lighting-bar> } @else { <span class="lighting"></span> }
+            <pc-function-switch [serial]="s.serial" (pick)="pickFunction($event)"></pc-function-switch>
+          </div>
+        }
         <div class="rail-device">
           <div #railDevice class="rail-device-zoom" [style.zoom]="railZoom()">
             <pc-device-renderer [serial]="s.serial" [showLabels]="true" [showChips]="showAssignments()"
@@ -108,6 +113,8 @@
                 <pc-lighting-params></pc-lighting-params>
               }
             </section>
+          } @else if (!controlActs()) {
+            <section class="slot-card none-card"><span class="none-text">{{ noActionsText() }}</span></section>
           } @else {
             @if (bankable()) {
               <div class="bank-strip" role="group" aria-label="Banks">

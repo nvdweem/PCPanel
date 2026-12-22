@@ -82,32 +82,51 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
      * many LEDs the picture draws in a knob's, encoder's or wheel's ring (11 without it). {@code buttonColor}: the color of the
      * control itself, as it looks unlit; {@code lightColor}: the color its light shows when lit (both {@code #RRGGBB}).
      * A meter has {@code segments} LEDs (else 8) and {@code follows} names the control whose actions it meters by default.
+     *
+     * <p>A device can switch its controls to a second function by itself (the X-TOUCH ONE's Master, Layer A and B). A button
+     * that does names it in {@code switchesTo}: {@link #NORMAL}, or the id of a button whose {@code switchesTo} is its own id,
+     * which makes a function named after that button. Pressed again, a button that switches to a function switches back to
+     * normal. {@code worksIn} is the function a control belongs to, {@link #NORMAL} or such an id; without it the control
+     * works in every function.
      */
     public record TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input,
             List<OutputBinding> outputs, Rect rect, @Nullable String icon, @Nullable InputBinding push, @Nullable Boolean hideLabel,
             @Nullable Integer ringLeds, @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
-            @Nullable String follows) {
+            @Nullable String follows, @Nullable String switchesTo, @Nullable String worksIn) {
+        /** The function a device is in when none of its buttons has switched it. */
+        public static final String NORMAL = "normal";
+
         public TemplateControl {
             outputs = outputs == null ? List.of() : List.copyOf(outputs);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect) {
-            this(id, kind, label, input, outputs, rect, null, null, null, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, null, null, null, null, null, null, null, null, null, null);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
                 @Nullable String icon) {
-            this(id, kind, label, input, outputs, rect, icon, null, null, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, icon, null, null, null, null, null, null, null, null, null);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
                 @Nullable String icon, @Nullable InputBinding push) {
-            this(id, kind, label, input, outputs, rect, icon, push, null, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, icon, push, null, null, null, null, null, null, null, null);
         }
 
         public String displayLabel() {
             return label == null || label.isBlank() ? id : label;
         }
+
+        /** Whether this button makes a function of its own, named after it. */
+        public boolean definesFunction() {
+            return id.equals(switchesTo);
+        }
+    }
+
+    /** The ids of the functions the template's buttons make, besides {@link TemplateControl#NORMAL}, in the template's order. */
+    public List<String> functions() {
+        return controls.stream().filter(TemplateControl::definesFunction).map(TemplateControl::id).toList();
     }
 
     /** What a control sends; {@code step} is how far a relative control moves per tick (0–255 scale, default 4). */

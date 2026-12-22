@@ -93,6 +93,23 @@ class MidiTemplateValidatorTest {
     }
 
     @Test
+    void aButtonMaySendNothingButAFaderMayNot() {
+        assertEquals("", problems(template("{\"id\": \"b\", \"kind\": \"button\", \"outputs\": [], " + RECT + "}")));
+        assertTrue(problems(template("{\"id\": \"f\", \"kind\": \"fader\", \"outputs\": [], " + RECT + "}")).contains("no input"));
+    }
+
+    @Test
+    void aControlWorksInAFunctionAButtonMakes() {
+        var master = "{\"id\": \"m\", \"kind\": \"button\", \"switchesTo\": \"%s\", \"outputs\": [], " + RECT + "}";
+        var fader = "{\"id\": \"f\", \"kind\": \"fader\", \"worksIn\": \"%s\", \"input\": {\"type\": \"pitchBend\", \"channel\": 0, \"number\": 0}, \"outputs\": [], " + RECT + "}";
+        assertEquals("", problems(template(master.formatted("m") + ", " + fader.formatted("m"))));
+        assertEquals("", problems(template(master.formatted("normal") + ", " + fader.formatted("normal"))));
+        assertTrue(problems(template(master.formatted("nope"))).contains("nope"));
+        assertTrue(problems(template(fader.formatted("nope"))).contains("nope"));
+        assertTrue(problems(template(fader.replace("\"worksIn\"", "\"switchesTo\"").formatted("normal"))).contains("only a button"));
+    }
+
+    @Test
     void aMeterHasTwoToThirtyTwoSegments() {
         var meter = "{\"id\": \"m\", \"kind\": \"meter\", \"segments\": %d, \"outputs\": [{\"recipe\": \"mackieMeter\", \"number\": 0}], " + RECT + "}";
         assertEquals("", problems(template(meter.formatted(8))));

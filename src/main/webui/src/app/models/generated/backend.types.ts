@@ -637,6 +637,7 @@ export interface DeviceDto {
 
 export interface DeviceLayout {
     decorations?: Decoration[];
+    functions?: Function[];
     height: number;
     items: Item[];
     width: number;
@@ -786,6 +787,11 @@ export interface FocusVolumeTarget {
     command: Command;
 }
 
+export interface Function {
+    id: string;
+    name: string;
+}
+
 export interface GlobalLightingSpec {
     brightnessMax: number;
     brightnessMin: number;
@@ -853,7 +859,10 @@ export interface Item {
     ringLeds?: number;
     rotation?: number;
     segments?: number;
+    silent: boolean;
+    switchesTo?: string;
     w: number;
+    worksIn?: string;
     x: number;
     y: number;
 }

@@ -65,7 +65,8 @@ public final class TemplateDescriptorFactory {
             var r = control.rect();
             items.add(new DeviceLayout.Item(control.id(), control.kind().name(), index, r.x(), r.y(), r.w(), r.h(), r.rotation(), label, control.icon(),
                     Boolean.TRUE.equals(control.hideLabel()), control.ringLeds(), control.buttonColor(), control.lightColor(), control.segments(),
-                    control.follows() == null ? null : indexMap.get(control.follows())));
+                    control.follows() == null ? null : indexMap.get(control.follows()), control.switchesTo(), control.worksIn(),
+                    control.kind().digital() && control.input() == null));
         }
         var decorations = new ArrayList<DeviceLayout.Decoration>();
         var printed = template.layout().decorations();
@@ -75,9 +76,27 @@ public final class TemplateDescriptorFactory {
             decorations.add(new DeviceLayout.Decoration(d.kind().name(), i, r.x(), r.y(), r.w(), r.h(), r.rotation(), d.text(), d.color(),
                     d.image() == null ? null : Integer.toHexString(d.image().hashCode()), d.size(), d.align()));
         }
-        var layout = new DeviceLayout(template.layout().width(), template.layout().height(), List.copyOf(items), decorations);
+        var layout = new DeviceLayout(template.layout().width(), template.layout().height(), List.copyOf(items), decorations, functions(template));
         return new DeviceDescriptor(providerId, KIND_PREFIX + template.id(), displayName, List.copyOf(analog), List.copyOf(digital),
                 List.copyOf(lights), List.copyOf(analogOutputs), null, layout);
+    }
+
+    /**
+     * The functions the device switches between, normal first; none when no button switches it. A function is named after
+     * the button that makes it, and normal after a button that switches back to it (Layer A), else "Normal".
+     */
+    static List<DeviceLayout.Function> functions(MidiTemplate template) {
+        var made = template.functions();
+        if (made.isEmpty()) {
+            return List.of();
+        }
+        var normalName = template.controls().stream().filter(c -> TemplateControl.NORMAL.equals(c.switchesTo()))
+                .findFirst().map(TemplateControl::displayLabel).orElse("Normal");
+        var out = new ArrayList<DeviceLayout.Function>();
+        out.add(new DeviceLayout.Function(TemplateControl.NORMAL, normalName));
+        template.controls().stream().filter(TemplateControl::definesFunction)
+                .forEach(c -> out.add(new DeviceLayout.Function(c.id(), c.displayLabel())));
+        return out;
     }
 
     private static AnalogKind analogKind(TemplateControl control) {

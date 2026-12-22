@@ -17,7 +17,11 @@
   width: 520px; flex: none; box-sizing: border-box; background: var(--sidebar); border-right: 1px solid var(--line-soft);
   display: flex; flex-direction: column; padding: 22px; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable both-edges;
 }
-.rail-row { position: relative; z-index: 2; margin-bottom: 16px; }
+.rail-row { position: relative; z-index: 2; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
+.rail-row .lighting { flex: 1; min-width: 0; }
+/* A control without actions says so, in the sidebar's device-name type. */
+.none-card { padding: 14px 16px; }
+.none-text { font-size: 13.5px; font-weight: 500; color: var(--text-soft); }
 .rail-device { display: flex; justify-content: center; margin-bottom: 18px; }
 .rail-device-zoom { flex: none; }
 

@@ -79,6 +79,29 @@ export interface ControlJson {
   segments?: number;
   /** The id of the control whose level a meter shows by default. */
   follows?: string;
+  /**
+   * The function a button puts the device's controls in: `normal`, or its own id, which makes a second function named after it
+   * (Master, Layer B). The device switches by itself; the button sends nothing the app acts on.
+   */
+  switchesTo?: string;
+  /** The function the control works in, `normal` or the id of the button that makes one; without it, in every function. */
+  worksIn?: string;
+}
+
+/** The function a device is in when none of its buttons has switched it. */
+export const NORMAL_FUNCTION = 'normal';
+
+/**
+ * The template's functions, normal first, named as the device names them: normal after a button that switches to it
+ * (Layer A), each other after the button that makes it. Normal alone when no button makes one.
+ */
+export function templateFunctions(template: TemplateJson): { id: string; name: string }[] {
+  const made = template.controls.filter(c => c.switchesTo === c.id);
+  const back = template.controls.find(c => c.switchesTo === NORMAL_FUNCTION);
+  return [
+    { id: NORMAL_FUNCTION, name: (made.length && back?.label) || 'Normal' },
+    ...made.map(c => ({ id: c.id, name: c.label || c.id })),
+  ];
 }
 
 export const KINDS: { value: ControlKind; label: string }[] = [

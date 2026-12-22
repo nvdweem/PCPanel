@@ -27,6 +27,14 @@
           {{ learning() ? 'Stop learning' : 'Learn controls' }}
         </button>
       </div>
+      <div class="show">
+        <span class="micro-label">SHOW</span>
+        @if (showOptions().length > 3) {
+          <pc-select [options]="showSelectOptions()" [value]="shownFunction()" (valueChange)="shownFunction.set($event)"></pc-select>
+        } @else {
+          <pc-segmented [options]="showOptions()" [value]="shownFunction()" (valueChange)="shownFunction.set($event!)"></pc-segmented>
+        }
+      </div>
       <div class="workspace">
         <nav class="palette" aria-label="Add to the template">
           <span class="group">Controls</span>
@@ -47,7 +55,7 @@
              (pointerdown)="releaseFocus(); pick(null)">
           <!-- The template drawn as the device page draws it; the handles above it only pick, move and resize. -->
           @if (canvasWidth() > 0) {
-            <pc-template-device class="drawing" [preview]="preview()" [width]="canvasWidth()" [bare]="true" [flat]="true"></pc-template-device>
+            <pc-template-device class="drawing" [preview]="preview()" [shownFunction]="shownFunction()" [width]="canvasWidth()" [bare]="true" [flat]="true"></pc-template-device>
           }
           @for (g of guides().x; track $index) {
             <div class="guide v" [style.left.%]="g / template().layout.width * 100"></div>
@@ -71,7 +79,7 @@
               <span class="resize" (pointerdown)="startDrag($event, i, 'resize')" (pointermove)="moveDrag($event)" (pointerup)="endDrag()"></span>
             </div>
           }
-          @for (c of template().controls; track c.id) {
+          @for (c of shownControls(); track c.id) {
             <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="c.id === selectedId()"
                  [style.left.%]="c.rect.x / template().layout.width * 100" [style.top.%]="c.rect.y / template().layout.height * 100"
                  [style.width.%]="c.rect.w / template().layout.width * 100" [style.height.%]="c.rect.h / template().layout.height * 100"
@@ -132,6 +140,16 @@
           <label class="field"><span>Kind</span>
             <pc-select [block]="true" [options]="kindOptions" [value]="c.kind" (valueChange)="setKind($event)"></pc-select>
           </label>
+          @if (c.kind === 'button') {
+            <label class="field"><span>Switches to</span>
+              <pc-select [block]="true" [options]="switchOptions()" [value]="c.switchesTo ?? ''" (valueChange)="setSwitchesTo($event)"></pc-select>
+            </label>
+          }
+          @if (!c.switchesTo && functions().length > 1) {
+            <label class="field"><span>Works in</span>
+              <pc-select [block]="true" [options]="worksInOptions()" [value]="c.worksIn ?? ''" (valueChange)="setWorksIn($event)"></pc-select>
+            </label>
+          }
           @if (lit(c)) {
             @if (c.kind !== 'led') {
               <div class="field"><span>Button color</span>

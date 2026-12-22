@@ -26,6 +26,9 @@ import { LightingEditor } from '../../features/lighting/lighting-editor.service'
 import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
 import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
+import { counterpart, DeviceFunctionService } from '../../devices/visual/device-functions';
+import { FunctionSwitchComponent } from '../../devices/visual/function-switch.component';
+import { clickKindOf } from '../../devices/visual/template-device.component';
 import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
 import { copyText } from '../../services/copy-text';
@@ -100,7 +103,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
     MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent, SegmentedComponent,
-    LightTargetComponent,
+    LightTargetComponent, FunctionSwitchComponent,
   ],
   providers: [LightingEditor],
   templateUrl: './control.component.html',
@@ -263,7 +266,7 @@ export class ControlComponent {
   /** The device's views: Color when it has colored lights, Outputs when it shows things (motor faders, rings, lights,
    *  displays); each is disabled on a control without it. */
   readonly viewOptions = computed<SegmentOption<ControlView>[]>(() => {
-    const options: SegmentOption<ControlView>[] = [{ value: 'actions', label: 'Actions', icon: 'zap', disabled: !this.hasActions() }];
+    const options: SegmentOption<ControlView>[] = [{ value: 'actions', label: 'Actions', icon: 'zap', disabled: this.isLogo() }];
     if (this.lighting.hasGlobalLighting()) options.push({ value: 'color', label: 'Color', icon: 'droplet', disabled: this.isOutput() });
     if (this.deviceHasOutputs()) options.push({ value: 'outputs', label: 'Outputs', icon: 'monitor', disabled: !this.hasOutputs() });
     return options;
@@ -275,6 +278,10 @@ export class ControlComponent {
     return options.some(o => o.value === choice) ? choice : options[0]?.value ?? 'actions';
   });
   readonly hasActions = computed(() => !this.isLogo() && !this.isOutput());
+  /** Whether the control has actions: a display or light only shows something, and a button the template gives no message sends nothing. */
+  readonly controlActs = computed(() => this.hasActions() && !this.layoutItem()?.silent);
+  /** What the Actions view says for a control without actions. */
+  readonly noActionsText = computed(() => `${this.isOutput() ? 'The ' + lowerFirst(this.title()) : this.title()} cannot have actions`);
   /** A control without actions (the logo, a display) makes its own view the choice, however the page was opened. */
   private readonly ownViewChosen = effect(() => {
     if (!this.hasActions()) {
@@ -459,6 +466,9 @@ export class ControlComponent {
     return kind === 'button' || kind === 'output' ? null : kind;
   });
   /** The control kind the rail's device boxes. */
+  /** The open control in the layout of a device drawn from a template. */
+  readonly layoutItem = computed(() =>
+    this.caps.descriptor()?.layout?.items.find(it => it.index === this.idx() && clickKindOf(it.kind) === this.selectedKind()) ?? null);
   readonly selectedKind = computed<ControlClick['kind']>(() =>
     this.isLogo() ? 'logo' : this.isOutput() ? 'output' : this.isButton() ? 'button' : this.isSlider() ? 'slider' : 'dial');
   readonly valuePct = computed(() =>
@@ -689,6 +699,27 @@ export class ControlComponent {
 
   // ── navigation ──────────────────────────────────────────────────────────────
   /** Another control picked on the rail's device: open it in place of this one. */
+  // ── second function (Master, Layer B) ─────────────────────────────────────
+  private readonly functions = inject(DeviceFunctionService);
+  readonly hasFunctions = computed(() => !!this.caps.descriptor()?.layout?.functions?.length);
+  /** The drawing shows the function the open control works in. */
+  private readonly ownFunctionShown = effect(() => {
+    const fn = this.layoutItem()?.worksIn;
+    if (fn) untracked(() => this.functions.show(this.serial(), fn));
+  });
+
+  /** Shows another function; a control that works in one only moves to the control in its place there (Fader to Master fader). */
+  pickFunction(fn: string): void {
+    const item = this.layoutItem();
+    const other = item ? counterpart(this.caps.descriptor()?.layout?.items ?? [], item, fn) : null;
+    const kind = other && clickKindOf(other.kind);
+    if (other && kind) {
+      this.router.navigate(['/control', this.serial(), controlRouteIndex({ kind, index: other.index })], { replaceUrl: true });
+    } else {
+      this.functions.show(this.serial(), fn);
+    }
+  }
+
   pickControl(e: ControlClick): void {
     this.views.pick(e, this.lighting.hasGlobalLighting());
     if (e.slot === undefined && e.profile === undefined && controlRouteIndex(e) === this.index()) return;
@@ -905,4 +936,8 @@ function downscaleImageToPng(file: File, max: number): Promise<string> {
     };
     reader.readAsDataURL(file);
   });
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }

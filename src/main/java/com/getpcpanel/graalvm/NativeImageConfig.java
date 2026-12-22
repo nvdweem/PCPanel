@@ -438,6 +438,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         DeviceLayout.Item[].class,
         DeviceLayout.Decoration.class,
         DeviceLayout.Decoration[].class,
+        DeviceLayout.Function.class,
+        DeviceLayout.Function[].class,
 
         // Serial (Deej, PCPanel Maple) REST DTOs serialized by Jackson
         SerialPortDto.class,

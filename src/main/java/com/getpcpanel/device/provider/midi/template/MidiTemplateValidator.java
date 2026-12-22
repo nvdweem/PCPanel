@@ -107,9 +107,29 @@ public final class MidiTemplateValidator {
             });
             checkOutputs(control, name, problems);
             checkRect(t, control, name, problems);
+            checkFunction(t, control, name, problems);
         }
         checkDecorations(t, problems);
         return problems;
+    }
+
+    /** A button switches to normal or to a function a button makes; a control works in normal or such a function. */
+    private static void checkFunction(MidiTemplate t, TemplateControl control, String name, List<String> problems) {
+        var functions = t.functions();
+        if (control.switchesTo() != null) {
+            if (!control.kind().digital()) {
+                problems.add("Control " + name + " switches the device, which only a button does");
+            } else if (!TemplateControl.NORMAL.equals(control.switchesTo()) && !functions.contains(control.switchesTo())) {
+                problems.add("Control " + name + " switches to '" + control.switchesTo() + "', which no button makes");
+            }
+        }
+        if (control.worksIn() != null) {
+            if (control.switchesTo() != null) {
+                problems.add("Control " + name + " switches the device, so it works in every function");
+            } else if (!TemplateControl.NORMAL.equals(control.worksIn()) && !functions.contains(control.worksIn())) {
+                problems.add("Control " + name + " works in '" + control.worksIn() + "', which no button makes");
+            }
+        }
     }
 
     private static void checkDecorations(MidiTemplate t, List<String> problems) {
@@ -164,6 +184,9 @@ public final class MidiTemplateValidator {
             if (control.outputs().isEmpty()) {
                 problems.add("Control " + name + " needs an output");
             }
+            return;
+        }
+        if (input == null && control.kind().digital()) { // a button that sends nothing, such as one the device acts on by itself
             return;
         }
         if (input == null || input.type() == null) {
