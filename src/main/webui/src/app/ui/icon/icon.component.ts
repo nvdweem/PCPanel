@@ -17,9 +17,13 @@ export type IconName =
   | 'bug' | 'undo' | 'redo' | 'music' | 'droplet' | 'chevrons-left' | 'chevrons-right'
   | 'rewind' | 'fast-forward' | 'square' | 'circle' | 'zoom-in' | 'pause' | 'skip-back' | 'skip-forward' | 'repeat' | 'footprints'
   | 'template' | 'swap' | 'unplug' | 'plug-zap' | 'share' | 'help-circle' | 'upload' | 'globe' | 'image'
-  | 'align-left' | 'align-center' | 'align-right' | 'align-top' | 'align-middle' | 'align-bottom';
+  | 'align-left' | 'align-center' | 'align-right' | 'align-top' | 'align-middle' | 'align-bottom'
+  | 'bell' | 'profile-bell' | 'taskbar';
 
 const PATHS: Record<string, string> = {
+  'bell': '<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/>',
+  'profile-bell': '<circle cx="6" cy="10" r="3.2"/><path d="M1 21.5v-1a3.8 3.8 0 013.8-3.8h2.4a3.8 3.8 0 013.8 3.8v1"/><g transform="translate(10.6 .4) scale(.6)" stroke-width="3.1"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.9 21.5a2.2 2.2 0 01-3.8 0"/></g>',
+  'taskbar': '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="16" x2="17" y2="16"/>',
   'template': '<rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="9" height="7" rx="1"/><rect x="16" y="14" width="5" height="7" rx="1"/>',
   'swap': '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
   'unplug': '<path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/>',

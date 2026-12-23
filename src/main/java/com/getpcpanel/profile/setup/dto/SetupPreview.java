@@ -8,8 +8,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * What importing a setup would do: how many controls get actions, the controls (or actions naming one) this device
- * lacks, and the actions that run things on this PC, which need a confirm.
+ * lacks, the actions that run things on this PC, which need a confirm, and how many notifications it adds.
  */
 @RegisterForReflection
-public record SetupPreview(String name, @Nullable String author, @Nullable String description, int controls, List<String> skipped, List<String> runs) {
+public record SetupPreview(String name, @Nullable String author, @Nullable String description, int controls, List<String> skipped, List<String> runs,
+                           int notifications) {
 }

@@ -1,6 +1,7 @@
 package com.getpcpanel.profile.setup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +19,8 @@ import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
 
 class SetupImporterTest {
     private static final ObjectMapper MAPPER = AppLikeMapper.build();
@@ -186,5 +189,55 @@ class SetupImporterTest {
         assertEquals(1, added.size());
         org.junit.jupiter.api.Assertions.assertTrue(SetupService.sameCurve(soft, added.getFirst()), added.toString());
         assertEquals("soft-2", profile.getKnobSettings().get(1).getCurve());
+    }
+
+    private static NotificationAlert alert(AlertTrigger trigger, String app, String id) {
+        return new NotificationAlert(trigger, app, "knob:0", "#FF0000", true, null).withTarget(null).withId(id);
+    }
+
+    @Test
+    void notificationsGoAlongWhenKeptAndGetNewIds() throws Exception {
+        var source = new Profile("Mine", () -> LightingConfig.createAllColor("#000000"));
+        var notifications = Map.of("knob:1", List.of(alert(AlertTrigger.NOTIFICATION, "WhatsApp.Root.exe", "a"), alert(AlertTrigger.TASKBAR_FLASH, "Discord.exe", "b")),
+                "logo", List.of(alert(AlertTrigger.MIC_IN_USE, null, "c")));
+        var options = new SetupExporter.Options("Lights", null, null, false, List.of(), notifications);
+        var export = new SetupExporter(MAPPER, REFS).export(PRO, source, options, Map.<String, String>of()::get);
+        assertFalse(MAPPER.readTree(export.json()).at("/notifications/knob:1/0").has("id"), export.json());
+
+        var preview = IMPORTER.preview(PRO, export.json());
+        var profile = apply(PRO, export.json(), false);
+
+        assertEquals(3, preview.notifications());
+        var knob = profile.notificationsOf("knob:1");
+        assertEquals(List.of("WhatsApp.Root.exe", "Discord.exe"), knob.stream().map(NotificationAlert::app).toList());
+        assertTrue(knob.stream().allMatch(a -> a.id() != null && !List.of("a", "b").contains(a.id())));
+        assertEquals(AlertTrigger.MIC_IN_USE, profile.notificationsOf("logo").getFirst().trigger());
+    }
+
+    @Test
+    void aTemplateDevicesNotificationsAreNamedByControlId() {
+        var layout = new DeviceLayout(10, 10, List.of(new DeviceLayout.Item("mute", "button", 3, 0, 0, 1, 1, 0d, "Mute")));
+        var device = new DeviceDescriptor("midi", "midi-template:x", "X", List.of(), List.of(), List.of(), List.of(), null, layout);
+        var options = new SetupExporter.Options("Lights", null, null, false, List.of(),
+                Map.of("control:3", List.of(alert(AlertTrigger.WINDOW_TITLE, "outlook.exe", "a")), "control:7", List.of(alert(AlertTrigger.NOTIFICATION, "x", "b"))));
+        var export = new SetupExporter(MAPPER, REFS).export(device, new Profile("Mine", () -> LightingConfig.createAllColor("#000000")), options, Map.<String, String>of()::get);
+        assertTrue(export.json().contains("\"control:mute\""), export.json());
+
+        var profile = apply(device, export.json(), false);
+
+        assertEquals("outlook.exe", profile.notificationsOf("control:3").getFirst().app());
+        assertEquals(1, profile.getNotifications().size());
+    }
+
+    @Test
+    void notificationsForALightTheDeviceLacksAreSkipped() {
+        var text = """
+                {"formatVersion":1,"id":"x","name":"Mixer","target":"pcpanel:PCPANEL_PRO","controls":{},
+                 "notifications":{"control:mute":[{"trigger":"NOTIFICATION","color":"#FF0000"}],"knob:0":[{"trigger":"TASKBAR_FLASH","color":"#00FF00"}]}}""";
+
+        var preview = IMPORTER.preview(PRO, text);
+
+        assertEquals(1, preview.notifications());
+        assertTrue(preview.skipped().contains("the notifications of control:mute"), preview.skipped().toString());
     }
 }

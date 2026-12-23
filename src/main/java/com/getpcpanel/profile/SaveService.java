@@ -30,6 +30,7 @@ import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.alerts.NotificationMigration;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.SaveBackup;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
@@ -146,7 +147,8 @@ public class SaveService {
         var read = json.read(document, Save.class);
         var migratedProviderIds = migrateProviderIds(read);
         var migratedMuteTargets = migrateMuteOverrideFollow(read);
-        if (migratedProviderIds || migratedMuteTargets) {
+        var movedAlerts = NotificationMigration.moveLegacy(read);
+        if (migratedProviderIds || migratedMuteTargets || movedAlerts) {
             // Both rewrite values an older file spells differently. Treat either as an old-version
             // read so the existing backup(.bak) + one-time rewrite path persists the migration.
             encounterOldVersion("2.0");

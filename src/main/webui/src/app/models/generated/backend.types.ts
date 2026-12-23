@@ -675,6 +675,8 @@ export interface DeviceSnapshotDto extends WsEvent {
     hasLogoLed: boolean;
     lightingConfig: LightingConfig;
     logoColor: string;
+    notifications: { [index: string]: NotificationAlert[] };
+    notificationShow: { [index: string]: NotificationShow };
     outputFollowing: number[];
     outputLevels: { [index: string]: number };
     outputLights: { [index: string]: string };
@@ -1008,12 +1010,20 @@ export interface NotificationAlert {
     disabled: boolean;
     effect?: AlertEffect;
     exceptApps?: string[];
+    id?: string;
     pattern?: string;
     periodMs?: number;
     source?: string;
     stopAfterSeconds?: number;
-    target: string;
+    target?: string;
+    text?: string;
     trigger: AlertTrigger;
+}
+
+export interface NotificationShow {
+    allInTurn: boolean;
+    atOnce: boolean;
+    turnSeconds?: number;
 }
 
 export interface ObsCommandModule extends CommandModule {
@@ -1088,6 +1098,7 @@ export interface ProfileSnapshotDto {
     holdButtonData: { [index: string]: Commands };
     knobSettings: { [index: string]: KnobSetting };
     name: string;
+    notifications: { [index: string]: NotificationAlert[] };
     outputData: { [index: string]: OutputSetting };
     releaseButtonData: { [index: string]: Commands };
 }
@@ -1142,7 +1153,6 @@ export interface SettingsDto {
     mqtt: MqttSettings;
     newAppsAtDialLevel: boolean;
     newAppsAtDialLevelExceptions: string[];
-    notificationAlerts: NotificationAlert[];
     notificationLightsWhileLocked: boolean;
     obsAddress: string;
     obsEnabled: boolean;
@@ -1207,6 +1217,7 @@ export interface SetupExportRequest {
     author?: string;
     description?: string;
     keepDiscord: boolean;
+    keepNotifications: boolean;
     name: string;
     profile: string;
 }
@@ -1216,6 +1227,7 @@ export interface SetupPreview {
     controls: number;
     description?: string;
     name: string;
+    notifications: number;
     runs: string[];
     skipped: string[];
 }
@@ -1425,8 +1437,9 @@ export interface WebUiCommandModule extends CommandModule {
 }
 
 export interface WsAlertsLitEvent extends WsEvent {
-    indexes: number[];
+    showing: string[];
     type: "alerts_lit";
+    waiting: string[];
 }
 
 export interface WsAssignmentChangedEvent extends WsEvent {

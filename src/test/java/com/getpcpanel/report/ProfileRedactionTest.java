@@ -114,8 +114,8 @@ class ProfileRedactionTest {
             "id", "name", "url",
             // DiscordSettings / DiscordAuth — identity, not authorization
             "clientId", "redirectUri", "scope", "userId", "userName",
-            // NotificationAlert — an app name, a light, colors, text to match and a notification sender id
-            "app", "target", "color", "pattern", "source", "blinkColor");
+            // NotificationAlert — an app name, a light, colors, text to match, a notification sender id and a display template
+            "app", "target", "color", "pattern", "source", "blinkColor", "text");
 
     /**
      * Walks the settings side of {@link Save} and returns the name of every string-valued field or

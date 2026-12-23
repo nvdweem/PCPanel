@@ -28,6 +28,7 @@ import com.getpcpanel.profile.WindowFocusChangedEvent;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.PcPanelDeviceFactory;
 import com.getpcpanel.device.Device;
+import com.getpcpanel.alerts.NotificationMigration;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.SaveService;
@@ -73,7 +74,8 @@ public class DeviceHolder {
         // fires) is deferred. It must not run synchronously here: this observer runs on the device
         // provider's thread, and SaveEvent observers (OBS/MQTT/WaveLink/OSC reconfigure logic) running
         // re-entrantly on that thread can deadlock it (the same shape as a past startup hang).
-        if (backfillIdentity(deviceSave, event.descriptor())) {
+        var movedAlerts = NotificationMigration.moveLegacy(save, deviceSave, event.descriptor()); // a device saved before it kept its descriptor
+        if (backfillIdentity(deviceSave, event.descriptor()) | movedAlerts) {
             debouncer.debounce("DeviceHolder.identityBackfillSave", saveService::save, 500, TimeUnit.MILLISECONDS);
         }
         var descriptor = event.descriptor();

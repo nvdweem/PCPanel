@@ -102,6 +102,7 @@
                 </div>
               }
             </section>
+            <ng-container *ngTemplateOutlet="notificationsBlock; context: { $implicit: 'outputs' }"></ng-container>
             @if (examplesOpen() && hasCondition()) {
               <ul class="examples">
                 @for (ex of conditionExamples; track ex.template) {
@@ -121,6 +122,7 @@
                 <pc-lighting-params></pc-lighting-params>
               }
             </section>
+            <ng-container *ngTemplateOutlet="notificationsBlock; context: { $implicit: 'color' }"></ng-container>
           } @else if (!controlActs()) {
             <section class="slot-card none-card"><span class="none-text">{{ noActionsText() }}</span>
               @if (templateToEdit()) { <button class="pc-btn ghost" (click)="editTemplate()">Edit template</button> }
@@ -347,4 +349,13 @@
       <input #customIconInput type="file" accept="image/*" hidden (change)="onCustomIcon(f.icon, $event)">
     </div>
   </ng-template>
+</ng-template>
+
+<ng-template #notificationsBlock let-view>
+  @if (notificationPlace(); as np) {
+    @if (np.view === view) {
+      <pc-control-notifications [serial]="serial()" [control]="np.key" [profile]="targetProfile()" [kind]="np.kind"
+                                [controlIndex]="idx()" [lines]="np.lines"></pc-control-notifications>
+    }
+  }
 </ng-template>

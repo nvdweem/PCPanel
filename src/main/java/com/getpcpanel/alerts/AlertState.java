@@ -24,13 +24,20 @@ import org.apache.commons.lang3.StringUtils;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
+import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.util.ExeNames;
 import com.getpcpanel.util.Util;
 
 /**
  * Which alerts are lit, free of timers and I/O so it can be tested on its own. Alerts are identified by their
- * position in the configured list, switched-off ones included. Each trigger keeps the positions it has lit in
- * {@link #active}; a trigger lights alerts through {@link #light} (an event) or {@link #lightExactly} (a state).
+ * position in the configured list, switched-off ones included; the list is in order of priority, so of the lit alerts
+ * of one target the first is the top one. Each trigger keeps the positions it has lit in {@link #active}; a trigger
+ * lights alerts through {@link #light} (an event) or {@link #lightExactly} (a state).
+ *
+ * <p>A target shows its top lit alert, or with {@link NotificationShow#allInTurn()} each lit alert in turn, top to bottom:
+ * a turn lasts {@link NotificationShow#turnMs()}, made longer to finish a blink or pulse, and an effect starts at the
+ * start of its turn. Unless {@link NotificationShow#atOnce()}, a turn starts by flowing from the previous alert's color
+ * into its own over {@value NotificationShow#FLOW_MS} ms.
  */
 final class AlertState {
     /** How often the lights are redrawn when nothing needs it sooner. */
@@ -47,13 +54,34 @@ final class AlertState {
     private final Map<Integer, Long> previews = new HashMap<>();
     /** The apps with notifications at the last look, each with its newest; null before the first look. */
     @Nullable private Map<String, Long> notificationsSeen;
+    /** What the last look told of each app's notifications (lower-case app). */
+    private Map<String, NotificationWatch.Info> notificationInfo = Map.of();
+    /** Per lit window-title alert, the title that matched and its app. */
+    private final Map<Integer, String[]> matchedTitles = new HashMap<>();
+    /** The apps using a microphone at the last look. */
+    private Set<String> micUsers = Set.of();
+    /** How each target shows more than one lit alert; absent is the top one. */
+    private Map<String, NotificationShow> shows = Map.of();
+    /** Per target showing its alerts in turn, the turn now. */
+    private final Map<String, Turn> turns = new HashMap<>();
+
+    /**
+     * The turn of alert {@code index} on a target, from {@code start} for {@code length} ms, after alert {@code previous}
+     * (-1 for none) whose turn started at {@code previousStart}.
+     */
+    private record Turn(int index, long start, long length, int previous, long previousStart) {
+    }
 
     /**
      * What the lights show at one moment, read in one go so a list change in between cannot mix two lists.
      * {@code targets} are the lights of the lit alerts; {@code brightness} holds, per target, the brightness of an alert
      * that sets its own.
      */
-    record Frame(Set<Integer> indexes, Set<String> targets, Map<String, String> colors, Map<String, Integer> brightness, boolean pulsing, long nextTickMs) {
+    record Frame(Set<Integer> indexes, Set<String> targets, Map<String, String> colors, Map<String, Integer> brightness, boolean pulsing, long nextTickMs,
+                 Set<Integer> showing, Set<Integer> waiting) {
+        Frame(Set<Integer> indexes, Set<String> targets, Map<String, String> colors, Map<String, Integer> brightness, boolean pulsing, long nextTickMs) {
+            this(indexes, targets, colors, brightness, pulsing, nextTickMs, indexes, Set.of());
+        }
     }
 
     /**
@@ -74,8 +102,31 @@ final class AlertState {
         var keptPreviews = remap(previews, moved, null);
         previews.clear();
         previews.putAll(keptPreviews);
+        var keptTitles = new HashMap<Integer, String[]>();
+        matchedTitles.forEach((i, t) -> {
+            if (i < moved.length && moved[i] >= 0) {
+                keptTitles.put(moved[i], t);
+            }
+        });
+        matchedTitles.clear();
+        matchedTitles.putAll(keptTitles);
+        turns.replaceAll((target, t) -> {
+            var index = t.index() < moved.length ? moved[t.index()] : -1;
+            var previous = t.previous() >= 0 && t.previous() < moved.length ? moved[t.previous()] : -1;
+            return index < 0 ? null : new Turn(index, t.start(), t.length(), previous, t.previousStart());
+        });
+        turns.values().removeIf(Objects::isNull);
         alerts = List.copyOf(next);
         return true;
+    }
+
+    /** How each target shows more than one lit alert; a target left out shows its top one. */
+    synchronized void configureShows(Map<String, NotificationShow> next) {
+        shows = Map.copyOf(next);
+    }
+
+    private NotificationShow showOf(String target) {
+        return shows.getOrDefault(target, NotificationShow.DEFAULT);
     }
 
     /** For each old position, where that alert is in {@code next}, or -1 when it is gone. */
@@ -141,6 +192,7 @@ final class AlertState {
     }
 
     synchronized void onMicUsers(Set<String> users, long now) {
+        micUsers = Set.copyOf(users);
         lightExactly(AlertTrigger.MIC_IN_USE, a -> micInUse(a, users), now);
     }
 
@@ -149,6 +201,22 @@ final class AlertState {
      * lit while one of its app's titles matches its pattern; one with a blank app looks at every app's titles.
      */
     synchronized void onTitles(Map<String, List<String>> titles, long now) {
+        matchedTitles.clear();
+        for (var i = 0; i < alerts.size(); i++) {
+            var a = alerts.get(i);
+            if (a.disabled() || a.trigger() != AlertTrigger.WINDOW_TITLE) {
+                continue;
+            }
+            for (var e : titles.entrySet()) {
+                if (StringUtils.isBlank(a.app()) || sameApp(a.app(), e.getKey())) {
+                    var title = e.getValue().stream().filter(t -> NotificationAlert.titleMatches(a.pattern(), t)).findFirst();
+                    if (title.isPresent()) {
+                        matchedTitles.put(i, new String[] { title.get(), e.getKey() });
+                        break;
+                    }
+                }
+            }
+        }
         lightExactly(AlertTrigger.WINDOW_TITLE, a -> titles.entrySet().stream()
                                                            .anyMatch(e -> (StringUtils.isBlank(a.app()) || sameApp(a.app(), e.getKey()))
                                                                    && e.getValue().stream().anyMatch(t -> NotificationAlert.titleMatches(a.pattern(), t))), now);
@@ -181,9 +249,78 @@ final class AlertState {
         }
     }
 
+    /** {@link #onNotifications(Map, long)} with what is known of each app's notifications, kept for {@link #vars}. */
+    synchronized void onNotificationInfo(Map<String, NotificationWatch.Info> info, long now) {
+        notificationInfo = info.entrySet().stream().collect(Collectors.toMap(e -> e.getKey().toLowerCase(Locale.ROOT), Map.Entry::getValue, (a, b) -> a));
+        onNotifications(info.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().newest(), Math::max)), now);
+    }
+
     /** Notifications are not being looked at; the next look is a first look again. */
     synchronized void forgetNotifications() {
         notificationsSeen = null;
+        notificationInfo = Map.of();
+    }
+
+    /**
+     * What alert {@code index} can show in a display's text: the app it is about, and as far as its trigger tells them how
+     * many notifications wait and the title and text of the newest. A notification adds up its app's notifications; a
+     * window title gives the title that matched, and the number in it, such as the 3 of {@code (3)}, as the count.
+     */
+    synchronized NotificationVars vars(int index) {
+        if (index < 0 || index >= alerts.size()) {
+            return NotificationVars.NONE;
+        }
+        var alert = alerts.get(index);
+        return switch (alert.trigger()) {
+            case NOTIFICATION -> {
+                var count = 0;
+                NotificationWatch.Info newest = null;
+                for (var e : notificationInfo.entrySet()) {
+                    if (notifies(alert, e.getKey())) {
+                        count += e.getValue().count();
+                        if (newest == null || e.getValue().newest() > newest.newest()) {
+                            newest = e.getValue();
+                        }
+                    }
+                }
+                yield new NotificationVars(trigger(alert), appName(alert.app()), count, newest == null ? null : newest.title(), newest == null ? null : newest.text());
+            }
+            case WINDOW_TITLE -> {
+                var matched = matchedTitles.get(index);
+                var title = matched == null ? null : matched[0];
+                var app = StringUtils.isNotBlank(alert.app()) ? alert.app() : matched == null ? null : matched[1];
+                var number = title == null ? null : TITLE_NUMBER.matcher(title);
+                Integer count = number != null && number.find() ? Integer.valueOf(number.group(1)) : null;
+                yield new NotificationVars(trigger(alert), appName(app), count, title, null);
+            }
+            case MIC_IN_USE -> {
+                var app = StringUtils.isNotBlank(alert.app()) ? alert.app()
+                        : micUsers.stream().filter(u -> alert.exceptAppsOrEmpty().stream().noneMatch(e -> sameMicApp(e, u))).sorted().findFirst().orElse(null);
+                yield new NotificationVars(trigger(alert), appName(app), null, null, null);
+            }
+            case TASKBAR_FLASH -> new NotificationVars(trigger(alert), appName(alert.app()), null, null, null);
+        };
+    }
+
+    private static String trigger(NotificationAlert alert) {
+        return alert.trigger().name();
+    }
+
+    /** An unread count in a window title, such as the 3 of {@code Inbox (3)}. */
+    private static final java.util.regex.Pattern TITLE_NUMBER = java.util.regex.Pattern.compile("\\((\\d+)\\)");
+
+    /**
+     * The name of an app as a person calls it: {@code WhatsApp.Root.exe} is WhatsApp, a Store app id such as
+     * {@code Elgato.WaveLink_g54w8ztgkx496} WaveLink; null for none.
+     */
+    @Nullable
+    static String appName(@Nullable String app) {
+        if (StringUtils.isBlank(app)) {
+            return null;
+        }
+        var stem = ExeNames.stem(app.strip());
+        var name = stem.contains("_") ? storeAppName(stem) : StringUtils.substringBefore(stem, ".");
+        return StringUtils.defaultIfBlank(name, stem);
     }
 
     /**
@@ -240,29 +377,71 @@ final class AlertState {
 
     /**
      * The alerts showing at {@code now}, by position in the configured list, after dropping those whose time is
-     * up: the first lit alert for a target wins, a previewed one ahead of the rest.
+     * up: per target its top lit alert, or the one whose turn it is; a previewed one goes ahead of the rest.
      */
     synchronized Set<Integer> litIndexes(long now) {
+        var result = new LinkedHashSet<Integer>();
+        candidates(now).forEach((target, lit) -> result.add(current(target, lit, now)));
+        return result;
+    }
+
+    /** Per target with lit alerts, those alerts in order: previewed ones first, then by position. */
+    private Map<String, List<Integer>> candidates(long now) {
         for (var trigger : UNTIL_FOCUSED) {
             litBy(trigger).entrySet().removeIf(e -> expired(alerts.get(e.getKey()), e.getValue(), now));
         }
         previews.values().removeIf(until -> now >= until);
-        var candidates = new ArrayList<Integer>(previews.keySet().stream().sorted().toList());
+        var ordered = new ArrayList<Integer>(previews.keySet().stream().sorted().toList());
         for (var i = 0; i < alerts.size(); i++) {
             var index = i;
             if (!previews.containsKey(i) && active.values().stream().anyMatch(lit -> lit.containsKey(index))) {
-                candidates.add(i);
+                ordered.add(i);
             }
         }
-        var targets = new HashSet<String>();
-        var result = new LinkedHashSet<Integer>();
-        for (var i : candidates) {
+        var result = new LinkedHashMap<String, List<Integer>>();
+        for (var i : ordered) {
             var target = alerts.get(i).target();
-            if (StringUtils.isNotBlank(target) && targets.add(target)) {
-                result.add(i);
+            if (StringUtils.isNotBlank(target)) {
+                result.computeIfAbsent(target, t -> new ArrayList<>()).add(i);
             }
         }
+        turns.keySet().retainAll(result.keySet());
         return result;
+    }
+
+    /** Whether {@code target} shows its lit alerts in turn now: it does so, and none of them is previewed. */
+    private boolean inTurn(String target, List<Integer> lit) {
+        return showOf(target).allInTurn() && !previews.containsKey(lit.getFirst());
+    }
+
+    /** The alert {@code target} shows at {@code now} of its {@code lit} ones, moving its turn on when that is over. */
+    private int current(String target, List<Integer> lit, long now) {
+        if (!inTurn(target, lit)) {
+            turns.remove(target);
+            return lit.getFirst();
+        }
+        var turn = turns.get(target);
+        if (turn == null || !lit.contains(turn.index())) {
+            turn = new Turn(lit.getFirst(), now, turnLength(lit.getFirst(), target), -1, 0);
+        } else if (now >= turn.start() + turn.length()) {
+            var next = lit.get((lit.indexOf(turn.index()) + 1) % lit.size());
+            var end = turn.start() + turn.length();
+            var start = now - end < turnLength(next, target) ? end : now; // on the beat, unless the lights were not looked at for a turn
+            turn = next == turn.index() ? new Turn(next, start, turnLength(next, target), -1, 0) : new Turn(next, start, turnLength(next, target), turn.index(), turn.start());
+        }
+        turns.put(target, turn);
+        return turn.index();
+    }
+
+    /** How long alert {@code index}'s turn on {@code target} lasts: the turn time, made longer to end a blink or pulse. */
+    private long turnLength(int index, String target) {
+        var length = showOf(target).turnMs();
+        var alert = alerts.get(index);
+        if (alert.effectOrDefault() == AlertEffect.STEADY) {
+            return length;
+        }
+        var period = alert.periodOrDefault();
+        return (length + period - 1) / period * period;
     }
 
     /** {@link #lit(Set, long)} for what is showing at {@code now}. */
@@ -270,9 +449,24 @@ final class AlertState {
         return lit(litIndexes(now), now);
     }
 
-    /** What is showing at {@code now}: which alerts, their colors, and when to redraw. */
+    /**
+     * What is showing at {@code now}: which alerts, their colors, and when to redraw. {@code showing} are the alerts that
+     * show or have a turn, {@code waiting} the lit ones under a top one.
+     */
     synchronized Frame frame(long now) {
-        var indexes = litIndexes(now);
+        var candidates = candidates(now);
+        var indexes = new LinkedHashSet<Integer>();
+        var showing = new LinkedHashSet<Integer>();
+        var waiting = new LinkedHashSet<Integer>();
+        candidates.forEach((target, lit) -> {
+            indexes.add(current(target, lit, now));
+            if (inTurn(target, lit)) {
+                showing.addAll(lit);
+            } else {
+                showing.add(lit.getFirst());
+                waiting.addAll(lit.subList(1, lit.size()));
+            }
+        });
         var targets = indexes.stream().map(i -> alerts.get(i).target()).collect(Collectors.toUnmodifiableSet());
         var brightness = new LinkedHashMap<String, Integer>();
         for (var i : indexes) {
@@ -281,20 +475,49 @@ final class AlertState {
                 brightness.put(a.target(), a.brightnessOrNull());
             }
         }
-        return new Frame(indexes, targets, lit(indexes, now), Map.copyOf(brightness), pulsing(indexes), nextTickMs(indexes, now));
+        return new Frame(Set.copyOf(indexes), targets, lit(indexes, now), Map.copyOf(brightness), pulsing(indexes) || flowing(now), nextTickMs(indexes, now),
+                Set.copyOf(showing), Set.copyOf(waiting));
     }
 
     /**
      * The color each target of {@code indexes} shows at {@code now}: a blink shows its color for the first half of
-     * the period and its second color (black when it has none) for the other, a pulse its color scaled.
+     * the period and its second color (black when it has none) for the other, a pulse its color scaled. An alert taking
+     * turns starts its effect with its turn, and flows in from the one before.
      */
     private Map<String, String> lit(Set<Integer> indexes, long now) {
         var result = new LinkedHashMap<String, String>();
         for (var i : indexes) {
             var a = alerts.get(i);
-            result.put(a.target(), color(a, now));
+            var turn = turns.get(a.target());
+            if (turn == null || turn.index() != i) {
+                result.put(a.target(), color(a, now));
+                continue;
+            }
+            var own = color(a, now - turn.start());
+            var into = now - turn.start();
+            if (turn.previous() >= 0 && !showOf(a.target()).atOnce() && into < NotificationShow.FLOW_MS) {
+                var from = color(alerts.get(turn.previous()), now - turn.previousStart());
+                own = mix(from, own, (double) into / NotificationShow.FLOW_MS);
+            }
+            result.put(a.target(), own);
         }
         return result;
+    }
+
+    /** Whether a target is flowing from one alert into the next at {@code now}. */
+    private boolean flowing(long now) {
+        return turns.entrySet().stream().anyMatch(e -> e.getValue().previous() >= 0 && !showOf(e.getKey()).atOnce() && now - e.getValue().start() < NotificationShow.FLOW_MS);
+    }
+
+    /** {@code from} turned {@code part} (0–1) of the way into {@code to}. */
+    static String mix(String from, String to, double part) {
+        var a = Util.parseColorComponents(from);
+        var b = Util.parseColorComponents(to);
+        if (a == null || b == null) {
+            return to;
+        }
+        var t = Math.clamp(part, 0, 1);
+        return Util.formatHexString((int) Math.round(a[0] + (b[0] - a[0]) * t), (int) Math.round(a[1] + (b[1] - a[1]) * t), (int) Math.round(a[2] + (b[2] - a[2]) * t));
     }
 
     /** The color {@code alert} shows at {@code now}. */
@@ -315,18 +538,26 @@ final class AlertState {
         return indexes.stream().anyMatch(i -> alerts.get(i).effectOrDefault() == AlertEffect.PULSE);
     }
 
-    /** How long after {@code now} the lights of {@code indexes} need redrawing: at the next blink edge, often while pulsing. */
+    /**
+     * How long after {@code now} the lights of {@code indexes} need redrawing: at the next blink edge or turn, often while
+     * pulsing or flowing.
+     */
     private long nextTickMs(Set<Integer> indexes, long now) {
         var next = TICK_MS;
         for (var i : indexes) {
             var a = alerts.get(i);
+            var turn = turns.get(a.target());
+            var time = turn != null && turn.index() == i ? now - turn.start() : now;
             next = switch (a.effectOrDefault()) {
                 case STEADY -> next;
                 case PULSE -> Math.min(next, PULSE_TICK_MS);
-                case BLINK -> Math.min(next, toNextBlinkEdge(now, a.periodOrDefault()));
+                case BLINK -> Math.min(next, toNextBlinkEdge(time, a.periodOrDefault()));
             };
+            if (turn != null && turn.index() == i) {
+                next = Math.max(1, Math.min(next, turn.start() + turn.length() - now));
+            }
         }
-        return next;
+        return flowing(now) ? Math.min(next, PULSE_TICK_MS) : next;
     }
 
     private static long toNextBlinkEdge(long now, int periodMs) {

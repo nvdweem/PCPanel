@@ -243,4 +243,47 @@ class LinuxNotificationWatchTest {
             }
         }
     }
+
+    @Test
+    void aNotificationTellsItsTitleTextAndCount() {
+        feed(NOTIFY);
+        var info = sut.notifications().get("discord");
+        assertEquals("New message", info.title());
+        assertEquals("hi", info.text());
+        assertEquals(1, info.count());
+    }
+
+    @Test
+    void aTitleOrTextWithLineBreaksAndQuotesIsReadWhole() {
+        feed("""
+                method call time=1.0 sender=:1.50 -> destination=org.freedesktop.Notifications serial=8 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify
+                   string "WhatsApp"
+                   uint32 0
+                   string ""
+                   string "Anna "A""
+                   string "line one
+                line "two"
+                   indented"
+                   array [
+                   ]
+                   array [
+                   ]
+                   int32 -1
+                method return time=1.1 sender=:1.20 -> destination=:1.50 serial=91 reply_serial=8
+                   uint32 43
+                """);
+        var info = sut.notifications().get("whatsapp");
+        assertEquals("Anna \"A\"", info.title());
+        assertEquals("line one\nline \"two\"\n   indented", info.text());
+    }
+
+    @Test
+    void theCountAddsOpenAndExpiredNotificationsAndTheNewestTells() {
+        feed(NOTIFY);
+        feed(closed(42, 1));
+        feed(NOTIFY.replace("serial=7", "serial=9").replace("reply_serial=7", "reply_serial=9").replace("uint32 42", "uint32 44").replace("\"hi\"", "\"again\""));
+        var info = sut.notifications().get("discord");
+        assertEquals(2, info.count());
+        assertEquals("again", info.text());
+    }
 }

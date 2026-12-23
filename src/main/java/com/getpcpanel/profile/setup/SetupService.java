@@ -5,7 +5,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
@@ -20,6 +22,7 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.rest.DeviceResource;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.SaveService;
@@ -61,8 +64,18 @@ public class SetupService {
         var names = new HashMap<String, String>();
         sndCtrl.devices().forEach(d -> names.put(d.id(), d.name()));
         var options = new SetupExporter.Options(StringUtils.defaultIfBlank(request.name(), profile.getName()), request.author(), request.description(),
-                request.keepDiscord(), saveService.get().getCurves());
+                request.keepDiscord(), saveService.get().getCurves(), request.keepNotifications() ? notifications(deviceSave, profile) : Map.of());
         return new SetupExporter(mapper, references()).export(descriptor(deviceSave), profile, options, names::get);
+    }
+
+    /** The notifications that show on {@code profile}, per control: the profile's own, then those of every profile. */
+    private static Map<String, List<NotificationAlert>> notifications(DeviceSave deviceSave, Profile profile) {
+        var result = new LinkedHashMap<String, List<NotificationAlert>>();
+        profile.getNotifications().forEach((control, alerts) -> result.computeIfAbsent(control, c -> new ArrayList<>()).addAll(alerts));
+        if (deviceSave.getNotifications() != null) {
+            deviceSave.getNotifications().forEach((control, alerts) -> result.computeIfAbsent(control, c -> new ArrayList<>()).addAll(alerts));
+        }
+        return result;
     }
 
     public SetupPreview preview(String serial, String text) {

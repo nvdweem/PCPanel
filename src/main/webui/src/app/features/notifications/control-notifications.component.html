@@ -1,0 +1,231 @@
+<div class="nh">
+  <div class="micro-label">{{ heading() }}</div>
+  @if (hasShowChoice()) {
+    <button class="pc-icon-btn" [class.accent]="showChanged()" [class.open]="showOpen()" title="How more than one shows"
+            aria-label="How more than one shows" cdkOverlayOrigin #gear="cdkOverlayOrigin" (click)="showOpen.set(!showOpen())">
+      <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon>
+    </button>
+    <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="gear" [cdkConnectedOverlayOpen]="showOpen()"
+                 [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                 [cdkConnectedOverlayWidth]="340" [cdkConnectedOverlayOffsetY]="6"
+                 (backdropClick)="showOpen.set(false)" (detach)="showOpen.set(false)">
+      <div class="pc-popup show-popup" [pcPopupFit]="gear">
+        <div class="micro-label">SHOW</div>
+        <pc-segmented [options]="showOptions" [value]="show().allInTurn" (valueChange)="setShow({ allInTurn: !!$event })"></pc-segmented>
+        <div class="field" [class.off]="!show().allInTurn">
+          <span class="field-label">Time per turn (seconds)</span>
+          <div class="pc-field num-field">
+            <input class="pc-field-input" type="number" min="1" max="60" [disabled]="!show().allInTurn"
+                   [value]="show().turnSeconds ?? 2" (change)="setTurnSeconds($any($event.target))">
+          </div>
+        </div>
+        @if (kind() === 'color') {
+          <div class="field" [class.off]="!show().allInTurn">
+            <span class="field-label">From one to the next</span>
+            <pc-segmented [options]="stepOptions" [value]="show().atOnce" [disabled]="!show().allInTurn"
+                          (valueChange)="setShow({ atOnce: !!$event })"></pc-segmented>
+          </div>
+        }
+      </div>
+    </ng-template>
+  }
+  @if (kind() === 'color') {
+    <span #dot class="dot" [class.still]="dotStill()" [style.background]="dotStill() ? null : dotColors()[0]"></span>
+  }
+</div>
+
+@if (limits.value()?.notifications; as note) {
+  <div class="pc-hint">{{ note }}</div>
+} @else if (linuxWindows()) {
+  <div class="pc-hint">On Linux a taskbar flash is a window asking for attention, and window titles are read from the same windows. That works on X11, and on Wayland for apps that run
+    through XWayland (Electron apps such as Discord usually do).</div>
+}
+
+<div class="blocks" cdkDropListGroup>
+  @for (block of ['own', 'every']; track block) {
+    @let b = $any(block);
+    @let list = b === 'own' ? value().own : value().every;
+    <section class="block">
+      <div class="block-head">
+        <span class="block-icon"><pc-icon [name]="b === 'own' ? 'profile-bell' : 'bell'" [size]="b === 'own' ? 18 : 15"></pc-icon></span>
+        <span class="block-title">
+          <span class="block-name">{{ b === 'own' ? 'Only this profile' : 'Every profile' }}</span>
+          <span class="block-count">{{ count(list) }}</span>
+        </span>
+        <span class="grow"></span>
+        <button class="pc-btn ghost small" cdkOverlayOrigin #addAt="cdkOverlayOrigin" (click)="addOpen.set(addOpen() === b ? null : b)">
+          <pc-icon name="plus" [size]="13"></pc-icon> add notification
+        </button>
+        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="addAt" [cdkConnectedOverlayOpen]="addOpen() === b"
+                     [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                     [cdkConnectedOverlayOffsetY]="6" (backdropClick)="addOpen.set(null)" (detach)="addOpen.set(null)">
+          <div class="pc-popup add-menu" role="menu">
+            @for (t of addTriggers(); track t.value) {
+              <button class="add-item" role="menuitem" (click)="add(b, t.value)"><pc-icon [name]="t.icon" [size]="14"></pc-icon> {{ t.label }}</button>
+            }
+          </div>
+        </ng-template>
+      </div>
+
+      <div class="cards" cdkDropList [cdkDropListData]="b" (cdkDropListDropped)="drop($event)">
+        @for (alert of list; track alert.id ?? $index; let i = $index) {
+          @let st = status(alert);
+          @let open = expanded() === alert.id;
+          <div class="card" cdkDrag [class.disabled]="alert.disabled" [class.open]="open">
+            <div class="card-head" (click)="toggleExpanded(alert)">
+              <span class="grip" cdkDragHandle (click)="$event.stopPropagation()"><pc-icon name="grip" [size]="14"></pc-icon></span>
+              <span class="trigger-icon"><pc-icon [name]="triggerIcon(alert.trigger)" [size]="14"></pc-icon></span>
+              @if (kind() === 'color') { <span class="swatch" [style.background]="alert.color"></span> }
+              <span class="card-title">{{ title(alert) }}</span>
+              @if (st) {
+                <span class="status"><pc-status-dot [kind]="st === 'showing' ? 'ok' : 'idle'"></pc-status-dot>{{ st === 'showing' ? 'Showing now' : 'Waiting' }}</span>
+              }
+              <pc-toggle size="sm" [value]="!alert.disabled" title="On / off" (click)="$event.stopPropagation()"
+                         (valueChange)="patch(b, i, { disabled: !$event })"></pc-toggle>
+              <pc-icon class="chev" [name]="open ? 'chevron-up' : 'chevron-down'" [size]="14"></pc-icon>
+              <button class="pc-icon-btn sm" title="Remove" aria-label="Remove" (click)="$event.stopPropagation(); remove(b, i)">
+                <pc-icon name="trash" [size]="14"></pc-icon>
+              </button>
+            </div>
+
+            @if (open) {
+              <div class="card-body">
+                <div class="micro-label">WHEN</div>
+                <div class="grid2">
+                  <div class="field">
+                    <span class="field-label">Trigger</span>
+                    <pc-select [block]="true" [options]="triggerOptions(alert)" [value]="alert.trigger" (valueChange)="patch(b, i, { trigger: $any($event) })"></pc-select>
+                  </div>
+                  <div class="field">
+                    <span class="field-label">App</span>
+                    <pc-select [block]="true" [options]="appOptions(alert)" [value]="alert.app ?? ''" [searchable]="true" [allowCustom]="true"
+                               placeholder="Choose an app" (openChange)="$event && refreshProcesses()"
+                               (valueChange)="patch(b, i, { app: $any($event) || undefined })"></pc-select>
+                  </div>
+                </div>
+                @switch (alert.trigger) {
+                  @case ('NOTIFICATION') {
+                    <div class="field">
+                      <span class="field-label">Sender of the notification</span>
+                      <pc-select [block]="true" [options]="sourceOptions(alert)" [value]="alert.source ?? ''" [searchable]="true" [allowCustom]="true"
+                                 placeholder="From the app name" (openChange)="$event && refreshSources()"
+                                 (valueChange)="patch(b, i, { source: $any($event) || undefined })"></pc-select>
+                    </div>
+                  }
+                  @case ('WINDOW_TITLE') {
+                    <div class="field">
+                      <span class="field-label">Text in the window title</span>
+                      <div class="pc-field">
+                        <input class="pc-field-input" type="text" placeholder="(*) for a count like (3)" [value]="alert.pattern ?? ''"
+                               (input)="patch(b, i, { pattern: $any($event.target).value || undefined })">
+                      </div>
+                    </div>
+                  }
+                  @case ('MIC_IN_USE') {
+                    @if (!alert.app) {
+                      <div class="field">
+                        <span class="field-label">Apps that don't count</span>
+                        <div class="chips">
+                          @for (app of alert.exceptApps ?? []; track app) {
+                            <span class="pc-chip">{{ app }}<span class="x" (click)="removeExcept(b, i, alert, app)"><pc-icon name="x" [size]="11" [strokeWidth]="2.5"></pc-icon></span></span>
+                          }
+                          <button class="pc-chip dashed" cdkOverlayOrigin #aex="cdkOverlayOrigin" (click)="exceptOpen.set(alert.id ?? null); refreshProcesses()">
+                            <pc-icon name="plus" [size]="12"></pc-icon> add app
+                          </button>
+                          <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="aex" [cdkConnectedOverlayOpen]="exceptOpen() === alert.id"
+                                       [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                                       [cdkConnectedOverlayWidth]="300" [cdkConnectedOverlayOffsetY]="6"
+                                       (backdropClick)="exceptOpen.set(null)" (detach)="exceptOpen.set(null)">
+                            <pc-app-picker [items]="processItems()" [multi]="true"
+                                           [value]="alert.exceptApps ?? []" (valueChange)="patch(b, i, { exceptApps: $event })"></pc-app-picker>
+                          </ng-template>
+                        </div>
+                      </div>
+                    }
+                  }
+                }
+
+                @switch (kind()) {
+                  @case ('color') {
+                    @let fx = effectOf(alert);
+                    <div class="micro-label">LIGHT</div>
+                    <div class="grid2">
+                      <div class="field">
+                        <span class="field-label">Effect</span>
+                        <pc-segmented [options]="effectOptions" [value]="fx" (valueChange)="setEffect(b, i, alert, $any($event))"></pc-segmented>
+                      </div>
+                      <div class="field" [class.off]="fx === 'STEADY'">
+                        <span class="field-label">Time per blink (ms)</span>
+                        <div class="pc-field num-field">
+                          <input class="pc-field-input" type="number" min="200" max="10000" step="100" [disabled]="fx === 'STEADY'"
+                                 [value]="period(alert)" (change)="setPeriod(b, i, alert, $any($event.target))">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="grid2">
+                      <pc-color-picker label="Color" [value]="alert.color" (valueChange)="patch(b, i, { color: $event })"></pc-color-picker>
+                      <div class="field" [class.off]="fx !== 'BLINK'">
+                        <span class="field-label">Second color</span>
+                        <div class="inline">
+                          <pc-segmented [options]="secondOptions" [value]="!!alert.blinkColor" [disabled]="fx !== 'BLINK'"
+                                        (valueChange)="patch(b, i, { blinkColor: $event ? (alert.blinkColor || '#FFFFFF') : undefined })"></pc-segmented>
+                          @if (alert.blinkColor) {
+                            <pc-color-picker [value]="alert.blinkColor" [disabled]="fx !== 'BLINK'" (valueChange)="patch(b, i, { blinkColor: $event })"></pc-color-picker>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <span class="field-label">Brightness</span>
+                      <div class="inline">
+                        <pc-segmented [options]="brightnessOptions" [value]="alert.brightness != null"
+                                      (valueChange)="patch(b, i, { brightness: $event ? (alert.brightness ?? 100) : undefined })"></pc-segmented>
+                        @if (alert.brightness != null) {
+                          <pc-slider class="grow" [value]="alert.brightness" [min]="1" [max]="100" (changeEnd)="patch(b, i, { brightness: $event })"></pc-slider>
+                          <span class="pct">{{ alert.brightness }} %</span>
+                        }
+                      </div>
+                    </div>
+                  }
+                  @case ('onoff') {
+                    <div class="micro-label">LIGHT</div>
+                    <div class="field">
+                      <span class="field-label">Effect</span>
+                      <pc-segmented [options]="onOffOptions" [value]="effectOf(alert)" (valueChange)="setEffect(b, i, alert, $any($event))"></pc-segmented>
+                    </div>
+                  }
+                  @case ('display') {
+                    <div class="micro-label">SHOWS</div>
+                    @for (line of textLines(alert); track $index) {
+                      <div class="output-line">
+                        <span class="field-label">Line {{ $index + 1 }}</span>
+                        <pc-template-input [mono]="false" [live]="true" [placeholder]="$index === 0 ? appPlaceholder : ''"
+                                           [context]="templateContext(alert)" [value]="line"
+                                           (valueChange)="setTextLine(b, i, alert, $index, $event)"></pc-template-input>
+                      </div>
+                    }
+                  }
+                }
+
+                <div class="foot">
+                  @if (alert.trigger === 'TASKBAR_FLASH' || alert.trigger === 'NOTIFICATION') {
+                    <div class="field">
+                      <span class="field-label">Stop after (seconds)</span>
+                      <div class="pc-field num-field wide">
+                        <input class="pc-field-input" type="number" min="0" placeholder="Until you open the app"
+                               [value]="alert.stopAfterSeconds || ''" (change)="setStopAfter(b, i, $any($event.target))">
+                      </div>
+                    </div>
+                  }
+                  <span class="grow"></span>
+                  <button class="pc-btn ghost" [disabled]="!!pending() || !alert.id" (click)="preview(alert)"
+                          title="Show this notification on the control for 5 seconds"><pc-icon name="play" [size]="13"></pc-icon> Preview 5 s</button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>

@@ -20,7 +20,7 @@ import { refusal, SetupService } from '../../services/setup.service';
           <div class="title">{{ p.name }}</div>
           @if (p.author) { <div class="sub">by {{ p.author }}</div> }
           @if (p.description) { <div class="desc">{{ p.description }}</div> }
-          <div class="sub">Sets up {{ p.controls }} {{ p.controls === 1 ? 'control' : 'controls' }} in a new profile.</div>
+          <div class="sub">Sets up {{ p.controls }} {{ p.controls === 1 ? 'control' : 'controls' }} in a new profile{{ p.notifications ? ', with ' + p.notifications + (p.notifications === 1 ? ' notification' : ' notifications') : '' }}.</div>
           @if (p.skipped.length) {
             <div class="note">Left out, not on this device: {{ p.skipped.join(', ') }}</div>
           }

@@ -34,6 +34,7 @@ import { clickKindOf } from '../../devices/visual/template-device.component';
 import { KINDS } from '../../features/template-builder/template-model';
 import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
+import { ControlNotificationsComponent, NotificationKind } from '../../features/notifications/control-notifications.component';
 import { copyText } from '../../services/copy-text';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
@@ -105,6 +106,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
   selector: 'app-control',
   standalone: true,
   imports: [
+    ControlNotificationsComponent,
     PopupFitDirective,
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
@@ -457,6 +459,26 @@ export class ControlComponent {
       || d.layout.items.some(i => i.kind === 'display' || i.kind === 'segmentDisplay' || i.kind === 'meter'));
   });
   readonly hasOutputs = computed(() => this.outputFields().length > 0 || !!this.levelField() || !!this.meterField());
+
+  /**
+   * Where the control's notifications are set: a control with a color under Color, a light that is only on or off and a
+   * display under Outputs; null for a control without a light or display.
+   */
+  readonly notificationPlace = computed<{ view: ControlView; key: string; kind: NotificationKind; lines: number } | null>(() => {
+    const d = this.caps.descriptor();
+    if (!d || this.isOutput() && this.lighting.hasGlobalLighting()) return null;
+    if (this.lighting.hasGlobalLighting()) {
+      if (this.isLogo()) return this.caps.hasLogo() ? { view: 'color', key: 'logo', kind: 'color', lines: 1 } : null;
+      if (this.isButton()) return null;
+      const key = this.isSlider() ? `slider:${this.sliderNum()}` : `knob:${this.caps.knobs().findIndex(k => k.index === this.idx())}`;
+      return key.endsWith(':-1') ? null : { view: 'color', key, kind: 'color', lines: 1 };
+    }
+    if (!d.layout || this.isLogo()) return null;
+    const display = d.layout.items.find(i => i.index === this.idx() && (i.kind === 'display' || i.kind === 'segmentDisplay'));
+    if (display) return { view: 'outputs', key: `control:${this.idx()}`, kind: 'display', lines: Math.max(1, display.lines ?? 1) };
+    if (d.lightOutputs.some(l => l.index === this.idx())) return { view: 'outputs', key: `control:${this.idx()}`, kind: 'onoff', lines: 1 };
+    return null;
+  });
 
   /** A meter: what it shows the level of, by default what the control it follows controls. */
   readonly meterField = computed<{ follow: string; context: TemplateContext } | null>(() => {

@@ -16,6 +16,8 @@ import com.getpcpanel.integration.device.dto.BrightnessOwner;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.rest.model.ws.WsEvent;
 
@@ -59,7 +61,10 @@ public record DeviceSnapshotDto(
         // What sets the brightness instead of lightingConfig.globalBrightness; null when that applies.
         @Nullable BrightnessOwner brightnessOwner,
         // False for a saved device that isn't connected: drawn and edited from its save, with no live values.
-        boolean connected
+        boolean connected,
+        // The notifications of each control on every profile, and how each control shows more than one, by control.
+        Map<String, List<NotificationAlert>> notifications,
+        Map<String, NotificationShow> notificationShow
 ) implements WsEvent {
     /**
      * WsEvent type discriminator understood by the frontend.
@@ -112,7 +117,9 @@ public record DeviceSnapshotDto(
                 visualColors.sliderColors(),
                 visualColors.logoColor(),
                 brightnessOwner,
-                true
+                true,
+                orEmpty(deviceSave.getNotifications()),
+                orEmpty(deviceSave.getNotificationShow())
         );
     }
 
@@ -155,8 +162,14 @@ public record DeviceSnapshotDto(
                 List.of(),
                 "#000000",
                 null,
-                false
+                false,
+                orEmpty(deviceSave.getNotifications()),
+                orEmpty(deviceSave.getNotificationShow())
         );
+    }
+
+    private static <V> Map<String, V> orEmpty(@Nullable Map<String, V> map) {
+        return map == null ? Map.of() : map;
     }
 
     /**

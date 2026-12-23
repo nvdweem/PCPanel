@@ -1,15 +1,21 @@
 package com.getpcpanel.template.rest;
 
+import java.util.function.Supplier;
+
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.alerts.NotificationTemplateNamespace;
+import com.getpcpanel.alerts.NotificationVars;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
 import com.getpcpanel.template.TemplateCatalog;
 import com.getpcpanel.template.TemplateFunctions;
 import com.getpcpanel.template.TemplateScope;
@@ -43,29 +49,54 @@ public class TemplateResource {
     @Inject DeviceHolder devices;
     @Inject CurveService curves;
     @Inject FeedbackService feedback;
+    @Inject AlertService alerts;
 
     @GET
     @Path("/catalog")
     public TemplateCatalogDto catalog(@QueryParam("path") @Nullable String path, @QueryParam("serial") @Nullable String serial,
                                       @QueryParam("control") int control, @QueryParam("slot") @Nullable String slot) {
         var normalized = StringUtils.defaultString(path);
-        return new TemplateCatalogDto(normalized, catalog.children(normalized, scope(serial, control, slot, null, null, null)));
+        return forNotification(slot, () -> new TemplateCatalogDto(normalized, catalog.children(normalized, scope(serial, control, slot, null, null, null))));
     }
 
     @POST
     @Path("/preview")
     public TemplatePreviewDto preview(TemplatePreviewRequestDto request) {
         var scope = scope(request.serial(), request.control(), request.slot(), request.min(), request.max(), request.formula());
-        var result = templates.preview(StringUtils.defaultString(request.source()), scope);
+        var result = forNotification(request.slot(), () -> templates.preview(StringUtils.defaultString(request.source()), scope));
         return new TemplatePreviewDto(result.output(), result.literalTags(), result.error());
     }
+
+    /**
+     * Runs {@code work} as for the text of a notification when {@code slot} is {@code notification:<trigger>:<id>}: its
+     * {@code {{ notification.… }}} are those of the trigger, with the notification's current values.
+     */
+    private <T> T forNotification(@Nullable String slot, Supplier<T> work) {
+        if (slot == null || !slot.startsWith(NOTIFICATION_SLOT)) {
+            return work.get();
+        }
+        var trigger = StringUtils.substringBetween(slot, NOTIFICATION_SLOT, ":");
+        var id = StringUtils.substringAfter(slot.substring(NOTIFICATION_SLOT.length()), ":");
+        var vars = StringUtils.isBlank(id) ? NotificationVars.NONE : alerts.varsOf(id);
+        try {
+            AlertTrigger.valueOf(StringUtils.defaultString(trigger));
+        } catch (IllegalArgumentException e) {
+            trigger = null;
+        }
+        var withTrigger = new NotificationVars(trigger, vars.app(), vars.count(), vars.title(), vars.text());
+        return NotificationTemplateNamespace.with(withTrigger, work);
+    }
+
+    /** The slot of a notification's display text: {@code notification:<trigger>:<id>}; it renders as the display's text. */
+    static final String NOTIFICATION_SLOT = "notification:";
 
     /** The scope a template of this control's {@code slot} renders in, from the control's saved actions and current position. */
     private TemplateScope scope(@Nullable String serial, int index, @Nullable String slot, @Nullable Double min, @Nullable Double max, @Nullable String formula) {
         if (StringUtils.isBlank(serial)) {
             return TemplateScope.EMPTY;
         }
-        var display = "display".equals(slot); // a display's text renders for the control it belongs with, as a dial
+        // a display's text, the notification's too, renders for the control it belongs with, as a dial
+        var display = "display".equals(slot) || slot != null && slot.startsWith(NOTIFICATION_SLOT);
         var control = display ? feedback.displayControl(serial, index) : index;
         var kind = display ? "rotate" : StringUtils.defaultIfBlank(slot, "rotate");
         var button = kind.equals("press") || kind.equals("dblpress") || kind.equals("release") || kind.equals("hold");

@@ -32,6 +32,13 @@ import { copyText } from '../../services/copy-text';
           </div>
           <pc-toggle [value]="keepDiscord()" (valueChange)="keepDiscord.set($event); result.set(null)"></pc-toggle>
         </div>
+        <div class="row">
+          <div>
+            <div class="title">Keep notifications</div>
+            <div class="sub">The apps that light up a control or show on a display.</div>
+          </div>
+          <pc-toggle [value]="keepNotifications()" (valueChange)="keepNotifications.set($event); result.set(null)"></pc-toggle>
+        </div>
 
         @if (result(); as r) {
           @if (r.discordNames.length) {
@@ -87,6 +94,7 @@ export class SetupExportDialogComponent {
   readonly description = signal('');
   readonly author = signal('');
   readonly keepDiscord = signal(false);
+  readonly keepNotifications = signal(true);
   readonly result = signal<SetupExport | null>(null);
   readonly busy = signal(false);
 
@@ -95,7 +103,7 @@ export class SetupExportDialogComponent {
       const profile = this.profile() ?? '';
       untracked(() => {
         this.name.set(profile); this.description.set(''); this.author.set('');
-        this.result.set(null); this.keepDiscord.set(false);
+        this.result.set(null); this.keepDiscord.set(false); this.keepNotifications.set(true);
       });
     }
   });
@@ -107,7 +115,7 @@ export class SetupExportDialogComponent {
     this.busy.set(true);
     this.setups.export(serial, {
       profile, name: this.name().trim(), description: this.description().trim() || undefined,
-      author: this.author().trim() || undefined, keepDiscord: this.keepDiscord(),
+      author: this.author().trim() || undefined, keepDiscord: this.keepDiscord(), keepNotifications: this.keepNotifications(),
     }).subscribe({
       next: r => { this.result.set(r); this.busy.set(false); },
       error: e => { this.busy.set(false); this.toast.show(refusal(e, 'Could not export the setup'), { kind: 'error' }); },

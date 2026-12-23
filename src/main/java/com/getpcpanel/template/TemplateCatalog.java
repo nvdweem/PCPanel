@@ -59,7 +59,7 @@ public class TemplateCatalog {
         for (var name : CoreTemplateVariables.NAMES.stream().sorted().toList()) {
             result.add(entry(name, name, null, CORE_DOCS.get(name), root(name, scope)));
         }
-        for (var namespace : templates.namespaces().stream().sorted(Comparator.comparing(TemplateNamespace::name)).toList()) {
+        for (var namespace : templates.namespaces().stream().filter(n -> n.listed(scope)).sorted(Comparator.comparing(TemplateNamespace::name)).toList()) {
             var doc = namespace.rootType().getAnnotation(TemplateDoc.class);
             result.add(new TemplateVariableDto(namespace.name(), namespace.name(), "object", null, doc == null ? null : doc.value(), null));
         }

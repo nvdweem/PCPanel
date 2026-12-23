@@ -393,8 +393,8 @@ export class TemplateDeviceComponent {
 
   /**
    * The controls whose light follows something: what the device reports (a condition template, or a state its actions
-   * report), and any condition template in the active profile or the base layer, shown at once while it is edited. A fixed
-   * value doesn't count.
+   * report), any condition template in the active profile or the base layer, shown at once while it is edited, and a light
+   * with a notification. A fixed value doesn't count.
    */
   private readonly conditional = computed(() => {
     const s = this.snap();
@@ -405,6 +405,11 @@ export class TemplateDeviceComponent {
       for (const [index, setting] of Object.entries(p?.outputData ?? {})) {
         if (setting?.condition?.includes('{{')) out.add(Number(index));
       }
+    }
+    // a light with a notification shows it
+    for (const [control, list] of [...Object.entries(s.notifications ?? {}), ...Object.entries(s.currentProfileSnapshot?.notifications ?? {})]) {
+      const index = control.startsWith('control:') ? Number(control.substring(8)) : NaN;
+      if (lights.has(index) && list?.length) out.add(index);
     }
     return out;
   });

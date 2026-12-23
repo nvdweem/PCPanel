@@ -12,6 +12,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationShow;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -43,6 +45,20 @@ public class DeviceSave {
     @Nullable private Map<String, String> providerConfig;
 
     /**
+     * The notifications of each control on every profile, by control ({@code knob:<n>}, {@code slider:<n>}, {@code logo} on a
+     * PCPanel, {@code control:<index>} on a device drawn from a template), top first. A profile's own come above these
+     * ({@link Profile#getNotifications()}).
+     */
+    @Nullable private Map<String, List<NotificationAlert>> notifications;
+    /** How each control shows its notifications when more than one is active, by control; absent is the top one. */
+    @Nullable private Map<String, NotificationShow> notificationShow;
+    /**
+     * Whether the notification lights of the settings ({@code Save.notificationAlerts}) were moved to this device's controls.
+     * False only for a device saved before notifications were kept per control; a device saved since starts with them moved.
+     */
+    private boolean legacyAlertsMoved;
+
+    /**
      * Builds a fresh save for a device described by {@code descriptor}. The display-name base is
      * derived from the provider so a PCPanel device still becomes {@code pcpanel1}, {@code pcpanel2},
      * ... exactly as before.
@@ -59,6 +75,7 @@ public class DeviceSave {
      * decoupled from {@link DeviceType}.
      */
     public DeviceSave(Save parent, String displayNameBase, Supplier<LightingConfig> defaultLighting) {
+        legacyAlertsMoved = true;
         var i = 1;
         while (true) {
             var name = displayNameBase + i;
@@ -127,6 +144,20 @@ public class DeviceSave {
             currentProfileName = profile.getName();
             return profile;
         });
+    }
+
+    /** The notifications of {@code control} on every profile, top first; empty when it has none. */
+    public List<NotificationAlert> notificationsOf(String control) {
+        var all = notifications;
+        var list = all == null ? null : all.get(control);
+        return list == null ? List.of() : list;
+    }
+
+    /** How {@code control} shows its notifications. */
+    public NotificationShow notificationShowOf(String control) {
+        var all = notificationShow;
+        var show = all == null ? null : all.get(control);
+        return show == null ? NotificationShow.DEFAULT : show;
     }
 
     /** @deprecated use {@link #ensureCurrentProfile(Supplier)}; kept as a shim during the device-layer transition. */

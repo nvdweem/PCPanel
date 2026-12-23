@@ -2,13 +2,16 @@ package com.getpcpanel.profile.setup;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -25,6 +28,7 @@ import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.setup.dto.SetupPreview;
 
@@ -38,6 +42,9 @@ public class SetupImporter {
     static final int MAX_CURVES = 32;
     static final int MAX_CURVE_POINTS = 64;
     static final int MAX_NAME = 64;
+    static final int MAX_NOTIFICATIONS = 32;
+    /** How a PCPanel's light is named in its notifications. */
+    private static final Pattern PANEL_LIGHT = Pattern.compile("(knob|slider):\\d{1,2}|logo");
     /** Actions that run things on this PC or beyond it, by their current id. */
     static final Set<String> RUNS_THINGS = Set.of("program.run", "program.shortcut", "program.end-program", "keyboard.keystroke",
             "output.http-request", "mqtt.publish", "osc.send", "homeassistant.action", "homeassistant.value", "clipboard.set",
@@ -65,7 +72,8 @@ public class SetupImporter {
         });
     }
 
-    private record Parsed(SetupPreview preview, ObjectNode controls, ControlIds ids, List<CurveDefinition> curves) {
+    private record Parsed(SetupPreview preview, ObjectNode controls, ControlIds ids, List<CurveDefinition> curves,
+                          Map<String, List<NotificationAlert>> notifications) {
     }
 
     public SetupPreview preview(DeviceDescriptor descriptor, String text) {
@@ -104,6 +112,10 @@ public class SetupImporter {
             read(control, "banks", ControlBanks.class).ifPresent(b -> profile.getBanks().put(index, b));
             read(control, "output", OutputSetting.class).ifPresent(o -> profile.getOutputData().put(index, o));
         });
+        var notifications = new HashMap<String, List<NotificationAlert>>();
+        parsed.notifications().forEach((control, alerts) ->
+                notifications.put(control, alerts.stream().map(a -> a.withId(UUID.randomUUID().toString())).toList()));
+        profile.setNotifications(notifications);
         var curveIds = new HashMap<String, String>();
         for (var curve : parsed.curves()) {
             curveIds.put(curve.id(), addCurve.apply(curve));
@@ -152,9 +164,57 @@ public class SetupImporter {
         controls.fields().forEachRemaining(entry -> checkReadable(entry.getValue()));
         var runs = new ArrayList<String>();
         controls.fields().forEachRemaining(entry -> collectRuns(entry.getKey(), entry.getValue(), runs));
+        var notifications = notifications(descriptor, ids, setup.path("notifications"), skipped);
         var preview = new SetupPreview(tidyName(setup.path("name").asText("")), text(setup, "author"), text(setup, "description"),
-                applied, List.copyOf(skipped), List.copyOf(runs));
-        return new Parsed(preview, controls, ids, curves(setup.path("curves")));
+                applied, List.copyOf(skipped), List.copyOf(runs), notifications.values().stream().mapToInt(List::size).sum());
+        return new Parsed(preview, controls, ids, curves(setup.path("curves")), notifications);
+    }
+
+    /**
+     * The notifications a setup carries, per control as the save names it: a template device's {@code control:<id>} becomes
+     * {@code control:<index>}, a PCPanel's light keeps its name. At most {@value #MAX_NOTIFICATIONS} per control, each
+     * without an id or target; a control the device lacks is skipped.
+     */
+    private Map<String, List<NotificationAlert>> notifications(DeviceDescriptor descriptor, ControlIds ids, JsonNode node, List<String> skipped) {
+        var result = new LinkedHashMap<String, List<NotificationAlert>>();
+        if (!(node instanceof ObjectNode byControl)) {
+            return result;
+        }
+        byControl.fields().forEachRemaining(entry -> {
+            var key = entry.getKey();
+            String control;
+            if (key.startsWith(SetupExporter.NOTIFICATION_CONTROL)) {
+                var index = ids.indexOf(key.substring(SetupExporter.NOTIFICATION_CONTROL.length()));
+                control = index == null || descriptor.layout() == null ? null : SetupExporter.NOTIFICATION_CONTROL + index;
+            } else {
+                control = descriptor.layout() == null && PANEL_LIGHT.matcher(key).matches() ? key : null;
+            }
+            if (control == null) {
+                skipped.add("the notifications of " + key);
+                return;
+            }
+            if (!(entry.getValue() instanceof ArrayNode list)) {
+                return;
+            }
+            var alerts = new ArrayList<NotificationAlert>();
+            for (var element : list) {
+                if (alerts.size() >= MAX_NOTIFICATIONS) {
+                    break;
+                }
+                try {
+                    var alert = mapper.treeToValue(element, NotificationAlert.class);
+                    if (alert != null && alert.trigger() != null) {
+                        alerts.add(alert.withId(null).withTarget(null));
+                    }
+                } catch (JsonProcessingException | IllegalArgumentException e) {
+                    throw new SetupException("This setup's notifications can't be read: " + e.getMessage());
+                }
+            }
+            if (!alerts.isEmpty()) {
+                result.put(control, List.copyOf(alerts));
+            }
+        });
+        return result;
     }
 
     /** The response curves a setup carries: at most {@value #MAX_CURVES}, each with an id and at most {@value #MAX_CURVE_POINTS} points. */

@@ -2,6 +2,9 @@ package com.getpcpanel.alerts;
 
 import java.util.List;
 
-/** The notification lights showing changed: {@code indexes} are positions in {@code Save.notificationAlerts}. */
-public record AlertsLitEvent(List<Integer> indexes) {
+/**
+ * The notifications showing changed: {@code showing} are the ids of those that show (or have a turn), {@code waiting}
+ * those that are active under one that shows.
+ */
+public record AlertsLitEvent(List<String> showing, List<String> waiting) {
 }

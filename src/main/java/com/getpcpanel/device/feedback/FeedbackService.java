@@ -20,6 +20,8 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.alerts.NotificationTemplateNamespace;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.SoftTakeover;
@@ -45,6 +47,7 @@ import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.WindowFocusChangedEvent;
+import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.VisualizerConfig.LightsMode;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
@@ -63,7 +66,8 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * Shows each control's state on devices that can: a motor fader follows the level of its dial actions, a button's light
- * its action's state, a display a text template. Most levels change without an event, so every device is refreshed on a
+ * its action's state, a display a text template. While a control shows a notification ({@link AlertService#showingOn}),
+ * its light goes on or blinks for it and its display shows the notification's text instead. Most levels change without an event, so every device is refreshed on a
  * short tick as well as on the events that change what it shows; each device sends only what changed. Reads only what
  * the integrations already hold, so a tick costs little. While the panels are dark the devices show nothing.
  */
@@ -76,6 +80,8 @@ public class FeedbackService {
     /** A segment display this short shows the running bank by default, a longer one the time. */
     static final int SHORT_SEGMENTS = 3;
     static final String DEFAULT_DISPLAY = "{{ name }}";
+    /** What a display shows for a notification that has no text of its own. */
+    static final String DEFAULT_NOTIFICATION_TEXT = "{{ notification.app }}";
 
     @Inject Instance<MidiProvider> midi;
     @Inject DeviceHolder devices;
@@ -84,6 +90,7 @@ public class FeedbackService {
     @Inject TemplateService templates;
     @Inject @All List<MuteStateResolver> muteResolvers;
     @Inject Event<FollowingOutputsChangedEvent> followingEvent;
+    @Inject Instance<AlertService> alerts;
 
     /** Where feedback work runs: the feedback thread, so no event thread ever waits on a device. */
     Executor runner = this::onFeedbackThread;
@@ -294,7 +301,8 @@ public class FeedbackService {
                     case light -> {
                         var setting = outputSetting(serial, profile, output.index());
                         var ownCondition = setting != null && StringUtils.isNotBlank(setting.getCondition());
-                        if (!tick || ownCondition || !followsFocus(baseLayer.effectiveButton(serial, profile, output.index()))) { // focus events refresh the rest
+                        var notified = notification(serial, output.index()).isPresent();
+                        if (!tick || notified || ownCondition || !followsFocus(baseLayer.effectiveButton(serial, profile, output.index()))) { // focus events refresh the rest
                             out.writeLight(output.index(), light(serial, profile, output.index()));
                         }
                     }
@@ -411,8 +419,15 @@ public class FeedbackService {
         return null;
     }
 
-    /** The light's condition template, else its button's action state (mute included), else lit while held. */
+    /**
+     * On or blinking for a notification it shows, else the light's condition template, else its button's action state (mute
+     * included), else lit while held.
+     */
     private LightState light(String serial, Profile profile, int index) {
+        var notified = notification(serial, index);
+        if (notified.isPresent()) {
+            return notified.get().alert().effectOrDefault() == NotificationAlert.AlertEffect.STEADY ? LightState.on : LightState.blink;
+        }
         var setting = outputSetting(serial, profile, index);
         var commands = baseLayer.effectiveButton(serial, profile, index);
         if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
@@ -462,6 +477,13 @@ public class FeedbackService {
      * what its action names (the selected Discord member), else the action's label.
      */
     private String text(FeedbackOutputs out, String serial, Profile profile, Output output) {
+        var notified = notification(serial, output.index());
+        if (notified.isPresent()) {
+            var control = attachedControl(out).orElse(output.index());
+            var template = StringUtils.defaultIfBlank(notified.get().alert().text(), DEFAULT_NOTIFICATION_TEXT);
+            var scope = new TemplateScope(serial, control, false, baseLayer.effectiveDial(serial, profile, control), null, null, null);
+            return NotificationTemplateNamespace.with(notified.get().vars(), () -> render(template, scope));
+        }
         var setting = outputSetting(serial, profile, output.index());
         var template = setting == null ? null : setting.getText();
         if (StringUtils.isBlank(template)) {
@@ -502,6 +524,14 @@ public class FeedbackService {
             }
         }
         return null;
+    }
+
+    /** The notification control {@code index} shows now, if any. */
+    private Optional<AlertService.Showing> notification(String serial, int index) {
+        if (alerts == null || !alerts.isResolvable()) {
+            return Optional.empty();
+        }
+        return alerts.get().showingOn(serial, index);
     }
 
     private static boolean followsFocus(@Nullable Commands commands) {

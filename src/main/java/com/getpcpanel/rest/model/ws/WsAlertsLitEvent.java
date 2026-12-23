@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
 
-/** The notification lights showing now, as positions in the settings' notification light list. */
+/** The notifications showing now and those waiting under one that shows, by id. */
 @JsonTypeName("alerts_lit")
-public record WsAlertsLitEvent(List<Integer> indexes) implements WsEvent {
+public record WsAlertsLitEvent(List<String> showing, List<String> waiting) implements WsEvent {
 }

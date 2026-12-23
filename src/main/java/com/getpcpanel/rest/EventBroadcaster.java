@@ -77,7 +77,7 @@ public class EventBroadcaster {
     // websocket. Cache the result so EventWebSocket can replay it to clients that connect later.
     private volatile WsNewVersionAvailableEvent latestNewVersion;
     /** Same for the notification lights showing now: a client that connects later still sees them. */
-    private volatile WsAlertsLitEvent latestAlertsLit = new WsAlertsLitEvent(List.of());
+    private volatile WsAlertsLitEvent latestAlertsLit = new WsAlertsLitEvent(List.of(), List.of());
     /** Saved devices the UI has been told are offline, and the save they were read from. */
     private final Set<String> offlineShown = ConcurrentHashMap.newKeySet();
     /** What each device's outputs show, by serial. */
@@ -181,6 +181,15 @@ public class EventBroadcaster {
                        .toList();
     }
 
+    /** Sends device {@code serial}'s state again, after a change that has no event of its own (its notifications). */
+    public void resend(String serial) {
+        var deviceSave = saveService.get().getDeviceSave(serial);
+        if (deviceSave == null) {
+            return;
+        }
+        deviceHolder.getDevice(serial).ifPresentOrElse(device -> broadcast(snapshot(device, deviceSave)), () -> showOffline(serial));
+    }
+
     private void showOffline(String serial) {
         var save = saveService.get();
         var deviceSave = save == null ? null : save.getDeviceSave(serial);
@@ -260,7 +269,7 @@ public class EventBroadcaster {
     }
 
     public void onAlertsLit(@Observes AlertsLitEvent event) {
-        var ws = new WsAlertsLitEvent(event.indexes());
+        var ws = new WsAlertsLitEvent(event.showing(), event.waiting());
         latestAlertsLit = ws;
         broadcast(ws);
     }

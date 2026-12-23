@@ -24,6 +24,8 @@ import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
 import com.getpcpanel.profile.setup.dto.SetupExport;
 import com.getpcpanel.report.ProfileRedactor;
 
@@ -45,8 +47,16 @@ public class SetupExporter {
     private static final Pattern JSON_SECRET = Pattern.compile("(\"([^\"\\\\]+)\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"");
     private static final Pattern SECRET_HEADER = Pattern.compile("(?i)(authorization|proxy-authorization|cookie|.*token.*|.*key.*|.*secret.*|.*auth.*)");
 
-    /** {@code curves} is the user's curve library; the ones the profile's controls use go along. */
-    public record Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves) {
+    /**
+     * {@code curves} is the user's curve library; the ones the profile's controls use go along. {@code notifications} are the
+     * notifications to share, per control as the save names it, top first; empty to share none.
+     */
+    public record Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves,
+                          Map<String, List<NotificationAlert>> notifications) {
+        public Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves) {
+            this(name, author, description, keepDiscord, curves, Map.of());
+        }
+
         public Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord) {
             this(name, author, description, keepDiscord, List.of());
         }
@@ -97,10 +107,67 @@ public class SetupExporter {
         if (!curves.isEmpty()) {
             setup.set("curves", mapper.valueToTree(curves));
         }
+        var notifications = notifications(ids, options.notifications(), review);
+        if (!notifications.isEmpty()) {
+            setup.set("notifications", notifications);
+        }
         try {
             return new SetupExport(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(setup), List.copyOf(review), List.copyOf(discordNames));
         } catch (Exception e) {
             throw new IllegalStateException("Unable to write the setup", e);
+        }
+    }
+
+    /**
+     * The notifications per control, a template device's controls by their id ({@code control:<id>}), without the ids the
+     * save gives them; a window title text is listed for review, as it may name someone.
+     */
+    private ObjectNode notifications(ControlIds ids, Map<String, List<NotificationAlert>> byControl, List<String> review) {
+        var result = mapper.createObjectNode();
+        byControl.forEach((control, alerts) -> {
+            var key = control;
+            if (control.startsWith(NOTIFICATION_CONTROL)) {
+                var index = parseIndex(control.substring(NOTIFICATION_CONTROL.length()));
+                var id = index == null ? null : ids.idOf(index);
+                if (id == null) {
+                    return;
+                }
+                key = NOTIFICATION_CONTROL + id;
+            }
+            var list = mapper.createArrayNode();
+            for (var alert : alerts == null ? List.<NotificationAlert>of() : alerts) {
+                if (alert == null) {
+                    continue;
+                }
+                ObjectNode node = mapper.valueToTree(alert.withId(null).withTarget(null));
+                var empty = new ArrayList<String>();
+                node.fields().forEachRemaining(field -> {
+                    if (field.getValue().isNull()) {
+                        empty.add(field.getKey());
+                    }
+                });
+                node.remove(empty);
+                list.add(node);
+                if (alert.trigger() == AlertTrigger.WINDOW_TITLE && StringUtils.isNotBlank(alert.pattern())) {
+                    review.add(key + ": a notification while a window title contains \"" + alert.pattern() + "\"");
+                }
+            }
+            if (!list.isEmpty()) {
+                result.set(key, list);
+            }
+        });
+        return result;
+    }
+
+    /** How a notification names a template device's control: {@code control:<index>} in the save, {@code control:<id>} in a setup. */
+    static final String NOTIFICATION_CONTROL = "control:";
+
+    @Nullable
+    static Integer parseIndex(String text) {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

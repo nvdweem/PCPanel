@@ -14,6 +14,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -25,6 +27,7 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.NotificationAlert;
@@ -50,7 +53,7 @@ class AlertServiceTest {
         when(device.deviceType()).thenReturn(DeviceType.PCPANEL_PRO);
         when(device.descriptor()).thenReturn(DescriptorFactory.forType(DeviceType.PCPANEL_PRO));
         save = new Save();
-        save.setNotificationAlerts(List.of(new NotificationAlert(AlertTrigger.TASKBAR_FLASH, "discord.exe", "knob:0", "#ff0000", true, null, false, null,
+        place(save, List.of(new NotificationAlert(AlertTrigger.TASKBAR_FLASH, "discord.exe", "knob:0", "#ff0000", true, null, false, null,
                 AlertEffect.BLINK, PERIOD, null, null)));
         sut = new AlertService();
         sut.save = mock(SaveService.class);
@@ -63,7 +66,19 @@ class AlertServiceTest {
         sut.alertLighting = mock(AlertLighting.class);
         sut.visualColorsChanged = mock(Event.class);
         sut.alertsLit = mock(Event.class);
+        sut.feedbackRefresh = mock(Event.class);
         sut.sleep = mock(SleepDetector.class);
+    }
+
+    /** Puts {@code alerts} on the controls of device "pro" they name in their target, for every profile. */
+    private static void place(Save save, List<NotificationAlert> alerts) {
+        var deviceSave = save.getDevices().computeIfAbsent("pro", serial -> new DeviceSave());
+        var byControl = new LinkedHashMap<String, List<NotificationAlert>>();
+        for (var i = 0; i < alerts.size(); i++) {
+            var alert = alerts.get(i);
+            byControl.computeIfAbsent(alert.target(), t -> new ArrayList<>()).add(alert.withTarget(null).withId("a" + i));
+        }
+        deviceSave.setNotifications(byControl);
     }
 
     /** Ticks through two blink periods: the light goes on and off four times. */
@@ -133,7 +148,7 @@ class AlertServiceTest {
 
     @Test
     void aLitLightCarriesTheAlertsOwnBrightness() {
-        save.setNotificationAlerts(List.of(new NotificationAlert(AlertTrigger.TASKBAR_FLASH, "discord.exe", "knob:0", "#ff0000", false, null, false, null,
+        place(save, List.of(new NotificationAlert(AlertTrigger.TASKBAR_FLASH, "discord.exe", "knob:0", "#ff0000", false, null, false, null,
                 AlertEffect.STEADY, PERIOD, null, null, null, 100)));
         sut.preview(0);
         sut.tick(0);
@@ -154,7 +169,7 @@ class AlertServiceTest {
     @Test
     void aFailureToReadWindowTitlesIsReportedNotThrown() {
         var save = new Save();
-        save.setNotificationAlerts(List.of(new NotificationAlert(AlertTrigger.WINDOW_TITLE, "", "knob:0", "#ff0000", false, null, false, null,
+        place(save, List.of(new NotificationAlert(AlertTrigger.WINDOW_TITLE, "", "knob:0", "#ff0000", false, null, false, null,
                 null, null, "ringing", null)));
         when(sut.save.get()).thenReturn(save);
         sut.tick(0);
@@ -167,10 +182,10 @@ class AlertServiceTest {
     }
     @Test
     void withNoAlertSwitchedOnTheLightsWaitUntilWoken() {
-        save.setNotificationAlerts(List.of());
+        place(save, List.of());
         assertEquals(AlertService.UNTIL_WOKEN, sut.tick(0));
 
-        save.setNotificationAlerts(List.of(new NotificationAlert(AlertTrigger.TASKBAR_FLASH, "discord.exe", "knob:0", "#ff0000", false, null, true, null)));
+        place(save, List.of(new NotificationAlert(AlertTrigger.TASKBAR_FLASH, "discord.exe", "knob:0", "#ff0000", false, null, true, null)));
         assertEquals(AlertService.UNTIL_WOKEN, sut.tick(1), "a switched-off alert lights nothing");
     }
 
@@ -185,7 +200,7 @@ class AlertServiceTest {
         sut.tick(0);
         assertTrue(sut.getOverrideColorProvider().getDialOverride("pro", 0).isPresent());
 
-        save.setNotificationAlerts(List.of());
+        place(save, List.of());
         assertEquals(AlertService.UNTIL_WOKEN, sut.tick(1));
         assertTrue(sut.getOverrideColorProvider().getDialOverride("pro", 0).isEmpty(), "the light is cleared");
         verify(sut.alertLighting, atLeastOnce()).update(device, false);
@@ -193,13 +208,13 @@ class AlertServiceTest {
 
     @Test
     void theThreadsWaitWithoutAlertsAndWakeWhenASaveAddsThem() throws InterruptedException {
-        save.setNotificationAlerts(List.of());
+        place(save, List.of());
         sut.start();
         try {
             assertTrue(eventually(() -> state("notification-lights") == Thread.State.WAITING), "the lights wait");
             assertTrue(eventually(() -> state("notification-lights-titles") == Thread.State.WAITING), "the titles wait");
 
-            save.setNotificationAlerts(List.of(new NotificationAlert(AlertTrigger.WINDOW_TITLE, "", "knob:0", "#ff0000", false, null, false, null,
+            place(save, List.of(new NotificationAlert(AlertTrigger.WINDOW_TITLE, "", "knob:0", "#ff0000", false, null, false, null,
                     null, null, "ringing", null)));
             sut.onSave(new SaveService.SaveEvent(save, false));
 

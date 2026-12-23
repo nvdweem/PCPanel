@@ -1,11 +1,13 @@
 package com.getpcpanel.rest.model.dto;
 
+import java.util.List;
 import java.util.Map;
 
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
@@ -24,7 +26,9 @@ public record ProfileSnapshotDto(
         Map<Integer, Commands> holdButtonData,
         Map<Integer, KnobSetting> knobSettings,
         Map<Integer, OutputSetting> outputData,
-        Map<Integer, ControlBanks> banks
+        Map<Integer, ControlBanks> banks,
+        // The notifications of each control on this profile only, by control (knob:<n>, slider:<n>, logo, control:<index>).
+        Map<String, List<NotificationAlert>> notifications
 ) {
     public static ProfileSnapshotDto from(Profile profile) {
         return new ProfileSnapshotDto(
@@ -36,7 +40,8 @@ public record ProfileSnapshotDto(
                 profile.getHoldButtonData(),
                 profile.getKnobSettings(),
                 profile.getOutputData(),
-                profile.getBanks()
+                profile.getBanks(),
+                profile.getNotifications()
         );
     }
 }

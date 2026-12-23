@@ -87,7 +87,11 @@ public class Save {
     private boolean softTakeoverSliders;
     /** Play a short light show when a device connects. */
     private boolean startupAnimation;
-    /** Notification lights; see {@link NotificationAlert}. */
+    /**
+     * The notification lights of older versions, one list for every device, each naming its light in {@code target}. Kept
+     * only so {@link com.getpcpanel.alerts.NotificationMigration} can move them to the controls of a device saved before
+     * that; never read otherwise.
+     */
     @Nullable private List<NotificationAlert> notificationAlerts;
     /** How long (ms) a button must stay down to run its hold actions instead of its press actions. */
     @Nullable private Long holdInterval;

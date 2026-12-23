@@ -17,6 +17,11 @@ public interface TemplateNamespace {
     /** Type of the object {@link #root} returns; used by the coverage test and the variable catalog. */
     Class<?> rootType();
 
+    /** Whether the template editor offers this namespace for {@code scope}; one that only some texts can use says no elsewhere. */
+    default boolean listed(TemplateScope scope) {
+        return true;
+    }
+
     /** The root view for one render; {@code scope} lets it resolve the control's own {@code target}. */
     @Nullable
     Object root(TemplateScope scope);

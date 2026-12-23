@@ -17,6 +17,7 @@ import com.getpcpanel.integration.osc.dto.OSCBinding;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 
 import one.util.streamex.StreamEx;
@@ -47,6 +48,11 @@ public class Profile {
     private Map<Integer, OutputSetting> outputData = new ConcurrentHashMap<>();
     /** A control's further banks of actions, by control index; read by the feedback thread. */
     private Map<Integer, ControlBanks> banks = new ConcurrentHashMap<>();
+    /**
+     * The notifications of each control on this profile only, by control as in {@code DeviceSave.notifications}, top first;
+     * they come above the device's notifications for every profile.
+     */
+    private Map<String, List<NotificationAlert>> notifications = new ConcurrentHashMap<>();
 
     /**
      * Builds a profile with its initial lighting from a supplier, decoupled from {@link DeviceType}.
@@ -58,6 +64,24 @@ public class Profile {
 
     public void setOutputData(@Nullable Map<Integer, OutputSetting> outputData) {
         this.outputData = concurrentCopy(outputData);
+    }
+
+    public void setNotifications(@Nullable Map<String, List<NotificationAlert>> notifications) {
+        var copy = new ConcurrentHashMap<String, List<NotificationAlert>>();
+        if (notifications != null) {
+            notifications.forEach((k, v) -> {
+                if (k != null && v != null && !v.isEmpty()) {
+                    copy.put(k, List.copyOf(v));
+                }
+            });
+        }
+        this.notifications = copy;
+    }
+
+    /** The notifications of {@code control} on this profile only, top first; empty when it has none. */
+    public List<NotificationAlert> notificationsOf(String control) {
+        var list = notifications.get(control);
+        return list == null ? List.of() : list;
     }
 
     public void setBanks(@Nullable Map<Integer, ControlBanks> banks) {

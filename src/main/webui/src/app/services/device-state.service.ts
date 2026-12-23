@@ -54,8 +54,8 @@ export class DeviceStateService implements OnDestroy {
   readonly lastButton = signal<{ serial: string; button: number; pressed: boolean; at: number } | null>(null);
   /** The most recent physical move of a fader, knob or wheel, for pages that follow which control is used. */
   readonly lastAnalog = signal<{ serial: string; index: number; at: number } | null>(null);
-  /** The notification lights showing now, as positions in the saved notification light list. */
-  readonly alertsLit = signal<number[]>([]);
+  /** The notifications showing now (or having a turn), and those waiting under one that shows, by id. */
+  readonly alertsLit = signal<{ showing: string[]; waiting: string[] }>({ showing: [], waiting: [] });
 
   readonly connected = signal(false);
   readonly reconnecting = signal(false);
@@ -332,7 +332,7 @@ export class DeviceStateService implements OnDestroy {
         return false;
 
       case 'alerts_lit':
-        this.alertsLit.set(event.indexes);
+        this.alertsLit.set({ showing: event.showing ?? [], waiting: event.waiting ?? [] });
         return false;
 
       case 'button_press':

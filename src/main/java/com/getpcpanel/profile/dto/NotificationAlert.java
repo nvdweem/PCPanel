@@ -9,12 +9,16 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * Lights a control while an app wants attention. Applies to every device and every profile.
+ * Lights a control, or shows text on a display, while an app wants attention. Kept per control: a device's
+ * {@code DeviceSave.notifications} for every profile, a profile's {@code Profile.notifications} for that profile only.
+ * Before that they were one list for every device ({@code Save.notificationAlerts}), each naming its light in
+ * {@code target}; {@link com.getpcpanel.alerts.NotificationMigration} moves those to their controls.
  *
  * @param trigger          what sets it off
  * @param app              the app (exe name); blank for {@link AlertTrigger#MIC_IN_USE} and
  *                         {@link AlertTrigger#WINDOW_TITLE} means any app
- * @param target           the light: {@code knob:<n>}, {@code slider:<n>} (0-based) or {@code logo}
+ * @param target           in an older save, the light: {@code knob:<n>}, {@code slider:<n>} (0-based) or {@code logo}; at
+ *                         runtime the device and control it shows on (see {@code AlertService}); unused in a control's list
  * @param color            the alert color
  * @param blink            blink instead of a steady light; read when {@code effect} is not set (older saves)
  * @param stopAfterSeconds a taskbar-flash or notification alert clears after this long even if the app is not
@@ -31,11 +35,15 @@ import org.apache.commons.lang3.StringUtils;
  *                         {@code Microsoft.Teams}, or a Linux app name), compared ignoring case; blank uses the app
  * @param blinkColor       for {@link AlertEffect#BLINK}, the color of the second half of each period; null shows black
  * @param brightness       how bright the light shows, 1–100, whatever the panel's brightness is; null follows the panel
+ * @param id               names the notification for the UI (which one shows, a preview); unique among all of them
+ * @param text             on a display, what it shows: a {@code {{ … }}} template per line, separated by {@code \n}; it can use
+ *                         {@code notification.app}, and for some triggers {@code notification.count}, {@code .title}
+ *                         and {@code .text}
  */
 public record NotificationAlert(
         AlertTrigger trigger,
         @Nullable String app,
-        String target,
+        @Nullable String target,
         String color,
         boolean blink,
         @Nullable Integer stopAfterSeconds,
@@ -46,7 +54,9 @@ public record NotificationAlert(
         @Nullable String pattern,
         @Nullable String source,
         @Nullable String blinkColor,
-        @Nullable Integer brightness) {
+        @Nullable Integer brightness,
+        @Nullable String id,
+        @Nullable String text) {
     public static final int DEFAULT_PERIOD_MS = 1_200;
     /** The blink rhythm before effects existed: half a second on, half a second off. */
     public static final int LEGACY_BLINK_PERIOD_MS = 1_000;
@@ -74,6 +84,24 @@ public record NotificationAlert(
             boolean disabled, @Nullable List<String> exceptApps, @Nullable AlertEffect effect, @Nullable Integer periodMs, @Nullable String pattern,
             @Nullable String source) {
         this(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, null, null);
+    }
+
+    public NotificationAlert(AlertTrigger trigger, @Nullable String app, String target, String color, boolean blink, @Nullable Integer stopAfterSeconds,
+            boolean disabled, @Nullable List<String> exceptApps, @Nullable AlertEffect effect, @Nullable Integer periodMs, @Nullable String pattern,
+            @Nullable String source, @Nullable String blinkColor, @Nullable Integer brightness) {
+        this(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor, brightness, null, null);
+    }
+
+    /** This notification shown on {@code target}. */
+    public NotificationAlert withTarget(@Nullable String target) {
+        return new NotificationAlert(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor,
+                brightness, id, text);
+    }
+
+    /** This notification named {@code id}. */
+    public NotificationAlert withId(@Nullable String id) {
+        return new NotificationAlert(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor,
+                brightness, id, text);
     }
 
     /** The color of a blink's second half: {@code blinkColor}, or black. */

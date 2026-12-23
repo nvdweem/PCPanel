@@ -4,12 +4,14 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
@@ -26,7 +28,10 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * Desktop notifications on Linux, followed on the session bus with {@code dbus-monitor}: each {@code Notify} call names
- * its app, the call's reply carries the notification's id, and {@code NotificationClosed} says when it is gone. One
+ * its app and carries its summary (the title) and body (the text), the call's reply carries the notification's id, and
+ * {@code NotificationClosed} says when it is gone. {@code dbus-monitor} prints a string as it is, so a line break in a
+ * title or text continues it on the next lines: a call's arguments are read up to its first {@code array [}, the actions
+ * that always follow the body. One
  * that only expired still counts, as desktops keep those in their notification list; dismissed or withdrawn ones do
  * not. Expired ones are kept as one number per app (its newest), so what is kept grows with the apps, not the
  * notifications.
@@ -54,6 +59,12 @@ public class LinuxNotificationWatch implements NotificationWatch {
     /** {@code NotificationClosed} reason: the notification expired. */
     private static final String EXPIRED = "uint32 1";
     private static final int MAX_WAITING = 100;
+    /** The most lines a {@code Notify} call's title and text may take; a longer call is not read. */
+    private static final int MAX_CALL_LINES = 400;
+    /** The line that follows a {@code Notify} call's body: its actions. */
+    private static final String ACTIONS = "   array [";
+    private static final Pattern CALL = Pattern.compile("   string \"(.*?)\"\n   uint32 \\d+\n   string \"(.*?)\"\n   string \"(.*?)\"\n   string \"(.*)\"",
+            Pattern.DOTALL);
     private static final boolean IN_FLATPAK = System.getenv("FLATPAK_ID") != null;
     private static final String MISSING = "Lights for notifications need dbus-monitor, which isn't available" + (IN_FLATPAK ? " on this computer" : "")
             + ": install the dbus-bin package (Debian/Ubuntu) or dbus-tools (Fedora), then open this page again. Taskbar flashes,"
@@ -65,16 +76,21 @@ public class LinuxNotificationWatch implements NotificationWatch {
 
     /** Every notification so far, numbered in order. */
     private long calls;
-    /** Open notifications: id → app and its number. */
+    /** Open notifications: id → app, its number, title and text. */
     private final Map<Long, Open> open = new HashMap<>();
-    /** Apps with expired notifications, each with the number of its newest. */
-    private final Map<String, Long> expired = new HashMap<>();
-    /** {@code Notify} calls waiting for their reply: caller and serial → app. */
-    private final Map<String, String> waiting = new HashMap<>();
+    /** Apps with expired notifications, each with how many and its newest. */
+    private final Map<String, Expired> expired = new HashMap<>();
+    /** {@code Notify} calls waiting for their reply: caller and serial → what was sent. */
+    private final Map<String, Open> waiting = new HashMap<>();
+    /** The lines of the {@code Notify} call being read, up to its actions; null while none is. */
+    @Nullable private List<String> callLines;
     private final Set<String> seen = new LinkedHashSet<>();
     /** What the next argument line belongs to. */
     private Expect expect = Expect.NOTHING;
-    @Nullable private String expectApp;
+    /** The {@code Notify} call whose reply is being read. */
+    @Nullable private Open expectedCall;
+    /** The caller and serial of the {@code Notify} call being read. */
+    @Nullable private String callKey;
     private long closing;
 
     private volatile long askedAt = Long.MIN_VALUE / 2;
@@ -90,10 +106,20 @@ public class LinuxNotificationWatch implements NotificationWatch {
     private long restartAt;
     private long backoff = FIRST_RESTART_MS;
 
-    private record Open(String app, long number) {
+    private record Open(String app, long number, @Nullable String title, @Nullable String text) {
+        Open numbered(long number) {
+            return new Open(app, number, title, text);
+        }
     }
 
-    private enum Expect { NOTHING, APP, ID, CLOSED, REASON }
+    private record Expired(long newest, int count, @Nullable String title, @Nullable String text) {
+        Expired plus(Open closed) {
+            var newer = closed.number() >= newest;
+            return new Expired(Math.max(newest, closed.number()), count + 1, newer ? closed.title() : title, newer ? closed.text() : text);
+        }
+    }
+
+    private enum Expect { NOTHING, ID, CLOSED, REASON }
 
     public LinuxNotificationWatch() {
         this(null, true);
@@ -111,10 +137,24 @@ public class LinuxNotificationWatch implements NotificationWatch {
 
     @Override
     public Map<String, Long> newestNotifications() {
+        var result = new HashMap<String, Long>();
+        notifications().forEach((app, info) -> result.put(app, info.newest()));
+        return result;
+    }
+
+    /** Per app its open and expired notifications: how many, and the title and text of the newest. */
+    @Override
+    public Map<String, Info> notifications() {
         asked();
         synchronized (this) {
-            var result = new HashMap<>(expired);
-            open.values().forEach(o -> result.merge(o.app(), o.number(), Math::max));
+            var result = new HashMap<String, Info>();
+            expired.forEach((app, e) -> result.put(app, new Info(e.newest(), e.count(), e.title(), e.text())));
+            for (var o : open.values()) {
+                result.merge(o.app(), new Info(o.number(), 1, o.title(), o.text()), (a, b) -> {
+                    var newer = a.newest() >= b.newest() ? a : b;
+                    return new Info(newer.newest(), a.count() + b.count(), newer.title(), newer.text());
+                });
+            }
             return result;
         }
     }
@@ -264,11 +304,24 @@ public class LinuxNotificationWatch implements NotificationWatch {
         open.clear();
         expired.clear();
         waiting.clear();
+        callLines = null;
         expect = Expect.NOTHING;
     }
 
     /** One line of {@code dbus-monitor} output: a message header at the start of the line, its arguments indented. */
     synchronized void onLine(String line) {
+        var call = callLines;
+        if (call != null) {
+            if (ACTIONS.equals(line)) {
+                callLines = null;
+                called(String.join("\n", call));
+            } else if (call.size() >= MAX_CALL_LINES) {
+                callLines = null;
+            } else {
+                call.add(line);
+            }
+            return;
+        }
         if (!line.startsWith(" ")) {
             header(line);
             return;
@@ -277,20 +330,10 @@ public class LinuxNotificationWatch implements NotificationWatch {
         var current = expect;
         expect = Expect.NOTHING;
         switch (current) {
-            case APP -> {
-                var app = StringUtils.removeEnd(StringUtils.removeStart(arg, "string \""), "\"").toLowerCase(Locale.ROOT);
-                if (arg.startsWith("string \"") && StringUtils.isNotBlank(app) && expectApp != null) {
-                    if (waiting.size() >= MAX_WAITING) {
-                        waiting.clear(); // replies that never came (the call failed)
-                    }
-                    waiting.put(expectApp, app);
-                    seen.add(app);
-                }
-            }
             case ID -> {
                 var id = uint(arg);
-                if (id != null && expectApp != null) {
-                    open.put(id, new Open(expectApp, ++calls));
+                if (id != null && expectedCall != null) {
+                    open.put(id, expectedCall.numbered(++calls));
                 }
             }
             case CLOSED -> {
@@ -303,7 +346,7 @@ public class LinuxNotificationWatch implements NotificationWatch {
             case REASON -> {
                 var closed = open.remove(closing);
                 if (closed != null && EXPIRED.equals(arg)) {
-                    expired.merge(closed.app(), closed.number(), Math::max);
+                    expired.compute(closed.app(), (app, e) -> (e == null ? new Expired(closed.number(), 0, closed.title(), closed.text()) : e).plus(closed));
                 }
             }
             case NOTHING -> {
@@ -312,24 +355,43 @@ public class LinuxNotificationWatch implements NotificationWatch {
         }
     }
 
+    /** A {@code Notify} call read up to its actions: its app, title and text wait for the reply that numbers it. */
+    private void called(String args) {
+        var key = callKey;
+        callKey = null;
+        var matcher = CALL.matcher(args);
+        if (key == null || !matcher.matches()) {
+            return;
+        }
+        var app = matcher.group(1).strip().toLowerCase(Locale.ROOT);
+        if (app.isEmpty()) {
+            return;
+        }
+        if (waiting.size() >= MAX_WAITING) {
+            waiting.clear(); // replies that never came (the call failed)
+        }
+        waiting.put(key, new Open(app, 0, StringUtils.stripToNull(matcher.group(3)), StringUtils.stripToNull(matcher.group(4))));
+        seen.add(app);
+    }
+
     private void header(String line) {
         expect = Expect.NOTHING;
-        expectApp = null;
+        expectedCall = null;
         var member = field(line, "member=");
         if (line.startsWith("method call") && "Notify".equals(member)) {
             var sender = field(line, "sender=");
             var serial = field(line, "serial=");
             if (sender != null && serial != null) {
-                expect = Expect.APP;
-                expectApp = sender + " " + serial;
+                callKey = sender + " " + serial;
+                callLines = new ArrayList<>();
             }
         } else if (line.startsWith("method return")) {
             var destination = field(line, "destination=");
             var replySerial = field(line, "reply_serial=");
-            var app = destination == null || replySerial == null ? null : waiting.remove(destination + " " + replySerial);
-            if (app != null) {
+            var call = destination == null || replySerial == null ? null : waiting.remove(destination + " " + replySerial);
+            if (call != null) {
                 expect = Expect.ID;
-                expectApp = app;
+                expectedCall = call;
             }
         } else if (line.startsWith("signal") && "NotificationClosed".equals(member)) {
             expect = Expect.CLOSED;

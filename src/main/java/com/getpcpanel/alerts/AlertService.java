@@ -1,25 +1,35 @@
 package com.getpcpanel.alerts;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
 import com.getpcpanel.device.lightshow.LightShow.Layout;
+import com.getpcpanel.profile.DeviceSave;
+import com.getpcpanel.profile.ProfileSwitchedEvent;
+import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.SaveService.SaveEvent;
 import com.getpcpanel.profile.WindowFocusChangedEvent;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
+import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
 import com.getpcpanel.profile.dto.SingleLogoLightingConfig;
@@ -45,10 +55,13 @@ import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Notification lights ({@link com.getpcpanel.profile.dto.NotificationAlert}): a knob, slider or the logo lights up,
+ * Notifications per control ({@link com.getpcpanel.profile.dto.NotificationAlert}): a knob, slider or the logo lights up,
  * blinks or pulses while an app flashes its taskbar button, shows a notification, uses the microphone or has a window
- * title that matches, or for a few seconds on request ({@link #preview}). Shown as a color override above the mute
- * colors, on every device and profile, at the alert's own brightness when it has one; over whole-panel lighting {@link AlertLighting} draws that lighting as
+ * title that matches, or for a few seconds on request ({@link #preview}). Each device's controls have their own, those
+ * of its current profile above those of every profile ({@link #placed}); a control shows the top one that is active, or
+ * each in turn ({@link NotificationShow}). On a PCPanel they show as a color override above the mute colors, at the
+ * notification's own brightness when it has one; on a device drawn from a template, a light goes on or blinks and a
+ * display shows the notification's text ({@link #showingOn}, read by the feedback service); over whole-panel lighting {@link AlertLighting} draws that lighting as
  * per-control frames while an alert is lit, so the override shows there too. Nothing is sent to a panel while the panels
  * are dark ({@link PanelsDarkEvent}), except, with {@code Save.notificationLightsWhileLocked} on and the PC awake, the
  * sleep detector's dark frame with the lit lights on it ({@link SleepDetector#showDarkFrame}); nor once the app shuts
@@ -80,6 +93,7 @@ public class AlertService implements IOverrideColorProviderProvider {
     @Inject SleepDetector sleep;
     @Inject Event<VisualColorsChangedEvent> visualColorsChanged;
     @Inject Event<AlertsLitEvent> alertsLit;
+    @Inject Event<FeedbackRefreshEvent> feedbackRefresh;
 
     private final AlertState state = new AlertState();
     private final ColorOverrideHolder holder = new ColorOverrideHolder();
@@ -99,6 +113,11 @@ public class AlertService implements IOverrideColorProviderProvider {
     private Map<String, String> shown = Map.of();
     private Map<String, Integer> shownBrightness = Map.of();
     private Set<Integer> shownIndexes = Set.of();
+    private Set<Integer> shownWaiting = Set.of();
+    /** The notifications in the order {@link AlertState} has them, as last placed. */
+    private volatile List<NotificationAlert> placedAlerts = List.of();
+    /** Per {@code serial|control:<index>} of a template device, the position of the notification it shows. */
+    private volatile Map<String, Integer> templateShown = Map.of();
     /** Per device serial, when the UI was last told its colors changed. */
     private final Map<String, Long> uiNotifiedAt = new HashMap<>();
 
@@ -152,7 +171,7 @@ public class AlertService implements IOverrideColorProviderProvider {
     }
 
     void onFlash(@Observes TaskbarFlashEvent event) {
-        configure(save.get().getNotificationAlerts());
+        configure();
         state.onFlash(event.exe(), System.currentTimeMillis());
         wake(thread);
     }
@@ -164,18 +183,130 @@ public class AlertService implements IOverrideColorProviderProvider {
 
     /** A save may add, change or remove alerts: takes them in, then has the lights brought up to date. */
     void onSave(@Observes SaveEvent event) {
-        configure(save.get().getNotificationAlerts());
+        configure();
+        wake(thread);
+    }
+
+    /** Another profile shows other notifications. */
+    void onProfileSwitched(@Observes ProfileSwitchedEvent event) {
+        configure();
         wake(thread);
     }
 
     /**
-     * Takes in the saved alerts, and wakes the titles thread when they changed, so it starts or stops reading titles.
-     * The state changes first, so the woken thread sees the new alerts.
+     * Takes in the notifications of every device's current profile, and wakes the titles thread when they changed, so it
+     * starts or stops reading titles. The state changes first, so the woken thread sees the new alerts.
      */
-    private void configure(List<NotificationAlert> configured) {
-        if (state.configure(configured)) {
+    private void configure() {
+        var placed = placed(save.get());
+        state.configureShows(placed.shows());
+        placedAlerts = placed.alerts();
+        if (state.configure(placed.alerts())) {
             wake(titleThread);
         }
+    }
+
+    /** Every notification on its device and control, in order of priority, with how each control shows them. */
+    record Placed(List<NotificationAlert> alerts, Map<String, NotificationShow> shows) {
+    }
+
+    /**
+     * The notifications of each device's controls, each with {@code target} = {@code <serial>|<control>}: per control those of
+     * the device's current profile, then those for every profile. A light that is only on or off shows the top one; a
+     * display goes from one to the next at once.
+     */
+    static Placed placed(Save save) {
+        var alerts = new ArrayList<NotificationAlert>();
+        var shows = new HashMap<String, NotificationShow>();
+        save.getDevices().forEach((serial, deviceSave) -> {
+            var profile = deviceSave.getProfile(deviceSave.getCurrentProfileName()).or(() -> deviceSave.getProfiles().stream().findFirst()).orElse(null);
+            var controls = new LinkedHashSet<String>();
+            if (profile != null) {
+                controls.addAll(profile.getNotifications().keySet());
+            }
+            if (deviceSave.getNotifications() != null) {
+                controls.addAll(deviceSave.getNotifications().keySet());
+            }
+            for (var control : controls) {
+                var target = target(serial, control);
+                var own = profile == null ? List.<NotificationAlert>of() : profile.notificationsOf(control);
+                for (var alert : own) {
+                    alerts.add(alert.withTarget(target));
+                }
+                for (var alert : deviceSave.notificationsOf(control)) {
+                    alerts.add(alert.withTarget(target));
+                }
+                var show = deviceSave.notificationShowOf(control);
+                shows.put(target, switch (templateKind(deviceSave, control)) {
+                    case LIGHT -> NotificationShow.DEFAULT;
+                    case DISPLAY -> new NotificationShow(show.allInTurn(), show.turnSeconds(), true);
+                    case NONE -> show;
+                });
+            }
+        });
+        return new Placed(List.copyOf(alerts), Map.copyOf(shows));
+    }
+
+    /** The target of {@code control} on device {@code serial}. */
+    static String target(String serial, String control) {
+        return serial + "|" + control;
+    }
+
+    /** What a template device's {@code control:<index>} is: a display, else a light; NONE for any other control. */
+    private static TemplateKind templateKind(DeviceSave deviceSave, String control) {
+        var index = templateIndex(control);
+        if (index < 0) {
+            return TemplateKind.NONE;
+        }
+        var descriptor = deviceSave.getCapabilities();
+        var layout = descriptor == null ? null : descriptor.layout();
+        var display = layout != null && layout.items().stream().anyMatch(i -> i.index() == index && ("display".equals(i.kind()) || "segmentDisplay".equals(i.kind())));
+        return display ? TemplateKind.DISPLAY : TemplateKind.LIGHT;
+    }
+
+    private enum TemplateKind { NONE, LIGHT, DISPLAY }
+
+    /** The index of {@code control:<index>}, or -1. */
+    static int templateIndex(String control) {
+        if (!control.startsWith(TEMPLATE_CONTROL)) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(control.substring(TEMPLATE_CONTROL.length()));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** How a control of a device drawn from a template is named in its notifications. */
+    public static final String TEMPLATE_CONTROL = "control:";
+
+    /**
+     * The notification control {@code index} of template device {@code serial} shows now, with what it can show in its
+     * text; empty while it shows none.
+     */
+    public Optional<Showing> showingOn(String serial, int index) {
+        var position = templateShown.get(target(serial, TEMPLATE_CONTROL + index));
+        var alerts = placedAlerts;
+        if (position == null || position >= alerts.size()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Showing(alerts.get(position), state.vars(position)));
+    }
+
+    /** A notification a control shows, with what it can show in a display's text. */
+    public record Showing(NotificationAlert alert, NotificationVars vars) {
+    }
+
+    /** What the notification with {@code id} can show in a display's text now, for the text editor's preview. */
+    public NotificationVars varsOf(String id) {
+        var alerts = placedAlerts;
+        for (var i = 0; i < alerts.size(); i++) {
+            if (id.equals(alerts.get(i).id())) {
+                return state.vars(i);
+            }
+        }
+        return NotificationVars.NONE;
     }
 
     private static void wake(@Nullable Thread t) {
@@ -189,16 +320,27 @@ public class AlertService implements IOverrideColorProviderProvider {
         return notificationWatch.sources();
     }
 
-    /** Shows the saved alert at {@code index} for a few seconds; false when there is no such alert. */
+    /** Shows the saved notification at position {@code index} (see {@link #placed}) for a few seconds; false when there is none. */
     public boolean preview(int index) {
-        var configured = save.get().getNotificationAlerts();
-        if (index < 0 || index >= configured.size()) {
+        configure();
+        if (index < 0 || index >= placedAlerts.size()) {
             return false;
         }
-        configure(configured);
         state.preview(index, System.currentTimeMillis() + PREVIEW_MS);
         wake(thread); // show it now rather than at the next tick
         return true;
+    }
+
+    /** Shows the saved notification named {@code id} for a few seconds, on its device's current profile; false when there is none. */
+    public boolean preview(String id) {
+        configure();
+        var alerts = placedAlerts;
+        for (var i = 0; i < alerts.size(); i++) {
+            if (id.equals(alerts.get(i).id())) {
+                return preview(i);
+            }
+        }
+        return false;
     }
 
     private void run() {
@@ -266,7 +408,7 @@ public class AlertService implements IOverrideColorProviderProvider {
     }
 
     private long update(long now) {
-        configure(save.get().getNotificationAlerts());
+        configure();
         if (now - micPolledAt >= MIC_POLL_MS) {
             micPolledAt = now;
             state.onMicUsers(state.hasTrigger(AlertTrigger.MIC_IN_USE) ? micUsage.appsUsingMic() : Set.of(), now);
@@ -274,16 +416,19 @@ public class AlertService implements IOverrideColorProviderProvider {
         if (now - notificationsPolledAt >= NOTIFICATION_POLL_MS) {
             notificationsPolledAt = now;
             if (state.hasTrigger(AlertTrigger.NOTIFICATION)) {
-                state.onNotifications(notificationWatch.newestNotifications(), now);
+                state.onNotificationInfo(notificationWatch.notifications(), now);
             } else {
                 state.forgetNotifications();
             }
         }
         var frame = state.frame(now);
-        if (!frame.indexes().equals(shownIndexes)) {
-            shownIndexes = frame.indexes();
-            alertsLit.fire(new AlertsLitEvent(List.copyOf(frame.indexes())));
+        var alerts = placedAlerts;
+        if (!frame.showing().equals(shownIndexes) || !frame.waiting().equals(shownWaiting)) {
+            shownIndexes = frame.showing();
+            shownWaiting = frame.waiting();
+            alertsLit.fire(new AlertsLitEvent(ids(alerts, frame.showing()), ids(alerts, frame.waiting())));
         }
+        showOnTemplateDevices(alerts, frame.indexes());
         var lit = frame.colors();
         var brightness = frame.brightness();
         var litChanged = !lit.equals(shown) || !brightness.equals(shownBrightness);
@@ -291,10 +436,11 @@ public class AlertService implements IOverrideColorProviderProvider {
         shownBrightness = brightness;
         var serials = new HashSet<String>();
         for (var device : devices.all()) {
-            serials.add(device.getSerialNumber());
-            var changed = litChanged && apply(device, lit, brightness);
+            var serial = device.getSerialNumber();
+            serials.add(serial);
+            var changed = litChanged && apply(device, ofDevice(serial, lit), ofDevice(serial, brightness));
             try {
-                alertLighting.update(device, litOn(device, frame.targets()));
+                alertLighting.update(device, litOn(device, ofDevice(serial, frame.targets())));
             } catch (Exception e) {
                 log.debug("Unable to draw notification lights over the lighting of {}", device.getSerialNumber(), e);
             }
@@ -304,6 +450,57 @@ public class AlertService implements IOverrideColorProviderProvider {
         }
         alertLighting.retain(serials);
         return frame.indexes().isEmpty() && !state.anyEnabled() ? UNTIL_WOKEN : frame.nextTickMs();
+    }
+
+    /** The ids of the notifications at {@code indexes}, in order. */
+    private static List<String> ids(List<NotificationAlert> alerts, Set<Integer> indexes) {
+        return indexes.stream().sorted().filter(i -> i < alerts.size()).map(i -> alerts.get(i).id()).filter(Objects::nonNull).toList();
+    }
+
+    /** Keeps which notification each control of a template device shows, and has a device whose controls changed show it. */
+    private void showOnTemplateDevices(List<NotificationAlert> alerts, Set<Integer> indexes) {
+        var next = new HashMap<String, Integer>();
+        for (var i : indexes) {
+            var target = i < alerts.size() ? alerts.get(i).target() : null;
+            if (target != null && target.contains("|" + TEMPLATE_CONTROL)) {
+                next.put(target, i);
+            }
+        }
+        var previous = templateShown;
+        if (next.equals(previous)) {
+            return;
+        }
+        templateShown = Map.copyOf(next);
+        var changed = new HashSet<String>();
+        next.forEach((target, i) -> {
+            if (!i.equals(previous.get(target))) {
+                changed.add(StringUtils.substringBefore(target, "|"));
+            }
+        });
+        previous.forEach((target, i) -> {
+            if (!next.containsKey(target)) {
+                changed.add(StringUtils.substringBefore(target, "|"));
+            }
+        });
+        changed.forEach(serial -> feedbackRefresh.fire(new FeedbackRefreshEvent(serial)));
+    }
+
+    /** The entries of {@code byTarget} for device {@code serial}, by control. */
+    static <V> Map<String, V> ofDevice(String serial, Map<String, V> byTarget) {
+        var prefix = serial + "|";
+        var result = new HashMap<String, V>();
+        byTarget.forEach((target, v) -> {
+            if (target.startsWith(prefix)) {
+                result.put(target.substring(prefix.length()), v);
+            }
+        });
+        return result;
+    }
+
+    /** The controls of {@code targets} on device {@code serial}. */
+    static Set<String> ofDevice(String serial, Set<String> targets) {
+        var prefix = serial + "|";
+        return targets.stream().filter(t -> t.startsWith(prefix)).map(t -> t.substring(prefix.length())).collect(Collectors.toUnmodifiableSet());
     }
 
     /** Whether one of {@code targets} is a light {@code device} has. */
