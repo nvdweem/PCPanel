@@ -43,6 +43,7 @@ class ObsWebSocketClientTest {
 
     private static Vertx vertx;
     private final List<JsonNode> requests = Collections.synchronizedList(new ArrayList<>());
+    private final List<JsonNode> identified = Collections.synchronizedList(new ArrayList<>());
     private HttpServer server;
     private ObsWebSocketClient client;
 
@@ -141,6 +142,26 @@ class ObsWebSocketClientTest {
     }
 
     @Test
+    void followsWhetherObsRecordsAndStreams() throws Exception {
+        var port = startServer(false);
+        var changes = new java.util.concurrent.ConcurrentHashMap<ObsOutput, ObsOutput.State>();
+        var c = new ObsWebSocketClient(MAPPER, "", connected -> {}, e -> {});
+        c.onOutputChange(changes::put);
+        client = c;
+        c.connect("127.0.0.1", port, CONNECT_TIMEOUT_MS);
+        for (var i = 0; i < 500 && changes.size() < 2; i++) {
+            Thread.sleep(20);
+        }
+
+        assertEquals(new ObsOutput.State(true, false), changes.get(ObsOutput.stream), "a pushed state change");
+        assertEquals(new ObsOutput.State(true, true), changes.get(ObsOutput.record), "a paused recording still runs, though OBS pushes it as inactive");
+        assertTrue((identified.getFirst().path("eventSubscriptions").asInt() & (1 << 6)) != 0, "subscribed to outputs");
+        var states = c.getOutputStates();
+        assertEquals(new ObsOutput.State(true, true), states.get(ObsOutput.record));
+        assertFalse(states.containsKey(ObsOutput.replayBuffer), "an output OBS refuses to report is left out");
+    }
+
+    @Test
     void doesNotConnectWithAWrongPassword() throws Exception {
         var port = startServer(true);
         client = new ObsWebSocketClient(MAPPER, "wrong", c -> {}, e -> {});
@@ -199,7 +220,12 @@ class ObsWebSocketClientTest {
                             ws.close((short) 4009, "Authentication failed.");
                             return;
                         }
+                        identified.add(msg.path("d"));
                         ws.writeTextMessage("{\"op\":2,\"d\":{\"negotiatedRpcVersion\":1}}");
+                        ws.writeTextMessage("{\"op\":5,\"d\":{\"eventType\":\"StreamStateChanged\",\"eventIntent\":64,"
+                                + "\"eventData\":{\"outputActive\":true,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STARTED\"}}}");
+                        ws.writeTextMessage("{\"op\":5,\"d\":{\"eventType\":\"RecordStateChanged\",\"eventIntent\":64,"
+                                + "\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_PAUSED\"}}}");
                     }
                     case 6 -> respond(ws, msg.path("d"));
                     default -> {
@@ -225,6 +251,11 @@ class ObsWebSocketClientTest {
                 inputs.addObject().put("inputName", "Desktop Audio");
                 inputs.addObject().put("inputName", "Mic/Aux");
             }
+            case "GetRecordStatus" -> {
+                status.put("result", true).put("code", 100);
+                d.putObject("responseData").put("outputActive", true).put("outputPaused", true);
+            }
+            case "GetReplayBufferStatus" -> status.put("result", false).put("code", 604).put("comment", "Replay buffer is not enabled.");
             case "SetInputVolume" -> {
                 if (data.has("inputVolumeMul") == data.has("inputVolumeDb")) {
                     status.put("result", false).put("code", 300).put("comment", "You must specify one volume field.");

@@ -43,8 +43,10 @@ class ObsWebSocketClient implements WebSocket.Listener {
     private static final int OP_REQUEST = 6;
     private static final int OP_REQUEST_RESPONSE = 7;
 
-    // EventSubscriptions bit: Inputs (for InputMuteStateChanged)
+    // EventSubscriptions bits: Inputs (for InputMuteStateChanged), Outputs (recording, streaming, virtual camera, replay buffer)
     private static final int EVENT_SUB_INPUTS = 1 << 3;
+    private static final int EVENT_SUB_OUTPUTS = 1 << 6;
+    private static final String OUTPUT_PAUSED = "OBS_WEBSOCKET_OUTPUT_PAUSED";
 
     private static final long REQUEST_TIMEOUT_MS = 5_000;
     private static final double MIN_VOLUME_DB = -97;
@@ -54,6 +56,8 @@ class ObsWebSocketClient implements WebSocket.Listener {
     private final Consumer<Boolean> onConnected;
     private final Consumer<OBSMuteEvent> onMuteChange;
 
+    private volatile java.util.function.BiConsumer<ObsOutput, ObsOutput.State> onOutputChange = (output, state) -> {
+    };
     private volatile WebSocket webSocket;
     private final ConcurrentHashMap<String, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
     private final StringBuilder textBuffer = new StringBuilder();
@@ -173,7 +177,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
         msg.put("op", OP_IDENTIFY);
         var data = msg.putObject("d");
         data.put("rpcVersion", 1);
-        data.put("eventSubscriptions", EVENT_SUB_INPUTS);
+        data.put("eventSubscriptions", EVENT_SUB_INPUTS | EVENT_SUB_OUTPUTS);
         var authNode = hello.path("authentication");
         if (!authNode.isMissingNode() && !authNode.isNull() && password != null && !password.isBlank()) {
             data.put("authentication", computeAuth(password,
@@ -183,8 +187,27 @@ class ObsWebSocketClient implements WebSocket.Listener {
         send(msg);
     }
 
+    /** Tells {@code listener} when an output of OBS starts, stops, pauses or resumes. */
+    public void onOutputChange(java.util.function.BiConsumer<ObsOutput, ObsOutput.State> listener) {
+        onOutputChange = listener;
+    }
+
     private void handleEvent(JsonNode d) {
         var type = d.path("eventType").asText();
+        var output = switch (type) {
+            case "RecordStateChanged" -> ObsOutput.record;
+            case "StreamStateChanged" -> ObsOutput.stream;
+            case "VirtualcamStateChanged" -> ObsOutput.virtualCam;
+            case "ReplayBufferStateChanged" -> ObsOutput.replayBuffer;
+            default -> null;
+        };
+        if (output != null) {
+            var data = d.path("eventData");
+            // OBS pushes a paused recording as inactive, while GetRecordStatus calls it active: a paused one still runs
+            var paused = OUTPUT_PAUSED.equals(data.path("outputState").asText());
+            onOutputChange.accept(output, new ObsOutput.State(paused || data.path("outputActive").asBoolean(), paused));
+            return;
+        }
         if ("InputMuteStateChanged".equals(type)) {
             var data = d.path("eventData");
             onMuteChange.accept(new OBSMuteEvent(
@@ -306,6 +329,22 @@ class ObsWebSocketClient implements WebSocket.Listener {
             }
         }
         return map;
+    }
+
+    /** Whether each output of OBS runs now; an output OBS does not report (a replay buffer that is off in its settings) is left out. */
+    public Map<ObsOutput, ObsOutput.State> getOutputStates() {
+        var states = new java.util.EnumMap<ObsOutput, ObsOutput.State>(ObsOutput.class);
+        var requests = Map.of(ObsOutput.record, "GetRecordStatus", ObsOutput.stream, "GetStreamStatus",
+                ObsOutput.virtualCam, "GetVirtualCamStatus", ObsOutput.replayBuffer, "GetReplayBufferStatus");
+        requests.forEach((output, request) -> {
+            try {
+                var resp = request(request, null);
+                states.put(output, new ObsOutput.State(resp.path("outputActive").asBoolean(), resp.path("outputPaused").asBoolean()));
+            } catch (Exception e) {
+                log.trace("OBS: {} failed: {}", request, e.getMessage());
+            }
+        });
+        return states;
     }
 
     public List<String> getScenes() {

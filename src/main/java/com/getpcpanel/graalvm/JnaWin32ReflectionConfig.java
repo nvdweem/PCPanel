@@ -9,6 +9,7 @@ import com.getpcpanel.integration.program.platform.windows.WinDwmapi;
 import com.getpcpanel.util.gdiplus.GdiPlus;
 import com.getpcpanel.sensors.platform.windows.WinPdh;
 import com.getpcpanel.integration.volume.platform.windows.WinNtDll;
+import com.getpcpanel.integration.volume.platform.windows.WinCombase;
 import com.getpcpanel.integration.volume.platform.windows.WinVersion;
 import com.getpcpanel.sleepdetection.Win32Desktop;
 import com.getpcpanel.sleepdetection.Win32PowerNotify;
@@ -44,6 +45,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WinDwmapi.class,
         WinNtDll.class,
         WinVersion.class,
+        WinCombase.class,
         WinDisplayUser32.class,
         WinDxva2.class,
         WinPdh.class,

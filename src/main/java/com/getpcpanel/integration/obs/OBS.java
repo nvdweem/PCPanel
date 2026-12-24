@@ -52,6 +52,8 @@ public final class OBS implements IntegrationConnection {
     /** Cached source-&gt;muted state, fed by the on-connect snapshot + every InputMuteStateChanged push, so
      *  the mute-color layer reads it without a blocking OBS round-trip (see {@link #getSourcesWithMuteState}). */
     private final Map<String, Boolean> muteStateCache = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Whether OBS records, streams, and so on: the on-connect snapshot, then every state change OBS pushes. */
+    private final Map<ObsOutput, ObsOutput.State> outputs = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Apply OBS connection changes the moment settings are saved — including the initial SaveEvent
@@ -135,6 +137,7 @@ public final class OBS implements IntegrationConnection {
                         muteStateCache.put(event.input(), event.muted());
                         muteEvent.fire(event);
                     });
+            client.onOutputChange(outputs::put);
             client.connect(host, port, CONNECT_TIMEOUT_MS);
             log.info("OBS: connecting to {}:{}", host, port);
         } catch (Exception e) {
@@ -152,9 +155,11 @@ public final class OBS implements IntegrationConnection {
                 // blocking request-response, which would deadlock if run on the ws read thread and froze the
                 // audio-event thread when it used to run there (the bug this whole cache fixes).
                 java.util.concurrent.CompletableFuture.runAsync(() -> primeMuteCache(c));
+                java.util.concurrent.CompletableFuture.runAsync(() -> outputs.putAll(c.getOutputStates()));
             }
         } else {
             muteStateCache.clear();
+            outputs.clear();
         }
     }
 
@@ -186,6 +191,11 @@ public final class OBS implements IntegrationConnection {
 
     public boolean isConnected() {
         return client != null && client.isConnected();
+    }
+
+    /** Whether an output of OBS runs now (and a recording is paused), as OBS last told; off when not connected. */
+    public ObsOutput.State output(ObsOutput output) {
+        return isConnected() ? outputs.getOrDefault(output, ObsOutput.State.OFF) : ObsOutput.State.OFF;
     }
 
     public List<String> getSourcesWithAudio() {

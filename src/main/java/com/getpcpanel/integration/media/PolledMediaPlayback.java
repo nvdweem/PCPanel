@@ -1,0 +1,70 @@
+package com.getpcpanel.integration.media;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.annotation.Nullable;
+
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * A {@link MediaPlayback} that reads its players every {@link #POLL_MILLIS} on a daemon thread of its own, started by
+ * the first {@link #sessions()}. {@link #read()} runs on that thread only.
+ */
+@Log4j2
+public abstract class PolledMediaPlayback implements MediaPlayback {
+    static final long POLL_MILLIS = 1_000;
+    static final long MAX_PAUSE_MILLIS = 60_000;
+    private final AtomicBoolean started = new AtomicBoolean();
+    private volatile List<Session> sessions = List.of();
+
+    /**
+     * Reads the players; throws or returns null when they can't be read now, after which it is called again later, so an
+     * implementation lets go of a connection that failed.
+     */
+    @Nullable
+    protected abstract List<Session> read() throws Exception;
+
+    @Override
+    public List<Session> sessions() {
+        if (started.compareAndSet(false, true)) {
+            Thread.ofPlatform().daemon().name("media-playback").start(this::poll);
+        }
+        return sessions;
+    }
+
+    private void poll() {
+        var failures = 0;
+        while (true) {
+            try {
+                var read = read();
+                if (read == null) {
+                    throw new IllegalStateException("the players are not available");
+                }
+                sessions = read;
+                failures = 0;
+            } catch (LinkageError e) { // the system has no such library: trying again changes nothing
+                log.info("Media playback status can't be read: {}", e.toString());
+                sessions = List.of();
+                return;
+            } catch (Exception e) { // NOSONAR - reading players is optional, it must never take the app down
+                if (failures++ == 0) {
+                    log.info("Media playback status can't be read, trying again: {}", e.toString());
+                }
+                log.debug("Media playback read failed", e);
+                sessions = List.of();
+            }
+            try {
+                Thread.sleep(pauseMillis(failures));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** The wait before the next read: longer after each failure in a row, up to {@link #MAX_PAUSE_MILLIS}. */
+    long pauseMillis(int failures) {
+        return Math.min(POLL_MILLIS << Math.min(failures, 10), MAX_PAUSE_MILLIS);
+    }
+}

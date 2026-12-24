@@ -39,7 +39,7 @@ public class ObsTemplateNamespace implements TemplateNamespace {
 
     @TemplateData
     @RegisterForReflection
-    @TemplateDoc("OBS: connection and source mute state")
+    @TemplateDoc("OBS: connection, recording, streaming and source mute state")
     public static final class Root {
         private final OBS obs;
         private final TemplateScope scope;
@@ -52,6 +52,32 @@ public class ObsTemplateNamespace implements TemplateNamespace {
         @TemplateDoc("Whether it is connected")
         public boolean isConnected() {
             return obs.isConnected();
+        }
+
+        @TemplateDoc("Whether it records (also while the recording is paused)")
+        public boolean isRecording() {
+            return obs.output(ObsOutput.record).active();
+        }
+
+        @TemplateDoc("Whether the recording is paused")
+        public boolean isRecordingPaused() {
+            var state = obs.output(ObsOutput.record);
+            return state.active() && state.paused();
+        }
+
+        @TemplateDoc("Whether it streams")
+        public boolean isStreaming() {
+            return obs.output(ObsOutput.stream).active();
+        }
+
+        @TemplateDoc("Whether the virtual camera is on")
+        public boolean isVirtualCam() {
+            return obs.output(ObsOutput.virtualCam).active();
+        }
+
+        @TemplateDoc("Whether the replay buffer is on")
+        public boolean isReplayBuffer() {
+            return obs.output(ObsOutput.replayBuffer).active();
         }
 
         @TemplateDoc("Audio sources, by name")

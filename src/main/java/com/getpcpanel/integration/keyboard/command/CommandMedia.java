@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import javax.annotation.Nullable;
+
 import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -11,10 +13,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.getpcpanel.commands.command.ButtonAction;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.command.StateReadable;
 import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.integration.keyboard.Keyboard;
+import com.getpcpanel.integration.media.MediaPlayback;
+import com.getpcpanel.integration.media.MediaPlayback.Status;
 import com.getpcpanel.util.CdiHelper;
 
 import lombok.Getter;
@@ -28,12 +33,15 @@ import lombok.ToString;
  * Per-app targeting is a Windows feature, with Spotify also supported on macOS. Default play/pause
  * and track actions use the platform's global media keys (see {@link Keyboard#sendMediaKey}).
  * All platform behavior lives in the {@link Keyboard} backend.
+ *
+ * <p>Its light follows the players ({@link MediaPlayback}): play/pause is lit while nothing plays but a player is paused
+ * or stopped, stop while one plays. With {@link #apps} the first of them that has a player decides.
  */
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("keyboard.media")
 @CommandMeta(label = "Media", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "play", legacyIds = {"com.getpcpanel.commands.command.CommandMedia"})
-public class CommandMedia extends Command implements ButtonAction {
+public class CommandMedia extends Command implements ButtonAction, StateReadable {
     private final VolumeButton button;
     /** Ordered preferred target executables (Windows); empty means always post the global media key. */
     private final List<String> apps;
@@ -67,6 +75,19 @@ public class CommandMedia extends Command implements ButtonAction {
             return;
         }
         CdiHelper.getBean(Keyboard.class).sendMediaKey(button, apps);
+    }
+
+    @Override
+    @Nullable
+    public Boolean readState(String serial, int control) {
+        if (button != VolumeButton.playPause && button != VolumeButton.stop) {
+            return null;
+        }
+        var status = MediaPlayback.status(CdiHelper.getBean(MediaPlayback.class).sessions(), apps);
+        if (status == null) {
+            return null;
+        }
+        return button == VolumeButton.stop ? status == Status.playing : status != Status.playing;
     }
 
     @Override

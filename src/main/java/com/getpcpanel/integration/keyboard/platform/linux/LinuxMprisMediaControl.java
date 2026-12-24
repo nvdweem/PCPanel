@@ -29,9 +29,9 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 final class LinuxMprisMediaControl {
-    private static final String MPRIS_PREFIX = "org.mpris.MediaPlayer2.";
-    private static final String MPRIS_PATH = "/org/mpris/MediaPlayer2";
-    private static final String PLAYER_IFACE = "org.mpris.MediaPlayer2.Player";
+    static final String MPRIS_PREFIX = "org.mpris.MediaPlayer2.";
+    static final String MPRIS_PATH = "/org/mpris/MediaPlayer2";
+    static final String PLAYER_IFACE = "org.mpris.MediaPlayer2.Player";
     private static final AtomicBoolean muteWarned = new AtomicBoolean();
 
     private LinuxMprisMediaControl() {
@@ -99,7 +99,7 @@ final class LinuxMprisMediaControl {
      * Resolve the current user's uid without {@code com.sun.security.auth.module.UnixSystem}, whose JNI
      * library is not reliably present in a native image (#86): the home directory is owned by the uid.
      */
-    private static long currentUid() {
+    static long currentUid() {
         try {
             var home = System.getProperty("user.home");
             if (home != null && Files.getAttribute(Path.of(home), "unix:uid") instanceof Integer uid) {

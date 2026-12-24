@@ -387,7 +387,9 @@ build; `CdiLookupGuardTest` fails on one that isn't.
 (`FeedbackOutputs`, which an open template `MidiDevice` implements): a motor fader or LED ring follows the level of the
 control's dial actions (`LevelReadable`, mapped back through the control's curve by `SoftTakeover.positionFor`), a light
 its button's condition template, else its action's state (`StateReadable`, then the `MuteStateResolver`s), else lit
-while held, and a display its text template (`Profile.outputData`, `OutputSetting`; default `{{ name }}` of the
+while held (OBS actions follow OBS's outputs; a Media play/pause or stop key follows `MediaPlayback`, the players that
+Windows media sessions (WinRT `GlobalSystemMediaTransportControlsSessionManager`, raw vtable calls through `WinCombase`)
+or MPRIS report, read every second on its own thread from the first ask; none on macOS), and a display its text template (`Profile.outputData`, `OutputSetting`; default `{{ name }}` of the
 device's fader, a timecode display the time). It refreshes on a 100 ms tick, started only once such a device connects (and stopped after 5 s without one),
 and on input, profile, save and dark events; the timer reads only what integrations already hold. The device sends only
 what changed, holds its fader while the template's touch control is held (without one, for 300 ms after the fader
