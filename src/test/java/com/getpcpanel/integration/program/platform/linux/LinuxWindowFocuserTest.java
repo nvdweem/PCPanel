@@ -2,9 +2,6 @@ package com.getpcpanel.integration.program.platform.linux;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -13,20 +10,17 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
+import com.getpcpanel.util.os.CannedProcessHelper;
 import com.getpcpanel.integration.program.WindowFocuser.Result;
 import com.getpcpanel.platform.process.LinuxProcessHelper.WindowTool;
 import com.getpcpanel.platform.process.LinuxProcessHelper.WindowTool.Kind;
-import com.getpcpanel.util.os.FakeProcess;
-import com.getpcpanel.util.os.ProcessHelper;
 
 class LinuxWindowFocuserTest {
     private static final WindowTool XDOTOOL = new WindowTool(Kind.XDOTOOL, "xdotool");
     private static final WindowTool KDOTOOL = new WindowTool(Kind.KDOTOOL, "/opt/pcpanel/kdotool");
     private static final WindowTool HYPRCTL = new WindowTool(Kind.HYPRCTL, "hyprctl");
 
-    @TempDir Path dir;
     private List<String> issued;
     /** Canned answers by command line; anything else exits 1 without output, as a tool that found nothing does. */
     private Map<String, String> answers;
@@ -37,19 +31,17 @@ class LinuxWindowFocuserTest {
         issued = Collections.synchronizedList(new ArrayList<>());
         answers = new HashMap<>();
         sut = new LinuxWindowFocuser();
-        sut.processes = new ProcessHelper() {
+        sut.processes = new CannedProcessHelper() {
             @Override
-            public ProcessBuilder builder(String... command) {
-                var line = String.join(" ", command);
+            protected String answer(String line) {
                 issued.add(line);
-                var answer = answers.get(line);
-                return super.builder(answer == null ? FakeProcess.exit(1) : FakeProcess.printFile(answer));
+                return answers.get(line);
             }
         };
     }
 
     @Test
-    void xdotoolActivatesTheFirstWindowOfTheApp() throws IOException {
+    void xdotoolActivatesTheFirstWindowOfTheApp() {
         answer("xdotool search --class ^[sS][pP][oO][tT][iI][fF][yY]$", "62914561\n62914562\n");
         answer("xdotool windowactivate 62914561", "");
 
@@ -64,7 +56,7 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
-    void aClassThatOnlyContainsTheNameCountsWhenNoneIsExact() throws IOException {
+    void aClassThatOnlyContainsTheNameCountsWhenNoneIsExact() {
         answer("xdotool search --class [cC][hH][rR][oO][mM][eE]", "7\n");
         answer("xdotool windowactivate 7", "");
 
@@ -74,7 +66,7 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
-    void aWindowThatWontActivateIsSkipped() throws IOException {
+    void aWindowThatWontActivateIsSkipped() {
         answer("xdotool search --class ^[sS][pP][oO][tT][iI][fF][yY]$", "1\n2\n");
         answer("xdotool windowactivate 2", "");
 
@@ -83,7 +75,7 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
-    void theAppInFrontIsMinimisedWhenAsked() throws IOException {
+    void theAppInFrontIsMinimisedWhenAsked() {
         answer("xdotool search --class ^[sS][pP][oO][tT][iI][fF][yY]$", "1\n2\n");
         answer("xdotool getactivewindow", "2\n");
         answer("xdotool windowminimize 2", "");
@@ -93,7 +85,7 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
-    void anAppBehindAnotherIsBroughtToTheFrontEvenWhenMinimisingIsOn() throws IOException {
+    void anAppBehindAnotherIsBroughtToTheFrontEvenWhenMinimisingIsOn() {
         answer("xdotool search --class ^[sS][pP][oO][tT][iI][fF][yY]$", "1\n");
         answer("xdotool getactivewindow", "9\n");
         answer("xdotool windowactivate 1", "");
@@ -102,7 +94,7 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
-    void kdotoolIsDrivenTheSameWay() throws IOException {
+    void kdotoolIsDrivenTheSameWay() {
         answer("/opt/pcpanel/kdotool search --class ^[sS][pP][oO][tT][iI][fF][yY]$", "{a1}\n");
         answer("/opt/pcpanel/kdotool windowactivate {a1}", "");
 
@@ -117,14 +109,14 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
-    void hyprlandFocusesByClass() throws IOException {
+    void hyprlandFocusesByClass() {
         answer("hyprctl dispatch focuswindow class:(?i)^spotify$", "ok\n");
 
         assertEquals(Result.FOCUSED, sut.focusOrMinimize(HYPRCTL, "spotify", false));
     }
 
     @Test
-    void hyprlandFallsBackToAClassContainingTheName() throws IOException {
+    void hyprlandFallsBackToAClassContainingTheName() {
         answer("hyprctl dispatch focuswindow class:(?i)chrome", "ok\n");
 
         assertEquals(Result.FOCUSED, sut.focusOrMinimize(HYPRCTL, "chrome", false));
@@ -132,14 +124,13 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
-    void hyprlandWithoutAMatchingWindowIsNotRunning() throws IOException {
+    void hyprlandWithoutAMatchingWindowIsNotRunning() {
         answer("hyprctl dispatch focuswindow class:(?i)^spotify$", "No such window found\n");
 
         assertEquals(Result.NOT_RUNNING, sut.focusOrMinimize(HYPRCTL, "spotify", false));
     }
 
-    private void answer(String commandLine, String output) throws IOException {
-        var file = Files.writeString(dir.resolve("answer-" + answers.size()), output);
-        answers.put(commandLine, file.toString());
+    private void answer(String commandLine, String output) {
+        answers.put(commandLine, output);
     }
 }

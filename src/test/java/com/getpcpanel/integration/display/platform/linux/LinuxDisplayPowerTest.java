@@ -2,9 +2,6 @@ package com.getpcpanel.integration.display.platform.linux;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -13,17 +10,14 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
+import com.getpcpanel.util.os.CannedProcessHelper;
 import com.getpcpanel.integration.display.DisplayPower.DisplayInfo;
-import com.getpcpanel.util.os.FakeProcess;
-import com.getpcpanel.util.os.ProcessHelper;
 
 class LinuxDisplayPowerTest {
     private static final String ON = "VCP code 0xd6 (Power mode                    ): DPM: On,  DPMS: Off (sl=0x01)\n";
     private static final String OFF = "VCP code 0xd6 (Power mode                    ): DPM: Off, DPMS: Off (sl=0x04)\n";
 
-    @TempDir Path dir;
     private List<String> issued;
     /** Canned answers by command line; anything else exits 1 without output, as ddcutil does for a display it cannot reach. */
     private Map<String, String> answers;
@@ -36,13 +30,11 @@ class LinuxDisplayPowerTest {
         sut = new LinuxDisplayPower();
         sut.warmer = r -> {
         };
-        sut.processes = new ProcessHelper() {
+        sut.processes = new CannedProcessHelper() {
             @Override
-            public ProcessBuilder builder(String... command) {
-                var line = String.join(" ", command);
+            protected String answer(String line) {
                 issued.add(line);
-                var answer = answers.get(line);
-                return super.builder(answer == null ? FakeProcess.exit(1) : FakeProcess.printFile(answer));
+                return answers.get(line);
             }
         };
     }
@@ -59,7 +51,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void aDisplayThatIsOnIsTurnedOff() throws IOException {
+    void aDisplayThatIsOnIsTurnedOff() {
         answer("ddcutil getvcp d6 --bus 3", ON);
         answer("ddcutil capabilities --bus 3 --verbose", "Unparsed capabilities string: (prot(monitor)vcp(02 10 D6(01 05)))\n");
         answer("ddcutil setvcp d6 5 --bus 3", "");
@@ -70,7 +62,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void withoutReadableCapabilitiesItUsesStandbyOff() throws IOException {
+    void withoutReadableCapabilitiesItUsesStandbyOff() {
         answer("ddcutil getvcp d6 --bus 3", ON);
         answer("ddcutil setvcp d6 4 --bus 3", "");
 
@@ -80,7 +72,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void aDisplayThatIsOffIsTurnedOn() throws IOException {
+    void aDisplayThatIsOffIsTurnedOn() {
         answer("ddcutil getvcp d6 --bus 3", OFF);
         answer("ddcutil setvcp d6 1 --bus 3", "");
 
@@ -90,7 +82,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void displaysMoveTogetherWhileAnyIsOn() throws IOException {
+    void displaysMoveTogetherWhileAnyIsOn() {
         answer("ddcutil getvcp d6 --bus 3", OFF);
         answer("ddcutil getvcp d6 --bus 5", ON);
 
@@ -101,7 +93,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void anUnreachableDisplayIsSkipped() throws IOException {
+    void anUnreachableDisplayIsSkipped() {
         answer("ddcutil getvcp d6 --bus 5", OFF);
 
         sut.toggle(List.of("3", "5"));
@@ -110,7 +102,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void aMonitorThatAlwaysAnswersZeroGoesByWhatWasLastSet() throws IOException {
+    void aMonitorThatAlwaysAnswersZeroGoesByWhatWasLastSet() {
         answer("ddcutil getvcp d6 --bus 3", "VCP code 0xd6 (Power mode                    ): Invalid value (sl=0x00)\n");
         answer("ddcutil setvcp d6 4 --bus 3", "");
         answer("ddcutil setvcp d6 1 --bus 3", "");
@@ -122,7 +114,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void aMonitorThatWentSilentWhenTurnedOffIsStillTurnedOn() throws IOException {
+    void aMonitorThatWentSilentWhenTurnedOffIsStillTurnedOn() {
         answer("ddcutil getvcp d6 --bus 3", ON);
         answer("ddcutil setvcp d6 4 --bus 3", "");
         sut.toggle(List.of("3"));
@@ -135,7 +127,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void capabilitiesAreReadOncePerDisplay() throws IOException {
+    void capabilitiesAreReadOncePerDisplay() {
         answer("ddcutil getvcp d6 --bus 3", ON);
         answer("ddcutil capabilities --bus 3 --verbose", "Unparsed capabilities string: (vcp(D6(01 05)))\n");
 
@@ -146,7 +138,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void aFailedCapabilitiesReadIsTriedAgain() throws IOException {
+    void aFailedCapabilitiesReadIsTriedAgain() {
         answer("ddcutil getvcp d6 --bus 3", ON);
 
         sut.toggle(List.of("3"));
@@ -159,7 +151,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void listingReadsTheCapabilitiesAheadOfAPress() throws IOException {
+    void listingReadsTheCapabilitiesAheadOfAPress() {
         var warmups = new ArrayList<Runnable>();
         sut.warmer = warmups::add;
         answer("ddcutil detect --brief", "Display 1\n   I2C bus:          /dev/i2c-3\n");
@@ -177,7 +169,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void onlyOneCapabilityReadRunsAtATime() throws IOException {
+    void onlyOneCapabilityReadRunsAtATime() {
         var warmups = new ArrayList<Runnable>();
         sut.warmer = warmups::add;
         answer("ddcutil detect --brief", "Display 1\n   I2C bus:          /dev/i2c-3\n");
@@ -194,7 +186,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void aDisplayWhoseCapabilitiesFailedIsNotAskedAgainOnListing() throws IOException {
+    void aDisplayWhoseCapabilitiesFailedIsNotAskedAgainOnListing() {
         var warmups = new ArrayList<Runnable>();
         sut.warmer = warmups::add;
         answer("ddcutil detect --brief", "Display 1\n   I2C bus:          /dev/i2c-3\n");
@@ -211,7 +203,7 @@ class LinuxDisplayPowerTest {
     }
 
     @Test
-    void listsWhatDdcutilDetects() throws IOException {
+    void listsWhatDdcutilDetects() {
         answer("ddcutil detect --brief", """
                 Display 1
                    I2C bus:          /dev/i2c-3
@@ -249,10 +241,8 @@ class LinuxDisplayPowerTest {
         assertEquals(List.of(), sut.list());
     }
 
-    private void answer(String commandLine, String output) throws IOException {
-        var file = Files.createTempFile(dir, "answer", ".txt");
-        Files.writeString(file, output);
-        answers.put(commandLine, file.toString());
+    private void answer(String commandLine, String output) {
+        answers.put(commandLine, output);
     }
 
     private static List<String> tools(Map<String, String> env) {

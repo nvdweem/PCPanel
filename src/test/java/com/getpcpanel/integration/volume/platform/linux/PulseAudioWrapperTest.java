@@ -39,7 +39,7 @@ class PulseAudioWrapperTest {
                 return super.builder(FakeProcess.command(args));
             }
         };
-        sut.timeoutMillis = 2_000;
+        sut.timeoutMillis = "hang".equals(args[0]) ? 2_000 : 15_000; // only a hung pactl is meant to reach it
         return sut;
     }
 

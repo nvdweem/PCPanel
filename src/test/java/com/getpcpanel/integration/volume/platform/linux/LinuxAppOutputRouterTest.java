@@ -3,9 +3,6 @@ package com.getpcpanel.integration.volume.platform.linux;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,10 +10,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import com.getpcpanel.util.os.FakeProcess;
-import com.getpcpanel.util.os.ProcessHelper;
+import com.getpcpanel.util.os.CannedProcessHelper;
+
 
 class LinuxAppOutputRouterTest {
     private static final String SINK_INPUTS = """
@@ -53,31 +49,24 @@ class LinuxAppOutputRouterTest {
             Default Source: alsa_input.pci
             """;
 
-    @TempDir Path dir;
     private List<String> issued;
     private LinuxAppOutputRouter sut;
 
     @BeforeEach
-    void setUp() throws IOException {
+    void setUp() {
         issued = Collections.synchronizedList(new ArrayList<>());
-        var sinkInputs = Files.writeString(dir.resolve("sink-inputs"), SINK_INPUTS);
-        var sinks = Files.writeString(dir.resolve("sinks"), SINKS);
-        var info = Files.writeString(dir.resolve("info"), INFO);
-        var empty = Files.writeString(dir.resolve("empty"), "");
 
         var wrapper = new PulseAudioWrapper();
-        wrapper.processHelper = new ProcessHelper() {
+        wrapper.processHelper = new CannedProcessHelper() {
             @Override
-            public ProcessBuilder builder(String... command) {
-                var line = String.join(" ", command);
+            protected String answer(String line) {
                 issued.add(line);
-                var answer = switch (line) {
-                    case "pactl list sink-inputs" -> sinkInputs;
-                    case "pactl list sinks" -> sinks;
-                    case "pactl info" -> info;
-                    default -> empty;
+                return switch (line) {
+                    case "pactl list sink-inputs" -> SINK_INPUTS;
+                    case "pactl list sinks" -> SINKS;
+                    case "pactl info" -> INFO;
+                    default -> "";
                 };
-                return super.builder(FakeProcess.printFile(answer.toString()));
             }
         };
         sut = new LinuxAppOutputRouter();
