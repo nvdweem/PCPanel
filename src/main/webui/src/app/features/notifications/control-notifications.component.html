@@ -45,7 +45,7 @@
   @for (block of ['own', 'every']; track block) {
     @let b = $any(block);
     @let list = b === 'own' ? value().own : value().every;
-    <section class="block">
+    <section class="block" [class.empty]="!list.length">
       <div class="block-head">
         <span class="block-icon"><pc-icon [name]="b === 'own' ? 'profile-bell' : 'bell'" [size]="b === 'own' ? 18 : 15"></pc-icon></span>
         <span class="block-title">
