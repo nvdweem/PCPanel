@@ -54,6 +54,8 @@ export class DeviceStateService implements OnDestroy {
   readonly lastButton = signal<{ serial: string; button: number; pressed: boolean; at: number } | null>(null);
   /** The most recent physical move of a fader, knob or wheel, for pages that follow which control is used. */
   readonly lastAnalog = signal<{ serial: string; index: number; at: number } | null>(null);
+  /** The steps each control that sends steps (a jog wheel, an encoder) turned since the page loaded, by device and control. */
+  readonly turned = signal<Record<string, Record<number, number>>>({});
   /** The notifications showing now (or having a turn), and those waiting under one that shows, by id. */
   readonly alertsLit = signal<{ showing: string[]; waiting: string[] }>({ showing: [], waiting: [] });
 
@@ -309,6 +311,10 @@ export class DeviceStateService implements OnDestroy {
           analogValues,
         })));
         this.lastAnalog.set({ serial: event.serial, index: event.knob, at: Date.now() });
+        if (event.ticks) {
+          const ticks = event.ticks;
+          this.turned.update(t => ({ ...t, [event.serial]: { ...t[event.serial], [event.knob]: (t[event.serial]?.[event.knob] ?? 0) + ticks } }));
+        }
         return true;
       case 'control_setting_changed':
         this._devices.update(patch(event.serial, d => ({

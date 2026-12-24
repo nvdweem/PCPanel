@@ -125,7 +125,7 @@ public class BrightnessService {
         if (control == null || device == null) {
             return OptionalInt.empty();
         }
-        if (!device.hasKnobRotation(control.index())) {
+        if (!device.hasKnobRotation(control.index()) || device.sendsSteps(control.index())) { // a wheel's position is made up
             // The dial hasn't reported a real position yet (e.g. lighting pushed synchronously on connect,
             // before the first knob read). Fall back to the saved globalBrightness instead of reading the
             // default 0, which would send the whole device dark until the first read lands.

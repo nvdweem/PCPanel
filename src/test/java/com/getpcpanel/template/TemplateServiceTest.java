@@ -32,4 +32,26 @@ class TemplateServiceTest {
     void plainTextIsReturnedAsIs() {
         assertEquals("Music", service.render("Music", TemplateScope.EMPTY, () -> fail("no render for plain text")));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theFocusedAppGivesItsNameAndItsVolume() {
+        var snd = org.mockito.Mockito.mock(com.getpcpanel.integration.volume.platform.ISndCtrl.class);
+        org.mockito.Mockito.when(snd.getFocusApplication()).thenReturn("C:\\Apps\\Spotify.exe");
+        org.mockito.Mockito.when(snd.getAllSessions()).thenReturn(List.of(
+                new com.getpcpanel.integration.volume.platform.AudioSession(null, 7, new java.io.File("C:\\Apps\\Spotify.exe"), "Spotify", null, 0.45f, true)));
+        var instance = (jakarta.enterprise.inject.Instance<com.getpcpanel.integration.volume.platform.ISndCtrl>) org.mockito.Mockito.mock(jakarta.enterprise.inject.Instance.class);
+        org.mockito.Mockito.when(instance.isResolvable()).thenReturn(true);
+        org.mockito.Mockito.when(instance.get()).thenReturn(snd);
+        service.core.sndCtrl = instance;
+
+        assertEquals("Spotify", service.render("{{ focusApp }}", TemplateScope.EMPTY, () -> "fallback"));
+        var focus = (CoreTemplateVariables.FocusAppView) service.core.get("focusApp", TemplateScope.EMPTY);
+        assertEquals(45L, focus.getVolume());
+        assertEquals(true, focus.getMuted());
+
+        org.mockito.Mockito.when(snd.getAllSessions()).thenReturn(List.of());
+        var silent = (CoreTemplateVariables.FocusAppView) service.core.get("focusApp", TemplateScope.EMPTY);
+        assertEquals(null, silent.getVolume(), "no audio: no volume");
+    }
 }

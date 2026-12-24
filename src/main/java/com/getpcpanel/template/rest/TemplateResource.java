@@ -109,13 +109,20 @@ public class TemplateResource {
             default -> baseLayer.effectiveDial(serial, profile, control);
         };
         DialValue dial = null;
-        if (!button && profile != null) {
+        var stepped = !button && devices.getDevice(serial).map(d -> d.sendsSteps(control)).orElse(false);
+        if (!button && profile != null && !stepped) { // a control that sends steps has no position to show
             var setting = baseLayer.effectiveKnobSetting(serial, profile, control);
             var raw = devices.getDevice(serial).map(d -> d.getKnobRotation(control)).orElse(0);
             dial = new DialValue(setting, curves.forControl(setting), raw);
         }
         Object value;
-        if (kind.equals("overlay")) {
+        if (stepped) { // what its actions set: the level they read back
+            var level = commands == null ? null : commands.getCommands().stream().filter(com.getpcpanel.commands.command.LevelReadable.class::isInstance)
+                                                       .map(c -> ((com.getpcpanel.commands.command.LevelReadable) c).readLevel(serial, control))
+                                                       .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            value = level == null ? null : kind.equals("overlay") ? (Object) Math.round(level * 100f)
+                    : TemplateFunctions.normalize(ValueInterpolator.translate(level, min, max, formula));
+        } else if (kind.equals("overlay")) {
             value = dial == null ? null : Math.round(dial.getValue(null, 0f, 100f));
         } else {
             var position = dial == null ? 1d : dial.getValue(null, 0f, 1f);

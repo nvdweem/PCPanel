@@ -226,6 +226,15 @@ public abstract class Device {
 
     public abstract int getKnobRotation(int knob);
 
+    /**
+     * Whether {@code knob} sends steps rather than a position (a jog wheel, an encoder without ends). Its position is
+     * made up from the steps, only for what needs one; anything that acts on or shows a level uses the steps.
+     */
+    public boolean sendsSteps(int knob) {
+        var descriptor = descriptor();
+        return descriptor != null && descriptor.analogInputs().stream().anyMatch(a -> a.index() == knob && a.kind() == com.getpcpanel.device.descriptor.AnalogKind.ENCODER);
+    }
+
     /** Whether {@code knob} has reported a real value yet (vs. the default-0 it reads before any input). */
     public boolean hasKnobRotation(int knob) {
         return knobsSeen.contains(knob);

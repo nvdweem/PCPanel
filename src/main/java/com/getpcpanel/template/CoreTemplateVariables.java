@@ -14,6 +14,7 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
+import com.getpcpanel.integration.volume.platform.AudioSession;
 
 import io.quarkus.arc.All;
 import io.quarkus.qute.TemplateData;
@@ -41,8 +42,8 @@ public class CoreTemplateVariables {
     Object get(String name, TemplateScope scope) {
         return switch (name) {
             case "value" -> scope.value();
-            case "percent" -> scope.dial() == null ? null : Math.round(scope.dial().getValue(null, 0f, 100f));
-            case "raw" -> scope.dial() == null ? null : scope.dial().value();
+            case "percent" -> percent(scope);
+            case "raw" -> scope.dial() == null || scope.dial().steps() != null ? null : scope.dial().value(); // a wheel has no position
             case "name" -> scope.name() != null ? scope.name().get() : automaticName(scope);
             case "muted" -> muted(scope);
             case "device" -> device(scope).map(DeviceView::new).orElse(null);
@@ -51,6 +52,20 @@ public class CoreTemplateVariables {
             case "focusApp" -> focusApp();
             default -> null;
         };
+    }
+
+    /** Where the control stands, 0–100: for a control that sends steps, the level its steps set, not a position. */
+    @Nullable
+    private static Long percent(TemplateScope scope) {
+        var dial = scope.dial();
+        if (dial == null) {
+            return null;
+        }
+        if (dial.steps() != null) {
+            var level = dial.stepLevel(scope.commands());
+            return level == null ? null : (long) Math.round(level * 100f);
+        }
+        return (long) Math.round(dial.getValue(null, 0f, 100f));
     }
 
     private Optional<Device> device(TemplateScope scope) {
@@ -84,12 +99,55 @@ public class CoreTemplateVariables {
     }
 
     @Nullable
-    private String focusApp() {
+    private FocusAppView focusApp() {
         if (!sndCtrl.isResolvable()) {
             return null;
         }
-        var app = sndCtrl.get().getFocusApplication();
-        return StringUtils.isBlank(app) ? null : StringUtils.removeEndIgnoreCase(new File(app).getName(), ".exe");
+        var snd = sndCtrl.get();
+        var app = snd.getFocusApplication();
+        if (StringUtils.isBlank(app)) {
+            return null;
+        }
+        var file = new File(app).getName();
+        var session = snd.getAllSessions().stream()
+                         .filter(s -> s.matches(app) || s.executable() != null && file.equalsIgnoreCase(s.executable().getName()))
+                         .findFirst().orElse(null);
+        return new FocusAppView(StringUtils.removeEndIgnoreCase(file, ".exe"), session);
+    }
+
+    /** The focused application: its name, and its volume and mute when it plays audio. */
+    @TemplateData
+    @RegisterForReflection
+    public static final class FocusAppView {
+        private final String name;
+        @Nullable private final AudioSession session;
+
+        FocusAppView(String name, @Nullable AudioSession session) {
+            this.name = name;
+            this.session = session;
+        }
+
+        @TemplateDoc("Name")
+        public String getName() {
+            return name;
+        }
+
+        @TemplateDoc("Volume, 0–100; empty when it plays no audio")
+        @Nullable
+        public Long getVolume() {
+            return session == null ? null : (long) Math.round(session.volume() * 100);
+        }
+
+        @TemplateDoc("Muted; empty when it plays no audio")
+        @Nullable
+        public Boolean getMuted() {
+            return session == null ? null : session.muted();
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
     }
 
     @TemplateData

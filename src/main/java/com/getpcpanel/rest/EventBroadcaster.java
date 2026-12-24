@@ -201,7 +201,7 @@ public class EventBroadcaster {
     }
 
     public void onKnobRotate(@Observes KnobRotateEvent event) {
-        broadcast(new WsKnobEvent(event.serialNum(), event.knob(), event.value()));
+        broadcast(new WsKnobEvent(event.serialNum(), event.knob(), event.value(), event.ticks()));
     }
 
     public void onButtonPress(@Observes ButtonPressEvent event) {

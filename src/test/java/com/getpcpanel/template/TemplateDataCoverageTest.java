@@ -79,6 +79,7 @@ class TemplateDataCoverageTest {
         var roots = new ArrayList<Class<?>>();
         roots.add(CoreTemplateVariables.DeviceView.class);
         roots.add(CoreTemplateVariables.ControlView.class);
+        roots.add(CoreTemplateVariables.FocusAppView.class);
         for (var type : AppLikeMapper.scanProjectClasses()) {
             if (TemplateNamespace.class.isAssignableFrom(type) && !type.isInterface() && !Modifier.isAbstract(type.getModifiers())) {
                 var ctor = type.getDeclaredConstructor();

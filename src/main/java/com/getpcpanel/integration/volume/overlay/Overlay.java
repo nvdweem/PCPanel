@@ -133,7 +133,7 @@ public class Overlay {
         // never runs) and kill the input thread, freezing ALL hardware control. So isolate it: on any failure,
         // log and move on.
         try {
-            var value = barValue(event.vol());
+            var value = barValue(event.vol(), event.cmd());
             showDebounced(value, () -> determineIconImage(event), this::shouldShow);
         } catch (Throwable t) {
             log.warn("Overlay failed to handle control event; ignoring (hardware control is unaffected)", t);
@@ -141,7 +141,12 @@ public class Overlay {
     }
 
     /** Where the bar stands for a control reading (0..1), or -1 without one. */
-    private float barValue(@Nullable DialValue vol) {
+    private float barValue(@Nullable DialValue vol, @Nullable Commands commands) {
+        // a control that sends steps (a jog wheel) shows the level its steps set, not where the wheel happens to be
+        var stepped = vol == null ? null : vol.stepLevel(commands);
+        if (stepped != null) {
+            return stepped;
+        }
         // The log/linear scale only shapes our own custom-rendered bar (Windows). On Linux the
         // desktop's native OSD shows the true volume, so the scale doesn't apply there (the setting
         // is disabled in the UI) — always report the real linear level.
@@ -163,10 +168,10 @@ public class Overlay {
             if (vol == null) {
                 return;
             }
-            var takeover = barValue(new DialValue(vol.settings(), event.position()));
+            var takeover = barValue(new DialValue(vol.settings(), event.position()), null);
             var cai = determineIconImage(event.control());
             var name = takeoverName(cai.name, takeover, save.get().isOverlayTakeoverText());
-            overlay.show(new OverlayContent(barValue(vol), cai.icon, name, cai.barColorCss, takeover));
+            overlay.show(new OverlayContent(barValue(vol, null), cai.icon, name, cai.barColorCss, takeover));
         } catch (Throwable t) {
             log.warn("Overlay failed to show a takeover hint; ignoring (hardware control is unaffected)", t);
         }
@@ -271,7 +276,8 @@ public class Overlay {
             Supplier<String> detected = () -> targetName(data);
             var name = overlayName(setting, slot, detected, (template, derived) -> {
                 var scope = event.templateScope().withName(derived);
-                var percent = event.vol() == null ? null : Math.round(event.vol().getValue(null, 0f, 100f));
+                var stepped = event.vol() == null ? null : event.vol().stepLevel(data);
+                var percent = event.vol() == null ? null : stepped != null ? Math.round(stepped * 100f) : Math.round(event.vol().getValue(null, 0f, 100f));
                 return templates.render(template, scope.withValue(percent), () -> template);
             });
             return new CommandAndIcon(data, icon, name, OverlaySlot.hasOwnName(setting, slot), barColorFromLight(event));

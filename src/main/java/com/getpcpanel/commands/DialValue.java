@@ -37,6 +37,24 @@ public record DialValue(
         return steps == null ? this : new DialValue(settings, value, steps.plus(more));
     }
 
+    /**
+     * For a control that sends steps: the level (0..1) its steps move the first of {@code commands} with a level to,
+     * which is what it shows rather than its position; null for a control with a position, or without such an action.
+     */
+    @Nullable
+    public Float stepLevel(@Nullable Commands commands) {
+        if (steps == null || commands == null) {
+            return null;
+        }
+        for (var cmd : commands.getCommands()) {
+            var level = steps.level(cmd);
+            if (level != null) {
+                return level;
+            }
+        }
+        return null;
+    }
+
     @SuppressWarnings("NumericCastThatLosesPrecision")
     public int getValue(@Nullable Command cmd) {
         return (int) getValue(cmd, 0f, 100f);

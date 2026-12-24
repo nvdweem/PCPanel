@@ -63,8 +63,8 @@ interface ItemVM {
   height: number;
   rotation: number;
   pct: number;
-  /** A wheel's turn in degrees: its 0–255 position is one full turn, so a wheel that wraps around turns on. */
-  turn: number;
+  /** A wheel's or encoder's turn in degrees, following the steps it turned: it has no ends, so it turns on. */
+  turn: number | null;
   clickKind: ControlKind | null;
   selected: boolean;
   /** A button that switches the device to the function the drawing shows: drawn pressed in, as on the device. */
@@ -110,6 +110,21 @@ function litLeds(level: number, count: number): number {
 }
 
 /** A ring's LED count: its own (3–32, as the template validator allows), else a V-Pot's. */
+/** Steps a jog wheel turns per full turn of its drawing. */
+const WHEEL_STEPS_PER_TURN = 64;
+/** Steps an encoder turns per full turn of its drawing: about its detents. */
+const ENCODER_STEPS_PER_TURN = 24;
+
+/**
+ * A wheel's or encoder's turn in degrees, by the steps it turned: it has no ends, so the drawing turns on however far
+ * the level it sets has gone. Before its first step a wheel shows its position, an encoder (null) its level.
+ */
+function turnOf(kind: string, steps: number | undefined, value: number): number | null {
+  if (kind === 'wheel') return steps === undefined ? value * 360 / 256 : steps * 360 / WHEEL_STEPS_PER_TURN;
+  if (kind === 'encoder') return steps === undefined ? null : steps * 360 / ENCODER_STEPS_PER_TURN;
+  return 0;
+}
+
 function ledCount(count: number | undefined | null): number {
   return count ? Math.max(3, Math.min(32, Math.round(count))) : RING_LEDS;
 }
@@ -231,10 +246,10 @@ function ringLayout(count: number): RingLed[] {
               <circle [attr.cx]="led.x" [attr.cy]="led.y" [attr.r]="led.r" [class.lit]="$index < it.litLeds"></circle>
             }
           </svg>
-          <pc-knob [value]="it.pct" [size]="minSide(it) * 0.62" [off]="true" [glow]="false"></pc-knob>
+          <pc-knob [value]="it.pct" [turn]="it.kind === 'encoder' ? it.turn : null" [size]="minSide(it) * 0.62" [off]="true" [glow]="false"></pc-knob>
         </div>
       } @else {
-        <pc-knob [value]="it.pct" [size]="minSide(it)" [off]="true" [glow]="false"></pc-knob>
+        <pc-knob [value]="it.pct" [turn]="it.kind === 'encoder' ? it.turn : null" [size]="minSide(it)" [off]="true" [glow]="false"></pc-knob>
       }
     </ng-template>
   `,
@@ -485,6 +500,7 @@ export class TemplateDeviceComponent {
     const scale = BASE_SCALE;
     const shown = this.shown();
     const pointed = this.pointed();
+    const turned = this.preview() || !s ? undefined : this.state.turned()[s.serial];
     return l.items.filter(it => shownIn(it, shown)).map(it => {
       const clickKind = clickKindOf(it.kind);
       return {
@@ -492,7 +508,7 @@ export class TemplateDeviceComponent {
         buttonColor: hexOrNull(it.buttonColor), lightColor: hexOrNull(it.lightColor), lit: lightState(lights?.[it.index]),
         left: it.x * scale, top: it.y * scale, width: it.w * scale, height: it.h * scale, rotation: it.rotation ?? 0,
         pct: analogPct(values ? values[it.index] : s?.analogValues?.[it.index]),
-        turn: it.kind === 'wheel' ? ((values ? values[it.index] : s?.analogValues?.[it.index]) ?? 0) * 360 / 256 : 0,
+        turn: turnOf(it.kind, turned?.[it.index], (values ? values[it.index] : s?.analogValues?.[it.index]) ?? 0),
         litLeds: litLeds(s?.outputLevels?.[it.index] ?? 0, ledCount(it.ringLeds)),
         leds: ringLayout(ledCount(it.ringLeds)),
         meterSegments: it.kind === 'meter' ? meterSegments(it.segments ?? 8, s?.outputLevels?.[it.index] ?? values?.[it.index] ?? 0) : [],

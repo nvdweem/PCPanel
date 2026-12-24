@@ -185,12 +185,12 @@ public class DeviceHolder {
     /**
      * Re-runs the dials holding such a command at their current position. {@code initial} runs them as a sync rather
      * than a movement: no overlay, and "no volume jumps" does not hold them back. A dial that has not reported its
-     * position yet is left to its own first reading.
+     * position yet is left to its own first reading, and a control that sends steps has no position to run them at.
      */
     public <T extends Command> void triggerCommandsOf(Class<T> clazz, Function<EntryStream<DeviceAndDial, T>, EntryStream<DeviceAndDial, T>> chain, boolean initial) {
         buildCommandStream(clazz)
                 .chain(chain)
-                .forKeyValue((idAndDial, cmd) -> getDevice(idAndDial.id()).filter(d -> d.hasKnobRotation(idAndDial.dial())).ifPresent(device -> {
+                .forKeyValue((idAndDial, cmd) -> getDevice(idAndDial.id()).filter(d -> d.hasKnobRotation(idAndDial.dial()) && !d.sendsSteps(idAndDial.dial())).ifPresent(device -> {
                     var current = device.getKnobRotation(idAndDial.dial());
                     eventBus.fire(new DeviceCommunicationHandler.KnobRotateEvent(idAndDial.id(), idAndDial.dial(), current, initial));
                 }));

@@ -46,7 +46,9 @@ export class PcKnobComponent {
   readonly animDuration = input<string>('0s');
   readonly breathMin = input<number>(0.18);
 
-  readonly angle = computed(() => -135 + Math.max(0, Math.min(100, this.value())) * 2.7);
+  /** For a knob without ends (an encoder): the pointer's angle in degrees, instead of following the value. */
+  readonly turn = input<number | null>(null);
+  readonly angle = computed(() => this.turn() ?? -135 + Math.max(0, Math.min(100, this.value())) * 2.7);
   readonly inset = computed(() => Math.round(this.size() * 0.16));
 
   readonly ringColor = computed(() =>
