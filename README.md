@@ -1,8 +1,8 @@
 # PCPanel — Community Edition
 
-Turn the knobs, sliders and buttons on your PCPanel into physical
-controls for everything on your PC: per-app volume, your microphone, Discord voice, OBS scenes,
-media playback, keyboard shortcuts and more.
+Turn the knobs, faders and buttons of your MIDI controller or PCPanel into physical controls for
+everything on your PC: per-app volume, your microphone, Discord voice, OBS scenes, media playback,
+keyboard shortcuts and more.
 
 <p align="center">
   <!-- Size the badge by width, not height: GitHub's README sanitizer rewrites height="N" into
@@ -12,10 +12,11 @@ media playback, keyboard shortcuts and more.
   <a href="https://pcpanel.app/"><img alt="Download and install PCPanel for Windows, macOS or Linux" width="374" src="https://img.shields.io/badge/⬇_Download_%26_Install-2ea043?style=for-the-badge"></a>
 </p>
 
-This is **third-party, community-maintained** software for PCPanel hardware. It is a drop-in
-alternative to the official app that adds features and bug fixes requested by the community.
+This is free, open-source, **community-maintained** software. It started as an alternative to the
+official app for PCPanel devices, and works just as well with a MIDI controller such as the
+Behringer X-TOUCH ONE: motor faders move along, buttons light up and displays name what you control.
 
-> **Not affiliated with PCPanel (formerly getpcpanel.com).** This project's version numbering is
+> **Not affiliated with PCPanel (formerly getpcpanel.com) or Behringer.** This project's version numbering is
 > independent — it started at 1.0 from a fork of the official 2.2.1 release.
 
 ![The PCPanel configuration window — the on-screen layout mirrors the physical device](docs/images/main-window.png)
@@ -25,33 +26,43 @@ alternative to the official app that adds features and bug fixes requested by th
 
 ## What it does
 
-A PCPanel is a small USB desk controller with knobs, sliders and buttons — many with RGB lighting.
-On its own the hardware does nothing; this app is the brain that decides what each control should do.
+A desk controller has knobs, faders and buttons, often with lights, but on its own it does nothing
+to your PC. This app is the brain that decides what each control should do.
 
-You bind each knob, slider and button to an action, and the app translates physical movement into
+You bind each knob, fader and button to an action, and the app translates physical movement into
 real changes on your system in real time:
 
 - **Per-application volume** — give Discord, Spotify, your game and your browser each their own
-  physical knob. Mute with a button press.
+  physical knob. Mute with a button press, or press a button to choose another playing app for a dial.
 - **Device & default-output control** — set the volume of any output/input device, toggle mute, or
   flip the Windows default playback device from a button.
 - **"Focused app" volume** — one knob that always controls whatever window you're currently using.
 - **Media & keyboard** — play/pause/skip, send any keystroke or shortcut combo, launch or close a
   program.
-- **RGB lighting** — pick colors per control, with effects, and a global brightness knob whose
+- **Feedback on the device** — on a MIDI controller, motor faders, LED rings and meters follow the
+  real level, button lights show mute, play or recording, and displays show a name, a level or any
+  text you write with `{{ … }}` templates.
+- **Banks** — give controls several sets of actions and switch them all with one button, so a fader
+  and its mute button go from your game to your chat together.
+- **Notifications** — let a control light up or blink for a new message, a flashing taskbar button or
+  a live microphone, or show it on a display.
+- **RGB lighting** — pick colors per control, with effects and a music visualizer, and a global brightness knob whose
   level follows the dial across every profile.
 - **Profiles** — keep different mappings for gaming, streaming and work, and switch between them
   from a button, automatically on app focus, or by turning a single dial through its ranges (a
   "stepped switch"). A **base layer** profile supplies fallback actions, lighting and mute colors
   for any control your other profiles leave unset.
+- **Setups** — start a profile from a ready-made setup, or share your own as a file or in the
+  [discussions](https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups).
+  Passwords and tokens are left out.
 - **Integrations** — drive **OBS** (scenes, source mute/volume, and streaming, recording, virtual
-  camera and replay-buffer controls), **Voicemeeter**, Elgato **Wave Link** (incl. routing the
+  camera and replay-buffer controls), **Voicemeeter**, SteelSeries **Sonar**, Elgato **Wave Link** (incl. routing the
   focused app's volume to its Wave Link channel) and **Home Assistant** (run any action from a
   button, or map a dial to a value such as a light's brightness or color temperature). Send to
   anything with generic **HTTP request**, **MQTT publish** and **OSC send** actions — a dial maps its
   position into the request via `{{ value }}`.
 - **Discord voice** — mute/deafen yourself or locally mute another member, set your mic or output
-  volume (or how loud you hear a specific person), join or leave a voice channel, share your screen
+  volume, step through the people in your voice channel and set how loud you hear each one, join or leave a voice channel, share your screen
   and toggle your camera — all from your knobs and buttons, with the mute color following your live
   Discord state. You register your own free Discord app once (the settings page walks you through it).
 
@@ -66,7 +77,7 @@ much changes:
 
 ![Configuring a knob: its action slots, with the app volume action opened](docs/images/bind-control.png)
 
-Light the device however you like: the whole panel solid, rainbow, wave or breathing, or every
+Light a PCPanel however you like: the whole panel solid, rainbow, wave or breathing, or every
 control on its own — a fixed color, a gradient that follows the volume, the live audio level, or a
 sensor reading such as CPU load. The on-screen device shows the colors as you set them:
 
@@ -74,24 +85,25 @@ sensor reading such as CPU load. The on-screen device shows the colors as you se
 
 ### Supported hardware
 
-The PCPanel **Mini**, **Pro** and **RGB** are all supported out of the box, with zero setup — just
-plug in over USB (no drivers required; the device is a standard USB HID peripheral). The PCPanel
-**Maple** connects over serial.
+**MIDI controllers.** Click **+** next to your devices, choose *MIDI*, your controller and a template:
 
-The app is no longer PCPanel-only. A generalized **device layer** lets other controllers drive the
-same actions through the same UI, described by their capabilities (which knobs/sliders/buttons they
-have, their value ranges, and any lights):
+- **Behringer X-TOUCH ONE** — its template is included, for its standard Mackie Control mode, with
+  the motor fader, display, meter, jog wheel and buttons laid out as on the device.
+- **Your own controller** — the template builder adds each control you move or press. Lay it out like
+  the real device, choose what its lights and displays show, and share the template with others in
+  [Templates and setups](https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups).
 
-- **Deej** *(untested)* — the open-source Arduino [serial volume mixer](https://github.com/omriharel/deej).
-  Add it by choosing its serial port; each slider binds to the same actions as a PCPanel dial. (Deej
-  is sliders only — no buttons or lights.) Tried it? Tell us how it went in the
-  [discussions](https://github.com/nvdweem/PCPanel/discussions).
+**PCPanel.** The **Mini**, **Pro** and **RGB** work as soon as you plug them in over USB, with no
+drivers to install. The **Maple** connects over serial: add it with **+** and pick its port.
 
-Have another controller you'd like to use? [Request support](https://github.com/nvdweem/PCPanel/discussions/new?category=ideas)
-and tell us what it is and how it connects.
+**Deej** *(untested)*. The open-source Arduino
+[serial volume mixer](https://github.com/omriharel/deej): choose its serial port and each slider takes
+the same actions as any other dial. Tried it? Tell us how it went in the
+[discussions](https://github.com/nvdweem/PCPanel/discussions).
 
-PCPanel hardware keeps its tailored, zero-configuration experience; PCPanel simply becomes one of
-several device "providers".
+You can use several devices at once. Have another controller you'd like to use?
+[Request support](https://github.com/nvdweem/PCPanel/discussions/new?category=ideas) and tell us what
+it is and how it connects.
 
 ## Download & install
 
@@ -131,7 +143,7 @@ to control the volume of apps that run elevated.
 
 ### Linux
 
-Device access needs a udev rule (granting your user access to the device's
+A PCPanel needs a udev rule (granting your user access to the device's
 `hidraw` node) and a couple of helper packages; the `.deb` installs the rule for you, but **AppImage,
 Flatpak and manual installs must add it themselves**. The AppImage and (when installed from the hosted
 repository's `.flatpakref`) the Flatpak update themselves in place. Full instructions, including
@@ -144,7 +156,7 @@ switching work, along with per-application and focused-app volume on macOS 14.4 
 ad-hoc signed but not notarized, so macOS asks for a one-time approval before opening it. See the
 [macOS guide](https://pcpanel.app/mac/) for installation and required permissions.
 
-## Migrating from the official app
+## Migrating from the official PCPanel app
 
 On first launch the app looks for a profile from the official software and offers to import it. If
 that doesn't happen automatically, or you want to redo it later, copy the settings file manually:
@@ -180,7 +192,7 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 ## Privacy
 
 PCPanel has no accounts, analytics or telemetry. Your configuration stays on your computer (see
-[Migrating from the official app](#migrating-from-the-official-app) for where). It only connects to other
+[Migrating from the official PCPanel app](#migrating-from-the-official-pcpanel-app) for where). It only connects to other
 computers in these cases:
 
 - **Update checks:** on startup (unless you turn it off in Settings) it asks GitHub
