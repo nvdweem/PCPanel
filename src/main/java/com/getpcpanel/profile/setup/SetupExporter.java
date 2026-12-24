@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.NotificationAlert;
@@ -106,6 +107,9 @@ public class SetupExporter {
         var curves = options.curves().stream().filter(c -> c != null && used.contains(c.id())).toList();
         if (!curves.isEmpty()) {
             setup.set("curves", mapper.valueToTree(curves));
+        }
+        if (!profile.getBanks().isEmpty()) {
+            setup.set("bankOrder", mapper.valueToTree(ProfileBanks.order(profile)));
         }
         var notifications = notifications(ids, options.notifications(), review);
         if (!notifications.isEmpty()) {

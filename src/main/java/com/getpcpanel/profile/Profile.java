@@ -49,6 +49,11 @@ public class Profile {
     /** A control's further banks of actions, by control index; read by the feedback thread. */
     private Map<Integer, ControlBanks> banks = new ConcurrentHashMap<>();
     /**
+     * The names of the profile's banks in order, for next and previous bank and the order of every control's chips; a
+     * control's first bank in this order is its own actions. Null in a save from before banks were shared by name.
+     */
+    @Nullable private List<String> bankOrder;
+    /**
      * The notifications of each control on this profile only, by control as in {@code DeviceSave.notifications}, top first;
      * they come above the device's notifications for every profile.
      */
@@ -182,6 +187,7 @@ public class Profile {
     /** The actions of every further bank of every control, for code that looks for any use of a target. */
     public StreamEx<Commands> bankCommands() {
         return StreamEx.ofValues(banks).nonNull().flatCollection(ControlBanks::getBanks).nonNull()
-                       .flatMap(b -> StreamEx.of(b.getDialData(), b.getButtonData())).nonNull();
+                       .flatMap(b -> StreamEx.of(b.getDialData(), b.getButtonData(), b.getDblButtonData(), b.getHoldButtonData(), b.getReleaseButtonData()))
+                       .nonNull();
     }
 }

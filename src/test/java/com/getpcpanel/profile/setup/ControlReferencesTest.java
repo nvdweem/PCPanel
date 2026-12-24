@@ -34,7 +34,7 @@ class ControlReferencesTest {
     @Test
     void controlReferencesBecomeIdsAndThisControlStays() throws Exception {
         var tree = JSON.readTree("""
-                {"dial":[{"_type":"profile.select-bank","control":2,"bank":"next"},{"_type":"discord.select-user","control":-1}]}""");
+                {"dial":[{"_type":"volume.choose-app","control":2},{"_type":"discord.select-user","control":-1}]}""");
 
         refs.toIds(tree, Map.of(2, "fader")::get);
 
@@ -45,7 +45,7 @@ class ControlReferencesTest {
     @Test
     void idsBecomeThisInstallsIndices() throws Exception {
         var tree = JSON.readTree("""
-                {"dial":[{"_type":"profile.select-bank","control":"fader","bank":"next"}]}""");
+                {"dial":[{"_type":"volume.choose-app","control":"fader"}]}""");
 
         var unresolved = refs.toIndices(tree, Map.of("fader", 7)::get);
 
@@ -56,7 +56,7 @@ class ControlReferencesTest {
     @Test
     void anActionNamingAControlTheDeviceLacksIsDropped() throws Exception {
         var tree = JSON.readTree("""
-                {"dial":[{"_type":"profile.select-bank","control":"wheel"},{"_type":"keyboard.media","button":"playPause"}]}""");
+                {"dial":[{"_type":"volume.choose-app","control":"wheel"},{"_type":"keyboard.media","button":"playPause"}]}""");
 
         var unresolved = refs.toIndices(tree, Map.<String, Integer>of()::get);
 

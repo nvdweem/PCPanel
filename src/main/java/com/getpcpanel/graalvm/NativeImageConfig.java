@@ -557,6 +557,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         NotificationAlert.AlertEffect.class,
         NotificationShow.class,
         AlertResource.ControlNotificationsDto.class,
+        com.getpcpanel.device.rest.DeviceResource.BankRenameDto.class,
         // Pushed over the WebSocket as "alerts_lit"; not reached by the REST or Command walks.
         WsAlertsLitEvent.class,
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.

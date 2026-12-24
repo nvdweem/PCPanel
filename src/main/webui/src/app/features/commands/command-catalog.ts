@@ -242,11 +242,8 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: 'profile.select-bank',
-    buildEmpty: () => ({ _type: 'profile.select-bank', control: -1, bank: 'next' }),
-    fields: [
-      { kind: 'control', key: 'control', label: 'Control', defaultLabel: 'This control' },
-      { kind: 'select-live', key: 'bank', label: 'Bank', source: 'banks' },
-    ],
+    buildEmpty: () => ({ _type: 'profile.select-bank', bank: 'next' }),
+    fields: [{ kind: 'select-live', key: 'bank', label: 'Bank', source: 'banks' }],
   },
   {
     type: P + 'CommandAnalogBands',

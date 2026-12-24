@@ -397,18 +397,22 @@ Sonar actions; Voicemeeter and OBS levels are not (a DLL read and an uncached va
 for the feedback thread, and a template device fires its input events after releasing its lock, so input never waits on
 a refresh. Controls with a `FocusDependent` action are refreshed on focus changes, not on the tick.
 
-**Banks (`profile/BankService`, `BankSwitcher`):** a control can hold further banks of actions (`Profile.banks`,
-`ControlBanks`: the control's own actions are the first bank, named `firstName`; each further `Bank` has dial actions and
-optionally its own press actions). Which bank runs is kept in memory only (`BankService`, per device and control, every
-run starts on the first), so a switch writes nothing. `BaseLayerService.effectiveDial/effectiveButton/effectiveDialData`
-resolve the active bank (an index past the banks is the first), so everything that reads a control's actions through
-them follows it, the startup sync included; code that looks for any use of a target (`EverythingElse`,
-`VolumeCoordinatorService`, `SonarService`) also scans every bank (`Profile.bankCommands`). *Select bank*
-(`CommandSelectBank`) switches the next, previous or first bank, or one by id, of its own control or another
-(`TemplateContext`; "this control" on a control without banks is the device's one control with banks), firing `BankChangedEvent`; editing a control's banks keeps it on the bank it runs (`BankService.follow`); the overlay names the bank and a template device's display shows it by
-default. The control page edits a further bank's dial and press actions through the same save as the control's own
-(`ControlAssignmentsUpdateDto.banks`). Choosing an app for a dial that runs a further bank writes into that bank
-(`BaseLayerService.setActiveBankDial`).
+**Banks (`profile/ProfileBanks`, `BankService`, `BankSwitcher`):** a bank is a name; banks with the same name on the
+controls of a profile are the same bank. Every control with actions can have banks (`Profile.banks`, `ControlBanks`: the
+control's own actions are its first bank, named `firstName`; each further `Bank` has all five slots, a slot without
+actions being null). `Profile.bankOrder` holds the profile's banks in order; `ProfileBanks.normalize` keeps every control's
+banks in that order (a control's first bank in it becomes its own actions) and the order to the names a control has.
+A profile has one active bank (`BankService`, in memory per device and profile, so a profile keeps it while another runs
+and every run starts on the first). `BaseLayerService.effective*` resolve a control's slot in the active bank, else its
+first bank when it lacks that bank; an empty slot falls back to the base layer's same control in the same bank, so
+everything that reads a control's actions through them follows the bank, the outputs and startup sync included. Code
+that looks for any use of a target (`EverythingElse`, `VolumeCoordinatorService`, `SonarService`) also scans every bank
+(`Profile.bankCommands`). *Select bank* (`CommandSelectBank`) switches the profile's next, previous or first bank, or one
+by name, firing `BankChangedEvent`; the overlay names the bank and
+a template device's display shows it by default. The control page edits a bank's slots through the same save as the control's own
+(`ControlAssignmentsUpdateDto.banks`); renaming (`PUT …/banks/rename`, also in Select bank actions, and for a base layer bank in the profiles without their own bank of that name) and the order
+(`PUT …/banks/order`) are per profile and resend the snapshot (`ProfileSnapshotDto.bankOrder`). Choosing an app for a dial
+that runs a further bank writes into that bank (`BaseLayerService.setActiveBankDial`). Setups carry `bankOrder`. Templates read `{{ bank.name }}` (the active bank), `bank.control` (the bank this control runs) and `bank.all` (`BankTemplateNamespace`).
 
 **Setups (`profile/setup/`):** a setup is a profile's actions as JSON others can import (`formatVersion` 1, `target`:
 `pcpanel:<DeviceType>`, `deej:<sliders>`, `midi-template:<id>`, else `<provider>:<kind>`; `controls` keyed by stable

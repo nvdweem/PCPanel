@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.NotificationAlert;
@@ -27,6 +28,8 @@ public record ProfileSnapshotDto(
         Map<Integer, KnobSetting> knobSettings,
         Map<Integer, OutputSetting> outputData,
         Map<Integer, ControlBanks> banks,
+        // The profile's banks in order (ProfileBanks.order).
+        List<String> bankOrder,
         // The notifications of each control on this profile only, by control (knob:<n>, slider:<n>, logo, control:<index>).
         Map<String, List<NotificationAlert>> notifications
 ) {
@@ -41,6 +44,7 @@ public record ProfileSnapshotDto(
                 profile.getKnobSettings(),
                 profile.getOutputData(),
                 profile.getBanks(),
+                ProfileBanks.order(profile),
                 profile.getNotifications()
         );
     }

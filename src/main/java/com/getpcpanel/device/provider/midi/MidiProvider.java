@@ -684,15 +684,27 @@ public class MidiProvider implements DeviceProvider {
                         var banks = profile.getBanks().get(idx);
                         if (banks != null && !entry.getValue()[1]) {
                             for (var bank : banks.getBanks()) {
-                                changed |= bank.getButtonData() != null;
+                                changed |= bank.getButtonData() != null || bank.getDblButtonData() != null
+                                        || bank.getHoldButtonData() != null || bank.getReleaseButtonData() != null;
                                 bank.setButtonData(null);
+                                bank.setDblButtonData(null);
+                                bank.setHoldButtonData(null);
+                                bank.setReleaseButtonData(null);
                             }
                         }
                     }
                     if (entry.getValue()[1]) {
                         changed |= profile.getDialData().remove(idx) != null;
                         changed |= profile.getKnobSettings().remove(idx) != null;
-                        changed |= profile.getBanks().remove(idx) != null;
+                        var banks = profile.getBanks().get(idx);
+                        if (banks != null && !entry.getValue()[0]) { // still a button: its banks keep their presses
+                            for (var bank : banks.getBanks()) {
+                                changed |= bank.getDialData() != null;
+                                bank.setDialData(null);
+                            }
+                        } else {
+                            changed |= profile.getBanks().remove(idx) != null;
+                        }
                     }
                 }
             }

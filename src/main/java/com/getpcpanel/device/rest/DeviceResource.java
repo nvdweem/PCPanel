@@ -3,7 +3,10 @@ package com.getpcpanel.device.rest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+
+import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -13,13 +16,16 @@ import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.integration.device.BrightnessService;
 import com.getpcpanel.profile.BankService;
 import com.getpcpanel.profile.DeviceSave;
+import com.getpcpanel.profile.BankChangedEvent;
 import com.getpcpanel.profile.LightingChangedToDefaultEvent;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.OutputSetting;
+import com.getpcpanel.rest.EventBroadcaster;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent.Kinds;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent;
 import com.getpcpanel.rest.EventBroadcaster.BanksChangedEvent;
@@ -56,6 +62,7 @@ import one.util.streamex.StreamEx;
 @Consumes(MediaType.APPLICATION_JSON)
 public class DeviceResource {
     @Inject BankService bankService;
+    @Inject EventBroadcaster broadcaster;
     @Inject DeviceHolder deviceHolder;
     @Inject SaveService saveService;
     @Inject BrightnessService brightnessService;
@@ -462,16 +469,12 @@ public class DeviceResource {
         }
 
         if (update.banks() != null) {
-            var deviceSave = saveService.get().getDeviceSave(serial);
-            if (deviceSave != null && (profileName.equals(deviceSave.getCurrentProfileName()) || profile.isBaseLayer())) { // the banks it runs
-                bankService.follow(serial, index, profile.getBanks().get(index), update.banks());
-            }
-            if ((update.banks().getBanks() == null || update.banks().getBanks().isEmpty()) && StringUtils.isBlank(update.banks().getFirstName())) {
-                profile.getBanks().remove(index);
-            } else {
+            if (ProfileBanks.hasBanks(update.banks())) {
                 profile.getBanks().put(index, update.banks());
+            } else {
+                profile.getBanks().remove(index);
             }
-            eventBus.fire(new BanksChangedEvent(serial, profileName, index, profile.getBanks().get(index)));
+            banksChanged(serial, profile, ProfileBanks.normalize(profile));
             changed = true;
         }
 
@@ -487,5 +490,76 @@ public class DeviceResource {
         }
 
         return Response.ok().build();
+    }
+
+    /** The body of a bank rename: the bank's name and the name it gets. */
+    public record BankRenameDto(String from, String to) {
+    }
+
+    /**
+     * Renames a bank on every control of the profile, and in its Select bank actions; 409 when the name is taken. A bank
+     * of the base layer is renamed for the profiles that use it from there too.
+     */
+    @PUT
+    @Path("/{serial}/profiles/{profile}/banks/rename")
+    public Response renameBank(@PathParam("serial") String serial, @PathParam("profile") String profileName, BankRenameDto rename) {
+        var profile = getProfile(serial, profileName);
+        if (!ProfileBanks.rename(profile, rename.from(), rename.to())) {
+            return Response.status(Response.Status.CONFLICT).build();
+        }
+        var to = rename.to().strip();
+        bankService.renamed(serial, profileName, rename.from(), to);
+        if (profile.isBaseLayer()) {
+            renameInherited(serial, profile, rename.from(), to);
+        }
+        banksChanged(serial, profile, Set.of());
+        eventBus.fire(new BankChangedEvent(serial, profileName, to));
+        saveService.save();
+        return Response.ok().build();
+    }
+
+    /**
+     * Follows a rename of a base layer bank in the device's other profiles: their Select bank actions and the bank they
+     * run. A profile with a bank of its own by the old name means that one, and keeps it.
+     */
+    private void renameInherited(String serial, Profile baseLayer, String from, String to) {
+        for (var other : saveService.get().getDeviceSave(serial).getProfiles()) {
+            if (other == baseLayer || ProfileBanks.order(other).stream().anyMatch(from::equalsIgnoreCase)) {
+                continue;
+            }
+            ProfileBanks.renameInActions(other, bank -> bank.equalsIgnoreCase(from) ? to : bank);
+            bankService.renamed(serial, other.getName(), from, to);
+        }
+    }
+
+    /** Puts the profile's banks in this order: next and previous bank go through it, and every control's chips follow it. */
+    @PUT
+    @Path("/{serial}/profiles/{profile}/banks/order")
+    public Response orderBanks(@PathParam("serial") String serial, @PathParam("profile") String profileName, List<String> order) {
+        var profile = getProfile(serial, profileName);
+        banksChanged(serial, profile, ProfileBanks.reorder(profile, order == null ? List.of() : order));
+        saveService.save();
+        return Response.ok().build();
+    }
+
+    /**
+     * Tells what follows a profile's banks: the controls whose own actions became another bank's ({@code swapped}) send
+     * their actions, every control its banks, and the page a new snapshot with the bank order.
+     */
+    private void banksChanged(String serial, Profile profile, Set<Integer> swapped) {
+        var name = profile.getName();
+        for (var control : swapped) {
+            eventBus.fire(new AssignmentChangedEvent(serial, name, Kinds.dial, control, orEmpty(profile.getDialData().get(control))));
+            eventBus.fire(new AssignmentChangedEvent(serial, name, Kinds.button, control, orEmpty(profile.getButtonData().get(control))));
+            eventBus.fire(new AssignmentChangedEvent(serial, name, Kinds.dblbutton, control, orEmpty(profile.getDblButtonData().get(control))));
+            eventBus.fire(new AssignmentChangedEvent(serial, name, Kinds.releasebutton, control, orEmpty(profile.getReleaseButtonData().get(control))));
+            eventBus.fire(new AssignmentChangedEvent(serial, name, Kinds.holdbutton, control, orEmpty(profile.getHoldButtonData().get(control))));
+        }
+        profile.getBanks().forEach((control, banks) -> eventBus.fire(new BanksChangedEvent(serial, name, control, banks)));
+        broadcaster.resend(serial);
+    }
+
+    private static Commands orEmpty(@Nullable Commands commands) {
+        return commands == null ? Commands.EMPTY : commands;
     }
 }

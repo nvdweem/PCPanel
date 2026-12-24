@@ -196,6 +196,7 @@ class MuteColorService implements IOverrideColorProviderProvider {
         var merged = new HashMap<>(baseLayer.effectiveDialData(serial, profile));
         var pressed = new TreeSet<>(profile.getButtonData().keySet());
         pressed.addAll(baseLayer.bankedControls(serial, profile)); // a bank can bring press actions of its own
+        baseLayer.baseLayer(serial).ifPresent(base -> pressed.addAll(base.getButtonData().keySet())); // and the base layer
         for (var idx : pressed) {
             var button = baseLayer.effectiveButton(serial, profile, idx);
             if (Commands.hasCommands(button)) {

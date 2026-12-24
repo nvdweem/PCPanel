@@ -2,8 +2,10 @@ package com.getpcpanel.profile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -36,17 +38,84 @@ class BankResolutionTest {
         service.banks = banks;
         active = new Profile();
         active.setName("active");
+        // the fader: Game (its own actions), Chat, Music
         active.setDialData(0, cmds("first"));
         active.setButtonData(0, cmds("first-press"));
-        active.getBanks().put(0, new ControlBanks("Game", List.of(
+        active.getBanks().put(0, new ControlBanks("Game", new ArrayList<>(List.of(
                 new Bank("b2", "Chat", cmds("second"), null),
-                new Bank("b3", "Music", cmds("third"), cmds("third-press")))));
+                new Bank("b3", "Music", cmds("third"), cmds("third-press"))))));
+        // a button: Game and Chat, each with a press, double press, hold and release of its own
+        active.setButtonData(4, cmds("mute"));
+        active.setHoldButtonData(4, cmds("mute-hold"));
+        var chat = new Bank("b4", "Chat", null, cmds("mute-alice"));
+        chat.setDblButtonData(cmds("dbl-alice"));
+        chat.setHoldButtonData(cmds("hold-alice"));
+        chat.setReleaseButtonData(cmds("release-alice"));
+        active.getBanks().put(4, new ControlBanks("Game", new ArrayList<>(List.of(chat))));
+        active.setBankOrder(new ArrayList<>(List.of("Game", "Chat", "Music")));
+    }
+
+    private void select(String name) {
+        banks.setActive(SERIAL, active.getName(), name);
+    }
+
+    @Test
+    void firstBankIsTheControlsOwnActions() {
+        assertEquals("first", nameOf(service.effectiveDial(SERIAL, active, 0)));
+        assertEquals("Game", service.activeBankName(SERIAL, active));
+    }
+
+    @Test
+    void theActiveBankSwitchesEveryControlThatHasIt() {
+        select("Chat");
+
+        assertEquals("second", nameOf(service.effectiveDial(SERIAL, active, 0)));
+        assertEquals("second", nameOf(service.effectiveDialData(SERIAL, active).get(0)));
+        assertEquals("mute-alice", nameOf(service.effectiveButton(SERIAL, active, 4)));
+        assertEquals("dbl-alice", nameOf(service.effectiveDblButton(SERIAL, active, 4)));
+        assertEquals("hold-alice", nameOf(service.effectiveHoldButton(SERIAL, active, 4)));
+        assertEquals("release-alice", nameOf(service.effectiveReleaseButton(SERIAL, active, 4)));
+    }
+
+    @Test
+    void aControlWithoutTheActiveBankRunsItsFirst() {
+        select("Music");
+
+        assertEquals("third", nameOf(service.effectiveDial(SERIAL, active, 0)));
+        assertEquals("mute", nameOf(service.effectiveButton(SERIAL, active, 4)));
+        assertEquals("mute-hold", nameOf(service.effectiveHoldButton(SERIAL, active, 4)));
+        assertEquals("Game", service.activeBankName(SERIAL, active, 4));
+        assertEquals("Music", service.activeBankName(SERIAL, active, 0));
+    }
+
+    @Test
+    void aBankSlotWithoutActionsDoesNothing() {
+        select("Chat");
+
+        assertFalse(Commands.hasCommands(service.effectiveButton(SERIAL, active, 0)));
+    }
+
+    @Test
+    void aControlWithoutBanksKeepsItsActions() {
+        active.setDialData(9, cmds("plain"));
+        select("Chat");
+
+        assertEquals("plain", nameOf(service.effectiveDial(SERIAL, active, 9)));
+        assertNull(service.activeBankName(SERIAL, active, 9));
+    }
+
+    @Test
+    void aBankNoLongerThereIsTheFirst() {
+        select("Gone");
+
+        assertEquals("Game", service.activeBankName(SERIAL, active));
+        assertEquals("first", nameOf(service.effectiveDial(SERIAL, active, 0)));
     }
 
     @Test
     void aPressThatSwitchedBanksIsStillThatControlsPress() {
         var ran = service.effectiveButton(SERIAL, active, 0);
-        banks.setActive(SERIAL, 0, 2); // the press selected the next bank
+        select("Music");
 
         assertTrue(service.isPress(SERIAL, active, 0, ran));
         assertTrue(service.isPress(SERIAL, active, 0, service.effectiveButton(SERIAL, active, 0)));
@@ -54,77 +123,58 @@ class BankResolutionTest {
     }
 
     @Test
+    void anEmptyControlFallsBackToTheBaseLayerInTheSameBank() {
+        var base = baseLayer();
+        base.setDialData(5, cmds("base-own"));
+        base.getBanks().put(5, new ControlBanks("Game", new ArrayList<>(List.of(new Bank("bb", "Chat", cmds("base-chat"), null)))));
+
+        assertEquals("base-own", nameOf(service.effectiveDial(SERIAL, active, 5)));
+        select("Chat");
+        assertEquals("base-chat", nameOf(service.effectiveDial(SERIAL, active, 5)));
+        assertEquals("Chat", service.activeBankName(SERIAL, active, 5));
+    }
+
+    @Test
+    void theBaseLayersBanksCanBeSelected() {
+        var base = baseLayer();
+        base.getBanks().put(5, new ControlBanks("Game", new ArrayList<>(List.of(new Bank("bb", "Base bank", cmds("base"), null)))));
+
+        assertEquals(List.of("Game", "Chat", "Music", "Base bank"), service.bankOrder(SERIAL, active));
+        select("Base bank");
+        assertEquals("base", nameOf(service.effectiveDial(SERIAL, active, 5)));
+        assertEquals("first", nameOf(service.effectiveDial(SERIAL, active, 0)));
+    }
+
+    @Test
     void choosingAnAppIntoABaseLayerBankChangesOnlyTheActiveProfile() {
+        var base = baseLayer();
+        var baseBank = new Bank("bb", "Chat", cmds("base"), null);
+        base.getBanks().put(5, new ControlBanks("Game", new ArrayList<>(List.of(baseBank))));
+        select("Chat");
+
+        assertFalse(service.setActiveBankDial(SERIAL, active, 5, cmds("chosen")), "the caller writes the control's own actions");
+        active.setDialData(5, cmds("chosen"));
+
+        assertEquals("base", nameOf(baseBank.getDialData()));
+        assertEquals("chosen", nameOf(service.effectiveDial(SERIAL, active, 5)));
+    }
+
+    private Profile baseLayer() {
         var base = new Profile();
         base.setName("base");
         base.setBaseLayer(true);
-        var baseBank = new Bank("bb", "Base bank", cmds("base"), null);
-        base.getBanks().put(5, new ControlBanks("Own", List.of(baseBank)));
         var save = new Save();
         var deviceSave = new DeviceSave(save, "pcpanel", () -> com.getpcpanel.profile.dto.LightingConfig.createAllColor("#000000"));
         deviceSave.getProfiles().add(base);
         save.getDevices().put(SERIAL, deviceSave);
         service.saveService = org.mockito.Mockito.mock(SaveService.class);
         org.mockito.Mockito.when(service.saveService.get()).thenReturn(save);
-        banks.setActive(SERIAL, 5, 1);
-
-        assertTrue(service.bankedControls(SERIAL, active).contains(5), "the base layer's banked control counts");
-        assertTrue(service.setActiveBankDial(SERIAL, active, 5, cmds("chosen")));
-
-        assertEquals("base", nameOf(baseBank.getDialData()));
-        assertEquals("chosen", nameOf(active.getBanks().get(5).getBanks().getFirst().getDialData()));
-        assertEquals("chosen", nameOf(service.effectiveDial(SERIAL, active, 5)));
-    }
-
-    @Test
-    void firstBankIsTheControlsOwnActions() {
-        assertEquals("first", nameOf(service.effectiveDial(SERIAL, active, 0)));
-    }
-
-    @Test
-    void activeBankReplacesTheDialActions() {
-        banks.setActive(SERIAL, 0, 2);
-
-        assertEquals("third", nameOf(service.effectiveDial(SERIAL, active, 0)));
-        assertEquals("third", nameOf(service.effectiveDialData(SERIAL, active).get(0)));
-    }
-
-    @Test
-    void bankWithoutPressActionsKeepsTheControls() {
-        banks.setActive(SERIAL, 0, 1);
-
-        assertEquals("first-press", nameOf(service.effectiveButton(SERIAL, active, 0)));
-        banks.setActive(SERIAL, 0, 2);
-        assertEquals("third-press", nameOf(service.effectiveButton(SERIAL, active, 0)));
-    }
-
-    @Test
-    void anIndexPastTheBanksIsTheFirstBank() {
-        banks.setActive(SERIAL, 0, 7);
-
-        assertEquals("first", nameOf(service.effectiveDial(SERIAL, active, 0)));
-        assertEquals(0, service.activeBank(SERIAL, active, 0));
-    }
-
-    @Test
-    void namesOfTheActiveBank() {
-        assertEquals("Game", service.activeBankName(SERIAL, active, 0));
-        banks.setActive(SERIAL, 0, 1);
-        assertEquals("Chat", service.activeBankName(SERIAL, active, 0));
-        assertEquals(null, service.activeBankName(SERIAL, active, 5));
-    }
-
-    @Test
-    void stepWrapsAround() {
-        assertEquals(1, banks.step(SERIAL, 0, 3, 1));
-        assertEquals(2, banks.step(SERIAL, 0, 3, 1));
-        assertEquals(0, banks.step(SERIAL, 0, 3, 1));
-        assertEquals(2, banks.step(SERIAL, 0, 3, -1));
+        return base;
     }
 
     @Test
     void writingTheDialOfARunningBankChangesThatBank() {
-        banks.setActive(SERIAL, 0, 1);
+        select("Chat");
 
         assertTrue(service.setActiveBankDial(SERIAL, active, 0, cmds("chosen")));
 
@@ -141,6 +191,17 @@ class BankResolutionTest {
     void bankCommandsCoverEveryBank() {
         var names = active.bankCommands().map(BankResolutionTest::nameOf).toList();
 
-        assertTrue(names.containsAll(List.of("second", "third", "third-press")));
+        assertTrue(names.containsAll(List.of("second", "third", "third-press", "dbl-alice", "hold-alice", "release-alice")));
+    }
+
+    @Test
+    void theBankVariableNamesTheActiveBankAndTheControls() {
+        select("Music");
+        var root = new BankTemplateNamespace.Root(service, SERIAL, active, 4);
+
+        assertEquals("Music", root.getName());
+        assertEquals("Game", root.getControl(), "the button lacks Music");
+        assertEquals(List.of("Game", "Chat", "Music"), root.getAll());
+        assertEquals("Music", root.toString());
     }
 }

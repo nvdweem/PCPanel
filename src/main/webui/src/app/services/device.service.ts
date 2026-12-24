@@ -172,6 +172,16 @@ export class DeviceService {
     return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/${seg(profile)}/controls/${seg(index)}`, update);
   }
 
+  /** Renames a bank on every control of the profile. */
+  renameBank(serial: string, profile: string, from: string, to: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/${seg(profile)}/banks/rename`, { from, to });
+  }
+
+  /** Puts the profile's banks in this order. */
+  orderBanks(serial: string, profile: string, order: string[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/${seg(profile)}/banks/order`, order);
+  }
+
   // Lighting
   getLighting(serial: string): Observable<LightingConfig> {
     return this.http.get<LightingConfig>(`${this.base}/${seg(serial)}/lighting`);

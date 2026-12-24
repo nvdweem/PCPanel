@@ -1,16 +1,14 @@
 package com.getpcpanel.profile;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SortedSet;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
+import java.util.function.Function;
 
 import javax.annotation.Nullable;
-
-import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.profile.dto.Bank;
@@ -80,89 +78,125 @@ public class BaseLayerService {
     }
 
     // ── instance API (resolves the base layer from persistence) ──────────────────
-    /** The control's dial actions: those of its active bank. */
+    /** The control's dial actions in the profile's active bank, else in the base layer's. */
     @Nullable
     public Commands effectiveDial(String serial, Profile active, int knob) {
-        var bank = activeBankEntry(serial, active, knob);
-        if (bank != null) {
-            return bank.getDialData() == null ? Commands.EMPTY : bank.getDialData();
-        }
-        return effectiveDial(active, fallbackFor(serial, active), knob);
+        return resolve(serial, active, knob, Bank::getDialData, Profile::getDialData);
     }
 
-    /** The control's press actions: those of its active bank when the bank has its own. */
+    /** The control's single press in the profile's active bank, else in the base layer's. */
     public Commands effectiveButton(String serial, Profile active, int button) {
-        var bank = activeBankEntry(serial, active, button);
-        if (bank != null && bank.getButtonData() != null) {
-            return bank.getButtonData();
+        var commands = resolve(serial, active, button, Bank::getButtonData, Profile::getButtonData);
+        return commands == null ? Commands.EMPTY : commands;
+    }
+
+    @Nullable
+    public Commands effectiveDblButton(String serial, Profile active, int button) {
+        return resolve(serial, active, button, Bank::getDblButtonData, Profile::getDblButtonData);
+    }
+
+    @Nullable
+    public Commands effectiveReleaseButton(String serial, Profile active, int button) {
+        return resolve(serial, active, button, Bank::getReleaseButtonData, Profile::getReleaseButtonData);
+    }
+
+    @Nullable
+    public Commands effectiveHoldButton(String serial, Profile active, int button) {
+        return resolve(serial, active, button, Bank::getHoldButtonData, Profile::getHoldButtonData);
+    }
+
+    /**
+     * A slot of a control: the profile's actions in its active bank (the control's first bank when it lacks the active
+     * one); when that is empty, the base layer's actions for the control in the same bank.
+     */
+    @Nullable
+    private Commands resolve(String serial, Profile active, int control, Function<Bank, Commands> inBank, Function<Profile, Map<Integer, Commands>> own) {
+        var name = activeBankName(serial, active);
+        var commands = slot(active, control, name, inBank, own);
+        var base = Commands.hasCommands(commands) ? null : fallbackFor(serial, active);
+        if (base == null) {
+            return commands;
         }
-        return effectiveButton(active, fallbackFor(serial, active), button);
+        var fallback = slot(base, control, name, inBank, own);
+        return Commands.hasCommands(fallback) ? fallback : commands;
+    }
+
+    @Nullable
+    private static Commands slot(Profile profile, int control, @Nullable String bank, Function<Bank, Commands> inBank, Function<Profile, Map<Integer, Commands>> own) {
+        var banks = profile.getBanks().get(control);
+        var index = ProfileBanks.indexOf(banks, bank);
+        return index > 0 ? inBank.apply(banks.getBanks().get(index - 1)) : own.apply(profile).get(control);
     }
 
     /**
      * Whether {@code commands} are the press actions of {@code button} in any of its banks: a press that switched the
-     * control's bank ran the actions of the bank it left.
+     * bank ran the actions of the bank it left.
      */
     public boolean isPress(String serial, Profile active, int button, @Nullable Commands commands) {
         if (commands == null) {
             return false;
         }
-        if (commands == effectiveButton(active, fallbackFor(serial, active), button)) {
-            return true;
+        for (var profile : StreamEx.of(active, fallbackFor(serial, active)).nonNull()) {
+            if (commands == profile.getButtonData().get(button)) {
+                return true;
+            }
+            var banks = profile.getBanks().get(button);
+            if (banks != null && banks.getBanks().stream().anyMatch(b -> b != null && b.getButtonData() == commands)) {
+                return true;
+            }
         }
-        var banks = controlBanks(serial, active, button);
-        return banks != null && banks.getBanks() != null && banks.getBanks().stream().anyMatch(b -> b != null && b.getButtonData() == commands);
+        return false;
     }
 
     /** The banks the control runs: the active profile's, else the base layer's; null when it has none. */
     @Nullable
     public ControlBanks controlBanks(String serial, Profile active, int control) {
         var own = active.getBanks().get(control);
-        if (own != null && !own.getBanks().isEmpty()) {
+        if (ProfileBanks.hasBanks(own)) {
             return own;
         }
         var base = fallbackFor(serial, active);
         var inherited = base == null ? null : base.getBanks().get(control);
-        return inherited != null && !inherited.getBanks().isEmpty() ? inherited : null;
+        return ProfileBanks.hasBanks(inherited) ? inherited : null;
     }
 
-    /** The index of the bank the control runs, 0 for its own actions; an index past its banks is the first bank. */
-    public int activeBank(String serial, Profile active, int control) {
-        var cb = controlBanks(serial, active, control);
-        if (cb == null || banks == null) {
-            return 0;
+    /** The profile's banks in order, then those only the base layer has. */
+    public List<String> bankOrder(String serial, Profile active) {
+        return ProfileBanks.order(active, fallbackFor(serial, active));
+    }
+
+    /** The name of the profile's active bank: the one last selected, else its first; null when it has no banks. */
+    @Nullable
+    public String activeBankName(String serial, Profile active) {
+        var order = bankOrder(serial, active);
+        if (order.isEmpty()) {
+            return null;
         }
-        var index = banks.activeIndex(serial, control);
-        return index > 0 && index <= cb.getBanks().size() ? index : 0;
+        var chosen = banks == null ? null : banks.active(serial, active.getName());
+        return chosen == null ? order.getFirst() : order.stream().filter(chosen::equalsIgnoreCase).findFirst().orElse(order.getFirst());
+    }
+
+    /** The index of the bank the control runs, 0 for its first one (its own actions). */
+    public int activeBank(String serial, Profile active, int control) {
+        return Math.max(0, ProfileBanks.indexOf(controlBanks(serial, active, control), activeBankName(serial, active)));
     }
 
     /** The name of the bank the control runs, or null when the control has no banks. */
     @Nullable
     public String activeBankName(String serial, Profile active, int control) {
         var cb = controlBanks(serial, active, control);
-        if (cb == null) {
-            return null;
-        }
-        var index = activeBank(serial, active, control);
-        var name = index == 0 ? cb.getFirstName() : cb.getBanks().get(index - 1).getName();
-        return StringUtils.defaultIfBlank(name, "Bank " + (index + 1));
+        return cb == null ? null : ProfileBanks.name(cb, activeBank(serial, active, control));
     }
 
     /**
-     * Puts {@code commands} in place of the dial actions of the bank the control runs, when that is a further bank; false
-     * when it runs its own actions, which the caller writes as usual.
+     * Puts {@code commands} in place of the dial actions of the bank the control runs, when that is a further bank of
+     * the profile's own; false otherwise, and the caller writes the control's own actions as usual.
      */
     public boolean setActiveBankDial(String serial, Profile active, int control, Commands commands) {
-        var index = activeBank(serial, active, control);
-        var banks = index == 0 ? null : controlBanks(serial, active, control);
-        if (banks == null) {
+        var banks = active.getBanks().get(control);
+        var index = ProfileBanks.indexOf(banks, activeBankName(serial, active));
+        if (index <= 0) {
             return false;
-        }
-        if (active.getBanks().get(control) != banks) { // the base layer's banks: the active profile takes a copy of its own
-            banks = new ControlBanks(banks.getFirstName(), banks.getBanks().stream()
-                                                               .map(b -> new Bank(b.getId(), b.getName(), b.getDialData(), b.getButtonData()))
-                                                               .collect(Collectors.toCollection(ArrayList::new)));
-            active.getBanks().put(control, banks);
         }
         banks.getBanks().get(index - 1).setDialData(commands);
         return true;
@@ -178,37 +212,25 @@ public class BaseLayerService {
         return banked;
     }
 
-    @Nullable
-    private Bank activeBankEntry(String serial, Profile active, int control) {
-        var index = activeBank(serial, active, control);
-        return index == 0 ? null : controlBanks(serial, active, control).getBanks().get(index - 1);
-    }
-
-    @Nullable
-    public Commands effectiveDblButton(String serial, Profile active, int button) {
-        return effectiveDblButton(active, fallbackFor(serial, active), button);
-    }
-
-    @Nullable
-    public Commands effectiveReleaseButton(String serial, Profile active, int button) {
-        return effectiveReleaseButton(active, fallbackFor(serial, active), button);
-    }
-
-    @Nullable
-    public Commands effectiveHoldButton(String serial, Profile active, int button) {
-        return effectiveHoldButton(active, fallbackFor(serial, active), button);
-    }
-
+    /** A dial's settings come from the profile whose actions it runs. */
     public KnobSetting effectiveKnobSetting(String serial, Profile active, int knob) {
-        return effectiveKnobSetting(active, fallbackFor(serial, active), knob);
+        var base = fallbackFor(serial, active);
+        var name = activeBankName(serial, active);
+        if (base == null || Commands.hasCommands(slot(active, knob, name, Bank::getDialData, Profile::getDialData))
+                || !Commands.hasCommands(slot(base, knob, name, Bank::getDialData, Profile::getDialData))) {
+            return active.getKnobSettings(knob);
+        }
+        return base.getKnobSettings(knob);
     }
 
     public Map<Integer, Commands> effectiveDialData(String serial, Profile active) {
-        var base = fallbackFor(serial, active);
-        var data = effectiveDialData(active, base);
+        var data = effectiveDialData(active, fallbackFor(serial, active));
         for (var control : bankedControls(serial, active)) {
-            if (activeBank(serial, active, control) > 0) {
-                data.put(control, effectiveDial(serial, active, control));
+            var commands = effectiveDial(serial, active, control);
+            if (commands == null) {
+                data.remove(control);
+            } else {
+                data.put(control, commands);
             }
         }
         return data;

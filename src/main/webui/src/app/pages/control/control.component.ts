@@ -1,5 +1,5 @@
 import { AutofocusDirective } from '../../ui/autofocus.directive';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild, WritableSignal } from '@angular/core';
 import { HistoryService } from '../../services/history.service';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
@@ -10,7 +10,7 @@ import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { OutputSetting, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
+import { OutputSetting, Bank, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
 import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { SettingsService } from '../../services/settings.service';
@@ -43,6 +43,10 @@ const SLOTS: readonly Slot[] = ['rotate', 'press', 'dblpress', 'hold', 'release'
 const SLOT_DATA = {
   rotate: 'dialData', press: 'buttonData', dblpress: 'dblButtonData', hold: 'holdButtonData', release: 'releaseButtonData',
 } as const satisfies Record<Slot, keyof ProfileSnapshotDto>;
+/** Where a bank keeps each slot. */
+const BANK_DATA = {
+  rotate: 'dialData', press: 'buttonData', dblpress: 'dblButtonData', hold: 'holdButtonData', release: 'releaseButtonData',
+} as const satisfies Record<Slot, keyof Bank>;
 
 interface SlotView { slot: Slot; title: string; glyph: string; }
 
@@ -182,20 +186,21 @@ export class ControlComponent {
     // A PCPanel knob is always pressable; another device's knob only when its descriptor says so.
     return this.caps.isPcPanel() || this.caps.hasButton(this.idx()) ? KNOB_SLOTS : TURN_SLOTS;
   });
-  /** A further bank holds the dial actions and the single-press actions only. */
-  readonly slots = computed(() => this.editBank() > 0
-    ? this.ownSlots().filter(v => v.slot === 'rotate' || v.slot === 'press')
-    : this.ownSlots());
+  /** Every bank holds all the control's slots. */
+  readonly slots = this.ownSlots;
 
   // ── banks ────────────────────────────────────────────────────────────────
   /** Which bank the action cards edit: 0 is the control's own actions. */
   readonly editBank = signal(0);
   /** The control's further banks as this page holds them. */
   readonly bankData = signal<ControlBanks | null>(null);
-  private readonly bankRotate = signal<Commands>(emptyCommands());
-  private readonly bankPress = signal<Commands>(emptyCommands());
-  /** Any control that turns can have banks. */
-  readonly bankable = computed(() => this.ownSlots().some(v => v.slot === 'rotate'));
+  /** The slots of the further bank the cards edit. */
+  private readonly bankSlots: Record<Slot, WritableSignal<Commands>> = {
+    rotate: signal(emptyCommands()), press: signal(emptyCommands()), dblpress: signal(emptyCommands()),
+    hold: signal(emptyCommands()), release: signal(emptyCommands()),
+  };
+  /** Any control with actions can have banks. */
+  readonly bankable = computed(() => this.ownSlots().length > 0);
   /** A control without banks shows plain actions; its first bank holds those same actions. */
   readonly hasBanks = computed(() => !!(this.bankData()?.firstName || this.bankData()?.banks?.length));
   readonly bankNames = computed(() => {
@@ -207,20 +212,18 @@ export class ControlComponent {
   readonly addBankOpen = signal(false);
   /** The pointer is on the (?) of "create bank". */
   readonly bankHelp = signal(false);
-  /** Banks other controls of the profile have that this one lacks, by name: what the add bank list offers. */
-  readonly otherBanks = computed(() => {
+  /** The profile being edited, as the snapshot shows it. */
+  private readonly editedSnapshot = computed(() => {
     const s = this.snap();
     const editing = this.editProfile();
-    const profile = editing && s?.baseLayerSnapshot?.name === editing ? s.baseLayerSnapshot : s?.currentProfileSnapshot;
-    const own = new Set(this.hasBanks() ? this.bankNames() : []);
-    const found = new Map<string, string | undefined>();
-    for (const [key, banks] of Object.entries(profile?.banks ?? {})) {
-      if (key === String(this.idx()) || !banks) continue;
-      const named = [{ id: undefined as string | undefined, name: banks.firstName || (banks.banks?.length ? 'Bank 1' : '') },
-        ...(banks.banks ?? []).map((b, i) => ({ id: b.id as string | undefined, name: b.name || `Bank ${i + 2}` }))];
-      for (const b of named) if (b.name && !own.has(b.name) && !found.has(b.name)) found.set(b.name, b.id);
-    }
-    return [...found].map(([name, id]) => ({ name, id }));
+    return editing && s?.baseLayerSnapshot?.name === editing ? s.baseLayerSnapshot : s?.currentProfileSnapshot;
+  });
+  /** The profile's banks in order (saved ones only). */
+  private readonly profileBanks = computed(() => this.editedSnapshot()?.bankOrder ?? []);
+  /** Banks of the profile this control lacks, by name, in the profile's order: what the add bank list offers. */
+  readonly otherBanks = computed(() => {
+    const own = new Set((this.hasBanks() ? this.bankNames() : []).map(n => n.toLowerCase()));
+    return this.profileBanks().filter(n => !own.has(n.toLowerCase())).map(name => ({ name }));
   });
 
   /** A bank chip being dragged to another place: where the pointer is, and whether it moved far enough to be a drag. */
@@ -229,9 +232,9 @@ export class ControlComponent {
   readonly bankDrop = signal<number | null>(null);
   private bankDragged = false;
 
-  /** A further bank can be dragged to another place; the control's own (first) bank stays first. */
+  /** A bank chip can be dragged to another place: that changes the order of the profile's banks, on every control. */
   bankPointerDown(event: PointerEvent, index: number): void {
-    if (index === 0 || event.button !== 0 || (event.target as HTMLElement).closest('.chip-icon')) return;
+    if (event.button !== 0 || this.bankNames().length < 2 || (event.target as HTMLElement).closest('.chip-icon')) return;
     const chip = event.currentTarget as HTMLElement;
     chip.setPointerCapture(event.pointerId);
     this.bankDrag.set({ index, x: event.clientX, y: event.clientY, moved: false, startX: event.clientX, startY: event.clientY });
@@ -253,11 +256,10 @@ export class ControlComponent {
     const moved = drag.moved || Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4;
     this.bankDrag.set({ ...drag, x: event.clientX + 8, y: event.clientY + 10, moved });
     if (!moved) return;
-    // the nearest further bank decides: before it on its left half, after it on its right half
+    // the nearest bank decides: before it on its left half, after it on its right half
     let best: { index: number; after: boolean; distance: number } | null = null;
     for (const el of Array.from(chip.parentElement?.querySelectorAll<HTMLElement>('[data-bank]') ?? [])) {
       const index = +el.dataset['bank']!;
-      if (index === 0) continue;
       const r = el.getBoundingClientRect();
       const distance = Math.hypot(event.clientX - (r.left + r.width / 2), event.clientY - (r.top + r.height / 2));
       if (!best || distance < best.distance) best = { index, after: event.clientX > r.left + r.width / 2, distance };
@@ -280,50 +282,57 @@ export class ControlComponent {
     if (!this.bankDragged) this.selectBank(index);
   }
 
-  /** Moves further bank {@code from} to before the chip at {@code slot}; the bank being edited stays the one edited. */
-  private moveBank(from: number, slot: number): void {
-    const to = slot > from ? slot - 1 : slot;
-    const count = this.bankData()?.banks?.length ?? 0;
-    if (from < 1 || to < 1 || to > count || to === from) return;
-    this.keepBankEdits();
-    const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
-    const editing = this.editBank() > 0 ? data.banks[this.editBank() - 1] : null;
-    const [bank] = data.banks.splice(from - 1, 1);
-    data.banks.splice(to - 1, 0, bank);
-    this.bankData.set(data);
-    if (editing) this.editBank.set(data.banks.indexOf(editing) + 1);
-    this.save();
+  /** Moves bank {@code from} to before the chip at {@code slot}, in the profile's order, so on every control. */
+  private async moveBank(from: number, slot: number): Promise<void> {
+    const names = this.bankNames();
+    if (slot === from || slot === from + 1) return;
+    const moving = names[from];
+    const before = slot < names.length ? names[slot] : null;
+    const after = names[names.length - 1];
+    const s = this.snap();
+    if (!s) return;
+    await this.saveNow(); // the profile knows this control's banks first
+    const order = [...this.profileBanks()];
+    for (const n of names) if (!order.some(o => o.toLowerCase() === n.toLowerCase())) order.push(n);
+    const rest = order.filter(n => n.toLowerCase() !== moving.toLowerCase());
+    const at = before ? rest.findIndex(n => n.toLowerCase() === before.toLowerCase())
+      : rest.findIndex(n => n.toLowerCase() === after.toLowerCase()) + 1;
+    rest.splice(at < 0 ? rest.length : at, 0, moving);
+    this.editAfterSnapshot = this.bankNames()[this.editBank()];
+    this.deviceService.orderBanks(s.serial, this.targetProfile(), rest)
+      .subscribe({ error: () => this.toast.show('Could not change the order of the banks', { kind: 'error' }) });
   }
 
   selectBank(index: number, keepEdits = true): void {
     if (keepEdits) this.keepBankEdits();
     this.editBank.set(index);
     const bank = index > 0 ? this.bankData()?.banks?.[index - 1] : undefined;
-    this.bankRotate.set(clone(bank?.dialData) ?? emptyCommands());
-    this.bankPress.set(clone(bank?.buttonData) ?? emptyCommands());
+    for (const slot of SLOTS) this.bankSlots[slot].set(clone(bank?.[BANK_DATA[slot]]) ?? emptyCommands());
     this.expanded.set(null);
   }
 
-  /** "create bank" or "add bank": the banks of other controls to pick from, or at once a new bank to name. */
+  /** "create bank" or "add bank": the profile's banks to pick from, or at once a new bank to name. */
   addBankClicked(): void {
     if (this.otherBanks().length) this.addBankOpen.update(o => !o);
     else this.newBank();
   }
 
-  /** A bank named like one of another control: the first one holds the actions the control has, a next one is empty. */
-  pickBank(bank: { name: string; id?: string }): void {
+  /** A bank of the profile: the first one holds the actions the control has, a next one is empty. */
+  pickBank(bank: { name: string }): void {
     this.addBankOpen.set(false);
-    this.addBank(bank.name, bank.id);
+    this.addBank(bank.name);
   }
 
   /** A bank whose name is typed in its chip. */
   newBank(): void {
     this.addBankOpen.set(false);
-    const index = this.addBank(this.hasBanks() ? `Bank ${this.bankNames().length + 1}` : 'Bank 1');
-    this.namingBank.set(index);
+    const taken = new Set([...this.profileBanks(), ...(this.hasBanks() ? this.bankNames() : [])].map(n => n.toLowerCase()));
+    let n = 1;
+    while (taken.has(`bank ${n}`)) n++;
+    this.namingBank.set(this.addBank(`Bank ${n}`));
   }
 
-  private addBank(name: string, id?: string): number {
+  private addBank(name: string): number {
     this.keepBankEdits();
     const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
     if (!this.hasBanks()) {
@@ -333,8 +342,7 @@ export class ControlComponent {
       this.save();
       return 0;
     }
-    const taken = new Set(data.banks.map(b => b.id));
-    data.banks.push({ id: id && !taken.has(id) ? id : `bank-${Date.now().toString(36)}`, name, dialData: emptyCommands() });
+    data.banks.push({ id: `bank-${Date.now().toString(36)}`, name });
     this.bankData.set(data);
     this.selectBank(data.banks.length, false);
     this.save();
@@ -345,16 +353,39 @@ export class ControlComponent {
   nameBank(index: number, name: string): void {
     if (this.namingBank() !== index) return;
     this.namingBank.set(null);
-    if (name.trim() && name.trim() !== this.bankNames()[index]) this.renameBank(index, name);
+    if (name.trim() && name.trim() !== this.bankNames()[index]) this.renameBank(index, name.trim());
   }
 
-  renameBank(index: number, name: string): void {
+  /**
+   * Renames a bank. A bank the profile has is renamed on every control that has it; a name another bank has is refused.
+   * A bank only this page knows yet (just added) takes the name, and joins the profile's bank of that name.
+   */
+  async renameBank(index: number, name: string): Promise<void> {
+    const old = this.bankNames()[index];
+    const lower = name.toLowerCase();
+    if (this.bankNames().some((n, i) => i !== index && n.toLowerCase() === lower)) {
+      this.toast.show(`This control already has a bank named ${name}`, { kind: 'error' });
+      return;
+    }
+    const saved = this.profileBanks().some(n => n.toLowerCase() === old.toLowerCase());
+    if (saved && old.toLowerCase() !== lower && this.profileBanks().some(n => n.toLowerCase() === lower)) {
+      this.toast.show(`The profile already has a bank named ${name}`, { kind: 'error' });
+      return;
+    }
     this.keepBankEdits();
     const data: ControlBanks = clone(this.bankData()) ?? { banks: [] };
-    if (index === 0) data.firstName = name.trim() || undefined;
-    else data.banks[index - 1].name = name.trim() || undefined;
+    if (index === 0) data.firstName = name;
+    else data.banks[index - 1].name = name;
     this.bankData.set(data);
-    this.save();
+    const s = this.snap();
+    if (!saved || !s) {
+      this.save();
+      return;
+    }
+    await this.saveNow();
+    this.sentBanks = clone(data); // the rename echoes back as this
+    this.deviceService.renameBank(s.serial, this.targetProfile(), old, name)
+      .subscribe({ error: () => this.toast.show('Could not rename the bank', { kind: 'error' }) });
   }
 
   /**
@@ -368,8 +399,7 @@ export class ControlComponent {
       data.banks.splice(index - 1, 1);
     } else if (data.banks.length) {
       const [next] = data.banks.splice(0, 1);
-      this.rotate.set(clone(next.dialData) ?? emptyCommands());
-      this.press.set(clone(next.buttonData) ?? emptyCommands());
+      for (const slot of SLOTS) this.ownSig(slot).set(clone(next[BANK_DATA[slot]]) ?? emptyCommands());
       data.firstName = next.name || 'Bank 1';
     } else {
       data.firstName = undefined;
@@ -379,14 +409,18 @@ export class ControlComponent {
     this.save();
   }
 
-  /** Writes the cards' edits of a further bank into the bank list the page holds. */
+  /** Writes the cards' edits of a further bank into the bank list the page holds; a slot without actions is left out. */
   private keepBankEdits(): void {
     const index = this.editBank();
     const data = this.bankData();
     if (index <= 0 || !data?.banks?.[index - 1]) return;
     const next = clone(data)!;
-    const press = this.bankPress();
-    next.banks[index - 1] = { ...next.banks[index - 1], dialData: clone(this.bankRotate()), buttonData: press.commands.length ? clone(press) : undefined };
+    const bank = { ...next.banks[index - 1] };
+    for (const slot of SLOTS) {
+      const value = this.bankSlots[slot]();
+      bank[BANK_DATA[slot]] = value.commands.length ? clone(value) : undefined;
+    }
+    next.banks[index - 1] = bank;
     this.bankData.set(next);
   }
 
@@ -578,8 +612,11 @@ export class ControlComponent {
         if (!sameValue(banks, this.seenBanks)) {
           this.seenBanks = clone(banks);
           if (!sameValue(banks, this.sentBanks) && !sameValue(banks, this.bankData())) {
+            const editing = this.editAfterSnapshot ?? this.bankNames()[this.editBank()];
+            this.editAfterSnapshot = undefined;
             this.bankData.set(clone(banks) ?? null);
-            this.selectBank(Math.min(this.editBank(), banks?.banks?.length ?? 0), false);
+            const at = this.bankNames().findIndex(n => n.toLowerCase() === editing?.toLowerCase());
+            this.selectBank(at >= 0 ? at : Math.min(this.editBank(), banks?.banks?.length ?? 0), false);
           }
         }
         for (const slot of SLOTS) {
@@ -632,6 +669,8 @@ export class ControlComponent {
   /** The control's banks as the snapshot last showed them, and as this page last saved them. */
   private seenBanks?: ControlBanks;
   private sentBanks?: ControlBanks;
+  /** The bank the cards edit, by name, to edit again once the snapshot shows the banks in their new order. */
+  private editAfterSnapshot?: string;
 
   // ── derived ──────────────────────────────────────────────────────────────
   readonly title = computed(() => {
@@ -714,8 +753,7 @@ export class ControlComponent {
   }
 
   sig(slot: Slot) {
-    if (this.editBank() > 0 && slot === 'rotate') return this.bankRotate;
-    if (this.editBank() > 0 && slot === 'press') return this.bankPress;
+    if (this.editBank() > 0) return this.bankSlots[slot];
     switch (slot) {
       case 'rotate': return this.rotate;
       case 'press': return this.press;

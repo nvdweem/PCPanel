@@ -108,7 +108,7 @@ class SetupExporterTest {
 
     @Test
     void aReferenceToAControlWithoutIdIsLeftOut() throws Exception {
-        profile.getButtonData().put(0, commands("{\"_type\":\"profile.select-bank\",\"control\":40,\"bank\":\"next\"}"));
+        profile.getButtonData().put(0, commands("{\"_type\":\"volume.choose-app\",\"control\":40}"));
 
         var export = export(false);
 
@@ -152,7 +152,7 @@ class SetupExporterTest {
 
     @Test
     void controlReferencesAreIds() throws Exception {
-        profile.getButtonData().put(0, commands("{\"_type\":\"profile.select-bank\",\"control\":5,\"bank\":\"next\"}"));
+        profile.getButtonData().put(0, commands("{\"_type\":\"volume.choose-app\",\"control\":5}"));
 
         assertEquals("slider0", tree(export(false)).at("/controls/knob0/press/commands/0/control").asText());
     }

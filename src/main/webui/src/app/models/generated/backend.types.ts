@@ -64,9 +64,12 @@ export interface BandTransition {
 
 export interface Bank {
     buttonData?: Commands;
+    dblButtonData?: Commands;
     dialData?: Commands;
+    holdButtonData?: Commands;
     id: string;
     name?: string;
+    releaseButtonData?: Commands;
 }
 
 export interface BrightnessOwner {
@@ -270,7 +273,7 @@ export interface CommandKeystroke extends Command, ButtonAction {
     type: KeystrokeType;
 }
 
-export interface CommandMedia extends Command, ButtonAction {
+export interface CommandMedia extends Command, ButtonAction, StateReadable {
     _type: "keyboard.media";
     apps: string[];
     button: VolumeButton;
@@ -296,7 +299,7 @@ export interface CommandObs extends Command {
     _type: "obs.action" | "obs.mute-source" | "obs.set-scene" | "obs.set-source-volume";
 }
 
-export interface CommandObsAction extends CommandObs, ButtonAction {
+export interface CommandObsAction extends CommandObs, ButtonAction, StateReadable {
     _type: "obs.action";
     action: ObsActionType;
 }
@@ -345,7 +348,6 @@ export interface Commands {
 export interface CommandSelectBank extends Command, DeviceAction, StateReadable {
     _type: "profile.select-bank";
     bank?: string;
-    control?: number;
 }
 
 export interface CommandSetClipboard extends Command, ButtonAction {
@@ -1091,6 +1093,7 @@ export interface ProfileSettingsDto {
 }
 
 export interface ProfileSnapshotDto {
+    bankOrder: string[];
     banks: { [index: string]: ControlBanks };
     buttonData: { [index: string]: Commands };
     dblButtonData: { [index: string]: Commands };
@@ -1514,6 +1517,7 @@ export interface WsHistoryChangedEvent extends WsEvent {
 export interface WsKnobEvent extends WsEvent {
     knob: number;
     serial: string;
+    ticks?: number;
     type: "knob_rotate";
     value: number;
 }

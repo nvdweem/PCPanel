@@ -1083,7 +1083,6 @@
           "40" : {
             "commands" : [ {
               "_type" : "profile.select-bank",
-              "control" : 129,
               "bank" : "arg1-130"
             } ],
             "type" : "allAtOnce"

@@ -5,6 +5,7 @@
   "author": "PCPanel",
   "description": "The fader sets the app you're in; Select switches it to the Discord member you pick with the jog wheel or the channel arrows, and Mute mutes them. The display names the bank and the member. Transport buttons control media.",
   "target": "midi-template:behringer-x-touch-one-mc",
+  "bankOrder": ["Focus app", "Discord"],
   "controls": {
     "fader": {
       "dial": {
@@ -43,7 +44,6 @@
         "commands": [
           {
             "_type": "profile.select-bank",
-            "control": "fader",
             "bank": "next"
           }
         ]

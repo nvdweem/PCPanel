@@ -316,7 +316,7 @@ class FeedbackServiceTest {
         profile.setDialData(FADER, commands(new LevelCommand(0.5f)));
         var bank = new com.getpcpanel.profile.dto.Bank("b2", "Chat", commands(new NamingCommand("Alice")), null);
         profile.getBanks().put(FADER, new com.getpcpanel.profile.dto.ControlBanks("Game", List.of(bank)));
-        service.baseLayer.banks.setActive(outputs.serial(), FADER, 1);
+        service.baseLayer.banks.setActive(outputs.serial(), profile.getName(), "Chat");
 
         service.refresh();
 

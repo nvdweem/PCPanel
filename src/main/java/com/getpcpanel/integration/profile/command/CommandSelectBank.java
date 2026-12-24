@@ -14,41 +14,31 @@ import com.getpcpanel.commands.command.StateReadable;
 import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
-import com.getpcpanel.commands.meta.ControlReference;
 import com.getpcpanel.profile.BankSwitcher;
-import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.util.CdiHelper;
 
 import lombok.Getter;
 import lombok.ToString;
 
 /**
- * Switches which bank of actions a control runs: the next or previous one, the control's own actions, or a bank by id.
- * {@code control} -1 is the control the action is on. Lit while its bank is the one running.
+ * Switches the profile's active bank: the next or previous one, the first one, or a bank by name. Every control that has
+ * that bank follows. Lit while its bank is the active one.
  */
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("profile.select-bank")
 @CommandMeta(label = "Select bank", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "chevrons-right")
 public class CommandSelectBank extends Command implements DeviceAction, StateReadable {
-    @ControlReference
-    private final int control;
     @Nullable private final String bank;
 
     @JsonCreator
-    public CommandSelectBank(@JsonProperty("control") @Nullable Integer control, @JsonProperty("bank") @Nullable String bank) {
-        this.control = control == null ? -1 : control;
+    public CommandSelectBank(@JsonProperty("bank") @Nullable String bank) {
         this.bank = bank;
-    }
-
-    private int target(String serial, int own) {
-        return control >= 0 ? control : CdiHelper.getBean(BankSwitcher.class).ownControl(serial, own);
     }
 
     @Override
     public void execute(DeviceActionParameters context) {
-        var own = TemplateContext.current().control();
-        var name = CdiHelper.getBean(BankSwitcher.class).select(context.device(), target(context.device(), own), bank);
+        var name = CdiHelper.getBean(BankSwitcher.class).select(context.device(), bank);
         if (name != null) {
             ButtonFeedbackEvent.forCurrentControl(name, null).ifPresent(CdiHelper::fire);
         }
@@ -57,7 +47,7 @@ public class CommandSelectBank extends Command implements DeviceAction, StateRea
     @Nullable
     @Override
     public Boolean readState(String serial, int control) {
-        return CdiHelper.getBean(BankSwitcher.class).isActive(serial, target(serial, control), bank);
+        return CdiHelper.getBean(BankSwitcher.class).isActive(serial, bank);
     }
 
     @Override
@@ -66,7 +56,7 @@ public class CommandSelectBank extends Command implements DeviceAction, StateRea
             case BankSwitcher.NEXT -> "Next bank";
             case BankSwitcher.PREVIOUS -> "Previous bank";
             case BankSwitcher.FIRST -> "First bank";
-            default -> "Select bank";
+            default -> "Select bank " + bank;
         };
     }
 }

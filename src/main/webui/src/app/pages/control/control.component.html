@@ -141,7 +141,7 @@
                       </span>
                     } @else if (editBank() === $index) {
                       <button type="button" class="pc-chip toggle on" [attr.data-bank]="$index" [class.dragged]="bankDrag()?.index === $index"
-                              [attr.title]="$index > 0 ? 'Drag to change the order' : null"
+                              [attr.title]="bankNames().length > 1 ? 'Drag to change the order' : null"
                               (pointerdown)="bankPointerDown($event, $index)" (dblclick)="namingBank.set($index)">
                         {{ name }}
                         <span class="chip-icon" title="Rename" (click)="$event.stopPropagation(); namingBank.set($index)"><pc-icon name="pencil" [size]="12"></pc-icon></span>
@@ -149,7 +149,7 @@
                       </button>
                     } @else {
                       <button type="button" class="pc-chip toggle" [attr.data-bank]="$index" [class.dragged]="bankDrag()?.index === $index"
-                              [attr.title]="$index > 0 ? 'Drag to change the order' : null"
+                              [attr.title]="bankNames().length > 1 ? 'Drag to change the order' : null"
                               (pointerdown)="bankPointerDown($event, $index)" (click)="bankClicked($index)">{{ name }}</button>
                     }
                   }
@@ -168,7 +168,7 @@
                     }
                   </button>
                   @if (bankHelp() && !hasBanks() && !addBankOpen()) {
-                    <div class="bank-tip" role="tooltip">Banks are sets of actions for this control. A button with the Select bank action switches between them.</div>
+                    <div class="bank-tip" role="tooltip">A bank is a set of actions. A button with the Select bank action switches every control that has that bank.</div>
                   }
                 </span>
                 <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="bankAdd" [cdkConnectedOverlayOpen]="addBankOpen()"

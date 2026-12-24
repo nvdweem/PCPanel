@@ -152,7 +152,7 @@ class SetupImporterTest {
                 new DeviceLayout.Item("select", "button", 3, 0, 0, 1, 1, 0d, "Select"),
                 new DeviceLayout.Item("fader", "fader", 8, 0, 0, 1, 1, 0d, "Fader")));
         var device = new DeviceDescriptor("midi", "midi-template:x", "X", List.of(), List.of(), List.of(), List.of(), null, layout);
-        var text = setup("midi-template:x", "{\"select\":{\"press\":{\"commands\":[{\"_type\":\"profile.select-bank\",\"control\":\"fader\",\"bank\":\"next\"}]}}}");
+        var text = setup("midi-template:x", "{\"select\":{\"press\":{\"commands\":[{\"_type\":\"volume.choose-app\",\"control\":\"fader\"}]}}}");
 
         var profile = apply(device, text, false);
 

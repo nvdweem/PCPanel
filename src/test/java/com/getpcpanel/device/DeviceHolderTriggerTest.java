@@ -94,7 +94,7 @@ class DeviceHolderTriggerTest {
         sut.triggerCommandsOf(CommandVolumeProcess.class, Function.identity(), true);
         assertEquals(List.of(), fired, "the first bank of control 2 holds no volume action");
 
-        banks.setActive(SERIAL, 2, 1);
+        banks.setActive(SERIAL, "p", "Second");
         sut.triggerCommandsOf(CommandVolumeProcess.class, Function.identity(), true);
         assertEquals(List.of(new KnobRotateEvent(SERIAL, 2, 90, true)), fired);
     }

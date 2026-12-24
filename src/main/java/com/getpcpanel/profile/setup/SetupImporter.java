@@ -13,6 +13,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
+import javax.annotation.Nullable;
+
 import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -24,6 +26,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.KnobSetting;
@@ -72,8 +75,10 @@ public class SetupImporter {
         });
     }
 
+    private static final int MAX_BANKS = 64;
+
     private record Parsed(SetupPreview preview, ObjectNode controls, ControlIds ids, List<CurveDefinition> curves,
-                          Map<String, List<NotificationAlert>> notifications) {
+                          Map<String, List<NotificationAlert>> notifications, @Nullable List<String> bankOrder) {
     }
 
     public SetupPreview preview(DeviceDescriptor descriptor, String text) {
@@ -116,6 +121,10 @@ public class SetupImporter {
         parsed.notifications().forEach((control, alerts) ->
                 notifications.put(control, alerts.stream().map(a -> a.withId(UUID.randomUUID().toString())).toList()));
         profile.setNotifications(notifications);
+        if (!profile.getBanks().isEmpty()) {
+            profile.setBankOrder(parsed.bankOrder());
+            ProfileBanks.normalize(profile);
+        }
         var curveIds = new HashMap<String, String>();
         for (var curve : parsed.curves()) {
             curveIds.put(curve.id(), addCurve.apply(curve));
@@ -123,6 +132,21 @@ public class SetupImporter {
         profile.getKnobSettings().values().stream().filter(Objects::nonNull).filter(s -> curveIds.containsKey(s.getCurve()))
                .forEach(s -> s.setCurve(curveIds.get(s.getCurve())));
         return profile;
+    }
+
+    /** The bank order a setup carries: at most {@value #MAX_BANKS} names; null when it has none. */
+    @Nullable
+    private static List<String> bankOrder(JsonNode node) {
+        if (!node.isArray()) {
+            return null;
+        }
+        var order = new ArrayList<String>();
+        node.forEach(n -> {
+            if (n.isTextual() && StringUtils.isNotBlank(n.asText()) && order.size() < MAX_BANKS) {
+                order.add(StringUtils.left(n.asText().strip(), 64));
+            }
+        });
+        return order;
     }
 
     private Parsed parse(DeviceDescriptor descriptor, String text) {
@@ -167,7 +191,7 @@ public class SetupImporter {
         var notifications = notifications(descriptor, ids, setup.path("notifications"), skipped);
         var preview = new SetupPreview(tidyName(setup.path("name").asText("")), text(setup, "author"), text(setup, "description"),
                 applied, List.copyOf(skipped), List.copyOf(runs), notifications.values().stream().mapToInt(List::size).sum());
-        return new Parsed(preview, controls, ids, curves(setup.path("curves")), notifications);
+        return new Parsed(preview, controls, ids, curves(setup.path("curves")), notifications, bankOrder(setup.path("bankOrder")));
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.getpcpanel.profile;
 
+import java.util.List;
+
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
@@ -11,11 +13,10 @@ import io.quarkus.arc.Unremovable;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
-import one.util.streamex.IntStreamEx;
 
 /**
- * Switches the bank a control runs. A target is {@link #NEXT}, {@link #PREVIOUS}, {@link #FIRST} (the control's own
- * actions) or a bank's id. Nothing is saved and no action runs; {@link BankChangedEvent} tells what follows the control.
+ * Switches the active bank of the device's profile; every control that has that bank follows, the others run their first
+ * bank. A target is {@link #NEXT}, {@link #PREVIOUS}, {@link #FIRST} or a bank's name. Nothing is saved and no action runs; {@link BankChangedEvent} tells what follows it.
  */
 @Unremovable
 @ApplicationScoped
@@ -29,60 +30,60 @@ public class BankSwitcher {
     @Inject BankService banks;
     @Inject Event<Object> eventBus;
 
-    /** Switches the control's bank; returns the name of the bank it runs now, or null when it has no banks. */
+    /** Switches the profile's bank; returns the name of the bank it runs now, or null when it has no banks. */
     @Nullable
-    public String select(String serial, int control, @Nullable String target) {
+    public String select(String serial, @Nullable String target) {
         var profile = devices.getDevice(serial).map(Device::currentProfile).orElse(null);
         if (profile == null) {
             return null;
         }
-        var controlBanks = baseLayer.controlBanks(serial, profile, control);
-        if (controlBanks == null) {
+        var order = baseLayer.bankOrder(serial, profile);
+        if (order.isEmpty()) {
             return null;
         }
-        var count = controlBanks.getBanks().size() + 1;
-        banks.setActive(serial, control, baseLayer.activeBank(serial, profile, control)); // past the banks: the first
-        var index = switch (StringUtils.defaultIfBlank(target, FIRST)) {
-            case NEXT -> banks.step(serial, control, count, 1);
-            case PREVIOUS -> banks.step(serial, control, count, -1);
-            case FIRST -> 0;
-            default -> IntStreamEx.range(controlBanks.getBanks().size())
-                                  .findFirst(i -> StringUtils.equals(controlBanks.getBanks().get(i).getId(), target))
-                                  .orElse(-1) + 1;
+        var current = Math.max(0, indexOf(order, baseLayer.activeBankName(serial, profile)));
+        var name = switch (StringUtils.defaultIfBlank(target, FIRST)) {
+            case NEXT -> order.get(Math.floorMod(current + 1, order.size()));
+            case PREVIOUS -> order.get(Math.floorMod(current - 1, order.size()));
+            case FIRST -> order.getFirst();
+            default -> named(serial, profile, order, target);
         };
-        banks.setActive(serial, control, index);
-        eventBus.fire(new BankChangedEvent(serial, control, index));
-        return baseLayer.activeBankName(serial, profile, control);
-    }
-
-    /**
-     * The control "this control" means for an action on {@code own}: itself when it has banks, else the device's one
-     * control with banks (a standalone button switching its strip's fader), else itself.
-     */
-    public int ownControl(String serial, int own) {
-        var profile = devices.getDevice(serial).map(Device::currentProfile).orElse(null);
-        if (profile == null || baseLayer.controlBanks(serial, profile, own) != null) {
-            return own;
+        if (name == null) {
+            return null;
         }
-        var banked = baseLayer.bankedControls(serial, profile);
-        return banked.size() == 1 ? banked.first() : own;
+        banks.setActive(serial, profile.getName(), name);
+        eventBus.fire(new BankChangedEvent(serial, profile.getName(), name));
+        return name;
     }
 
-    /** Whether the control runs bank {@code target}; null for a step or a control without banks. */
+    /** Whether the profile runs bank {@code target}; null for a step or a profile without banks. */
     @Nullable
-    public Boolean isActive(String serial, int control, @Nullable String target) {
+    public Boolean isActive(String serial, @Nullable String target) {
         if (NEXT.equals(target) || PREVIOUS.equals(target)) {
             return null;
         }
         var profile = devices.getDevice(serial).map(Device::currentProfile).orElse(null);
-        var controlBanks = profile == null ? null : baseLayer.controlBanks(serial, profile, control);
-        if (controlBanks == null) {
+        var order = profile == null ? List.<String>of() : baseLayer.bankOrder(serial, profile);
+        if (order.isEmpty()) {
             return null;
         }
-        var index = baseLayer.activeBank(serial, profile, control);
-        if (StringUtils.isBlank(target) || FIRST.equals(target)) {
-            return index == 0;
+        var active = baseLayer.activeBankName(serial, profile);
+        var name = StringUtils.isBlank(target) || FIRST.equals(target) ? order.getFirst() : named(serial, profile, order, target);
+        return name != null && name.equalsIgnoreCase(active);
+    }
+
+    @Nullable
+    private String named(String serial, Profile profile, List<String> order, String target) {
+        var index = indexOf(order, target);
+        return index >= 0 ? order.get(index) : null;
+    }
+
+    private static int indexOf(List<String> order, @Nullable String name) {
+        for (var i = 0; name != null && i < order.size(); i++) {
+            if (order.get(i).equalsIgnoreCase(name)) {
+                return i;
+            }
         }
-        return index > 0 && StringUtils.equals(controlBanks.getBanks().get(index - 1).getId(), target);
+        return -1;
     }
 }

@@ -819,19 +819,21 @@ export class CommandFieldsComponent {
     }
   }
 
-  /** A step through the target control's banks, or one of them, as the active profile names them. */
+  /** A step through the profile's banks, or one of them by name: the active profile's, then the base layer's. */
   private bankOpts(): SelectOption[] {
     const context = this.templateContext();
-    const chosen = Number(this.val('control') ?? -1);
-    const control = chosen >= 0 ? chosen : context?.control;
     const snap = context?.serial ? this.deviceState.devices()[context.serial] : undefined;
-    const key = control === undefined || control === null ? undefined : String(control);
-    const banks = key === undefined ? undefined : snap?.currentProfileSnapshot?.banks?.[key] ?? snap?.baseLayerSnapshot?.banks?.[key];
+    const names: string[] = [];
+    for (const name of [...(snap?.currentProfileSnapshot?.bankOrder ?? []), ...(snap?.baseLayerSnapshot?.bankOrder ?? [])]) {
+      if (!names.some(n => n.toLowerCase() === name.toLowerCase())) names.push(name);
+    }
+    const current = this.val('bank') as string | undefined;
+    const known = !current || current === 'next' || current === 'previous' || names.some(n => n.toLowerCase() === current.toLowerCase());
     return [
       { value: 'next', label: 'Next bank' },
       { value: 'previous', label: 'Previous bank' },
-      { value: 'first', label: banks?.firstName || 'Bank 1' },
-      ...(banks?.banks ?? []).map((b, i) => ({ value: b.id, label: b.name || `Bank ${i + 2}` })),
+      ...names.map(name => ({ value: name, label: name })),
+      ...(known ? [] : [{ value: current, label: current === 'first' ? 'First bank' : current }]),
     ];
   }
 
