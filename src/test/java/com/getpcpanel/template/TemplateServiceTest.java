@@ -36,10 +36,11 @@ class TemplateServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void theFocusedAppGivesItsNameAndItsVolume() {
+        var app = new java.io.File("apps", "Spotify.exe");
         var snd = org.mockito.Mockito.mock(com.getpcpanel.integration.volume.platform.ISndCtrl.class);
-        org.mockito.Mockito.when(snd.getFocusApplication()).thenReturn("C:\\Apps\\Spotify.exe");
+        org.mockito.Mockito.when(snd.getFocusApplication()).thenReturn(app.getPath());
         org.mockito.Mockito.when(snd.getAllSessions()).thenReturn(List.of(
-                new com.getpcpanel.integration.volume.platform.AudioSession(null, 7, new java.io.File("C:\\Apps\\Spotify.exe"), "Spotify", null, 0.45f, true)));
+                new com.getpcpanel.integration.volume.platform.AudioSession(null, 7, app, "Spotify", null, 0.45f, true)));
         var instance = (jakarta.enterprise.inject.Instance<com.getpcpanel.integration.volume.platform.ISndCtrl>) org.mockito.Mockito.mock(jakarta.enterprise.inject.Instance.class);
         org.mockito.Mockito.when(instance.isResolvable()).thenReturn(true);
         org.mockito.Mockito.when(instance.get()).thenReturn(snd);
