@@ -793,12 +793,12 @@
                     <span class="grip" cdkDragHandle title="Drag to reorder"><pc-icon name="grip" [size]="14"></pc-icon></span>
                   }
                   <div class="row-text">
-                    <div class="row-label">{{ srv.name || 'Unnamed server' }}
+                    <div class="row-label ha-name">{{ srv.name || 'Unnamed server' }}
+                      @if (srv.enabled) { <pc-status-dot [kind]="haServerConnected(srv.id) ? 'ok' : 'idle'" [size]="8"></pc-status-dot> }
                       @if (srv.id === haDefaultServer()) { <span class="ha-default" title="Used by actions without a chosen server">default</span> }
                     </div>
                   </div>
                   <div class="ha-row-actions">
-                    @if (srv.enabled) { <pc-status-dot [kind]="haServerConnected(srv.id) ? 'ok' : 'idle'" [size]="8"></pc-status-dot> }
                     <pc-toggle [value]="srv.enabled" (valueChange)="patchHaServer($index, 'enabled', $event)"></pc-toggle>
                     <button class="pc-btn ghost" (click)="removeHaServer($index)">
                       <pc-icon name="x" [size]="14"></pc-icon> Remove
