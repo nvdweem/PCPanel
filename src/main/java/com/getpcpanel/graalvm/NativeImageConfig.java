@@ -122,6 +122,7 @@ import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.alerts.AlertResource;
+import com.getpcpanel.agent.AgentRequests;
 import com.getpcpanel.agent.dto.AgentAppDto;
 import com.getpcpanel.agent.dto.AgentStateDto;
 import com.getpcpanel.agent.rest.AgentResource;
@@ -581,6 +582,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         AgentAppDto.class,
         AgentAppDto[].class,
         AgentResource.Result.class,
+        AgentResource.Switch.class,
+        AgentResource.Permissions.class,
+        AgentRequests.Answer.class,
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.
         WsBrightnessOwnerEvent.class,
         WsBanksChangedEvent.class,

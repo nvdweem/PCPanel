@@ -30,6 +30,7 @@ export interface AgentDto {
     id: string;
     lastUsed?: Date;
     name: string;
+    runActions: boolean;
     since: Date;
 }
 
@@ -1692,7 +1693,7 @@ export type InputType = "cc" | "cc14" | "pitchBend" | "note" | "ccButton" | "pro
 
 export type KeystrokeType = "KEY" | "TEXT";
 
-export type Kind = "connect" | "change";
+export type Kind = "connect" | "change" | "run";
 
 export type Kinds = "dial" | "button" | "dblbutton" | "releasebutton" | "holdbutton";
 

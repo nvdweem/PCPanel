@@ -1,6 +1,7 @@
 package com.getpcpanel.agent;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -25,6 +26,7 @@ import com.getpcpanel.profile.dto.Bank;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.KnobSetting;
 
+import io.quarkiverse.mcp.server.ImageContent;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
@@ -47,6 +49,8 @@ public class AgentTools {
     private static final String SLOT = "turn, press, doublePress, hold or release";
     private static final String BANK = "The bank's name; without it the control's own actions, which are its first bank";
     private static final String POSITION = "The action's place in the slot, counting from 0";
+    private static final String TEMPLATE = "The template's id from get_midi";
+    private static final String MIDI_DEVICE = "The MIDI device from get_midi";
     private static final String TYPE = "The _type of the action there, to be sure it is the right one";
 
     @Inject ObjectMapper mapper;
@@ -55,6 +59,7 @@ public class AgentTools {
     @Inject AgentPlaces places;
     @Inject AgentChoices choices;
     @Inject AgentLighting lighting;
+    @Inject AgentMidi midi;
     @Inject AgentRequests requests;
     @Inject SaveService saveService;
 
@@ -307,6 +312,18 @@ public class AgentTools {
         return answer(agent -> editor.setOrder(agent, slot(device, profile, control, slot, bank), inSequence ? CommandsType.sequential : CommandsType.allAtOnce));
     }
 
+    @Tool(name = "run_action", description = "Does an action right away, without putting it on a control: set a volume, mute, switch a scene, ... Only when the user lets you run actions. "
+                                            + "One that runs things on the PC waits until the user agrees in PCPanel, every time.")
+    ToolResponse runAction(@ToolArg(description = "The action: its _type and fields from describe_action") Map<String, Object> action,
+            @ToolArg(description = "For an action for turning, such as a volume: the level to set, 0 to 100", required = false) Integer level,
+            @ToolArg(description = "The control it runs for, when that matters: for an action or text about 'this control'", required = false) String control,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(agent -> {
+            door.mustRunActions();
+            return editor.run(agent, device, control, object(action), level);
+        });
+    }
+
     /** With the bank null for the control's first one, so one slot always has one name. */
     private SlotRef slot(@Nullable String device, @Nullable String profile, String control, Slot slot, @Nullable String bank) {
         var place = places.find(device, profile);
@@ -436,6 +453,76 @@ public class AgentTools {
         return answer(agent -> editor.orderBanks(device, profile, order));
     }
 
+    // ── MIDI devices and templates ────────────────────────────────────────────
+
+    @Tool(name = "get_midi", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "The MIDI devices plugged in or added, and the templates: a template describes a MIDI device's controls, what they send and show, and how they are laid out.")
+    ToolResponse midi() {
+        return answer(agent -> midi.overview());
+    }
+
+    @Tool(name = "describe_midi_template", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "What a MIDI template is made of: its fields, kinds of controls, messages and outputs. Read it before making or changing one.")
+    ToolResponse describeMidiTemplate() {
+        return answer(agent -> ToolResponse.success(AgentMidi.guide()));
+    }
+
+    @Tool(name = "get_midi_template", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "A MIDI template, in the form create_midi_template and change_midi_template take. One that comes with PCPanel is a good example.")
+    ToolResponse midiTemplate(@ToolArg(description = TEMPLATE) String template) {
+        return answer(agent -> midi.show(template));
+    }
+
+    @Tool(name = "show_midi_template", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "A picture of a MIDI template as the user sees it, to check its layout.")
+    ToolResponse showMidiTemplate(@ToolArg(description = TEMPLATE) String template,
+            @ToolArg(description = "Write each control's id on it", required = false) Boolean ids,
+            @ToolArg(description = "For a device that switches its controls to a second function: the one to show; without it normal", required = false) String function) {
+        return answer(agent -> ToolResponse.success(
+                new ImageContent(Base64.getEncoder().encodeToString(midi.picture(template, function, Boolean.TRUE.equals(ids))), "image/png")));
+    }
+
+    @Tool(name = "create_midi_template", annotations = @Tool.Annotations(destructiveHint = false),
+            description = "Makes a MIDI template of the user's own, new or as a copy of another one. use_midi_template then puts a device on it.")
+    ToolResponse createMidiTemplate(@ToolArg(description = "What the user sees, such as the device's name") String name,
+            @ToolArg(description = "The id of the template to copy", required = false) String copyOf,
+            @ToolArg(description = "Its fields from describe_midi_template; with copyOf only what differs, as in change_midi_template", required = false) Map<String, Object> template) {
+        return answer(agent -> midi.create(name, copyOf, object(template)));
+    }
+
+    @Tool(name = "change_midi_template", description = "Changes a MIDI template of the user's own; devices running it follow at once. What you don't name stays, null removes a field.")
+    ToolResponse changeMidiTemplate(@ToolArg(description = TEMPLATE) String template,
+            @ToolArg(description = "The fields to change. In controls only the controls to add or change, each with its id and the fields that change; another list, such as outputs or decorations, is replaced whole", required = false) Map<String, Object> changes,
+            @ToolArg(description = "The ids of controls to remove", required = false) List<String> remove,
+            @ToolArg(description = "Controls to give another id, as {\"old\": \"new\"}; they keep their actions. changes uses the new ids", required = false) Map<String, String> rename) {
+        return answer(agent -> midi.change(template, object(changes), remove, rename));
+    }
+
+    @Tool(name = "delete_midi_template", description = "Deletes a MIDI template of the user's own that no device runs.")
+    ToolResponse deleteMidiTemplate(@ToolArg(description = TEMPLATE) String template) {
+        return answer(agent -> midi.delete(template));
+    }
+
+    @Tool(name = "use_midi_template", description = "Puts a MIDI device on a template, and adds the device to PCPanel when it wasn't. Actions stay with controls that have the same id in both templates.")
+    ToolResponse useMidiTemplate(@ToolArg(description = MIDI_DEVICE) String device, @ToolArg(description = TEMPLATE) String template) {
+        return answer(agent -> midi.use(device, template));
+    }
+
+    @Tool(name = "learn_midi", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "Listens to a MIDI device while the user uses its controls, and gives for each what it sent and the kind and input it most likely has. "
+                          + "First tell the user which controls to move or press, and in which order. It answers a few seconds after the last one. Meanwhile the device runs no actions.")
+    ToolResponse learnMidi(@ToolArg(description = MIDI_DEVICE) String device,
+            @ToolArg(description = "How long to listen at most, 1 to 45 seconds; without it 20", required = false) Integer seconds) {
+        return answer(agent -> midi.learn(device, seconds));
+    }
+
+    @Tool(name = "test_midi_output", annotations = @Tool.Annotations(destructiveHint = false),
+            description = "Shows a sample on a control of a connected MIDI device for a second or two, to find out whether its outputs are right: a level, a light or a text.")
+    ToolResponse testMidiOutput(@ToolArg(description = MIDI_DEVICE) String device,
+            @ToolArg(description = "The control's id in the device's template") String control) {
+        return answer(agent -> mapper.createObjectNode().put("result", midi.test(device, control)));
+    }
+
     // ── Undo and requests ─────────────────────────────────────────────────────
 
     @Tool(name = "undo_last_change", description = "Takes back the last change made here, if the user changed nothing since. Can be repeated.")
@@ -462,6 +549,9 @@ public class AgentTools {
     private ToolResponse answer(Function<String, Object> work) {
         try {
             var result = work.apply(door.agent());
+            if (result instanceof ToolResponse response) {
+                return response;
+            }
             JsonNode json = result instanceof AgentEditor.Change change ? changed(change) : mapper.valueToTree(result);
             return ToolResponse.success(mapper.writeValueAsString(json));
         } catch (AgentException e) {

@@ -28,11 +28,11 @@ class AgentRequestsTest {
     @Test
     void tellsWhoAskedWhetherTheUserLetsTheAgentIn() {
         var answers = new ArrayList<Boolean>();
-        var first = requests.connect(AGENT, answers::add);
-        var second = requests.connect(AGENT, answers::add);
+        var first = requests.connect(AGENT, answer -> answers.add(answer.allow()));
+        var second = requests.connect(AGENT, answer -> answers.add(answer.allow()));
         assertTrue(answers.isEmpty());
-        requests.answer(first, true);
-        requests.answer(second, false);
+        requests.answer(first, new AgentRequests.Answer(true, false));
+        requests.answer(second, new AgentRequests.Answer(false, false));
         assertEquals(List.of(true, false), answers);
         assertTrue(requests.waiting().isEmpty());
     }
@@ -52,22 +52,22 @@ class AgentRequestsTest {
         assertEquals(0, made.get());
         assertEquals("waiting", requests.outcome(AGENT, id).state());
         assertNull(requests.outcome("other", id));
-        requests.answer(id, true);
+        requests.answer(id, new AgentRequests.Answer(true, false));
         assertEquals(1, made.get());
         assertEquals("done", requests.outcome(AGENT, id).state());
-        assertNull(requests.answer(id, true));
+        assertNull(requests.answer(id, new AgentRequests.Answer(true, false)));
         assertEquals(1, made.get());
     }
 
     @Test
     void aRefusedOrImpossibleChangeIsReported() {
         var refused = requests.hold(AGENT, "Knob 1", List.of(), () -> "made");
-        requests.answer(refused, false);
+        requests.answer(refused, new AgentRequests.Answer(false, false));
         assertEquals("refused", requests.outcome(AGENT, refused).state());
         var failed = requests.hold(AGENT, "Knob 1", List.of(), () -> {
             throw new AgentException("Knob 1 changed meanwhile");
         });
-        requests.answer(failed, true);
+        requests.answer(failed, new AgentRequests.Answer(true, false));
         assertEquals("failed", requests.outcome(AGENT, failed).state());
         assertEquals("Knob 1 changed meanwhile", requests.outcome(AGENT, failed).message());
     }
@@ -75,11 +75,11 @@ class AgentRequestsTest {
     @Test
     void switchingOffDropsWhatWaits() {
         var answers = new ArrayList<Boolean>();
-        requests.connect(AGENT, answers::add);
+        requests.connect(AGENT, answer -> answers.add(answer.allow()));
         var id = requests.hold(AGENT, "Knob 1", List.of(), () -> "made");
         requests.drop(null);
         assertEquals(List.of(false), answers);
         assertTrue(requests.waiting().isEmpty());
-        assertNull(requests.answer(id, true));
+        assertNull(requests.answer(id, new AgentRequests.Answer(true, false)));
     }
 }

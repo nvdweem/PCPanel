@@ -22,7 +22,7 @@ async function follow() {
 async function answer(allow) {
   buttons.forEach(b => b.disabled = true);
   const sent = await fetch('/api/agents/requests/' + request, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ allow }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ allow, runActions: document.getElementById('run').checked }),
   }).catch(() => null);
   if (sent?.status === 401) main.dataset.view = 'elsewhere';
   else if (!sent?.ok) buttons.forEach(b => b.disabled = false);

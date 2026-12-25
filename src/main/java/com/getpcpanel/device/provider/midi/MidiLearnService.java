@@ -85,6 +85,12 @@ public class MidiLearnService {
         return true;
     }
 
+    /** Whether something is learning from device {@code device} now: it read what was learned a moment ago. */
+    public boolean isLearning(String device) {
+        var session = sessions.get(device);
+        return session != null && clock.getAsLong() - session.polledAt <= IDLE_NANOS;
+    }
+
     /** What device {@code device} sent from since learning started, in the order the controls were first used; empty when not learning. */
     public Optional<List<LearnedSourceDto>> poll(String device) {
         var session = sessions.get(device);

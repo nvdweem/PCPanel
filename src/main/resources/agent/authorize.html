@@ -10,6 +10,8 @@
   h1 { margin: 0 0 8px; font-size: 18px; color: #E9EBF0; overflow-wrap: anywhere; }
   p { margin: 8px 0 0; }
   .small { font-size: 12.5px; }
+  label { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; color: #C7CCD4; cursor: pointer; }
+  label input { margin: 3px 0 0; accent-color: #FFB020; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   button { padding: 9px 16px; border-radius: 9px; border: 1px solid #353A44; background: none; color: #C7CCD4; font: 600 13.5px system-ui, sans-serif; cursor: pointer; }
   button.allow { border: 0; background: linear-gradient(#FFC24D, #E8870E); color: #1A1206; }
@@ -23,8 +25,9 @@
 <main data-view="%VIEW%" data-login="%LOGIN%" data-request="%REQUEST%">
   <section class="ask">
     <h1>Let %NAME% configure PCPanel?</h1>
-    <p>It can read your setup, and change actions, profiles and lights.</p>
-    <p class="small">Changes that run things on this PC are asked separately.</p>
+    <p>It can read your setup, and change actions, profiles, lights and MIDI templates.</p>
+    <p class="small">What runs something on this PC is asked separately.</p>
+    <label><input id="run" type="checkbox"> <span>Let it run actions right away too, such as setting a volume or switching a scene</span></label>
     <div class="actions"><button id="refuse" disabled>Don't allow</button><button id="allow" class="allow" disabled>Allow</button></div>
   </section>
   <section class="elsewhere">

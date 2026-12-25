@@ -43,7 +43,8 @@ public class AgentResource {
     public record Switch(boolean enabled) {
     }
 
-    public record Answer(boolean allow) {
+    /** Whether an agent may run actions right away. */
+    public record Permissions(boolean runActions) {
     }
 
     /** How something the user asked for went: {@code done}, {@code refused}, or {@code failed} with a message. */
@@ -53,7 +54,7 @@ public class AgentResource {
     @GET
     public AgentStateDto state() {
         return new AgentStateDto(access.enabled(), address.mcp(),
-                access.agents().stream().map(a -> new AgentDto(a.id(), a.name(), a.since(), access.lastUsed(a.id()))).toList());
+                access.agents().stream().map(a -> new AgentDto(a.id(), a.name(), a.since(), a.runActions(), access.lastUsed(a.id()))).toList());
     }
 
     @PUT
@@ -63,6 +64,13 @@ public class AgentResource {
             requests.drop(null);
             oauth.stop();
         }
+        return state();
+    }
+
+    @PUT
+    @Path("/connected/{id}")
+    public AgentStateDto setPermissions(@PathParam("id") String id, Permissions permissions) {
+        access.setRunActions(id, permissions.runActions());
         return state();
     }
 
@@ -103,8 +111,8 @@ public class AgentResource {
 
     @POST
     @Path("/requests/{id}")
-    public Result answer(@PathParam("id") String id, Answer answer) {
-        var outcome = requests.answer(id, answer.allow());
+    public Result answer(@PathParam("id") String id, AgentRequests.Answer answer) {
+        var outcome = requests.answer(id, answer);
         if (outcome == null) {
             throw new NotFoundException("This request was answered or dropped already");
         }

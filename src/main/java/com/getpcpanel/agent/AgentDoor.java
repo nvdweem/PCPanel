@@ -21,11 +21,22 @@ public class AgentDoor {
 
     /** The name of the agent behind the current request. */
     public String agent() {
+        return current().name();
+    }
+
+    /** Refuses unless the user lets the agent run actions right away. */
+    public void mustRunActions() {
+        if (!current().runActions()) {
+            throw new AgentException("The user does not let you run actions. They can switch it on for you in PCPanel, at Settings > Agents (MCP)");
+        }
+    }
+
+    private Agent current() {
         var request = current.getCurrent();
         Agent agent = request == null ? null : request.get(AGENT);
         if (agent == null) {
             throw new AgentException("The user does not let you configure PCPanel");
         }
-        return agent.name();
+        return agent;
     }
 }

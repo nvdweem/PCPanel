@@ -1,6 +1,8 @@
 package com.getpcpanel.commands;
 
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
@@ -95,6 +97,26 @@ public final class CommandDispatcher {
             map.put(key, event.buildRunnable());
         }
         handler.doNotify();
+    }
+
+    /** Runs {@code event}'s actions in turn with the controls', though no control was used; the result is how they went. */
+    public CompletableFuture<Void> run(PCPanelControlEvent event) {
+        if (useNotifier != null) {
+            useNotifier.onUsed(event.cmd());
+        }
+        var result = new CompletableFuture<Void>();
+        var actions = event.buildRunnable();
+        map.put("direct|" + UUID.randomUUID(), () -> { // a key of its own, so none takes another's place
+            try {
+                actions.run();
+                result.complete(null);
+            } catch (Throwable t) {
+                result.completeExceptionally(t);
+                throw t;
+            }
+        });
+        handler.doNotify();
+        return result;
     }
 
     private final class HandlerThread extends Thread {

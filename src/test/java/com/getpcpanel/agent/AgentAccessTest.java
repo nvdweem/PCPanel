@@ -35,7 +35,7 @@ class AgentAccessTest {
 
     @Test
     void knowsAnAgentByItsTokenOnlyWhileSwitchedOn() {
-        var token = access.letIn("Claude Code", "client");
+        var token = access.letIn("Claude Code", "client", false);
         assertNull(access.authenticate("Bearer " + token));
         access.setEnabled(true);
         assertEquals("Claude Code", access.authenticate("Bearer " + token).name());
@@ -49,8 +49,8 @@ class AgentAccessTest {
     @Test
     void removingAnAgentLeavesTheOthers() {
         access.setEnabled(true);
-        var first = access.letIn("Claude Code", "client");
-        var second = access.letIn("Codex", "other");
+        var first = access.letIn("Claude Code", "client", false);
+        var second = access.letIn("Codex", "other", false);
         access.remove(access.authenticate("Bearer " + first).id());
         assertNull(access.authenticate("Bearer " + first));
         assertEquals("Codex", access.authenticate("Bearer " + second).name());
@@ -60,11 +60,23 @@ class AgentAccessTest {
     @Test
     void survivesARestartWithoutStoringTheTokenItself() throws IOException {
         access.setEnabled(true);
-        var token = access.letIn("Claude Code", "client");
+        var token = access.letIn("Claude Code", "client", false);
         assertFalse(Files.readString(file).contains(token));
         var again = new AgentAccess(file);
         assertEquals(access.agents(), again.agents());
         assertEquals("Claude Code", again.authenticate("Bearer " + token).name());
         assertEquals(access.clientSecret(), again.clientSecret());
+    }
+
+    @Test
+    void runningActionsIsOffUntilTheUserSwitchesItOnAndIsKept() {
+        access.setEnabled(true);
+        var token = access.letIn("Claude Code", "client", false);
+        assertFalse(access.agentOf(token).runActions());
+
+        access.setRunActions(access.agents().getFirst().id(), true);
+
+        assertTrue(access.agentOf(token).runActions());
+        assertTrue(new AgentAccess(file).agents().getFirst().runActions(), "also after a restart");
     }
 }

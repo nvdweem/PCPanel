@@ -922,6 +922,16 @@ the agent on the login page it opens.
   `SaveService.checkpoint`, made with `DeviceResource`'s methods so open pages follow), `AgentPlaces`, `AgentLighting` and
   `AgentChoices` (what a field can be set to now, from the UI's own resources). *Undo* takes back only the agent's own last
   step, by its identity (`SaveService.undo(Object)`). A tool that changes things must go through `AgentEditor`.
+- `AgentMidi` holds the MIDI template tools: reading, making and changing the user's templates (a merge patch, controls by
+  id; the ones that come with the app are only copied), putting a device on one, learning and testing outputs. A template is a
+  file outside the save, so its undo step is an `AgentEditor.Outside`. `resources/agent/midi-template.md` tells agents what a
+  template holds; `AgentMidiTest` fails when it leaves out a field, kind or recipe. `show_midi_template` answers a PNG that
+  `TemplatePicture` draws as `template-device.component.ts` does (keep the two in step), with letters and icons from
+  `resources/agent/picture/`, which `tools/generate-agent-glyphs.py` makes; run it after changing the template editor's icons.
+- `run_action` runs an action right away (`CommandDispatcher.run`, one at a time with the controls' own), only for an agent
+  with *Run actions* on: `AgentAccess.Agent.runActions`, off unless the user ticks it when letting the agent in or switches it
+  on in Settings → Agents. A dial action takes a level and runs inside `CommandSetDialValue`. One in `RunsThings` still waits
+  for the user, every time.
 - **What each action and setting is** stands in `src/main/resources/agent/fields.json`, read by `ActionCatalog`, which checks
   what an agent sends against it and fills in defaults. A new command, field, option or setting needs an entry:
   `ActionCatalogTest` fails without one.

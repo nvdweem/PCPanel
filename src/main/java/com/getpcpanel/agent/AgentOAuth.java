@@ -74,6 +74,7 @@ public class AgentOAuth {
         String request = "";
         State outcome = State.waiting;
         boolean shown;
+        boolean runActions;
         @Nullable String code;
         @Nullable Instant codeUntil;
 
@@ -236,7 +237,7 @@ public class AgentOAuth {
         }
         var started = login;
         try {
-            login.request = requests.connect(login.name, allowed -> answered(started, allowed));
+            login.request = requests.connect(login.name, answer -> answered(started, answer));
         } catch (AgentException e) {
             synchronized (this) {
                 logins.remove(login.id);
@@ -262,9 +263,10 @@ public class AgentOAuth {
         requests.withdraw(login.request);
     }
 
-    private synchronized void answered(Login login, boolean allowed) {
-        login.outcome = allowed ? State.allowed : State.refused;
-        if (allowed) {
+    private synchronized void answered(Login login, AgentRequests.Answer answer) {
+        login.runActions = answer.runActions();
+        login.outcome = answer.allow() ? State.allowed : State.refused;
+        if (answer.allow()) {
             login.code = AgentAccess.secret();
             login.codeUntil = Instant.now().plus(CODE_TIME);
         }
@@ -300,7 +302,7 @@ public class AgentOAuth {
                 || verifier == null || !same(challengeOf(verifier), login.challenge) || !access.enabled()) {
             throw new OAuthException("invalid_grant", "This code is not valid (any more)");
         }
-        return access.letIn(login.name, login.clientId);
+        return access.letIn(login.name, login.clientId, login.runActions);
     }
 
     /** Takes back the access of the agent holding {@code token}, for one that logs out. */

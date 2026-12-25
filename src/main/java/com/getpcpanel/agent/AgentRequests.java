@@ -39,7 +39,12 @@ public class AgentRequests {
         String apply();
     }
 
-    private record Waiting(AgentRequestDto request, @Nullable Change change, @Nullable Consumer<Boolean> connect) {
+    /** The user's answer; {@code runActions} goes with letting an agent in, for one that may run actions right away. */
+    public record Answer(boolean allow, boolean runActions) {
+        static final Answer NO = new Answer(false, false);
+    }
+
+    private record Waiting(AgentRequestDto request, @Nullable Change change, @Nullable Consumer<Answer> connect) {
     }
 
     private final Event<AgentRequestsChangedEvent> changed;
@@ -61,7 +66,7 @@ public class AgentRequests {
     }
 
     /** Asks the user to let {@code agent} in; {@code answered} gets the answer, or no when the question is dropped. */
-    public String connect(String agent, Consumer<Boolean> answered) {
+    public String connect(String agent, Consumer<Answer> answered) {
         var request = new AgentRequestDto(UUID.randomUUID().toString(), Kind.connect, agent, agent + " wants to configure PCPanel", List.of());
         add(new Waiting(request, null, answered));
         log.info("Agent '{}' asks to be let in", agent);
@@ -71,9 +76,14 @@ public class AgentRequests {
 
     /** Holds {@code change} until the user agrees; answers the id to ask {@link #outcome} with. */
     public String hold(String agent, String summary, List<String> details, Change change) {
-        var request = new AgentRequestDto(UUID.randomUUID().toString(), Kind.change, agent, summary, List.copyOf(details));
+        return hold(Kind.change, agent, summary, details, change);
+    }
+
+    /** As {@link #hold(String, String, List, Change)}, for something other than a change to a control. */
+    String hold(Kind kind, String agent, String summary, List<String> details, Change change) {
+        var request = new AgentRequestDto(UUID.randomUUID().toString(), kind, agent, summary, List.copyOf(details));
         add(new Waiting(request, change, null));
-        log.info("Agent '{}' asks for a change that runs things: {}", agent, summary);
+        log.info("Agent '{}' asks for something that runs things: {}", agent, summary);
         announce();
         return request.id();
     }
@@ -97,7 +107,8 @@ public class AgentRequests {
 
     /** The user's answer to request {@code id}; the text says what happened. Null when there is no such request (any more). */
     @Nullable
-    public Outcome answer(String id, boolean allow) {
+    public Outcome answer(String id, Answer answer) {
+        var allow = answer.allow();
         Waiting request;
         synchronized (this) {
             request = waiting.remove(id);
@@ -108,10 +119,10 @@ public class AgentRequests {
         var agent = request.request().agent();
         Outcome outcome;
         if (request.connect() != null) {
-            request.connect().accept(allow);
+            request.connect().accept(answer);
             outcome = new Outcome(agent, allow ? "done" : "refused", "");
         } else {
-            outcome = allow ? apply(request) : new Outcome(agent, "refused", "The user did not agree to this change");
+            outcome = allow ? apply(request) : new Outcome(agent, "refused", "The user did not agree to this");
         }
         synchronized (this) {
             outcomes.put(id, outcome);
@@ -127,8 +138,8 @@ public class AgentRequests {
         } catch (AgentException e) {
             return new Outcome(agent, "failed", e.getMessage());
         } catch (RuntimeException e) {
-            log.error("Unable to make a change an agent asked for", e);
-            return new Outcome(agent, "failed", "PCPanel could not make this change");
+            log.error("Unable to do what an agent asked for", e);
+            return new Outcome(agent, "failed", "PCPanel could not do this");
         }
     }
 
@@ -148,7 +159,7 @@ public class AgentRequests {
         synchronized (this) {
             waiting.values().removeIf(w -> (agent == null || agent.equals(w.request().agent())) && dropped.add(w));
         }
-        dropped.stream().filter(w -> w.connect() != null).forEach(w -> w.connect().accept(false));
+        dropped.stream().filter(w -> w.connect() != null).forEach(w -> w.connect().accept(Answer.NO));
         if (!dropped.isEmpty()) {
             announce();
         }

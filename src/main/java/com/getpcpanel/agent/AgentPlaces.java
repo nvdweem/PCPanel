@@ -76,6 +76,13 @@ public class AgentPlaces {
         return new Place(serial, save, descriptor, ControlIds.of(descriptor), found);
     }
 
+    /** A device for something that doesn't depend on which: a connected one, else any. Null without devices. */
+    @Nullable
+    String any() {
+        var all = saveService.get().getDevices().keySet();
+        return all.stream().filter(this::isConnected).findFirst().or(() -> all.stream().findFirst()).orElse(null);
+    }
+
     @Nullable
     DeviceDescriptor descriptor(String serial, DeviceSave save) {
         return devices.getDevice(serial).map(d -> d.descriptor()).orElseGet(save::getCapabilities);

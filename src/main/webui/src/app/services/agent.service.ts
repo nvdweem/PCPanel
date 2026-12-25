@@ -31,6 +31,15 @@ export class AgentService {
     this.edit.set(null);
   }
 
+  async setRunActions(id: string, runActions: boolean): Promise<void> {
+    try {
+      this.state.set(await firstValueFrom(this.http.put<AgentStateDto>(`/api/agents/connected/${encodeURIComponent(id)}`, { runActions })));
+    } catch {
+      this.toast.show('Could not change this', { kind: 'error' });
+      this.state.reload();
+    }
+  }
+
   async remove(id: string): Promise<void> {
     try {
       this.state.set(await firstValueFrom(this.http.delete<AgentStateDto>(`/api/agents/connected/${encodeURIComponent(id)}`)));
@@ -59,10 +68,10 @@ export class AgentService {
     this.apps.reload();
   }
 
-  async answer(request: AgentRequestDto, allow: boolean): Promise<void> {
+  async answer(request: AgentRequestDto, allow: boolean, runActions = false): Promise<void> {
     try {
-      const result = await firstValueFrom(this.http.post<Result>(`/api/agents/requests/${request.id}`, { allow }));
-      if (result.state === 'failed') this.toast.show('Nothing was changed', { sub: result.message, kind: 'warn', timeout: 8000 });
+      const result = await firstValueFrom(this.http.post<Result>(`/api/agents/requests/${request.id}`, { allow, runActions }));
+      if (result.state === 'failed') this.toast.show(request.kind === 'run' ? 'This did not run' : 'Nothing was changed', { sub: result.message, kind: 'warn', timeout: 8000 });
     } catch (e: any) {
       if (e?.status !== 404) { // answered in another window already
         this.toast.show('Could not send your answer', { kind: 'error' });

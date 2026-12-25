@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +29,10 @@ import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.Json;
 import com.getpcpanel.StubBeans;
 import com.getpcpanel.agent.AgentEditor.SlotRef;
+import com.getpcpanel.commands.CommandDispatcher;
 import com.getpcpanel.commands.CommandModule;
+import com.getpcpanel.commands.PCPanelControlEvent;
+import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.device.DeviceHolder;
@@ -62,6 +67,7 @@ class AgentEditorTest {
     private AgentRequests requests;
     private AgentPlaces places;
     private AgentLighting lighting;
+    private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
     private AgentEditor sut;
 
     @BeforeEach
@@ -117,6 +123,7 @@ class AgentEditorTest {
         sut.modules = modules();
         sut.places = places;
         sut.requests = requests;
+        sut.dispatcher = dispatcher;
         sut.lighting = lighting;
         sut.saveService = saves;
         sut.resource = resource;
@@ -211,7 +218,7 @@ class AgentEditorTest {
         assertEquals("waiting", requests.outcome(AGENT, change.request()).state());
         assertTrue(requests.waiting().getFirst().details().getFirst().contains("runs calc"));
 
-        requests.answer(change.request(), true);
+        requests.answer(change.request(), new AgentRequests.Answer(true, false));
         assertEquals("done", requests.outcome(AGENT, change.request()).state());
         assertEquals("calc", seen("knob0", Slot.press).path(0).path("command").asText());
     }
@@ -220,7 +227,7 @@ class AgentEditorTest {
     void aRefusedChangeIsntMade() {
         var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
 
-        requests.answer(change.request(), false);
+        requests.answer(change.request(), new AgentRequests.Answer(false, false));
 
         assertEquals("refused", requests.outcome(AGENT, change.request()).state());
         assertEquals(0, seen("knob0", Slot.press).size());
@@ -231,7 +238,7 @@ class AgentEditorTest {
         var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
         sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'webui.open'}"), null);
 
-        requests.answer(change.request(), true);
+        requests.answer(change.request(), new AgentRequests.Answer(true, false));
 
         assertEquals("failed", requests.outcome(AGENT, change.request()).state());
         assertEquals(1, seen("knob0", Slot.press).size());
@@ -239,7 +246,7 @@ class AgentEditorTest {
 
     @Test
     void anythingThatRunsMoreOrElsewhereWaitsToo() {
-        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), true);
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), new AgentRequests.Answer(true, false));
 
         assertTrue(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "program.run", json("{'command':'rm'}")).request() != null, "another command");
         assertTrue(sut.moveAction(AGENT, at("knob0", Slot.press), 0, "program.run", at("knob1", Slot.press), null).request() != null, "another control");
@@ -254,7 +261,7 @@ class AgentEditorTest {
     @Test
     void secretsAreLeftOutAndStay() {
         var http = json("{'_type':'output.http-request','url':'https://u:pw@host/a?token=abc&x=1','method':'GET','headers':'Authorization: Bearer abc','readUrl':'http://h?key=zzz'}");
-        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), http, null).request(), true);
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), http, null).request(), new AgentRequests.Answer(true, false));
 
         var shown = seen("knob0", Slot.press).path(0);
         var text = shown.toString();
@@ -262,7 +269,7 @@ class AgentEditorTest {
         assertTrue(shown.path("hidden").toString().contains("url"));
 
         assertTrue(fails(() -> sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'url':'http://other'}"))).contains("url"));
-        requests.answer(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'method':'POST'}")).request(), true);
+        requests.answer(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'method':'POST'}")).request(), new AgentRequests.Answer(true, false));
         var stored = sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0);
         assertEquals("POST", stored.path("method").asText());
         assertTrue(stored.path("headers").asText().contains("Bearer abc"), "kept as it was");
@@ -270,7 +277,7 @@ class AgentEditorTest {
 
     @Test
     void typedTextIsntShown() {
-        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'keyboard.keystroke','type':'TEXT','text':'hunter2'}"), null).request(), true);
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'keyboard.keystroke','type':'TEXT','text':'hunter2'}"), null).request(), new AgentRequests.Answer(true, false));
 
         assertFalse(seen("knob0", Slot.press).toString().contains("hunter2"));
         assertTrue(seen("knob0", Slot.press).path(0).path("hidden").toString().contains("text"));
@@ -391,5 +398,44 @@ class AgentEditorTest {
         assertTrue(saves.get().getCurves().isEmpty());
         assertTrue(fails(() -> sut.saveCurve(new CurveDefinition("x", "X", CurveMode.amount, 500, null))).contains("100"));
         assertTrue(fails(() -> sut.deleteCurve("linear")).contains("linear"));
+    }
+
+    private final List<PCPanelControlEvent> ran = new ArrayList<>();
+
+    private void recordRuns() {
+        ran.clear();
+        doAnswer(call -> {
+            ran.add(call.getArgument(0));
+            return CompletableFuture.completedFuture(null);
+        }).when(dispatcher).run(any());
+    }
+
+    @Test
+    void runsAnActionRightAwayWithoutSavingIt() {
+        recordRuns();
+
+        assertNull(sut.run(AGENT, "pro", null, json(VOLUME), 40).request());
+
+        var event = ran.getFirst();
+        assertEquals(40, ((CommandSetDialValue) event.cmd().getCommands().getFirst()).getValue());
+        assertEquals(0, seen("knob0", Slot.turn).size());
+        assertTrue(fails(() -> sut.run(AGENT, "pro", null, json(VOLUME), null)).contains("level"));
+        assertTrue(fails(() -> sut.run(AGENT, "pro", null, json(VOLUME), 101)).contains("100"));
+        assertEquals(1, ran.size());
+    }
+
+    @Test
+    void anActionThatRunsThingsIsAskedEveryTime() {
+        recordRuns();
+
+        for (var time = 1; time <= 2; time++) {
+            var change = sut.run(AGENT, "pro", null, json(RUN), null);
+            assertEquals(time - 1, ran.size());
+            assertTrue(requests.waiting().getFirst().details().getFirst().contains("calc"));
+            requests.answer(change.request(), new AgentRequests.Answer(true, false));
+            assertEquals(time, ran.size());
+        }
+        requests.answer(sut.run(AGENT, "pro", null, json(RUN), null).request(), new AgentRequests.Answer(false, false));
+        assertEquals(2, ran.size());
     }
 }

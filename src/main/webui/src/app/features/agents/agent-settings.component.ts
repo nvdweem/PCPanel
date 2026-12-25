@@ -18,7 +18,7 @@ import { copyText } from '../../services/copy-text';
         <div class="row">
           <div class="text">
             <div class="label">Let agents configure PCPanel</div>
-            <div class="sub">An AI agent on this computer, such as Claude, can then set up your actions, profiles and lights. You allow each agent the first time it connects, and every change that runs something on this PC.</div>
+            <div class="sub">An AI agent on this computer, such as Claude, can then set up your actions, profiles, lights and MIDI templates. You allow each agent the first time it connects, and everything that runs something on this PC.</div>
           </div>
           <pc-toggle [value]="agents.enabled()" (valueChange)="agents.edit.set($event)"></pc-toggle>
         </div>
@@ -57,6 +57,8 @@ import { copyText } from '../../services/copy-text';
               <div class="label">{{ agent.name }}</div>
               <div class="sub">Allowed {{ agent.since | date: 'medium' }}@if (agent.lastUsed) {, last used {{ agent.lastUsed | date: 'medium' }}}</div>
             </div>
+            <label class="runs">Run actions <pc-toggle size="sm" title="Let it run actions right away, such as setting a volume" [attr.aria-label]="'Let ' + agent.name + ' run actions'"
+              [value]="agent.runActions" (valueChange)="agents.setRunActions(agent.id, $event)"></pc-toggle></label>
             <button class="pc-btn ghost danger-text" (click)="agents.remove(agent.id)">Remove</button>
           </div>
         } @empty {
@@ -75,6 +77,7 @@ import { copyText } from '../../services/copy-text';
     .label { font-size: 13.5px; color: var(--text-soft); overflow-wrap: anywhere; }
     .sub { font-size: 11px; color: var(--text-3); margin-top: 2px; }
     .code { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); user-select: all; overflow-wrap: anywhere; }
+    .runs { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
     .pc-btn { flex: none; }
     .danger-text { color: var(--err-text); }
   `],

@@ -7,6 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -20,11 +23,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentPlaces.Place;
+import com.getpcpanel.agent.dto.AgentRequestDto;
+import com.getpcpanel.commands.CommandDispatcher;
 import com.getpcpanel.commands.CommandModule;
+import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
+import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.command.DeviceAction;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.commands.curve.Curves;
+import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.device.rest.DeviceResource;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileBanks;
@@ -32,6 +41,7 @@ import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.Bank;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.OutputSetting;
@@ -58,11 +68,13 @@ import lombok.extern.log4j.Log4j2;
 @ApplicationScoped
 public class AgentEditor {
     private static final int MAX_STEPS = 30;
+    private static final int RUN_SECONDS = 5;
     private static final int MAX_ACTIONS = 50;
     private static final int MAX_BANKS = 64;
     private static final int MAX_PROFILES = 100;
     private static final int MAX_CURVES = 64;
     private static final String COMMANDS = "commands";
+    private static final String CHANGED_SINCE = "Something else changed since your last change, so only the user can take it back, in PCPanel";
 
     /** How a change went: made at once, or waiting for the user under {@code request}. */
     public record Change(String result, @Nullable String request) {
@@ -80,6 +92,7 @@ public class AgentEditor {
     @Inject AgentPlaces places;
     @Inject AgentRequests requests;
     @Inject AgentLighting lighting;
+    @Inject CommandDispatcher dispatcher;
     @Inject SaveService saveService;
     @Inject DeviceResource resource;
     @Inject EventBroadcaster broadcaster;
@@ -88,13 +101,29 @@ public class AgentEditor {
 
     private ActionCatalog catalog;
     private ActionText text;
-    /** The undo steps agents made, last first, as the save service knows them. */
-    private final Deque<Object> steps = new ArrayDeque<>();
+    private ControlReferences references;
+    /** The undo steps agents made, last first. */
+    private final Deque<Step> steps = new ArrayDeque<>();
+
+    /** A change: the undo step in the save, when it changed something there, and what it changed outside the save. */
+    private record Step(@Nullable Object saved, @Nullable Outside outside) {
+    }
+
+    /** Takes back what a change did outside the save, such as in a template's file. */
+    interface Outside {
+        /** Throws an {@link AgentException} when it can't be taken back (any more). */
+        void check();
+
+        void undo();
+
+        /** The change in the save is taken back too. */
+        void undone();
+    }
 
     @PostConstruct
     void init() {
         List<Class<? extends Command>> types = modules.stream().flatMap(m -> m.commandTypes().stream()).toList();
-        var references = new ControlReferences(types);
+        references = new ControlReferences(types);
         catalog = new ActionCatalog(mapper, types, references);
         text = new ActionText(mapper, references);
     }
@@ -288,6 +317,58 @@ public class AgentEditor {
     private String label(String type) {
         var id = catalog.currentId(type);
         return id == null ? "an action" : "'" + catalog.actions().get(id).label() + "'";
+    }
+
+    // ── Running ───────────────────────────────────────────────────────────────
+
+    /**
+     * Runs an action right away, as a press, or as a dial at {@code level} (0–100); {@code control} is the one it runs for,
+     * if any. One that runs things on this PC waits for the user every time.
+     */
+    public Change run(String agent, @Nullable String device, @Nullable String control, ObjectNode action, @Nullable Integer level) {
+        must(level == null || level >= 0 && level <= 100, "level is from 0 to 100");
+        var type = catalog.currentId(action.path(Command.TYPE_PROPERTY).asText(null));
+        var place = places.find(StringUtils.isBlank(device) && StringUtils.isBlank(control) && !isAboutDevice(type) ? places.any() : device, null);
+        var index = StringUtils.isBlank(control) ? -1 : place.control(control);
+        must(!action.has(ActionText.HIDDEN), "This action holds a value you can't see");
+        var complete = action.deepCopy();
+        var kind = level == null ? CommandKind.button : CommandKind.dial;
+        must(level != null || type == null || List.of(catalog.actions().get(type).kinds()).contains(kind), "This action is for turning; give the level to set, 0 to 100");
+        catalog.complete(complete, kind);
+        text.resolveControls(complete, place.ids());
+        var none = text.stored(null);
+        var slot = none.deepCopy();
+        actions(slot).add(complete);
+        var commands = text.read(slot);
+        var name = label(complete);
+        var press = level == null ? commands : new Commands(List.of(new CommandSetDialValue(level, commands, false)), CommandsType.allAtOnce);
+        var event = new PCPanelControlEvent(place.serial(), index, press, false, null, PCPanelControlEvent.Source.PRESS);
+        var runs = text.addedRuns(none, slot);
+        if (runs.isEmpty()) {
+            return Change.done(runNow(agent, name, event));
+        }
+        return new Change("The user has to agree to this in PCPanel first; get_request tells how it went",
+                requests.hold(AgentRequestDto.Kind.run, agent, "Run " + name + " now", runs, () -> runNow(agent, name, event)));
+    }
+
+    /** Whether an action does something to the device it runs on, so an agent has to say which when there are several. */
+    private boolean isAboutDevice(@Nullable String type) {
+        return type != null && (type.startsWith("device.") || DeviceAction.class.isAssignableFrom(references.typeOf(type)));
+    }
+
+    private String runNow(String agent, String name, PCPanelControlEvent event) {
+        log.info("Agent '{}' runs {}", agent, name);
+        try {
+            dispatcher.run(event).get(RUN_SECONDS, TimeUnit.SECONDS);
+            return "Ran " + name;
+        } catch (TimeoutException e) {
+            return "Started " + name + ", which is still busy";
+        } catch (ExecutionException e) {
+            throw new AgentException(name + " failed: " + e.getCause().getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AgentException("PCPanel is closing");
+        }
     }
 
     // ── A control's settings and outputs ──────────────────────────────────────
@@ -556,20 +637,31 @@ public class AgentEditor {
     // ── Undo ──────────────────────────────────────────────────────────────────
 
     /** Takes back the last change an agent made, if nothing changed since. */
+    @SuppressWarnings("ObjectEquality")
     public Change undo() {
         synchronized (this) {
             var last = steps.peekFirst();
             must(last != null, "There is no change of yours to take back");
-            if (!saveService.undo(last)) {
-                throw new AgentException("Something else changed since your last change, so only the user can take it back, in PCPanel");
+            if (last.outside() != null) {
+                last.outside().check();
             }
+            saveService.checkpoint(); // an edit still to be written counts as a change since
+            must(last.saved() == null || last.saved() == saveService.lastStep(), CHANGED_SINCE);
+            if (last.outside() != null) {
+                last.outside().undo(); // before the save, whose devices then open on it
+            }
+            must(last.saved() == null || saveService.undo(last.saved()), CHANGED_SINCE);
             steps.removeFirst();
+            if (last.outside() != null) {
+                last.outside().undone();
+                return Change.done("Took back your last change of a template");
+            }
             settingsChanged.fire(new AgentChangedSettingsEvent());
             return Change.done("Took back: " + String.join("; ", saveService.lastChange()));
         }
     }
 
-    private Change changing(Supplier<String> change) {
+    Change changing(Supplier<String> change) {
         synchronized (this) {
             var result = new String[1];
             step(() -> result[0] = change.get());
@@ -577,23 +669,44 @@ public class AgentEditor {
         }
     }
 
+    /** Makes a change that is (also) outside the save, which {@code outside} takes back. */
+    Change changing(Supplier<String> change, Outside outside) {
+        synchronized (this) {
+            var result = new String[1];
+            var saved = saving(() -> result[0] = change.get());
+            remember(new Step(saved, outside));
+            return Change.done(result[0]);
+        }
+    }
+
     /** Makes a change as an undo step of its own, and remembers it for {@link #undo()}. */
-    @SuppressWarnings("ObjectEquality")
     private void step(Runnable change) {
+        var saved = saving(change);
+        if (saved != null) {
+            remember(new Step(saved, null));
+        }
+    }
+
+    private void remember(Step step) {
+        steps.addFirst(step);
+        while (steps.size() > MAX_STEPS) {
+            steps.removeLast();
+        }
+    }
+
+    /** Makes a change apart from other undo steps; answers its step in the save, null when nothing there changed. */
+    @Nullable
+    @SuppressWarnings("ObjectEquality")
+    private Object saving(Runnable change) {
         saveService.checkpoint();
         var before = saveService.lastStep();
         try {
             change.run();
         } finally {
             saveService.checkpoint();
-            var now = saveService.lastStep();
-            if (now != null && now != before) {
-                steps.addFirst(now);
-                while (steps.size() > MAX_STEPS) {
-                    steps.removeLast();
-                }
-            }
         }
+        var now = saveService.lastStep();
+        return now == before ? null : now;
     }
 
     private static void ok(Response response) {
