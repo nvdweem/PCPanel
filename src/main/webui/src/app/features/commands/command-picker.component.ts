@@ -16,7 +16,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
  * control page's "Add action" and the stepped-switch band editor). Generic commands are grouped by
  * category (Audio, Device & System); integration commands are grouped by integration (OBS, Voicemeeter,
  * Wave Link, Discord, Home Assistant, Sonar, Stream Deck) with the live connection status shown once on the group header. Emits the
- * chosen {@link CommandDef}. Reusing it keeps those affordances (and their behavior) in one place.
+ * chosen {@link CommandDef}; for an action of Stream Deck's MCP Deck one that starts with that action filled in. Reusing it keeps those affordances (and their behavior) in one place.
  *
  * <p>{@code inline}: the list is always shown under a heading instead of opening from a button (the control
  * page's add column, where it has room); the nested editors keep the small button.
@@ -59,7 +59,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
               <span class="grp-name">{{ g.label }}</span>
               @if (g.statusText) { <span class="grp-status">{{ g.statusText }}</span> }
             </div>
-            @for (def of g.rows; track def.type) {
+            @for (def of g.rows; track def.type + def.label) {
               <button class="row" [class.offline]="g.offline || g.unsupported" [disabled]="g.unsupported" (click)="choose(def)">
                 <span>{{ def.label }}</span>
               </button>
@@ -163,7 +163,9 @@ export class CommandPickerComponent {
     const kind = this.kind();
     const q = this.query().trim().toLowerCase();
     const excluded = new Set(this.exclude());
-    const match = (d: CommandDef) => d.kinds.includes(kind) && !excluded.has(d.type) && (!q || d.label.toLowerCase().includes(q));
+    const fits = (d: CommandDef) => d.kinds.includes(kind) && !excluded.has(d.type);
+    const found = (d: CommandDef) => !q || d.label.toLowerCase().includes(q);
+    const match = (d: CommandDef) => fits(d) && found(d);
     const groups: PickerGroup[] = [];
     // Generic command categories first — no integration, so no status chip.
     for (const cat of ['audio', 'system'] as CommandCategory[]) {
@@ -173,11 +175,25 @@ export class CommandPickerComponent {
     // Then one group per enabled integration, with the live connection status on the group header.
     for (const ig of CommandPickerComponent.INTEGRATIONS) {
       if (!this.enabled(ig.id)) continue;
-      const rows = COMMANDS.filter(d => d.category === 'integration' && d.integration === ig.id && match(d));
+      const defs = COMMANDS.filter(d => d.category === 'integration' && d.integration === ig.id && fits(d));
+      const rows = ig.id !== 'streamdeck' ? defs.filter(found)
+        : ig.label.toLowerCase().includes(q) ? this.withDeckActions(defs) : this.withDeckActions(defs).filter(found);
       if (rows.length) groups.push({ label: ig.label, rows, ...this.integrationStatus(ig.id) });
     }
     return groups;
   });
+
+  /** The actions on the MCP Deck in place of the one command that presses them; that command itself while there are none. */
+  private withDeckActions(defs: CommandDef[]): CommandDef[] {
+    const actions = this.integrations.streamDeck.value()?.actions ?? [];
+    if (!actions.length) return defs;
+    const shared = (name: string) => actions.filter(a => a.name === name).length > 1;
+    return defs.flatMap(def => actions.map(a => ({
+      ...def,
+      label: shared(a.name) ? `${a.name} (${a.position})` : a.name,
+      buildEmpty: () => ({ ...def.buildEmpty(), actionId: a.id, actionName: a.name }),
+    })));
+  }
 
   choose(def: CommandDef): void {
     this.pick.emit(def);
