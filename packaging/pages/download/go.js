@@ -3,7 +3,6 @@
 // the file up via the GitHub API when it opens. Any failure points to the releases page.
 (function () {
   var REPO = 'nvdweem/PCPanel';
-  var LINUX = '/linux/#preparation';
   var MAC = '/mac/';
 
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -18,7 +17,6 @@
     'echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"\' | sudo tee /etc/udev/rules.d/70-pcpanel.rules' +
     ' && sudo udevadm control --reload-rules && sudo udevadm trigger');
   var terminal = 'Open the app called <b>Terminal</b>. Paste the commands below there with <b>Ctrl+Shift+V</b> and press Enter.';
-  var noWindow = ' No window? Click the PCPanel icon next to the clock, or see the <a href="' + LINUX + '">Linux guide</a>.';
   var macSteps = function (file) {
     return [
       'Open <span class="file-name">' + esc(file) + '</span> and drag <b>PCPanel</b> to Applications.',
@@ -41,14 +39,15 @@
       return [
         terminal,
         access,
-        'Start PCPanel.' + noWindow + cmd('cd "$(xdg-user-dir DOWNLOAD)" && chmod +x ' + file + ' && setsid -f ./' + file),
+        'Start PCPanel:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && chmod +x ' + file + ' && setsid -f ./' + file),
         'New versions install themselves from the notification in the app.'
       ];
     }],
     'deb': ['Debian / Ubuntu', /_amd64\.deb$/i, function (file) {
       return [
+        terminal,
         'Install it, which also gives your user access to the PCPanel:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && sudo apt install ./' + file),
-        'Start <b>PCPanel</b> from your applications menu.' + noWindow
+        'Start <b>PCPanel</b> from your applications menu.'
       ];
     }],
     'flatpak': ['Linux (Flatpak bundle)', /\.flatpak$/i, function (file) {
@@ -56,7 +55,7 @@
         terminal,
         'Install it:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && flatpak install --user ./' + file),
         access,
-        'Start <b>PCPanel</b> from your applications menu, or with this command.' + noWindow + cmd('setsid -f flatpak run com.getpcpanel.PCPanel'),
+        'Start <b>PCPanel</b> from your applications menu, or with this command:' + cmd('setsid -f flatpak run com.getpcpanel.PCPanel'),
         'To get new versions through your software center, install from the PCPanel Flatpak repository instead, as the <a href="/#download">download options</a> show.'
       ];
     }]
@@ -106,7 +105,7 @@
         '<ol class="steps">' + t[2](a.name).map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
         '<div class="next"><a class="btn btn-ghost" href="/releases/#' + encodeURIComponent(rel.tag_name) + '">What\'s new in ' + esc(version) + '</a>' +
         '<a class="btn btn-ghost" href="/">Back to pcpanel.app</a></div>' +
-        '<p class="help">Stuck? Ask in the <a href="https://github.com/' + REPO + '/discussions">discussions</a>.</p>');
+        '<p class="help">Stuck? ' + (/^(appimage|deb|flatpak)$/.test(target) ? 'See the <a href="/linux/">Linux guide</a>, or ask' : 'Ask') + ' in the <a href="https://github.com/' + REPO + '/discussions">discussions</a>.</p>');
       // The file downloads, so the page stays. ?nodownload shows the page alone, to check it.
       if (!/[?&]nodownload\b/.test(location.search)) location.href = a.browser_download_url;
     })
