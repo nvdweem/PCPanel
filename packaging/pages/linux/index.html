@@ -247,8 +247,14 @@ systemctl --user enable --now pcpanel.service</code></pre>
 <p><strong>Media keys</strong> (play/pause, next, previous, stop) are normally injected as <code>XF86Audio*</code> key events
 through the X server (native X11 or XWayland), which the desktop forwards to the active player. On a
 pure Wayland session with <em>no</em> X server reachable, PCPanel instead controls the active player directly
-over MPRIS on the session D-Bus (the same mechanism <code>playerctl</code> uses), so these keep working. The
+over MPRIS on the session D-Bus (the same mechanism <code>playerctl</code> uses), so these keep working. The Flatpak
+does the same on every Wayland session. The
 <code>mute</code> action is a system-volume key with no MPRIS equivalent, so it requires an X server.</p>
+<p><strong>Keystrokes on KDE Plasma (Wayland)</strong>: when PCPanel sends a keystroke, types text or presses
+<code>mute</code>, Plasma asks <em>An application is asking for special privileges: Control input devices</em>. Choose
+<strong>Approve</strong> to let the keys through. Plasma can also allow this without asking, under <em>System Settings →
+Legacy X11 App Support → Control of pointer and keyboard</em>, but that lets every X11 app control your pointer and
+keyboard, not just PCPanel.</p>
 <h2 id="notes">Notes</h2>
 <h3 id="lights-off-when-locked-or-asleep">Lights off when locked or asleep</h3>
 <p>Locking the PC and sleep are followed through systemd-logind, on every desktop that uses it (the lock shortcut, idle

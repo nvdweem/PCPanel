@@ -25,7 +25,10 @@ command: pcpanel
 
 finish-args:
   # GUI
-  - --socket=fallback-x11
+  # X11 also on Wayland (XWayland), not fallback-x11, which leaves the sandbox without a display there: keystrokes,
+  # typed text and the mute key go through XTEST, and notification lights read the titles and attention requests of
+  # XWayland windows.
+  - --socket=x11
   - --socket=wayland
   - --share=ipc
   - --device=dri

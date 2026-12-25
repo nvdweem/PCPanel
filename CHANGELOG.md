@@ -48,6 +48,9 @@
 - (macOS) The panel lights up again when you wake the Mac, also after a night in which it woke briefly in the background (Power Nap), and stays dark during those background wakes instead of lighting up in the middle of the night.
 - (macOS) PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs. The Apple Silicon download asked for a macOS update on anything older than macOS 26 (Tahoe), and the Intel download on anything older than macOS 15 (Sequoia).
 - PCPanel takes about 30 MB less disk space, and uses a little less memory, mostly after you close its window or browser tab.
+- (Linux, Flatpak) The media keys and media lights work with players installed as a snap, such as Spotify and Firefox on Ubuntu. Those players refused PCPanel, so play/pause did nothing and a light on `{{ media.playing }}` stayed off.
+- (Linux, Flatpak) On Wayland, the *Keystroke* action, typed text and the *Mute* media key work, and notification lights on a window title or a taskbar flash work for apps that run through XWayland. KDE Plasma asks for permission to *Control input devices* when PCPanel sends a key; choose *Approve*.
+- (Linux, Wayland) Play/pause resumes the player it paused when several players are open.
 - The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.
 - **Linux: PCPanel can start by itself when you sign in.** The welcome screen asks for it, and you can change it under Settings → General. It works for the Flatpak, the AppImage and the `.deb`.
 - **Linux: easier first setup.** When your PCPanel doesn't show up, the start page says whether it isn't seen or is blocked by Linux, with a button that gives you access to it after Linux asked for your password, and the download page now lists every step from installing to starting.

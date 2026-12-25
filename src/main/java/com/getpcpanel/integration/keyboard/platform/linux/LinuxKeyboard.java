@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.getpcpanel.integration.keyboard.Keyboard;
 import com.getpcpanel.integration.keyboard.KeystrokeTokens;
 import com.getpcpanel.integration.keyboard.KeystrokeTokens.Wheel;
@@ -186,14 +188,18 @@ class LinuxKeyboard implements Keyboard {
      * others through MPRIS), which is why this is also the Linux path for the per-app "Spotify" media
      * action — there is no portable way to target a specific player window the way Windows does.
      *
-     * <p>On a pure Wayland session with no X server there is nothing to inject into, so this falls back
-     * to controlling the active player directly through MPRIS on the session D-Bus
-     * ({@link LinuxMprisMediaControl}). The {@code apps} preference list is irrelevant on Linux — the
+     * <p>On a pure Wayland session with no X server there is nothing to inject into, and the Flatpak on
+     * Wayland reaches players itself ({@link #usesMpris}): there the active player is controlled directly
+     * through MPRIS on the session D-Bus ({@link LinuxMprisMediaControl}). The {@code apps} preference list is irrelevant on Linux — the
      * desktop already routes the global media key to whichever player is active (Spotify included via
      * MPRIS), so there is no portable way (nor need) to target a specific player window.
      */
     @Override
     public void sendMediaKey(VolumeButton button, List<String> apps) {
+        if (usesMpris(button, FlatpakHost.inSandbox(), StringUtils.isNotBlank(System.getenv("WAYLAND_DISPLAY")))) {
+            LinuxMprisMediaControl.sendMediaKey(button, processes);
+            return;
+        }
         var keysym = mediaKeysym(button);
         synchronized (LOCK) {
             var disp = display();
@@ -211,7 +217,15 @@ class LinuxKeyboard implements Keyboard {
             }
         }
         // No X server (pure Wayland) — fall back to MPRIS, outside the X lock since it never touches X.
-        LinuxMprisMediaControl.sendMediaKey(button);
+        LinuxMprisMediaControl.sendMediaKey(button, processes);
+    }
+
+    /**
+     * Whether a media key goes to the player over MPRIS although an X display may be available: in the Flatpak on
+     * Wayland, where that display is XWayland. Mute has no MPRIS equivalent, so it stays a key.
+     */
+    static boolean usesMpris(VolumeButton button, boolean flatpak, boolean wayland) {
+        return flatpak && wayland && button != VolumeButton.mute;
     }
 
     /**
