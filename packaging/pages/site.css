@@ -214,7 +214,10 @@ nav.links a.active::after, nav.links a[aria-current="page"]::after { content:"";
 /* The Linux packages, and the steps of the chosen one. */
 .pkgs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .pkgs button { text-align:left; cursor:pointer; display:flex; flex-direction:column; gap:6px; padding:15px 17px; background:var(--canvas); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--text-2); font:400 14px/1.45 var(--font-ui); }
-.pkgs button b { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; min-height:25px; font:600 16px/1.2 var(--font-display); color:var(--text-1); }
+.pkgs button b { display:flex; flex-wrap:wrap; align-items:center; gap:6px 9px; min-height:25px; font:600 16px/1.2 var(--font-display); color:var(--text-1); }
+.pkgs .logo { width:18px; height:18px; flex:none; color:var(--text-2); }
+.pkgs button[aria-pressed="true"] .logo { color:var(--text-1); }
+.pkgs b .fact { margin-left:auto; }
 .pkgs .facts { margin-top:auto; padding-top:8px; }
 .pkgs button:hover { border-color:var(--line-2); }
 .pkgs button[aria-pressed="true"] { background:var(--accent-tint); border-color:var(--accent-border); }
