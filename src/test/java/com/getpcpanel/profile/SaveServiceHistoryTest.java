@@ -18,6 +18,7 @@ import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.util.io.FileUtil;
+import com.sun.jna.Platform;
 
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.NotificationOptions;
@@ -58,6 +59,12 @@ class SaveServiceHistoryTest {
         ds.getProfiles().add(new Profile("B", DeviceType.PCPANEL_PRO));
         ds.setCurrentProfileName("A");
         sut.save(); // the starting point
+    }
+
+    @Test
+    void aNewInstallationForcesVolumeOnLinuxOnly() {
+        assertEquals(Platform.isLinux(), sut.get().isForceVolume());
+        assertFalse(new Save().isForceVolume());
     }
 
     @Test

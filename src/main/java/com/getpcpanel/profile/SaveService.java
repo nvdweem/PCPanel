@@ -40,6 +40,7 @@ import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.util.concurrent.Debouncer;
 import com.getpcpanel.util.io.FileUtil;
 import com.getpcpanel.util.tray.win.WinUser32Ext;
+import com.sun.jna.Platform;
 import com.sun.jna.WString;
 
 import io.quarkus.runtime.ShutdownEvent;
@@ -128,6 +129,7 @@ public class SaveService {
     private static Save firstSave() {
         var result = new Save();
         result.setAppWindow(true);
+        result.setForceVolume(Platform.isLinux());
         return result;
     }
 

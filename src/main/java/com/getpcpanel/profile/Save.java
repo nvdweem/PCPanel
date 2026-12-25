@@ -68,7 +68,9 @@ public class Save {
     /** Windows only: on startup, download and silently install a newer version (of the chosen type),
      *  then restart. Off by default; only meaningful when startupVersionCheck is on. */
     private boolean autoUpdate;
-    private boolean forceVolume; // Linux only
+    /** An app whose volume changes gets its control's level back. On in a new installation on Linux
+     *  ({@code SaveService.firstSave}), where apps often reset their own volume. */
+    private boolean forceVolume;
     /** An app that starts playing sound takes the level of the App-volume control (or focus dial) that names it.
      *  Null is the platform default: on for Linux, off for Windows, which restores each app's own volume. */
     @Nullable private Boolean newAppsAtDialLevel;
