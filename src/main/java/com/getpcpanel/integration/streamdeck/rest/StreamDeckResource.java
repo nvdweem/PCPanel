@@ -35,7 +35,7 @@ public class StreamDeckResource {
                                                        .toList());
     }
 
-    /** What the action's key shows in Stream Deck. */
+    /** The picture of the action's kind. */
     @GET
     @Path("/picture/{id}")
     @Produces("image/png")

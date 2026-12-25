@@ -113,9 +113,9 @@ export class IntegrationDataService {
   // Stream Deck's MCP server
   private readonly streamDeckWanted = signal(false);
   readonly streamDeck = safeResource(httpResource<StreamDeckDto>(() => this.streamDeckWanted() ? '/api/streamdeck' : undefined));
-  /** The actions on the MCP Deck, each with what its key shows now (the state is in the url, as it changes the picture). */
+  /** The actions on the MCP Deck, each with the picture of its kind. */
   readonly streamDeckActions = computed(() => (this.streamDeck.value()?.actions ?? [])
-    .map(a => ({ ...a, picture: `/api/streamdeck/picture/${encodeURIComponent(a.id)}?state=${a.state}` })));
+    .map(a => ({ ...a, picture: `/api/streamdeck/picture/${encodeURIComponent(a.id)}` })));
   readonly streamDeckConnected = computed(() => this.streamDeck.value()?.state === 'ready');
   /** What to do next before Stream Deck's actions can be used; null when nothing, or not known yet. */
   readonly streamDeckNextStep = computed<string | null>(() => {

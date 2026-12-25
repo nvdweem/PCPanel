@@ -116,7 +116,7 @@ public class StreamDeckClient implements AutoCloseable {
         return List.copyOf(names);
     }
 
-    /** The action's picture as a {@code data:} URI; empty without one. Stream Deck gives the one of its first state, whatever state it is in. */
+    /** The picture of the action's kind as a {@code data:} URI; empty without one. It is the same whatever state the action is in or icon the user gave its key. */
     public Optional<String> picture(String actionId) throws StreamDeckException {
         for (var resource : request("resources/list", mapper.createObjectNode()).path("resources")) {
             if (("executable-actions://" + actionId).equals(resource.path("uri").asText())) {

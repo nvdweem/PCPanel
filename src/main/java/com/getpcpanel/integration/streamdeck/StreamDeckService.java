@@ -114,7 +114,7 @@ public class StreamDeckService {
         }
     }
 
-    /** The action's picture, with rounded corners like a key; empty when Stream Deck has none or cannot be asked. */
+    /** The picture of the action's kind, with rounded corners like a key; empty when Stream Deck has none or cannot be asked. */
     public synchronized Optional<ArgbImage> picture(String actionId) {
         try {
             return withClient(deck -> deck.picture(actionId)).map(IconService::decodeImageDataUri).map(picture -> picture.rounded(KEY_ROUNDING));
