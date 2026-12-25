@@ -939,8 +939,9 @@ repeated only when Stream Deck refused it for an expired session, because after 
 Errors are told apart by their text (`No AI device found` = MCP Deck off). Action ids are stored in Stream Deck's profile file.
 Lights follow an action's state through `StreamDeckMuteResolver`, for muted colors and template buttons alike, and `{{ streamDeck.… }}` (`StreamDeckTemplateNamespace`) gives lights and displays the same states. Stream Deck sends
 no change notifications, over stdio nor HTTP (`resources/subscribe` succeeds and stays silent), and gives an action's default icon and title rather than
-what the plugin draws, so `StreamDeckStates` reads the deck twice a second, only while a light or text asks, plus right after a press. Which state
-means "on" differs per plugin, hence the command's `onState`.
+what the plugin draws, so `StreamDeckStates` reads the deck twice a second, only while a light or text asks, plus right after a press. A light
+that follows its own action is on in the second state, Stream Deck's convention; plugins differ, so a muted color can follow a named
+action and state (`StreamDeck: <id>, <state>`) and a light condition can test `streamDeck.target.state`.
 
 **macOS media buttons (`integration/keyboard/platform/osx/`):** play/pause, next and previous post the system media
 keys (`OsxSystemMediaKeys`: an AppKit system-defined `NSEvent`, converted to a `CGEvent` and posted like a physical

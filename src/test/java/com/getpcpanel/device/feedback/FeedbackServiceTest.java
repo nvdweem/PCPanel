@@ -186,13 +186,13 @@ class FeedbackServiceTest {
     void lightFollowsAStreamDeckAction() {
         var states = Mockito.mock(StreamDeckStates.class);
         resolvers.add(new StreamDeckMuteResolver(states));
-        profile.setButtonData(PLAY, commands(new CommandStreamDeckAction("mute", "Toggle Mute", 0)));
+        profile.setButtonData(PLAY, commands(new CommandStreamDeckAction("mute", "Toggle Mute")));
 
-        Mockito.when(states.stateOf("mute")).thenReturn(Optional.of(0));
+        Mockito.when(states.stateOf("mute")).thenReturn(Optional.of(1));
         service.refresh();
         assertEquals(LightState.on, outputs.lights.get(PLAY));
 
-        Mockito.when(states.stateOf("mute")).thenReturn(Optional.of(1));
+        Mockito.when(states.stateOf("mute")).thenReturn(Optional.of(0));
         service.refresh();
         assertEquals(LightState.off, outputs.lights.get(PLAY));
     }

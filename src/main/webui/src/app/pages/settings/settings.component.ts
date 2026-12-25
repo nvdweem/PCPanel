@@ -221,7 +221,6 @@ export class SettingsComponent {
 
   // Exposed for the template (the injected integrations service is private).
   readonly streamDeckState = computed(() => this.integrations.streamDeck.value()?.state);
-  readonly streamDeckActions = computed(() => this.integrations.streamDeck.value()?.actions.map(a => a.name).join(', ') ?? '');
   readonly streamDeckNextStep = this.integrations.streamDeckNextStep;
   readonly streamDeckTabStatus = computed<StatusKind>(() =>
     this.integrations.streamDeckConnected() ? 'ok' : this.integrations.streamDeck.status() === 'loading' ? 'connecting' : 'idle');

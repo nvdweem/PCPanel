@@ -62,15 +62,14 @@ public class StreamDeckTemplateNamespace implements TemplateNamespace {
         /** The action this control presses; by its stored name while it is not on the deck. */
         @TemplateDoc("The action this control presses")
         @Nullable
-        public TargetView getTarget() {
+        public ActionView getTarget() {
             var commands = scope.commands();
             var command = commands == null ? null : commands.getCommand(CommandStreamDeckAction.class).orElse(null);
             if (command == null) {
                 return null;
             }
-            var view = StreamEx.of(states.deck().actions()).findFirst(a -> a.id().equals(command.getActionId())).map(ActionView::of)
-                               .orElseGet(() -> new ActionView(command.getActionName(), null, null));
-            return new TargetView(view.name(), view.state() == null ? null : view.state() == command.getOnState() + 1, view.state(), view.stateName());
+            return StreamEx.of(states.deck().actions()).findFirst(a -> a.id().equals(command.getActionId())).map(ActionView::of)
+                           .orElseGet(() -> new ActionView(command.getActionName(), null, null));
         }
     }
 
@@ -84,17 +83,6 @@ public class StreamDeckTemplateNamespace implements TemplateNamespace {
             return new ActionView(StreamDeckNames.name(action), known ? action.state() + 1 : null, known ? names.get(action.state()) : null);
         }
 
-        @Override
-        public String toString() {
-            return name;
-        }
-    }
-
-    @TemplateData
-    @RegisterForReflection
-    public record TargetView(@TemplateDoc("Name") String name, @TemplateDoc("Whether it is in the On state chosen for it") @Nullable Boolean on,
-                             @TemplateDoc("The state it is in: 1, 2, …") @Nullable Integer state,
-                             @TemplateDoc("What its state is called") @Nullable String stateName) {
         @Override
         public String toString() {
             return name;

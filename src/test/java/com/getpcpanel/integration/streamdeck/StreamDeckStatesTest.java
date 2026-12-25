@@ -87,17 +87,19 @@ class StreamDeckStatesTest {
     }
 
     @Test
-    void theOnStateDecidesWhatCountsAsMuted() {
+    void aLightFollowsTheOwnActionOrANamedOneAndState() {
+        deck = mute(1);
         states.stateOf("mute");
         states.tick();
         var resolver = new StreamDeckMuteResolver(states);
-        assertEquals(Optional.of(true), resolver.resolve(button("mute", 0), MuteStateResolver.FOLLOW));
-        assertEquals(Optional.of(false), resolver.resolve(button("mute", 1), MuteStateResolver.FOLLOW));
-        assertEquals(Optional.empty(), resolver.resolve(button("gone", 1), MuteStateResolver.FOLLOW));
-        assertEquals(Optional.empty(), resolver.resolve(button("mute", 0), "Speakers"));
+        assertEquals(Optional.of(true), resolver.resolve(button("mute"), MuteStateResolver.FOLLOW), "the second state is on");
+        assertEquals(Optional.empty(), resolver.resolve(button("gone"), MuteStateResolver.FOLLOW));
+        assertEquals(Optional.of(true), resolver.resolve(Commands.EMPTY, "StreamDeck: mute, 2"));
+        assertEquals(Optional.of(false), resolver.resolve(Commands.EMPTY, "StreamDeck: mute, 1"));
+        assertEquals(Optional.empty(), resolver.resolve(button("mute"), "Speakers"));
     }
 
-    private static Commands button(String actionId, int onState) {
-        return new Commands(List.of(new CommandStreamDeckAction(actionId, "", onState)), CommandsType.allAtOnce);
+    private static Commands button(String actionId) {
+        return new Commands(List.of(new CommandStreamDeckAction(actionId, "")), CommandsType.allAtOnce);
     }
 }

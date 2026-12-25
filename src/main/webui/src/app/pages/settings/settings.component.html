@@ -538,6 +538,7 @@
           <h2 class="page-title">
             Discord
             @if (discordTabStatus(); as st) { <pc-status-dot [kind]="st" [size]="8"></pc-status-dot> }
+            @if (discordStatusValue()?.authenticated) { <span class="title-note">{{ discordStatusValue()?.user }}</span> }
           </h2>
           <p class="page-sub">Control Discord voice from your dials and buttons. Needs your own free Discord application.</p>
 
@@ -553,18 +554,9 @@
               </div>
 
               @if (discordStatusValue(); as st) {
-                <div class="row">
-                  <div class="row-text">
-                    <div class="row-label">Status</div>
-                    <div class="row-sub">
-                      @if (st.authenticated) { Connected as {{ st.user }} }
-                      @else if (st.authorized) { Authorized as {{ st.user }} — start Discord }
-                      @else if (st.connected) { Not authorized yet }
-                      @else { Not connected }
-                    </div>
-                  </div>
-                  <pc-status-dot [kind]="st.authenticated ? 'ok' : st.authorized ? 'connecting' : 'idle'" [size]="8"></pc-status-dot>
-                </div>
+                @if (st.enabled && st.authorized && !st.authenticated) {
+                  <div class="pc-hint">Start Discord to connect as {{ st.user }}.</div>
+                }
                 @if (st.lastError && !st.authenticated) {
                   <div class="pc-hint err">{{ st.lastError }}</div>
                 }
@@ -800,7 +792,6 @@
                 <div class="row">
                   <div class="row-text">
                     <div class="row-label">{{ srv.name || 'Unnamed server' }}</div>
-                    <div class="row-sub">{{ haServerConnected(srv.id) ? 'Connected' : 'Not connected' }}</div>
                   </div>
                   <div class="ha-row-actions">
                     <pc-status-dot [kind]="haServerConnected(srv.id) ? 'ok' : 'idle'" [size]="8"></pc-status-dot>
@@ -863,6 +854,7 @@
           <h2 class="page-title">
             SteelSeries Sonar
             @if (platform.sonarSupported() && sonarTabStatus(); as st) { <pc-status-dot [kind]="st" [size]="8"></pc-status-dot> }
+            @if (sonarStatusValue(); as st) { @if (st.ready) { <span class="title-note">{{ sonarModeLabel(st.mode) }} mode</span> } }
           </h2>
 
           @if (!platform.sonarSupported()) {
@@ -890,18 +882,6 @@
                   <div class="pc-hint">Above 20, SteelSeries GG uses noticeably more CPU</div>
                 }
               </div>
-              @if (sonarStatusValue(); as st) {
-                <div class="row">
-                  <div class="row-text">
-                    <div class="row-label">Status</div>
-                    <div class="row-sub">
-                      @if (st.ready) { Connected — {{ sonarModeLabel(st.mode) }} mode }
-                      @else { Not connected }
-                    </div>
-                  </div>
-                  <pc-status-dot [kind]="st.ready ? 'ok' : 'idle'" [size]="8"></pc-status-dot>
-                </div>
-              }
             }
             @if (sonarSettings.error()) {
               <div class="muted-row err">SteelSeries Sonar endpoint unavailable.</div>
@@ -927,17 +907,8 @@
               </div>
               <pc-toggle [value]="s.streamDeckEnabled" [disabled]="!platform.streamDeckSupported()" (valueChange)="patch('streamDeckEnabled', $event)"></pc-toggle>
             </div>
-            @if (s.streamDeckEnabled && streamDeckState() && streamDeckState() !== 'disabled') {
-              <div class="row">
-                <div class="row-text">
-                  <div class="row-label">Status</div>
-                  <div class="row-sub">
-                    @if (streamDeckNextStep(); as step) { {{ step }} }
-                    @else { Connected. On the MCP Deck: {{ streamDeckActions() }} }
-                  </div>
-                </div>
-                <pc-status-dot [kind]="streamDeckTabStatus()" [size]="8"></pc-status-dot>
-              </div>
+            @if (s.streamDeckEnabled && streamDeckState() !== 'disabled' && streamDeckNextStep(); as step) {
+              <div class="pc-hint">{{ step }}</div>
             }
           </div>
         }

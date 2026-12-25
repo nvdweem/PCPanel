@@ -1009,7 +1009,7 @@ export class ControlComponent {
     { template: '{{ muted }}', text: 'On while what its actions control is muted' },
     { template: '{{#if audio.defaultOutput.volume > 70}}on{{/if}}', text: 'On while the default output is above 70 %' },
     { template: '{{#if audio.defaultInput.muted}}blink{{/if}}', text: 'Blinks while the default microphone is muted' },
-    ...(this.settings.current()?.streamDeckEnabled ? [{ template: '{{#if streamDeck.target.on}}blink{{/if}}', text: "Blinks while this button's Stream Deck action is in its on state" }] : []),
+    ...(this.settings.current()?.streamDeckEnabled ? [{ template: '{{#if streamDeck.target.state == 1}}on{{/if}}', text: "On while this button's Stream Deck action is in state 1" }] : []),
   ]);
 
   /**

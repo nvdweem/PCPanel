@@ -39,6 +39,8 @@
   display: flex; align-items: center; gap: 10px;
 }
 
+.title-note { font: 400 12.5px var(--font-ui); color: var(--text-2); }
+
 .page-sub { font-size: 12.5px; color: var(--text-2); line-height: 1.5; margin: 0 0 18px; max-width: 560px; }
 
 .ha-row-actions { display: flex; align-items: center; gap: 10px; }

@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked } from '@angular/core';
 import { SelectComponent, SelectOption } from '../../ui';
+import { SettingsService } from '../../services/settings.service';
 import { IntegrationDataService } from '../commands/integration-data.service';
 
-/** The value format the backend reads: '' follows the control, a device name, `app:<exe>`, or a Voicemeeter
- *  strip/bus as `VoiceMeeter: Input|Output <n>, Mute` (n 1-based). */
+/** The value format the backend reads: '' follows the control, a device name, `app:<exe>`, a Voicemeeter strip/bus
+ *  as `VoiceMeeter: Input|Output <n>, Mute`, or a state of a Stream Deck action as `StreamDeck: <id>, <n>` (n 1-based). */
 export const APP_TARGET_PREFIX = 'app:';
+const STREAM_DECK_PREFIX = 'StreamDeck: ';
 
 const VM_MUTE_PARAM = /^(Strip|Bus)\[(\d+)]\.Mute$/i;
 
@@ -17,7 +19,8 @@ export function voicemeeterMuteTarget(param: string): string | null {
 /**
  * Picks what a light reacts to: the control's own target, an audio device (by name) or an app. Shared by the
  * muted color ("follows") and the audio-level light ("level of"), so both offer the same choices. With
- * `[voicemeeter]` it also lists Voicemeeter's strips and buses, whose own Mute button is then followed.
+ * `[states]` it also lists Voicemeeter's strips and buses, whose own Mute button is then followed, and the states of
+ * the actions on Stream Deck's MCP Deck.
  */
 @Component({
   selector: 'pc-light-target',
@@ -38,13 +41,14 @@ export function voicemeeterMuteTarget(param: string): string | null {
 })
 export class LightTargetComponent {
   private readonly data = inject(IntegrationDataService);
+  private readonly settings = inject(SettingsService);
 
   readonly label = input<string>('Follows');
   /** Caption of the "follow this control" choice. */
   readonly followLabel = input<string>('This control');
   readonly value = input<string | null | undefined>('');
-  /** Also offer Voicemeeter's strips and buses (only the muted color can follow those). */
-  readonly voicemeeter = input(false);
+  /** Also offer what is only on or off: Voicemeeter's strips and buses, and Stream Deck actions (for the muted color). */
+  readonly states = input(false);
   /** Choices listed after the "follow this control" one, such as a meter's "A value". */
   readonly extra = input<SelectOption<string>[]>([]);
   readonly valueChange = output<string>();
@@ -54,8 +58,22 @@ export class LightTargetComponent {
     ...this.extra(),
     ...this.data.deviceItems().map(d => ({ value: d.label, label: d.label + (d.sub ? ` (${d.sub.toLowerCase()})` : '') })),
     ...this.data.processItems().map(p => ({ value: APP_TARGET_PREFIX + p.key, label: p.label + ' (app)' })),
-    ...(this.voicemeeter() ? this.voicemeeterItems() : []),
+    ...(this.states() ? [...this.voicemeeterItems(), ...this.streamDeckItems()] : []),
   ]);
+
+  private readonly streamDeckOn = computed(() => this.states() && !!this.settings.current()?.streamDeckEnabled);
+  private readonly _streamDeck = effect(() => {
+    if (this.streamDeckOn()) untracked(() => this.data.refreshStreamDeck());
+  });
+
+  /** Each state of the actions that have several, then the chosen one while its action is not on the deck. */
+  private streamDeckItems(): SelectOption<string>[] {
+    const items = !this.streamDeckOn() ? [] : (this.data.streamDeck.value()?.actions ?? []).flatMap(a => a.states.map((state, i) =>
+      ({ value: `${STREAM_DECK_PREFIX}${a.id}, ${i + 1}`, label: `Stream Deck ${a.name}: ${state}`, hint: i === a.state ? 'now' : undefined })));
+    const chosen = this.value() ?? '';
+    return !chosen.startsWith(STREAM_DECK_PREFIX) || items.some(i => i.value === chosen) ? items
+      : [...items, { value: chosen, label: `Stream Deck action: State ${chosen.slice(chosen.lastIndexOf(' ') + 1)}` }];
+  }
 
   private voicemeeterItems(): SelectOption<string>[] {
     return (this.data.vmAdvancedButtons.value() ?? []).flatMap(group => {

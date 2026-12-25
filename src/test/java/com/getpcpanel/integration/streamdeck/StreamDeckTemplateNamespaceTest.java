@@ -14,7 +14,6 @@ import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.integration.streamdeck.StreamDeckService.Deck;
 import com.getpcpanel.integration.streamdeck.StreamDeckTemplateNamespace.ActionView;
 import com.getpcpanel.integration.streamdeck.StreamDeckTemplateNamespace.Root;
-import com.getpcpanel.integration.streamdeck.StreamDeckTemplateNamespace.TargetView;
 import com.getpcpanel.integration.streamdeck.command.CommandStreamDeckAction;
 import com.getpcpanel.template.TemplateScope;
 
@@ -30,9 +29,9 @@ class StreamDeckTemplateNamespaceTest {
         return new Root(states, scope);
     }
 
-    private static TemplateScope pressing(String id, int onState) {
+    private static TemplateScope pressing(String id) {
         var scope = Mockito.mock(TemplateScope.class);
-        Mockito.when(scope.commands()).thenReturn(new Commands(List.of(new CommandStreamDeckAction(id, "Stored", onState)), CommandsType.allAtOnce));
+        Mockito.when(scope.commands()).thenReturn(new Commands(List.of(new CommandStreamDeckAction(id, "Stored")), CommandsType.allAtOnce));
         return scope;
     }
 
@@ -45,10 +44,9 @@ class StreamDeckTemplateNamespaceTest {
     }
 
     @Test
-    void theTargetIsOnInTheStateChosenForTheButton() {
-        assertEquals(new TargetView("Toggle Mute", true, 2, "State 2"), root(pressing("a", 1)).getTarget());
-        assertEquals(new TargetView("Toggle Mute", false, 2, "State 2"), root(pressing("a", 0)).getTarget());
-        assertEquals(new TargetView("Stored", null, null, null), root(pressing("gone", 0)).getTarget());
+    void theTargetIsTheActionTheButtonPresses() {
+        assertEquals(new ActionView("Toggle Mute", 2, "State 2"), root(pressing("a")).getTarget());
+        assertEquals(new ActionView("Stored", null, null), root(pressing("gone")).getTarget());
         assertNull(root(TemplateScope.EMPTY).getTarget());
     }
 }
