@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -48,15 +47,11 @@ public class SetupImporter {
     static final int MAX_NOTIFICATIONS = 32;
     /** How a PCPanel's light is named in its notifications. */
     private static final Pattern PANEL_LIGHT = Pattern.compile("(knob|slider):\\d{1,2}|logo");
-    /** Actions that run things on this PC or beyond it, by their current id. */
-    static final Set<String> RUNS_THINGS = Set.of("program.run", "program.shortcut", "program.end-program", "keyboard.keystroke",
-            "output.http-request", "mqtt.publish", "osc.send", "homeassistant.action", "homeassistant.value", "clipboard.set",
-            "obs.action", "discord.join-voice", "voicemeeter.advanced-button");
 
     private final ObjectMapper mapper;
     private final ControlReferences references;
     private final Function<String, String> endpointIdForName;
-    private final Map<Class<?>, String> runsThings = new HashMap<>();
+    private final RunsThings runsThings;
 
     public SetupImporter(ObjectMapper mapper, ControlReferences references) {
         this(mapper, references, name -> null);
@@ -67,12 +62,7 @@ public class SetupImporter {
         this.mapper = mapper;
         this.references = references;
         this.endpointIdForName = endpointIdForName;
-        RUNS_THINGS.forEach(id -> {
-            var type = references.typeOf(id);
-            if (type != null) {
-                runsThings.put(type, id);
-            }
-        });
+        runsThings = new RunsThings(references);
     }
 
     private static final int MAX_BANKS = 64;
@@ -300,7 +290,7 @@ public class SetupImporter {
     }
 
     /** A profile name: one line, at most {@value #MAX_NAME} characters. */
-    static String tidyName(String name) {
+    public static String tidyName(String name) {
         var tidy = name.replaceAll("\\p{Cntrl}+", " ").replaceAll("\\s+", " ").strip();
         tidy = tidy.length() > MAX_NAME ? tidy.substring(0, MAX_NAME).strip() : tidy;
         return tidy.isEmpty() ? "Setup" : tidy;
@@ -310,35 +300,12 @@ public class SetupImporter {
         if (node instanceof ArrayNode array) {
             array.forEach(element -> collectRuns(control, element, runs));
         } else if (node instanceof ObjectNode object) {
-            var type = references.typeOf(object.path("_type").asText(""));
-            var id = type == null ? null : runsThings.get(type);
-            if (id != null) {
-                runs.add(control + ": " + describe(id, object));
+            var runsNow = runsThings.describe(object);
+            if (runsNow != null) {
+                runs.add(control + ": " + runsNow);
             }
             object.forEach(child -> collectRuns(control, child, runs));
         }
-    }
-
-    private static String describe(String type, ObjectNode command) {
-        return switch (type) {
-            case "program.run" -> "runs " + field(command, "command");
-            case "program.shortcut" -> "opens " + field(command, "shortcut");
-            case "program.end-program" -> "ends " + field(command, "name");
-            case "keyboard.keystroke" -> "types " + field(command, "keystroke") + " " + field(command, "text");
-            case "output.http-request" -> "sends " + field(command, "method") + " " + field(command, "url") + " " + field(command, "body");
-            case "mqtt.publish" -> "publishes " + field(command, "payload") + " to MQTT " + field(command, "topic");
-            case "osc.send" -> "sends OSC " + field(command, "address");
-            case "clipboard.set" -> "puts on the clipboard: " + field(command, "text");
-            case "obs.action" -> "controls OBS (" + field(command, "action") + ")";
-            case "discord.join-voice" -> "joins a Discord voice channel " + field(command, "channelName");
-            case "voicemeeter.advanced-button" -> "changes Voicemeeter " + field(command, "fullParam") + " " + field(command, "stringValue");
-            default -> "runs Home Assistant " + field(command, "action");
-        };
-    }
-
-    private static String field(ObjectNode command, String name) {
-        var value = command.path(name).asText("").strip();
-        return value.length() > 200 ? value.substring(0, 200) + "…" : value;
     }
 
     /** A setup names audio devices by name; on this PC that becomes the id of the connected device of that name. */

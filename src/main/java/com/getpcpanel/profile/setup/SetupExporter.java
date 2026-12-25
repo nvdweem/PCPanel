@@ -215,9 +215,7 @@ public class SetupExporter {
         }
         var type = object.path("_type").asText("");
         if ("output.http-request".equals(type)) {
-            object.put("headers", cleanHeaders(object.path("headers").asText("")));
-            object.put("url", cleanUrl(object.path("url").asText("")));
-            object.put("body", cleanBody(object.path("body").asText("")));
+            CommandSecrets.cleanRequest(object);
         }
         reviewCommand(control, type, object, review);
         if (type.toLowerCase(Locale.ROOT).contains("discord")) {
