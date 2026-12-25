@@ -220,6 +220,7 @@
   }
   li.done::before { content: '✓'; color: var(--ok); border-color: currentColor; }
   strong { color: var(--text-1); font-weight: 600; }
+  pc-icon { display: inline-flex; vertical-align: -3px; color: var(--text-1); }
 }
 
 .discord-steps {
