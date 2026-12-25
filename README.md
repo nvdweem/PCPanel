@@ -12,11 +12,11 @@ keyboard shortcuts and more.
   <a href="https://pcpanel.app/"><img alt="Download and install PCPanel for Windows, macOS or Linux" width="374" src="https://img.shields.io/badge/⬇_Download_%26_Install-2ea043?style=for-the-badge"></a>
 </p>
 
-This is free, open-source, **community-maintained** software. It started as an alternative to the
-official app for PCPanel devices, and works just as well with a MIDI controller such as the
+This is free, open-source software **made by volunteers from the community**, not by a hardware company.
+It continues the app for PCPanel devices, and works just as well with a MIDI controller such as the
 Behringer X-TOUCH ONE: motor faders move along, buttons light up and displays name what you control.
 
-> **Not affiliated with PCPanel (formerly getpcpanel.com) or Behringer.** This project's version numbering is
+> **Not affiliated with the PCPanel hardware company (formerly getpcpanel.com) or Behringer.** This project's version numbering is
 > independent — it started at 1.0 from a fork of the official 2.2.1 release.
 
 ![The PCPanel configuration window — the on-screen layout mirrors the physical device](docs/images/main-window.png)

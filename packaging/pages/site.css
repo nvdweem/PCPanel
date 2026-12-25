@@ -146,6 +146,12 @@ nav.links a.active::after, nav.links a[aria-current="page"]::after { content:"";
 .chip i { width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 8px var(--ok); }
 .chips-note { color:var(--text-2); font-size:15px; margin:22px 0 0; }
 
+/* Who makes this */
+.about { padding:64px 0; }
+.about .section-head h2 { margin-bottom:0; }
+.about-text p { margin:0 0 14px; color:var(--text-soft); font-size:17px; }
+.about-text p:last-child { margin-bottom:0; }
+
 /* Hardware */
 .hw { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
 @media (max-width:900px) { .hw { grid-template-columns:repeat(2,1fr); } }
