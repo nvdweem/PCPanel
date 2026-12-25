@@ -4,11 +4,15 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,19 +24,28 @@ import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.meta.CommandKind;
+import com.getpcpanel.agent.rest.AgentAddress;
+import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.FeedbackService;
+import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.Bank;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.profile.setup.SetupService;
+import com.getpcpanel.profile.setup.dto.SetupExportRequest;
+import com.getpcpanel.util.io.FileUtil;
 
 import io.quarkiverse.mcp.server.ImageContent;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
+
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -53,6 +66,8 @@ public class AgentTools {
     private static final String MIDI_DEVICE = "The MIDI device from get_midi";
     private static final String TYPE = "The _type of the action there, to be sure it is the right one";
 
+    private static final int MAX_TOGETHER = 100;
+
     @Inject ObjectMapper mapper;
     @Inject AgentDoor door;
     @Inject AgentEditor editor;
@@ -62,14 +77,22 @@ public class AgentTools {
     @Inject AgentMidi midi;
     @Inject AgentRequests requests;
     @Inject SaveService saveService;
+    @Inject FeedbackService feedback;
+    @Inject BaseLayerService baseLayer;
+    @Inject DeviceHolder devices;
+    @Inject SetupService setups;
+    @Inject FileUtil files;
+    @Inject AgentAddress address;
+    @ConfigProperty(name = "quarkus.application.version", defaultValue = "dev") String version;
 
     // ── Reading ───────────────────────────────────────────────────────────────
 
     @Tool(name = "get_overview", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "Start here: the PCPanel devices, their controls (id, what the user calls it, and its slots: turn, press, ...) and lights, and their profiles.")
+            description = "Start here: which PCPanel this is (version and data folder; tell them apart when several run), its devices, their controls (id, what the user calls it, and its slots: turn, press, ...) and lights, and their profiles.")
     ToolResponse overview() {
         return answer(agent -> {
             var result = mapper.createObjectNode();
+            result.putObject("pcpanel").put("version", version).put("dataFolder", files.getFile("").getPath()).put("address", address.mcp());
             var list = result.putArray("devices");
             saveService.get().getDevices().forEach((serial, save) -> {
                 var device = list.addObject().put("device", serial).put("name", save.getDisplayName()).put("connected", places.isConnected(serial));
@@ -132,6 +155,36 @@ public class AgentTools {
                     controls.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
                 }
             });
+            return result;
+        });
+    }
+
+    @Tool(name = "get_state", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "How a connected device is right now, to check your work: the profile in use, where each dial and fader stands, the bank each control runs, "
+                          + "and for a MIDI device what each light, display, ring, meter and motor fader was told to show, and why.")
+    ToolResponse state(@ToolArg(description = DEVICE, required = false) String device,
+            @ToolArg(description = "Only this control", required = false) String control) {
+        return answer(agent -> {
+            var place = places.find(device, null);
+            var connected = devices.getDevice(place.serial()).orElseThrow(() -> new AgentException("This device isn't connected"));
+            var result = mapper.createObjectNode().put("device", place.serial()).put("profileInUse", place.profile().getName());
+            var controls = result.putArray("controls");
+            for (var index : StringUtils.isBlank(control) ? indices(place) : List.of(place.control(control))) {
+                var node = mapper.createObjectNode();
+                if (connected.hasKnobRotation(index) && !connected.sendsSteps(index)) {
+                    node.put("position", Math.round(connected.getKnobRotation(index) * 100 / 255f) + "%");
+                }
+                var bank = baseLayer.activeBankName(place.serial(), place.profile(), index);
+                if (bank != null) {
+                    node.put("bank", bank);
+                }
+                for (var output : feedback.explain(place.serial(), place.profile(), index)) {
+                    node.putObject(output.kind().name()).put("shows", output.shown()).put("why", output.why());
+                }
+                if (!node.isEmpty() || !StringUtils.isBlank(control)) {
+                    controls.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
+                }
+            }
             return result;
         });
     }
@@ -200,7 +253,7 @@ public class AgentTools {
     }
 
     @Tool(name = "describe_action", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "The fields of an action: what each is, its options, limits and default, and where list_choices has values for it.")
+            description = "The fields of an action: what each is, its options, limits and default, where list_choices has values for it, and when a button's light that follows it is on.")
     ToolResponse describeAction(@ToolArg(description = "The action's _type from list_actions") String type) {
         return answer(agent -> {
             var catalog = editor.catalog();
@@ -209,6 +262,9 @@ public class AgentTools {
                 throw new AgentException("There is no action '" + type + "'; list_actions gives them");
             }
             var result = mapper.createObjectNode().put(Command.TYPE_PROPERTY, id).put("about", catalog.about(id));
+            if (!catalog.lights(id).isEmpty()) {
+                result.put("lights", catalog.lights(id));
+            }
             result.set("fields", mapper.valueToTree(catalog.fieldsOf(id)));
             if (List.of(catalog.actions().get(id).kinds()).contains(CommandKind.dial)) {
                 result.set("dialParams when turning", mapper.valueToTree(catalog.group("turning")));
@@ -249,7 +305,7 @@ public class AgentTools {
     }
 
     @Tool(name = "list_choices", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "What a field can be set to on this PC now, for a field whose description names 'choices'. An app or integration that isn't running gives an empty list.")
+            description = "What a field can be set to on this PC now, for a field whose description names 'choices'. An empty list says why. An app that isn't running may turn out to make sound under another name than its program's: check once it plays.")
     ToolResponse listChoices(@ToolArg(description = "What to list") AgentChoices.Source choices,
             @ToolArg(description = DEVICE, required = false) String device,
             @ToolArg(description = PROFILE, required = false) String profile,
@@ -324,6 +380,80 @@ public class AgentTools {
         });
     }
 
+    /** What {@link #changeMany} can do, by the tool that does it on its own, with that tool's arguments. */
+    private static final Map<String, List<String>> TOGETHER = Map.of(
+            "add_action", List.of("slot", "action", "position", "bank"),
+            "change_action", List.of("slot", "position", "type", "fields", "bank"),
+            "remove_action", List.of("slot", "position", "type", "bank"),
+            "set_slot_order", List.of("slot", "inSequence", "bank"),
+            "set_control_settings", List.of("settings"),
+            "set_output", List.of("output"),
+            "add_bank", List.of("bank"));
+
+    @Tool(name = "change_many", description = "Makes many changes to the controls of a profile at once: all of them, or none when one is refused, and undone as one. "
+                                             + "Changes that run things on the PC are asked of the user together.")
+    ToolResponse changeMany(@ToolArg(description = "The changes in order, each as {\"tool\": \"add_action\", \"control\": \"knob0\", ...} with the arguments of that tool. "
+                                                   + "Tools: add_action, change_action, remove_action, set_slot_order, set_control_settings, set_output, add_bank") List<Map<String, Object>> changes,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(agent -> {
+            if (changes.isEmpty() || changes.size() > MAX_TOGETHER) {
+                throw new AgentException("Give 1 to " + MAX_TOGETHER + " changes");
+            }
+            return editor.together(agent, changes.stream().<Supplier<AgentEditor.Change>>map(change -> () -> one(agent, device, profile, object(change))).toList());
+        });
+    }
+
+    private AgentEditor.Change one(String agent, @Nullable String device, @Nullable String profile, ObjectNode change) {
+        var tool = change.path("tool").asText();
+        var arguments = TOGETHER.get(tool);
+        if (arguments == null) {
+            throw new AgentException("There is no tool '" + tool + "' here; use one of " + String.join(", ", new TreeSet<>(TOGETHER.keySet())));
+        }
+        change.fieldNames().forEachRemaining(name -> {
+            if (!"tool".equals(name) && !"control".equals(name) && !arguments.contains(name)) {
+                throw new AgentException(tool + " has no argument " + name + "; it has control, " + String.join(", ", arguments));
+            }
+        });
+        var control = needed(change, "control").asText();
+        var bank = change.path("bank").asText(null);
+        Supplier<SlotRef> where = () -> slot(device, profile, control, slotOf(change), bank);
+        return switch (tool) {
+            case "add_action" -> editor.addAction(agent, where.get(), fields(change, "action"), change.hasNonNull("position") ? number(change, "position") : null);
+            case "change_action" -> editor.changeAction(agent, where.get(), number(change, "position"), needed(change, "type").asText(), fields(change, "fields"));
+            case "remove_action" -> editor.removeAction(agent, where.get(), number(change, "position"), needed(change, "type").asText());
+            case "set_slot_order" -> editor.setOrder(agent, where.get(), needed(change, "inSequence").asBoolean() ? CommandsType.sequential : CommandsType.allAtOnce);
+            case "set_control_settings" -> editor.setControlSettings(device, profile, control, fields(change, "settings"));
+            case "set_output" -> editor.setOutput(device, profile, control, fields(change, "output"));
+            default -> editor.addBank(device, profile, control, bank);
+        };
+    }
+
+    private static JsonNode needed(ObjectNode change, String name) {
+        if (!change.hasNonNull(name)) {
+            throw new AgentException("Give " + name);
+        }
+        return change.get(name);
+    }
+
+    private static ObjectNode fields(ObjectNode change, String name) {
+        if (needed(change, name) instanceof ObjectNode object) {
+            return object;
+        }
+        throw new AgentException(name + " is an object");
+    }
+
+    private static int number(ObjectNode change, String name) {
+        if (!needed(change, name).isInt()) {
+            throw new AgentException(name + " is a whole number");
+        }
+        return change.get(name).asInt();
+    }
+
+    private static Slot slotOf(ObjectNode change) {
+        var name = needed(change, "slot").asText();
+        return Stream.of(Slot.values()).filter(s -> s.name().equals(name)).findFirst().orElseThrow(() -> new AgentException("slot is " + SLOT));
+    }
+
     /** With the bank null for the control's first one, so one slot always has one name. */
     private SlotRef slot(@Nullable String device, @Nullable String profile, String control, Slot slot, @Nullable String bank) {
         var place = places.find(device, profile);
@@ -341,7 +471,7 @@ public class AgentTools {
         return answer(agent -> editor.setControlSettings(device, profile, control, object(settings)));
     }
 
-    @Tool(name = "set_output", description = "Changes what a display, light, ring, meter or motor fader of a MIDI device shows (describe_settings output). Null puts a field back to its default.")
+    @Tool(name = "set_output", description = "Changes what a display, light, ring, meter or motor fader of a MIDI device shows (describe_settings output), and answers what it shows now with that. Null puts a field back to its default.")
     ToolResponse setOutput(@ToolArg(description = CONTROL) String control,
             @ToolArg(description = "The settings to change") Map<String, Object> output,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
@@ -451,6 +581,30 @@ public class AgentTools {
     ToolResponse orderBanks(@ToolArg(description = "The banks' names in their new order") List<String> order,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
         return answer(agent -> editor.orderBanks(device, profile, order));
+    }
+
+    @Tool(name = "export_setup", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "A profile as a setup, to put on another device of the same kind or in another PCPanel with import_setup. Passwords and keys are left out; review names what was.")
+    ToolResponse exportSetup(@ToolArg(description = PROFILE, required = false) String profile, @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(agent -> {
+            var place = places.find(device, profile);
+            var name = place.profile().getName();
+            var export = setups.export(place.serial(), new SetupExportRequest(name, name, null, null, true, true));
+            try {
+                var result = mapper.createObjectNode();
+                result.set("setup", mapper.readTree(export.json()));
+                result.set("review", mapper.valueToTree(export.review()));
+                return result;
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    @Tool(name = "import_setup", annotations = @Tool.Annotations(destructiveHint = false),
+            description = "Adds a setup from export_setup to a device as a new profile. One with actions that run things on the PC waits until the user agrees in PCPanel.")
+    ToolResponse importSetup(@ToolArg(description = "The setup, whole") Map<String, Object> setup, @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(agent -> editor.importSetup(agent, device, object(setup)));
     }
 
     // ── MIDI devices and templates ────────────────────────────────────────────

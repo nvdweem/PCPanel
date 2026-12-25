@@ -6,11 +6,13 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -41,12 +43,16 @@ import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.Bank;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.setup.ControlReferences;
+import com.getpcpanel.profile.setup.SetupException;
 import com.getpcpanel.profile.setup.SetupImporter;
+import com.getpcpanel.profile.setup.SetupService;
+import com.getpcpanel.profile.setup.dto.SetupPreview;
 import com.getpcpanel.rest.EventBroadcaster;
 import com.getpcpanel.rest.model.dto.ControlAssignmentsUpdateDto;
 import com.getpcpanel.rest.model.dto.ProfileSettingsDto;
@@ -68,6 +74,7 @@ import lombok.extern.log4j.Log4j2;
 @ApplicationScoped
 public class AgentEditor {
     private static final int MAX_STEPS = 30;
+    private static final String ASKED = "The user has to agree to this in PCPanel first; get_request tells how it went";
     private static final int RUN_SECONDS = 5;
     private static final int MAX_ACTIONS = 50;
     private static final int MAX_BANKS = 64;
@@ -97,8 +104,12 @@ public class AgentEditor {
     @Inject DeviceResource resource;
     @Inject EventBroadcaster broadcaster;
     @Inject CurveService curveService;
+    @Inject SetupService setups;
+    @Inject FeedbackService feedback;
     @Inject Event<AgentChangedSettingsEvent> settingsChanged;
 
+    /** The changes being made as one now; null while there are none. Guarded by this. */
+    @Nullable private Together together;
     private ActionCatalog catalog;
     private ActionText text;
     private ControlReferences references;
@@ -251,19 +262,122 @@ public class AgentEditor {
                 after.put(where, next);
                 text.addedRuns(now, next).forEach(run -> runs.add(name(where) + " " + run));
             });
+            if (together != null) {
+                together.keepApart(edits.keySet(), this::name);
+            }
             if (runs.isEmpty()) {
                 write(after);
                 return Change.done("Done: " + summary);
             }
-            var id = requests.hold(agent, summary, runs, () -> {
-                synchronized (this) {
-                    before.forEach((where, was) -> must(text.stored(commands(where)).equals(was), name(where) + " changed meanwhile, so nothing was done"));
-                    write(after);
-                    return "Done: " + summary;
-                }
-            });
-            return new Change("The user has to agree to this in PCPanel first; get_request tells how it went", id);
+            if (together != null) {
+                together.hold(summary, runs, before, after);
+                return Change.done("Waits for the user: " + summary);
+            }
+            return held(agent, summary, runs, before, after);
         }
+    }
+
+    private Change held(String agent, String summary, List<String> runs, Map<SlotRef, ObjectNode> before, Map<SlotRef, ObjectNode> after) {
+        var id = requests.hold(agent, summary, runs, () -> {
+            synchronized (this) {
+                before.forEach((where, was) -> must(text.stored(commands(where)).equals(was), name(where) + " changed meanwhile, so nothing was done"));
+                write(after);
+                return "Done: " + summary;
+            }
+        });
+        return new Change(ASKED, id);
+    }
+
+    // ── Several changes at once ───────────────────────────────────────────────
+
+    /** The changes being made as one: those that run things on this PC are kept, to ask the user about them once. */
+    private static final class Together {
+        private final List<String> summaries = new ArrayList<>();
+        private final List<String> runs = new ArrayList<>();
+        private final Map<SlotRef, ObjectNode> before = new LinkedHashMap<>();
+        private final Map<SlotRef, ObjectNode> after = new LinkedHashMap<>();
+
+        void keepApart(Set<SlotRef> slots, Function<SlotRef, String> name) {
+            slots.forEach(slot -> must(!before.containsKey(slot), name.apply(slot) + " has a change here already that the user has to agree to first; make this one afterwards"));
+        }
+
+        void hold(String summary, List<String> added, Map<SlotRef, ObjectNode> was, Map<SlotRef, ObjectNode> next) {
+            summaries.add(summary);
+            runs.addAll(added);
+            before.putAll(was);
+            after.putAll(next);
+        }
+    }
+
+    /**
+     * Makes several changes as one undo step: all of them, or none when one is refused. Those that run things on this PC
+     * wait for the user together.
+     */
+    public Change together(String agent, List<Supplier<Change>> changes) {
+        synchronized (this) {
+            var group = new Together();
+            var results = new ArrayList<String>();
+            saveService.checkpoint();
+            var before = saveService.lastStep();
+            together = group;
+            try {
+                for (var change : changes) {
+                    results.add(change.get().result());
+                }
+            } catch (RuntimeException e) {
+                together = null;
+                var made = madeSince(before);
+                if (made != null) {
+                    saveService.undo(made);
+                    settingsChanged.fire(new AgentChangedSettingsEvent());
+                }
+                if (e instanceof AgentException) {
+                    throw new AgentException("Nothing was changed, because of change " + results.size() + " (counting from 0): " + e.getMessage());
+                }
+                throw e;
+            } finally {
+                together = null;
+            }
+            var made = madeSince(before);
+            if (made != null) {
+                remember(new Step(made, null));
+            }
+            var result = String.join("\n", results);
+            return group.runs.isEmpty() ? Change.done(result)
+                    : new Change(result + "\n" + ASKED, held(agent, String.join("; ", group.summaries), group.runs, group.before, group.after).request());
+        }
+    }
+
+    // ── Setups ────────────────────────────────────────────────────────────────
+
+    /** Adds a setup to a device as a new profile. One with actions that run things on this PC waits for the user. */
+    public Change importSetup(String agent, String device, ObjectNode setup) {
+        var serial = places.find(device, null).serial();
+        var json = setup.toString();
+        SetupPreview preview;
+        try {
+            preview = setups.preview(serial, json);
+        } catch (SetupException e) {
+            throw new AgentException(e.getMessage());
+        }
+        var runs = text.addedRuns(mapper.createObjectNode(), setup);
+        if (runs.isEmpty()) {
+            runs = preview.runs();
+        }
+        Supplier<Change> apply = () -> changing(() -> {
+            try {
+                var profile = setups.apply(serial, json, true);
+                broadcaster.resend(serial);
+                settingsChanged.fire(new AgentChangedSettingsEvent()); // it may bring curves
+                return "Made profile " + profile.getName() + (preview.skipped().isEmpty() ? "" : "; left out, as this device lacks it: " + String.join(", ", preview.skipped()));
+            } catch (SetupException e) {
+                throw new AgentException(e.getMessage());
+            }
+        });
+        if (runs.isEmpty()) {
+            return apply.get();
+        }
+        return new Change(ASKED, requests.hold(agent, "Add profile " + preview.name() + " from a setup", runs, () -> apply.get().result()));
     }
 
     private void write(Map<SlotRef, ObjectNode> slots) {
@@ -347,7 +461,7 @@ public class AgentEditor {
         if (runs.isEmpty()) {
             return Change.done(runNow(agent, name, event));
         }
-        return new Change("The user has to agree to this in PCPanel first; get_request tells how it went",
+        return new Change(ASKED,
                 requests.hold(AgentRequestDto.Kind.run, agent, "Run " + name + " now", runs, () -> runNow(agent, name, event)));
     }
 
@@ -397,8 +511,18 @@ public class AgentEditor {
             var now = place.profile().getOutputData().get(index);
             var merged = patched(now == null ? new OutputSetting() : now, patch, OutputSetting.class);
             ok(resource.setOutput(place.serial(), place.profile().getName(), index, merged));
-            return "Changed what " + place.label(index) + " shows";
+            return "Changed what " + place.label(index) + " shows. " + shows(place, index);
         });
+    }
+
+    /** What a control's outputs show now with the profile's settings, in words. */
+    private String shows(Place place, int index) {
+        var outputs = feedback.explain(place.serial(), place.profile(), index);
+        if (outputs.isEmpty()) {
+            return places.isConnected(place.serial()) ? "This control has nothing that can show it" : "The device isn't connected, so there is nothing to see yet";
+        }
+        return (place.isCurrent() ? "Now: " : "With this profile in use: ")
+               + String.join("; ", outputs.stream().map(o -> o.kind() + (o.now() == null ? "" : " " + o.now().replace("\n", " / ")) + " (" + o.why() + ")").toList());
     }
 
     private void curve(String id) {
@@ -618,7 +742,7 @@ public class AgentEditor {
             saveService.get().setCurves(Curves.userCurves(library));
             saveService.save();
             settingsChanged.fire(new AgentChangedSettingsEvent());
-            return "Saved curve " + curve.name();
+            return "Saved curve " + curve.name() + ", which gives " + AgentChoices.gives(curve);
         });
     }
 
@@ -696,8 +820,11 @@ public class AgentEditor {
 
     /** Makes a change apart from other undo steps; answers its step in the save, null when nothing there changed. */
     @Nullable
-    @SuppressWarnings("ObjectEquality")
     private Object saving(Runnable change) {
+        if (together != null) { // the whole of it is one step
+            change.run();
+            return null;
+        }
         saveService.checkpoint();
         var before = saveService.lastStep();
         try {
@@ -705,6 +832,14 @@ public class AgentEditor {
         } finally {
             saveService.checkpoint();
         }
+        return madeSince(before);
+    }
+
+    /** The step in the save made after {@code before}; null when nothing there changed. */
+    @Nullable
+    @SuppressWarnings("ObjectEquality")
+    private Object madeSince(@Nullable Object before) {
+        saveService.checkpoint();
         var now = saveService.lastStep();
         return now == before ? null : now;
     }

@@ -68,6 +68,11 @@ public class ActionCatalog {
         return fields.path("actions").path(id).path("about").asText("");
     }
 
+    /** When a light following action {@code id} is on; empty for an action without a state, whose light is on while held. */
+    public String lights(String id) {
+        return fields.path("actions").path(id).path("lights").asText("");
+    }
+
     /** The fields of action {@code id}, without its {@code _type}. */
     public Map<String, JsonNode> fieldsOf(String id) {
         return fieldMap(fields.path("actions").path(id).path("fields"));

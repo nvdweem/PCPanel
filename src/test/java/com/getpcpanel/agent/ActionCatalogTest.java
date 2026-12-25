@@ -234,4 +234,13 @@ class ActionCatalogTest {
         }
         node.forEach(child -> collect(child, sources));
     }
+
+    @Test
+    void everyActionWithAStateSaysWhenItsLightIsOn() {
+        for (var type : CATALOG.actions().keySet()) {
+            if (read(type) instanceof com.getpcpanel.commands.command.StateReadable) {
+                assertTrue(!CATALOG.lights(type).isBlank(), "Say in " + ActionCatalog.FILE + " when the light of " + type + " is on");
+            }
+        }
+    }
 }

@@ -1079,6 +1079,19 @@ public class MidiProvider implements DeviceProvider {
         }
 
         @Override
+        @Nullable
+        public synchronized Object shown(int index, Kind kind) {
+            var control = controlAt(index);
+            var value = control == null ? null : (kind == Kind.meter ? meters : shown).get(control.id());
+            var right = switch (kind) {
+                case level, meter -> value instanceof Integer;
+                case light -> value instanceof MidiTemplateCodec.LightState;
+                case text -> value instanceof String;
+            };
+            return right ? value : null;
+        }
+
+        @Override
         public synchronized List<Output> outputs() {
             if (outputs == null) {
                 var list = new ArrayList<Output>();

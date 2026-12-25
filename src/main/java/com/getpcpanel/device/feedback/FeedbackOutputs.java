@@ -58,6 +58,15 @@ public interface FeedbackOutputs {
 
     void writeLight(int index, LightState state);
 
+    /**
+     * What the control was last told to show, as {@code kind}: a level or meter 0–255, a {@link LightState} or a text;
+     * null when it was told nothing yet.
+     */
+    @Nullable
+    default Object shown(int index, Kind kind) {
+        return null;
+    }
+
     /** The index of the control a meter follows, or -1. */
     default int followedIndex(int index) {
         return -1;

@@ -51,6 +51,7 @@ import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.VisualizerConfig.LightsMode;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
+import com.getpcpanel.template.TemplateResult;
 import com.getpcpanel.template.TemplateScope;
 import com.getpcpanel.template.TemplateService;
 
@@ -345,7 +346,7 @@ public class FeedbackService {
                     ? setting.getCondition().contains("{{")
                     : actionState(serial, output.index(), baseLayer.effectiveButton(serial, profile, output.index())) != null;
             case level -> {
-                var source = setting == null || setting.getLevel() == null ? OutputSetting.LevelSource.actions : setting.getLevel();
+                var source = levelSource(setting);
                 yield source == OutputSetting.LevelSource.value
                         || source == OutputSetting.LevelSource.actions && position(serial, profile, output.index(), false) != null;
             }
@@ -357,7 +358,7 @@ public class FeedbackService {
     /** A fader or ring shows its actions' level, nothing, or a value of its own (the actions' level still seeds an encoder). */
     private void showLevel(FeedbackOutputs out, String serial, Profile profile, Output output, boolean tick) {
         var setting = outputSetting(serial, profile, output.index());
-        var source = setting == null || setting.getLevel() == null ? OutputSetting.LevelSource.actions : setting.getLevel();
+        var source = levelSource(setting);
         var position = position(serial, profile, output.index(), tick);
         switch (source) {
             case actions -> {
@@ -526,6 +527,95 @@ public class FeedbackService {
         return null;
     }
 
+    /**
+     * What an output shows.
+     *
+     * @param now   what its settings give now: on, off or blink, a text, or a level in %; null for an audio level, or when
+     *              nothing gives a level
+     * @param shown what the device was last told to show, in the same form; null when it was told nothing yet
+     * @param why   what decides it
+     */
+    public record Explained(FeedbackOutputs.Kind kind, @Nullable String now, @Nullable String shown, String why) {
+    }
+
+    /** What the outputs of a control show with the settings of {@code profile}; empty for a control or device without outputs. */
+    public List<Explained> explain(String serial, Profile profile, int index) {
+        var out = outputsOf(serial).orElse(null);
+        if (out == null) {
+            return List.of();
+        }
+        return out.outputs().stream().filter(o -> o.index() == index && o.shows()).map(output -> {
+            var shown = out.shown(index, output.kind());
+            return new Explained(output.kind(), now(out, serial, profile, output), shown instanceof Integer level ? percent(level) : shown == null ? null : shown.toString(),
+                    dark ? "the lights are off, as the PC is locked or asleep" : why(serial, profile, output));
+        }).toList();
+    }
+
+    @Nullable
+    private String now(FeedbackOutputs out, String serial, Profile profile, Output output) {
+        var setting = outputSetting(serial, profile, output.index());
+        return switch (output.kind()) {
+            case light -> light(serial, profile, output.index()).name();
+            case text -> text(out, serial, profile, output);
+            case level -> switch (levelSource(setting)) {
+                case actions -> percent(position(serial, profile, output.index(), false));
+                case none -> null;
+                case value -> percent(levelValue(serial, profile, output.index(), setting.getLevelValue()));
+            };
+            case meter -> setting != null && setting.isMeterValue() ? percent(levelValue(serial, profile, output.index(), setting.getLevelValue())) : null;
+        };
+    }
+
+    @Nullable
+    private static String percent(@Nullable Integer level) {
+        return level == null ? null : Math.round(level * 100 / 255f) + "%";
+    }
+
+    private static OutputSetting.LevelSource levelSource(@Nullable OutputSetting setting) {
+        return setting == null || setting.getLevel() == null ? OutputSetting.LevelSource.actions : setting.getLevel();
+    }
+
+    private String why(String serial, Profile profile, Output output) {
+        var index = output.index();
+        if ((output.kind() == FeedbackOutputs.Kind.light || output.kind() == FeedbackOutputs.Kind.text) && notification(serial, index).isPresent()) {
+            return "a notification";
+        }
+        var setting = outputSetting(serial, profile, index);
+        return switch (output.kind()) {
+            case light -> {
+                var commands = baseLayer.effectiveButton(serial, profile, index);
+                if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
+                    yield "its condition gives " + rendered(setting.getCondition(), new TemplateScope(serial, index, true, commands, null, null, null));
+                }
+                yield actionState(serial, index, commands) != null ? "the state of its press action" : "it is on while the button is held";
+            }
+            case text -> setting == null || StringUtils.isBlank(setting.getText()) ? "its default text"
+                    : "its text gives " + rendered(setting.getText(), textScope(serial, profile, displayControl(serial, index)));
+            case level -> switch (levelSource(setting)) {
+                case actions -> position(serial, profile, index, false) == null ? "its dial actions give no level" : "the level of its dial actions";
+                case none -> "it is set to show nothing";
+                case value -> valueWhy(serial, profile, index, setting);
+            };
+            case meter -> setting != null && setting.isMeterValue() ? valueWhy(serial, profile, index, setting) : "an audio level";
+        };
+    }
+
+    private String valueWhy(String serial, Profile profile, int index, OutputSetting setting) {
+        return StringUtils.isBlank(setting.getLevelValue()) ? "its levelValue is empty"
+                : "its levelValue gives " + rendered(setting.getLevelValue(), textScope(serial, profile, index));
+    }
+
+    private TemplateScope textScope(String serial, Profile profile, int control) {
+        return new TemplateScope(serial, control, false, baseLayer.effectiveDial(serial, profile, control), null, null, null);
+    }
+
+    /** What a template renders, with what is wrong with it. */
+    private String rendered(String template, TemplateScope scope) {
+        var result = preview(template, scope);
+        return "'" + result.output() + "'" + (result.error() == null ? "" : ", with an error: " + result.error())
+               + (result.literalTags().isEmpty() ? "" : "; not known, so left as text: " + String.join(" ", result.literalTags()));
+    }
+
     /** The notification control {@code index} shows now, if any. */
     private Optional<AlertService.Showing> notification(String serial, int index) {
         if (alerts == null || !alerts.isResolvable()) {
@@ -606,6 +696,10 @@ public class FeedbackService {
 
     protected Optional<Profile> profileOf(String serial) {
         return devices.getDevice(serial).map(Device::currentProfile);
+    }
+
+    protected TemplateResult preview(String template, TemplateScope scope) {
+        return templates.preview(template, scope);
     }
 
     protected String render(String template, TemplateScope scope) {

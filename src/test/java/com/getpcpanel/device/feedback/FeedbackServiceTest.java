@@ -66,6 +66,31 @@ class FeedbackServiceTest {
         service = new TestService();
     }
 
+    @Test
+    void explainsWhatALightShowsAndWhy() {
+        var held = service.explain(SERIAL, profile, PLAY).getFirst();
+        assertEquals("off", held.now());
+        assertTrue(held.why().contains("held"));
+
+        var setting = new OutputSetting();
+        setting.setCondition("{{ media.playing }}");
+        profile.getOutputData().put(PLAY, setting);
+        service.rendered = "true";
+
+        var on = service.explain(SERIAL, profile, PLAY).getFirst();
+        assertEquals("on", on.now());
+        assertTrue(on.why().contains("'true'") && on.why().contains("{{ nope }}"), on.why());
+    }
+
+    @Test
+    void explainsATextAndLeavesOutWhatTheDeviceDoesNotShow() {
+        service.rendered = "Hi";
+        var text = service.explain(SERIAL, profile, STRIP).getFirst();
+        assertEquals("Hi", text.now());
+        assertEquals("its default text", text.why());
+        assertEquals(List.of(), service.explain(SERIAL, profile, JOG));
+    }
+
     private final class TestService extends FeedbackService {
         String rendered = "";
         TemplateScope lastScope;
@@ -87,6 +112,9 @@ class FeedbackServiceTest {
 
         @Override protected List<FeedbackOutputs> outputDevices() { return present == null ? List.of(outputs) : present; }
         @Override protected Optional<Profile> profileOf(String serial) { return Optional.of(profile); }
+        @Override protected com.getpcpanel.template.TemplateResult preview(String template, TemplateScope scope) {
+            return new com.getpcpanel.template.TemplateResult(rendered, List.of("{{ nope }}"), null);
+        }
         @Override protected String render(String template, TemplateScope scope) {
             lastScope = scope;
             return rendered.isEmpty() ? template : rendered;

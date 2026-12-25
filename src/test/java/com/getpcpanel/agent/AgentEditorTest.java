@@ -32,6 +32,7 @@ import com.getpcpanel.agent.AgentEditor.SlotRef;
 import com.getpcpanel.commands.CommandDispatcher;
 import com.getpcpanel.commands.CommandModule;
 import com.getpcpanel.commands.PCPanelControlEvent;
+import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.curve.CurveService;
@@ -52,6 +53,8 @@ import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
 import com.getpcpanel.rest.EventBroadcaster;
 import com.getpcpanel.util.io.FileUtil;
 import com.getpcpanel.util.concurrent.Debouncer;
+import com.getpcpanel.profile.setup.SetupService;
+import com.getpcpanel.profile.setup.dto.SetupPreview;
 
 import jakarta.enterprise.event.Event;
 
@@ -68,6 +71,7 @@ class AgentEditorTest {
     private AgentPlaces places;
     private AgentLighting lighting;
     private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
+    private final SetupService setups = mock(SetupService.class);
     private AgentEditor sut;
 
     @BeforeEach
@@ -124,6 +128,8 @@ class AgentEditorTest {
         sut.places = places;
         sut.requests = requests;
         sut.dispatcher = dispatcher;
+        sut.setups = setups;
+        sut.feedback = mock(FeedbackService.class);
         sut.lighting = lighting;
         sut.saveService = saves;
         sut.resource = resource;
@@ -437,5 +443,72 @@ class AgentEditorTest {
         }
         requests.answer(sut.run(AGENT, "pro", null, json(RUN), null).request(), new AgentRequests.Answer(false, false));
         assertEquals(2, ran.size());
+    }
+
+    @Test
+    void severalChangesAreOneStep() {
+        sut.together(AGENT, List.of(
+                () -> sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null),
+                () -> sut.addAction(AGENT, at("knob1", Slot.turn), json(VOLUME), null),
+                () -> sut.setControlSettings("pro", "Main", "knob1", json("{'minTrim':10}"))));
+        assertEquals(1, seen("knob0", Slot.turn).size());
+        assertEquals(1, seen("knob1", Slot.turn).size());
+
+        sut.undo();
+
+        assertEquals(0, seen("knob0", Slot.turn).size());
+        assertEquals(0, seen("knob1", Slot.turn).size());
+        assertTrue(fails(() -> sut.undo()).contains("no change of yours"));
+    }
+
+    @Test
+    void whenOneOfSeveralIsRefusedNoneIsMade() {
+        var message = fails(() -> sut.together(AGENT, List.of(
+                () -> sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null),
+                () -> sut.addAction(AGENT, at("knob1", Slot.press), json(RUN), null),
+                () -> sut.addAction(AGENT, at("knob1", Slot.turn), json("{'_type':'nope'}"), null))));
+
+        assertTrue(message.contains("change 2") && message.contains("nope"), message);
+        assertEquals(0, seen("knob0", Slot.turn).size());
+        assertEquals(0, requests.waiting().size());
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+        assertEquals(1, seen("knob0", Slot.turn).size(), "and the next change is one of its own again");
+    }
+
+    @Test
+    void whatRunsThingsAmongSeveralIsAskedOnce() {
+        var change = sut.together(AGENT, List.of(
+                () -> sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null),
+                () -> sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null),
+                () -> sut.addAction(AGENT, at("knob1", Slot.press), json(RUN), null)));
+
+        assertEquals(1, seen("knob0", Slot.turn).size());
+        assertEquals(0, seen("knob0", Slot.press).size());
+        assertEquals(1, requests.waiting().size());
+        assertEquals(2, requests.waiting().getFirst().details().size());
+
+        requests.answer(change.request(), new AgentRequests.Answer(true, false));
+        assertEquals(1, seen("knob0", Slot.press).size());
+        assertEquals(1, seen("knob1", Slot.press).size());
+    }
+
+    @Test
+    void aSetupThatRunsThingsIsAskedWithAllItRuns() {
+        when(setups.preview(any(), any())).thenReturn(new SetupPreview("Work", null, null, 1, List.of(), List.of("runs c…"), 0));
+        when(setups.apply(any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(call -> new Profile("Work", DeviceType.PCPANEL_PRO));
+        var command = "calc " + "x".repeat(500);
+        var setup = json("{'controls':{'knob0':{'press':{'commands':[{'_type':'program.run','command':'" + command + "'}],'type':'allAtOnce'}}}}");
+
+        var change = sut.importSetup(AGENT, "pro", setup);
+
+        org.mockito.Mockito.verify(setups, org.mockito.Mockito.never()).apply(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+        assertTrue(requests.waiting().getFirst().details().getFirst().contains(command), "in full");
+        requests.answer(change.request(), new AgentRequests.Answer(true, false));
+        org.mockito.Mockito.verify(setups).apply("pro", setup.toString(), true);
+    }
+
+    @Test
+    void tellsWhatACurveGives() {
+        assertTrue(sut.saveCurve(new CurveDefinition("mine", "Mine", com.getpcpanel.profile.dto.CurveMode.amount, 0, null)).result().contains("25% at 25%, 50% at 50%, 75% at 75%"));
     }
 }

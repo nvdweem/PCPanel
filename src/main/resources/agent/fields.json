@@ -10,6 +10,7 @@
     },
     "volume.process-mute": {
       "about": "Mutes one or more apps",
+      "lights": "On while the app is muted",
       "fields": {
         "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
         "device": {"is": "text", "about": "Only on this output device; empty is all of them", "choices": "outputDevices", "default": ""},
@@ -35,6 +36,7 @@
     },
     "volume.device-mute": {
       "about": "Mutes speakers, a headset or a microphone",
+      "lights": "On while the device is muted",
       "fields": {
         "deviceId": {"is": "text", "about": "The audio device; empty is the default output", "choices": "audioDevices", "default": ""},
         "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
@@ -97,12 +99,14 @@
     },
     "profile.switch": {
       "about": "Goes to another profile of the same device",
+      "lights": "On while that profile is in use",
       "fields": {
         "profile": {"is": "text", "about": "The profile's name", "choices": "profiles", "default": ""}
       }
     },
     "profile.select-bank": {
       "about": "Goes to another bank of the profile",
+      "lights": "On while that bank runs",
       "fields": {
         "bank": {"is": "text", "about": "next, previous, first, or a bank's name", "choices": "banks", "default": "next"}
       }
@@ -161,6 +165,7 @@
     },
     "keyboard.media": {
       "about": "Presses a media key",
+      "lights": "With playPause: on while the player is paused. With stop: on while something plays",
       "fields": {
         "button": {"is": "option", "about": "Which key", "options": {"playPause": "Play / pause", "next": "Next track", "prev": "Previous track", "stop": "Stop", "mute": "Mute"}, "default": "playPause"},
         "apps": {"is": "texts", "about": "On Windows: the first of these apps that runs gets the key itself; empty presses it for the whole PC", "default": [], "choices": "apps"}
@@ -259,6 +264,7 @@
     },
     "obs.mute-source": {
       "about": "Mutes an OBS audio source",
+      "lights": "On while the source is muted",
       "fields": {
         "source": {"is": "text", "about": "The source", "choices": "obsSources", "default": ""},
         "type": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
@@ -266,6 +272,7 @@
     },
     "obs.action": {
       "about": "Streams, records or uses the virtual camera or replay buffer in OBS",
+      "lights": "On while OBS streams, records (or its recording is paused), or runs the virtual camera or replay buffer, whichever the action is about",
       "fields": {
         "action": {"is": "option", "about": "What to do", "options": {"START_STREAM": "Start streaming", "STOP_STREAM": "Stop streaming", "TOGGLE_STREAM": "Toggle streaming", "START_RECORD": "Start recording", "STOP_RECORD": "Stop recording", "TOGGLE_RECORD": "Toggle recording", "TOGGLE_RECORD_PAUSE": "Toggle recording pause", "PAUSE_RECORD": "Pause recording", "RESUME_RECORD": "Resume recording", "START_VIRTUAL_CAM": "Start virtual camera", "STOP_VIRTUAL_CAM": "Stop virtual camera", "TOGGLE_VIRTUAL_CAM": "Toggle virtual camera", "START_REPLAY_BUFFER": "Start replay buffer", "STOP_REPLAY_BUFFER": "Stop replay buffer", "TOGGLE_REPLAY_BUFFER": "Toggle replay buffer", "SAVE_REPLAY_BUFFER": "Save replay buffer"}, "default": "TOGGLE_STREAM"}
       }
@@ -280,6 +287,7 @@
     },
     "com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton": {
       "about": "Presses a button of a Voicemeeter strip or bus",
+      "lights": "With the mute button: on while muted",
       "fields": {
         "ct": {"is": "option", "about": "Input strip or output bus", "options": {"STRIP": "Input (strip)", "BUS": "Output (bus)"}, "default": "STRIP"},
         "index": {"is": "number", "about": "Which strip or bus, counting from 0", "min": 0, "max": 15, "default": 0},
@@ -295,6 +303,7 @@
     },
     "voicemeeter.advanced-button": {
       "about": "Any Voicemeeter button",
+      "lights": "With a mute parameter: on while muted",
       "fields": {
         "fullParam": {"is": "text", "about": "The parameter, such as Strip[0].Mute", "choices": "voicemeeterButtons", "default": ""},
         "bt": {"is": "option", "about": "What to do", "options": {"TOGGLE": "Toggle", "ENABLE": "Turn on", "DISABLE": "Turn off", "STRING": "Set it to stringValue"}, "default": "TOGGLE"},
@@ -311,6 +320,7 @@
     },
     "wavelink.change-mute": {
       "about": "Mutes a Wave Link channel, mix, input or output",
+      "lights": "On while it is muted",
       "fields": {
         "commandType": {"is": "option", "about": "What it controls", "options": {"Channel": "A channel in every mix", "Mix": "A channel in one mix", "MixMaster": "A whole mix", "Input": "An input", "Output": "An output"}, "default": "Channel"},
         "id1": {"is": "text", "about": "The id of the channel, mix (for MixMaster), input or output", "choices": "waveLink", "default": ""},
@@ -342,6 +352,7 @@
     },
     "sonar.mute": {
       "about": "Mutes a SteelSeries Sonar channel",
+      "lights": "On while the channel is muted",
       "fields": {
         "channel": {"is": "option", "about": "The Sonar channel; Chat is what you hear in chat, Mic your own microphone", "options": {"Game": "Game", "Chat": "Chat", "Mic": "Mic", "Media": "Media", "Aux": "Aux", "Master": "Master"}, "default": "Game"},
         "mix": {"is": "option", "about": "Which mix", "options": {"monitoring": "Personal Mix", "streaming": "Stream Mix", "both": "Both mixes"}, "default": "monitoring"},
@@ -350,6 +361,7 @@
     },
     "streamdeck.action": {
       "about": "Presses a key on Stream Deck's MCP Deck",
+      "lights": "On while the Stream Deck action is in its second state",
       "fields": {
         "actionId": {"is": "text", "about": "The key's id", "choices": "streamDeck", "default": ""},
         "actionName": {"is": "text", "about": "The key's name, for the label", "default": ""}
@@ -357,6 +369,7 @@
     },
     "discord.mute": {
       "about": "Mutes the user or a member of the voice channel in Discord",
+      "lights": "On while the user or member is muted",
       "fields": {
         "target": {"is": "text", "about": "self, or a member's user name", "choices": "discordMembers", "default": "self"},
         "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
@@ -364,6 +377,7 @@
     },
     "discord.self-deafen": {
       "about": "Deafens the user in Discord",
+      "lights": "On while the user is deafened",
       "fields": {
         "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
       }
@@ -390,6 +404,7 @@
     },
     "discord.selected-user-mute": {
       "about": "Mutes the member selected on a control",
+      "lights": "On while the selected member is muted",
       "fields": {
         "control": {"is": "control", "about": "The control that selects", "default": -1},
         "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
@@ -450,7 +465,7 @@
   },
   "output": {
     "text": {"is": "text", "about": "What a display shows. May hold {{ }} variables (list_choices templateVariables)."},
-    "condition": {"is": "text", "about": "When a light is on: a {{ }} template giving true, blink or anything else for off; empty follows its button's action"},
+    "condition": {"is": "text", "about": "When a light is on: a {{ }} template giving true, blink or anything else for off; empty follows its button's press action (describe_action 'lights' tells how: a mute is on while muted, play/pause while paused), and without a state it is on while held"},
     "level": {"is": "option", "about": "What a motor fader or LED ring shows", "options": {"actions": "The level of the control's dial actions", "none": "Nothing", "value": "The number levelValue gives"}},
     "levelValue": {"is": "text", "about": "A {{ }} template giving a number from 0 to 100"},
     "audioSource": {"is": "text", "about": "What a level meter follows: an audio device's name, app:<executable>, or empty for what its control drives"}

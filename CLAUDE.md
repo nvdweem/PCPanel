@@ -928,6 +928,12 @@ the agent on the login page it opens.
   template holds; `AgentMidiTest` fails when it leaves out a field, kind or recipe. `show_midi_template` answers a PNG that
   `TemplatePicture` draws as `template-device.component.ts` does (keep the two in step), with letters and icons from
   `resources/agent/picture/`, which `tools/generate-agent-glyphs.py` makes; run it after changing the template editor's icons.
+- An agent checks its own work with `get_state` and the answer of `set_output`: `FeedbackService.explain` says what each
+  output of a template device shows, what its settings give now and why (`FeedbackOutputs.shown` is what the device was last
+  told). A new way to decide an output belongs there too. A press action whose light follows a state says when in the
+  `lights` of its entry in `fields.json` (`ActionCatalogTest`).
+- `change_many` makes several changes as one undo step, all or none (`AgentEditor.together`; the changes that run things wait
+  for the user together). `export_setup`/`import_setup` move a profile between devices or PCPanels as a setup.
 - `run_action` runs an action right away (`CommandDispatcher.run`, one at a time with the controls' own), only for an agent
   with *Run actions* on: `AgentAccess.Agent.runActions`, off unless the user ticks it when letting the agent in or switches it
   on in Settings → Agents. A dial action takes a level and runs inside `CommandSetDialValue`. One in `RunsThings` still waits
