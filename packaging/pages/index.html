@@ -395,8 +395,8 @@
           <p class="lead">Per-user install, no administrator rights needed. Optionally starts with Windows.</p>
           <div class="methods">
             <div class="method">
-              <div class="method-head"><h3>Windows installer</h3><span class="pill ok">Recommended</span></div>
-              <p>Updates install and restart for you from the in-app notification.</p>
+              <div class="method-head"><h3>Windows installer</h3><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>Updates itself</span></div>
+              <p>PCPanel tells you about a new version and installs it with one click.</p>
               <div class="row"><a class="btn btn-primary" id="dl-win" href="/download/windows/">Download for Windows</a></div>
               <p class="sub">If Windows SmartScreen warns about the installer, choose <b>More info → Run anyway</b>.</p>
             </div>
@@ -419,9 +419,9 @@
 
         <div class="os-panel" data-os="linux" role="tabpanel">
           <div class="pkgs" role="group" aria-label="Choose a package">
-            <button type="button" data-pkg="flatpak" aria-pressed="true"><b>Flatpak</b><span>Best choice for most people. Updates itself.</span></button>
-            <button type="button" data-pkg="appimage" aria-pressed="false"><b>AppImage</b><span>One file, nothing to install. Updates itself.</span></button>
-            <button type="button" data-pkg="deb" aria-pressed="false"><b>.deb</b><span>For Debian and Ubuntu. You update it yourself.</span></button>
+            <button type="button" data-pkg="flatpak" aria-pressed="true"><b>Flatpak <span class="fact star"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1-5.4-3-5.4 3 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>Recommended</span></b><span>Works on almost every Linux.</span><span class="facts"><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>Updates itself</span></span></button>
+            <button type="button" data-pkg="appimage" aria-pressed="false"><b>AppImage</b><span>Download and run, nothing to install.</span><span class="facts"><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>One file</span><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>Updates itself</span></span></button>
+            <button type="button" data-pkg="deb" aria-pressed="false"><b>.deb</b><span>For Debian, Ubuntu and Mint.</span><span class="facts"><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Device access included</span></span></button>
           </div>
           <ol class="howto" data-pkg="flatpak">
             <li>
