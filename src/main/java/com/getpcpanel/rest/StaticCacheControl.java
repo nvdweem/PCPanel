@@ -44,9 +44,12 @@ public class StaticCacheControl {
         ctx.next();
     }
 
-    /** A page of the app rather than a file: a UI path whose last segment has no extension. */
+    /**
+     * A page of the app rather than a file: a UI path whose last segment has no extension. In dev mode the Angular dev
+     * server has scripts without one too, all under {@code /@} ({@code /@vite/client}, {@code /@ng/component}).
+     */
     static boolean isSpaRoute(String path) {
-        return isUiPath(path) && !"/".equals(path) && !path.substring(path.lastIndexOf('/') + 1).contains(".");
+        return isUiPath(path) && !"/".equals(path) && !path.startsWith("/@") && !path.substring(path.lastIndexOf('/') + 1).contains(".");
     }
 
     private static void stampCacheControl(RoutingContext ctx) {

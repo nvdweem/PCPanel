@@ -40,6 +40,8 @@ class StaticCacheControlTest {
         assertTrue(StaticCacheControl.isSpaRoute("/settings"));
         assertFalse(StaticCacheControl.isSpaRoute("/"), "already the app");
         assertFalse(StaticCacheControl.isSpaRoute("/main-FKWEF7SU.js"), "a missing file stays a 404");
+        assertFalse(StaticCacheControl.isSpaRoute("/@vite/client"), "a script of the dev server");
+        assertFalse(StaticCacheControl.isSpaRoute("/@ng/component"), "a script of the dev server");
         assertFalse(StaticCacheControl.isSpaRoute("/api/nope"));
         assertFalse(StaticCacheControl.isSpaRoute("/ws/events"));
         assertFalse(StaticCacheControl.isSpaRoute("/q/health"));
