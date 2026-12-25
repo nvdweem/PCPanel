@@ -625,7 +625,10 @@ export class ControlComponent {
           if (sameValue(value, this.seen[slot])) continue;
           this.seen[slot] = value;
           const local = this.ownSig(slot);
-          if (sameValue(value, this.sent[slot]) || sameValue(value, local())) continue;
+          const own = this.sent[slot]?.findIndex(v => sameValue(value, v)) ?? -1;
+          // Those before it have come back too, or never will.
+          if (own >= 0) this.sent[slot] = this.sent[slot]!.slice(own);
+          if (own >= 0 || sameValue(value, local())) continue;
           local.set(clone(value) ?? emptyCommands());
           const open = this.expanded();
           if (open?.startsWith(`${slot}:`) && Number(open.slice(slot.length + 1)) >= local().commands.length) this.expanded.set(null);
@@ -664,9 +667,10 @@ export class ControlComponent {
     if (Math.abs(next - zoom) >= 0.01) this.railZoom.set(next);
   }
 
-  /** Per slot, the snapshot's value as this page last saw it, and what this page last saved. */
+  /** Per slot, the snapshot's value as this page last saw it, and what this page saved lately, newest last: a save comes
+   *  back after the next one went out when they follow each other quickly. */
   private readonly seen: Partial<Record<Slot, Commands>> = {};
-  private readonly sent: Partial<Record<Slot, Commands>> = {};
+  private readonly sent: Partial<Record<Slot, Commands[]>> = {};
   /** The control's banks as the snapshot last showed them, and as this page last saved them. */
   private seenBanks?: ControlBanks;
   private sentBanks?: ControlBanks;
@@ -1145,7 +1149,7 @@ export class ControlComponent {
     const s = this.snap();
     if (!s || this.isLogo()) return;
     this.keepBankEdits();
-    for (const slot of SLOTS) this.sent[slot] = clone(this.ownSig(slot)());
+    for (const slot of SLOTS) this.sent[slot] = [...(this.sent[slot] ?? []), clone(this.ownSig(slot)())!].slice(-SENT_KEPT);
     this.sentBanks = clone(this.bankData() ?? undefined);
     // Save to the profile being edited (the active one, or the base layer when reached via its chip).
     this.deviceService.setControlAssignments(s.serial, this.targetProfile(), this.idx(), {
@@ -1159,6 +1163,9 @@ export class ControlComponent {
     }).subscribe({ next: () => then?.(), error: () => { this.toast.show('Could not save assignment', { kind: 'error' }); failed?.(); } });
   }
 }
+
+/** How many of its own saves the page keeps to recognize when they come back. */
+const SENT_KEPT = 10;
 
 function emptyCommands(): Commands {
   return { commands: [], type: 'allAtOnce' };
@@ -1174,15 +1181,15 @@ function clone<T>(v: T | undefined): T | undefined {
 }
 
 /**
- * Whether two saved values are the same, as the backend round-trips them: key order aside, and a missing, null or
- * empty entry the same as none.
+ * Whether two saved values are the same, as the backend round-trips them: key order aside, and a missing or null entry,
+ * an empty text and false the same as none.
  */
 export function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
 function canonical(v: unknown): unknown {
-  if (v === null || v === undefined) return undefined;
+  if (v === null || v === undefined || v === '' || v === false) return undefined;
   if (Array.isArray(v)) return v.map(canonical);
   if (typeof v !== 'object') return v;
   const out: Record<string, unknown> = {};
