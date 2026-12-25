@@ -10,7 +10,7 @@ import { GENERATED_COMMANDS } from './command-registry.generated';
  */
 export type CommandCategory = 'audio' | 'system' | 'integration';
 export type CommandKind = 'dial' | 'button';
-export type Integration = 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'homeassistant' | 'sonar';
+export type Integration = 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'homeassistant' | 'sonar' | 'streamdeck';
 export type LiveSource =
   | 'obs-scenes' | 'obs-sources' | 'vm-advanced' | 'vm-advanced-buttons' | 'vm-indices'
   | 'wl-channels' | 'wl-inputs' | 'wl-mixes' | 'wl-outputs' | 'profiles' | 'banks'
@@ -49,6 +49,7 @@ export type FieldDef = (
   | { kind: 'ha-help'; withValue?: boolean }    // links to HA's action builder + server config (+ {{ value }} hint)
   | { kind: 'devices-list'; key: string; label: string }  // cycle list of device ids
   | { kind: 'displays'; key: string }          // CommandDisplaysOff: "All displays" (empty list) or monitor ids from /api/displays
+  | { kind: 'streamdeck-action' }               // CommandStreamDeckAction: an action on Stream Deck's MCP Deck, by id plus its name
   | { kind: 'analog-bands' }                    // CommandAnalogBands: ordered ranges, each with a color + nested action
   | { kind: 'step-actions' }                    // CommandStepActions: step size + nested up/down actions
   | { kind: 'nested-commands'; key: string; label: string; commandKind: CommandKind }  // a Commands list of actions of one kind
@@ -484,6 +485,11 @@ const FIELD_DEFS: FieldDef_[] = [
       { kind: 'select', key: 'mix', label: 'Mix', options: SONAR_MIX_OPTS },
       { kind: 'mute', key: 'muteType', label: 'Action' },
     ],
+  },
+  {
+    type: 'streamdeck.action',
+    buildEmpty: () => ({ _type: 'streamdeck.action', actionId: '', actionName: '', overlayText: '' }),
+    fields: [{ kind: 'streamdeck-action' }],
   },
   {
     type: DC + 'CommandDiscordMute',

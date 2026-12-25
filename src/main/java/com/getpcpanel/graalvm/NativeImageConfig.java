@@ -199,6 +199,8 @@ import com.getpcpanel.integration.sonar.command.CommandSonar;
 import com.getpcpanel.integration.sonar.command.CommandSonarMute;
 import com.getpcpanel.integration.sonar.command.CommandSonarVolume;
 import com.getpcpanel.integration.sonar.rest.dto.SonarStatusDto;
+import com.getpcpanel.integration.streamdeck.command.CommandStreamDeckAction;
+import com.getpcpanel.integration.streamdeck.rest.dto.StreamDeckDto;
 
 import dev.niels.wavelink.impl.model.WaveLinkApp;
 import dev.niels.wavelink.impl.model.WaveLinkChannel;
@@ -363,6 +365,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandSonar.class,
         CommandSonarVolume.class,
         CommandSonarMute.class,
+
+        CommandStreamDeckAction.class,
 
         // Discord command hierarchy (also extends Command → ID.CLASS polymorphism)
         CommandDiscord.class,
@@ -605,6 +609,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         DiscordStatusDto.class,
         SonarStatusDto.class,
         SonarStatusDto.SonarChannelDto.class, SonarStatusDto.SonarChannelDto[].class,
+        StreamDeckDto.class,
+        StreamDeckDto.StreamDeckActionDto.class, StreamDeckDto.StreamDeckActionDto[].class,
         DisplayDto.class, DisplayDto[].class,
         PlatformResource.PlatformInfo.class,
         AutostartStateDto.class,

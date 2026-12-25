@@ -2,7 +2,7 @@ import { computed, Injectable, signal } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { AudioDevice, AudioSession } from '../../models/models';
 import {
-  DiscordStatusDto, DiscordUserDto, DiscordVoiceChannelDto, DisplayDto, HomeAssistantServerStatus, InstalledAppDto, ProcessDto, SonarStatusDto, WaveLinkResponseDto,
+  DiscordStatusDto, DiscordUserDto, DiscordVoiceChannelDto, DisplayDto, HomeAssistantServerStatus, InstalledAppDto, ProcessDto, SonarStatusDto, StreamDeckDto, WaveLinkResponseDto,
 } from '../../models/generated/backend.types';
 import { PickerItem } from '../../ui';
 import { knownRoles, roleLabel } from './app-ref';
@@ -76,6 +76,11 @@ export class IntegrationDataService {
   readonly sonarConnected = computed(() => this.sonarStatus.value()?.ready ?? false);
   /** First fetch only: a re-fetch keeps the last answer on screen instead of flashing "connecting". */
   readonly sonarLoading = computed(() => this.sonarStatus.status() === 'loading');
+
+  // Stream Deck: the actions on its MCP Deck, read once something shows them ({@link refreshStreamDeck}), as asking starts
+  // Stream Deck's MCP server
+  private readonly streamDeckWanted = signal(false);
+  readonly streamDeck = safeResource(httpResource<StreamDeckDto>(() => this.streamDeckWanted() ? '/api/streamdeck' : undefined));
 
   // ── Honest connection state (frontend-only) ─────────────────────────────────
   // OBS returns data ONLY while it is actually connected (empty otherwise), so
@@ -182,6 +187,15 @@ export class IntegrationDataService {
     this.sonarStatus.reload();
   }
 
+  /** Reads the MCP Deck the first time, and again when asked again. */
+  refreshStreamDeck(): void {
+    if (this.streamDeckWanted()) {
+      this.streamDeck.reload();
+    } else {
+      this.streamDeckWanted.set(true);
+    }
+  }
+
   /** Reload everything (call after a save that may change the lists). */
   reload(): void {
     this.audioDevices.reload();
@@ -206,5 +220,6 @@ export class IntegrationDataService {
     this.haServers.reload();
     this.haStatus.reload();
     this.sonarStatus.reload();
+    this.streamDeck.reload();
   }
 }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -15,7 +15,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
  * The single filterable command picker, shared by every place that lets the user choose a command (the
  * control page's "Add action" and the stepped-switch band editor). Generic commands are grouped by
  * category (Audio, Device & System); integration commands are grouped by integration (OBS, Voicemeeter,
- * Wave Link, Discord, Home Assistant, Sonar) with the live connection status shown once on the group header. Emits the
+ * Wave Link, Discord, Home Assistant, Sonar, Stream Deck) with the live connection status shown once on the group header. Emits the
  * chosen {@link CommandDef}. Reusing it keeps those affordances (and their behavior) in one place.
  *
  * <p>{@code inline}: the list is always shown under a heading instead of opening from a button (the control
@@ -134,6 +134,11 @@ export class CommandPickerComponent {
   /** Overlay width, matched to the trigger so the dropdown lines up under the button. */
   readonly menuWidth = signal(300);
 
+  /** Reads what is on Stream Deck's MCP Deck whenever a list of button actions shows. */
+  private readonly _streamDeck = effect(() => {
+    if (this.kind() === 'button' && (this.inline() || this.open())) untracked(() => this.integrations.refreshStreamDeck());
+  });
+
   /** Toggle the picker, sizing the overlay to the trigger button's current width. */
   toggle(trigger: HTMLElement): void {
     if (!this.open()) {
@@ -151,6 +156,7 @@ export class CommandPickerComponent {
     { id: 'discord', label: 'Discord' },
     { id: 'homeassistant', label: 'Home Assistant' },
     { id: 'sonar', label: 'SteelSeries Sonar' },
+    { id: 'streamdeck', label: 'Stream Deck' },
   ];
 
   readonly menuGroups = computed<PickerGroup[]>(() => {
@@ -190,6 +196,8 @@ export class CommandPickerComponent {
       case 'wavelink': return this.integrations.waveLinkSettings.hasValue() ? this.integrations.waveLinkSettings.value().enabled : true;
       case 'discord': return this.integrations.discordStatus.hasValue() ? this.integrations.discordStatus.value().enabled : true;
       case 'sonar': return this.integrations.sonarStatus.hasValue() ? this.integrations.sonarStatus.value().enabled : true;
+      // Nothing to switch on: it is there when the Stream Deck app is.
+      case 'streamdeck': return this.integrations.streamDeck.hasValue() && this.integrations.streamDeck.value().state !== 'notInstalled';
       default: return true;
     }
   }
@@ -200,6 +208,14 @@ export class CommandPickerComponent {
       || (integration === 'wavelink' && !this.platform.waveLinkSupported())
       || (integration === 'sonar' && !this.platform.sonarSupported())) {
       return { offline: false, unsupported: true, statusText: 'unavailable' };
+    }
+    if (integration === 'streamdeck') {
+      switch (this.integrations.streamDeck.value()?.state) {
+        case 'ready': return { status: 'ok', statusText: 'connected', offline: false };
+        case 'deckOff': return { status: 'idle', statusText: 'MCP Deck is off', offline: true };
+        case 'notRunning': return { status: 'idle', statusText: 'not running', offline: true };
+        default: return { status: 'idle', statusText: 'not connected', offline: true };
+      }
     }
     const connected = integration === 'obs' ? this.integrations.obsConnected()
       : integration === 'homeassistant' ? this.integrations.haConnected()

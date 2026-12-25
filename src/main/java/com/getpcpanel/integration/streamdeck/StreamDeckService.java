@@ -1,0 +1,145 @@
+package com.getpcpanel.integration.streamdeck;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import javax.annotation.Nullable;
+
+import com.getpcpanel.util.concurrent.AppThreads;
+
+import dev.niels.streamdeck.StreamDeckAction;
+import dev.niels.streamdeck.StreamDeckClient;
+import dev.niels.streamdeck.StreamDeckException;
+import dev.niels.streamdeck.StreamDeckException.Reason;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * Presses actions on Stream Deck's MCP Deck, through the MCP server the Stream Deck app ships. Nothing runs until a
+ * button or the action editor first asks for it; connecting takes some tens of milliseconds, so a connection that
+ * ended (Stream Deck was closed) is simply made again on the next use.
+ */
+@Log4j2
+@ApplicationScoped
+public class StreamDeckService {
+    private static final Duration TIMEOUT = Duration.ofSeconds(3);
+
+    private final StreamDeckApp app;
+    /** Presses run here in order, so a Stream Deck that does not answer never holds up the command thread. */
+    private final ExecutorService presses = Executors.newSingleThreadExecutor(AppThreads.factory("stream-deck-press", true));
+    @Nullable private StreamDeckClient client;
+
+    @Inject
+    public StreamDeckService(StreamDeckApp app) {
+        this.app = app;
+    }
+
+    /** What the MCP Deck holds now; {@code actions} is empty unless {@code state} is {@link StreamDeckState#ready}. */
+    public record Deck(StreamDeckState state, List<StreamDeckAction> actions) {
+        private Deck(StreamDeckState state) {
+            this(state, List.of());
+        }
+    }
+
+    /** Presses the action in the background, the way a key on a Stream Deck does. */
+    public void press(String actionId, String name) {
+        presses.execute(() -> pressNow(actionId, name));
+    }
+
+    synchronized void pressNow(String actionId, String name) {
+        try {
+            withClient(deck -> {
+                deck.press(actionId);
+                return true;
+            });
+        } catch (NotAvailableException e) {
+            log.warn("Stream Deck action '{}' not pressed: {}", name, e.state);
+        } catch (StreamDeckException e) {
+            log.warn("Stream Deck action '{}' not pressed: {}", name, e.getMessage());
+        }
+    }
+
+    public synchronized Deck deck() {
+        try {
+            return new Deck(StreamDeckState.ready, withClient(StreamDeckClient::actions));
+        } catch (NotAvailableException e) {
+            return new Deck(e.state);
+        } catch (StreamDeckException e) {
+            log.debug("Could not list the Stream Deck actions: {}", e.getMessage());
+            return new Deck(e.getReason() == Reason.deckOff ? StreamDeckState.deckOff : StreamDeckState.unavailable);
+        }
+    }
+
+    private interface Request<T> {
+        T send(StreamDeckClient client) throws StreamDeckException;
+    }
+
+    /**
+     * Only a request Stream Deck refused for its session is sent again: after any other failure the action may have
+     * been pressed already.
+     */
+    private <T> T withClient(Request<T> request) throws StreamDeckException, NotAvailableException {
+        try {
+            return request.send(connected());
+        } catch (StreamDeckException e) {
+            if (e.getReason() == Reason.sessionExpired) {
+                disconnect();
+                return request.send(connected());
+            }
+            if (e.getReason() == Reason.failed) {
+                disconnect();
+            }
+            throw e;
+        }
+    }
+
+    private StreamDeckClient connected() throws StreamDeckException, NotAvailableException {
+        if (client != null && client.isOpen()) {
+            return client;
+        }
+        var found = app.find();
+        if (found.server().isEmpty()) {
+            throw new NotAvailableException(StreamDeckState.notInstalled);
+        }
+        if (!found.running()) {
+            throw new NotAvailableException(StreamDeckState.notRunning);
+        }
+        try {
+            var server = app.start(found.server().get());
+            client = new StreamDeckClient(server.getInputStream(), server.getOutputStream(), TIMEOUT);
+            return client;
+        } catch (IOException e) {
+            throw new StreamDeckException(Reason.failed, "Could not start " + found.server().get() + ": " + e.getMessage());
+        }
+    }
+
+    private void disconnect() {
+        if (client != null) {
+            client.close();
+            client = null;
+        }
+    }
+
+    @PreDestroy
+    void stop() {
+        presses.shutdownNow();
+        synchronized (this) {
+            disconnect();
+        }
+    }
+
+    /** There is no Stream Deck to talk to. */
+    private static final class NotAvailableException extends Exception {
+        private final transient StreamDeckState state;
+
+        private NotAvailableException(StreamDeckState state) {
+            super(state.name());
+            this.state = state;
+        }
+    }
+}

@@ -54,6 +54,7 @@ export const GENERATED_COMMANDS: GeneratedCommand[] = [
   { type: 'program.shortcut', label: 'Open app, file or website', category: 'system', kinds: ['button'], icon: 'zap', legacy: 'com.getpcpanel.commands.command.CommandShortcut' },
   { type: 'sonar.mute', label: 'SteelSeries Sonar — mute', category: 'integration', kinds: ['button'], integration: 'sonar', icon: 'volume-x' },
   { type: 'sonar.volume', label: 'SteelSeries Sonar — volume', category: 'integration', kinds: ['dial'], integration: 'sonar', icon: 'sliders', levelReadable: true },
+  { type: 'streamdeck.action', label: 'Stream Deck action', category: 'integration', kinds: ['button'], integration: 'streamdeck', icon: 'grid' },
   { type: 'voicemeeter.advanced', label: 'Voicemeeter — parameter', category: 'integration', kinds: ['dial'], integration: 'voicemeeter', icon: 'sliders', legacy: 'com.getpcpanel.commands.command.CommandVoiceMeeterAdvanced' },
   { type: 'voicemeeter.advanced-button', label: 'Voicemeeter — button', category: 'integration', kinds: ['button'], integration: 'voicemeeter', icon: 'sliders', legacy: 'com.getpcpanel.commands.command.CommandVoiceMeeterAdvancedButton' },
   { type: 'volume.app-output', label: 'Send app to audio device', category: 'audio', kinds: ['button'], icon: 'cable' },

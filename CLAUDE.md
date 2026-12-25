@@ -879,7 +879,8 @@ lines), which remains out of scope — defeating a same-user attacker on a deskt
 **Integrations (`integration/*` — command-providing features only):** the external connectors
 `integration/obs/` (OBS websocket), `voicemeeter/` (JNA), `wavelink/` + `dev/niels/wavelink/` (Elgato
 Wave Link RPC client), `osc/`, `mqtt/` (Eclipse Paho mqttv5), `homeassistant/`, `discord/` +
-`dev/niels/discord/`, `sonar/` + `re/walk/sonar/` (SteelSeries Sonar HTTP client, Windows-only); plus the
+`dev/niels/discord/`, `sonar/` + `re/walk/sonar/` (SteelSeries Sonar HTTP client, Windows-only),
+`streamdeck/` + `dev/niels/streamdeck/` (actions of the Elgato Stream Deck app, Windows-only); plus the
 feature families `volume/`, `keyboard/`, `program/`, `analogbands/`, `display/`, `profile/`, `dialvalue/` (the *Set dial
 value* button action), and `device/` (the brightness command only). Each owns its `command/` + `CommandModule` and (where applicable) its REST,
 SPI impls, and service. The on-screen volume overlay lives in `integration/volume/overlay/`: a Win32 JNA
@@ -926,6 +927,16 @@ links out to that page on the configured server. `HaActionYaml` (snakeyaml, `Saf
 the YAML into the `domain.service` + flat body the REST API wants. The dial command additionally maps
 the 0..1 dial position to a number via min/max or an `exp4j` formula (variable `x`) and substitutes it
 for the `{{ value }}` token in the YAML before sending.
+
+**Stream Deck actions (`integration/streamdeck/`):** the *Stream Deck action* button command presses an action through the
+MCP server the Stream Deck app ships since 8.0 (`streamdeck-mcp.exe`, JSON-RPC over stdio), so Stream Deck itself runs the
+plugin. Hosting plugins ourselves was rejected: many manifests are encrypted, HTML plugins and settings pages need a browser,
+and Stream Deck dials are endless encoders. Stream Deck only lists and presses actions on its *MCP Deck* (a virtual deck the
+user turns on in Preferences → AI, not the ordinary Virtual Stream Deck), and only keys, not dials. That server can also
+change and delete profiles; `StreamDeckClient` only calls `action_list_executable` and `action_execute`. The server is started
+when a button or the action editor first needs it (connecting takes ~25 ms, a press ~5 ms) and exits when its stdin closes. A press is
+repeated only when Stream Deck refused it for an expired session, because after any other failure it may already have run.
+Errors are told apart by their text (`No AI device found` = MCP Deck off). Action ids are stored in Stream Deck's profile file.
 
 **macOS media buttons (`integration/keyboard/platform/osx/`):** play/pause, next and previous post the system media
 keys (`OsxSystemMediaKeys`: an AppKit system-defined `NSEvent`, converted to a `CGEvent` and posted like a physical

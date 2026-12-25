@@ -200,8 +200,8 @@ computers in these cases:
   (`api.github.com`) whether a newer release exists, and downloads it from GitHub when you choose to
   update. On Linux, the AppImage and Flatpak update from GitHub as well. Nothing about you or your setup
   is sent.
-- **Things you set up yourself:** OBS, Voicemeeter, Elgato Wave Link, SteelSeries Sonar and Discord are
-  reached on your own computer; Discord's sign-in goes to `discord.com`; Home Assistant, MQTT, OSC and the
+- **Things you set up yourself:** OBS, Voicemeeter, Elgato Wave Link, Elgato Stream Deck, SteelSeries Sonar
+  and Discord are reached on your own computer; Discord's sign-in goes to `discord.com`; Home Assistant, MQTT, OSC and the
   *HTTP request* action go to the addresses you enter.
 - **Report a problem** only opens a GitHub issue page in your browser with the details filled in; nothing
   is sent until you post it yourself.

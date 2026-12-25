@@ -154,6 +154,7 @@ export function describeCommand(cmd: Command | undefined, data: IntegrationDataS
     case 'wavelink.change-mute': { const n = wlNameOf(data, c.id1); return n ? `${mutePrefix(cmd)}${n} — Wave Link` : ''; }
     case 'wavelink.main-output': { const n = wlNameOf(data, c.id) || c.name; return n ? `${n} — Wave Link` : ''; }
     case 'wavelink.add-focus-to-channel': { const n = wlNameOf(data, c.id) || c.name; return n ? `Add focus → ${n} — Wave Link` : ''; }
+    case 'streamdeck.action': return c.actionName ? `${c.actionName} — Stream Deck` : '';
     case 'keyboard.media': {
       // The key as the action's editor names it, and the app it goes to first when one is listed.
       const field = COMMAND_BY_TYPE.get(c._type)?.fields?.find((f: any) => f.key === 'button') as any;

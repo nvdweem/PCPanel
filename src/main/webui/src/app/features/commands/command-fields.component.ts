@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { RouterLink } from '@angular/router';
@@ -239,6 +239,14 @@ type Cmd = Record<string, any>;
               }
               <div class="bands-hint">All displays: the PC puts every screen to sleep, as after a while unused; moving the mouse or a key wakes them.</div>
               <div class="bands-hint">Chosen displays: a press turns them off, the next one back on, through the monitor cable (DDC/CI, on in the monitor's menu). It depends on the monitor: some switch fully off and only come back with their power button, some ignore it. Laptop screens only turn off with All displays.</div>
+            </div>
+          }
+          @case ('streamdeck-action') {
+            <div class="field-block">
+              <div class="flabel">Action on the MCP Deck</div>
+              <pc-select [block]="true" [options]="streamDeckOptions()" [value]="val('actionId')" [searchable]="true"
+                         placeholder="—" (valueChange)="setStreamDeckAction($event)"></pc-select>
+              @if (streamDeckHint(); as hint) { <div class="bands-hint focus-hint">{{ hint }}</div> }
             </div>
           }
           @case ('wavelink-target') {
@@ -632,6 +640,44 @@ export class CommandFieldsComponent {
   private readonly _installedApps = effect(() => {
     if (this.def().fields.some(f => f.kind === 'open-or-focus')) this.data.wantInstalledApps();
   });
+
+  /** Follows the MCP Deck while its actions can be picked, so one just put there in Stream Deck shows up by itself. */
+  private readonly _streamDeckPoll = effect(onCleanup => {
+    if (!this.def().fields.some(f => f.kind === 'streamdeck-action')) return;
+    untracked(() => this.data.refreshStreamDeck());
+    const timer = setInterval(() => this.data.refreshStreamDeck(), 2000);
+    onCleanup(() => clearInterval(timer));
+  });
+
+  /** The actions on the MCP Deck, then the chosen one by its stored name while it is not among them. */
+  readonly streamDeckOptions = computed<SelectOption[]>(() => {
+    const actions = this.data.streamDeck.value()?.actions ?? [];
+    const chosen = this.command()['actionId'];
+    const options: SelectOption[] = actions.map(a => ({ value: a.id, label: a.name, hint: a.position }));
+    return !chosen || actions.some(a => a.id === chosen) ? options
+      : [...options, { value: chosen, label: this.command()['actionName'] || 'Stream Deck action' }];
+  });
+
+  /** What to do next in Stream Deck before an action can be picked or pressed; null when nothing. */
+  readonly streamDeckHint = computed<string | null>(() => {
+    const deck = this.data.streamDeck.value();
+    switch (deck?.state) {
+      case undefined: return null;
+      case 'notInstalled': return 'Install Stream Deck 8.0 or newer to choose from its actions.';
+      case 'notRunning': return 'Start the Stream Deck app to choose from its actions.';
+      case 'deckOff': return 'In Stream Deck, open Preferences → AI and turn on Enable MCP Deck. Then put the actions you want here on it.';
+      case 'unavailable': return 'Waiting for the Stream Deck app to answer.';
+      default: break;
+    }
+    if (!deck!.actions.length) return 'Put an action on the MCP Deck in Stream Deck and it shows up here.';
+    const chosen = this.command()['actionId'];
+    return chosen && !deck!.actions.some(a => a.id === chosen) ? 'This action was taken off the MCP Deck. Choose another, or put it back in Stream Deck.' : null;
+  });
+
+  setStreamDeckAction(id: string): void {
+    const name = this.streamDeckOptions().find(o => o.value === id)?.label ?? '';
+    this.command.update(c => ({ ...c, actionId: id, actionName: name }));
+  }
 
   /** The selected server's Developer Tools → Actions page (single server auto-resolves), or null. */
   readonly haBuildUrl = computed<string | null>(() => {

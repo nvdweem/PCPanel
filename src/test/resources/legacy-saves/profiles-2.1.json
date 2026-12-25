@@ -226,6 +226,7 @@
               "app" : "app-18"
             } ],
             "lights" : [ "lights-10", "lights-11" ],
+            "lightsMode" : null,
             "style" : "TWO_COLORS",
             "lowColor" : "lowColor-12",
             "highColor" : "highColor-9"
@@ -292,8 +293,81 @@
             } ]
           }
         },
-        "baseLayer" : false,
+        "bankOrder" : [ "bankOrder-67", "bankOrder-68" ],
+        "notifications" : {
+          "notificationsKey-73" : [ {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-75",
+            "target" : "target-76",
+            "color" : "color-77",
+            "blink" : true,
+            "stopAfterSeconds" : 78,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-79", "exceptApps-80" ],
+            "effect" : "STEADY",
+            "periodMs" : 82,
+            "pattern" : "pattern-83",
+            "source" : "source-84",
+            "blinkColor" : "blinkColor-85",
+            "brightness" : 86,
+            "id" : "id-87",
+            "text" : "text-88"
+          }, {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-90",
+            "target" : "target-91",
+            "color" : "color-92",
+            "blink" : true,
+            "stopAfterSeconds" : 93,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-94", "exceptApps-95" ],
+            "effect" : "STEADY",
+            "periodMs" : 97,
+            "pattern" : "pattern-98",
+            "source" : "source-99",
+            "blinkColor" : "blinkColor-100",
+            "brightness" : 101,
+            "id" : "id-102",
+            "text" : "text-103"
+          } ],
+          "notificationsKey-104" : [ {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-106",
+            "target" : "target-107",
+            "color" : "color-108",
+            "blink" : true,
+            "stopAfterSeconds" : 109,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-110", "exceptApps-111" ],
+            "effect" : "BLINK",
+            "periodMs" : 113,
+            "pattern" : "pattern-114",
+            "source" : "source-115",
+            "blinkColor" : "blinkColor-116",
+            "brightness" : 117,
+            "id" : "id-118",
+            "text" : "text-119"
+          }, {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-121",
+            "target" : "target-122",
+            "color" : "color-123",
+            "blink" : true,
+            "stopAfterSeconds" : 124,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-125", "exceptApps-126" ],
+            "effect" : "BLINK",
+            "periodMs" : 128,
+            "pattern" : "pattern-129",
+            "source" : "source-130",
+            "blinkColor" : "blinkColor-131",
+            "brightness" : 132,
+            "id" : "id-133",
+            "text" : "text-134"
+          } ]
+        },
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -520,6 +594,7 @@
               "app" : "app-56"
             } ],
             "lights" : [ "lights-48", "lights-49" ],
+            "lightsMode" : null,
             "style" : "RAINBOW",
             "lowColor" : "lowColor-50",
             "highColor" : "highColor-47"
@@ -586,8 +661,81 @@
             } ]
           }
         },
-        "baseLayer" : false,
+        "bankOrder" : [ "bankOrder-141", "bankOrder-142" ],
+        "notifications" : {
+          "notificationsKey-147" : [ {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-149",
+            "target" : "target-150",
+            "color" : "color-151",
+            "blink" : true,
+            "stopAfterSeconds" : 152,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-153", "exceptApps-154" ],
+            "effect" : "PULSE",
+            "periodMs" : 156,
+            "pattern" : "pattern-157",
+            "source" : "source-158",
+            "blinkColor" : "blinkColor-159",
+            "brightness" : 160,
+            "id" : "id-161",
+            "text" : "text-162"
+          }, {
+            "trigger" : "WINDOW_TITLE",
+            "app" : "app-164",
+            "target" : "target-165",
+            "color" : "color-166",
+            "blink" : true,
+            "stopAfterSeconds" : 167,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-168", "exceptApps-169" ],
+            "effect" : "PULSE",
+            "periodMs" : 171,
+            "pattern" : "pattern-172",
+            "source" : "source-173",
+            "blinkColor" : "blinkColor-174",
+            "brightness" : 175,
+            "id" : "id-176",
+            "text" : "text-177"
+          } ],
+          "notificationsKey-178" : [ {
+            "trigger" : "WINDOW_TITLE",
+            "app" : "app-180",
+            "target" : "target-181",
+            "color" : "color-182",
+            "blink" : true,
+            "stopAfterSeconds" : 183,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-184", "exceptApps-185" ],
+            "effect" : "STEADY",
+            "periodMs" : 187,
+            "pattern" : "pattern-188",
+            "source" : "source-189",
+            "blinkColor" : "blinkColor-190",
+            "brightness" : 191,
+            "id" : "id-192",
+            "text" : "text-193"
+          }, {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-195",
+            "target" : "target-196",
+            "color" : "color-197",
+            "blink" : true,
+            "stopAfterSeconds" : 198,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-199", "exceptApps-200" ],
+            "effect" : "STEADY",
+            "periodMs" : 202,
+            "pattern" : "pattern-203",
+            "source" : "source-204",
+            "blinkColor" : "blinkColor-205",
+            "brightness" : 206,
+            "id" : "id-207",
+            "text" : "text-208"
+          } ]
+        },
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -698,7 +846,92 @@
       "providerConfig" : {
         "providerConfigKey-1" : "providerConfigValue-2",
         "providerConfigKey-3" : "providerConfigValue-4"
-      }
+      },
+      "notifications" : {
+        "notificationsKey-5" : [ {
+          "trigger" : "NOTIFICATION",
+          "app" : "app-7",
+          "target" : "target-8",
+          "color" : "color-9",
+          "blink" : true,
+          "stopAfterSeconds" : 10,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-11", "exceptApps-12" ],
+          "effect" : "BLINK",
+          "periodMs" : 14,
+          "pattern" : "pattern-15",
+          "source" : "source-16",
+          "blinkColor" : "blinkColor-17",
+          "brightness" : 18,
+          "id" : "id-19",
+          "text" : "text-20"
+        }, {
+          "trigger" : "MIC_IN_USE",
+          "app" : "app-22",
+          "target" : "target-23",
+          "color" : "color-24",
+          "blink" : true,
+          "stopAfterSeconds" : 25,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-26", "exceptApps-27" ],
+          "effect" : "BLINK",
+          "periodMs" : 29,
+          "pattern" : "pattern-30",
+          "source" : "source-31",
+          "blinkColor" : "blinkColor-32",
+          "brightness" : 33,
+          "id" : "id-34",
+          "text" : "text-35"
+        } ],
+        "notificationsKey-36" : [ {
+          "trigger" : "MIC_IN_USE",
+          "app" : "app-38",
+          "target" : "target-39",
+          "color" : "color-40",
+          "blink" : true,
+          "stopAfterSeconds" : 41,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-42", "exceptApps-43" ],
+          "effect" : "PULSE",
+          "periodMs" : 45,
+          "pattern" : "pattern-46",
+          "source" : "source-47",
+          "blinkColor" : "blinkColor-48",
+          "brightness" : 49,
+          "id" : "id-50",
+          "text" : "text-51"
+        }, {
+          "trigger" : "TASKBAR_FLASH",
+          "app" : "app-53",
+          "target" : "target-54",
+          "color" : "color-55",
+          "blink" : true,
+          "stopAfterSeconds" : 56,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-57", "exceptApps-58" ],
+          "effect" : "PULSE",
+          "periodMs" : 60,
+          "pattern" : "pattern-61",
+          "source" : "source-62",
+          "blinkColor" : "blinkColor-63",
+          "brightness" : 64,
+          "id" : "id-65",
+          "text" : "text-66"
+        } ]
+      },
+      "notificationShow" : {
+        "notificationShowKey-1" : {
+          "allInTurn" : true,
+          "turnSeconds" : 2,
+          "atOnce" : true
+        },
+        "notificationShowKey-3" : {
+          "allInTurn" : true,
+          "turnSeconds" : 4,
+          "atOnce" : true
+        }
+      },
+      "legacyAlertsMoved" : true
     },
     "9C6A1B2E3D4F" : {
       "displayName" : "pro-panel",
@@ -1102,6 +1335,14 @@
               "muteType" : "mute"
             } ],
             "type" : "allAtOnce"
+          },
+          "43" : {
+            "commands" : [ {
+              "_type" : "streamdeck.action",
+              "actionId" : "arg0-639",
+              "actionName" : "arg1-640"
+            } ],
+            "type" : "allAtOnce"
           }
         },
         "dblButtonData" : {
@@ -1158,7 +1399,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 134,
-                "moveEnd" : 135
+                "moveEnd" : 135,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1175,7 +1417,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 143,
-                "moveEnd" : 144
+                "moveEnd" : 144,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1189,7 +1432,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 150,
-                "moveEnd" : 151
+                "moveEnd" : 151,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1204,7 +1448,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 158,
-                "moveEnd" : 159
+                "moveEnd" : 159,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1217,7 +1462,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 194,
-                "moveEnd" : 195
+                "moveEnd" : 195,
+                "step" : null
               },
               "unMuteOnVolumeChange" : true,
               "invert" : true
@@ -1230,7 +1476,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 198,
-                "moveEnd" : 199
+                "moveEnd" : 199,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1244,7 +1491,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 204,
-                "moveEnd" : 205
+                "moveEnd" : 205,
+                "step" : null
               },
               "unMuteOnVolumeChange" : true,
               "invert" : true
@@ -1257,7 +1505,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 134,
-                "moveEnd" : 135
+                "moveEnd" : 135,
+                "step" : null
               },
               "invert" : true
             }, {
@@ -1266,7 +1515,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 143,
-                "moveEnd" : 144
+                "moveEnd" : 144,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1281,7 +1531,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 7,
-                "moveEnd" : 8
+                "moveEnd" : 8,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1301,6 +1552,7 @@
                 "color" : "color-89",
                 "commands" : null
               } ],
+              "wrap" : false,
               "dialParams" : null,
               "invert" : false
             } ],
@@ -1312,7 +1564,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 104,
-                "moveEnd" : 105
+                "moveEnd" : 105,
+                "step" : null
               },
               "unmuteOnChange" : true,
               "invert" : true
@@ -1325,7 +1578,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 108,
-                "moveEnd" : 109
+                "moveEnd" : 109,
+                "step" : null
               },
               "undeafenOnChange" : true,
               "invert" : true
@@ -1339,7 +1593,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 115,
-                "moveEnd" : 116
+                "moveEnd" : 116,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1353,7 +1608,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 118,
-                "moveEnd" : 119
+                "moveEnd" : 119,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1370,8 +1626,13 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 128,
-                "moveEnd" : 129
+                "moveEnd" : 129,
+                "step" : null
               },
+              "stepValue" : null,
+              "readEntity" : null,
+              "readAttribute" : null,
+              "wrap" : null,
               "invert" : true
             } ],
             "type" : "allAtOnce"
@@ -1387,8 +1648,13 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 135,
-                "moveEnd" : 136
+                "moveEnd" : 136,
+                "step" : null
               },
+              "stepValue" : null,
+              "readTopic" : null,
+              "readProperty" : null,
+              "wrap" : null,
               "invert" : true
             } ],
             "type" : "allAtOnce"
@@ -1403,8 +1669,12 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 142,
-                "moveEnd" : 143
+                "moveEnd" : 143,
+                "step" : null
               },
+              "stepValue" : null,
+              "readAddress" : null,
+              "wrap" : null,
               "invert" : true
             } ],
             "type" : "allAtOnce"
@@ -1422,8 +1692,13 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 151,
-                "moveEnd" : 152
+                "moveEnd" : 152,
+                "step" : null
               },
+              "stepValue" : null,
+              "readUrl" : null,
+              "readProperty" : null,
+              "wrap" : null,
               "invert" : true
             } ],
             "type" : "allAtOnce"
@@ -1458,7 +1733,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 271,
-                "moveEnd" : 272
+                "moveEnd" : 272,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1471,7 +1747,8 @@
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 61,
-                "moveEnd" : 62
+                "moveEnd" : 62,
+                "step" : null
               },
               "invert" : true
             } ],
@@ -1790,6 +2067,7 @@
               "app" : "app-89"
             } ],
             "lights" : [ "lights-81", "lights-82" ],
+            "lightsMode" : null,
             "style" : "RAINBOW",
             "lowColor" : "lowColor-83",
             "highColor" : "highColor-80"
@@ -1852,7 +2130,8 @@
                   "dialParams" : {
                     "invert" : true,
                     "moveStart" : 134,
-                    "moveEnd" : 135
+                    "moveEnd" : 135,
+                    "step" : null
                   },
                   "invert" : true
                 } ],
@@ -1875,7 +2154,8 @@
                   "dialParams" : {
                     "invert" : true,
                     "moveStart" : 134,
-                    "moveEnd" : 135
+                    "moveEnd" : 135,
+                    "step" : null
                   },
                   "invert" : true
                 } ],
@@ -1894,7 +2174,8 @@
                   "dialParams" : {
                     "invert" : true,
                     "moveStart" : 134,
-                    "moveEnd" : 135
+                    "moveEnd" : 135,
+                    "step" : null
                   },
                   "invert" : true
                 } ],
@@ -1917,7 +2198,8 @@
                   "dialParams" : {
                     "invert" : true,
                     "moveStart" : 134,
-                    "moveEnd" : 135
+                    "moveEnd" : 135,
+                    "step" : null
                   },
                   "invert" : true
                 } ],
@@ -1926,8 +2208,81 @@
             } ]
           }
         },
-        "baseLayer" : false,
+        "bankOrder" : [ "bankOrder-281", "bankOrder-282" ],
+        "notifications" : {
+          "notificationsKey-284" : [ {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-286",
+            "target" : "target-287",
+            "color" : "color-288",
+            "blink" : true,
+            "stopAfterSeconds" : 289,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-290", "exceptApps-291" ],
+            "effect" : "BLINK",
+            "periodMs" : 293,
+            "pattern" : "pattern-294",
+            "source" : "source-295",
+            "blinkColor" : "blinkColor-296",
+            "brightness" : 297,
+            "id" : "id-298",
+            "text" : "text-299"
+          }, {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-301",
+            "target" : "target-302",
+            "color" : "color-303",
+            "blink" : true,
+            "stopAfterSeconds" : 304,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-305", "exceptApps-306" ],
+            "effect" : "BLINK",
+            "periodMs" : 308,
+            "pattern" : "pattern-309",
+            "source" : "source-310",
+            "blinkColor" : "blinkColor-311",
+            "brightness" : 312,
+            "id" : "id-313",
+            "text" : "text-314"
+          } ],
+          "notificationsKey-315" : [ {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-317",
+            "target" : "target-318",
+            "color" : "color-319",
+            "blink" : true,
+            "stopAfterSeconds" : 320,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-321", "exceptApps-322" ],
+            "effect" : "PULSE",
+            "periodMs" : 324,
+            "pattern" : "pattern-325",
+            "source" : "source-326",
+            "blinkColor" : "blinkColor-327",
+            "brightness" : 328,
+            "id" : "id-329",
+            "text" : "text-330"
+          }, {
+            "trigger" : "WINDOW_TITLE",
+            "app" : "app-332",
+            "target" : "target-333",
+            "color" : "color-334",
+            "blink" : true,
+            "stopAfterSeconds" : 335,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-336", "exceptApps-337" ],
+            "effect" : "PULSE",
+            "periodMs" : 339,
+            "pattern" : "pattern-340",
+            "source" : "source-341",
+            "blinkColor" : "blinkColor-342",
+            "brightness" : 343,
+            "id" : "id-344",
+            "text" : "text-345"
+          } ]
+        },
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -2249,6 +2604,7 @@
               "app" : "app-128"
             } ],
             "lights" : [ "lights-120", "lights-121" ],
+            "lightsMode" : null,
             "style" : "RAINBOW",
             "lowColor" : "lowColor-122",
             "highColor" : "highColor-119"
@@ -2321,8 +2677,81 @@
             } ]
           }
         },
-        "baseLayer" : false,
+        "bankOrder" : [ "bankOrder-351", "bankOrder-352" ],
+        "notifications" : {
+          "notificationsKey-357" : [ {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-359",
+            "target" : "target-360",
+            "color" : "color-361",
+            "blink" : true,
+            "stopAfterSeconds" : 362,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-363", "exceptApps-364" ],
+            "effect" : "PULSE",
+            "periodMs" : 366,
+            "pattern" : "pattern-367",
+            "source" : "source-368",
+            "blinkColor" : "blinkColor-369",
+            "brightness" : 370,
+            "id" : "id-371",
+            "text" : "text-372"
+          }, {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-374",
+            "target" : "target-375",
+            "color" : "color-376",
+            "blink" : true,
+            "stopAfterSeconds" : 377,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-378", "exceptApps-379" ],
+            "effect" : "PULSE",
+            "periodMs" : 381,
+            "pattern" : "pattern-382",
+            "source" : "source-383",
+            "blinkColor" : "blinkColor-384",
+            "brightness" : 385,
+            "id" : "id-386",
+            "text" : "text-387"
+          } ],
+          "notificationsKey-388" : [ {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-390",
+            "target" : "target-391",
+            "color" : "color-392",
+            "blink" : true,
+            "stopAfterSeconds" : 393,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-394", "exceptApps-395" ],
+            "effect" : "STEADY",
+            "periodMs" : 397,
+            "pattern" : "pattern-398",
+            "source" : "source-399",
+            "blinkColor" : "blinkColor-400",
+            "brightness" : 401,
+            "id" : "id-402",
+            "text" : "text-403"
+          }, {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-405",
+            "target" : "target-406",
+            "color" : "color-407",
+            "blink" : true,
+            "stopAfterSeconds" : 408,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-409", "exceptApps-410" ],
+            "effect" : "STEADY",
+            "periodMs" : 412,
+            "pattern" : "pattern-413",
+            "source" : "source-414",
+            "blinkColor" : "blinkColor-415",
+            "brightness" : 416,
+            "id" : "id-417",
+            "text" : "text-418"
+          } ]
+        },
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -2553,7 +2982,92 @@
       "providerConfig" : {
         "providerConfigKey-13" : "providerConfigValue-14",
         "providerConfigKey-15" : "providerConfigValue-16"
-      }
+      },
+      "notifications" : {
+        "notificationsKey-219" : [ {
+          "trigger" : "TASKBAR_FLASH",
+          "app" : "app-221",
+          "target" : "target-222",
+          "color" : "color-223",
+          "blink" : true,
+          "stopAfterSeconds" : 224,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-225", "exceptApps-226" ],
+          "effect" : "PULSE",
+          "periodMs" : 228,
+          "pattern" : "pattern-229",
+          "source" : "source-230",
+          "blinkColor" : "blinkColor-231",
+          "brightness" : 232,
+          "id" : "id-233",
+          "text" : "text-234"
+        }, {
+          "trigger" : "WINDOW_TITLE",
+          "app" : "app-236",
+          "target" : "target-237",
+          "color" : "color-238",
+          "blink" : true,
+          "stopAfterSeconds" : 239,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-240", "exceptApps-241" ],
+          "effect" : "PULSE",
+          "periodMs" : 243,
+          "pattern" : "pattern-244",
+          "source" : "source-245",
+          "blinkColor" : "blinkColor-246",
+          "brightness" : 247,
+          "id" : "id-248",
+          "text" : "text-249"
+        } ],
+        "notificationsKey-250" : [ {
+          "trigger" : "WINDOW_TITLE",
+          "app" : "app-252",
+          "target" : "target-253",
+          "color" : "color-254",
+          "blink" : true,
+          "stopAfterSeconds" : 255,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-256", "exceptApps-257" ],
+          "effect" : "STEADY",
+          "periodMs" : 259,
+          "pattern" : "pattern-260",
+          "source" : "source-261",
+          "blinkColor" : "blinkColor-262",
+          "brightness" : 263,
+          "id" : "id-264",
+          "text" : "text-265"
+        }, {
+          "trigger" : "NOTIFICATION",
+          "app" : "app-267",
+          "target" : "target-268",
+          "color" : "color-269",
+          "blink" : true,
+          "stopAfterSeconds" : 270,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-271", "exceptApps-272" ],
+          "effect" : "STEADY",
+          "periodMs" : 274,
+          "pattern" : "pattern-275",
+          "source" : "source-276",
+          "blinkColor" : "blinkColor-277",
+          "brightness" : 278,
+          "id" : "id-279",
+          "text" : "text-280"
+        } ]
+      },
+      "notificationShow" : {
+        "notificationShowKey-215" : {
+          "allInTurn" : true,
+          "turnSeconds" : 216,
+          "atOnce" : true
+        },
+        "notificationShowKey-217" : {
+          "allInTurn" : true,
+          "turnSeconds" : 218,
+          "atOnce" : true
+        }
+      },
+      "legacyAlertsMoved" : true
     },
     "1A2B3C4D5E6F" : {
       "displayName" : "rgb-panel",
@@ -2781,6 +3295,7 @@
               "app" : "app-167"
             } ],
             "lights" : [ "lights-159", "lights-160" ],
+            "lightsMode" : null,
             "style" : "RAINBOW",
             "lowColor" : "lowColor-161",
             "highColor" : "highColor-158"
@@ -2847,8 +3362,81 @@
             } ]
           }
         },
-        "baseLayer" : false,
+        "bankOrder" : [ "bankOrder-491", "bankOrder-492" ],
+        "notifications" : {
+          "notificationsKey-497" : [ {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-499",
+            "target" : "target-500",
+            "color" : "color-501",
+            "blink" : true,
+            "stopAfterSeconds" : 502,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-503", "exceptApps-504" ],
+            "effect" : "BLINK",
+            "periodMs" : 506,
+            "pattern" : "pattern-507",
+            "source" : "source-508",
+            "blinkColor" : "blinkColor-509",
+            "brightness" : 510,
+            "id" : "id-511",
+            "text" : "text-512"
+          }, {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-514",
+            "target" : "target-515",
+            "color" : "color-516",
+            "blink" : true,
+            "stopAfterSeconds" : 517,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-518", "exceptApps-519" ],
+            "effect" : "BLINK",
+            "periodMs" : 521,
+            "pattern" : "pattern-522",
+            "source" : "source-523",
+            "blinkColor" : "blinkColor-524",
+            "brightness" : 525,
+            "id" : "id-526",
+            "text" : "text-527"
+          } ],
+          "notificationsKey-528" : [ {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-530",
+            "target" : "target-531",
+            "color" : "color-532",
+            "blink" : true,
+            "stopAfterSeconds" : 533,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-534", "exceptApps-535" ],
+            "effect" : "PULSE",
+            "periodMs" : 537,
+            "pattern" : "pattern-538",
+            "source" : "source-539",
+            "blinkColor" : "blinkColor-540",
+            "brightness" : 541,
+            "id" : "id-542",
+            "text" : "text-543"
+          }, {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-545",
+            "target" : "target-546",
+            "color" : "color-547",
+            "blink" : true,
+            "stopAfterSeconds" : 548,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-549", "exceptApps-550" ],
+            "effect" : "PULSE",
+            "periodMs" : 552,
+            "pattern" : "pattern-553",
+            "source" : "source-554",
+            "blinkColor" : "blinkColor-555",
+            "brightness" : 556,
+            "id" : "id-557",
+            "text" : "text-558"
+          } ]
+        },
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -3075,6 +3663,7 @@
               "app" : "app-204"
             } ],
             "lights" : [ "lights-196", "lights-197" ],
+            "lightsMode" : null,
             "style" : "TWO_COLORS",
             "lowColor" : "lowColor-198",
             "highColor" : "highColor-195"
@@ -3141,8 +3730,81 @@
             } ]
           }
         },
-        "baseLayer" : false,
+        "bankOrder" : [ "bankOrder-565", "bankOrder-566" ],
+        "notifications" : {
+          "notificationsKey-571" : [ {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-573",
+            "target" : "target-574",
+            "color" : "color-575",
+            "blink" : true,
+            "stopAfterSeconds" : 576,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-577", "exceptApps-578" ],
+            "effect" : "STEADY",
+            "periodMs" : 580,
+            "pattern" : "pattern-581",
+            "source" : "source-582",
+            "blinkColor" : "blinkColor-583",
+            "brightness" : 584,
+            "id" : "id-585",
+            "text" : "text-586"
+          }, {
+            "trigger" : "WINDOW_TITLE",
+            "app" : "app-588",
+            "target" : "target-589",
+            "color" : "color-590",
+            "blink" : true,
+            "stopAfterSeconds" : 591,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-592", "exceptApps-593" ],
+            "effect" : "STEADY",
+            "periodMs" : 595,
+            "pattern" : "pattern-596",
+            "source" : "source-597",
+            "blinkColor" : "blinkColor-598",
+            "brightness" : 599,
+            "id" : "id-600",
+            "text" : "text-601"
+          } ],
+          "notificationsKey-602" : [ {
+            "trigger" : "WINDOW_TITLE",
+            "app" : "app-604",
+            "target" : "target-605",
+            "color" : "color-606",
+            "blink" : true,
+            "stopAfterSeconds" : 607,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-608", "exceptApps-609" ],
+            "effect" : "BLINK",
+            "periodMs" : 611,
+            "pattern" : "pattern-612",
+            "source" : "source-613",
+            "blinkColor" : "blinkColor-614",
+            "brightness" : 615,
+            "id" : "id-616",
+            "text" : "text-617"
+          }, {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-619",
+            "target" : "target-620",
+            "color" : "color-621",
+            "blink" : true,
+            "stopAfterSeconds" : 622,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-623", "exceptApps-624" ],
+            "effect" : "BLINK",
+            "periodMs" : 626,
+            "pattern" : "pattern-627",
+            "source" : "source-628",
+            "blinkColor" : "blinkColor-629",
+            "brightness" : 630,
+            "id" : "id-631",
+            "text" : "text-632"
+          } ]
+        },
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -3253,7 +3915,92 @@
       "providerConfig" : {
         "providerConfigKey-22" : "providerConfigValue-23",
         "providerConfigKey-24" : "providerConfigValue-25"
-      }
+      },
+      "notifications" : {
+        "notificationsKey-429" : [ {
+          "trigger" : "NOTIFICATION",
+          "app" : "app-431",
+          "target" : "target-432",
+          "color" : "color-433",
+          "blink" : true,
+          "stopAfterSeconds" : 434,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-435", "exceptApps-436" ],
+          "effect" : "PULSE",
+          "periodMs" : 438,
+          "pattern" : "pattern-439",
+          "source" : "source-440",
+          "blinkColor" : "blinkColor-441",
+          "brightness" : 442,
+          "id" : "id-443",
+          "text" : "text-444"
+        }, {
+          "trigger" : "MIC_IN_USE",
+          "app" : "app-446",
+          "target" : "target-447",
+          "color" : "color-448",
+          "blink" : true,
+          "stopAfterSeconds" : 449,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-450", "exceptApps-451" ],
+          "effect" : "PULSE",
+          "periodMs" : 453,
+          "pattern" : "pattern-454",
+          "source" : "source-455",
+          "blinkColor" : "blinkColor-456",
+          "brightness" : 457,
+          "id" : "id-458",
+          "text" : "text-459"
+        } ],
+        "notificationsKey-460" : [ {
+          "trigger" : "MIC_IN_USE",
+          "app" : "app-462",
+          "target" : "target-463",
+          "color" : "color-464",
+          "blink" : true,
+          "stopAfterSeconds" : 465,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-466", "exceptApps-467" ],
+          "effect" : "STEADY",
+          "periodMs" : 469,
+          "pattern" : "pattern-470",
+          "source" : "source-471",
+          "blinkColor" : "blinkColor-472",
+          "brightness" : 473,
+          "id" : "id-474",
+          "text" : "text-475"
+        }, {
+          "trigger" : "TASKBAR_FLASH",
+          "app" : "app-477",
+          "target" : "target-478",
+          "color" : "color-479",
+          "blink" : true,
+          "stopAfterSeconds" : 480,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-481", "exceptApps-482" ],
+          "effect" : "STEADY",
+          "periodMs" : 484,
+          "pattern" : "pattern-485",
+          "source" : "source-486",
+          "blinkColor" : "blinkColor-487",
+          "brightness" : 488,
+          "id" : "id-489",
+          "text" : "text-490"
+        } ]
+      },
+      "notificationShow" : {
+        "notificationShowKey-425" : {
+          "allInTurn" : true,
+          "turnSeconds" : 426,
+          "atOnce" : true
+        },
+        "notificationShowKey-427" : {
+          "allInTurn" : true,
+          "turnSeconds" : 428,
+          "atOnce" : true
+        }
+      },
+      "legacyAlertsMoved" : true
     }
   },
   "templateVersion" : 260,
@@ -3287,7 +4034,9 @@
     "pattern" : "pattern-237",
     "source" : "source-238",
     "blinkColor" : "blinkColor-239",
-    "brightness" : 240
+    "brightness" : 240,
+    "id" : null,
+    "text" : null
   }, {
     "trigger" : "MIC_IN_USE",
     "app" : "app-242",
@@ -3302,7 +4051,9 @@
     "pattern" : "pattern-250",
     "source" : "source-251",
     "blinkColor" : "blinkColor-252",
-    "brightness" : 253
+    "brightness" : 253,
+    "id" : null,
+    "text" : null
   } ],
   "holdInterval" : 2250,
   "preventClickWhenDblClick" : true,
