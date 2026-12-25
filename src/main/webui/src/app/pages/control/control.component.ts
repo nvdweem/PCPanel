@@ -7,6 +7,7 @@ import { MidiStatusService } from '../../features/midi-device/midi-status.servic
 import { CdkDragDrop, DragDropModule, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { DeviceStateService } from '../../services/device-state.service';
+import { sameValue, SentValues } from '../../services/sent-values';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
@@ -598,13 +599,16 @@ export class ControlComponent {
         const want = this.slot();
         if (want) setTimeout(() => this.host.nativeElement.querySelector(`[data-slot="${want}"]`)?.scrollIntoView({ block: 'start' }));
         this.sentBanks.clear();
+        this.seenKnob = snapProfile?.knobSettings?.[String(i)];
+        this.sentKnob.clear();
         for (const slot of SLOTS) {
           this.seen[slot] = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
           this.sent[slot].clear();
         }
       });
     });
-    // A slot changed somewhere else (the panel's choose-app button, another window) replaces that slot here, so the
+    // A slot, the banks or the control's settings changed somewhere else (the panel's choose-app button, an agent, another
+    // window) replace what is here, so the
     // next save of this page doesn't write the old actions back. The page's own saves echo back as the same value.
     effect(() => {
       const s = this.snap();
@@ -623,6 +627,12 @@ export class ControlComponent {
             const at = this.bankNames().findIndex(n => n.toLowerCase() === editing?.toLowerCase());
             this.selectBank(at >= 0 ? at : Math.min(this.editBank(), banks?.banks?.length ?? 0), false);
           }
+        }
+        const knob = snapProfile?.knobSettings?.[String(i)];
+        if (!sameValue(knob, this.seenKnob)) {
+          this.seenKnob = knob;
+          // An edit made here that is about to be saved stays.
+          if (!this.sentKnob.cameBack(knob) && !this.saveTimer) this.knob.set({ ...EMPTY_KNOB, ...(clone(knob) ?? {}) });
         }
         for (const slot of SLOTS) {
           const value = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
@@ -674,6 +684,9 @@ export class ControlComponent {
   /** The control's banks as the snapshot last showed them, and as this page last saved them. */
   private seenBanks?: ControlBanks;
   private readonly sentBanks = new SentValues<ControlBanks>();
+  /** The control's settings as the snapshot last showed them, and as this page last saved them. */
+  private seenKnob?: KnobSetting;
+  private readonly sentKnob = new SentValues<KnobSetting>();
   /** The bank the cards edit, by name, to edit again once the snapshot shows the banks in their new order. */
   private editAfterSnapshot?: string;
 
@@ -1151,6 +1164,7 @@ export class ControlComponent {
     this.keepBankEdits();
     for (const slot of SLOTS) this.sent[slot].add(this.ownSig(slot)(), this.seen[slot]);
     this.sentBanks.add(this.bankData() ?? undefined, this.seenBanks);
+    this.sentKnob.add(this.knob(), this.seenKnob);
     // Save to the profile being edited (the active one, or the base layer when reached via its chip).
     this.deviceService.setControlAssignments(s.serial, this.targetProfile(), this.idx(), {
       analog: this.rotate(),
@@ -1164,29 +1178,6 @@ export class ControlComponent {
   }
 }
 
-/**
- * What the page saved that has yet to come back over the socket, oldest first: when saves follow each other quickly, one
- * comes back after the next went out.
- */
-class SentValues<T> {
-  private values: (T | undefined)[] = [];
-
-  /** Notes a save; one that leaves what is {@code stored} as it is doesn't come back as a change. */
-  add(value: T | undefined, stored?: T): void {
-    if (sameValue(value, this.values.length ? this.values.at(-1) : stored)) return;
-    this.values.push(clone(value));
-  }
-
-  /** Whether {@code value} is one of these saves; it and those before it are then done with. */
-  cameBack(value: T | undefined): boolean {
-    const at = this.values.findIndex(v => sameValue(v, value));
-    this.values = this.values.slice(at + 1);
-    return at >= 0;
-  }
-
-  clear(): void { this.values = []; }
-}
-
 function emptyCommands(): Commands {
   return { commands: [], type: 'allAtOnce' };
 }
@@ -1198,26 +1189,6 @@ function normalizeOutput(o: OutputSetting): OutputSetting {
 
 function clone<T>(v: T | undefined): T | undefined {
   return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
-}
-
-/**
- * Whether two saved values are the same, as the backend round-trips them: key order aside, and a missing or null entry,
- * an empty text and false the same as none.
- */
-export function sameValue(a: unknown, b: unknown): boolean {
-  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
-}
-
-function canonical(v: unknown): unknown {
-  if (v === null || v === undefined || v === '' || v === false) return undefined;
-  if (Array.isArray(v)) return v.map(canonical);
-  if (typeof v !== 'object') return v;
-  const out: Record<string, unknown> = {};
-  for (const key of Object.keys(v as object).sort()) {
-    const value = canonical((v as Record<string, unknown>)[key]);
-    if (value !== undefined) out[key] = value;
-  }
-  return out;
 }
 
 /** Read an image file and re-encode it as a PNG data-URI, scaled so its longest side is at most `max` px

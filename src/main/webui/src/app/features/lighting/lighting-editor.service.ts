@@ -4,6 +4,7 @@ import { HistoryService } from '../../services/history.service';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
+import { sameValue, SentValues } from '../../services/sent-values';
 import { SettingsService } from '../../services/settings.service';
 import { SelectOption, ToastService } from '../../ui';
 import { LINEAR_ID } from '../curves/curve.util';
@@ -54,7 +55,8 @@ export const LOGO_MODES: SelectOption<SINGLE_LOGO_MODE>[] = [
 /**
  * The editable lighting of one device, shared by everything on a page that edits it: the LIGHTING and music
  * visualizer popups, the mode parameters and the per-control colors. Provided per page, so one page has one copy and
- * one debounced save. Seeded from the snapshot per device and profile, and again after an undo or redo.
+ * one debounced save. Seeded from the snapshot per device and profile, and again after an undo or redo; lighting set
+ * somewhere else (an agent, another window) replaces what is here, unless an edit made here is about to be saved.
  */
 @Injectable()
 export class LightingEditor {
@@ -73,6 +75,9 @@ export class LightingEditor {
   readonly config = signal<LightingConfig | null>(null);
   private loadedKey = '';
   private saveTimer?: ReturnType<typeof setTimeout>;
+  /** The lighting as the snapshot last showed it, and what was saved here that has yet to come back. */
+  private seen?: LightingConfig;
+  private readonly sent = new SentValues<LightingConfig>();
 
   constructor() {
     inject(DestroyRef).onDestroy(this.history.registerPending(() => this.saveNow()));
@@ -82,10 +87,17 @@ export class LightingEditor {
     effect(() => {
       const s = this.snapshot();
       if (!s) { this.config.set(null); this.loadedKey = ''; return; }
-      // Lighting is per profile, so switching profiles reloads it; same-profile echoes keep live edits.
+      // Lighting is per profile, so switching profiles reloads it.
       const key = `${s.serial}:${s.currentProfile}:${this.history.applied()}`;
-      if (key === this.loadedKey) return;
+      if (key === this.loadedKey) {
+        if (sameValue(s.lightingConfig, this.seen)) return;
+        this.seen = s.lightingConfig;
+        if (!this.sent.cameBack(s.lightingConfig) && !this.saveTimer) this.config.set(clone(s.lightingConfig));
+        return;
+      }
       this.loadedKey = key;
+      this.seen = s.lightingConfig;
+      this.sent.clear();
       if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = undefined; }
       untracked(() => {
         const cfg = clone(s.lightingConfig);
@@ -147,7 +159,10 @@ export class LightingEditor {
     // Clear every LED first so colors from the previous mode don't linger (CUSTOM 'off' entries don't re-send a
     // color), then apply the new mode.
     const black: LightingConfig = { ...cur, lightingMode: 'ALL_COLOR', allColor: BLACK };
-    const applyNew = () => this.deviceService.setLighting(serial, this.normalize(next))
+    const normalized = this.normalize(next);
+    this.sent.add(black, this.seen);
+    this.sent.add(normalized, this.seen);
+    const applyNew = () => this.deviceService.setLighting(serial, normalized)
       .subscribe({ error: () => this.toast.show('Could not save lighting', { kind: 'error' }) });
     this.deviceService.setLighting(serial, black).subscribe({ next: applyNew, error: applyNew });
   }
@@ -334,7 +349,9 @@ export class LightingEditor {
     const cfg = this.config();
     const serial = this.serial();
     if (!cfg || !serial) { failed?.(); return; }
-    this.deviceService.setLighting(serial, this.normalize(cfg))
+    const normalized = this.normalize(cfg);
+    this.sent.add(normalized, this.seen);
+    this.deviceService.setLighting(serial, normalized)
       .subscribe({ next: () => then?.(), error: () => { this.toast.show('Could not save lighting', { kind: 'error' }); failed?.(); } });
   }
 
