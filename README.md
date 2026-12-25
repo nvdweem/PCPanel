@@ -57,7 +57,7 @@ real changes on your system in real time:
   Passwords and tokens are left out.
 - **Integrations** — drive **OBS** (scenes, source mute/volume, and streaming, recording, virtual
   camera and replay-buffer controls), **Voicemeeter**, SteelSeries **Sonar**, Elgato **Wave Link** (incl. routing the
-  focused app's volume to its Wave Link channel) and **Home Assistant** (run any action from a
+  focused app's volume to its Wave Link channel), Elgato **Stream Deck** (press its plugins' actions, on Windows) and **Home Assistant** (run any action from a
   button, or map a dial to a value such as a light's brightness or color temperature). Send to
   anything with generic **HTTP request**, **MQTT publish** and **OSC send** actions — a dial maps its
   position into the request via `{{ value }}`.
