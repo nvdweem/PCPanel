@@ -904,13 +904,15 @@ the agent on the login page it opens.
   in, on every request, so removing an agent cuts off its open sessions; otherwise it answers 401 with where to log in, or
   403 while agents are switched off. It works whatever `require-session` says, and a token opens nothing under `/api`,
   where the user's answers go in. `AgentAccess` keeps the agents and a hash of each token in
-  `${pcpanel.root}/agent-access.properties`. A token lasts until the agent is removed.
+  `${pcpanel.root}/agent-access.properties`. A token lasts until the agent is removed or logs in again.
 - `AgentOAuth` is the login, `AgentOAuthResource` its addresses (`/.well-known/oauth-*`, `/oauth/*`): dynamic client
   registration, PKCE (S256), codes that work once. A client id holds its own signed registration, so nothing is stored for
   it and an agent that kept its id can log in again. A code only goes to an address on this computer: loopback (any port),
   an app's own scheme, or the few editor pages in `EDITOR_PAGES`. The login page (`resources/agent/authorize.html`)
-  allows an agent through `/api/agents/requests`, which takes the UI's session: in a browser without one it brings up PCPanel, once per login, and sends the user
-  to the PCPanel window, so an agent can't allow itself. A new address outside `/api` also goes in `StaticCacheControl` and
+  allows an agent through `/api/agents/requests`, which takes the UI's session: in a browser without one it brings up
+  PCPanel, once per login, and sends the user there, so an agent can't allow itself. An agent that logs in again with the
+  same client id replaces its earlier access; each registration gets an id of its own, so profiles of one agent, which
+  share a name, stay apart. A new address outside `/api` also goes in `StaticCacheControl` and
   Quinoa's ignored prefixes, or the UI's start page answers there.
 - `AgentApps` puts the address in the configuration of known agents (the *Connect* buttons). It touches only the entry
   `pcpanel`, refuses a file it could not keep whole (comments in JSON), and holds no secret. `HomeFiles` reads and writes

@@ -35,7 +35,7 @@ class AgentAccessTest {
 
     @Test
     void knowsAnAgentByItsTokenOnlyWhileSwitchedOn() {
-        var token = access.letIn("Claude Code");
+        var token = access.letIn("Claude Code", "client");
         assertNull(access.authenticate("Bearer " + token));
         access.setEnabled(true);
         assertEquals("Claude Code", access.authenticate("Bearer " + token).name());
@@ -49,8 +49,8 @@ class AgentAccessTest {
     @Test
     void removingAnAgentLeavesTheOthers() {
         access.setEnabled(true);
-        var first = access.letIn("Claude Code");
-        var second = access.letIn("Codex");
+        var first = access.letIn("Claude Code", "client");
+        var second = access.letIn("Codex", "other");
         access.remove(access.authenticate("Bearer " + first).id());
         assertNull(access.authenticate("Bearer " + first));
         assertEquals("Codex", access.authenticate("Bearer " + second).name());
@@ -60,7 +60,7 @@ class AgentAccessTest {
     @Test
     void survivesARestartWithoutStoringTheTokenItself() throws IOException {
         access.setEnabled(true);
-        var token = access.letIn("Claude Code");
+        var token = access.letIn("Claude Code", "client");
         assertFalse(Files.readString(file).contains(token));
         var again = new AgentAccess(file);
         assertEquals(access.agents(), again.agents());

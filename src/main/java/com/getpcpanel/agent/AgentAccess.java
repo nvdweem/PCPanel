@@ -47,7 +47,8 @@ public class AgentAccess {
     public record Agent(String id, String name, Instant since) {
     }
 
-    private record Granted(Agent agent, String tokenHash) {
+    /** {@code clientHash} is of the registration the agent logged in with. */
+    private record Granted(Agent agent, String clientHash, String tokenHash) {
     }
 
     @Inject FileUtil fileUtil;
@@ -99,11 +100,16 @@ public class AgentAccess {
         return lastUsed.get(id);
     }
 
-    /** Lets an agent in, and answers its access token. */
-    synchronized String letIn(String name) {
+    /**
+     * Lets an agent in, and answers its access token. It takes the place of the one that logged in with the same
+     * registration before: an agent logging in again, while another profile of it has a registration of its own.
+     */
+    synchronized String letIn(String name, String clientId) {
+        var client = hash(clientId);
+        agents.values().removeIf(granted -> granted.clientHash().equals(client));
         var token = secret();
         var agent = new Agent(UUID.randomUUID().toString(), name, Instant.now());
-        agents.put(agent.id(), new Granted(agent, hash(token)));
+        agents.put(agent.id(), new Granted(agent, client, hash(token)));
         write();
         log.info("Agent '{}' may configure PCPanel", name);
         return token;
@@ -173,7 +179,7 @@ public class AgentAccess {
             for (var i = 0; stored.getProperty(AGENT + i + ".id") != null; i++) {
                 var prefix = AGENT + i + ".";
                 var agent = new Agent(stored.getProperty(prefix + "id"), stored.getProperty(prefix + "name", ""), Instant.parse(stored.getProperty(prefix + "since", "")));
-                agents.put(agent.id(), new Granted(agent, stored.getProperty(prefix + "token", "")));
+                agents.put(agent.id(), new Granted(agent, stored.getProperty(prefix + "client", ""), stored.getProperty(prefix + "token", "")));
             }
         } catch (IOException | RuntimeException e) {
             enabled = false;
@@ -191,6 +197,7 @@ public class AgentAccess {
             stored.setProperty(prefix + "id", granted.agent().id());
             stored.setProperty(prefix + "name", granted.agent().name());
             stored.setProperty(prefix + "since", granted.agent().since().toString());
+            stored.setProperty(prefix + "client", granted.clientHash());
             stored.setProperty(prefix + "token", granted.tokenHash());
         }
         try {

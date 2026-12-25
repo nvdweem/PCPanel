@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -126,7 +127,7 @@ public class AgentOAuth {
 
     // ── Registration ──────────────────────────────────────────────────────────
 
-    /** Registers an agent; answers its client id. */
+    /** Registers an agent; answers its client id, a new one every time, so that it tells agents with the same name apart. */
     public String register(@Nullable String name, @Nullable List<String> redirects) {
         if (redirects == null || redirects.isEmpty() || redirects.size() > MAX_REDIRECTS) {
             throw new OAuthException("invalid_redirect_uri", "Give 1 to " + MAX_REDIRECTS + " redirect_uris");
@@ -136,7 +137,7 @@ public class AgentOAuth {
                 throw new OAuthException("invalid_redirect_uri", "Only an agent on this computer can connect, so not " + StringUtils.left(redirect, 100));
             }
         }
-        var node = mapper.createObjectNode().put("n", tidy(name));
+        var node = mapper.createObjectNode().put("n", tidy(name)).put("i", UUID.randomUUID().toString());
         redirects.forEach(node.putArray("r")::add);
         var body = base64(json(node).getBytes(StandardCharsets.UTF_8));
         return body + "." + sign(body);
@@ -299,7 +300,7 @@ public class AgentOAuth {
                 || verifier == null || !same(challengeOf(verifier), login.challenge) || !access.enabled()) {
             throw new OAuthException("invalid_grant", "This code is not valid (any more)");
         }
-        return access.letIn(login.name);
+        return access.letIn(login.name, login.clientId);
     }
 
     /** Takes back the access of the agent holding {@code token}, for one that logs out. */

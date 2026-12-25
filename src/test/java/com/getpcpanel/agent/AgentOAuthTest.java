@@ -102,6 +102,23 @@ class AgentOAuthTest {
     }
 
     @Test
+    void loggingInAgainReplacesTheAgentButNotAnotherProfileOfIt() {
+        var profile = oauth.register("Claude Code", List.of(REDIRECT));
+        var otherLogin = oauth.begin(profile, REDIRECT, "code", AgentOAuth.challengeOf(VERIFIER), "S256", null);
+        var other = oauth.redeem(profile, allowed(otherLogin), REDIRECT, VERIFIER);
+        var first = oauth.redeem(client, allowed(begin(REDIRECT)), REDIRECT, VERIFIER);
+        var again = begin(REDIRECT);
+        var code = allowed(again);
+        assertNotNull(access.authenticate("Bearer " + first));
+
+        var second = oauth.redeem(client, code, REDIRECT, VERIFIER);
+        assertNull(access.authenticate("Bearer " + first));
+        assertNotNull(access.authenticate("Bearer " + second));
+        assertNotNull(access.authenticate("Bearer " + other));
+        assertEquals(2, access.agents().size());
+    }
+
+    @Test
     void openingTheLinkAgainFollowsTheSameLogin() {
         var login = begin(REDIRECT);
         assertSame(login, begin(REDIRECT));
