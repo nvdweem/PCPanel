@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, effect, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
@@ -243,6 +243,11 @@ export class DeviceSidebarComponent {
   readonly buildCommit = computed(() => this.platform.commit());
   readonly fullVersion = computed(() => 'PCPanel Editor' + (this.appVersion() ? ' · v' + this.appVersion() : ''));
 
+  private readonly streamDeckOn = computed(() => this.platform.streamDeckSupported() && !!this.settings.current()?.streamDeckEnabled);
+  private readonly _streamDeck = effect(() => {
+    if (this.streamDeckOn()) untracked(() => this.integrations.refreshStreamDeck());
+  });
+
   readonly integrationRows = computed<IntegrationRow[]>(() => {
     const s = this.settings.current();
     if (!s) return [];
@@ -254,8 +259,18 @@ export class DeviceSidebarComponent {
     if (this.platform.waveLinkSupported() && this.integrations.waveLinkSettings.value()?.enabled) {
       rows.push(row('Wave Link', 'wavelink', this.integrations.waveLinkConnected(), this.integrations.waveLink.isLoading()));
     }
+    if (this.integrations.discordStatus.value()?.enabled) {
+      rows.push(row('Discord', 'discord', this.integrations.discordConnected(), this.integrations.discordStatus.isLoading()));
+    }
     if (s.oscEnabled) rows.push(row('OSC', 'osc', this.integrations.oscListening(), this.integrations.oscStatus.isLoading()));
     if (s.mqtt?.enabled) rows.push(row('MQTT', 'mqtt', this.integrations.mqttConnected(), this.integrations.mqttStatus.isLoading()));
+    if (s.homeAssistantServers.length) rows.push(row('Home Assistant', 'homeassistant', this.integrations.haConnected(), this.integrations.haStatus.isLoading()));
+    if (this.platform.sonarSupported() && this.integrations.sonarStatus.value()?.enabled) {
+      rows.push(row('SteelSeries Sonar', 'sonar', this.integrations.sonarConnected(), this.integrations.sonarLoading()));
+    }
+    if (this.streamDeckOn()) {
+      rows.push(row('Stream Deck', 'streamdeck', this.integrations.streamDeckConnected(), this.integrations.streamDeck.status() === 'loading'));
+    }
     return rows;
   });
 
