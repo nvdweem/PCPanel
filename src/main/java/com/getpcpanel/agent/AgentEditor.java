@@ -44,6 +44,7 @@ import com.getpcpanel.rest.model.dto.ProfileSettingsDto;
 import io.quarkus.arc.All;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.log4j.Log4j2;
@@ -83,6 +84,7 @@ public class AgentEditor {
     @Inject DeviceResource resource;
     @Inject EventBroadcaster broadcaster;
     @Inject CurveService curveService;
+    @Inject Event<AgentChangedSettingsEvent> settingsChanged;
 
     private ActionCatalog catalog;
     private ActionText text;
@@ -222,13 +224,13 @@ public class AgentEditor {
             });
             if (runs.isEmpty()) {
                 write(after);
-                return Change.done(summary);
+                return Change.done("Done: " + summary);
             }
             var id = requests.hold(agent, summary, runs, () -> {
                 synchronized (this) {
                     before.forEach((where, was) -> must(text.stored(commands(where)).equals(was), name(where) + " changed meanwhile, so nothing was done"));
                     write(after);
-                    return summary;
+                    return "Done: " + summary;
                 }
             });
             return new Change("The user has to agree to this in PCPanel first; get_request tells how it went", id);
@@ -507,6 +509,7 @@ public class AgentEditor {
             } else {
                 place.profile().setLightingConfig(next);
                 saveService.save();
+                broadcaster.resend(place.serial());
             }
             return "Changed the lights of profile " + place.profile().getName();
         });
@@ -533,6 +536,7 @@ public class AgentEditor {
             library.add(curve);
             saveService.get().setCurves(Curves.userCurves(library));
             saveService.save();
+            settingsChanged.fire(new AgentChangedSettingsEvent());
             return "Saved curve " + curve.name();
         });
     }
@@ -544,6 +548,7 @@ public class AgentEditor {
             must(library.removeIf(c -> c.id().equals(id)), "There is no curve of your own '" + id + "'");
             saveService.get().setCurves(library);
             saveService.save();
+            settingsChanged.fire(new AgentChangedSettingsEvent());
             return "Removed curve " + id;
         });
     }
@@ -559,6 +564,7 @@ public class AgentEditor {
                 throw new AgentException("Something else changed since your last change, so only the user can take it back, in PCPanel");
             }
             steps.removeFirst();
+            settingsChanged.fire(new AgentChangedSettingsEvent());
             return Change.done("Took back: " + String.join("; ", saveService.lastChange()));
         }
     }

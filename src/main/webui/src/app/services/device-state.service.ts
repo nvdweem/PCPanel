@@ -7,6 +7,8 @@ import { PlatformService } from './platform.service';
 import { UpdateService } from './update.service';
 import { VersionGuardService } from './version-guard.service';
 import { AuthStateService } from './auth-state.service';
+import { AgentService } from './agent.service';
+import { SettingsService } from './settings.service';
 
 /** Result of an on-demand update check (POST /api/system/checkforupdate). */
 interface UpdateCheckResult { updateAvailable: boolean; version?: string; url?: string; }
@@ -27,6 +29,8 @@ export class DeviceStateService implements OnDestroy {
   private readonly updates = inject(UpdateService);
   private readonly versionGuard = inject(VersionGuardService);
   private readonly auth = inject(AuthStateService);
+  private readonly agents = inject(AgentService);
+  private readonly settings = inject(SettingsService);
   private readonly http = inject(HttpClient);
   private readonly _devices = signal<DeviceMap>({});
   private socket: WebSocket | null = null;
@@ -209,6 +213,8 @@ export class DeviceStateService implements OnDestroy {
       case 'history_changed':
       case 'alerts_lit':
       case 'integration_status':
+      case 'agent_requests':
+      case 'settings_changed':
       case 'brightness_owner':
         return true;
       case true:
@@ -343,6 +349,14 @@ export class DeviceStateService implements OnDestroy {
 
       case 'integration_status':
         this.integrationStatus.set(event.connected);
+        return false;
+
+      case 'settings_changed':
+        this.settings.settings.reload();
+        return false;
+
+      case 'agent_requests':
+        this.agents.requests.set(event.requests);
         return false;
 
       case 'alerts_lit':

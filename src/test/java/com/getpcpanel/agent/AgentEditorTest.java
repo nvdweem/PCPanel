@@ -122,6 +122,7 @@ class AgentEditorTest {
         sut.resource = resource;
         sut.broadcaster = mock(EventBroadcaster.class);
         sut.curveService = curves;
+        sut.settingsChanged = mock(Event.class);
         sut.init();
     }
 

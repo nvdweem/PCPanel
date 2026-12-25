@@ -125,6 +125,7 @@ import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.agent.dto.AgentStateDto;
 import com.getpcpanel.agent.rest.AgentResource;
 import com.getpcpanel.rest.model.ws.WsAgentRequestsEvent;
+import com.getpcpanel.rest.model.ws.WsSettingsChangedEvent;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
 import com.getpcpanel.rest.model.ws.WsIntegrationStatusEvent;
 import com.getpcpanel.profile.setup.dto.SetupExport;
@@ -572,6 +573,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WsAlertsLitEvent.class,
         WsIntegrationStatusEvent.class,
         WsAgentRequestsEvent.class,
+        WsSettingsChangedEvent.class,
         AgentStateDto.class,
         AgentResource.Result.class,
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.

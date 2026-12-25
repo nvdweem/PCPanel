@@ -159,10 +159,14 @@ public class AgentRequests {
         return outcome == null || !outcome.agent().equals(agent) ? null : outcome;
     }
 
-    /** Drops what is waiting, for when agents are switched off or lose their key; {@code agent} null is all of them. */
+    /**
+     * Drops what is waiting, for when agents are switched off or lose their key; {@code agent} null is all of them. An
+     * agent that was refused may ask again after it.
+     */
     public void drop(@Nullable String agent) {
         var dropped = new ArrayList<Waiting>();
         synchronized (this) {
+            refused.keySet().removeIf(name -> agent == null || agent.equals(name));
             waiting.values().removeIf(w -> (agent == null || agent.equals(w.request().agent())) && dropped.add(w));
         }
         dropped.stream().filter(w -> w.letIn() != null).forEach(w -> w.letIn().complete(false));

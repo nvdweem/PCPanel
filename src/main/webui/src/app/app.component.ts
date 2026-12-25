@@ -6,12 +6,13 @@ import { ConfirmHostComponent } from './ui/confirm/confirm-host.component';
 import { OnboardingComponent } from './onboarding.component';
 import { AuthGateComponent } from './auth-gate.component';
 import { ReportDialogComponent } from './features/report/report-dialog.component';
+import { AgentRequestsComponent } from './features/agents/agent-requests.component';
 import { ReportService } from './services/report.service';
 import { HistoryService } from './services/history.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ToastHostComponent, ConfirmHostComponent, OnboardingComponent, AuthGateComponent, ReportDialogComponent],
+  imports: [RouterOutlet, ToastHostComponent, ConfirmHostComponent, OnboardingComponent, AuthGateComponent, ReportDialogComponent, AgentRequestsComponent],
   template: `
     <router-outlet />
     <pc-toast-host />
@@ -19,6 +20,7 @@ import { HistoryService } from './services/history.service';
     <app-onboarding />
     <app-auth-gate />
     <app-report-dialog />
+    <app-agent-requests />
     <!-- A new element per undo/redo, so its fade plays each time: the page visibly changed. -->
     @for (n of [history.flashes()]; track n) {
       @if (n) { <div class="history-flash" aria-hidden="true"></div> }

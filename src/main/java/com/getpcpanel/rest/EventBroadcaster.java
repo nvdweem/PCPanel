@@ -16,6 +16,7 @@ import com.getpcpanel.integration.device.BrightnessService;
 import com.getpcpanel.integration.device.BrightnessService.BrightnessOwnerChangedEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.getpcpanel.agent.AgentChangedSettingsEvent;
 import com.getpcpanel.agent.AgentRequestsChangedEvent;
 import com.getpcpanel.alerts.AlertsLitEvent;
 import com.getpcpanel.commands.Commands;
@@ -38,6 +39,7 @@ import com.getpcpanel.rest.model.dto.DeviceSnapshotDto;
 import com.getpcpanel.rest.model.dto.ProfileSnapshotDto;
 import com.getpcpanel.integration.IntegrationStatusChangedEvent;
 import com.getpcpanel.rest.model.ws.WsAgentRequestsEvent;
+import com.getpcpanel.rest.model.ws.WsSettingsChangedEvent;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
 import com.getpcpanel.rest.model.ws.WsIntegrationStatusEvent;
 import com.getpcpanel.rest.model.ws.WsAssignmentChangedEvent;
@@ -284,6 +286,10 @@ public class EventBroadcaster {
         var ws = new WsIntegrationStatusEvent(event.connected());
         latestIntegrationStatus = ws;
         broadcast(ws);
+    }
+
+    void onAgentChangedSettings(@Observes AgentChangedSettingsEvent event) {
+        broadcast(new WsSettingsChangedEvent());
     }
 
     void onAgentRequests(@Observes AgentRequestsChangedEvent event) {

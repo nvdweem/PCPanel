@@ -34,6 +34,7 @@ import { CurveGraphComponent } from '../../features/curves/curve-graph.component
 import { BUILT_IN_DEFAULTS, isBuiltIn } from '../../features/curves/curve.util';
 import { OverlayPreviewRenderer, overlayPreviewStyle } from './overlay-preview';
 import { PanelTestComponent } from '../../features/panel-test/panel-test.component';
+import { AgentSettingsComponent } from '../../features/agents/agent-settings.component';
 import { safeResource } from '../../services/safe-resource';
 
 type Cmd = Record<string, any>;
@@ -45,7 +46,7 @@ const SONAR_MAX_RATE = 25;
 /** Above this rate the Update rate row warns about SteelSeries GG's CPU use. */
 const SONAR_HIGH_CPU_RATE = 20;
 
-type TabId = 'general' | 'curves' | 'focusoverride' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'streamdeck' | 'overlay' | 'debug';
+type TabId = 'general' | 'curves' | 'focusoverride' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'streamdeck' | 'agents' | 'overlay' | 'debug';
 interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter' | 'wavelink'; supported?: boolean; }
 
 @Component({
@@ -55,7 +56,7 @@ interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter'
     IconComponent, StatusDotComponent, SpinnerComponent, ToggleComponent,
     SegmentedComponent, SliderComponent, ColorPickerComponent, ModalComponent, SelectComponent,
     OverlayModule, AppPickerComponent, CommandPickerComponent, CommandFieldsComponent,
-    CurveEditorComponent, CurveGraphComponent, PanelTestComponent,
+    CurveEditorComponent, CurveGraphComponent, PanelTestComponent, AgentSettingsComponent,
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
@@ -169,6 +170,7 @@ export class SettingsComponent {
     { id: 'homeassistant', label: 'Home Assistant' },
     { id: 'sonar', label: 'SteelSeries Sonar' },
     { id: 'streamdeck', label: 'Stream Deck' },
+    { id: 'agents', label: 'Agents (MCP)' },
     { id: 'debug', label: 'Debug' },
   ];
 
