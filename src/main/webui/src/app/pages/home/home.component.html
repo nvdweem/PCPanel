@@ -17,19 +17,22 @@
         @if (os() === 'linux' && panelAccess(); as access) {
           <div class="empty-hint">
             @if (access.blocked) {
-              <div class="empty-hint-title">Your PCPanel is plugged in, but Linux blocks it</div>
-              <div class="empty-hint-body">Allow it once. Linux asks for your password, and your PCPanel then shows up here.</div>
-              <div class="empty-hint-actions">
-                <button class="pc-btn primary" [disabled]="allowing()" (click)="allowPanel()">{{ allowing() ? 'Waiting for your password…' : 'Allow access' }}</button>
-                <button class="empty-hint-link" type="button" [attr.aria-expanded]="showCommand()" (click)="showCommand.set(!showCommand())">Use the terminal instead</button>
-              </div>
               @if (allowed()) {
-                <div class="empty-hint-body"><strong>Access is given.</strong> If your PCPanel doesn't show up in a few seconds, unplug it and plug it back in.</div>
-              }
-              @if (showCommand()) {
-                <div class="empty-hint-body">Open the app called <strong>Terminal</strong> (or Konsole), paste this command with <strong>Ctrl+Shift+V</strong> and press Enter.</div>
-                <code class="empty-hint-cmd">{{ linuxAccessCommand }}</code>
-                <button class="pc-btn empty-hint-copy" (click)="copyLinuxAccessCommand()"><pc-icon name="copy" [size]="13"></pc-icon> Copy command</button>
+                <div class="empty-hint-title">Access given</div>
+                <div class="empty-hint-body">Your PCPanel shows up here in a few seconds. If it doesn't, unplug it and plug it back in.</div>
+                <button class="empty-hint-link" type="button" (click)="allowed.set(false)">Try again</button>
+              } @else {
+                <div class="empty-hint-title">Your PCPanel is plugged in, but Linux blocks it</div>
+                <div class="empty-hint-body">Allow it once. Linux then asks for your password to run <strong>sh</strong> as the super user: that is PCPanel getting access to your device.</div>
+                <div class="empty-hint-actions">
+                  <button class="pc-btn primary" [disabled]="allowing()" (click)="allowPanel()">{{ allowing() ? 'Waiting for your password…' : 'Allow access' }}</button>
+                  <button class="empty-hint-link" type="button" [attr.aria-expanded]="showCommand()" (click)="showCommand.set(!showCommand())">Use the terminal instead</button>
+                </div>
+                @if (showCommand()) {
+                  <div class="empty-hint-body">Open the app called <strong>Terminal</strong> (or Konsole), paste this command with <strong>Ctrl+Shift+V</strong> and press Enter.</div>
+                  <code class="empty-hint-cmd">{{ linuxAccessCommand }}</code>
+                  <button class="pc-btn empty-hint-copy" (click)="copyLinuxAccessCommand()"><pc-icon name="copy" [size]="13"></pc-icon> Copy command</button>
+                }
               }
             } @else if (access.attached) {
               <div class="empty-hint-title">Your PCPanel is plugged in, but doesn't connect yet</div>

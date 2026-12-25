@@ -50,6 +50,7 @@ export class HomeComponent {
   readonly linuxAccessCommand = LINUX_ACCESS_COMMAND;
   /** The password dialog of Linux is open. */
   readonly allowing = signal(false);
+  /** Linux gave access, which the PCPanel has yet to show by connecting. */
   readonly allowed = signal(false);
   readonly showCommand = signal(false);
   private readonly debug = inject(DebugService);
@@ -194,7 +195,6 @@ export class HomeComponent {
       this.toast.show('Linux could not give access', { sub: 'Use the command in the terminal instead.', kind: 'error' });
     };
     this.allowing.set(true);
-    this.allowed.set(false);
     this.http.post<PanelAllowDto>('/api/platform/panel-access/allow', null).subscribe({
       next: ({ outcome }) => {
         if (outcome === 'failed') return failed();
