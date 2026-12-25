@@ -681,7 +681,7 @@ with a condition template or whose actions report a state, not a ring showing a 
 `control:<index>` entries of `lights`. Never a fader or display. A save without the mode reads as `PICKED` when it has
 picks, else `ALL` on a PCPanel and `UNASSIGNED` on a template device (`lightsMode(template)`). The visualizer popup picks
 lights on the device's own drawing (`DeviceRendererComponent.picks`/`toggle`, which a PCPanel's drawing has too); a
-click there switches to `PICKED`, starting from what the mode showed. `MidiVisualizerPainter` makes each row of three or more
+click there switches to `PICKED`, starting from what the mode showed. *Select all* / *Deselect all* switch to `PICKED` with every light or none. `MidiVisualizerPainter` makes each row of three or more
 lights (rows by bottom edge, as the action list orders them) a bar of one band, the bottom row the bass, flashes shorter
 rows on the beat, gives one ring the bass and one meter the whole mix (several take the bands). The frame goes to
 `FeedbackOutputs.showVisual`, which holds those controls from feedback and the audio meters until `releaseVisual` (when

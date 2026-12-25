@@ -124,6 +124,10 @@ export const VISUALIZER_PRESETS: Preset[] = [
         <span class="lbl">Lights</span>
         @if (template() || perControl()) {
           <pc-segmented [options]="modeOptions()" [value]="mode()" (valueChange)="setMode($any($event))"></pc-segmented>
+          <div class="pick-all">
+            <button class="pc-btn ghost small" [disabled]="allShown()" (click)="pickAll()">Select all</button>
+            <button class="pc-btn ghost small" [disabled]="!shownPicks().size" (click)="pickNone()">Deselect all</button>
+          </div>
           <!-- The device as Home draws it, scaled as a whole to the popup's width. -->
           <div class="pick" #pick>
             <pc-device-renderer #drawing [serial]="serial()" [showLabels]="true" [flat]="true" [style.zoom]="fit()"
@@ -143,6 +147,8 @@ export const VISUALIZER_PRESETS: Preset[] = [
     .lbl { font-size: 13px; color: var(--text-2); margin-top: 4px; }
     .hint { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
     .hint.warn { color: var(--warn, #FFB020); }
+    .pick-all { display: flex; gap: 6px; }
+    .pick-all .small { height: 28px; padding: 0 10px; font-size: 12px; }
     .pick { display: flex; justify-content: center; overflow: hidden; padding: 12px 0; }
     .chip-rows { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
     .chips { display: flex; flex-wrap: nowrap; gap: 6px; }
@@ -278,6 +284,8 @@ export class VisualizerCardComponent {
     }
   });
 
+  readonly allShown = computed(() => this.lightKeys().every(k => this.shownPicks().has(k)));
+
   /** Picked starts from what the previous mode showed when nothing was picked yet. */
   setMode(mode: LightsMode): void {
     const lights = mode === 'PICKED' && !this.cfg().lights.length ? [...this.shownPicks()] : this.cfg().lights;
@@ -291,6 +299,12 @@ export class VisualizerCardComponent {
     else picks.add(key);
     this.patch({ lightsMode: 'PICKED', lights: this.lightKeys().filter(k => picks.has(k)) });
   }
+
+  /** Picks every light, to click away the ones to leave out. */
+  pickAll(): void { this.patch({ lightsMode: 'PICKED', lights: this.lightKeys() }); }
+
+  /** Picks no light, to click only the wanted ones. */
+  pickNone(): void { this.patch({ lightsMode: 'PICKED', lights: [] }); }
 
   patch(part: Partial<VisualizerConfig>): void {
     this.configChange.emit({ ...this.cfg(), ...part });
