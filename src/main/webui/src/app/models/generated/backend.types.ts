@@ -397,6 +397,7 @@ export interface CommandStreamDeckAction extends Command, ButtonAction {
     _type: "streamdeck.action";
     actionId: string;
     actionName: string;
+    onState?: number;
 }
 
 export interface CommandValueOutput extends Command, DialAction, ButtonAction, SteppedOutput {
@@ -1339,6 +1340,8 @@ export interface StreamDeckActionDto {
     id: string;
     name: string;
     position: string;
+    state: number;
+    states: string[];
 }
 
 export interface StreamDeckCommandModule extends CommandModule {

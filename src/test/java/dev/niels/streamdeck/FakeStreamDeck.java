@@ -20,7 +20,7 @@ public class FakeStreamDeck {
     public static final String TWO_ACTIONS = """
             {"structuredContent":{"actions":[
              {"col":1,"controller":"Keypad","id":"b","row":0,"title":"Mic\\nuit","type_name":"Toggle Mute"},
-             {"col":0,"controller":"Keypad","id":"a","row":0,"title":"","type_name":"Toggle Mute"},
+             {"col":0,"controller":"Keypad","id":"a","row":0,"title":"","type_name":"Toggle Mute","current_state":1,"state_count":2,"states":[{"index":0,"name":"Off"},{"index":1}]},
              {"col":0,"controller":"Encoder","id":"c","row":1,"title":"","type_name":"Volume Dial"}]}}""";
     public static final String OK = "{\"structuredContent\":{\"status\":\"ok\"}}";
 

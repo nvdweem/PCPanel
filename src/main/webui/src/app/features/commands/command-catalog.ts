@@ -488,7 +488,7 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: 'streamdeck.action',
-    buildEmpty: () => ({ _type: 'streamdeck.action', actionId: '', actionName: '', overlayText: '' }),
+    buildEmpty: () => ({ _type: 'streamdeck.action', actionId: '', actionName: '', onState: 1, overlayText: '' }),
     fields: [{ kind: 'streamdeck-action' }],
   },
   {

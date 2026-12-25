@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -79,10 +80,21 @@ public class StreamDeckClient implements AutoCloseable {
             // Only keys can be pressed; Stream Deck refuses dials.
             if ("Keypad".equals(action.path("controller").asText())) {
                 actions.add(new StreamDeckAction(action.path("id").asText(), action.path("title").asText(""), action.path("type_name").asText(""),
-                        action.path("row").asInt(), action.path("col").asInt()));
+                        action.path("row").asInt(), action.path("col").asInt(), action.path("current_state").asInt(), states(action)));
             }
         }
         return List.copyOf(actions);
+    }
+
+    private static List<String> states(JsonNode action) {
+        var names = new ArrayList<>(Collections.nCopies(Math.max(1, action.path("state_count").asInt(1)), ""));
+        for (var state : action.path("states")) {
+            var index = state.path("index").asInt(-1);
+            if (index >= 0 && index < names.size()) {
+                names.set(index, state.path("name").asText(""));
+            }
+        }
+        return List.copyOf(names);
     }
 
     public void press(String actionId) throws StreamDeckException {

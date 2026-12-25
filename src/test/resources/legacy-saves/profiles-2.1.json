@@ -1340,7 +1340,8 @@
             "commands" : [ {
               "_type" : "streamdeck.action",
               "actionId" : "arg0-639",
-              "actionName" : "arg1-640"
+              "actionName" : "arg1-640",
+              "onState" : 641
             } ],
             "type" : "allAtOnce"
           }

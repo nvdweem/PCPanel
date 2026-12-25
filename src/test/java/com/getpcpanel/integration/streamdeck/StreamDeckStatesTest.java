@@ -1,0 +1,103 @@
+package com.getpcpanel.integration.streamdeck;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.CommandsType;
+import com.getpcpanel.integration.streamdeck.StreamDeckService.Deck;
+import com.getpcpanel.integration.streamdeck.command.CommandStreamDeckAction;
+import com.getpcpanel.integration.volume.mutecolor.MuteOverridesDirtyEvent;
+import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
+
+import dev.niels.streamdeck.StreamDeckAction;
+import jakarta.enterprise.event.Event;
+
+class StreamDeckStatesTest {
+    private final AtomicLong now = new AtomicLong();
+    private final AtomicInteger fired = new AtomicInteger();
+    private Deck deck;
+    private StreamDeckStates states;
+
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void setUp() {
+        now.set(1_000_000);
+        fired.set(0);
+        deck = mute(0);
+        var service = Mockito.mock(StreamDeckService.class);
+        Mockito.when(service.deck()).thenAnswer(i -> deck);
+        Event<MuteOverridesDirtyEvent> event = Mockito.mock(Event.class);
+        Mockito.doAnswer(i -> fired.incrementAndGet()).when(event).fire(Mockito.any());
+        states = new StreamDeckStates(service, event, now::get) {
+            @Override
+            void start() {
+                // The tests make the rounds themselves.
+            }
+        };
+    }
+
+    private static Deck mute(int state) {
+        return new Deck(StreamDeckState.ready, List.of(
+                new StreamDeckAction("mute", "", "Toggle Mute", 0, 0, state, List.of("", "")),
+                new StreamDeckAction("site", "", "Website", 0, 1, 0, List.of(""))));
+    }
+
+    @Test
+    void aChangeIsReportedOnce() {
+        assertEquals(Optional.empty(), states.stateOf("mute"));
+        assertEquals(StreamDeckStates.POLL_MILLIS, states.tick());
+        states.tick();
+        assertEquals(1, fired.get());
+        assertEquals(Optional.of(0), states.stateOf("mute"));
+        deck = mute(1);
+        states.tick();
+        assertEquals(2, fired.get());
+        assertEquals(Optional.of(1), states.stateOf("mute"));
+        assertEquals(Optional.empty(), states.stateOf("site"), "an action with a single state is never on or off");
+    }
+
+    @Test
+    void withoutStreamDeckNothingIsOnAndItLooksLessOften() {
+        states.stateOf("mute");
+        states.tick();
+        deck = new Deck(StreamDeckState.notRunning, List.of());
+        assertEquals(StreamDeckStates.RETRY_MILLIS, states.tick());
+        assertEquals(Optional.empty(), states.stateOf("mute"));
+    }
+
+    @Test
+    void itStopsOnceNoLightAsksAnyMore() {
+        states.stateOf("mute");
+        states.tick();
+        now.addAndGet(StreamDeckStates.RENEW_MILLIS + 1);
+        assertEquals(StreamDeckStates.POLL_MILLIS, states.tick());
+        states.tick();
+        assertEquals(2, fired.get(), "the lights are made to ask again, once");
+        now.addAndGet(StreamDeckStates.RENEW_MILLIS);
+        assertEquals(-1, states.tick());
+    }
+
+    @Test
+    void theOnStateDecidesWhatCountsAsMuted() {
+        states.stateOf("mute");
+        states.tick();
+        var resolver = new StreamDeckMuteResolver(states);
+        assertEquals(Optional.of(true), resolver.resolve(button("mute", 0), MuteStateResolver.FOLLOW));
+        assertEquals(Optional.of(false), resolver.resolve(button("mute", 1), MuteStateResolver.FOLLOW));
+        assertEquals(Optional.empty(), resolver.resolve(button("gone", 1), MuteStateResolver.FOLLOW));
+        assertEquals(Optional.empty(), resolver.resolve(button("mute", 0), "Speakers"));
+    }
+
+    private static Commands button(String actionId, int onState) {
+        return new Commands(List.of(new CommandStreamDeckAction(actionId, "", onState)), CommandsType.allAtOnce);
+    }
+}

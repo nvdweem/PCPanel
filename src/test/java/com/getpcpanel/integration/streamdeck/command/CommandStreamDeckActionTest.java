@@ -12,14 +12,16 @@ class CommandStreamDeckActionTest {
     @Test
     void theChosenActionRoundTrips() throws Exception {
         var mapper = AppLikeMapper.build();
-        var json = mapper.writeValueAsString(new CommandStreamDeckAction("a", "Mic uit"));
+        var json = mapper.writeValueAsString(new CommandStreamDeckAction("a", "Mic uit", 0));
         var command = assertInstanceOf(CommandStreamDeckAction.class, mapper.readValue(json, Command.class));
         assertEquals("a", command.getActionId());
+        assertEquals(0, command.getOnState());
         assertEquals("Mic uit", command.buildLabel());
     }
 
     @Test
     void withoutAChosenActionItIsNamedAfterItsKind() {
-        assertEquals("Stream Deck action", new CommandStreamDeckAction(null, null).buildLabel());
+        assertEquals("Stream Deck action", new CommandStreamDeckAction(null, null, null).buildLabel());
+        assertEquals(1, new CommandStreamDeckAction(null, null, null).getOnState());
     }
 }

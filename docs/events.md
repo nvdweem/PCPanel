@@ -80,7 +80,7 @@ up to date when you add or remove an event or an observer.
 | `VoiceMeeterMuteEvent` | `VoiceMeeterMuteService` | `VoiceMeeterMuteResolver` (mute-color) |
 | `WaveLinkChangedEvent` | `WaveLinkService` (Wave Link state incl. mute changed) | `MuteColorService` |
 | `DiscordChangedEvent` | `DiscordService` (Discord voice/mute/deafen state changed) | `MuteColorService`, `FeedbackService` |
-| `MuteOverridesDirtyEvent` | mute-color resolvers (e.g. `VoiceMeeterMuteResolver` after caching a mute change) | `MuteColorService` |
+| `MuteOverridesDirtyEvent` | mute-color resolvers (e.g. `VoiceMeeterMuteResolver` after caching a mute change), `StreamDeckStates` (an action changed state, or to see whether a light still follows one) | `MuteColorService` |
 | `MqttStatusEvent` | `MqttService` | `MqttDeviceService` |
 | `SonarChangedEvent` | `SonarService` (a local write changed a mute; a poll picked up a state change; the mode went away or Sonar was switched off) | `MuteColorService` |
 

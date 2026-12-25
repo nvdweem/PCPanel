@@ -1,0 +1,144 @@
+package com.getpcpanel.integration.streamdeck;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
+
+import com.getpcpanel.integration.volume.mutecolor.MuteOverridesDirtyEvent;
+import com.getpcpanel.util.concurrent.AppThreads;
+
+import dev.niels.streamdeck.StreamDeckAction;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+import lombok.extern.log4j.Log4j2;
+import one.util.streamex.StreamEx;
+
+/**
+ * The state each action on the MCP Deck is in, for the lights that follow one. Stream Deck reports no changes (it
+ * accepts a subscription and then stays silent), so the whole deck is read twice a second, only while a light asks.
+ *
+ * <p>The muted colors ask only when something changed, so after {@link #RENEW_MILLIS} without a question they are
+ * made to ask again; when nothing does, reading stops until the next question.
+ */
+@Log4j2
+@ApplicationScoped
+public class StreamDeckStates {
+    static final long POLL_MILLIS = 500;
+    /** Looking for a Stream Deck that is not there lists the running processes, so that happens less often. */
+    static final long RETRY_MILLIS = 5_000;
+    static final long RENEW_MILLIS = 30_000;
+    private static final long STOP = -1;
+
+    private final StreamDeckService streamDeck;
+    private final Event<MuteOverridesDirtyEvent> changed;
+    private final LongSupplier clock;
+    private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(AppThreads.factory("stream-deck-states", true));
+    private final AtomicBoolean reading = new AtomicBoolean();
+    private volatile Map<String, Integer> states = Map.of();
+    private volatile long lastAsked;
+    /** Only touched on the timer's thread. */
+    private boolean renewed;
+
+    @Inject
+    public StreamDeckStates(StreamDeckService streamDeck, Event<MuteOverridesDirtyEvent> changed) {
+        this(streamDeck, changed, () -> System.nanoTime() / 1_000_000);
+    }
+
+    StreamDeckStates(StreamDeckService streamDeck, Event<MuteOverridesDirtyEvent> changed, LongSupplier clock) {
+        this.streamDeck = streamDeck;
+        this.changed = changed;
+        this.clock = clock;
+    }
+
+    /**
+     * The state (0-based) the action was last seen in; empty for an action with a single state, one that is not on the
+     * deck, or before the first read. Never blocks.
+     */
+    public Optional<Integer> stateOf(String actionId) {
+        lastAsked = clock.getAsLong();
+        start();
+        return Optional.ofNullable(states.get(actionId));
+    }
+
+    /** Reads right after a press, once the plugin has had time to react, so the light follows the button at once. */
+    public void refreshSoon() {
+        if (reading.get()) {
+            schedule(this::read, 40);
+            schedule(this::read, 200);
+        }
+    }
+
+    void start() {
+        if (reading.compareAndSet(false, true)) {
+            schedule(this::poll, 0);
+        }
+    }
+
+    private void poll() {
+        var wait = RETRY_MILLIS;
+        try {
+            wait = tick();
+        } catch (RuntimeException e) {
+            log.warn("Reading the Stream Deck states failed", e);
+        }
+        if (wait != STOP) {
+            schedule(this::poll, wait);
+            return;
+        }
+        reading.set(false);
+        if (idleMillis() <= RENEW_MILLIS) { // asked while stopping
+            start();
+        }
+    }
+
+    /** One round; returns how long to wait before the next, or {@link #STOP}. */
+    long tick() {
+        var idle = idleMillis();
+        if (idle > 2 * RENEW_MILLIS) {
+            states = Map.of();
+            return STOP;
+        }
+        if (idle <= RENEW_MILLIS) {
+            renewed = false;
+        } else if (!renewed) {
+            renewed = true;
+            changed.fire(new MuteOverridesDirtyEvent());
+        }
+        return read() ? POLL_MILLIS : RETRY_MILLIS;
+    }
+
+    /** Returns whether the deck could be read. */
+    private boolean read() {
+        var deck = streamDeck.deck();
+        var now = StreamEx.of(deck.actions()).filter(action -> action.states().size() > 1).toMap(StreamDeckAction::id, StreamDeckAction::state);
+        if (!now.equals(states)) {
+            states = Map.copyOf(now);
+            changed.fire(new MuteOverridesDirtyEvent());
+        }
+        return deck.state() == StreamDeckState.ready;
+    }
+
+    private long idleMillis() {
+        return clock.getAsLong() - lastAsked;
+    }
+
+    private void schedule(Runnable task, long millis) {
+        try {
+            timer.schedule(task, millis, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException e) {
+            log.debug("Not reading the Stream Deck states any more, closing down");
+        }
+    }
+
+    @PreDestroy
+    void stop() {
+        timer.shutdownNow();
+    }
+}

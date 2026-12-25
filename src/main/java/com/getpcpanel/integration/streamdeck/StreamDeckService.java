@@ -3,6 +3,7 @@ package com.getpcpanel.integration.streamdeck;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -46,9 +47,9 @@ public class StreamDeckService {
         }
     }
 
-    /** Presses the action in the background, the way a key on a Stream Deck does. */
-    public void press(String actionId, String name) {
-        presses.execute(() -> pressNow(actionId, name));
+    /** Presses the action in the background, the way a key on a Stream Deck does; done once Stream Deck answered or failed to. */
+    public CompletableFuture<Void> press(String actionId, String name) {
+        return CompletableFuture.runAsync(() -> pressNow(actionId, name), presses);
     }
 
     synchronized void pressNow(String actionId, String name) {

@@ -248,6 +248,16 @@ type Cmd = Record<string, any>;
                          placeholder="—" (valueChange)="setStreamDeckAction($event)"></pc-select>
               @if (streamDeckHint(); as hint) { <div class="bands-hint focus-hint">{{ hint }}</div> }
             </div>
+            @if (streamDeckAction(); as action) {
+              @if (action.states.length) {
+                <div class="field-block">
+                  <div class="flabel">On state</div>
+                  <pc-select [block]="true" [options]="streamDeckStates()" [value]="val('onState')"
+                             (valueChange)="set('onState', $event)"></pc-select>
+                  <div class="bands-hint focus-hint">Now {{ action.states[action.state] }}. In its on state the button's light is on, or has the color of <i>Change color when muted</i>.</div>
+                </div>
+              }
+            }
           }
           @case ('wavelink-target') {
             <div class="field-block">
@@ -657,6 +667,11 @@ export class CommandFieldsComponent {
     return !chosen || actions.some(a => a.id === chosen) ? options
       : [...options, { value: chosen, label: this.command()['actionName'] || 'Stream Deck action' }];
   });
+
+  /** The chosen action as it is on the deck now. */
+  readonly streamDeckAction = computed(() => this.data.streamDeck.value()?.actions.find(a => a.id === this.command()['actionId']));
+  readonly streamDeckStates = computed<SelectOption<number>[]>(() =>
+    (this.streamDeckAction()?.states ?? []).map((label, value) => ({ value, label, hint: value === this.streamDeckAction()?.state ? 'now' : undefined })));
 
   /** What to do next in Stream Deck before an action can be picked or pressed; null when nothing. */
   readonly streamDeckHint = computed<string | null>(() => {

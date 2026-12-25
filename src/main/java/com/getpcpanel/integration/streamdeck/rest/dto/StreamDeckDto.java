@@ -14,7 +14,9 @@ public record StreamDeckDto(StreamDeckState state, List<StreamDeckActionDto> act
     /**
      * @param name     the title the user gave the action, else what its plugin calls it
      * @param position where it is on the deck, as deck actions often share a name
+     * @param states   a name for each of its states; empty for an action with a single one
+     * @param state    the state it is in now, an index into {@code states}
      */
-    public record StreamDeckActionDto(String id, String name, String position) {
+    public record StreamDeckActionDto(String id, String name, String position, List<String> states, int state) {
     }
 }

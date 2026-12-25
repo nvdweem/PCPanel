@@ -937,6 +937,10 @@ change and delete profiles; `StreamDeckClient` only calls `action_list_executabl
 when a button or the action editor first needs it (connecting takes ~25 ms, a press ~5 ms) and exits when its stdin closes. A press is
 repeated only when Stream Deck refused it for an expired session, because after any other failure it may already have run.
 Errors are told apart by their text (`No AI device found` = MCP Deck off). Action ids are stored in Stream Deck's profile file.
+Lights follow an action's state through `StreamDeckMuteResolver`, for muted colors and template buttons alike. Stream Deck sends
+no change notifications, over stdio nor HTTP (`resources/subscribe` succeeds and stays silent), and gives an action's default icon and title rather than
+what the plugin draws, so `StreamDeckStates` reads the deck twice a second, only while a light asks, plus right after a press. Which state
+means "on" differs per plugin, hence the command's `onState`.
 
 **macOS media buttons (`integration/keyboard/platform/osx/`):** play/pause, next and previous post the system media
 keys (`OsxSystemMediaKeys`: an AppKit system-defined `NSEvent`, converted to a `CGEvent` and posted like a physical
