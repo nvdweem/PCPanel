@@ -12,6 +12,7 @@ import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.VolumeCoordinatorService;
 
 import io.quarkus.arc.properties.IfBuildProperty;
+import io.quarkiverse.mcp.server.McpServer;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import one.util.streamex.StreamEx;
@@ -23,6 +24,7 @@ import one.util.streamex.StreamEx;
  * needed hardware before.
  */
 @ApplicationScoped
+@McpServer(McpDevTool.SERVER)
 @IfBuildProperty(name = McpDevTool.FLAG, stringValue = "true")
 public class AudioTools {
     @Inject Instance<ISndCtrl> sndCtrl;

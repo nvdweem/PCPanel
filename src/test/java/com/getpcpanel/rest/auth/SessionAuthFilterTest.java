@@ -13,12 +13,23 @@ class SessionAuthFilterTest {
         assertTrue(SessionAuthFilter.isProtected("/api/settings"));
         assertTrue(SessionAuthFilter.isProtected("/api/system/quit"));
         assertTrue(SessionAuthFilter.isProtected("/ws/events"));
-        assertTrue(SessionAuthFilter.isProtected("/mcp"));
-        assertTrue(SessionAuthFilter.isProtected("/mcp/sse"));
-        assertTrue(SessionAuthFilter.requiresSession("/mcp;x=1/sse"));
+        assertTrue(SessionAuthFilter.isProtected("/mcp-dev"));
+        assertTrue(SessionAuthFilter.isProtected("/mcp-dev/sse"));
+        assertTrue(SessionAuthFilter.requiresSession("/mcp-dev;x=1/sse"));
         // The session probe must be gated (unauth → 401), so a stale-cookie WebSocket rejection surfaces
         // the auth gate. Only /api/auth/bootstrap is additionally exempted (inside guard()).
         assertTrue(SessionAuthFilter.isProtected("/api/auth/status"));
+    }
+
+    @Test
+    void theAgentsServerTakesTheirKeyAndNotTheSession() {
+        for (var path : java.util.List.of("/mcp", "/mcp/", "/mcp/sse", "/mcp/messages/1", "/mcp;x=1", "/mcp;x=1/sse")) {
+            assertTrue(SessionAuthFilter.isAgentPath(path), path);
+            assertFalse(SessionAuthFilter.requiresSession(path), path);
+        }
+        for (var path : java.util.List.of("/mcp-dev", "/mcp-dev/sse", "/api/agents", "/ws/events", "/mcpanel.png")) {
+            assertFalse(SessionAuthFilter.isAgentPath(path), path);
+        }
     }
 
     @Test

@@ -6,10 +6,12 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.getpcpanel.agent.AgentRequests;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.rest.auth.SessionAuthFilter;
 import com.getpcpanel.rest.auth.SessionTokenService;
+import com.getpcpanel.rest.model.ws.WsAgentRequestsEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceConnectedEvent;
 import com.getpcpanel.util.app.AppShutdownState;
 
@@ -31,6 +33,7 @@ public class EventWebSocket {
     @Inject SaveService saveService;
     @Inject EventBroadcaster eventBroadcaster;
     @Inject SessionTokenService sessionTokens;
+    @Inject AgentRequests agentRequests;
 
     @ConfigProperty(name = "pcpanel.http.require-session", defaultValue = "true")
     boolean requireSession;
@@ -145,6 +148,12 @@ public class EventWebSocket {
             connection.sendText(objectMapper.writeValueAsString(eventBroadcaster.latestIntegrationStatus())).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
         } catch (Exception e) {
             log.warn("Failed to send which integrations are connected to new WS connection {}", connection.id(), e);
+        }
+
+        try {
+            connection.sendText(objectMapper.writeValueAsString(new WsAgentRequestsEvent(agentRequests.waiting()))).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
+        } catch (Exception e) {
+            log.warn("Failed to send what agents wait for to new WS connection {}", connection.id(), e);
         }
     }
 

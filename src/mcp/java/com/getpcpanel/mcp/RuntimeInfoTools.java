@@ -17,6 +17,7 @@ import com.getpcpanel.integration.voicemeeter.Voicemeeter;
 import com.getpcpanel.integration.wavelink.WaveLinkService;
 
 import io.quarkus.arc.properties.IfBuildProperty;
+import io.quarkiverse.mcp.server.McpServer;
 import io.quarkiverse.mcp.server.Tool;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
@@ -28,6 +29,7 @@ import one.util.streamex.StreamEx;
  */
 @Log4j2
 @ApplicationScoped
+@McpServer(McpDevTool.SERVER)
 @IfBuildProperty(name = McpDevTool.FLAG, stringValue = "true")
 public class RuntimeInfoTools {
     @Inject FileUtil fileUtil;

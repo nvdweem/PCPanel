@@ -1,0 +1,483 @@
+package com.getpcpanel.agent;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.StringUtils;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.getpcpanel.agent.AgentEditor.SlotRef;
+import com.getpcpanel.agent.AgentPlaces.Place;
+import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.CommandsType;
+import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.meta.CommandKind;
+import com.getpcpanel.profile.ProfileBanks;
+import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.dto.Bank;
+import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.profile.dto.KnobSetting;
+
+import io.quarkiverse.mcp.server.McpConnection;
+import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.ToolArg;
+import io.quarkiverse.mcp.server.ToolResponse;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * The tools of the MCP server at {@code /mcp}, with which an agent the user let in configures PCPanel. Each checks again
+ * that the agent is still let in. They read and change what the UI's Home and control pages do; passwords and keys are
+ * left out of what they give, and an action that runs things on this PC waits for the user ({@link AgentRequests}).
+ */
+@Log4j2
+@ApplicationScoped
+public class AgentTools {
+    private static final String DEVICE = "The device's serial from get_overview; not needed with one device";
+    private static final String PROFILE = "The profile's name; without it the one in use";
+    private static final String CONTROL = "The control's id from get_overview, such as knob0";
+    private static final String SLOT = "turn, press, doublePress, hold or release";
+    private static final String BANK = "The bank's name; without it the control's own actions, which are its first bank";
+    private static final String POSITION = "The action's place in the slot, counting from 0";
+    private static final String TYPE = "The _type of the action there, to be sure it is the right one";
+
+    @Inject ObjectMapper mapper;
+    @Inject AgentDoor door;
+    @Inject AgentEditor editor;
+    @Inject AgentPlaces places;
+    @Inject AgentChoices choices;
+    @Inject AgentLighting lighting;
+    @Inject AgentRequests requests;
+    @Inject SaveService saveService;
+
+    // ── Reading ───────────────────────────────────────────────────────────────
+
+    @Tool(name = "get_overview", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "Start here: the PCPanel devices, their controls (id, what the user calls it, and its slots: turn, press, ...) and lights, and their profiles.")
+    ToolResponse overview(McpConnection connection) {
+        return answer(connection, agent -> {
+            var result = mapper.createObjectNode();
+            var list = result.putArray("devices");
+            saveService.get().getDevices().forEach((serial, save) -> {
+                var device = list.addObject().put("device", serial).put("name", save.getDisplayName()).put("connected", places.isConnected(serial));
+                if (places.descriptor(serial, save) == null || save.getProfiles().isEmpty()) {
+                    return;
+                }
+                var place = places.find(serial, save.getProfiles().getFirst().getName());
+                device.put("kind", place.descriptor().displayName()).put("profileInUse", save.getCurrentProfileName());
+                var profiles = device.putArray("profiles");
+                save.getProfiles().forEach(p -> {
+                    var profile = profiles.addObject().put("name", p.getName());
+                    if (p.isMainProfile()) {
+                        profile.put("main", true);
+                    }
+                    if (p.isBaseLayer()) {
+                        profile.put("baseLayer", true);
+                    }
+                    if (p.getActivateApplications() != null && !p.getActivateApplications().isEmpty()) {
+                        profile.set("activateApplications", mapper.valueToTree(p.getActivateApplications()));
+                        profile.put("focusBackOnLost", p.isFocusBackOnLost());
+                    }
+                });
+                var controls = device.putArray("controls");
+                indices(place).forEach(index -> {
+                    var control = controls.addObject().put("control", place.ids().idOf(index)).put("name", place.label(index));
+                    control.set("slots", mapper.valueToTree(place.slots(index)));
+                });
+                device.set("lights", mapper.valueToTree(lighting.names(place)));
+            });
+            return result;
+        });
+    }
+
+    private static List<Integer> indices(Place place) {
+        var result = new ArrayList<Integer>();
+        if (place.descriptor().layout() != null) {
+            place.descriptor().layout().items().forEach(i -> result.add(i.index()));
+        } else {
+            place.descriptor().analogInputs().forEach(a -> result.add(a.index()));
+            place.descriptor().digitalInputs().forEach(d -> result.add(d.index()));
+        }
+        return result.stream().distinct().toList();
+    }
+
+    @Tool(name = "get_profile", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "What the controls of a profile do: per slot its actions in order, each control's banks, settings and what it shows. "
+                          + "An action's 'hidden' names fields holding a password or key, which you don't get. A control with nothing runs the base layer profile's.")
+    ToolResponse profile(McpConnection connection, @ToolArg(description = DEVICE, required = false) String device,
+            @ToolArg(description = PROFILE, required = false) String profile,
+            @ToolArg(description = "Only this control", required = false) String control) {
+        return answer(connection, agent -> {
+            var place = places.find(device, profile);
+            var result = mapper.createObjectNode().put("device", place.serial()).put("profile", place.profile().getName());
+            result.set("banks", mapper.valueToTree(ProfileBanks.order(place.profile())));
+            var controls = result.putArray("controls");
+            var wanted = StringUtils.isBlank(control) ? indices(place) : List.of(place.control(control));
+            wanted.forEach(index -> {
+                var node = show(place, index);
+                if (!node.isEmpty() || !StringUtils.isBlank(control)) {
+                    controls.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
+                }
+            });
+            return result;
+        });
+    }
+
+    private ObjectNode show(Place place, int index) {
+        var node = mapper.createObjectNode();
+        for (var slot : Slot.values()) {
+            show(node, slot, slot.of(place.profile(), index), place);
+        }
+        var banks = place.profile().getBanks().get(index);
+        if (ProfileBanks.hasBanks(banks)) {
+            node.put("firstBank", ProfileBanks.name(banks, 0));
+            var further = node.putArray("furtherBanks");
+            for (var i = 0; i < banks.getBanks().size(); i++) {
+                Bank bank = banks.getBanks().get(i);
+                var shown = further.addObject().put("bank", ProfileBanks.name(banks, i + 1));
+                for (var slot : Slot.values()) {
+                    show(shown, slot, slot.of(bank), place);
+                }
+            }
+        }
+        var settings = changed(mapper.valueToTree(place.profile().getKnobSettings(index)), mapper.valueToTree(new KnobSetting()));
+        settings.remove("logarithmic");
+        if (!settings.isEmpty()) {
+            node.set("settings", settings);
+        }
+        var output = place.profile().getOutputData().get(index);
+        if (output != null) {
+            node.set("output", changed(mapper.valueToTree(output), mapper.createObjectNode()));
+        }
+        return node;
+    }
+
+    private void show(ObjectNode target, Slot slot, @Nullable Commands commands, Place place) {
+        if (commands == null || commands.getCommands().isEmpty()) {
+            return;
+        }
+        target.set(slot.name(), editor.text().show(editor.text().stored(commands), place.ids()));
+    }
+
+    /** The values that aren't as they are without setting anything. */
+    private static ObjectNode changed(ObjectNode now, ObjectNode fresh) {
+        var result = now.deepCopy();
+        now.fields().forEachRemaining(e -> {
+            if (e.getValue().isNull() || e.getValue().equals(fresh.get(e.getKey()))) {
+                result.remove(e.getKey());
+            }
+        });
+        return result;
+    }
+
+    @Tool(name = "list_actions", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "Every action a control can do, by _type, with what it is for and whether it is for turning or pressing. describe_action gives its fields.")
+    ToolResponse actions(McpConnection connection, @ToolArg(description = "Only actions for this slot: " + SLOT, required = false) Slot slot) {
+        return answer(connection, agent -> {
+            var result = mapper.createArrayNode();
+            editor.catalog().actions().forEach((id, meta) -> {
+                var kinds = List.of(meta.kinds());
+                if (slot == null || kinds.contains(slot.kind())) {
+                    result.addObject().put(Command.TYPE_PROPERTY, id).put("name", meta.label()).put("about", editor.catalog().about(id))
+                          .set("for", mapper.valueToTree(kinds.stream().map(k -> k == CommandKind.dial ? "turning" : "pressing").toList()));
+                }
+            });
+            return result;
+        });
+    }
+
+    @Tool(name = "describe_action", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "The fields of an action: what each is, its options, limits and default, and where list_choices has values for it.")
+    ToolResponse describeAction(McpConnection connection, @ToolArg(description = "The action's _type from list_actions") String type) {
+        return answer(connection, agent -> {
+            var catalog = editor.catalog();
+            var id = catalog.currentId(type);
+            if (id == null) {
+                throw new AgentException("There is no action '" + type + "'; list_actions gives them");
+            }
+            var result = mapper.createObjectNode().put(Command.TYPE_PROPERTY, id).put("about", catalog.about(id));
+            result.set("fields", mapper.valueToTree(catalog.fieldsOf(id)));
+            if (List.of(catalog.actions().get(id).kinds()).contains(CommandKind.dial)) {
+                result.set("dialParams when turning", mapper.valueToTree(catalog.group("turning")));
+            }
+            if (catalog.fieldsOf(id).values().stream().anyMatch(f -> "positions".equals(f.path("is").asText()))) {
+                result.set("each position", mapper.valueToTree(catalog.group("position")));
+            }
+            return result;
+        });
+    }
+
+    /** The groups of settings that aren't an action's. */
+    public enum Settings {
+        controlSettings, output, lighting
+    }
+
+    @Tool(name = "describe_settings", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "The fields for set_control_settings (controlSettings), set_output (output) or set_lighting (lighting).")
+    ToolResponse describeSettings(McpConnection connection, @ToolArg(description = "controlSettings, output or lighting") Settings of) {
+        return answer(connection, agent -> {
+            var catalog = editor.catalog();
+            return switch (of) {
+                case controlSettings -> catalog.group("settings");
+                case output -> catalog.group("output");
+                case lighting -> {
+                    var result = mapper.createObjectNode();
+                    result.set("lighting", mapper.valueToTree(catalog.group("lighting")));
+                    result.put("lights", "In lighting: an object with settings for each light by its name, as get_overview lists them");
+                    for (var light : List.of("knob", "slider", "sliderLabel", "logo")) {
+                        result.set("a " + light + " light", mapper.valueToTree(catalog.group("light." + light)));
+                    }
+                    result.set("sensor", mapper.valueToTree(catalog.group("sensor")));
+                    result.set("visualizer", mapper.valueToTree(catalog.group("visualizer")));
+                    yield result;
+                }
+            };
+        });
+    }
+
+    @Tool(name = "list_choices", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "What a field can be set to on this PC now, for a field whose description names 'choices'. An app or integration that isn't running gives an empty list.")
+    ToolResponse listChoices(McpConnection connection, @ToolArg(description = "What to list") AgentChoices.Source choices,
+            @ToolArg(description = DEVICE, required = false) String device,
+            @ToolArg(description = PROFILE, required = false) String profile,
+            @ToolArg(description = "For templateVariables: the control the text is for", required = false) String control,
+            @ToolArg(description = "For templateVariables: the slot the text is for", required = false) Slot slot,
+            @ToolArg(description = "For templateVariables: what to look inside, such as audio; without it the first level", required = false) String path) {
+        return answer(connection, agent -> {
+            var needsDevice = choices == AgentChoices.Source.profiles || choices == AgentChoices.Source.banks || StringUtils.isNotBlank(control);
+            return this.choices.list(choices, needsDevice ? places.find(device, profile) : null, control, slot, path);
+        });
+    }
+
+    // ── Actions ───────────────────────────────────────────────────────────────
+
+    @Tool(name = "add_action", annotations = @Tool.Annotations(destructiveHint = false),
+            description = "Adds an action to a slot of a control. Fields you leave out get their default. An action that runs things on the PC waits until the user agrees in PCPanel.")
+    ToolResponse addAction(McpConnection connection, @ToolArg(description = CONTROL) String control, @ToolArg(description = SLOT) Slot slot,
+            @ToolArg(description = "The action: its _type and fields from describe_action") Map<String, Object> action,
+            @ToolArg(description = "Where in the slot, counting from 0; without it at the end", required = false) Integer position,
+            @ToolArg(description = BANK, required = false) String bank,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.addAction(agent, slot(device, profile, control, slot, bank), object(action), position));
+    }
+
+    @Tool(name = "change_action", description = "Changes fields of an action; those you don't name stay as they are.")
+    ToolResponse changeAction(McpConnection connection, @ToolArg(description = CONTROL) String control, @ToolArg(description = SLOT) Slot slot,
+            @ToolArg(description = POSITION) int position, @ToolArg(description = TYPE) String type,
+            @ToolArg(description = "The fields to change, with their new values") Map<String, Object> fields,
+            @ToolArg(description = BANK, required = false) String bank,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.changeAction(agent, slot(device, profile, control, slot, bank), position, type, object(fields)));
+    }
+
+    @Tool(name = "remove_action", description = "Removes an action from a slot.")
+    ToolResponse removeAction(McpConnection connection, @ToolArg(description = CONTROL) String control, @ToolArg(description = SLOT) Slot slot,
+            @ToolArg(description = POSITION) int position, @ToolArg(description = TYPE) String type,
+            @ToolArg(description = BANK, required = false) String bank,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.removeAction(agent, slot(device, profile, control, slot, bank), position, type));
+    }
+
+    @Tool(name = "move_action", description = "Moves an action within its slot, or to another slot, control or bank of the same profile. It keeps values you can't see.")
+    ToolResponse moveAction(McpConnection connection, @ToolArg(description = CONTROL) String control, @ToolArg(description = SLOT) Slot slot,
+            @ToolArg(description = POSITION) int position, @ToolArg(description = TYPE) String type,
+            @ToolArg(description = "The control it goes to; without it the same one", required = false) String toControl,
+            @ToolArg(description = "The slot it goes to; without it the same one", required = false) Slot toSlot,
+            @ToolArg(description = "Its new place there, counting from 0; without it at the end", required = false) Integer toPosition,
+            @ToolArg(description = BANK, required = false) String bank,
+            @ToolArg(description = "The bank it goes to; without it the control's own actions", required = false) String toBank,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.moveAction(agent, slot(device, profile, control, slot, bank), position, type,
+                slot(device, profile, StringUtils.defaultIfBlank(toControl, control), toSlot == null ? slot : toSlot, toBank), toPosition));
+    }
+
+    @Tool(name = "set_slot_order", description = "Whether a press runs all of the slot's actions at once, or one per press in turn.")
+    ToolResponse setOrder(McpConnection connection, @ToolArg(description = CONTROL) String control, @ToolArg(description = SLOT) Slot slot,
+            @ToolArg(description = "true: one action per press, in turn") boolean inSequence,
+            @ToolArg(description = BANK, required = false) String bank,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.setOrder(agent, slot(device, profile, control, slot, bank), inSequence ? CommandsType.sequential : CommandsType.allAtOnce));
+    }
+
+    /** With the bank null for the control's first one, so one slot always has one name. */
+    private SlotRef slot(@Nullable String device, @Nullable String profile, String control, Slot slot, @Nullable String bank) {
+        var place = places.find(device, profile);
+        var index = place.control(control);
+        var first = StringUtils.isBlank(bank) || ProfileBanks.indexOf(place.profile().getBanks().get(index), bank) == 0;
+        return new SlotRef(place.serial(), place.profile().getName(), place.ids().idOf(index), slot, first ? null : bank);
+    }
+
+    // ── Settings, outputs, lights ─────────────────────────────────────────────
+
+    @Tool(name = "set_control_settings", description = "Changes a control's settings (response curve, range, names on screen; describe_settings controlSettings). Null puts a field back to its default.")
+    ToolResponse setControlSettings(McpConnection connection, @ToolArg(description = CONTROL) String control,
+            @ToolArg(description = "The settings to change") Map<String, Object> settings,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.setControlSettings(device, profile, control, object(settings)));
+    }
+
+    @Tool(name = "set_output", description = "Changes what a display, light, ring, meter or motor fader of a MIDI device shows (describe_settings output). Null puts a field back to its default.")
+    ToolResponse setOutput(McpConnection connection, @ToolArg(description = CONTROL) String control,
+            @ToolArg(description = "The settings to change") Map<String, Object> output,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.setOutput(device, profile, control, object(output)));
+    }
+
+    @Tool(name = "get_lighting", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "A profile's lights, in the form set_lighting takes.")
+    ToolResponse getLighting(McpConnection connection, @ToolArg(description = DEVICE, required = false) String device,
+            @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> lighting.show(editor.catalog(), places.find(device, profile)));
+    }
+
+    @Tool(name = "set_lighting", description = "Changes a profile's lights (describe_settings lighting); what you don't name stays as it is. "
+                                              + "With lights each light gets its own setting (lightingMode CUSTOM), and one never set is off.")
+    ToolResponse setLighting(McpConnection connection, @ToolArg(description = "The settings to change") Map<String, Object> lighting,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.setLighting(device, profile, object(lighting)));
+    }
+
+    @Tool(name = "save_curve", description = "Adds a response curve to the library, or changes the one with this id for every control using it. list_choices curves gives them.")
+    ToolResponse saveCurve(McpConnection connection, @ToolArg(description = "Letters, digits, - and _") String id,
+            @ToolArg(description = "What the user sees") String name,
+            @ToolArg(description = "-100 to 100: 0 is straight, 50 logarithmic. Not with points", required = false) Integer amount,
+            @ToolArg(description = "A curve through points instead: a list of {x, y} from 0 to 1, x going up", required = false) List<Map<String, Object>> points) {
+        return answer(connection, agent -> {
+            if (points == null && amount == null) {
+                throw new AgentException("Give an amount or points");
+            }
+            var curve = mapper.createObjectNode().put("id", id).put("name", name).put("mode", points == null ? "amount" : "points").put("amount", amount == null ? 0 : amount);
+            curve.set("points", mapper.valueToTree(points));
+            try {
+                return editor.saveCurve(mapper.treeToValue(curve, CurveDefinition.class));
+            } catch (JsonProcessingException e) {
+                throw new AgentException("A point is {\"x\": 0.5, \"y\": 0.5}");
+            }
+        });
+    }
+
+    @Tool(name = "delete_curve", description = "Removes a response curve from the library. Controls using it then run straight.")
+    ToolResponse deleteCurve(McpConnection connection, @ToolArg(description = "The curve's id") String id) {
+        return answer(connection, agent -> editor.deleteCurve(id));
+    }
+
+    // ── Profiles and banks ────────────────────────────────────────────────────
+
+    @Tool(name = "create_profile", annotations = @Tool.Annotations(destructiveHint = false), description = "Makes a new profile, empty or as a copy of another one.")
+    ToolResponse createProfile(McpConnection connection, @ToolArg(description = "The new profile's name") String name,
+            @ToolArg(description = "The profile to copy; without it the new one is empty", required = false) String copyOf,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(connection, agent -> editor.createProfile(device, name, copyOf));
+    }
+
+    @Tool(name = "rename_profile", description = "Renames a profile, also in the actions that switch to it.")
+    ToolResponse renameProfile(McpConnection connection, @ToolArg(description = "The profile") String profile, @ToolArg(description = "Its new name") String name,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(connection, agent -> editor.renameProfile(device, profile, name));
+    }
+
+    @Tool(name = "delete_profile", description = "Deletes a profile with everything in it. The one in use can't be deleted.")
+    ToolResponse deleteProfile(McpConnection connection, @ToolArg(description = "The profile") String profile, @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(connection, agent -> editor.deleteProfile(device, profile));
+    }
+
+    @Tool(name = "switch_profile", annotations = @Tool.Annotations(destructiveHint = false), description = "Puts another profile in use on the device.")
+    ToolResponse switchProfile(McpConnection connection, @ToolArg(description = "The profile") String profile, @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(connection, agent -> editor.switchProfile(device, profile));
+    }
+
+    @Tool(name = "order_profiles", annotations = @Tool.Annotations(destructiveHint = false), description = "Changes the order of a device's profiles.")
+    ToolResponse orderProfiles(McpConnection connection, @ToolArg(description = "The profiles' names in their new order") List<String> order,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(connection, agent -> editor.orderProfiles(device, order));
+    }
+
+    @Tool(name = "set_profile_settings", description = "Changes when a profile is used. What you leave out stays as it is.")
+    ToolResponse setProfileSettings(McpConnection connection, @ToolArg(description = PROFILE, required = false) String profile,
+            @ToolArg(description = "Whether this is the main profile, which the device starts with", required = false) Boolean main,
+            @ToolArg(description = "Whether this is the base layer: what a control does when a profile leaves it empty", required = false) Boolean baseLayer,
+            @ToolArg(description = "Apps that switch to this profile when they come to the front, as in list_choices apps", required = false) List<String> activateApplications,
+            @ToolArg(description = "Whether it goes back to the main profile when that app loses the focus", required = false) Boolean focusBackOnLost,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(connection, agent -> editor.setProfileSettings(device, profile, main, baseLayer, activateApplications, focusBackOnLost));
+    }
+
+    @Tool(name = "add_bank", annotations = @Tool.Annotations(destructiveHint = false),
+            description = "Gives a control a further set of actions, a bank. Banks with one name on several controls switch together, by a 'Select bank' action.")
+    ToolResponse addBank(McpConnection connection, @ToolArg(description = CONTROL) String control, @ToolArg(description = "The bank's name") String bank,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.addBank(device, profile, control, bank));
+    }
+
+    @Tool(name = "remove_bank", description = "Removes a bank and its actions from a control.")
+    ToolResponse removeBank(McpConnection connection, @ToolArg(description = CONTROL) String control, @ToolArg(description = "The bank's name") String bank,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.removeBank(device, profile, control, bank));
+    }
+
+    @Tool(name = "rename_bank", description = "Renames a bank on every control of the profile.")
+    ToolResponse renameBank(McpConnection connection, @ToolArg(description = "The bank's name") String bank, @ToolArg(description = "Its new name") String name,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.renameBank(device, profile, bank, name));
+    }
+
+    @Tool(name = "order_banks", annotations = @Tool.Annotations(destructiveHint = false),
+            description = "Changes the order of a profile's banks. A control's first bank in that order becomes its own actions.")
+    ToolResponse orderBanks(McpConnection connection, @ToolArg(description = "The banks' names in their new order") List<String> order,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(connection, agent -> editor.orderBanks(device, profile, order));
+    }
+
+    // ── Undo and requests ─────────────────────────────────────────────────────
+
+    @Tool(name = "undo_last_change", description = "Takes back the last change made here, if the user changed nothing since. Can be repeated.")
+    ToolResponse undo(McpConnection connection) {
+        return answer(connection, agent -> editor.undo());
+    }
+
+    @Tool(name = "get_request", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "How a change the user had to agree to went: waiting, done, refused or failed.")
+    ToolResponse request(McpConnection connection, @ToolArg(description = "The request from the answer to your change") String request) {
+        return answer(connection, agent -> {
+            var outcome = requests.outcome(agent, request);
+            if (outcome == null) {
+                throw new AgentException("There is no such request (any more)");
+            }
+            return mapper.createObjectNode().put("state", outcome.state()).put("message", outcome.message());
+        });
+    }
+
+    private ObjectNode object(@Nullable Map<String, Object> value) {
+        return value == null ? mapper.createObjectNode() : mapper.valueToTree(value);
+    }
+
+    private ToolResponse answer(McpConnection connection, Function<String, Object> work) {
+        try {
+            var result = work.apply(door.agent(connection));
+            JsonNode json = result instanceof AgentEditor.Change change ? changed(change) : mapper.valueToTree(result);
+            return ToolResponse.success(mapper.writeValueAsString(json));
+        } catch (AgentException e) {
+            return ToolResponse.error(e.getMessage());
+        } catch (WebApplicationException e) {
+            log.warn("A change an agent asked for was refused", e);
+            return ToolResponse.error("PCPanel refused this: " + e.getMessage());
+        } catch (JsonProcessingException | RuntimeException e) {
+            log.error("A tool of an agent failed", e);
+            return ToolResponse.error("Something went wrong in PCPanel");
+        }
+    }
+
+    private ObjectNode changed(AgentEditor.Change change) {
+        var result = mapper.createObjectNode().put("result", change.result());
+        return change.request() == null ? result : result.put("request", change.request());
+    }
+}

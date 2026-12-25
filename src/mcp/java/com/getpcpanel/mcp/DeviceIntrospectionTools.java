@@ -17,6 +17,7 @@ import com.getpcpanel.rest.model.dto.MidiDeviceDto;
 import com.getpcpanel.rest.model.dto.SerialPortDto;
 
 import io.quarkus.arc.properties.IfBuildProperty;
+import io.quarkiverse.mcp.server.McpServer;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import lombok.extern.log4j.Log4j2;
@@ -29,6 +30,7 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 @ApplicationScoped
+@McpServer(McpDevTool.SERVER)
 @IfBuildProperty(name = McpDevTool.FLAG, stringValue = "true")
 public class DeviceIntrospectionTools {
     @Inject DeviceResource deviceResource;

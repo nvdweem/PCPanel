@@ -29,7 +29,8 @@ import com.getpcpanel.rest.model.dto.DeviceSnapshotDto;
         @Type(value = WsNewVersionAvailableEvent.class, name = "new_version_available"),
         @Type(value = WsHistoryChangedEvent.class, name = "history_changed"),
         @Type(value = WsAlertsLitEvent.class, name = "alerts_lit"),
-        @Type(value = WsIntegrationStatusEvent.class, name = "integration_status")
+        @Type(value = WsIntegrationStatusEvent.class, name = "integration_status"),
+        @Type(value = WsAgentRequestsEvent.class, name = "agent_requests")
 })
 public interface WsEvent {
 }

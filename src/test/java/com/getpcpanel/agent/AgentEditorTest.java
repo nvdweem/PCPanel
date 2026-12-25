@@ -1,0 +1,394 @@
+package com.getpcpanel.agent;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.getpcpanel.AppLikeMapper;
+import com.getpcpanel.Json;
+import com.getpcpanel.StubBeans;
+import com.getpcpanel.agent.AgentEditor.SlotRef;
+import com.getpcpanel.commands.CommandModule;
+import com.getpcpanel.commands.CommandsType;
+import com.getpcpanel.commands.curve.CurveService;
+import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
+import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.device.rest.DeviceResource;
+import com.getpcpanel.integration.device.BrightnessService;
+import com.getpcpanel.profile.BankService;
+import com.getpcpanel.profile.DeviceSave;
+import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.template.TemplateSaveMigration;
+import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.profile.dto.CurveMode;
+import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
+import com.getpcpanel.rest.EventBroadcaster;
+import com.getpcpanel.util.io.FileUtil;
+import com.getpcpanel.util.concurrent.Debouncer;
+
+import jakarta.enterprise.event.Event;
+
+@ResourceLock("cdi")
+class AgentEditorTest {
+    private static final String AGENT = "Claude";
+    private static final ObjectMapper MAPPER = AppLikeMapper.build();
+    private static final String VOLUME = "{'_type':'volume.process','processName':['spotify.exe']}";
+    private static final String RUN = "{'_type':'program.run','command':'calc'}";
+
+    @TempDir Path tmp;
+    private SaveService saves;
+    private AgentRequests requests;
+    private AgentPlaces places;
+    private AgentLighting lighting;
+    private AgentEditor sut;
+
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void setUp() throws Exception {
+        StubBeans.install();
+        Event<Object> events = mock(Event.class);
+        var files = new FileUtil();
+        set(files, "rootPath", tmp.toString());
+        var ensure = FileUtil.class.getDeclaredMethod("ensureRoot");
+        ensure.setAccessible(true);
+        ensure.invoke(files);
+        var json = new Json();
+        set(json, "mapper", MAPPER);
+        saves = new SaveService();
+        set(saves, "fileUtil", files);
+        set(saves, "json", json);
+        set(saves, "devices", new DeviceHolder());
+        set(saves, "templateMigration", new TemplateSaveMigration());
+        set(saves, "eventBus", events);
+        set(saves, "debouncer", new Debouncer());
+        set(saves, "originalSaveFile", (Supplier<Object>) () -> null);
+        saves.load();
+        var descriptor = DescriptorFactory.forType(DeviceType.PCPANEL_PRO);
+        saves.get().createSaveForNewDevice("pro", descriptor);
+        saves.get().getDeviceSave("pro").setCapabilities(descriptor);
+        device().getProfiles().clear();
+        device().getProfiles().add(new Profile("Main", DeviceType.PCPANEL_PRO));
+        device().getProfiles().add(new Profile("Game", DeviceType.PCPANEL_PRO));
+        device().setCurrentProfileName("Main");
+        saves.save();
+        saves.checkpoint();
+
+        var holder = mock(DeviceHolder.class);
+        when(holder.getDevice(any())).thenReturn(java.util.Optional.empty());
+        var resource = new DeviceResource();
+        set(resource, "bankService", mock(BankService.class));
+        set(resource, "broadcaster", mock(EventBroadcaster.class));
+        set(resource, "deviceHolder", holder);
+        set(resource, "saveService", saves);
+        set(resource, "brightnessService", mock(BrightnessService.class));
+        set(resource, "eventBus", events);
+        places = new AgentPlaces();
+        places.saveService = saves;
+        places.devices = holder;
+        lighting = new AgentLighting();
+        lighting.mapper = MAPPER;
+        var curves = new CurveService();
+        set(curves, "saveService", saves);
+        requests = new AgentRequests(new AgentAccess(tmp.resolve(AgentAccess.FILE)), mock(Event.class));
+        sut = new AgentEditor();
+        sut.mapper = MAPPER;
+        sut.modules = modules();
+        sut.places = places;
+        sut.requests = requests;
+        sut.lighting = lighting;
+        sut.saveService = saves;
+        sut.resource = resource;
+        sut.broadcaster = mock(EventBroadcaster.class);
+        sut.curveService = curves;
+        sut.init();
+    }
+
+    private static List<CommandModule> modules() throws Exception {
+        var result = new ArrayList<CommandModule>();
+        for (var c : AppLikeMapper.scanProjectClasses()) {
+            if (CommandModule.class.isAssignableFrom(c) && !c.isInterface()) {
+                result.add((CommandModule) c.getDeclaredConstructor().newInstance());
+            }
+        }
+        return result;
+    }
+
+    private static void set(Object target, String name, Object value) throws Exception {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
+    private DeviceSave device() {
+        return saves.get().getDeviceSave("pro");
+    }
+
+    private Profile profile(String name) {
+        return device().getProfile(name).orElseThrow();
+    }
+
+    private static SlotRef at(String control, Slot slot) {
+        return new SlotRef("pro", "Main", control, slot, null);
+    }
+
+    private static ObjectNode json(String text) {
+        try {
+            return (ObjectNode) MAPPER.readTree(text.replace('\'', '"'));
+        } catch (Exception e) {
+            throw new IllegalArgumentException(text, e);
+        }
+    }
+
+    /** The actions there, as an agent sees them. */
+    private JsonNode seen(String control, Slot slot) {
+        var place = places.find("pro", "Main");
+        return sut.text().show(sut.text().stored(slot.of(place.profile(), place.control(control))), place.ids()).path("commands");
+    }
+
+    private static String fails(Executable work) {
+        return assertThrows(AgentException.class, work).getMessage();
+    }
+
+    @Test
+    void addsChangesMovesAndRemovesActions() {
+        assertNull(sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null).request());
+        sut.addAction(AGENT, at("knob0", Slot.turn), json("{'_type':'volume.focus'}"), 0);
+        assertEquals("volume.focus", seen("knob0", Slot.turn).path(0).path("_type").asText());
+        assertEquals("spotify.exe", seen("knob0", Slot.turn).path(1).path("processName").path(0).asText());
+
+        sut.changeAction(AGENT, at("knob0", Slot.turn), 1, "volume.process", json("{'dialParams':{'moveEnd':10}}"));
+        sut.changeAction(AGENT, at("knob0", Slot.turn), 1, "volume.process", json("{'dialParams':{'moveStart':5}}"));
+        assertEquals(10, seen("knob0", Slot.turn).path(1).path("dialParams").path("moveEnd").asInt(), "what isn't named stays");
+        assertEquals(5, seen("knob0", Slot.turn).path(1).path("dialParams").path("moveStart").asInt());
+
+        sut.moveAction(AGENT, at("knob0", Slot.turn), 1, "volume.process", at("slider2", Slot.turn), null);
+        assertEquals(1, seen("knob0", Slot.turn).size());
+        assertEquals("spotify.exe", seen("slider2", Slot.turn).path(0).path("processName").path(0).asText());
+
+        sut.removeAction(AGENT, at("knob0", Slot.turn), 0, "volume.focus");
+        assertEquals(0, seen("knob0", Slot.turn).size());
+    }
+
+    @Test
+    void refusesWhatDoesntFit() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+
+        assertTrue(fails(() -> sut.addAction(AGENT, at("knob9", Slot.turn), json(VOLUME), null)).contains("knob9"));
+        assertTrue(fails(() -> sut.addAction(AGENT, at("slider0", Slot.press), json("{'_type':'webui.open'}"), null)).contains("slider0"));
+        assertTrue(fails(() -> sut.removeAction(AGENT, at("knob0", Slot.turn), 0, "volume.focus")).contains("volume.process"));
+        assertTrue(fails(() -> sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), 7)).contains("7"));
+        assertEquals(1, seen("knob0", Slot.turn).size());
+    }
+
+    @Test
+    void anActionThatRunsThingsWaitsForTheUser() {
+        var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
+
+        assertEquals(0, seen("knob0", Slot.press).size(), "nothing changed yet");
+        assertEquals("waiting", requests.outcome(AGENT, change.request()).state());
+        assertTrue(requests.waiting().getFirst().details().getFirst().contains("runs calc"));
+
+        requests.answer(change.request(), true);
+        assertEquals("done", requests.outcome(AGENT, change.request()).state());
+        assertEquals("calc", seen("knob0", Slot.press).path(0).path("command").asText());
+    }
+
+    @Test
+    void aRefusedChangeIsntMade() {
+        var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
+
+        requests.answer(change.request(), false);
+
+        assertEquals("refused", requests.outcome(AGENT, change.request()).state());
+        assertEquals(0, seen("knob0", Slot.press).size());
+    }
+
+    @Test
+    void aChangeAgreedToAfterTheSlotChangedIsntMade() {
+        var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
+        sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'webui.open'}"), null);
+
+        requests.answer(change.request(), true);
+
+        assertEquals("failed", requests.outcome(AGENT, change.request()).state());
+        assertEquals(1, seen("knob0", Slot.press).size());
+    }
+
+    @Test
+    void anythingThatRunsMoreOrElsewhereWaitsToo() {
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), true);
+
+        assertTrue(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "program.run", json("{'command':'rm'}")).request() != null, "another command");
+        assertTrue(sut.moveAction(AGENT, at("knob0", Slot.press), 0, "program.run", at("knob1", Slot.press), null).request() != null, "another control");
+        assertTrue(sut.addAction(AGENT, at("knob0", Slot.turn), json("{'_type':'analogbands.ranges','bands':[{'start':0,'end':50,'commands':{'commands':[" + RUN + "]}}]}"), null)
+                      .request() != null, "inside another action");
+        assertTrue(sut.addAction(AGENT, at("knob2", Slot.press), json("{'_type':'com.getpcpanel.commands.command.CommandRun','command':'x'}"), null).request() != null, "an older id");
+        assertNull(sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'webui.open'}"), null).request(), "next to one that is there already");
+        assertNull(sut.setOrder(AGENT, at("knob0", Slot.press), CommandsType.sequential).request());
+        assertNull(sut.removeAction(AGENT, at("knob0", Slot.press), 0, "program.run").request());
+    }
+
+    @Test
+    void secretsAreLeftOutAndStay() {
+        var http = json("{'_type':'output.http-request','url':'https://u:pw@host/a?token=abc&x=1','method':'GET','headers':'Authorization: Bearer abc','readUrl':'http://h?key=zzz'}");
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), http, null).request(), true);
+
+        var shown = seen("knob0", Slot.press).path(0);
+        var text = shown.toString();
+        assertFalse(text.contains("abc") || text.contains("pw@") || text.contains("zzz"), text);
+        assertTrue(shown.path("hidden").toString().contains("url"));
+
+        assertTrue(fails(() -> sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'url':'http://other'}"))).contains("url"));
+        requests.answer(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'method':'POST'}")).request(), true);
+        var stored = sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0);
+        assertEquals("POST", stored.path("method").asText());
+        assertTrue(stored.path("headers").asText().contains("Bearer abc"), "kept as it was");
+    }
+
+    @Test
+    void typedTextIsntShown() {
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'keyboard.keystroke','type':'TEXT','text':'hunter2'}"), null).request(), true);
+
+        assertFalse(seen("knob0", Slot.press).toString().contains("hunter2"));
+        assertTrue(seen("knob0", Slot.press).path(0).path("hidden").toString().contains("text"));
+    }
+
+    @Test
+    void controlsAreNamedByTheirId() {
+        sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'volume.choose-app','control':'slider1'}"), null);
+
+        assertEquals("slider1", seen("knob0", Slot.press).path(0).path("control").asText());
+        assertEquals(6, sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0).path("control").asInt());
+        assertTrue(fails(() -> sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'volume.choose-app','control':'nope'}"), null)).contains("nope"));
+    }
+
+    @Test
+    void banksHoldActionsOfTheirOwn() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+        sut.addBank("pro", "Main", "knob0", "Music");
+        var music = new SlotRef("pro", "Main", "knob0", Slot.turn, "Music");
+        sut.addAction(AGENT, music, json("{'_type':'volume.focus'}"), null);
+
+        var banks = profile("Main").getBanks().get(0);
+        assertEquals("Music", banks.getBanks().getFirst().getName());
+        assertEquals(1, banks.getBanks().getFirst().getDialData().getCommands().size());
+        assertEquals("volume.process", seen("knob0", Slot.turn).path(0).path("_type").asText());
+
+        sut.renameBank("pro", "Main", "Music", "Tunes");
+        assertEquals("Tunes", profile("Main").getBanks().get(0).getBanks().getFirst().getName());
+        assertTrue(fails(() -> sut.addAction(AGENT, music, json(VOLUME), null)).contains("Music"));
+        sut.removeBank("pro", "Main", "knob0", "Tunes");
+        assertFalse(com.getpcpanel.profile.ProfileBanks.hasBanks(profile("Main").getBanks().get(0)));
+    }
+
+    @Test
+    void takesBackOnlyItsOwnLastChange() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+        sut.addAction(AGENT, at("knob1", Slot.turn), json(VOLUME), null);
+
+        sut.undo();
+        assertEquals(0, seen("knob1", Slot.turn).size());
+        assertEquals(1, seen("knob0", Slot.turn).size());
+
+        saves.get().setDblClickInterval(300L); // the user changes something
+        saves.save();
+        assertTrue(fails(() -> sut.undo()).contains("user"));
+        assertEquals(1, seen("knob0", Slot.turn).size());
+        assertEquals(300L, saves.get().getDblClickInterval());
+    }
+
+    @Test
+    void managesProfiles() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+        sut.createProfile("pro", "Work", "Main");
+        assertEquals(1, profile("Work").getDialData().get(0).getCommands().size());
+        assertTrue(fails(() -> sut.createProfile("pro", "work", null)).contains("already"));
+        assertTrue(fails(() -> sut.deleteProfile("pro", "Main")).contains("in use"));
+
+        sut.renameProfile("pro", "Work", "Office");
+        sut.setProfileSettings("pro", "Office", null, null, List.of("word.exe"), true);
+        assertEquals(List.of("word.exe"), profile("Office").getActivateApplications());
+        sut.deleteProfile("pro", "Office");
+        assertTrue(device().getProfile("Office").isEmpty());
+        sut.undo();
+        assertTrue(device().getProfile("Office").isPresent());
+    }
+
+    @Test
+    void setsAControlsSettings() {
+        sut.setControlSettings("pro", "Main", "knob0", json("{'maxTrim':80,'curve':'logarithmic','overlayName':'Music'}"));
+        assertEquals(80, profile("Main").getKnobSettings(0).getMaxTrim());
+        assertEquals("logarithmic", profile("Main").getKnobSettings(0).getCurve());
+
+        sut.setControlSettings("pro", "Main", "knob0", json("{'curve':''}"));
+        assertEquals("Music", profile("Main").getKnobSettings(0).getOverlayName());
+        assertFalse(profile("Main").getKnobSettings(0).isLogarithmic());
+        assertTrue(fails(() -> sut.setControlSettings("pro", "Main", "knob0", json("{'curve':'nope'}"))).contains("nope"));
+        assertTrue(fails(() -> sut.setControlSettings("pro", "Main", "knob0", json("{'minTrim':90}"))).contains("minTrim"));
+    }
+
+    @Test
+    void setsTheLightsOneByOne() {
+        sut.setLighting("pro", "Main", json("{'globalBrightness':70,'lights':{'knob1':{'mode':'STATIC','color1':'#FF0000'},'logo':{'mode':'BREATH','hue':200}}}"));
+
+        LightingConfig lights = profile("Main").lightingConfig();
+        assertEquals(LightingMode.CUSTOM, lights.lightingMode());
+        assertEquals(70, lights.getGlobalBrightness());
+        assertEquals("#FF0000", lights.knobConfigs()[1].getColor1());
+        var shown = lighting.show(sut.catalog(), places.find("pro", "Main"));
+        assertEquals(200, shown.path("lights").path("logo").path("hue").asInt());
+        assertEquals(255, shown.path("lights").path("logo").path("brightness").asInt(), "an animated logo isn't dark");
+        assertEquals(125, shown.path("rainbowPhaseShift").asInt());
+
+        sut.setLighting("pro", "Game", json("{'lightingMode':'ALL_COLOR','allColor':'#00FF00'}"));
+        assertEquals("#00FF00", profile("Game").lightingConfig().allColor());
+        assertEquals(LightingMode.CUSTOM, profile("Main").lightingConfig().lightingMode());
+        assertTrue(fails(() -> sut.setLighting("pro", "Main", json("{'lights':{'knob7':{}}}"))).contains("knob7"));
+        assertTrue(fails(() -> sut.setLighting("pro", "Main", json("{'lightingMode':'SINGLE_COLOR'}"))).contains("ALL_COLOR"));
+    }
+
+    @Test
+    void aLabelFollowsItsSlider() {
+        sut.setLighting("pro", "Main", json("{'lights':{'slider0':{'mode':'STATIC','color1':'#111111'},'slider0-label':{'mode':'STATIC','color':'#222222'}}}"));
+        profile("Main").lightingConfig().sliderLabelConfigs()[1].setFollowSlider(true);
+
+        sut.setLighting("pro", "Main", json("{'lights':{'slider0':{'color1':'#333333'},'slider1':{'mode':'STATIC','color1':'#444444'}}}"));
+
+        var labels = profile("Main").lightingConfig().sliderLabelConfigs();
+        assertEquals("#222222", labels[0].getColor());
+        assertEquals("#444444", labels[1].getColor());
+    }
+
+    @Test
+    void keepsACurveLibrary() {
+        sut.saveCurve(new CurveDefinition("soft", "Soft", CurveMode.amount, -20, null));
+        sut.setControlSettings("pro", "Main", "knob0", json("{'curve':'soft'}"));
+        assertEquals("Soft", saves.get().getCurves().getFirst().name());
+        sut.deleteCurve("soft");
+        assertTrue(saves.get().getCurves().isEmpty());
+        assertTrue(fails(() -> sut.saveCurve(new CurveDefinition("x", "X", CurveMode.amount, 500, null))).contains("100"));
+        assertTrue(fails(() -> sut.deleteCurve("linear")).contains("linear"));
+    }
+}

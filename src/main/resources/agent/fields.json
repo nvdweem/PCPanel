@@ -1,0 +1,532 @@
+{
+  "actions": {
+    "volume.process": {
+      "about": "Volume of one or more apps",
+      "fields": {
+        "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
+        "device": {"is": "text", "about": "Only on this output device; empty is all of them", "choices": "outputDevices", "default": ""},
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false}
+      }
+    },
+    "volume.process-mute": {
+      "about": "Mutes one or more apps",
+      "fields": {
+        "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
+        "device": {"is": "text", "about": "Only on this output device; empty is all of them", "choices": "outputDevices", "default": ""},
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "volume.focus": {
+      "about": "Volume of the app the user is working in",
+      "fields": {}
+    },
+    "volume.focus-mute": {
+      "about": "Mutes the app the user is working in",
+      "fields": {
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "volume.device": {
+      "about": "Volume of speakers, a headset or a microphone",
+      "fields": {
+        "deviceId": {"is": "text", "about": "The audio device; empty is the default output", "choices": "audioDevices", "default": ""},
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false}
+      }
+    },
+    "volume.device-mute": {
+      "about": "Mutes speakers, a headset or a microphone",
+      "fields": {
+        "deviceId": {"is": "text", "about": "The audio device; empty is the default output", "choices": "audioDevices", "default": ""},
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "volume.default-device": {
+      "about": "Makes an audio device the default",
+      "fields": {
+        "deviceId": {"is": "text", "about": "The audio device", "choices": "audioDevices", "default": ""}
+      }
+    },
+    "volume.default-device-toggle": {
+      "about": "Goes to the next default audio device in a list",
+      "fields": {
+        "devices": {"is": "texts", "about": "The audio devices, in order", "default": [], "choices": "audioDevices"}
+      }
+    },
+    "volume.default-device-advanced": {
+      "about": "Sets the default input and output, for media and for calls",
+      "fields": {
+        "mediaPb": {"is": "text", "about": "Output for media", "choices": "outputDevices", "default": ""},
+        "mediaPbName": {"is": "text", "about": "Name of that device, used while its id is not connected"},
+        "mediaRec": {"is": "text", "about": "Input for media", "choices": "inputDevices", "default": ""},
+        "mediaRecName": {"is": "text", "about": "Name of that device, used while its id is not connected"},
+        "communicationPb": {"is": "text", "about": "Output for calls", "choices": "outputDevices", "default": ""},
+        "communicationPbName": {"is": "text", "about": "Name of that device, used while its id is not connected"},
+        "communicationRec": {"is": "text", "about": "Input for calls", "choices": "inputDevices", "default": ""},
+        "communicationRecName": {"is": "text", "about": "Name of that device, used while its id is not connected"},
+        "name": {"is": "text", "about": "A name for this set", "default": ""}
+      }
+    },
+    "volume.app-output": {
+      "about": "Plays apps on another output device",
+      "fields": {
+        "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
+        "device": {"is": "text", "about": "The output device; empty is the default output", "choices": "outputDevices", "default": ""}
+      }
+    },
+    "volume.choose-app": {
+      "about": "Opens a list on screen to pick the app a dial controls",
+      "fields": {
+        "control": {"is": "control", "about": "The dial whose app is chosen", "default": -1},
+        "mode": {"is": "option", "about": "What choosing an app does", "options": {"replace": "Replaces the dial's app", "add": "Adds it to the dial's apps, or removes it"}, "default": "replace"},
+        "step": {"is": "number", "about": "How far to turn per row, in %", "min": 1, "max": 50, "default": 10},
+        "integrations": {"is": "yesNo", "about": "Also list Wave Link, Sonar, Voicemeeter and OBS levels", "default": true},
+        "pickup": {"is": "yesNo", "about": "Wait for the dial to reach the new app's level", "default": false}
+      }
+    },
+    "device.brightness": {
+      "about": "Brightness of the lights on the PCPanel",
+      "fields": {}
+    },
+    "dial.set-value": {
+      "about": "Runs dial actions as if the dial stood at a level; on a dial it holds them at that level",
+      "fields": {
+        "value": {"is": "number", "about": "The level in %", "min": 0, "max": 100, "default": 0},
+        "commands": {"is": "actions", "about": "The dial actions to run", "slot": "turn", "default": {"commands": [], "type": "allAtOnce"}},
+        "toggleBack": {"is": "yesNo", "about": "On a press: the next press puts the old level back", "default": false}
+      }
+    },
+    "profile.switch": {
+      "about": "Goes to another profile of the same device",
+      "fields": {
+        "profile": {"is": "text", "about": "The profile's name", "choices": "profiles", "default": ""}
+      }
+    },
+    "profile.select-bank": {
+      "about": "Goes to another bank of the profile",
+      "fields": {
+        "bank": {"is": "text", "about": "next, previous, first, or a bank's name", "choices": "banks", "default": "next"}
+      }
+    },
+    "analogbands.ranges": {
+      "about": "Divides the dial's range into positions, each with its own actions",
+      "fields": {
+        "bands": {"is": "positions", "about": "The positions, in order; gaps between them do nothing", "default": []},
+        "wrap": {"is": "yesNo", "about": "On a control that sends steps: go round from the last position to the first"}
+      }
+    },
+    "analogbands.steps": {
+      "about": "Runs actions for every step up or down",
+      "fields": {
+        "stepsPerTurn": {"is": "number", "about": "Steps over the whole range", "min": 2, "max": 255, "default": 20},
+        "up": {"is": "actions", "about": "Actions for a step up", "slot": "press", "default": {"commands": [], "type": "allAtOnce"}},
+        "down": {"is": "actions", "about": "Actions for a step down", "slot": "press", "default": {"commands": [], "type": "allAtOnce"}}
+      }
+    },
+    "analogbands.change": {
+      "about": "Runs actions whenever the dial moves",
+      "fields": {
+        "commands": {"is": "actions", "about": "The actions to run", "slot": "press", "default": {"commands": [], "type": "allAtOnce"}},
+        "throttleMs": {"is": "number", "about": "Run at most once every so many ms; 0 is every move", "min": 0, "max": 10000, "default": 150}
+      }
+    },
+    "program.run": {
+      "about": "Runs a command or program",
+      "fields": {
+        "command": {"is": "text", "about": "The command line. May hold {{ }} variables (list_choices templateVariables).", "default": ""}
+      }
+    },
+    "program.shortcut": {
+      "about": "Opens an app, file, folder or website, or brings the app to the front",
+      "fields": {
+        "shortcut": {"is": "text", "about": "Path or web address", "default": ""},
+        "focusIfRunning": {"is": "yesNo", "about": "Bring the app to the front if it already runs", "default": false},
+        "minimizeIfFocused": {"is": "yesNo", "about": "Minimize it if it is already in front", "default": false},
+        "focusApp": {"is": "text", "about": "Executable name of the window to bring to the front, when it differs from the shortcut's", "default": ""}
+      }
+    },
+    "program.end-program": {
+      "about": "Closes a program",
+      "fields": {
+        "name": {"is": "text", "about": "Executable name of the program, for when specific is on", "default": ""},
+        "specific": {"is": "yesNo", "about": "On closes the program in name, off the app the user is working in", "default": false}
+      }
+    },
+    "keyboard.keystroke": {
+      "about": "Presses a key combination or types text",
+      "fields": {
+        "type": {"is": "option", "about": "Which of the two", "options": {"KEY": "Presses the combination in keystroke", "TEXT": "Types text"}, "default": "KEY"},
+        "keystroke": {"is": "text", "about": "Modifiers and one key joined by +, such as ctrl+shift+A or ctrl+scroll_up; lock locks the PC", "default": ""},
+        "text": {"is": "text", "about": "The text to type", "default": ""}
+      }
+    },
+    "keyboard.media": {
+      "about": "Presses a media key",
+      "fields": {
+        "button": {"is": "option", "about": "Which key", "options": {"playPause": "Play / pause", "next": "Next track", "prev": "Previous track", "stop": "Stop", "mute": "Mute"}, "default": "playPause"},
+        "apps": {"is": "texts", "about": "On Windows: the first of these apps that runs gets the key itself; empty presses it for the whole PC", "default": [], "choices": "apps"}
+      }
+    },
+    "clipboard.set": {
+      "about": "Puts text on the clipboard",
+      "fields": {
+        "text": {"is": "text", "about": "The text", "default": ""}
+      }
+    },
+    "display.off": {
+      "about": "Switches monitors off, or on again",
+      "fields": {
+        "displays": {"is": "texts", "about": "The monitors; empty is all of them", "default": [], "choices": "displays"}
+      }
+    },
+    "webui.open": {
+      "about": "Opens PCPanel's window",
+      "fields": {}
+    },
+    "output.http-request": {
+      "about": "Calls a web address, on a dial with its value",
+      "fields": {
+        "url": {"is": "text", "about": "The address. {{ value }} is the value. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "method": {"is": "option", "about": "HTTP method", "options": {"GET": "GET", "POST": "POST", "PUT": "PUT", "PATCH": "PATCH", "DELETE": "DELETE"}, "default": "GET"},
+        "headers": {"is": "text", "about": "One 'Name: value' per line. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "body": {"is": "text", "about": "The body. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "readUrl": {"is": "text", "about": "Address (on a control that sends steps: where it reads the current value)"},
+        "readProperty": {"is": "text", "about": "Property holding the value when the answer is JSON (on a control that sends steps: where it reads the current value)"},
+        "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
+        "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
+        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
+        "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
+      }
+    },
+    "mqtt.publish": {
+      "about": "Sends an MQTT message, on a dial with its value",
+      "fields": {
+        "topic": {"is": "text", "about": "The topic. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "payload": {"is": "text", "about": "The message, such as {{ value }}. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "readTopic": {"is": "text", "about": "Topic (on a control that sends steps: where it reads the current value)"},
+        "readProperty": {"is": "text", "about": "Property holding the value when the message is JSON (on a control that sends steps: where it reads the current value)"},
+        "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
+        "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
+        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
+        "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
+      }
+    },
+    "osc.send": {
+      "about": "Sends an OSC message with the value",
+      "fields": {
+        "address": {"is": "text", "about": "The OSC address, such as /track/1/volume. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "readAddress": {"is": "text", "about": "OSC address (on a control that sends steps: where it reads the current value)"},
+        "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
+        "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
+        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
+        "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
+      }
+    },
+    "homeassistant.action": {
+      "about": "Performs a Home Assistant action",
+      "fields": {
+        "server": {"is": "text", "about": "The Home Assistant server's id; empty is the only one", "choices": "homeAssistantServers", "default": ""},
+        "action": {"is": "text", "about": "YAML of a Home Assistant action, such as 'action: light.toggle\ntarget:\n  entity_id: light.desk'. May hold {{ }} variables (list_choices templateVariables).", "default": ""}
+      }
+    },
+    "homeassistant.value": {
+      "about": "Performs a Home Assistant action with the dial's value",
+      "fields": {
+        "server": {"is": "text", "about": "The Home Assistant server's id; empty is the only one", "choices": "homeAssistantServers", "default": ""},
+        "action": {"is": "text", "about": "YAML of a Home Assistant action, such as 'action: light.toggle\ntarget:\n  entity_id: light.desk'. {{ value }} in it is the value. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "readEntity": {"is": "text", "about": "Entity (on a control that sends steps: where it reads the current value)"},
+        "readAttribute": {"is": "text", "about": "Attribute of that entity; empty is its state (on a control that sends steps: where it reads the current value)"},
+        "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
+        "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
+        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
+        "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
+      }
+    },
+    "obs.set-source-volume": {
+      "about": "Volume of an OBS audio source",
+      "fields": {
+        "sourceName": {"is": "text", "about": "The source", "choices": "obsSources", "default": ""}
+      }
+    },
+    "obs.set-scene": {
+      "about": "Shows another OBS scene",
+      "fields": {
+        "scene": {"is": "text", "about": "The scene", "choices": "obsScenes", "default": ""}
+      }
+    },
+    "obs.mute-source": {
+      "about": "Mutes an OBS audio source",
+      "fields": {
+        "source": {"is": "text", "about": "The source", "choices": "obsSources", "default": ""},
+        "type": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "obs.action": {
+      "about": "Streams, records or uses the virtual camera or replay buffer in OBS",
+      "fields": {
+        "action": {"is": "option", "about": "What to do", "options": {"START_STREAM": "Start streaming", "STOP_STREAM": "Stop streaming", "TOGGLE_STREAM": "Toggle streaming", "START_RECORD": "Start recording", "STOP_RECORD": "Stop recording", "TOGGLE_RECORD": "Toggle recording", "TOGGLE_RECORD_PAUSE": "Toggle recording pause", "PAUSE_RECORD": "Pause recording", "RESUME_RECORD": "Resume recording", "START_VIRTUAL_CAM": "Start virtual camera", "STOP_VIRTUAL_CAM": "Stop virtual camera", "TOGGLE_VIRTUAL_CAM": "Toggle virtual camera", "START_REPLAY_BUFFER": "Start replay buffer", "STOP_REPLAY_BUFFER": "Stop replay buffer", "TOGGLE_REPLAY_BUFFER": "Toggle replay buffer", "SAVE_REPLAY_BUFFER": "Save replay buffer"}, "default": "TOGGLE_STREAM"}
+      }
+    },
+    "com.getpcpanel.commands.command.CommandVoiceMeeterBasic": {
+      "about": "Gain or another level of a Voicemeeter strip or bus",
+      "fields": {
+        "ct": {"is": "option", "about": "Input strip or output bus", "options": {"STRIP": "Input (strip)", "BUS": "Output (bus)"}, "default": "STRIP"},
+        "index": {"is": "number", "about": "Which strip or bus, counting from 0", "min": 0, "max": 15, "default": 0},
+        "dt": {"is": "option", "about": "What to change", "options": {"GAIN": "Gain", "AUDIBILITY": "Audibility", "COMP": "Comp", "GATE": "Gate", "LIMIT": "Limit", "EQGAIN1": "EQ gain 1", "EQGAIN2": "EQ gain 2", "EQGAIN3": "EQ gain 3", "REVERB": "Reverb", "DELAY": "Delay", "FX1": "FX 1", "FX2": "FX 2", "RETURNREVERB": "Return reverb", "RETURNDELAY": "Return delay", "RETURNFX1": "Return FX 1", "RETURNFX2": "Return FX 2"}, "default": "GAIN"}
+      }
+    },
+    "com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton": {
+      "about": "Presses a button of a Voicemeeter strip or bus",
+      "fields": {
+        "ct": {"is": "option", "about": "Input strip or output bus", "options": {"STRIP": "Input (strip)", "BUS": "Output (bus)"}, "default": "STRIP"},
+        "index": {"is": "number", "about": "Which strip or bus, counting from 0", "min": 0, "max": 15, "default": 0},
+        "bt": {"is": "option", "about": "Which button", "options": {"MUTE": "Mute", "SOLO": "Solo", "MONO": "Mono", "MC": "M.C", "EQ": "EQ", "SEL": "Sel", "A1": "A1", "A2": "A2", "A3": "A3", "A4": "A4", "A5": "A5", "B1": "B1", "B2": "B2", "B3": "B3", "MIXA": "Mix A", "MIXB": "Mix B", "REPEAT": "Repeat", "COMPOSITE": "Composite"}, "default": "MUTE"}
+      }
+    },
+    "voicemeeter.advanced": {
+      "about": "Any Voicemeeter value",
+      "fields": {
+        "fullParam": {"is": "text", "about": "The parameter, such as Strip[0].Gain", "choices": "voicemeeterDials", "default": ""},
+        "ct": {"is": "option", "about": "Its range", "options": {"NEG_12_TO_12": "-12 to +12", "ZERO_TO_10": "0 to 10", "NEG_40_TO_12": "-40 to +12", "NEG_60_TO_12": "-60 to +12", "NEG_INF_TO_12": "Silent to +12", "NEG_INF_TO_ZERO": "Silent to 0"}, "default": "NEG_12_TO_12"}
+      }
+    },
+    "voicemeeter.advanced-button": {
+      "about": "Any Voicemeeter button",
+      "fields": {
+        "fullParam": {"is": "text", "about": "The parameter, such as Strip[0].Mute", "choices": "voicemeeterButtons", "default": ""},
+        "bt": {"is": "option", "about": "What to do", "options": {"TOGGLE": "Toggle", "ENABLE": "Turn on", "DISABLE": "Turn off", "STRING": "Set it to stringValue"}, "default": "TOGGLE"},
+        "stringValue": {"is": "text", "about": "The text to set", "default": ""}
+      }
+    },
+    "wavelink.change-level": {
+      "about": "Volume of a Wave Link channel, mix, input or output",
+      "fields": {
+        "commandType": {"is": "option", "about": "What it controls", "options": {"Channel": "A channel in every mix", "Mix": "A channel in one mix", "MixMaster": "A whole mix", "Input": "An input", "Output": "An output"}, "default": "Channel"},
+        "id1": {"is": "text", "about": "The id of the channel, mix (for MixMaster), input or output", "choices": "waveLink", "default": ""},
+        "id2": {"is": "text", "about": "For Mix: the mix's id", "choices": "waveLink", "default": ""}
+      }
+    },
+    "wavelink.change-mute": {
+      "about": "Mutes a Wave Link channel, mix, input or output",
+      "fields": {
+        "commandType": {"is": "option", "about": "What it controls", "options": {"Channel": "A channel in every mix", "Mix": "A channel in one mix", "MixMaster": "A whole mix", "Input": "An input", "Output": "An output"}, "default": "Channel"},
+        "id1": {"is": "text", "about": "The id of the channel, mix (for MixMaster), input or output", "choices": "waveLink", "default": ""},
+        "id2": {"is": "text", "about": "For Mix: the mix's id", "choices": "waveLink", "default": ""},
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "wavelink.main-output": {
+      "about": "Makes another device Wave Link's main output",
+      "fields": {
+        "id": {"is": "text", "about": "The output's id", "choices": "waveLink", "default": ""},
+        "name": {"is": "text", "about": "The output's name, for the label", "default": ""}
+      }
+    },
+    "wavelink.add-focus-to-channel": {
+      "about": "Moves the app the user is working in to a Wave Link channel",
+      "fields": {
+        "id": {"is": "text", "about": "The channel's id", "choices": "waveLink", "default": ""},
+        "name": {"is": "text", "about": "The channel's name, for the label", "default": ""}
+      }
+    },
+    "sonar.volume": {
+      "about": "Volume of a SteelSeries Sonar channel",
+      "fields": {
+        "channel": {"is": "option", "about": "The Sonar channel; Chat is what you hear in chat, Mic your own microphone", "options": {"Game": "Game", "Chat": "Chat", "Mic": "Mic", "Media": "Media", "Aux": "Aux", "Master": "Master"}, "default": "Game"},
+        "mix": {"is": "option", "about": "Which mix", "options": {"monitoring": "Personal Mix", "streaming": "Stream Mix", "both": "Both mixes"}, "default": "monitoring"},
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false}
+      }
+    },
+    "sonar.mute": {
+      "about": "Mutes a SteelSeries Sonar channel",
+      "fields": {
+        "channel": {"is": "option", "about": "The Sonar channel; Chat is what you hear in chat, Mic your own microphone", "options": {"Game": "Game", "Chat": "Chat", "Mic": "Mic", "Media": "Media", "Aux": "Aux", "Master": "Master"}, "default": "Game"},
+        "mix": {"is": "option", "about": "Which mix", "options": {"monitoring": "Personal Mix", "streaming": "Stream Mix", "both": "Both mixes"}, "default": "monitoring"},
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "streamdeck.action": {
+      "about": "Presses a key on Stream Deck's MCP Deck",
+      "fields": {
+        "actionId": {"is": "text", "about": "The key's id", "choices": "streamDeck", "default": ""},
+        "actionName": {"is": "text", "about": "The key's name, for the label", "default": ""}
+      }
+    },
+    "discord.mute": {
+      "about": "Mutes the user or a member of the voice channel in Discord",
+      "fields": {
+        "target": {"is": "text", "about": "self, or a member's user name", "choices": "discordMembers", "default": "self"},
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "discord.self-deafen": {
+      "about": "Deafens the user in Discord",
+      "fields": {
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "discord.volume": {
+      "about": "Volume in Discord",
+      "fields": {
+        "target": {"is": "text", "about": "mic (the user's microphone), output (everyone), or a member's user name", "choices": "discordMembers", "default": "mic"},
+        "clearMuteOnChange": {"is": "yesNo", "about": "Unmute or undeafen when it changes", "default": false}
+      }
+    },
+    "discord.select-user": {
+      "about": "Selects a member of the voice channel for the 'selected member' actions of a control",
+      "fields": {
+        "control": {"is": "control", "about": "The control that selects", "default": -1},
+        "step": {"is": "option", "about": "Which member", "options": {"next": "Next", "previous": "Previous", "first": "First"}, "default": "next"}
+      }
+    },
+    "discord.selected-user-volume": {
+      "about": "Volume of the member selected on this control",
+      "fields": {
+        "clearMuteOnChange": {"is": "yesNo", "about": "Unmute when it changes", "default": false}
+      }
+    },
+    "discord.selected-user-mute": {
+      "about": "Mutes the member selected on a control",
+      "fields": {
+        "control": {"is": "control", "about": "The control that selects", "default": -1},
+        "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
+      }
+    },
+    "discord.screen-share": {
+      "about": "Shares the screen or an app in Discord",
+      "fields": {
+        "mode": {"is": "option", "about": "What to share", "options": {"SCREEN": "The user chooses in Discord", "PROCESS": "The app in processName", "FOCUS": "The app the user is working in"}, "default": "SCREEN"},
+        "processName": {"is": "texts", "about": "One app, by executable name", "default": [], "choices": "apps"}
+      }
+    },
+    "discord.toggle-video": {
+      "about": "Turns the camera in Discord on or off",
+      "fields": {}
+    },
+    "discord.join-voice": {
+      "about": "Joins a Discord voice channel",
+      "fields": {
+        "channelId": {"is": "text", "about": "The channel's id", "choices": "discordChannels", "default": ""},
+        "channelName": {"is": "text", "about": "The channel's name, for the label", "default": ""}
+      }
+    },
+    "discord.leave-voice": {
+      "about": "Leaves the Discord voice channel",
+      "fields": {}
+    }
+  },
+  "turning": {
+    "invert": {"is": "yesNo", "about": "Turning up lowers the value", "default": false},
+    "moveStart": {"is": "number", "about": "The first so many % of the dial's travel give the lowest value", "min": 0, "max": 100, "default": 0},
+    "moveEnd": {"is": "number", "about": "The last so many % of the dial's travel give the highest value", "min": 0, "max": 100, "default": 0},
+    "step": {"is": "number", "about": "On a control that sends steps: change per step in %", "min": 1, "max": 10}
+  },
+  "position": {
+    "start": {"is": "number", "about": "Where it starts, in % of the range", "min": 0, "max": 100},
+    "end": {"is": "number", "about": "Where it ends, in % of the range", "min": 0, "max": 100},
+    "color": {"is": "color", "about": "The light's color at this position"},
+    "commands": {"is": "actions", "about": "Actions when the dial gets here", "slot": "press", "default": {"commands": [], "type": "allAtOnce"}}
+  },
+  "settings": {
+    "minTrim": {"is": "number", "about": "Lowest value the dial gives, in %", "min": 0, "max": 100},
+    "maxTrim": {"is": "number", "about": "Highest value the dial gives, in %", "min": 0, "max": 100},
+    "curve": {"is": "text", "about": "Response curve by id; empty is linear", "choices": "curves"},
+    "buttonDebounce": {"is": "number", "about": "Ignore a second press within so many ms", "min": 0, "max": 200},
+    "overlayName": {"is": "text", "about": "Name in the on-screen volume display, for every slot without its own. May hold {{ }} variables (list_choices templateVariables)."},
+    "overlayIcon": {"is": "text", "about": "Icon in the on-screen volume display: path of an image or program, for every slot without its own"},
+    "turnOverlayName": {"is": "text", "about": "Name on screen when turning. May hold {{ }} variables (list_choices templateVariables)."},
+    "turnOverlayIcon": {"is": "text", "about": "Icon on screen when turning"},
+    "pressOverlayName": {"is": "text", "about": "Name on screen when pressing. May hold {{ }} variables (list_choices templateVariables)."},
+    "pressOverlayIcon": {"is": "text", "about": "Icon on screen when pressing"},
+    "dblPressOverlayName": {"is": "text", "about": "Name on screen when double pressing. May hold {{ }} variables (list_choices templateVariables)."},
+    "dblPressOverlayIcon": {"is": "text", "about": "Icon on screen when double pressing"},
+    "holdOverlayName": {"is": "text", "about": "Name on screen when holding. May hold {{ }} variables (list_choices templateVariables)."},
+    "holdOverlayIcon": {"is": "text", "about": "Icon on screen when holding"},
+    "releaseOverlayName": {"is": "text", "about": "Name on screen when releasing. May hold {{ }} variables (list_choices templateVariables)."},
+    "releaseOverlayIcon": {"is": "text", "about": "Icon on screen when releasing"}
+  },
+  "output": {
+    "text": {"is": "text", "about": "What a display shows. May hold {{ }} variables (list_choices templateVariables)."},
+    "condition": {"is": "text", "about": "When a light is on: a {{ }} template giving true, blink or anything else for off; empty follows its button's action"},
+    "level": {"is": "option", "about": "What a motor fader or LED ring shows", "options": {"actions": "The level of the control's dial actions", "none": "Nothing", "value": "The number levelValue gives"}},
+    "levelValue": {"is": "text", "about": "A {{ }} template giving a number from 0 to 100"},
+    "audioSource": {"is": "text", "about": "What a level meter follows: an audio device's name, app:<executable>, or empty for what its control drives"}
+  },
+  "lighting": {
+    "lightingMode": {"is": "option", "about": "How the lights are driven", "options": {"ALL_COLOR": "All lights allColor", "SINGLE_COLOR": "Each knob its own of individualColors (PCPanel RGB)", "ALL_RAINBOW": "Rainbow", "ALL_WAVE": "Wave", "ALL_BREATH": "Breath", "CUSTOM": "Each light as in lights"}},
+    "allColor": {"is": "color", "about": "Color of all lights"},
+    "individualColors": {"is": "colors", "about": "A color per knob"},
+    "globalBrightness": {"is": "number", "about": "Brightness of the panel in %", "min": 0, "max": 100},
+    "rainbowPhaseShift": {"is": "byte", "about": "Color difference between lights, 0 to 255"},
+    "rainbowBrightness": {"is": "byte", "about": "Brightness, 0 to 255"},
+    "rainbowSpeed": {"is": "byte", "about": "Speed, 0 to 255"},
+    "rainbowReverse": {"is": "flag", "about": "Runs the other way"},
+    "rainbowVertical": {"is": "flag", "about": "Runs vertically (PCPanel Mini)"},
+    "waveHue": {"is": "byte", "about": "Color, 0 to 255"},
+    "waveBrightness": {"is": "byte", "about": "Brightness, 0 to 255"},
+    "waveSpeed": {"is": "byte", "about": "Speed, 0 to 255"},
+    "waveReverse": {"is": "flag", "about": "Runs the other way"},
+    "waveBounce": {"is": "flag", "about": "Goes back and forth"},
+    "breathHue": {"is": "byte", "about": "Color, 0 to 255"},
+    "breathBrightness": {"is": "byte", "about": "Brightness, 0 to 255"},
+    "breathSpeed": {"is": "byte", "about": "Speed, 0 to 255"},
+    "audioLevelCurve": {"is": "text", "about": "Response curve (by id) of the audio level lights", "choices": "curves"},
+    "visualizer": {"is": "visualizer", "about": "The music visualizer; its fields are under visualizer"}
+  },
+  "light": {
+    "knob": {
+      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "VOLUME_GRADIENT": "Between color1 and color2 with the level", "AUDIO_LEVEL": "How loud something plays, in color1", "SENSOR": "A hardware sensor"}},
+      "color1": {"is": "color", "about": "The color"},
+      "color2": {"is": "color", "about": "The second color"},
+      "audioLevelSource": {"is": "text", "about": "For AUDIO_LEVEL: an audio device's name, app:<executable>, or empty for what the control drives"},
+      "sensor": {"is": "sensor", "about": "For SENSOR: the sensor and its colors; its fields are under sensor"},
+      "muteOverrideColor": {"is": "color", "about": "Color while muted; empty keeps the light as it is"},
+      "muteOverrideDeviceOrFollow": {"is": "text", "about": "What has to be muted for that color; empty is what the control drives"}
+    },
+    "slider": {
+      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "STATIC_GRADIENT": "From color1 to color2", "VOLUME_GRADIENT": "Between color1 and color2 with the level", "AUDIO_LEVEL": "How loud something plays, in color1", "SENSOR": "A hardware sensor"}},
+      "color1": {"is": "color", "about": "The color"},
+      "color2": {"is": "color", "about": "The second color"},
+      "audioLevelSource": {"is": "text", "about": "For AUDIO_LEVEL: an audio device's name, app:<executable>, or empty for what the control drives"},
+      "sensor": {"is": "sensor", "about": "For SENSOR: the sensor and its colors; its fields are under sensor"},
+      "muteOverrideColor": {"is": "color", "about": "Color while muted; empty keeps the light as it is"},
+      "muteOverrideDeviceOrFollow": {"is": "text", "about": "What has to be muted for that color; empty is what the control drives"}
+    },
+    "sliderLabel": {
+      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "SENSOR": "A hardware sensor"}},
+      "color": {"is": "color", "about": "The color"},
+      "sensor": {"is": "sensor", "about": "For SENSOR: the sensor and its colors; its fields are under sensor"},
+      "muteOverrideColor": {"is": "color", "about": "Color while muted; empty keeps the light as it is"},
+      "muteOverrideDeviceOrFollow": {"is": "text", "about": "What has to be muted for that color; empty is what the control drives"}
+    },
+    "logo": {
+      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "RAINBOW": "Rainbow", "BREATH": "Breath", "AUDIO_LEVEL": "How loud something plays, in color", "SENSOR": "A hardware sensor"}},
+      "color": {"is": "color", "about": "The color"},
+      "brightness": {"is": "byte", "about": "Brightness of rainbow and breath, 0 to 255"},
+      "speed": {"is": "byte", "about": "Speed of rainbow and breath, 0 to 255"},
+      "hue": {"is": "byte", "about": "Color of breath, 0 to 255"},
+      "audioLevelSource": {"is": "text", "about": "For AUDIO_LEVEL: an audio device's name, app:<executable>, or empty for what the control drives"},
+      "sensor": {"is": "sensor", "about": "For SENSOR: the sensor and its colors; its fields are under sensor"}
+    }
+  },
+  "sensor": {
+    "sensor": {"is": "text", "about": "The sensor's id", "choices": "sensors"},
+    "min": {"is": "number", "about": "Reading that shows low"},
+    "max": {"is": "number", "about": "Reading that shows high"},
+    "low": {"is": "color", "about": "Color at min"},
+    "mid": {"is": "color", "about": "Color halfway"},
+    "high": {"is": "color", "about": "Color at max"}
+  },
+  "visualizer": {
+    "when": {"is": "option", "about": "When it runs", "options": {"OFF": "Never", "PLAYING": "While something plays", "ALWAYS": "Always"}},
+    "sources": {"is": "sources", "about": "What it listens to, in order of preference; each has kind (OUTPUT, INPUT, APP or ANY_APP), device (an id, null is the default one) and app"},
+    "lightsMode": {"is": "option", "about": "Which lights", "options": {"ALL": "Every light", "UNASSIGNED": "Those that show nothing else", "PICKED": "Those in lights"}},
+    "lights": {"is": "texts", "about": "For PICKED: knob:0, slider:0, label:0 and logo on a PCPanel, control:<index> on another device"},
+    "style": {"is": "option", "about": "The colors", "options": {"RAINBOW": "Red for bass to violet for treble", "TWO_COLORS": "lowColor when quiet to highColor when loud", "PULSE": "highColor, with the whole mix"}},
+    "lowColor": {"is": "color", "about": "The quiet color"},
+    "highColor": {"is": "color", "about": "The loud color"}
+  }
+}

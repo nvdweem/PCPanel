@@ -29,6 +29,9 @@ class StaticCacheControlTest {
         assertFalse(StaticCacheControl.isUiPath("/api/devices"));
         assertFalse(StaticCacheControl.isUiPath("/q/health"));
         assertFalse(StaticCacheControl.isUiPath("/ws/events"));
+        assertFalse(StaticCacheControl.isUiPath("/mcp"));
+        assertFalse(StaticCacheControl.isUiPath("/mcp-dev/sse"));
+        assertFalse(StaticCacheControl.isUiPath("/.well-known/oauth-protected-resource"));
         assertTrue(StaticCacheControl.isUiPath("/"));
         assertTrue(StaticCacheControl.isUiPath("/index.html"));
         assertTrue(StaticCacheControl.isUiPath("/control/ABC123/4"));

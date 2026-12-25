@@ -4,6 +4,9 @@ import java.util.Optional;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import com.getpcpanel.agent.AgentAccess;
+
+import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,13 +21,17 @@ import lombok.extern.log4j.Log4j2;
  * layer): the guard decides <em>where</em> a request may come from, this filter decides <em>whether the
  * caller holds the session</em> the tray handed to the real browser.
  *
- * <p>Only {@code /api/**}, {@code /ws/**} and {@code /mcp/**} are gated. The static UI shell (index.html, JS bundles)
+ * <p>Only {@code /api/**}, {@code /ws/**} and {@code /mcp-dev/**} are gated. The static UI shell (index.html, JS bundles)
  * is served without a session — it holds no secret, and a caller cannot do anything with it until it
  * has the cookie. The one exception among the gated paths is {@link #BOOTSTRAP_PATH}, which mints the
  * session and therefore cannot itself require one (it is authenticated by the single-use nonce instead).
  *
+ * <p>{@code /mcp} is the exception to the cookie: agents reach it with their own key in the {@code Authorization} header
+ * ({@link AgentAccess}), which opens nothing else, and the session cookie does not open it.
+ *
  * <p>Disable with {@code pcpanel.http.require-session=false} (off in the {@code dev} profile so
- * {@code quarkus:dev} and a standalone Angular dev server work without the tray handshake).
+ * {@code quarkus:dev} and a standalone Angular dev server work without the tray handshake). The agents' key is checked
+ * regardless.
  */
 @Log4j2
 @ApplicationScoped
@@ -38,8 +45,10 @@ public class SessionAuthFilter {
     boolean enabled;
 
     @Inject SessionTokenService tokens;
+    @Inject AgentAccess agents;
 
     void register(@Observes Router router) {
+        router.route().order(Integer.MIN_VALUE + 1).handler(this::guardAgents);
         if (!enabled) {
             log.warn("pcpanel.http.require-session is disabled; the API session-auth layer is OFF");
             return;
@@ -48,6 +57,17 @@ public class SessionAuthFilter {
         // gates the API + WS upgrade for the whole server, leaving no per-resource holes.
         router.route().order(Integer.MIN_VALUE + 1).handler(this::guard);
         log.info("Requiring a session cookie on /api and /ws requests (session-auth active)");
+    }
+
+    /** Lets a request to the agents' MCP server through only with the agents' key, while agents are switched on. */
+    private void guardAgents(RoutingContext ctx) {
+        if (!isAgentPath(ctx.normalizedPath()) || agents.allows(ctx.request().getHeader(HttpHeaders.AUTHORIZATION))) {
+            ctx.next();
+            return;
+        }
+        log.debug("Rejecting an agent's request {} (switched off or wrong key)", ctx.request().method());
+        ctx.response().setStatusCode(401).putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+           .end("Unauthorized: switch on agents in PCPanel (Settings > Agents) and send its key as 'Authorization: Bearer <key>'");
     }
 
     private void guard(RoutingContext ctx) {
@@ -74,15 +94,27 @@ public class SessionAuthFilter {
     }
 
     /**
-     * The control surface that must be authenticated: the JSON API, the event WebSocket and the MCP server's
-     * endpoints (only in a build with the {@code mcp} profile; it can drive the app as the API can). This is
+     * The control surface that must be authenticated by session: the JSON API, the event WebSocket and the dev MCP
+     * server's endpoints (only in a build with the {@code mcp} profile; it can drive the app as the API can). This is
      * intentionally method-agnostic — a GET on {@code /api} is gated exactly like a POST — which is what
      * keeps a future state-changing GET from being reachable cross-site without the session (the
      * CSRF-via-GET trap {@link com.getpcpanel.rest.LocalHttpGuard} leaves open by allowing an absent
      * Origin).
      */
     static boolean isProtected(String path) {
-        return path.startsWith("/api/") || path.startsWith("/ws/") || path.equals("/mcp") || path.startsWith("/mcp/");
+        return path.startsWith("/api/") || path.startsWith("/ws/") || path.equals("/mcp-dev") || path.startsWith("/mcp-dev/");
+    }
+
+    /**
+     * Whether a (router-normalized) path is the agents' MCP server, in either form {@link #requiresSession} looks at, so
+     * an unusual spelling still needs the key.
+     */
+    static boolean isAgentPath(String path) {
+        return isUnderMcp(path) || isUnderMcp(withoutMatrixParams(path));
+    }
+
+    private static boolean isUnderMcp(String path) {
+        return path.equals("/mcp") || path.startsWith("/mcp/");
     }
 
     /**

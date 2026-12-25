@@ -1,0 +1,610 @@
+package com.getpcpanel.agent;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.StringUtils;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.getpcpanel.agent.AgentPlaces.Place;
+import com.getpcpanel.commands.CommandModule;
+import com.getpcpanel.commands.CommandsType;
+import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.curve.CurveService;
+import com.getpcpanel.commands.curve.Curves;
+import com.getpcpanel.device.rest.DeviceResource;
+import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.ProfileBanks;
+import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.dto.Bank;
+import com.getpcpanel.profile.dto.ControlBanks;
+import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.OutputSetting;
+import com.getpcpanel.profile.setup.ControlReferences;
+import com.getpcpanel.profile.setup.SetupImporter;
+import com.getpcpanel.rest.EventBroadcaster;
+import com.getpcpanel.rest.model.dto.ControlAssignmentsUpdateDto;
+import com.getpcpanel.rest.model.dto.ProfileSettingsDto;
+
+import io.quarkus.arc.All;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.core.Response;
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * The changes an agent makes. Each is one undo step, goes through the same methods as the UI's changes, and is checked
+ * first. One that adds actions that run things on this PC waits until the user agrees to it in the app
+ * ({@link AgentRequests}), and is then only made if the actions it changes are still as they were.
+ */
+@Log4j2
+@ApplicationScoped
+public class AgentEditor {
+    private static final int MAX_STEPS = 30;
+    private static final int MAX_ACTIONS = 50;
+    private static final int MAX_BANKS = 64;
+    private static final int MAX_PROFILES = 100;
+    private static final int MAX_CURVES = 64;
+    private static final String COMMANDS = "commands";
+
+    /** How a change went: made at once, or waiting for the user under {@code request}. */
+    public record Change(String result, @Nullable String request) {
+        static Change done(String result) {
+            return new Change(result, null);
+        }
+    }
+
+    /** A slot of a control on a profile, in one of its banks (null: the control's own actions, its first bank). */
+    public record SlotRef(String serial, String profile, String control, Slot slot, @Nullable String bank) {
+    }
+
+    @Inject ObjectMapper mapper;
+    @Inject @All List<CommandModule> modules;
+    @Inject AgentPlaces places;
+    @Inject AgentRequests requests;
+    @Inject AgentLighting lighting;
+    @Inject SaveService saveService;
+    @Inject DeviceResource resource;
+    @Inject EventBroadcaster broadcaster;
+    @Inject CurveService curveService;
+
+    private ActionCatalog catalog;
+    private ActionText text;
+    /** The undo steps agents made, last first, as the save service knows them. */
+    private final Deque<Object> steps = new ArrayDeque<>();
+
+    @PostConstruct
+    void init() {
+        List<Class<? extends Command>> types = modules.stream().flatMap(m -> m.commandTypes().stream()).toList();
+        var references = new ControlReferences(types);
+        catalog = new ActionCatalog(mapper, types, references);
+        text = new ActionText(mapper, references);
+    }
+
+    public ActionCatalog catalog() {
+        return catalog;
+    }
+
+    ActionText text() {
+        return text;
+    }
+
+    // ── Actions ───────────────────────────────────────────────────────────────
+
+    public Change addAction(String agent, SlotRef where, ObjectNode action, @Nullable Integer position) {
+        return changeSlots(agent, "Add " + label(action) + " to " + name(where), Map.of(where, slot -> {
+            var actions = actions(slot);
+            must(actions.size() < MAX_ACTIONS, "This slot has " + MAX_ACTIONS + " actions already");
+            must(position == null || position >= 0 && position <= actions.size(), "There is no place " + position + "; the slot has " + actions.size() + " actions");
+            actions.insert(position == null ? actions.size() : position, complete(where, action));
+        }));
+    }
+
+    /** Changes the given fields of an action; the others stay as they are. */
+    public Change changeAction(String agent, SlotRef where, int position, String type, ObjectNode fields) {
+        return changeSlots(agent, "Change " + label(type) + " on " + name(where), Map.of(where, slot -> {
+            var actions = actions(slot);
+            var action = at(actions, position, type);
+            var hidden = text.partlyHidden(action);
+            fields.fieldNames().forEachRemaining(name -> {
+                must(!hidden.contains(name), "You don't see all of " + name + ": it holds a password or key. Ask the user to change it in PCPanel");
+                must(!Command.TYPE_PROPERTY.equals(name), "An action keeps its _type; remove it and add another one instead");
+            });
+            // only what the agent sends is checked: what it leaves alone may be something it can't see, or hold an older value
+            var checked = fields.deepCopy().put(Command.TYPE_PROPERTY, type);
+            catalog.complete(checked, where.slot().kind());
+            text.resolveControls(checked, place(where).ids());
+            fields.fieldNames().forEachRemaining(name -> action.set(name, merged(action.path(name), checked.get(name), fields.get(name))));
+        }));
+    }
+
+    /** A nested object of settings (how a dial's travel maps) keeps the values that weren't sent. */
+    private static JsonNode merged(JsonNode before, JsonNode checked, JsonNode sent) {
+        if (!(before instanceof ObjectNode old) || !(sent instanceof ObjectNode) || sent.has(COMMANDS)) {
+            return checked;
+        }
+        var result = old.deepCopy();
+        sent.fieldNames().forEachRemaining(name -> result.set(name, checked.get(name)));
+        return result;
+    }
+
+    public Change removeAction(String agent, SlotRef where, int position, String type) {
+        return changeSlots(agent, "Remove " + label(type) + " from " + name(where), Map.of(where, slot -> {
+            at(actions(slot), position, type);
+            actions(slot).remove(position);
+        }));
+    }
+
+    /** Moves an action within its slot or to another one; {@code toPosition} null is the end. */
+    public Change moveAction(String agent, SlotRef from, int position, String type, SlotRef to, @Nullable Integer toPosition) {
+        var moved = new ObjectNode[1];
+        Consumer<ObjectNode> take = slot -> {
+            moved[0] = at(actions(slot), position, type);
+            actions(slot).remove(position);
+        };
+        Consumer<ObjectNode> put = slot -> {
+            var actions = actions(slot);
+            must(actions.size() < MAX_ACTIONS, "This slot has " + MAX_ACTIONS + " actions already");
+            must(toPosition == null || toPosition >= 0 && toPosition <= actions.size(), "There is no place " + toPosition + "; the slot has " + actions.size() + " actions");
+            actions.insert(toPosition == null ? actions.size() : toPosition, moved[0]);
+        };
+        var changes = new LinkedHashMap<SlotRef, Consumer<ObjectNode>>();
+        if (from.equals(to)) {
+            changes.put(from, take.andThen(put));
+        } else {
+            must(from.serial().equals(to.serial()), "An action moves between controls of one device");
+            must(from.slot().kind() == to.slot().kind(), "An action for turning can't move to a press, nor the other way round");
+            changes.put(from, take);
+            changes.put(to, put);
+        }
+        return changeSlots(agent, "Move " + label(type) + " from " + name(from) + " to " + name(to), changes);
+    }
+
+    /** Whether a slot's actions all run at once, or one per press in turn. */
+    public Change setOrder(String agent, SlotRef where, CommandsType order) {
+        must(where.slot() != Slot.turn, "Turning always runs every action");
+        return changeSlots(agent, "Run " + name(where) + " " + (order == CommandsType.sequential ? "in sequence" : "all at once"),
+                Map.of(where, slot -> slot.put("type", order.name())));
+    }
+
+    private ObjectNode complete(SlotRef where, ObjectNode action) {
+        var result = action.deepCopy();
+        must(!result.has(ActionText.HIDDEN), "This action holds a value you can't see; ask the user to add it in PCPanel, or use move_action");
+        catalog.complete(result, where.slot().kind());
+        text.resolveControls(result, place(where).ids());
+        return result;
+    }
+
+    private static ArrayNode actions(ObjectNode slot) {
+        return (ArrayNode) slot.get(COMMANDS);
+    }
+
+    /** The action at a place; its type is asked along, so a list that changed meanwhile isn't changed in the wrong place. */
+    private ObjectNode at(ArrayNode actions, int position, String type) {
+        if (position < 0 || position >= actions.size()) {
+            throw new AgentException("There is no action " + position + "; the slot has " + actions.size() + " (counting from 0)");
+        }
+        var action = (ObjectNode) actions.get(position);
+        var there = action.path(Command.TYPE_PROPERTY).asText();
+        must(there.equals(type) || there.equals(catalog.currentId(type)), "The action at " + position + " is " + there + ", not " + type + "; read the control again");
+        return action;
+    }
+
+    private Change changeSlots(String agent, String summary, Map<SlotRef, Consumer<ObjectNode>> edits) {
+        synchronized (this) {
+            var before = new LinkedHashMap<SlotRef, ObjectNode>();
+            var after = new LinkedHashMap<SlotRef, ObjectNode>();
+            var runs = new ArrayList<String>();
+            edits.forEach((where, edit) -> {
+                var now = text.stored(commands(where));
+                var next = now.deepCopy();
+                edit.accept(next);
+                text.read(next); // refuses what PCPanel can't read before anything is asked or changed
+                before.put(where, now);
+                after.put(where, next);
+                text.addedRuns(now, next).forEach(run -> runs.add(name(where) + " " + run));
+            });
+            if (runs.isEmpty()) {
+                write(after);
+                return Change.done(summary);
+            }
+            var id = requests.hold(agent, summary, runs, () -> {
+                synchronized (this) {
+                    before.forEach((where, was) -> must(text.stored(commands(where)).equals(was), name(where) + " changed meanwhile, so nothing was done"));
+                    write(after);
+                    return summary;
+                }
+            });
+            return new Change("The user has to agree to this in PCPanel first; get_request tells how it went", id);
+        }
+    }
+
+    private void write(Map<SlotRef, ObjectNode> slots) {
+        step(() -> slots.forEach((where, actions) -> {
+            var place = place(where);
+            var index = place.control(where.control());
+            var commands = text.read(actions);
+            var bank = bankIndex(place, index, where.bank());
+            if (bank == 0) {
+                ok(resource.setControlAssignments(place.serial(), place.profile().getName(), index, where.slot().update(commands)));
+            } else {
+                var banks = copy(place.profile().getBanks().get(index));
+                where.slot().put(banks.getBanks().get(bank - 1), commands.getCommands().isEmpty() ? null : commands);
+                setBanks(place, index, banks);
+            }
+        }));
+    }
+
+    @Nullable
+    private com.getpcpanel.commands.Commands commands(SlotRef where) {
+        var place = place(where);
+        var index = place.control(where.control());
+        must(place.slots(index).contains(where.slot()), where.control() + " has " + (place.slots(index).isEmpty() ? "no actions" : "only " + place.slots(index)));
+        var bank = bankIndex(place, index, where.bank());
+        return bank == 0 ? where.slot().of(place.profile(), index) : where.slot().of(place.profile().getBanks().get(index).getBanks().get(bank - 1));
+    }
+
+    private Place place(SlotRef where) {
+        return places.find(where.serial(), where.profile());
+    }
+
+    private static int bankIndex(Place place, int control, @Nullable String bank) {
+        if (StringUtils.isBlank(bank)) {
+            return 0;
+        }
+        var index = ProfileBanks.indexOf(place.profile().getBanks().get(control), bank);
+        must(index >= 0, "This control has no bank '" + bank + "'; add_bank adds it");
+        return index;
+    }
+
+    private String name(SlotRef where) {
+        var place = place(where);
+        return where.slot().doing() + " " + place.label(place.control(where.control())) + " (" + where.profile()
+               + (StringUtils.isBlank(where.bank()) ? "" : ", bank " + where.bank()) + ")";
+    }
+
+    private String label(ObjectNode action) {
+        return label(action.path(Command.TYPE_PROPERTY).asText());
+    }
+
+    private String label(String type) {
+        var id = catalog.currentId(type);
+        return id == null ? "an action" : "'" + catalog.actions().get(id).label() + "'";
+    }
+
+    // ── A control's settings and outputs ──────────────────────────────────────
+
+    public Change setControlSettings(String device, @Nullable String profile, String control, ObjectNode patch) {
+        catalog.check(patch, catalog.group("settings"), "settings");
+        return changing(() -> {
+            var place = places.find(device, profile);
+            var index = place.control(control);
+            if (patch.hasNonNull("curve")) {
+                curve(patch.get("curve").asText());
+            }
+            var merged = patched(place.profile().getKnobSettings(index), patch, KnobSetting.class);
+            must(merged.getMinTrim() < merged.getMaxTrim(), "minTrim is lower than maxTrim");
+            ok(resource.setControlAssignments(place.serial(), place.profile().getName(), index, new ControlAssignmentsUpdateDto(null, null, null, null, null, merged, null)));
+            return "Changed the settings of " + place.label(index);
+        });
+    }
+
+    public Change setOutput(String device, @Nullable String profile, String control, ObjectNode patch) {
+        catalog.check(patch, catalog.group("output"), "output");
+        return changing(() -> {
+            var place = places.find(device, profile);
+            var index = place.control(control);
+            must(place.descriptor().layout() != null, "This device's lights are set with set_lighting");
+            var now = place.profile().getOutputData().get(index);
+            var merged = patched(now == null ? new OutputSetting() : now, patch, OutputSetting.class);
+            ok(resource.setOutput(place.serial(), place.profile().getName(), index, merged));
+            return "Changed what " + place.label(index) + " shows";
+        });
+    }
+
+    private void curve(String id) {
+        must(id.isBlank() || curveService.library().stream().anyMatch(c -> c.id().equals(id)), "There is no curve '" + id + "'; list_choices curves gives them");
+    }
+
+    /** {@code object} with the fields of {@code patch}; one that is null there goes back to its default. */
+    private <T> T patched(T object, ObjectNode patch, Class<T> type) {
+        ObjectNode tree = mapper.valueToTree(object);
+        tree.remove("logarithmic"); // only repeats which curve it is, in an older spelling
+        patch.fields().forEachRemaining(e -> {
+            if (e.getValue().isNull()) {
+                tree.remove(e.getKey());
+            } else {
+                tree.set(e.getKey(), e.getValue());
+            }
+        });
+        return convert(tree, type);
+    }
+
+    private <T> T convert(JsonNode tree, Class<T> type) {
+        try {
+            return mapper.treeToValue(tree, type);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            throw new AgentException("PCPanel can't read this: " + e.getMessage());
+        }
+    }
+
+    // ── Profiles ──────────────────────────────────────────────────────────────
+
+    /** A new profile, empty or with everything {@code copyOf} has except which apps start it. */
+    public Change createProfile(String device, String name, @Nullable String copyOf) {
+        return changing(() -> {
+            var place = places.find(device, copyOf);
+            var tidy = newProfileName(place, name);
+            must(place.device().getProfiles().size() < MAX_PROFILES, "This device has " + MAX_PROFILES + " profiles already");
+            Profile profile;
+            if (StringUtils.isBlank(copyOf)) {
+                profile = new Profile(tidy, DeviceResource.defaultLightingFor(place.device()));
+            } else {
+                profile = convert(mapper.valueToTree(place.profile()), Profile.class);
+                profile.setName(tidy);
+                profile.setMainProfile(false);
+                profile.setBaseLayer(false);
+                profile.setActivateApplications(new ArrayList<>());
+                profile.setActivationShortcut(null);
+            }
+            place.device().getProfiles().add(profile);
+            saveService.save();
+            broadcaster.resend(place.serial());
+            return "Made profile " + tidy;
+        });
+    }
+
+    private static String newProfileName(Place place, String name) {
+        must(StringUtils.isNotBlank(name), "A profile needs a name");
+        var tidy = SetupImporter.tidyName(name);
+        must(place.device().getProfiles().stream().noneMatch(p -> p.getName().equalsIgnoreCase(tidy)), "There is a profile " + tidy + " already");
+        return tidy;
+    }
+
+    public Change renameProfile(String device, String profile, String name) {
+        return changing(() -> {
+            var place = places.find(device, required(profile, "profile"));
+            var tidy = newProfileName(place, name);
+            ok(resource.renameProfile(place.serial(), place.profile().getName(), tidy));
+            broadcaster.resend(place.serial());
+            return "Renamed profile " + profile + " to " + tidy;
+        });
+    }
+
+    public Change deleteProfile(String device, String profile) {
+        return changing(() -> {
+            var place = places.find(device, required(profile, "profile"));
+            must(!place.isCurrent(), "This profile is in use; switch to another one first");
+            ok(resource.deleteProfile(place.serial(), place.profile().getName()));
+            broadcaster.resend(place.serial());
+            return "Deleted profile " + profile;
+        });
+    }
+
+    public Change orderProfiles(String device, List<String> order) {
+        return changing(() -> {
+            var place = places.find(device, null);
+            order.forEach(name -> places.find(device, required(name, "profile")));
+            ok(resource.reorderProfiles(place.serial(), order));
+            broadcaster.resend(place.serial());
+            return "Changed the order of the profiles";
+        });
+    }
+
+    public Change switchProfile(String device, String profile) {
+        return changing(() -> {
+            var place = places.find(device, required(profile, "profile"));
+            ok(resource.switchProfile(place.serial(), place.profile().getName()));
+            return "Switched to profile " + profile;
+        });
+    }
+
+    /** Null leaves a setting as it is. */
+    public Change setProfileSettings(String device, @Nullable String profile, @Nullable Boolean main, @Nullable Boolean baseLayer,
+            @Nullable List<String> activateApplications, @Nullable Boolean focusBackOnLost) {
+        return changing(() -> {
+            var place = places.find(device, profile);
+            var now = ProfileSettingsDto.from(place.profile());
+            ok(resource.setProfileSettings(place.serial(), now.name(), new ProfileSettingsDto(now.name(), main == null ? now.isMainProfile() : main,
+                    baseLayer == null ? now.isBaseLayer() : baseLayer, focusBackOnLost == null ? now.focusBackOnLost() : focusBackOnLost,
+                    activateApplications == null ? now.activateApplications() : activateApplications)));
+            broadcaster.resend(place.serial());
+            return "Changed the settings of profile " + now.name();
+        });
+    }
+
+    // ── Banks ─────────────────────────────────────────────────────────────────
+
+    /** Gives a control a further, empty bank; banks with one name on several controls are the same bank. */
+    public Change addBank(String device, @Nullable String profile, String control, String bank) {
+        return changing(() -> {
+            var place = places.find(device, profile);
+            var index = place.control(control);
+            must(!place.slots(index).isEmpty(), "This control has no actions");
+            must(StringUtils.isNotBlank(bank), "A bank needs a name");
+            var name = StringUtils.left(bank.strip(), 64);
+            var banks = copy(place.profile().getBanks().get(index));
+            var own = ProfileBanks.name(banks, 0);
+            must(!own.equalsIgnoreCase(name) && ProfileBanks.indexOf(banks, name) < 0, "This control has a bank " + name + " already");
+            must(banks.getBanks().size() < MAX_BANKS, "This control has " + MAX_BANKS + " banks already");
+            banks.setFirstName(own);
+            var added = new Bank();
+            added.setId(UUID.randomUUID().toString());
+            added.setName(name);
+            banks.getBanks().add(added);
+            setBanks(place, index, banks);
+            return "Added bank " + name + " to " + place.label(index);
+        });
+    }
+
+    /** Removes a bank and its actions from a control. Without further banks the control is as before it had any. */
+    public Change removeBank(String device, @Nullable String profile, String control, String bank) {
+        return changing(() -> {
+            var place = places.find(device, profile);
+            var index = place.control(control);
+            var at = bankIndex(place, index, required(bank, "bank"));
+            must(at > 0, "This is the control's first bank, which holds its own actions; put another bank before it with order_banks");
+            var banks = copy(place.profile().getBanks().get(index));
+            banks.getBanks().remove(at - 1);
+            if (banks.getBanks().isEmpty()) {
+                banks.setFirstName(null);
+            }
+            setBanks(place, index, banks);
+            return "Removed bank " + bank + " from " + place.label(index);
+        });
+    }
+
+    public Change renameBank(String device, @Nullable String profile, String bank, String name) {
+        return changing(() -> {
+            var place = places.find(device, profile);
+            must(StringUtils.isNotBlank(name) && name.length() <= 64, "A bank's name has 1 to 64 characters");
+            var response = resource.renameBank(place.serial(), place.profile().getName(), new DeviceResource.BankRenameDto(bank, name));
+            must(response.getStatus() != Response.Status.CONFLICT.getStatusCode(), "There is no bank " + bank + ", or there is a bank " + name + " already");
+            return "Renamed bank " + bank + " to " + name.strip();
+        });
+    }
+
+    public Change orderBanks(String device, @Nullable String profile, List<String> order) {
+        return changing(() -> {
+            var place = places.find(device, profile);
+            ok(resource.orderBanks(place.serial(), place.profile().getName(), order));
+            return "The banks are now in this order: " + String.join(", ", ProfileBanks.order(place.profile()));
+        });
+    }
+
+    private ControlBanks copy(@Nullable ControlBanks banks) {
+        return banks == null ? new ControlBanks() : convert(mapper.valueToTree(banks), ControlBanks.class);
+    }
+
+    private void setBanks(Place place, int index, ControlBanks banks) {
+        ok(resource.setControlAssignments(place.serial(), place.profile().getName(), index, new ControlAssignmentsUpdateDto(null, null, null, null, null, null, banks)));
+    }
+
+    // ── Lights and curves ─────────────────────────────────────────────────────
+
+    public Change setLighting(String device, @Nullable String profile, ObjectNode patch) {
+        return changing(() -> {
+            var place = places.find(device, profile);
+            LightingConfig next = lighting.patched(catalog, place, patch, this::curve);
+            if (place.isCurrent()) {
+                ok(resource.setLighting(place.serial(), next));
+            } else {
+                place.profile().setLightingConfig(next);
+                saveService.save();
+            }
+            return "Changed the lights of profile " + place.profile().getName();
+        });
+    }
+
+    /** Adds a curve to the library, or changes the one of that id for every control using it. */
+    public Change saveCurve(CurveDefinition curve) {
+        must(curve.id() != null && curve.id().matches("[\\w-]{1,64}"), "A curve's id has 1 to 64 letters, digits, - and _");
+        if (curve.mode() == com.getpcpanel.profile.dto.CurveMode.points) {
+            var points = curve.points();
+            must(points.size() >= 2 && points.size() <= 32, "A curve has 2 to 32 points");
+            for (var i = 0; i < points.size(); i++) {
+                var p = points.get(i);
+                must(p.x() >= 0 && p.x() <= 1 && p.y() >= 0 && p.y() <= 1, "A point's x and y are from 0 to 1");
+                must(i == 0 || p.x() > points.get(i - 1).x(), "The points go from low to high x");
+            }
+        } else {
+            must(curve.amount() >= -100 && curve.amount() <= 100, "amount is from -100 to 100");
+        }
+        return changing(() -> {
+            var library = new ArrayList<>(curveService.library());
+            library.removeIf(c -> c.id().equals(curve.id()));
+            must(library.size() < MAX_CURVES, "The library has " + MAX_CURVES + " curves already");
+            library.add(curve);
+            saveService.get().setCurves(Curves.userCurves(library));
+            saveService.save();
+            return "Saved curve " + curve.name();
+        });
+    }
+
+    /** Removes a curve from the library; a built-in one goes back to how it was, and controls using another run straight through. */
+    public Change deleteCurve(String id) {
+        return changing(() -> {
+            var library = new ArrayList<>(saveService.get().getCurves());
+            must(library.removeIf(c -> c.id().equals(id)), "There is no curve of your own '" + id + "'");
+            saveService.get().setCurves(library);
+            saveService.save();
+            return "Removed curve " + id;
+        });
+    }
+
+    // ── Undo ──────────────────────────────────────────────────────────────────
+
+    /** Takes back the last change an agent made, if nothing changed since. */
+    public Change undo() {
+        synchronized (this) {
+            var last = steps.peekFirst();
+            must(last != null, "There is no change of yours to take back");
+            if (!saveService.undo(last)) {
+                throw new AgentException("Something else changed since your last change, so only the user can take it back, in PCPanel");
+            }
+            steps.removeFirst();
+            return Change.done("Took back: " + String.join("; ", saveService.lastChange()));
+        }
+    }
+
+    private Change changing(Supplier<String> change) {
+        synchronized (this) {
+            var result = new String[1];
+            step(() -> result[0] = change.get());
+            return Change.done(result[0]);
+        }
+    }
+
+    /** Makes a change as an undo step of its own, and remembers it for {@link #undo()}. */
+    @SuppressWarnings("ObjectEquality")
+    private void step(Runnable change) {
+        saveService.checkpoint();
+        var before = saveService.lastStep();
+        try {
+            change.run();
+        } finally {
+            saveService.checkpoint();
+            var now = saveService.lastStep();
+            if (now != null && now != before) {
+                steps.addFirst(now);
+                while (steps.size() > MAX_STEPS) {
+                    steps.removeLast();
+                }
+            }
+        }
+    }
+
+    private static void ok(Response response) {
+        if (response.getStatus() >= 400) {
+            log.warn("A change an agent asked for was refused: {}", response.getStatus());
+            throw new AgentException("PCPanel refused this change");
+        }
+    }
+
+    private static String required(@Nullable String value, String what) {
+        must(StringUtils.isNotBlank(value), "Say which " + what);
+        return value;
+    }
+
+    private static void must(boolean right, String otherwise) {
+        if (!right) {
+            throw new AgentException(otherwise);
+        }
+    }
+}

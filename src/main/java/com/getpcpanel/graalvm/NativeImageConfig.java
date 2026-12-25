@@ -122,6 +122,9 @@ import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.alerts.AlertResource;
+import com.getpcpanel.agent.dto.AgentStateDto;
+import com.getpcpanel.agent.rest.AgentResource;
+import com.getpcpanel.rest.model.ws.WsAgentRequestsEvent;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
 import com.getpcpanel.rest.model.ws.WsIntegrationStatusEvent;
 import com.getpcpanel.profile.setup.dto.SetupExport;
@@ -568,6 +571,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         // Pushed over the WebSocket as "alerts_lit"; not reached by the REST or Command walks.
         WsAlertsLitEvent.class,
         WsIntegrationStatusEvent.class,
+        WsAgentRequestsEvent.class,
+        AgentStateDto.class,
+        AgentResource.Result.class,
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.
         WsBrightnessOwnerEvent.class,
         WsBanksChangedEvent.class,

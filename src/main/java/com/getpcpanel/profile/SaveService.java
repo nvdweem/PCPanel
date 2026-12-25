@@ -296,6 +296,25 @@ public class SaveService {
         return done;
     }
 
+    /** The last step {@link #undo()} would take back, to recognize it later with {@link #undo(Object)}; null when there is none. */
+    @Nullable
+    public synchronized Object lastStep() {
+        return undo.peekFirst();
+    }
+
+    /** Takes back {@code step} if it is still the last one (nothing else changed since), else does nothing and answers false. */
+    @SuppressWarnings("ObjectEquality")
+    public boolean undo(Object step) {
+        synchronized (this) {
+            writePending();
+            if (undo.peekFirst() != step || !step(undo, redo)) {
+                return false;
+            }
+        }
+        announceHistory();
+        return true;
+    }
+
     /** Re-applies the change {@link #undo()} took back. */
     public boolean redo() {
         boolean done;
