@@ -78,7 +78,7 @@ public class FeedbackService {
     static final long TICK_MILLIS = 100;
     /** The default of a timecode display: the time of day, as the hours, minutes and seconds of a Mackie timecode. */
     static final String TIME_FORMAT = " %02d%02d%02d   ";
-    /** A segment display this short shows the running bank by default, a longer one the time. */
+    /** A segment display this short is blank by default, a longer one shows the time. */
     static final int SHORT_SEGMENTS = 3;
     static final String DEFAULT_DISPLAY = "{{ name }}";
     /** What a display shows for a notification that has no text of its own. */
@@ -489,9 +489,7 @@ public class FeedbackService {
         var template = setting == null ? null : setting.getText();
         if (StringUtils.isBlank(template)) {
             if (output.controlKind() == ControlKind.segmentDisplay && output.width() > 0 && output.width() <= SHORT_SEGMENTS) {
-                // a few digits (an assignment display): the start of the running bank's name, blank without banks
-                var bank = baseLayer.activeBankName(serial, profile, attachedControl(out).orElse(output.index()));
-                return bank == null ? "" : StringUtils.left(bank, output.width()).toUpperCase(Locale.ROOT);
+                return "";
             }
             if (output.controlKind() == ControlKind.segmentDisplay) {
                 var now = LocalTime.now();

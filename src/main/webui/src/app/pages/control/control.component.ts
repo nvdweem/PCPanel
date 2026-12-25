@@ -1029,7 +1029,7 @@ export class ControlComponent {
     if (display) {
       const context = { serial: this.serial(), control: idx, slot: 'display' }; // renders as the device does: for its fader
       fields.push(display.kind === 'segmentDisplay'
-        ? { key: 'text', label: 'Shows', placeholder: 'The time, or the running bank on a short one', context }
+        ? { key: 'text', label: 'Shows', placeholder: 'The time, on a display long enough for it', context }
         : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader', context, lines: (display.lines ?? 1) > 1 ? display.lines : undefined });
     }
     if (d.lightOutputs.some(l => l.index === idx)) {

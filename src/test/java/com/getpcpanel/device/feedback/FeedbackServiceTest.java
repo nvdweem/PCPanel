@@ -257,13 +257,14 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void aShortSegmentDisplayShowsTheRunningBank() {
-        service.refresh();
-        assertEquals("", outputs.texts.get(ASSIGN), "no banks: blank");
-
+    void aShortSegmentDisplayIsBlankUntilItIsGivenAText() {
         profile.getBanks().put(FADER, new com.getpcpanel.profile.dto.ControlBanks("Focus", java.util.List.of(new com.getpcpanel.profile.dto.Bank("d", "Discord", null, null))));
         service.refresh();
-        assertEquals("FO", outputs.texts.get(ASSIGN));
+        assertEquals("", outputs.texts.get(ASSIGN));
+
+        profile.getOutputData().put(ASSIGN, new OutputSetting("{{ bank.name }}", null));
+        service.refresh();
+        assertEquals("{{ bank.name }}", outputs.texts.get(ASSIGN));
     }
 
     @Test
