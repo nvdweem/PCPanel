@@ -6,7 +6,8 @@ import { MidiStatusService } from '../../features/midi-device/midi-status.servic
 import { SettingsService } from '../../services/settings.service';
 import { PlatformService } from '../../services/platform.service';
 import { DebugService } from '../../services/debug.service';
-import { IconComponent, SpinnerComponent } from '../../ui';
+import { copyText } from '../../services/copy-text';
+import { IconComponent, SpinnerComponent, ToastService } from '../../ui';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
 import { TemplateAssignmentsComponent } from '../../devices/visual/template-assignments.component';
 import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
@@ -23,6 +24,9 @@ const MAX_DEVICE_ZOOM = 1.5;
 /** Below this the controls get too small to use, so the stage scrolls instead of shrinking further. */
 const MIN_DEVICE_ZOOM = 0.6;
 
+/** The rules of packaging/linux/70-pcpanel.rules as one line, written and loaded in one go. */
+const LINUX_ACCESS_COMMAND = `echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules && sudo udevadm control --reload-rules && sudo udevadm trigger`;
+
 @Component({
   selector: 'app-home',
   standalone: true,
@@ -38,6 +42,8 @@ export class HomeComponent {
   private readonly facade = inject(SelectedDeviceService);
   private readonly settings = inject(SettingsService);
   private readonly platform = inject(PlatformService);
+  private readonly toast = inject(ToastService);
+  readonly linuxAccessCommand = LINUX_ACCESS_COMMAND;
   private readonly debug = inject(DebugService);
   private readonly router = inject(Router);
   private readonly views = inject(ControlViewService);
@@ -161,5 +167,11 @@ export class HomeComponent {
     if (e.slot) queryParams['slot'] = e.slot;            // open a specific press/double-press tab
     if (e.profile) queryParams['profile'] = e.profile;   // edit the base-layer profile instead of the active one
     this.router.navigate(['/control', serial, controlRouteIndex(e)], Object.keys(queryParams).length ? { queryParams } : {});
+  }
+
+  copyLinuxAccessCommand(): void {
+    copyText(LINUX_ACCESS_COMMAND).then(
+      () => this.toast.show('Copied'),
+      () => this.toast.show('Could not copy', { kind: 'error' }));
   }
 }

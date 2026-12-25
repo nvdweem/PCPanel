@@ -17,7 +17,9 @@
         @if (os() === 'linux') {
           <div class="empty-hint">
             <div class="empty-hint-title">Plugged in but not showing up?</div>
-            <div class="empty-hint-body">Linux needs a one-time udev rule so PCPanel can open the device — without it the device is detected but won't connect. The <strong>.deb</strong> installs it automatically; for the <strong>Flatpak</strong> or <strong>AppImage</strong> add the rule from the setup guide yourself, then simply <strong>unplug the PCPanel and plug it back in</strong> — no restart needed.</div>
+            <div class="empty-hint-body">Linux blocks the PCPanel until you allow it once. Paste this command in a terminal, then <strong>unplug the PCPanel and plug it back in</strong>. The <strong>.deb</strong> does this for you.</div>
+            <code class="empty-hint-cmd">{{ linuxAccessCommand }}</code>
+            <button class="pc-btn empty-hint-copy" (click)="copyLinuxAccessCommand()"><pc-icon name="copy" [size]="13"></pc-icon> Copy command</button>
             <a class="empty-hint-link" href="https://pcpanel.app/linux/" target="_blank" rel="noopener noreferrer">Linux setup guide <pc-icon name="external-link" [size]="12"></pc-icon></a>
           </div>
         }

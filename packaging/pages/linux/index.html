@@ -53,18 +53,9 @@ device node, but the node is still owned <code>root:root</code> with mode <code>
 logged-in user permission to open it. Without it the log repeats <code>Unable to open device … will keep retrying</code> and the UI shows
 the "No PCPanel connected" empty state even though the device was detected. Set the access up yourself:</p>
 <ol>
-<li>Allow the software to access the device:
-   <pre class="highlight"><code class="language-shell">sudoedit /etc/udev/rules.d/70-pcpanel.rules</code></pre></li>
-<li>Add the following lines:
-   <pre class="highlight"><code class="language-properties">KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="eb52", TAG+="uaccess"
-KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="a3c4", TAG+="uaccess"
-KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="a3c5", TAG+="uaccess"</code></pre>
-   These grant your user access to the device's hidraw node (<code>/dev/hidrawN</code>). Without them the device is
-   detected but never opens (<code>Unable to open device …</code> in the log).</li>
-<li>Load the rule and <strong>unplug the PCPanel and plug it back in</strong>:
-   <pre class="highlight"><code class="language-shell">sudo udevadm control --reload-rules</code></pre>
-   (To apply it without replugging, run <code>sudo udevadm trigger</code> instead of unplugging.)</li>
-<li>(Optional) Make the software startup automatically. Add the <code>quiet</code> parameter when you do: it marks the launch as one your system performed at login, so if PCPanel is somehow started twice the second start does not open the interface in your browser.</li>
+<li>Paste this in a terminal. It writes the rule to <code>/etc/udev/rules.d/70-pcpanel.rules</code> and loads it:
+   <pre class="highlight"><code class="language-shell">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code></pre></li>
+<li><strong>Unplug the PCPanel and plug it back in.</strong></li>
 </ol>
 <p>If it still doesn't work, try restarting your computer (logging out is not enough).</p>
 <p>The software depends on:</p>
@@ -216,33 +207,23 @@ flatpak override --user --env=PCPANEL_ROOT=/var/data/pcpanel \
 <p>For autostart units (see below) add the same variable to the unit's environment (<code>Environment=PCPANEL_ROOT=…</code> for systemd,
 or an <code>env</code> prefix in the <code>Exec=</code> line for XDG autostart).</p>
 <h2 id="autostart-on-login">Autostart on login</h2>
-<p>There is no installer on Linux, so autostart is set up manually. Add the <code>quiet</code> argument: it marks the launch as one
-your system performed at login, so a session that starts PCPanel twice does not open the interface in your browser.
-Pick whichever fits your setup:</p>
-<h3 id="xdg-autostart-most-desktops-gnome-kde-xfce">XDG autostart (most desktops: GNOME, KDE, XFCE, …)</h3>
-<p>Create <code>~/.config/autostart/pcpanel.desktop</code>:</p>
+<p>Turn on <strong>Start automatically</strong> in the welcome screen, or later under Settings → General (version 3.0 and newer). PCPanel then
+starts in the system tray when you sign in. It works for the Flatpak, the AppImage and the <code>.deb</code>, on every desktop that
+follows the XDG autostart standard (GNOME, KDE, XFCE, …). Start an AppImage once by hand after moving it, and the registration follows.</p>
+<p>The switch writes <code>~/.config/autostart/com.getpcpanel.PCPanel.desktop</code>, the same entry your desktop's own autostart settings
+use, so you can also change it there. Remove that file if you uninstall PCPanel.</p>
+<h3 id="autostart-by-hand">By hand</h3>
+<p>For an older version, create that file yourself:</p>
 <pre class="highlight"><code class="language-ini">[Desktop Entry]
 Type=Application
 Name=PCPanel
-Exec=pcpanel quiet
+Exec=flatpak run com.getpcpanel.PCPanel quiet
 Icon=com.getpcpanel.PCPanel
 X-GNOME-Autostart-enabled=true</code></pre>
-<p>(If you installed manually instead of via the <code>.deb</code>, replace <code>pcpanel</code> with the full path to the executable, e.g.
-<code>/opt/pcpanel/PCPanel quiet</code>.)</p>
-<h3 id="flatpak">Flatpak</h3>
-<p><code>flatpak install</code> cannot enable autostart itself (the sandbox can't write to the host's autostart directory during
-install), so set it up once afterwards with either:</p>
-<ul>
-<li><strong>Your desktop's autostart settings</strong> — GNOME (Tweaks → <em>Startup Applications</em>), KDE (<em>System Settings → Autostart →
-  Add Application</em>), XFCE (<em>Session and Startup</em>): add <strong>PCPanel</strong> from the app list.</li>
-<li><strong>A host autostart file</strong> — create <code>~/.config/autostart/com.getpcpanel.PCPanel.desktop</code> (this lives on the host, not
-  in the sandbox) using the XDG template above but with:</li>
-</ul>
-<pre class="highlight"><code class="language-ini">Exec=flatpak run com.getpcpanel.PCPanel quiet</code></pre>
-<p>The <code>quiet</code> argument marks the launch as one your system performed at login, so a second start does not open the
-interface in your browser.</p>
+<p>For the <code>.deb</code> use <code>Exec=pcpanel quiet</code>, for an AppImage its full path followed by <code>quiet</code>. The <code>quiet</code>
+argument marks the launch as one your system performed at login, so a second start does not open the interface in your browser.</p>
 <h3 id="systemd-user-service">systemd user service</h3>
-<p>Create <code>~/.config/systemd/user/pcpanel.service</code>:</p>
+<p>Use this instead of <em>Start automatically</em>, not next to it. Create <code>~/.config/systemd/user/pcpanel.service</code>:</p>
 <pre class="highlight"><code class="language-ini">[Unit]
 Description=PCPanel
 After=graphical-session.target

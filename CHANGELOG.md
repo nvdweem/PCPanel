@@ -49,6 +49,8 @@
 - (macOS) PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs. The Apple Silicon download asked for a macOS update on anything older than macOS 26 (Tahoe), and the Intel download on anything older than macOS 15 (Sequoia).
 - PCPanel takes about 30 MB less disk space, and uses a little less memory, mostly after you close its window or browser tab.
 - The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.
+- **Linux: PCPanel can start by itself when you sign in.** Turn on *Start automatically* in the welcome screen or under Settings → General. It works for the Flatpak, the AppImage and the `.deb`.
+- **Linux: easier first setup.** When your PCPanel is plugged in but doesn't show up, the start page has one command to copy that gives you access to it, and the download page now lists every step from installing to starting.
 
 ## [2.6.0]
 

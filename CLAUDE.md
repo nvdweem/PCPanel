@@ -217,6 +217,10 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
     `ProcessBuilder` rejects as an argument on Windows) — no JNA, so nothing to register for the native
     image beyond the two DTOs. Supported only in an installed Windows build (the value points at the
     running exe); refused while the elevated task exists, so the two registrations never coexist.
+    On Linux the same endpoint and switch (labeled **Start automatically**) are `LinuxAutostart`: the XDG entry
+    `~/.config/autostart/com.getpcpanel.PCPanel.desktop`, for the Flatpak (`flatpak run`, needs the manifest's
+    `xdg-config/autostart:create` grant and is unsupported without it), the AppImage (`$APPIMAGE`, followed on startup
+    when the file was moved) and the native executable.
   - **AppImage** (`AppImageUpdater`, `$APPIMAGE` set): runs the bundled `appimageupdatetool -O -r
     "$APPIMAGE"` (zsync delta, in place) then relaunches via `UpdaterRestart`. The AppImage carries
     `gh-releases-zsync` update-info baked at build time (`appimagetool -u`) and the companion `.zsync` is

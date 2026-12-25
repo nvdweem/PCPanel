@@ -13,7 +13,13 @@
     return '<div class="cmd"><code id="' + id + '">' + esc(text) + '</code><button type="button" data-copy="' + id + '">Copy</button></div>';
   }
 
-  var udev = 'Give your user access to the PCPanel once with a udev rule, as the <a href="' + LINUX + '">Linux guide</a> shows.';
+  // The same rule as packaging/linux/70-pcpanel.rules, on one line.
+  var udev = '<b>Give yourself access to the PCPanel.</b> Linux blocks it until you do this once; it asks for your password.' + cmd(
+    'echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"\' | sudo tee /etc/udev/rules.d/70-pcpanel.rules' +
+    ' && sudo udevadm control --reload-rules && sudo udevadm trigger') + 'Then unplug the PCPanel and plug it back in. Stuck? See the <a href="' + LINUX + '">Linux guide</a>.';
+  var terminal = 'Open the app called <b>Terminal</b> (or Konsole). Paste commands there with <b>Ctrl+Shift+V</b> and press Enter.';
+  var login = 'To have it start by itself, turn on <b>Start automatically</b> in the welcome screen (version 3.0 and newer), or later in Settings → General. ' +
+    'PCPanel lives in the system tray, next to the clock: click its icon to open it.';
   var macSteps = function (file) {
     return [
       'Open <span class="file-name">' + esc(file) + '</span> and drag <b>PCPanel</b> to Applications.',
@@ -34,21 +40,27 @@
     'mac-intel': ['macOS (Intel)', /x86_64\.dmg$/i, macSteps],
     'appimage': ['Linux (AppImage)', /x86_64\.AppImage$/i, function (file) {
       return [
-        'Make it executable and start it:' + cmd('chmod +x ' + file + ' && ./' + file),
+        terminal,
         udev,
+        'Start PCPanel. The first time, it opens in your browser:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && chmod +x ' + file + ' && setsid -f ./' + file),
+        login,
         'New versions install themselves from the notification in the app.'
       ];
     }],
     'deb': ['Debian / Ubuntu', /_amd64\.deb$/i, function (file) {
       return [
         'Install it, which also gives your user access to the PCPanel:' + cmd('sudo apt install ./' + file),
-        'Start <b>PCPanel</b> from your applications menu.'
+        'Start <b>PCPanel</b> from your applications menu. The first time, it opens in your browser.',
+        login
       ];
     }],
     'flatpak': ['Linux (Flatpak bundle)', /\.flatpak$/i, function (file) {
       return [
-        'Install it:' + cmd('flatpak install --user ./' + file),
+        terminal,
+        'Install it:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && flatpak install --user ./' + file),
         udev,
+        'Start <b>PCPanel</b> from your applications menu, or with:' + cmd('setsid -f flatpak run com.getpcpanel.PCPanel'),
+        login,
         'To get new versions through your software center, install from the PCPanel Flatpak repository instead, as the <a href="/#download">download options</a> show.'
       ];
     }]

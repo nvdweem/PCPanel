@@ -205,6 +205,11 @@ nav.links a.active::after, nav.links a[aria-current="page"]::after { content:"";
 .cmd code { flex:1; min-width:0; border:0; border-radius:0; background:none; padding:12px 14px; font-size:13.5px; overflow-x:auto; white-space:pre; color:var(--text-soft); }
 .cmd button { cursor:pointer; background:var(--raised); color:var(--text-2); border:0; border-left:1px solid var(--line); padding:0 16px; font:500 13px/1 var(--font-ui); }
 .cmd button:hover { color:var(--text-1); }
+.howto { counter-reset:step; list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+.howto > li { counter-increment:step; position:relative; padding-left:40px; color:var(--text-2); font-size:15px; }
+.howto > li::before { content:counter(step); position:absolute; left:0; top:-1px; width:26px; height:26px; display:grid; place-items:center; border-radius:50%; background:var(--accent-tint); border:1px solid var(--accent-border); color:var(--accent-text); font:600 13px/1 var(--font-ui); }
+.howto b { color:var(--text-1); font-weight:600; }
+.howto .cmd { margin:10px 0; }
 .method p.sub { margin-top:14px; font-size:14px; }
 .dl-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; padding:16px 26px 14px; border-top:1px solid var(--line); color:var(--text-2); font-size:14px; }
 .dl-foot .mono { font-family:var(--font-mono); font-size:13px; }
