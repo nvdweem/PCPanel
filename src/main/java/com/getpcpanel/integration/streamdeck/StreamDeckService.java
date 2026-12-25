@@ -3,6 +3,7 @@ package com.getpcpanel.integration.streamdeck;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,6 +24,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import one.util.streamex.StreamEx;
 
 /**
  * Presses actions on Stream Deck's MCP Deck, through the MCP server the Stream Deck app ships. Nothing runs while the
@@ -64,22 +66,38 @@ public class StreamDeckService {
         }
     }
 
-    /** Presses the action in the background, the way a key on a Stream Deck does; done once Stream Deck answered or failed to. */
-    public CompletableFuture<Void> press(String actionId, String name) {
-        return CompletableFuture.runAsync(() -> pressNow(actionId, name), presses);
+    /**
+     * How a press went.
+     *
+     * @param result {@link StreamDeckState#ready} when Stream Deck pressed it, else what stood in the way
+     * @param before the action as it was right before the press; empty when it is not on the deck
+     */
+    public record Press(StreamDeckState result, Optional<StreamDeckAction> before) {
     }
 
-    synchronized void pressNow(String actionId, String name) {
+    /** Presses the action in the background, the way a key on a Stream Deck does; done once Stream Deck answered or failed to. */
+    public CompletableFuture<Press> press(String actionId, String name) {
+        return CompletableFuture.supplyAsync(() -> pressNow(actionId, name), presses);
+    }
+
+    synchronized Press pressNow(String actionId, String name) {
         try {
-            withClient(deck -> {
+            return new Press(StreamDeckState.ready, withClient(deck -> {
+                var before = StreamEx.of(deck.actions()).findFirst(a -> a.id().equals(actionId));
                 deck.press(actionId);
-                return true;
-            });
+                return before;
+            }));
         } catch (NotAvailableException e) {
             log.warn("Stream Deck action '{}' not pressed: {}", name, e.state);
+            return new Press(e.state, Optional.empty());
         } catch (StreamDeckException e) {
             log.warn("Stream Deck action '{}' not pressed: {}", name, e.getMessage());
+            return new Press(stateOf(e), Optional.empty());
         }
+    }
+
+    private static StreamDeckState stateOf(StreamDeckException e) {
+        return e.getReason() == Reason.deckOff ? StreamDeckState.deckOff : StreamDeckState.unavailable;
     }
 
     public synchronized Deck deck() {
@@ -89,7 +107,7 @@ public class StreamDeckService {
             return new Deck(e.state);
         } catch (StreamDeckException e) {
             log.debug("Could not list the Stream Deck actions: {}", e.getMessage());
-            return new Deck(e.getReason() == Reason.deckOff ? StreamDeckState.deckOff : StreamDeckState.unavailable);
+            return new Deck(stateOf(e));
         }
     }
 

@@ -88,6 +88,8 @@ export interface CommandDef {
   kinds: CommandKind[];
   integration?: Integration;
   icon: IconName;
+  /** What it does, shown under its name in the picker. */
+  description?: string;
   levelReadable?: boolean;
   buildEmpty: () => Record<string, any>;
   fields: FieldDef[];

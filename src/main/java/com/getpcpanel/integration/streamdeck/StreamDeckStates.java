@@ -8,6 +8,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 import com.getpcpanel.integration.streamdeck.StreamDeckService.Deck;
@@ -36,6 +37,8 @@ public class StreamDeckStates {
     /** Looking for a Stream Deck that is not there lists the running processes, so that happens less often. */
     static final long RETRY_MILLIS = 5_000;
     static final long RENEW_MILLIS = 30_000;
+    static final int PRESS_READS = 8;
+    private static final long PRESS_READ_MILLIS = 40;
     private static final long STOP = -1;
     private static final Deck UNKNOWN = new Deck(StreamDeckState.unavailable, List.of());
 
@@ -81,11 +84,21 @@ public class StreamDeckStates {
         start();
     }
 
-    /** Reads right after a press, once the plugin has had time to react, so the light follows the button at once. */
-    public void refreshSoon() {
-        if (reading.get()) {
-            schedule(this::read, 40);
-            schedule(this::read, 200);
+    /**
+     * Reads the deck after a press until the action changed state, so lights follow the button at once, and then hands
+     * over the action as it is now. One that keeps its state is handed over after {@link #PRESS_READS} reads.
+     */
+    public void afterPress(StreamDeckAction before, Consumer<StreamDeckAction> done) {
+        schedule(() -> readAfterPress(before, done, PRESS_READS), PRESS_READ_MILLIS);
+    }
+
+    void readAfterPress(StreamDeckAction before, Consumer<StreamDeckAction> done, int readsLeft) {
+        read();
+        var now = StreamEx.of(deck.actions()).findFirst(a -> a.id().equals(before.id())).orElse(before);
+        if (before.states().size() < 2 || now.state() != before.state() || readsLeft <= 1) {
+            done.accept(now);
+        } else {
+            schedule(() -> readAfterPress(before, done, readsLeft - 1), PRESS_READ_MILLIS);
         }
     }
 
@@ -144,7 +157,7 @@ public class StreamDeckStates {
         return clock.getAsLong() - lastAsked;
     }
 
-    private void schedule(Runnable task, long millis) {
+    void schedule(Runnable task, long millis) {
         try {
             timer.schedule(task, millis, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException e) {

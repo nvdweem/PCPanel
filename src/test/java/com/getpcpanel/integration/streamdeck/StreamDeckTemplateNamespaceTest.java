@@ -23,9 +23,9 @@ class StreamDeckTemplateNamespaceTest {
     private static Root root(TemplateScope scope) {
         var states = Mockito.mock(StreamDeckStates.class);
         Mockito.when(states.deck()).thenReturn(new Deck(StreamDeckState.ready, List.of(
-                new StreamDeckAction("a", "", "Toggle Mute", 0, 0, 1, List.of("Off", "")),
-                new StreamDeckAction("b", "Site", "Website", 0, 1, 0, List.of("")),
-                new StreamDeckAction("c", "Site", "Website", 1, 0, 0, List.of("")))));
+                new StreamDeckAction("a", "", "Toggle Mute", "", 0, 0, 1, List.of("Off", "")),
+                new StreamDeckAction("b", "Site", "Website", "", 0, 1, 0, List.of("")),
+                new StreamDeckAction("c", "Site", "Website", "", 1, 0, 0, List.of("")))));
         return new Root(states, scope);
     }
 

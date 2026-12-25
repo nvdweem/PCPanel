@@ -26,7 +26,7 @@ class StreamDeckClientTest {
     void listsTheKeysAndLeavesDialsOut() throws Exception {
         try (var client = connect(new FakeStreamDeck(tool -> FakeStreamDeck.TWO_ACTIONS), 5_000)) {
             assertEquals(List.of("b", "a"), client.actions().stream().map(StreamDeckAction::id).toList());
-            assertEquals(new StreamDeckAction("a", "", "Toggle Mute", 0, 0, 1, List.of("Off", "")), client.actions().get(1));
+            assertEquals(new StreamDeckAction("a", "", "Toggle Mute", "", 0, 0, 1, List.of("Off", "")), client.actions().get(1));
         }
     }
 

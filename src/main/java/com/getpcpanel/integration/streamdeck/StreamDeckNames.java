@@ -31,6 +31,13 @@ public final class StreamDeckNames {
                 : IntStreamEx.ofIndices(action.states()).mapToObj(i -> StringUtils.defaultIfBlank(action.states().get(i), "State " + (i + 1))).toList();
     }
 
+    /** "Toggle Mute · State 2"; just the name for an action with a single state. */
+    public static String nameAndState(StreamDeckAction action) {
+        var names = states(action);
+        var state = action.state();
+        return state >= 0 && state < names.size() ? name(action) + " · " + names.get(state) : name(action);
+    }
+
     /** The actions by name; those that share one have their position added. */
     static Map<String, StreamDeckAction> byName(List<StreamDeckAction> actions) {
         var shared = StreamEx.of(actions).map(StreamDeckNames::name).distinct(2).toSet();

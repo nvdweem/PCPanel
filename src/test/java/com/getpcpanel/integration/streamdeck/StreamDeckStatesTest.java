@@ -2,8 +2,11 @@ package com.getpcpanel.integration.streamdeck;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -24,6 +27,7 @@ import jakarta.enterprise.event.Event;
 class StreamDeckStatesTest {
     private final AtomicLong now = new AtomicLong();
     private final AtomicInteger fired = new AtomicInteger();
+    private final Queue<Runnable> scheduled = new ArrayDeque<>();
     private Deck deck;
     private StreamDeckStates states;
 
@@ -32,6 +36,7 @@ class StreamDeckStatesTest {
     void setUp() {
         now.set(1_000_000);
         fired.set(0);
+        scheduled.clear();
         deck = mute(0);
         var service = Mockito.mock(StreamDeckService.class);
         Mockito.when(service.deck()).thenAnswer(i -> deck);
@@ -42,13 +47,18 @@ class StreamDeckStatesTest {
             void start() {
                 // The tests make the rounds themselves.
             }
+
+            @Override
+            void schedule(Runnable task, long millis) {
+                scheduled.add(task);
+            }
         };
     }
 
     private static Deck mute(int state) {
         return new Deck(StreamDeckState.ready, List.of(
-                new StreamDeckAction("mute", "", "Toggle Mute", 0, 0, state, List.of("", "")),
-                new StreamDeckAction("site", "", "Website", 0, 1, 0, List.of(""))));
+                new StreamDeckAction("mute", "", "Toggle Mute", "", 0, 0, state, List.of("", "")),
+                new StreamDeckAction("site", "", "Website", "", 0, 1, 0, List.of(""))));
     }
 
     @Test
@@ -84,6 +94,31 @@ class StreamDeckStatesTest {
         assertEquals(2, fired.get(), "the lights are made to ask again, once");
         now.addAndGet(StreamDeckStates.RENEW_MILLIS);
         assertEquals(-1, states.tick());
+    }
+
+    @Test
+    void afterAPressTheNewStateIsHandedOverOnceItIsThere() {
+        var shown = new ArrayList<String>();
+        states.afterPress(deck.actions().getFirst(), now -> shown.add(StreamDeckNames.nameAndState(now)));
+        scheduled.remove().run();
+        assertEquals(List.of(), shown, "the plugin has not reacted yet");
+        deck = mute(1);
+        scheduled.remove().run();
+        assertEquals(List.of("Toggle Mute · State 2"), shown);
+        assertEquals(0, scheduled.size());
+    }
+
+    @Test
+    void anActionThatKeepsItsStateIsHandedOverAsWell() {
+        var shown = new ArrayList<String>();
+        states.afterPress(deck.actions().getFirst(), now -> shown.add(StreamDeckNames.nameAndState(now)));
+        for (var i = 0; i < StreamDeckStates.PRESS_READS; i++) {
+            scheduled.remove().run();
+        }
+        states.afterPress(deck.actions().getLast(), now -> shown.add(StreamDeckNames.nameAndState(now)));
+        scheduled.remove().run();
+        assertEquals(List.of("Toggle Mute · State 1", "Website"), shown);
+        assertEquals(0, scheduled.size());
     }
 
     @Test

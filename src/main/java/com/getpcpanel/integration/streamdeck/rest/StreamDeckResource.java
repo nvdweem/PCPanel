@@ -33,6 +33,6 @@ public class StreamDeckResource {
     }
 
     static StreamDeckActionDto toDto(StreamDeckAction action) {
-        return new StreamDeckActionDto(action.id(), StreamDeckNames.name(action), StreamDeckNames.position(action), StreamDeckNames.states(action), action.state());
+        return new StreamDeckActionDto(action.id(), StreamDeckNames.name(action), action.description(), StreamDeckNames.position(action), StreamDeckNames.states(action), action.state());
     }
 }

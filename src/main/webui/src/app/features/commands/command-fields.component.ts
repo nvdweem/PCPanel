@@ -665,7 +665,7 @@ export class CommandFieldsComponent {
   readonly streamDeckHint = computed<string | null>(() => {
     const next = this.data.streamDeckNextStep();
     const chosen = this.command()['actionId'];
-    if (next || !chosen || !this.data.streamDeckConnected() || this.streamDeckAction()) return next;
+    if (next || !chosen || !this.data.streamDeckConnected() || this.streamDeckAction()) return next || this.streamDeckAction()?.description || null;
     return 'This action was taken off the MCP Deck. Choose another, or put it back in Stream Deck.';
   });
 

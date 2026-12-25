@@ -80,7 +80,7 @@ public class StreamDeckClient implements AutoCloseable {
             // Only keys can be pressed; Stream Deck refuses dials.
             if ("Keypad".equals(action.path("controller").asText())) {
                 actions.add(new StreamDeckAction(action.path("id").asText(), action.path("title").asText(""), action.path("type_name").asText(""),
-                        action.path("row").asInt(), action.path("col").asInt(), action.path("current_state").asInt(), states(action)));
+                        action.path("description").asText(""), action.path("row").asInt(), action.path("col").asInt(), action.path("current_state").asInt(), states(action)));
             }
         }
         return List.copyOf(actions);

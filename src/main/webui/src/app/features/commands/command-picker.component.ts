@@ -61,7 +61,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
             </div>
             @for (def of g.rows; track def.type + def.label) {
               <button class="row" [class.offline]="g.offline || g.unsupported" [disabled]="g.unsupported" (click)="choose(def)">
-                <span>{{ def.label }}</span>
+                <span class="row-main">{{ rowLabel(def) }}@if (def.description) { <span class="row-desc">{{ def.description }}</span> }</span>
               </button>
             }
           } @empty {
@@ -100,6 +100,8 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
     .grp-name { text-transform: uppercase; }
     .grp-status { margin-left: auto; letter-spacing: 0.06em; text-transform: uppercase; }
     .row { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-soft); font-size: 12.5px; padding: 7px 9px 7px 18px; border-radius: var(--r-sm); cursor: pointer; }
+    .row-main { min-width: 0; }
+    .row-desc { display: block; font-size: 11px; color: var(--text-3); margin-top: 2px; }
     .row:hover { background: var(--accent-tint-soft); color: var(--accent-text); }
     .row.offline { color: var(--text-3); }
     .row:disabled { cursor: not-allowed; }
@@ -191,8 +193,17 @@ export class CommandPickerComponent {
     return defs.flatMap(def => actions.map(a => ({
       ...def,
       label: shared(a.name) ? `${a.name} (${a.position})` : a.name,
+      description: a.description,
       buildEmpty: () => ({ ...def.buildEmpty(), actionId: a.id, actionName: a.name }),
     })));
+  }
+
+  /** The command's name as it reads under its group's header: "Discord — join voice" is "Join voice" there. */
+  rowLabel(def: CommandDef): string {
+    const at = def.category === 'integration' ? def.label.indexOf(' — ') : -1;
+    if (at < 0) return def.label;
+    const name = def.label.slice(at + 3);
+    return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
   choose(def: CommandDef): void {

@@ -78,7 +78,16 @@ class StreamDeckServiceTest {
         assertEquals(StreamDeckState.ready, service.deck().state());
         service.pressNow("a", "Mute");
         assertEquals(1, app.starts);
-        assertEquals(List.of("action_list_executable", "action_execute:a"), server.calls);
+        assertEquals(List.of("action_list_executable", "action_list_executable", "action_execute:a"), server.calls);
+    }
+
+    @Test
+    void aPressTellsHowItWent() throws Exception {
+        var server = new FakeStreamDeck(tool -> "action_execute".equals(tool) ? FakeStreamDeck.OK : FakeStreamDeck.TWO_ACTIONS);
+        var press = service(running(server)).pressNow("a", "Mute");
+        assertEquals(StreamDeckState.ready, press.result());
+        assertEquals(1, press.before().orElseThrow().state());
+        assertEquals(StreamDeckState.notRunning, service(new FakeApp(new StreamDeckApp.Found(false, SERVER))).pressNow("a", "Mute").result());
     }
 
     @Test
@@ -86,7 +95,7 @@ class StreamDeckServiceTest {
         var expired = new FakeStreamDeck(tool -> FakeStreamDeck.error("error: unknown_generation_id"));
         var fresh = new FakeStreamDeck(tool -> FakeStreamDeck.OK);
         service(running(expired, fresh)).pressNow("a", "Mute");
-        assertEquals(List.of("action_execute:a"), fresh.calls);
+        assertEquals(List.of("action_list_executable", "action_execute:a"), fresh.calls);
     }
 
     @Test
@@ -97,7 +106,7 @@ class StreamDeckServiceTest {
         service.pressNow("a", "Mute");
         assertEquals(List.of(), fresh.calls);
         service.pressNow("a", "Mute");
-        assertEquals(List.of("action_execute:a"), fresh.calls);
+        assertEquals(List.of("action_list_executable", "action_execute:a"), fresh.calls);
     }
 
     private static final class PipedProcess extends Process {
