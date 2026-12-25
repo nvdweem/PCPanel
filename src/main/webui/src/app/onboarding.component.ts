@@ -13,8 +13,8 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
 
 /**
  * Shows the first-run welcome dialog or the post-install/update dialog once on startup, based on the
- * backend onboarding hint. Both offer the integrations and how PCPanel starts, and explain that the app
- * keeps running in the tray. Hosted at the app root so it overlays regardless of route.
+ * backend onboarding hint. Both offer the integrations and how PCPanel starts and opens, and explain that the app
+ * keeps running in the tray. Starting with Windows is left out: the installer asks for it. Hosted at the app root so it overlays regardless of route.
  */
 @Component({
   selector: 'app-onboarding',
@@ -41,13 +41,16 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
               </a>
             }
           }
-          <div class="startup-row">
-            <div class="startup-text">
-              <div class="startup-label">Open PCPanel when it starts</div>
-              <div class="startup-sub">{{ trayNote() }}</div>
+          <p class="body">{{ trayNote() }}</p>
+          @if (autostart.supported() && platform.os() !== 'windows') {
+            <div class="startup-row">
+              <div class="startup-text">
+                <div class="startup-label">{{ autostart.label() }}</div>
+                <div class="startup-sub">Starts PCPanel in the system tray when you sign in.</div>
+              </div>
+              <pc-toggle [value]="autostart.enabled()" (valueChange)="autostart.set($event)"></pc-toggle>
             </div>
-            <pc-toggle [value]="openOnStartup()" (valueChange)="setOpenOnStartup($event)"></pc-toggle>
-          </div>
+          }
           @if (platform.os() !== 'mac') {
             <div class="startup-row">
               <div class="startup-text">
@@ -55,20 +58,6 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
                 <div class="startup-sub">Shows PCPanel in an app window instead of a browser tab. Also in the tray menu.</div>
               </div>
               <pc-toggle [value]="appWindow()" (valueChange)="setAppWindow($event)"></pc-toggle>
-            </div>
-          }
-          @if (autostart.supported()) {
-            <div class="startup-row">
-              <div class="startup-text">
-                <div class="startup-label">{{ autostart.label() }}</div>
-                @if (autostart.elevatedTask()) {
-                  <div class="startup-sub">Set up by the installer to run as administrator.</div>
-                } @else {
-                  <div class="startup-sub">Starts PCPanel in the system tray when you sign in.</div>
-                }
-              </div>
-              <pc-toggle [value]="autostart.enabled()" [disabled]="autostart.elevatedTask()"
-                         (valueChange)="autostart.set($event)"></pc-toggle>
             </div>
           }
           <app-onboarding-integrations [onlyNew]="view === 'post-install'" (leave)="dismiss()"></app-onboarding-integrations>
@@ -109,7 +98,6 @@ export class OnboardingComponent {
 
   readonly version = computed(() => this.info()?.version ?? '');
   readonly changelogUrl = computed(() => this.info()?.changelogUrl ?? '');
-  readonly openOnStartup = computed(() => this.settings.current()?.openBrowserOnStartup ?? false);
   readonly appWindow = computed(() => this.settings.current()?.appWindow ?? false);
 
   /** Which dialog to show, or null. A Debug-page preview wins; otherwise the backend onboarding intent
@@ -124,8 +112,8 @@ export class OnboardingComponent {
 
   readonly trayNote = computed(() =>
     this.platform.os() === 'mac'
-      ? 'PCPanel keeps running in the menu bar — click its icon any time to reopen this page.'
-      : 'PCPanel keeps running in your system tray — click its icon any time to reopen this page.');
+      ? 'PCPanel keeps running in the menu bar — click its icon any time to open it again.'
+      : 'PCPanel keeps running in your system tray — click its icon any time to open it again.');
 
   constructor() {
     this.onboarding.load();
@@ -139,14 +127,6 @@ export class OnboardingComponent {
         this.onboarding.load();
       }
       this.connectedWas = connected;
-    });
-  }
-
-  setOpenOnStartup(on: boolean): void {
-    const cur = this.settings.current();
-    if (!cur) return;
-    this.settings.updateSettings({ ...cur, openBrowserOnStartup: on }).subscribe({
-      next: () => this.settings.settings.reload(),
     });
   }
 

@@ -51,6 +51,8 @@
 - The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.
 - **Linux: PCPanel can start by itself when you sign in.** Turn on *Start automatically* in the welcome screen or under Settings → General. It works for the Flatpak, the AppImage and the `.deb`.
 - **Linux: easier first setup.** When your PCPanel doesn't show up, the start page says whether it isn't seen or is blocked by Linux, with one command to copy that gives you access to it, and the download page now lists every step from installing to starting.
+- **New installations open PCPanel in its own window** instead of a browser tab. Existing installations keep their choice; it is in the welcome screen, Settings → General and the tray menu.
+- The welcome and update dialogs are shorter: *Open when PCPanel starts* is now only in Settings → General.
 
 ## [2.6.0]
 

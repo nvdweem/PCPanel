@@ -33,7 +33,7 @@
       return [
         'Open <span class="file-name">' + esc(file) + '</span> from your downloads.',
         'If Windows SmartScreen warns about it, choose <b>More info → Run anyway</b>.',
-        'Finish the installer and start PCPanel. It opens in your browser: plug in your PCPanel and click a knob to give it an action.'
+        'Finish the installer and start PCPanel. It opens by itself: plug in your PCPanel and click a knob to give it an action.'
       ];
     }],
     'mac': ['macOS (Apple Silicon)', /arm64\.dmg$/i, macSteps],
@@ -42,7 +42,7 @@
       return [
         terminal,
         udev,
-        'Start PCPanel. The first time, it opens in your browser:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && chmod +x ' + file + ' && setsid -f ./' + file),
+        'Start PCPanel. The first time, it opens by itself:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && chmod +x ' + file + ' && setsid -f ./' + file),
         login,
         'New versions install themselves from the notification in the app.'
       ];
@@ -50,7 +50,7 @@
     'deb': ['Debian / Ubuntu', /_amd64\.deb$/i, function (file) {
       return [
         'Install it, which also gives your user access to the PCPanel:' + cmd('sudo apt install ./' + file),
-        'Start <b>PCPanel</b> from your applications menu. The first time, it opens in your browser.',
+        'Start <b>PCPanel</b> from your applications menu. The first time, it opens by itself.',
         login
       ];
     }],

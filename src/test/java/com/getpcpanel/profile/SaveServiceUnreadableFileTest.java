@@ -1,6 +1,7 @@
 package com.getpcpanel.profile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -37,6 +38,18 @@ class SaveServiceUnreadableFileTest {
             assertEquals(UNREADABLE, Files.readString(kept.getFirst()));
         }
         assertTrue(Files.readString(tmp.resolve("profiles.json")).contains("\"dev\""), "the new configuration is written");
+    }
+
+    @Test
+    void onlyANewInstallationOpensInItsOwnWindow() throws Exception {
+        var fresh = saveService();
+        fresh.load();
+        assertTrue(fresh.get().isAppWindow());
+
+        Files.writeString(tmp.resolve("profiles.json"), "{ \"devices\": {} }");
+        var existing = saveService();
+        existing.load();
+        assertFalse(existing.get().isAppWindow(), "a save from before the option keeps the browser");
     }
 
     private SaveService saveService() throws Exception {

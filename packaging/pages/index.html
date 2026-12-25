@@ -431,7 +431,7 @@
                 <li><b>Give yourself access to the PCPanel.</b> Linux blocks it until you do this once. It asks for your password; nothing shows while you type it.
                   <div class="cmd"><code id="fp-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="fp-udev">Copy</button></div>
                   Then unplug the PCPanel and plug it back in.</li>
-                <li><b>Start PCPanel</b> from your applications menu, or with this command. The first time, it opens in your browser.
+                <li><b>Start PCPanel</b> from your applications menu, or with this command. The first time, it opens by itself.
                   <div class="cmd"><code id="fp-run">setsid -f flatpak run com.getpcpanel.PCPanel</code><button data-copy="fp-run">Copy</button></div></li>
                 <li><b>Let it start by itself.</b> In the welcome screen, turn on <b>Start automatically</b> (version 3.0 and newer). You can change it later in Settings → General.</li>
               </ol>
@@ -445,7 +445,7 @@
                 <li><b>Give yourself access to the PCPanel.</b> Linux blocks it until you do this once. It asks for your password; nothing shows while you type it.
                   <div class="cmd"><code id="ai-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="ai-udev">Copy</button></div>
                   Then unplug the PCPanel and plug it back in.</li>
-                <li><b>Start PCPanel.</b> The first time, it opens in your browser.
+                <li><b>Start PCPanel.</b> The first time, it opens by itself.
                   <div class="cmd"><code id="ai-cmd">cd "$(xdg-user-dir DOWNLOAD)" &amp;&amp; chmod +x PCPanel-*.AppImage &amp;&amp; setsid -f ./PCPanel-*.AppImage</code><button data-copy="ai-cmd">Copy</button></div></li>
                 <li><b>Let it start by itself.</b> In the welcome screen, turn on <b>Start automatically</b> (version 3.0 and newer). You can change it later in Settings → General.</li>
               </ol>

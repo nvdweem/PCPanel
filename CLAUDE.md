@@ -211,8 +211,8 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
     de-register autostart. `startup` is `checkablealone` and `startup\admin` `dontinheritcheck`, so the two
     boxes toggle independently (a parent task is otherwise only selectable through its children).
     The app exposes the same registration as the **Start with Windows** switch
-    (`platform/autostart/WindowsAutostart`, `GET`/`PUT /api/platform/autostart`, Settings → General and
-    the post-update dialog): it reads the `HKCU\Run` value and the elevated task via `reg.exe`/`schtasks.exe`
+    (`platform/autostart/WindowsAutostart`, `GET`/`PUT /api/platform/autostart`, Settings → General;
+    the welcome and update dialogs leave it out on Windows, where the installer asks): it reads the `HKCU\Run` value and the elevated task via `reg.exe`/`schtasks.exe`
     and writes the value through `powershell.exe -EncodedCommand` (the data carries quotes, which
     `ProcessBuilder` rejects as an argument on Windows) — no JNA, so nothing to register for the native
     image beyond the two DTOs. Supported only in an installed Windows build (the value points at the
@@ -737,7 +737,7 @@ Production builds ship the frontend source maps (`sourceMap` in `angular.json`'s
 user-reported console errors carry readable TS stack traces.
 
 **App window (`appwindow/`):** the UI can open in a window of its own instead of a browser tab
-(`Save.appWindow`; Settings → General, the onboarding dialogs and a tray check item, all going through
+(`Save.appWindow`, on in a new installation through `SaveService.firstSave`; Settings → General, the onboarding dialogs and a tray check item, all going through
 `ShowMainService`, which switches over when a save changes the setting). The window is a **separate process**: the
 app's own executable started with the `appwindow` arg (`Main.main` hands over to `AppWindowMain` before Quarkus or
 the single-instance check), or on the JVM a `java -cp <classes+JNA>` of the same class. `AppWindowService` starts it,

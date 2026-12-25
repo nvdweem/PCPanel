@@ -103,7 +103,7 @@ public class SaveService {
         }
         if (!saveFile.exists()) {
             log.info("No save file found, creating new one");
-            save = new Save();
+            save = firstSave();
             isNew = true;
             return;
         }
@@ -116,9 +116,19 @@ public class SaveService {
             log.error("Unable to read file", e);
             keepUnreadable(saveFile);
             loadFailed = true; // Prevent save-on-exit from overwriting a file we could not read
-            save = new Save();
+            save = firstSave();
             isNew = true;
         }
+    }
+
+    /**
+     * The configuration of a new installation. What it sets differs from the defaults in {@link Save}, which are what an
+     * older save file without the property gets.
+     */
+    private static Save firstSave() {
+        var result = new Save();
+        result.setAppWindow(true);
+        return result;
     }
 
     /**
