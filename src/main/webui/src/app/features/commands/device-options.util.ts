@@ -6,6 +6,10 @@ export interface NamedDevice {
   name: string;
 }
 
+/** The device id that stands for the default microphone (ISndCtrl.DEFAULT_INPUT). */
+export const DEFAULT_INPUT = 'defaultInput';
+export const DEFAULT_INPUT_LABEL = 'Default microphone';
+
 /** Whether two device names are the same apart from letter case, compared by the user's locale. */
 const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'accent' }) === 0;
 

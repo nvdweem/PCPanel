@@ -130,6 +130,9 @@ public class SndCtrlWindows implements ISndCtrl {
     @Override
     public void setDeviceVolume(String deviceId, float volume) {
         var deviceOrDefault = defaultDeviceOnEmpty(deviceId);
+        if (deviceOrDefault == null && DEFAULT_INPUT.equals(deviceId)) {
+            return; // no microphone is connected
+        }
         log.trace("Set device volume to {} for {}", volume, deviceOrDefault);
         SndCtrlNative.instance.setDeviceVolume(deviceOrDefault, volume);
     }
@@ -372,6 +375,9 @@ public class SndCtrlWindows implements ISndCtrl {
 
     @Override
     public String defaultDeviceOnEmpty(String deviceId) {
+        if (DEFAULT_INPUT.equals(deviceId)) {
+            return defaultRecorder();
+        }
         if (StringUtils.isNotBlank(deviceId) && !StringUtils.equals("default", deviceId)) {
             return deviceId;
         }

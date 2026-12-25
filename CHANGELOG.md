@@ -36,6 +36,7 @@
 - **PCPanel Maple** support: add it with the **+** next to your devices, pick *PCPanel Maple* and its serial port. Its four dials and their buttons take the same actions as a PCPanel Mini's, and a dial resting between two positions stays put instead of flickering between them.
 - **Devices that aren't connected stay in the device list** (grayed, marked *not connected*), so you can still look at and change their actions, settings and lighting. A device you no longer have can be removed from the list.
 - A **Deej** mixer shows in your devices as soon as you add it, also before it sends anything, so one added on the wrong serial port can be removed again. Its sliders appear once it reports.
+- **Device volume** and **Device mute** can be set to *Default microphone*: they then always control whichever microphone is the default one.
 - *No volume jumps* now also works for Discord, Wave Link and SteelSeries Sonar volume dials.
 - A **Stepped switch** position's feedback color can be switched off. The knob or slider light then keeps its own lighting while that position is selected, such as a Sensor light; a position with a color still shows it. A device without colored lights, such as most MIDI controllers, doesn't offer a feedback color.
 - A display or overlay can show the volume of the app you are in: `{{ focusApp.volume }}` (0–100) and `{{ focusApp.muted }}`, next to its name `{{ focusApp }}`.

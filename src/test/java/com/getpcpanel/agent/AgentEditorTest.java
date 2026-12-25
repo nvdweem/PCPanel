@@ -41,6 +41,7 @@ import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.device.rest.DeviceResource;
 import com.getpcpanel.integration.device.BrightnessService;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.profile.BankService;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
@@ -134,6 +135,10 @@ class AgentEditorTest {
         sut.setups = setups;
         sut.feedback = mock(FeedbackService.class);
         sut.lighting = lighting;
+        sut.mediaPlayback = List::of;
+        sut.silence = new AgentSilence();
+        sut.silence.saveService = saves;
+        sut.silence.sndCtrl = ISndCtrl.noOp();
         sut.saveService = saves;
         sut.resource = resource;
         sut.broadcaster = mock(EventBroadcaster.class);
@@ -553,6 +558,7 @@ class AgentEditorTest {
         simulator.requests = requests;
         simulator.saveService = saves;
         simulator.devices = devices;
+        simulator.silence = sut.silence;
         simulator.baseLayer = new com.getpcpanel.profile.BaseLayerService();
         simulator.events = mock(Event.class);
         org.mockito.Mockito.doAnswer(call -> {

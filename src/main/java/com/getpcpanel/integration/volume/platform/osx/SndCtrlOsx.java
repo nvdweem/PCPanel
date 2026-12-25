@@ -431,6 +431,9 @@ class SndCtrlOsx implements ISndCtrl {
 
     @Override
     public String defaultDeviceOnEmpty(String deviceId) {
+        if (DEFAULT_INPUT.equals(deviceId)) {
+            return defaultRecorder();
+        }
         if (StringUtils.isNotBlank(deviceId) && !StringUtils.equals(DEFAULT, deviceId)) {
             return deviceId;
         }
@@ -455,6 +458,9 @@ class SndCtrlOsx implements ISndCtrl {
         synchronized (devices) {
             if (StringUtils.isBlank(deviceId) || DEFAULT.equals(deviceId)) {
                 return StreamEx.ofValues(devices).findFirst(OsxAudioDevice::defaultOutput).orElse(null);
+            }
+            if (DEFAULT_INPUT.equals(deviceId)) {
+                return StreamEx.ofValues(devices).findFirst(OsxAudioDevice::defaultInput).orElse(null);
             }
             return devices.get(deviceId);
         }

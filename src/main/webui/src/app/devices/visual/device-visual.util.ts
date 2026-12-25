@@ -1,3 +1,4 @@
+import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL } from '../../features/commands/device-options.util';
 import { Command, Commands, LightingConfig } from '../../models/generated/backend.types';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
@@ -110,6 +111,7 @@ function wlNameOf(data: IntegrationDataService, id: string | undefined): string 
 }
 function deviceNameOf(data: IntegrationDataService, id: string | undefined): string | undefined {
   if (!id) return undefined;
+  if (id === DEFAULT_INPUT) return DEFAULT_INPUT_LABEL;
   return (data.audioDevices.value() ?? []).find(d => d.id === id)?.name || undefined;
 }
 /** Friendly display name for a Discord user targeted by username; the raw username when the live list

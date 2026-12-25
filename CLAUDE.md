@@ -549,6 +549,9 @@ time from `os.detected.name`), so **a given build only contains one platform's b
 optional platform beans with `Instance<T>` injection, and use `CdiHelper` to fetch beans from
 non-CDI code. On Linux many native calls degrade to a no-op `ISndCtrl`.
 
+**Default devices in an action:** a blank device id is the default output, `ISndCtrl.DEFAULT_INPUT` (`defaultInput`) the default
+microphone (*Device volume* and *Device mute*); `defaultDeviceOnEmpty` gives the device either stands for now.
+
 **Replaced Windows audio endpoints (`platform/windows/EndpointRecovery`):** actions store a Windows endpoint id (`{0.0.0.00000000}.{guid}`), and Windows mints a new one whenever it builds the device anew (a driver reinstalled by an update, a USB device on another port), leaving the old endpoint as not present. `EndpointRecovery` remembers every endpoint it sees in `${pcpanel.root}/audio-endpoints.json` (name, the driver's hardware name, flow, first/last seen) and, after `AudioReadyEvent` and each device change, rewrites a missing id found anywhere in the save text to its replacement through `SaveService.replaceIds` (one undoable step; a plain text replace, since endpoint ids are unique). `EndpointReplacements` decides: same flow and hardware name (`PKEY_DeviceInterface_FriendlyName`, from the DLL's 6-argument `deviceAdded`; parsed from the name's trailing parentheses with an older DLL), the label ("Speakers" or the user's rename, lost with the old endpoint) only to pick between endpoints of one device, never a guess between equals, and the candidate first seen *after* the missing one was last seen, so unplugging one of two identical devices moves nothing. An id it never saw is described by Windows itself (`SndCtrlNative.describeEndpoint`, which reads a not-present endpoint's properties). Keep the 5-argument `deviceAdded` while a DLL without the hardware name can be loaded.
 
 **Advanced default device (`CommandVolumeDefaultDeviceAdvanced`):** each of its four device fields holds a reference plus the name of the device it was set to (`mediaPb` + `mediaPbName`, …), sibling string fields rather than an object so an older build still reads the save. The reference is an endpoint id when picked, or text when typed (or in a save from before the name fields); `SndCtrlWindows.resolveDeviceRef` matches it as an id, a full name or part of a name, and when it matches no connected device the stored name is tried the same way. Followed ids come from `EndpointRecovery` only, never from that name fallback: falling back to a name would move one of two identical devices onto the other. In the same check, `AdvancedDefaultDeviceNames` pins a nameless text reference to the id of the one connected device it matches (exact name first, then part of a name; several matches leave it alone) and keeps the text as the name, through `SaveService.rewrite` (a JSON-document sibling of `replaceIds`, one undoable step, nothing when nothing changes).
@@ -936,7 +939,9 @@ the agent on the login page it opens.
   for the user together); it covers every tool that changes one control, a bank or the lights (`AgentTools.TOGETHER`). `export_setup`/`import_setup` move a profile between devices or PCPanels as a setup.
 - `use_control` (`AgentSimulator`) presses, holds or turns a control through the device's own input events, so banks, the base
   layer, hold and double press count, and answers with the actions that started. It needs *Run actions* too, and a control
-  whose actions are in `RunsThings` waits for the user, every time.
+  whose actions are in `RunsThings` waits for the user, every time. `AgentSilence` adds, there and for `run_action`, which
+  apps an *App volume* or *App mute* found no sound of, as those do nothing to a silent app.
+- An answer that renders templates first calls `MediaPlayback.awaitFirstRead`, as the players are only read from the first ask on.
 - `list_choices apps` names an installed app by the program that runs, which its sound goes by (`InstalledApp.program`; on
   Linux read from the launcher script, so Google Chrome is `chrome`), and the desktop's notification sounds (`libcanberra` on
   Linux).

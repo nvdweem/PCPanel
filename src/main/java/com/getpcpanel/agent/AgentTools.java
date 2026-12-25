@@ -28,6 +28,7 @@ import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.agent.rest.AgentAddress;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.feedback.FeedbackService;
+import com.getpcpanel.integration.media.MediaPlayback;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.SaveService;
@@ -80,6 +81,7 @@ public class AgentTools {
     @Inject AgentRequests requests;
     @Inject SaveService saveService;
     @Inject FeedbackService feedback;
+    @Inject MediaPlayback mediaPlayback;
     @Inject BaseLayerService baseLayer;
     @Inject DeviceHolder devices;
     @Inject SetupService setups;
@@ -121,6 +123,10 @@ public class AgentTools {
                 indices(place).forEach(index -> {
                     var control = controls.addObject().put("control", place.ids().idOf(index)).put("name", place.label(index));
                     control.set("slots", mapper.valueToTree(place.slots(index)));
+                    var textSize = midi.textSize(serial, place.ids().idOf(index));
+                    if (textSize != null) {
+                        control.put("text", textSize);
+                    }
                 });
                 device.set("lights", mapper.valueToTree(lighting.names(place)));
             });
@@ -175,7 +181,8 @@ public class AgentTools {
 
     @Tool(name = "get_state", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
             description = "How a connected device is right now, to check your work: the profile in use, where each dial and fader stands, the bank each control runs, "
-                          + "and for a MIDI device what each light, display, ring, meter and motor fader was told to show, and why.")
+                          + "and for a MIDI device what each light, display, ring, meter and motor fader was told to show, and why. "
+                          + "settingsGive is there when its settings give something else now, as for a fader the user holds.")
     ToolResponse state(@ToolArg(description = DEVICE, required = false) String device,
             @ToolArg(description = "Only these controls, by id", required = false) List<String> controls,
             @ToolArg(description = "Only controls with actions or output settings of their own", required = false) Boolean onlySet) {
@@ -184,6 +191,7 @@ public class AgentTools {
             var connected = devices.getDevice(place.serial()).orElseThrow(() -> new AgentException("This device isn't connected"));
             var result = mapper.createObjectNode().put("device", place.serial()).put("profileInUse", place.profile().getName());
             var list = result.putArray("controls");
+            mediaPlayback.awaitFirstRead();
             for (var index : indices(place, controls)) {
                 if (Boolean.TRUE.equals(onlySet) && !isSet(place, index)) {
                     continue;
@@ -197,7 +205,11 @@ public class AgentTools {
                     node.put("bank", bank);
                 }
                 for (var output : feedback.explain(place.serial(), place.profile(), index)) {
-                    node.putObject(output.kind().name()).put("shows", output.shown()).put("why", output.why());
+                    var shown = node.putObject(output.kind().name()).put("shows", output.shown());
+                    if (output.now() != null && !output.now().equals(output.shown())) {
+                        shown.put("settingsGive", output.now());
+                    }
+                    shown.put("why", output.why());
                 }
                 if (!node.isEmpty() || isNamed(controls)) {
                     list.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
@@ -331,6 +343,9 @@ public class AgentTools {
             @ToolArg(description = "For templateVariables: the slot the text is for", required = false) Slot slot,
             @ToolArg(description = "For templateVariables: what to look inside, such as audio; without it the first level", required = false) String path) {
         return answer(agent -> {
+            if (choices == AgentChoices.Source.templateVariables) {
+                mediaPlayback.awaitFirstRead();
+            }
             var needsDevice = choices == AgentChoices.Source.profiles || choices == AgentChoices.Source.banks || StringUtils.isNotBlank(control);
             return this.choices.list(choices, needsDevice ? places.find(device, profile) : null, control, slot, path);
         });

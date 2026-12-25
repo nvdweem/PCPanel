@@ -36,10 +36,11 @@ export type FieldDef = (
   | { kind: 'select-live'; key: string; label: string; source: LiveSource; searchable?: boolean; allowCustom?: boolean }
   // everythingElse: offers the app groups "All apps", "All apps without their own control" and "All apps except the focused one"
   | { kind: 'apps'; key: string; label: string; single?: boolean; everythingElse?: boolean }  // single: pick exactly one app (still stored as a 1-element array)
+  // defaultInput: also offers DEFAULT_INPUT, whichever microphone is the default one at that moment
   // defaultLabel: adds a selectable empty option (e.g. "Default device") for commands where blank = the default
   // nameKey: a picked device's name goes under this key too, for the backend to fall back on while its id is not
   // connected; the field also accepts free text, which the backend matches on part of a device name
-  | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; nameKey?: string }
+  | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; defaultInput?: boolean; nameKey?: string }
   | { kind: 'mute'; key: string; label: string }
   // a dial or slider of the control's own device, stored as its index; -1 (defaultLabel) is the dial the button belongs to
   | { kind: 'control'; key: string; label: string; defaultLabel: string }
@@ -166,7 +167,7 @@ const FIELD_DEFS: FieldDef_[] = [
     type: P + 'CommandVolumeDevice',
     buildEmpty: () => ({ _type: P + 'CommandVolumeDevice', deviceId: '', unMuteOnVolumeChange: false, dialParams: dialParams(), invert: false }),
     fields: [
-      { kind: 'device', key: 'deviceId', label: 'Audio device', filter: 'all', defaultLabel: 'Default device' },
+      { kind: 'device', key: 'deviceId', label: 'Audio device', filter: 'all', defaultLabel: 'Default output', defaultInput: true },
       { kind: 'toggle', key: 'unMuteOnVolumeChange', label: 'Unmute on volume change' },
     ],
   },
@@ -174,7 +175,7 @@ const FIELD_DEFS: FieldDef_[] = [
     type: P + 'CommandVolumeDeviceMute',
     buildEmpty: () => ({ _type: P + 'CommandVolumeDeviceMute', deviceId: '', muteType: 'toggle', overlayText: '' }),
     fields: [
-      { kind: 'device', key: 'deviceId', label: 'Audio device', filter: 'all', defaultLabel: 'Default device' },
+      { kind: 'device', key: 'deviceId', label: 'Audio device', filter: 'all', defaultLabel: 'Default output', defaultInput: true },
       { kind: 'mute', key: 'muteType', label: 'Action' },
     ],
   },

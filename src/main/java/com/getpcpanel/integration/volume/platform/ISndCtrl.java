@@ -9,6 +9,9 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 public interface ISndCtrl {
+    /** The device id that stands for the default microphone; a blank one is the default output. */
+    String DEFAULT_INPUT = "defaultInput";
+
     Map<String, AudioDevice> getDevicesMap();
 
     Collection<AudioDevice> devices();
@@ -104,6 +107,7 @@ public interface ISndCtrl {
         return Map.of();
     }
 
+    /** The device an action's device id stands for: a blank one is the default output, {@link #DEFAULT_INPUT} the default microphone. */
     String defaultDeviceOnEmpty(String deviceId);
 
     String defaultPlayer();

@@ -22,6 +22,10 @@ public interface MediaPlayback {
 
     List<Session> sessions();
 
+    /** Starts the reading if nothing asked before, and waits for the first answer, at most a few seconds. */
+    default void awaitFirstRead() {
+    }
+
     /**
      * The status that matters for {@code apps}, an ordered preference of executables: the status of the first that has a
      * session; with none of them (or no apps), playing if any player plays, else paused, else stopped. Null without

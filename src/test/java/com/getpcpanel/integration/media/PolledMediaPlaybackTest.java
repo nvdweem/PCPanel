@@ -45,6 +45,22 @@ class PolledMediaPlaybackTest {
     }
 
     @Test
+    void theFirstAnswerCanBeWaitedFor() {
+        var playing = List.of(new Session("firefox", Status.playing));
+        var playback = new PolledMediaPlayback() {
+            @Override
+            protected List<Session> read() throws InterruptedException {
+                Thread.sleep(50);
+                return playing;
+            }
+        };
+
+        playback.awaitFirstRead();
+
+        assertEquals(playing, playback.sessions());
+    }
+
+    @Test
     void waitsLongerAfterEachFailureUpToAMinute() {
         var playback = new PolledMediaPlayback() {
             @Override

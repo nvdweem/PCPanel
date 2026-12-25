@@ -44,7 +44,10 @@ public final class DesktopEntry {
             return null;
         }
         var windowClass = StringUtils.defaultIfBlank(keys.get("StartupWMClass"), windowClass(exec));
-        return StringUtils.isBlank(windowClass) ? null : new InstalledApp(name, path, windowClass, path, StringUtils.firstNonBlank(program, windowClass(exec), windowClass));
+        var command = windowClass(exec);
+        // a launch script (Zen's launch-script.sh) says nothing about the program it starts, the window class does
+        var started = StringUtils.endsWith(command, ".sh") ? windowClass : command;
+        return StringUtils.isBlank(windowClass) ? null : new InstalledApp(name, path, windowClass, path, StringUtils.firstNonBlank(program, started, windowClass));
     }
 
     /**

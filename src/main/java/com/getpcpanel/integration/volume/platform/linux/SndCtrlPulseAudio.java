@@ -216,11 +216,19 @@ class SndCtrlPulseAudio implements ISndCtrl {
 
     @Override
     public void setDeviceVolume(String deviceId, float volume) {
+        if (DEFAULT_INPUT.equals(deviceId)) {
+            cmd.setDeviceVolume(false, PulseAudioWrapper.DEFAULT_DEVICE, volume);
+            return;
+        }
         cmd.setDeviceVolume(isOutput(deviceId), deviceIdx(deviceId), volume);
     }
 
     @Override
     public void muteDevice(String deviceId, MuteType mute) {
+        if (DEFAULT_INPUT.equals(deviceId)) {
+            cmd.muteDevice(false, PulseAudioWrapper.DEFAULT_DEVICE, mute);
+            return;
+        }
         cmd.muteDevice(isOutput(deviceId), deviceIdx(deviceId), mute);
     }
 
@@ -434,6 +442,9 @@ class SndCtrlPulseAudio implements ISndCtrl {
 
     @Override
     public @Nullable String defaultDeviceOnEmpty(String deviceId) {
+        if (DEFAULT_INPUT.equals(deviceId)) {
+            return defaultRecorder();
+        }
         // As on Windows: no device (or "default") is the default output, so its level and mute state can be read.
         if (StringUtils.isNotBlank(deviceId) && !"default".equals(deviceId)) {
             return deviceId;

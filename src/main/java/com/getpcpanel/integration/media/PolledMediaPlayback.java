@@ -1,6 +1,8 @@
 package com.getpcpanel.integration.media;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Nullable;
@@ -16,6 +18,8 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
     static final long POLL_MILLIS = 1_000;
     static final long MAX_PAUSE_MILLIS = 60_000;
     private final AtomicBoolean started = new AtomicBoolean();
+    private static final long FIRST_READ_MILLIS = 3_000;
+    private final CountDownLatch firstRead = new CountDownLatch(1);
     private volatile List<Session> sessions = List.of();
 
     /**
@@ -33,6 +37,18 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
         return sessions;
     }
 
+    @Override
+    public void awaitFirstRead() {
+        sessions();
+        try {
+            if (!firstRead.await(FIRST_READ_MILLIS, TimeUnit.MILLISECONDS)) {
+                log.debug("The media players have not answered yet");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private void poll() {
         var failures = 0;
         while (true) {
@@ -46,6 +62,7 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
             } catch (LinkageError e) { // the system has no such library: trying again changes nothing
                 log.info("Media playback status can't be read: {}", e.toString());
                 sessions = List.of();
+                firstRead.countDown();
                 return;
             } catch (Exception e) { // NOSONAR - reading players is optional, it must never take the app down
                 if (failures++ == 0) {
@@ -54,6 +71,7 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
                 log.debug("Media playback read failed", e);
                 sessions = List.of();
             }
+            firstRead.countDown();
             try {
                 Thread.sleep(pauseMillis(failures));
             } catch (InterruptedException e) {

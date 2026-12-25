@@ -1,7 +1,7 @@
 {
   "actions": {
     "volume.process": {
-      "about": "Volume of one or more apps",
+      "about": "Volume of one or more apps. An app that is silent now gets the control's level when it starts to play, if the setting 'New apps start at their control's level' is on, as it is by default on Linux",
       "fields": {
         "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
         "device": {"is": "text", "about": "Only on this output device; empty is all of them", "choices": "outputDevices", "default": ""},
@@ -9,7 +9,7 @@
       }
     },
     "volume.process-mute": {
-      "about": "Mutes one or more apps",
+      "about": "Mutes one or more apps, only the sound they play at that moment: an app that is silent then, such as one with short notification sounds, isn't muted when it plays later",
       "lights": "On while the app is muted",
       "fields": {
         "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
@@ -30,7 +30,7 @@
     "volume.device": {
       "about": "Volume of speakers, a headset or a microphone",
       "fields": {
-        "deviceId": {"is": "text", "about": "The audio device; empty is the default output", "choices": "audioDevices", "default": ""},
+        "deviceId": {"is": "text", "about": "The audio device; empty is the default output, defaultInput the default microphone", "choices": "audioDevices", "default": ""},
         "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false}
       }
     },
@@ -38,7 +38,7 @@
       "about": "Mutes speakers, a headset or a microphone",
       "lights": "On while the device is muted",
       "fields": {
-        "deviceId": {"is": "text", "about": "The audio device; empty is the default output", "choices": "audioDevices", "default": ""},
+        "deviceId": {"is": "text", "about": "The audio device; empty is the default output, defaultInput the default microphone", "choices": "audioDevices", "default": ""},
         "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
       }
     },
@@ -437,7 +437,7 @@
     "invert": {"is": "yesNo", "about": "Turning up lowers the value", "default": false},
     "moveStart": {"is": "number", "about": "The first so many % of the dial's travel give the lowest value", "min": 0, "max": 100, "default": 0},
     "moveEnd": {"is": "number", "about": "The last so many % of the dial's travel give the highest value", "min": 0, "max": 100, "default": 0},
-    "step": {"is": "number", "about": "On a control that sends steps: change per step in %", "min": 1, "max": 10}
+    "step": {"is": "number", "about": "On a control that sends steps: change per step in %, 2 when left out", "min": 1, "max": 10}
   },
   "position": {
     "start": {"is": "number", "about": "Where it starts, in % of the range", "min": 0, "max": 100},
@@ -464,7 +464,7 @@
     "releaseOverlayIcon": {"is": "text", "about": "Icon on screen when releasing"}
   },
   "output": {
-    "text": {"is": "text", "about": "What a display shows. May hold {{ }} variables (list_choices templateVariables)."},
+    "text": {"is": "text", "about": "What a display shows; \\n starts its next line (get_overview says how much text fits). May hold {{ }} variables (list_choices templateVariables). In a display {{ percent }} and {{ name }} are about the device's fader: percent is the volume its action sets, or else where the fader stands."},
     "condition": {"is": "text", "about": "When a light is on: a {{ }} template giving true, blink or anything else for off; empty follows its button's press action (describe_action 'lights' tells how: a mute is on while muted, play/pause while paused), and without a state it is on while held"},
     "level": {"is": "option", "about": "What a motor fader or LED ring shows", "options": {"actions": "The level of the control's dial actions", "none": "Nothing", "value": "The number levelValue gives"}},
     "levelValue": {"is": "text", "about": "A {{ }} template giving a number from 0 to 100"},

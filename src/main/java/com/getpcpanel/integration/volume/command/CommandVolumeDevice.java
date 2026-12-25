@@ -10,6 +10,7 @@ import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.MuteType;
 
 import lombok.Getter;
@@ -52,6 +53,6 @@ public class CommandVolumeDevice extends CommandVolume implements DialAction, Le
 
     @Override
     public String buildLabel() {
-        return ("".equals(deviceId) ? "Default" : "Specific") + (unMuteOnVolumeChange ? " (unmute)" : "");
+        return ("".equals(deviceId) ? "Default" : ISndCtrl.DEFAULT_INPUT.equals(deviceId) ? "Default microphone" : "Specific") + (unMuteOnVolumeChange ? " (unmute)" : "");
     }
 }

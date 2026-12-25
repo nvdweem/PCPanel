@@ -56,7 +56,11 @@ public class AudioLevelSources {
                 return sessionPeak(levels, sessions, s -> names == null ? !s.isSystemSounds() : names.stream().anyMatch(s::matches));
             }
             if (cmd instanceof CommandVolumeDevice d) {
-                return StringUtils.isBlank(d.getDeviceId()) ? levels.defaultOutput() : levels.device(d.getDeviceId());
+                if (StringUtils.isBlank(d.getDeviceId())) {
+                    return levels.defaultOutput();
+                }
+                var device = sndCtrl.defaultDeviceOnEmpty(d.getDeviceId());
+                return device == null ? 0f : levels.device(device);
             }
             if (cmd instanceof CommandVolumeFocus) {
                 var focus = sndCtrl.getFocusApplication();

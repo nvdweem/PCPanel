@@ -8,7 +8,7 @@ import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, is
 import { CommandPickerComponent } from './command-picker.component';
 import { commandIcon, commandLabel } from './command-rows';
 import { mappingCurve, TrimRange } from './mapping-curve.util';
-import { deviceSelectOptions, NamedDevice } from './device-options.util';
+import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
 import { appRefLabel } from './app-ref';
 import { CurveDefinition } from '../../models/generated/backend.types';
@@ -926,7 +926,8 @@ export class CommandFieldsComponent {
   deviceOptions(f: DeviceField, current?: any): SelectOption[] {
     const opts = deviceSelectOptions(this.devicesFor(f.filter), current, f.nameKey ? this.val(f.nameKey) : undefined);
     // For commands where a blank device means "use the default device", make that explicitly selectable.
-    return f.defaultLabel ? [{ value: '', label: f.defaultLabel }, ...opts] : opts;
+    const microphone = f.defaultInput ? [{ value: DEFAULT_INPUT, label: DEFAULT_INPUT_LABEL }] : [];
+    return f.defaultLabel ? [{ value: '', label: f.defaultLabel }, ...microphone, ...opts] : opts;
   }
 
   /** Typed text is stored as it is and gets no name: the backend matches it on part of a device name. */

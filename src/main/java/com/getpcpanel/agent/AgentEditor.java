@@ -45,6 +45,7 @@ import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
+import com.getpcpanel.integration.media.MediaPlayback;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.OutputSetting;
@@ -99,6 +100,8 @@ public class AgentEditor {
     @Inject AgentPlaces places;
     @Inject AgentRequests requests;
     @Inject AgentLighting lighting;
+    @Inject AgentSilence silence;
+    @Inject MediaPlayback mediaPlayback;
     @Inject CommandDispatcher dispatcher;
     @Inject SaveService saveService;
     @Inject DeviceResource resource;
@@ -474,7 +477,8 @@ public class AgentEditor {
         log.info("Agent '{}' runs {}", agent, name);
         try {
             dispatcher.run(event).get(RUN_SECONDS, TimeUnit.SECONDS);
-            return "Ran " + name;
+            var silent = silence.of(event.cmd(), false);
+            return "Ran " + name + (silent.isEmpty() ? "" : ", but " + String.join("; ", silent));
         } catch (TimeoutException e) {
             return "Started " + name + ", which is still busy";
         } catch (ExecutionException e) {
@@ -517,6 +521,7 @@ public class AgentEditor {
 
     /** What a control's outputs show now with the profile's settings, in words. */
     private String shows(Place place, int index) {
+        mediaPlayback.awaitFirstRead(); // or the first template asking for it would say that nothing plays
         var outputs = feedback.explain(place.serial(), place.profile(), index);
         if (outputs.isEmpty()) {
             return places.isConnected(place.serial()) ? "This control has nothing that can show it" : "The device isn't connected, so there is nothing to see yet";

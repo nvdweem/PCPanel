@@ -30,6 +30,7 @@ import com.getpcpanel.device.provider.DeviceProviderRegistry;
 import com.getpcpanel.device.provider.midi.MidiLearnService;
 import com.getpcpanel.device.provider.midi.MidiProvider;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.Layout;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
@@ -109,6 +110,24 @@ public class AgentMidi {
     List<String> notAdded() {
         var added = resource.statuses().keySet();
         return resource.listDevices().stream().map(d -> d.id()).filter(id -> !added.contains(id)).toList();
+    }
+
+    /** How much text a control of a device shows, in words; null for one that shows no text. */
+    @Nullable
+    String textSize(String device, String control) {
+        var status = resource.statuses().get(device);
+        var template = status == null || status.templateId() == null ? null : templates.find(status.templateId()).orElse(null);
+        return template == null ? null : template.controls().stream().filter(c -> c.id().equals(control)).findFirst().map(AgentMidi::textSize).orElse(null);
+    }
+
+    @Nullable
+    static String textSize(TemplateControl control) {
+        var lines = MidiTemplateCodec.textLines(control);
+        if (lines == null) {
+            return null;
+        }
+        var columns = MidiTemplateCodec.textColumns(control);
+        return lines + (lines == 1 ? " line" : " lines") + (columns == 0 ? "" : " of " + columns + " characters");
     }
 
     /** What a template is made of, as text. */

@@ -34,6 +34,17 @@ class DesktopEntryTest {
     }
 
     @Test
+    void aLaunchScriptIsNotTheProgram() {
+        var app = DesktopEntry.parse(PATH, List.of(
+                "[Desktop Entry]",
+                "Name=Zen",
+                "Exec=/usr/bin/flatpak run --branch=stable --command=launch-script.sh --file-forwarding app.zen_browser.zen @@u %u @@",
+                "StartupWMClass=zen"));
+
+        assertEquals("zen", app.program());
+    }
+
+    @Test
     void readsOnlyTheMainGroup() {
         var app = DesktopEntry.parse(PATH, List.of(
                 "# comment",

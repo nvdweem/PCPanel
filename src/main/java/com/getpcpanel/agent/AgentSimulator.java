@@ -62,6 +62,7 @@ public class AgentSimulator {
     @Inject BaseLayerService baseLayer;
     @Inject SaveService saveService;
     @Inject DeviceHolder devices;
+    @Inject AgentSilence silence;
     @Inject Event<Object> events;
     @Nullable private volatile Recording recording;
 
@@ -189,6 +190,7 @@ public class AgentSimulator {
             var stored = editor.text().stored(event.cmd());
             var names = StreamSupport.stream(stored.path("commands").spliterator(), false).map(a -> editor.label((ObjectNode) a)).collect(Collectors.joining(", "));
             parts.add(slot.doing() + " started " + names + (inSequence(stored) ? " (the next of these)" : ""));
+            parts.addAll(silence.of(event.cmd(), event.source() == PCPanelControlEvent.Source.DIAL));
         }
         if (!record.held().isEmpty()) {
             parts.add("Not changed, as 'No volume jumps' waits until the control reaches " + Math.round(record.held().getLast().position() * 100 / 255f) + "%");
