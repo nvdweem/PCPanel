@@ -26,7 +26,7 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Owns the configured Home Assistant connections and is the single entry point the Home Assistant
  * commands use to talk to a server. Clients are rebuilt whenever the save file changes. A request
- * with no explicit server id resolves to the only configured server when there is exactly one,
+ * with no explicit server id resolves to the only server that is on when there is exactly one,
  * which is what lets single-server setups skip server selection entirely.
  */
 @Log4j2
@@ -58,7 +58,7 @@ public class HomeAssistantService {
         clients.clear();
         statusCache.clear();
         for (var server : servers()) {
-            if (StringUtils.isNotBlank(server.id())) {
+            if (server.enabled() && StringUtils.isNotBlank(server.id())) {
                 clients.put(server.id(), new HomeAssistantClient(server, objectMapper));
             }
         }
@@ -70,7 +70,8 @@ public class HomeAssistantService {
 
     /**
      * Resolves the client to use for a command. A blank/{@code null} id auto-selects the single
-     * configured server (the common case); with multiple servers an explicit id is required.
+     * server that is on (the common case); with multiple servers an explicit id is required. A server
+     * that is off resolves to nothing.
      */
     @Nullable
     public HomeAssistantClient resolve(@Nullable String serverId) {
@@ -124,7 +125,7 @@ public class HomeAssistantService {
     public List<HomeAssistantServerStatus> serverStatuses() {
         var out = new ArrayList<HomeAssistantServerStatus>();
         for (var server : servers()) {
-            out.add(new HomeAssistantServerStatus(server.id(), server.name(), server.url(), isConnected(server.id()), warningFor(server.url())));
+            out.add(new HomeAssistantServerStatus(server.id(), server.name(), server.url(), server.enabled(), isConnected(server.id()), warningFor(server.url())));
         }
         return out;
     }

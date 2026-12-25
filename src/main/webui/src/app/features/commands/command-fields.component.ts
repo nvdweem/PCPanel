@@ -626,11 +626,11 @@ export class CommandFieldsComponent {
   /** Rendered literally in the help text (interpolating a string avoids Angular parsing the braces). */
   readonly valueToken = '{{ value }}';
 
-  // Auto-select the only configured Home Assistant server when an action has none chosen yet, so
+  // Auto-select the only Home Assistant server that is on when an action has none chosen yet, so
   // single-server setups never have to pick. With several servers the user must choose explicitly.
   private readonly _haAutoServer = effect(() => {
     if (this.def().integration !== 'homeassistant') return;
-    const servers = this.data.haServers.value() ?? [];
+    const servers = (this.data.haServers.value() ?? []).filter(s => s.enabled);
     if (!this.command()['server'] && servers.length === 1) {
       this.set('server', servers[0].id);
     }
@@ -676,7 +676,7 @@ export class CommandFieldsComponent {
 
   /** The selected server's Developer Tools → Actions page (single server auto-resolves), or null. */
   readonly haBuildUrl = computed<string | null>(() => {
-    const servers = this.data.haServers.value() ?? [];
+    const servers = (this.data.haServers.value() ?? []).filter(s => s.enabled);
     const sel = this.command()['server'];
     const srv = servers.find(s => s.id === sel) ?? (servers.length === 1 ? servers[0] : undefined);
     if (!srv?.url) return null;
@@ -855,7 +855,7 @@ export class CommandFieldsComponent {
       ];
       case 'profiles': return this.profiles().map(p => ({ value: p, label: p }));
       case 'banks': return this.bankOpts();
-      case 'ha-servers': return (this.data.haServers.value() ?? []).map(s => ({ value: s.id, label: s.name }));
+      case 'ha-servers': return (this.data.haServers.value() ?? []).map(s => ({ value: s.id, label: s.enabled ? s.name : `${s.name} (off)` }));
       default: return [];
     }
   }

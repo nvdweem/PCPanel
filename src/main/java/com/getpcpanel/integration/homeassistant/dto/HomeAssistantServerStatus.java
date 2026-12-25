@@ -8,5 +8,5 @@ import javax.annotation.Nullable;
  * user-facing configuration warning (currently: plain HTTP to a non-local host), null when there is
  * nothing to flag.
  */
-public record HomeAssistantServerStatus(String id, String name, @Nullable String url, boolean connected, @Nullable String warning) {
+public record HomeAssistantServerStatus(String id, String name, @Nullable String url, boolean enabled, boolean connected, @Nullable String warning) {
 }

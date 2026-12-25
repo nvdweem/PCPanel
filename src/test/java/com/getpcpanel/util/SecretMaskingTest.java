@@ -1,6 +1,7 @@
 package com.getpcpanel.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.List;
@@ -31,7 +32,7 @@ class SecretMaskingTest {
         var save = new Save();
         save.setObsPassword(OBS_SECRET);
         save.setMqtt(new MqttSettings(true, "broker", 1883, MQTT_USER, MQTT_PASS, false, "buttonplus", MqttSettings.HomeAssistantSettings.DEFAULT));
-        save.setHomeAssistantServers(List.of(new HomeAssistantServer("id1", "Home", "http://ha.local:8123", HA_TOKEN)));
+        save.setHomeAssistantServers(List.of(new HomeAssistantServer("id1", "Home", "http://ha.local:8123", HA_TOKEN, true)));
         save.setDiscord(new DiscordSettings(true, "client-id", DISCORD_SECRET, "http://localhost"));
         return save;
     }
@@ -120,27 +121,28 @@ class SecretMaskingTest {
     @DisplayName("HA tokens merge by server id across add / edit / remove")
     void haServerTokensMergeByIdAcrossAddEditRemove() {
         var stored = List.of(
-                new HomeAssistantServer("id1", "Home", "http://a", "token-a"),
-                new HomeAssistantServer("id2", "Cabin", "http://b", "token-b"));
+                new HomeAssistantServer("id1", "Home", "http://a", "token-a", true),
+                new HomeAssistantServer("id2", "Cabin", "http://b", "token-b", true));
 
         var incoming = List.of(
                 // existing server edited (name changed) but token left masked → keep token-a
-                new HomeAssistantServer("id1", "Home Renamed", "http://a", SecretMasking.MASK),
+                new HomeAssistantServer("id1", "Home Renamed", "http://a", SecretMasking.MASK, false),
                 // brand-new server with a real token → accept it
-                new HomeAssistantServer("id3", "Shed", "http://c", "token-c"));
+                new HomeAssistantServer("id3", "Shed", "http://c", "token-c", true));
         // id2 removed entirely.
 
         var merged = SecretMasking.unmaskHaServers(incoming, stored);
         assertEquals(2, merged.size());
         assertEquals("Home Renamed", merged.getFirst().name());
         assertEquals("token-a", merged.getFirst().token());
+        assertFalse(merged.getFirst().enabled());
         assertEquals("token-c", merged.get(1).token());
     }
 
     @Test
     @DisplayName("masking leaves non-secret HA fields intact")
     void maskLeavesNonSecretHaFieldsIntact() {
-        var masked = SecretMasking.maskHaServers(List.of(new HomeAssistantServer("id1", "Home", "http://a", HA_TOKEN)));
+        var masked = SecretMasking.maskHaServers(List.of(new HomeAssistantServer("id1", "Home", "http://a", HA_TOKEN, true)));
         assertEquals("id1", masked.getFirst().id());
         assertEquals("Home", masked.getFirst().name());
         assertEquals("http://a", masked.getFirst().url());

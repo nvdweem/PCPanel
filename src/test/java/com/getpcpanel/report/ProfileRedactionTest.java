@@ -37,7 +37,7 @@ class ProfileRedactionTest {
         save.setMqtt(new MqttSettings(true, "broker", 1883, SENTINEL, SENTINEL, false, "buttonplus", MqttSettings.HomeAssistantSettings.DEFAULT));
         save.setDiscord(new DiscordSettings(true, "client-id", SENTINEL, DiscordSettings.DEFAULT_REDIRECT_URI));
         save.setDiscordAuth(new DiscordAuth(SENTINEL, SENTINEL, 1L, "scope", "user-id", "user-name"));
-        save.setHomeAssistantServers(List.of(new HomeAssistantServer("id", "Home", "http://ha.local:8123", SENTINEL)));
+        save.setHomeAssistantServers(List.of(new HomeAssistantServer("id", "Home", "http://ha.local:8123", SENTINEL, true)));
         return save;
     }
 

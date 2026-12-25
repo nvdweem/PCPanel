@@ -219,7 +219,7 @@ export class CommandPickerComponent {
     switch (integration) {
       case 'obs': return s?.obsEnabled ?? true;
       case 'voicemeeter': return s?.voicemeeterEnabled ?? true;
-      case 'homeassistant': return s ? s.homeAssistantServers.length > 0 : true;
+      case 'homeassistant': return s ? s.homeAssistantServers.some(server => server.enabled) : true;
       case 'wavelink': return this.integrations.waveLinkSettings.hasValue() ? this.integrations.waveLinkSettings.value().enabled : true;
       case 'discord': return this.integrations.discordStatus.hasValue() ? this.integrations.discordStatus.value().enabled : true;
       case 'sonar': return this.integrations.sonarStatus.hasValue() ? this.integrations.sonarStatus.value().enabled : true;

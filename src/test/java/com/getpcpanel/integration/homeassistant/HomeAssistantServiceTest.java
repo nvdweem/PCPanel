@@ -1,0 +1,64 @@
+package com.getpcpanel.integration.homeassistant;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
+import com.getpcpanel.profile.Save;
+import com.getpcpanel.profile.SaveService;
+
+class HomeAssistantServiceTest {
+    private static HomeAssistantServer server(String id, boolean enabled) {
+        return new HomeAssistantServer(id, id, "http://127.0.0.1:1", "token", enabled);
+    }
+
+    private static HomeAssistantService service(HomeAssistantServer... servers) {
+        var save = new Save();
+        save.setHomeAssistantServers(List.of(servers));
+        var service = new HomeAssistantService();
+        service.saveService = mock(SaveService.class);
+        service.objectMapper = new ObjectMapper();
+        when(service.saveService.get()).thenReturn(save);
+        return service;
+    }
+
+    @Test
+    @DisplayName("a server that is off is not used")
+    void offIsNotUsed() {
+        var service = service(server("off", false));
+
+        assertNull(service.resolve("off"));
+        assertNull(service.resolve(null));
+        assertFalse(service.isAnyConnected());
+        assertFalse(service.serverStatuses().getFirst().enabled());
+    }
+
+    @Test
+    @DisplayName("an action without a server uses the only one that is on")
+    void onlyOneOn() {
+        var client = service(server("off", false), server("on", true)).resolve(null);
+
+        assertNotNull(client);
+        assertEquals("on", client.getServer().id());
+    }
+
+    @Test
+    @DisplayName("a saved server that does not say whether it is on, is on; off is kept")
+    void savedServers() throws Exception {
+        var mapper = new ObjectMapper();
+
+        assertTrue(mapper.readValue("{\"id\":\"a\",\"name\":\"A\",\"url\":\"u\",\"token\":\"t\"}", HomeAssistantServer.class).enabled());
+        assertEquals(server("a", false), mapper.readValue(mapper.writeValueAsString(server("a", false)), HomeAssistantServer.class));
+    }
+}

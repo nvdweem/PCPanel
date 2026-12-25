@@ -1,9 +1,10 @@
 import { ReportService } from '../../services/report.service';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, signal, untracked } from '@angular/core';
 import { HistoryButtonsComponent } from '../../features/history/history-buttons.component';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 import { IntegrationSetupService } from '../../services/integration-setup.service';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { SettingsService } from '../../services/settings.service';
@@ -16,7 +17,7 @@ import { LightingTraceService } from '../../services/lighting-trace.service';
 import { DeviceStateService } from '../../services/device-state.service';
 import { HistoryService } from '../../services/history.service';
 import {
-  CurveDefinition, DiscordSettings, SaveBackup, DiscordStatusDto, FocusVolumeOverride, FocusVolumeTarget, OverlayPosition, SettingsDto, SonarSettings,
+  CurveDefinition, DiscordSettings, SaveBackup, DiscordStatusDto, FocusVolumeOverride, FocusVolumeTarget, HomeAssistantServer, OverlayPosition, SettingsDto, SonarSettings,
   PlatformLimitsDto, WaveLinkSettings,
 } from '../../models/generated/backend.types';
 import {
@@ -36,7 +37,8 @@ import { safeResource } from '../../services/safe-resource';
 
 type Cmd = Record<string, any>;
 /** Mirror SonarSettings' DEFAULT/MIN/MAX_UPDATES_PER_SECOND (6–25); the backend clamps as well. */
-const SONAR_DEFAULT_RATE = 12;
+const SONAR_DEFAULTS: SonarSettings = { enabled: false, updatesPerSecond: 12 };
+const WAVELINK_DEFAULTS: WaveLinkSettings = { enabled: false, focusVolumeRedirect: true, enforceControlledVolume: false, controlledVolumePercent: 100 };
 const SONAR_MIN_RATE = 6;
 const SONAR_MAX_RATE = 25;
 /** Above this rate the Update rate row warns about SteelSeries GG's CPU use. */
@@ -131,7 +133,10 @@ export class SettingsComponent {
 
   /** Local editable copy, seeded once from the resource (or when not dirty). */
   readonly local = signal<SettingsDto | null>(null);
-  readonly dirty = signal(false);
+  /** Unsaved edits in {@link local}. */
+  readonly mainDirty = signal(false);
+  /** Unsaved edits anywhere on this page; Save saves them all. */
+  readonly dirty = computed(() => this.mainDirty() || this.wavelinkDirty() || this.sonarDirty() || this.discordDirty());
 
   /**
    * Backend-rendered overlay previews (the real renderer → PNG): the saved settings next to the local,
@@ -207,14 +212,19 @@ export class SettingsComponent {
 
   // Wave Link settings (not part of SettingsDto): enable + focus-control + controlled-volume options.
   readonly wavelinkSettings = safeResource(httpResource<WaveLinkSettings>(() => '/api/settings/wavelink'));
+  /** The unsaved edits, on top of what the server has. */
+  private readonly wavelinkEdits = signal<Partial<WaveLinkSettings>>({});
+  readonly wavelinkDirty = computed(() => Object.keys(this.wavelinkEdits()).length > 0);
+  readonly wavelink = computed(() => ({ ...WAVELINK_DEFAULTS, ...this.wavelinkSettings.value(), ...this.wavelinkEdits() }) as Required<WaveLinkSettings>);
 
   // SteelSeries Sonar settings (not part of SettingsDto): an enable switch and the update rate. Live connection
   // status comes from the shared integrations status endpoint, same as OBS/Wave Link/Discord.
   readonly sonarSettings = safeResource(httpResource<SonarSettings>(() => '/api/settings/sonar'));
-  /** The rate the slider shows: follows the saved value, and the drag in progress until it is released. */
-  readonly sonarRate = linkedSignal(() => this.sonarSettings.value()?.updatesPerSecond ?? SONAR_DEFAULT_RATE);
-  /** Follows the drag in progress, so the warning shows as soon as the slider passes the threshold. */
-  readonly sonarRateHigh = computed(() => this.sonarRate() > SONAR_HIGH_CPU_RATE);
+  /** The unsaved edits, on top of what the server has. */
+  private readonly sonarEdits = signal<Partial<SonarSettings>>({});
+  readonly sonarDirty = computed(() => Object.keys(this.sonarEdits()).length > 0);
+  readonly sonar = computed(() => ({ ...SONAR_DEFAULTS, ...this.sonarSettings.value(), ...this.sonarEdits() }) as Required<SonarSettings>);
+  readonly sonarRateHigh = computed(() => this.sonar().updatesPerSecond > SONAR_HIGH_CPU_RATE);
   readonly sonarMinRate = SONAR_MIN_RATE;
   readonly sonarMaxRate = SONAR_MAX_RATE;
   readonly sonarTabStatus = computed<StatusKind>(() =>
@@ -228,8 +238,7 @@ export class SettingsComponent {
   readonly streamDeckTabStatus = computed<StatusKind>(() =>
     this.integrations.streamDeckConnected() ? 'ok' : this.integrations.streamDeck.status() === 'loading' ? 'connecting' : 'idle');
 
-  // Discord settings (not part of SettingsDto): enable + client id/secret. Edited in a local draft and
-  // saved explicitly (credentials shouldn't PUT on every keystroke); status comes from the live endpoint.
+  // Discord settings (not part of SettingsDto): enable + client id/secret, edited in a local draft; status comes from the live endpoint.
   readonly discordSettings = safeResource(httpResource<DiscordSettings>(() => '/api/settings/discord'));
   readonly discordDraft = signal<DiscordSettings | null>(null);
   readonly discordDirty = signal(false);
@@ -260,7 +269,7 @@ export class SettingsComponent {
       const v = this.settings.value();
       if (!v) return;
       untracked(() => {
-        if (this.local() && this.dirty()) return;
+        if (this.local() && this.mainDirty()) return;
         this.local.set(structuredClone(v));
       });
     });
@@ -269,7 +278,7 @@ export class SettingsComponent {
     effect(() => {
       if (!this.history.applied()) return;
       untracked(() => {
-        if (!this.dirty()) this.settings.reload();
+        if (!this.mainDirty()) this.settings.reload();
         this.backups.reload();
       });
     });
@@ -404,7 +413,7 @@ export class SettingsComponent {
     const cur = this.local();
     if (!cur) return;
     this.local.set({ ...cur, [key]: value });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
   }
 
   /** Coerce a raw input string to a number, falling back to a default. */
@@ -426,7 +435,7 @@ export class SettingsComponent {
     const cur = this.local();
     if (!cur) return;
     this.local.set({ ...cur, mqtt: { ...cur.mqtt, [key]: value } });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
   }
 
   patchMqttNum<K extends keyof SettingsDto['mqtt']>(key: K, raw: string, fallback = 0): void {
@@ -442,7 +451,7 @@ export class SettingsComponent {
       ...cur,
       mqtt: { ...cur.mqtt, homeAssistant: { ...cur.mqtt.homeAssistant, [key]: value } },
     });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
   }
 
   // ── OSC send targets ────────────────────────────────────────────────────────
@@ -453,7 +462,7 @@ export class SettingsComponent {
     const port = this.num(this.oscPort());
     if (!host || port <= 0) return;
     this.local.set({ ...cur, oscConnections: [...(cur.oscConnections ?? []), { host, port }] });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
     this.oscHost.set('');
     this.oscPort.set('');
   }
@@ -462,7 +471,7 @@ export class SettingsComponent {
     const cur = this.local();
     if (!cur) return;
     this.local.set({ ...cur, oscConnections: (cur.oscConnections ?? []).filter((_, k) => k !== i) });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
   }
 
   // ── Home Assistant servers ───────────────────────────────────────────────────
@@ -477,9 +486,9 @@ export class SettingsComponent {
     const name = this.haName().trim();
     const url = this.haUrl().trim();
     if (!name || !url) return;
-    const server = { id: this.newServerId(), name, url, token: this.haToken().trim() };
+    const server = { id: this.newServerId(), name, url, token: this.haToken().trim(), enabled: true };
     this.local.set({ ...cur, homeAssistantServers: [...(cur.homeAssistantServers ?? []), server] });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
     this.haName.set('');
     this.haUrl.set('');
     this.haToken.set('');
@@ -489,15 +498,15 @@ export class SettingsComponent {
     const cur = this.local();
     if (!cur) return;
     this.local.set({ ...cur, homeAssistantServers: (cur.homeAssistantServers ?? []).filter((_, k) => k !== i) });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
   }
 
-  patchHaServer(i: number, key: 'name' | 'url' | 'token', value: string): void {
+  patchHaServer<K extends 'name' | 'url' | 'token' | 'enabled'>(i: number, key: K, value: HomeAssistantServer[K]): void {
     const cur = this.local();
     if (!cur) return;
     const list = (cur.homeAssistantServers ?? []).map((s, k) => (k === i ? { ...s, [key]: value } : s));
     this.local.set({ ...cur, homeAssistantServers: list });
-    this.dirty.set(true);
+    this.mainDirty.set(true);
   }
 
   /** Live connection state for a saved server, from the status endpoint (null while unsaved/unknown). */
@@ -506,63 +515,26 @@ export class SettingsComponent {
   }
 
   // ── Wave Link settings ──────────────────────────────────────────────────────
-  /** Merge one field into the current Wave Link settings and persist the whole object (the PUT replaces it). */
-  private saveWavelink(patch: Partial<WaveLinkSettings>, successMsg?: string): void {
-    const cur: WaveLinkSettings = this.wavelinkSettings.value()
-      ?? { enabled: false, focusVolumeRedirect: true, enforceControlledVolume: false, controlledVolumePercent: 100 };
-    this.http.put<void>('/api/settings/wavelink', { ...cur, ...patch }).subscribe({
-      next: () => {
-        this.wavelinkSettings.reload();
-        this.integrations.waveLink.reload();
-        this.integrations.waveLinkSettings.reload(); // keep Home's integration list in sync
-        if (successMsg) this.toast.show(successMsg, { kind: 'success' });
-      },
-      error: () => this.toast.show('Could not update Wave Link', { kind: 'error' }),
-    });
+  patchWavelink(patch: Partial<WaveLinkSettings>): void { this.wavelinkEdits.update(edits => ({ ...edits, ...patch })); }
+  setWavelinkControlledPercent(pct: number): void {
+    this.patchWavelink({ controlledVolumePercent: Math.max(0, Math.min(100, Math.round(pct || 0))) });
   }
 
-  setWavelinkEnabled(on: boolean): void { this.saveWavelink({ enabled: on }, on ? 'Wave Link enabled' : 'Wave Link disabled'); }
-  setWavelinkFocusRedirect(on: boolean): void { this.saveWavelink({ focusVolumeRedirect: on }); }
-  setWavelinkEnforceVolume(on: boolean): void { this.saveWavelink({ enforceControlledVolume: on }); }
-  setWavelinkControlledPercent(pct: number): void {
-    this.saveWavelink({ controlledVolumePercent: Math.max(0, Math.min(100, Math.round(pct || 0))) });
+  private async saveWavelink(): Promise<void> {
+    const next = this.wavelink();
+    await firstValueFrom(this.http.put<void>('/api/settings/wavelink', next));
+    this.wavelinkSettings.set(next);
+    this.wavelinkEdits.set({});
   }
 
   // ── Sonar settings ──────────────────────────────────────────────────────────
-  /**
-   * Sends the whole settings object, so changing one field never resets the other. The local copy takes the
-   * new state before the request goes out, so a second save made while the first is in flight builds on it
-   * rather than on the last state read from the server. A failed save reloads the server's state.
-   */
-  private saveSonar(patch: Partial<SonarSettings>, successMsg?: string): void {
-    const cur = this.sonarSettings.value();
-    const next: SonarSettings = {
-      enabled: cur?.enabled ?? false,
-      updatesPerSecond: cur?.updatesPerSecond ?? SONAR_DEFAULT_RATE,
-      ...patch,
-    };
+  patchSonar(patch: Partial<SonarSettings>): void { this.sonarEdits.update(edits => ({ ...edits, ...patch })); }
+
+  private async saveSonar(): Promise<void> {
+    const next = this.sonar();
+    await firstValueFrom(this.http.put<void>('/api/settings/sonar', next));
     this.sonarSettings.set(next);
-    this.http.put<void>('/api/settings/sonar', next).subscribe({
-      next: () => {
-        this.sonarSettings.reload();
-        this.integrations.sonarStatus.reload();
-        if (successMsg) this.toast.show(successMsg, { kind: 'success' });
-      },
-      error: () => {
-        this.sonarSettings.reload();
-        this.toast.show('Could not update SteelSeries Sonar', { kind: 'error' });
-      },
-    });
-  }
-
-  setSonarEnabled(on: boolean): void {
-    this.saveSonar({ enabled: on }, on ? 'SteelSeries Sonar enabled' : 'SteelSeries Sonar disabled');
-  }
-
-  /** Saved once, when the slider is released, and only when the value changed. */
-  setSonarRate(rate: number): void {
-    if (rate === (this.sonarSettings.value()?.updatesPerSecond ?? SONAR_DEFAULT_RATE)) return;
-    this.saveSonar({ updatesPerSecond: rate });
+    this.sonarEdits.set({});
   }
 
   /** User-facing name for a Sonar mode id ('stream'/'classic' as reported by the status endpoint). */
@@ -578,18 +550,12 @@ export class SettingsComponent {
     this.discordDirty.set(true);
   }
 
-  saveDiscord(): void {
+  private async saveDiscord(): Promise<void> {
     const dto = this.discordDraft();
     if (!dto) return;
-    this.http.put<void>('/api/settings/discord', { ...dto, clientSecret: this.stripSecretMask(dto.clientSecret) }).subscribe({
-      next: () => {
-        this.discordDirty.set(false);
-        this.discordSettings.reload();
-        this.integrations.discordStatus.reload();
-        this.toast.show('Discord settings saved', { kind: 'success' });
-      },
-      error: () => this.toast.show('Could not save Discord settings', { kind: 'error' }),
-    });
+    await firstValueFrom(this.http.put<void>('/api/settings/discord', { ...dto, clientSecret: this.stripSecretMask(dto.clientSecret) }));
+    this.discordDirty.set(false);
+    this.discordSettings.reload();
   }
 
   /**
@@ -872,8 +838,9 @@ export class SettingsComponent {
     this.backupPendingRestore.set(null);
     this.http.post<void>(`/api/settings/backups/${encodeURIComponent(b.name)}/restore`, {}).subscribe({
       next: () => {
-        this.dirty.set(false);
+        this.discardEdits();
         this.settings.reload();
+        [this.wavelinkSettings, this.sonarSettings, this.discordSettings].forEach(settings => settings.reload());
         this.backups.reload();
         this.toast.show('Backup restored', { kind: 'success' });
       },
@@ -892,29 +859,35 @@ export class SettingsComponent {
     };
   }
 
-  save(thenLeave = false): void {
+  private async saveMain(dto: SettingsDto): Promise<void> {
+    await firstValueFrom(this.settingsService.updateSettings(this.sanitizeSecrets(dto)));
+    this.mainDirty.set(false);
+    this.settings.reload();
+  }
+
+  /** Saves what was changed, one part after the other; a part that fails keeps its edits, and those after it theirs. */
+  async save(thenLeave = false): Promise<void> {
     const dto = this.local();
     if (!dto || this.saving()) return;
     this.saving.set(true);
     const openedWindow = dto.appWindow && !this.settings.value()?.appWindow;
-    this.settingsService.updateSettings(this.sanitizeSecrets(dto)).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.dirty.set(false);
-        this.confirmLeaveOpen.set(false);
-        this.settings.reload();
-        this.integrations.reload();
-        this.history.checkpoint(); // a saved settings form is one undo step
-        this.history.refreshSoon();
-        this.toast.show('Settings saved', { kind: 'success' });
-        if (openedWindow) this.toast.show('PCPanel opened in its own window', { sub: 'You can close this tab.' });
-        if (thenLeave) this.router.navigate(['/']);
-      },
-      error: () => {
-        this.saving.set(false);
-        this.toast.show('Could not save settings', { kind: 'error' });
-      },
-    });
+    try {
+      if (this.mainDirty()) await this.saveMain(dto);
+      if (this.wavelinkDirty()) await this.saveWavelink();
+      if (this.sonarDirty()) await this.saveSonar();
+      if (this.discordDirty()) await this.saveDiscord();
+      this.confirmLeaveOpen.set(false);
+      this.history.checkpoint(); // a saved settings form is one undo step
+      this.history.refreshSoon();
+      this.toast.show('Settings saved', { kind: 'success' });
+      if (openedWindow) this.toast.show('PCPanel opened in its own window', { sub: 'You can close this tab.' });
+      if (thenLeave) this.router.navigate(['/']);
+    } catch {
+      this.toast.show('Could not save settings', { kind: 'error' });
+    } finally {
+      this.saving.set(false);
+      this.integrations.reload();
+    }
   }
 
   // ── leave guard ──────────────────────────────────────────────────────────────
@@ -929,8 +902,15 @@ export class SettingsComponent {
 
   leaveWithoutSaving(): void {
     this.confirmLeaveOpen.set(false);
-    this.dirty.set(false);
+    this.discardEdits();
     this.router.navigate(['/']);
+  }
+
+  private discardEdits(): void {
+    this.mainDirty.set(false);
+    this.wavelinkEdits.set({});
+    this.sonarEdits.set({});
+    this.discordDirty.set(false);
   }
 
   stayHere(): void { this.confirmLeaveOpen.set(false); }

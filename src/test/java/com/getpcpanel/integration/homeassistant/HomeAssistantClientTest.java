@@ -71,7 +71,7 @@ class HomeAssistantClientTest {
     }
 
     private HomeAssistantClient client(String url, String token) {
-        return new HomeAssistantClient(new HomeAssistantServer("id1", "test", url, token), mapper);
+        return new HomeAssistantClient(new HomeAssistantServer("id1", "test", url, token, true), mapper);
     }
 
     /** Waits for the stub to have captured a request (callService responds before the send completes). */
@@ -148,7 +148,7 @@ class HomeAssistantClientTest {
     @Test
     @DisplayName("getServer returns the configured server")
     void exposesServer() {
-        var haServer = new HomeAssistantServer("id1", "test", baseUrl(), "secret");
+        var haServer = new HomeAssistantServer("id1", "test", baseUrl(), "secret", true);
         assertEquals(haServer, new HomeAssistantClient(haServer, mapper).getServer());
         assertNull(requests.poll(), "construction alone must not touch the server");
     }

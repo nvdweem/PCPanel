@@ -490,7 +490,7 @@
             <div class="pc-hint platform-note">{{ platformNote('wavelink') }} These settings are shown for reference and can't be used on this host.</div>
           }
           <div class="pc-card pad stack" [class.disabled-block]="!platform.waveLinkSupported()">
-            @if (platform.waveLinkSupported() && wavelinkSettings.isLoading()) {
+            @if (platform.waveLinkSupported() && wavelinkSettings.isLoading() && !wavelinkSettings.value()) {
               <div class="muted-row"><pc-spinner [size]="14" [thickness]="2"></pc-spinner> Loading…</div>
             } @else {
               <div class="row">
@@ -498,17 +498,17 @@
                   <div class="row-label">Enable</div>
                   <div class="row-sub">Elgato Wave Link integration</div>
                 </div>
-                <pc-toggle [value]="wavelinkSettings.value()?.enabled ?? false" [disabled]="!platform.waveLinkSupported()"
-                           (valueChange)="setWavelinkEnabled($event)"></pc-toggle>
+                <pc-toggle [value]="wavelink().enabled" [disabled]="!platform.waveLinkSupported()"
+                           (valueChange)="patchWavelink({ enabled: $event })"></pc-toggle>
               </div>
-              @if (wavelinkSettings.value()?.enabled) {
+              @if (wavelink().enabled) {
                 <div class="row">
                   <div class="row-text">
                     <div class="row-label">Focus-control Wave Link</div>
                     <div class="row-sub">When a Wave-Link-controlled app has focus, the focused-app volume dial controls its Wave Link channel instead of the OS volume.</div>
                   </div>
-                  <pc-toggle [value]="wavelinkSettings.value()?.focusVolumeRedirect ?? true"
-                             (valueChange)="setWavelinkFocusRedirect($event)"></pc-toggle>
+                  <pc-toggle [value]="wavelink().focusVolumeRedirect"
+                             (valueChange)="patchWavelink({ focusVolumeRedirect: $event })"></pc-toggle>
                 </div>
                 <div class="row">
                   <div class="row-text">
@@ -517,12 +517,12 @@
                   </div>
                   <div class="row-control">
                     <input class="pc-field-input pct" type="number" min="0" max="100"
-                           [value]="wavelinkSettings.value()?.controlledVolumePercent ?? 100"
-                           [disabled]="!wavelinkSettings.value()?.enforceControlledVolume"
-                           (change)="setWavelinkControlledPercent(+$any($event.target).value)">
+                           [value]="wavelink().controlledVolumePercent"
+                           [disabled]="!wavelink().enforceControlledVolume"
+                           (input)="setWavelinkControlledPercent(+$any($event.target).value)">
                     <span class="pct-sign">%</span>
-                    <pc-toggle [value]="wavelinkSettings.value()?.enforceControlledVolume ?? false"
-                               (valueChange)="setWavelinkEnforceVolume($event)"></pc-toggle>
+                    <pc-toggle [value]="wavelink().enforceControlledVolume"
+                               (valueChange)="patchWavelink({ enforceControlledVolume: $event })"></pc-toggle>
                   </div>
                 </div>
               }
@@ -593,7 +593,6 @@
                          [value]="d.redirectUri ?? ''" (input)="patchDiscord('redirectUri', $any($event.target).value)">
                 </div>
                 <div class="discord-actions">
-                  <button class="pc-btn ghost" [disabled]="!discordDirty()" (click)="saveDiscord()">Save</button>
                   <button class="pc-btn primary" [disabled]="discordAuthorizing() || !d.clientId || !d.clientSecret" (click)="authorizeDiscord()">
                     @if (discordAuthorizing()) {
                       <pc-spinner [size]="13" [thickness]="2"></pc-spinner> Authorizing…
@@ -608,7 +607,7 @@
                   <li>Open its <strong>OAuth2</strong> page; copy the <strong>Client ID</strong> and <strong>Client Secret</strong> into the fields above.</li>
                   <li>On that page, under <strong>Redirects</strong>, add <code>{{ d.redirectUri || 'http://localhost' }}</code>
                     (must match the Redirect URI above) and save in Discord.</li>
-                  <li>Click <strong>Save</strong> here, then <strong>Connect &amp; Authorize</strong> and approve the popup in Discord
+                  <li>Click <strong>Connect &amp; Authorize</strong> here and approve the popup in Discord
                     (scroll down in it to reach the Authorize button).</li>
                   <li>To pull in your friends list, accept the
                     <a href="https://discord.com/developers/applications/select/social-sdk/getting-started" target="_blank" rel="noopener">Social SDK Terms</a>
@@ -794,7 +793,8 @@
                     <div class="row-label">{{ srv.name || 'Unnamed server' }}</div>
                   </div>
                   <div class="ha-row-actions">
-                    <pc-status-dot [kind]="haServerConnected(srv.id) ? 'ok' : 'idle'" [size]="8"></pc-status-dot>
+                    @if (srv.enabled) { <pc-status-dot [kind]="haServerConnected(srv.id) ? 'ok' : 'idle'" [size]="8"></pc-status-dot> }
+                    <pc-toggle [value]="srv.enabled" (valueChange)="patchHaServer($index, 'enabled', $event)"></pc-toggle>
                     <button class="pc-btn ghost" (click)="removeHaServer($index)">
                       <pc-icon name="x" [size]="14"></pc-icon> Remove
                     </button>
@@ -861,7 +861,7 @@
             <div class="pc-hint platform-note">{{ platformNote('sonar') }} These settings are shown for reference and can't be used on this host.</div>
           }
           <div class="pc-card pad stack" [class.disabled-block]="!platform.sonarSupported()">
-            @if (platform.sonarSupported() && sonarSettings.isLoading()) {
+            @if (platform.sonarSupported() && sonarSettings.isLoading() && !sonarSettings.value()) {
               <div class="muted-row"><pc-spinner [size]="14" [thickness]="2"></pc-spinner> Loading…</div>
             } @else {
               <div class="row">
@@ -869,15 +869,15 @@
                   <div class="row-label">Enable</div>
                   <div class="row-sub">SteelSeries Sonar integration</div>
                 </div>
-                <pc-toggle [value]="sonarSettings.value()?.enabled ?? false" [disabled]="!platform.sonarSupported()"
-                           (valueChange)="setSonarEnabled($event)"></pc-toggle>
+                <pc-toggle [value]="sonar().enabled" [disabled]="!platform.sonarSupported()"
+                           (valueChange)="patchSonar({ enabled: $event })"></pc-toggle>
               </div>
               <div class="slider-row">
-                <div class="sr-head"><span class="sr-label">Update rate</span><span class="sr-val mono">{{ sonarRate() }} per second</span></div>
+                <div class="sr-head"><span class="sr-label">Update rate</span><span class="sr-val mono">{{ sonar().updatesPerSecond }} per second</span></div>
                 <div class="row-sub">Higher is smoother, but SteelSeries GG uses more CPU while the volume changes</div>
-                <pc-slider [value]="sonarRate()" [min]="sonarMinRate" [max]="sonarMaxRate" [step]="1"
+                <pc-slider [value]="sonar().updatesPerSecond" [min]="sonarMinRate" [max]="sonarMaxRate" [step]="1"
                            [disabled]="!platform.sonarSupported()"
-                           (valueChange)="sonarRate.set($event)" (changeEnd)="setSonarRate($event)"></pc-slider>
+                           (valueChange)="patchSonar({ updatesPerSecond: $event })"></pc-slider>
                 @if (sonarRateHigh()) {
                   <div class="pc-hint">Above 20, SteelSeries GG uses noticeably more CPU</div>
                 }
@@ -1107,7 +1107,7 @@
               <div class="preview-pane">
                 <div class="preview-pane-label">
                   Edited
-                  @if (dirty()) { <span class="preview-pane-badge">unsaved</span> }
+                  @if (mainDirty()) { <span class="preview-pane-badge">unsaved</span> }
                 </div>
                 <div class="desktop" [class.disabled-block]="!overlayStylingSupported()">
                   @if (editedOverlayPreview.url(); as url) {

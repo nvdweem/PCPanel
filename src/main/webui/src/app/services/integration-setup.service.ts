@@ -141,7 +141,7 @@ export class IntegrationSetupService {
       case 'streamdeck': return !!s?.streamDeckEnabled;
       case 'osc': return !!s?.oscEnabled;
       case 'mqtt': return !!s?.mqtt?.enabled;
-      case 'homeassistant': return !!s?.homeAssistantServers.length;
+      case 'homeassistant': return !!s?.homeAssistantServers.some(server => server.enabled);
       case 'wavelink': return !!this.data.waveLinkSettings.value()?.enabled;
       case 'discord': return !!this.data.discordStatus.value()?.enabled;
       case 'sonar': return !!this.data.sonarStatus.value()?.enabled;

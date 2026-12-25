@@ -829,6 +829,7 @@ export interface HomeAssistantCommandModule extends CommandModule {
 }
 
 export interface HomeAssistantServer {
+    enabled: boolean;
     id: string;
     name: string;
     token?: string;
@@ -837,6 +838,7 @@ export interface HomeAssistantServer {
 
 export interface HomeAssistantServerStatus {
     connected: boolean;
+    enabled: boolean;
     id: string;
     name: string;
     url?: string;

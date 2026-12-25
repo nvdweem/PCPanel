@@ -92,7 +92,7 @@ public final class SecretMasking {
         if (servers == null) {
             return null;
         }
-        return servers.stream().map(s -> new HomeAssistantServer(s.id(), s.name(), s.url(), mask(s.token()))).toList();
+        return servers.stream().map(s -> new HomeAssistantServer(s.id(), s.name(), s.url(), mask(s.token()), s.enabled())).toList();
     }
 
     @Nullable
@@ -109,7 +109,7 @@ public final class SecretMasking {
             }
         }
         return incoming.stream()
-                       .map(s -> new HomeAssistantServer(s.id(), s.name(), s.url(), unmask(s.token(), storedTokens.get(s.id()))))
+                       .map(s -> new HomeAssistantServer(s.id(), s.name(), s.url(), unmask(s.token(), storedTokens.get(s.id())), s.enabled()))
                        .toList();
     }
 }

@@ -258,7 +258,7 @@ export class DeviceSidebarComponent implements OnDestroy {
    */
   recheck(all: boolean): void {
     if (document.hidden) return;
-    if (this.settings.current()?.homeAssistantServers.length && (all || !this.integrations.haConnected())) this.integrations.haStatus.reload();
+    if (this.settings.current()?.homeAssistantServers.some(server => server.enabled) && (all || !this.integrations.haConnected())) this.integrations.haStatus.reload();
     if (this.streamDeckOn() && (all || !this.integrations.streamDeckConnected())) this.integrations.refreshStreamDeck();
   }
 
@@ -282,7 +282,7 @@ export class DeviceSidebarComponent implements OnDestroy {
     }
     if (s.oscEnabled) rows.push(row('OSC', 'osc', this.integrations.oscListening(), this.waiting()));
     if (s.mqtt?.enabled) rows.push(row('MQTT', 'mqtt', this.integrations.mqttConnected(), this.waiting()));
-    if (s.homeAssistantServers.length) rows.push(row('Home Assistant', 'homeassistant', this.integrations.haConnected(), this.integrations.haStatus.isLoading()));
+    if (s.homeAssistantServers.some(server => server.enabled)) rows.push(row('Home Assistant', 'homeassistant', this.integrations.haConnected(), this.integrations.haStatus.isLoading()));
     if (this.platform.sonarSupported() && this.integrations.sonarStatus.value()?.enabled) {
       rows.push(row('SteelSeries Sonar', 'sonar', this.integrations.sonarConnected(), this.waiting()));
     }
