@@ -7,6 +7,7 @@ import { DebugService } from './services/debug.service';
 import { DeviceStateService } from './services/device-state.service';
 import { OnboardingIntegrationsComponent } from './onboarding-integrations.component';
 import { IconComponent, ModalComponent, ToggleComponent } from './ui';
+import { ConfirmService } from './ui/confirm/confirm.service';
 import { ToastService } from './ui/toast/toast.service';
 
 const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
@@ -14,7 +15,8 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
 /**
  * Shows the first-run welcome dialog or the post-install/update dialog once on startup, based on the
  * backend onboarding hint. Both offer the integrations and how PCPanel starts and opens, and explain that the app
- * keeps running in the tray. Starting with Windows is left out: the installer asks for it. Hosted at the app root so it overlays regardless of route.
+ * keeps running in the tray. Starting with Windows is left out: the installer asks for it. Closing the welcome dialog with
+ * starting at login still off asks about it once more; the update dialog never does. Hosted at the app root so it overlays regardless of route.
  */
 @Component({
   selector: 'app-onboarding',
@@ -42,13 +44,13 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
             }
           }
           <p class="body">{{ trayNote() }}</p>
-          @if (autostart.supported() && platform.os() !== 'windows') {
+          @if (offersAutostart()) {
             <div class="startup-row">
               <div class="startup-text">
                 <div class="startup-label">{{ autostart.label() }}</div>
                 <div class="startup-sub">Your PCPanel works right away, without opening this app first. It waits in the system tray.</div>
               </div>
-              <pc-toggle [value]="autostart.enabled()" (valueChange)="autostart.set($event)"></pc-toggle>
+              <pc-toggle [value]="startsAtLogin()" (valueChange)="setAutostart($event)"></pc-toggle>
             </div>
           }
           @if (platform.os() !== 'mac') {
@@ -90,7 +92,9 @@ export class OnboardingComponent {
   readonly autostart = inject(AutostartService);
   private readonly debug = inject(DebugService);
   private readonly deviceState = inject(DeviceStateService);
+  private readonly confirm = inject(ConfirmService);
   private connectedWas = false;
+  private asking = false;
 
   readonly githubUrl = GITHUB_URL;
   private readonly dismissed = signal(false);
@@ -99,6 +103,11 @@ export class OnboardingComponent {
   readonly version = computed(() => this.info()?.version ?? '');
   readonly changelogUrl = computed(() => this.info()?.changelogUrl ?? '');
   readonly appWindow = computed(() => this.settings.current()?.appWindow ?? false);
+
+  readonly offersAutostart = computed(() => this.autostart.supported() && this.platform.os() !== 'windows');
+  /** What was picked here, ahead of the backend's answer. */
+  private readonly autostartPick = signal<boolean | null>(null);
+  readonly startsAtLogin = computed(() => this.autostartPick() ?? this.autostart.enabled());
 
   /** Which dialog to show, or null. A Debug-page preview wins; otherwise the backend onboarding intent
    *  (until dismissed). */
@@ -130,6 +139,11 @@ export class OnboardingComponent {
     });
   }
 
+  setAutostart(on: boolean): void {
+    this.autostartPick.set(on);
+    this.autostart.set(on);
+  }
+
   setAppWindow(on: boolean): void {
     const cur = this.settings.current();
     if (!cur) return;
@@ -141,7 +155,25 @@ export class OnboardingComponent {
     });
   }
 
-  dismiss(): void {
+  async dismiss(): Promise<void> {
+    if (this.asking) return;
+    if (this.view() === 'new-user' && this.offersAutostart() && !this.startsAtLogin()) {
+      this.asking = true;
+      const start = await this.confirm.ask({
+        title: `${this.autostart.label()}?`,
+        message: 'Your knobs and buttons only work while PCPanel is running. If it doesn\'t start by itself, you open it yourself every time. You can change this later under Settings → General.',
+        ok: 'Start when I sign in',
+        cancel: 'Not now',
+        mustChoose: true,
+      });
+      this.asking = false;
+      if (start) this.setAutostart(true);
+    }
+    this.close();
+  }
+
+  private close(): void {
+    this.autostartPick.set(null);
     // A Debug-page preview just closes (don't acknowledge the real backend intent).
     if (this.debug.onboardingPreview()) {
       this.debug.previewOnboarding('');

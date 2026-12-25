@@ -11,6 +11,8 @@ export interface ConfirmRequest {
   danger?: boolean;
   /** Staying is what most people want (keep editing): it is the filled button on the right, and going ahead is quiet red text. */
   stayDefault?: boolean;
+  /** Only the two buttons answer, not Escape or a click beside the dialog, and going ahead has the focus. */
+  mustChoose?: boolean;
 }
 
 /** Asks the person to confirm in the app's own dialog; resolves true when they go ahead. */

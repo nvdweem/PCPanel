@@ -9,12 +9,15 @@ import { ConfirmService } from './confirm.service';
   imports: [ModalComponent, AutofocusDirective],
   template: `
     @if (confirm.pending(); as q) {
-      <pc-modal [open]="true" [heading]="q.title" [width]="400" (dismiss)="confirm.answer(false)">
+      <pc-modal [open]="true" [heading]="q.title" [width]="400" (dismiss)="q.mustChoose || confirm.answer(false)">
         @if (q.message) { <p class="msg">{{ q.message }}</p> }
         <div class="actions">
           @if (q.stayDefault) {
             <button class="pc-btn ghost quiet-danger" (click)="confirm.answer(true)">{{ q.ok }}</button>
             <button class="pc-btn primary" pcAutofocus (click)="confirm.answer(false)">{{ q.cancel ?? 'Cancel' }}</button>
+          } @else if (q.mustChoose) {
+            <button class="pc-btn ghost" (click)="confirm.answer(false)">{{ q.cancel ?? 'Cancel' }}</button>
+            <button class="pc-btn primary" pcAutofocus (click)="confirm.answer(true)">{{ q.ok }}</button>
           } @else {
             <button class="pc-btn ghost" pcAutofocus (click)="confirm.answer(false)">{{ q.cancel ?? 'Cancel' }}</button>
             <button class="pc-btn" [class.danger]="q.danger" [class.primary]="!q.danger" (click)="confirm.answer(true)">{{ q.ok }}</button>
