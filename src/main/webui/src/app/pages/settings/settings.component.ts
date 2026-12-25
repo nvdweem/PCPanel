@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostL
 import { HistoryButtonsComponent } from '../../features/history/history-buttons.component';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { RouterLink } from '@angular/router';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { firstValueFrom } from 'rxjs';
 import { IntegrationSetupService } from '../../services/integration-setup.service';
 import { HttpClient, httpResource } from '@angular/common/http';
@@ -49,7 +50,7 @@ interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter'
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [HistoryButtonsComponent, RouterLink,
+  imports: [HistoryButtonsComponent, RouterLink, DragDropModule,
     IconComponent, StatusDotComponent, SpinnerComponent, ToggleComponent,
     SegmentedComponent, SliderComponent, ColorPickerComponent, ModalComponent, SelectComponent,
     OverlayModule, AppPickerComponent, CommandPickerComponent, CommandFieldsComponent,
@@ -495,10 +496,10 @@ export class SettingsComponent {
     return servers.length > 1 ? servers.find(s => s.enabled)?.id : undefined;
   });
 
-  moveHaServer(i: number, by: -1 | 1): void {
+  dropHaServer(ev: CdkDragDrop<unknown>): void {
+    if (ev.previousIndex === ev.currentIndex) return;
     const list = [...(this.local()?.homeAssistantServers ?? [])];
-    if (!list[i] || !list[i + by]) return;
-    [list[i], list[i + by]] = [list[i + by], list[i]];
+    moveItemInArray(list, ev.previousIndex, ev.currentIndex);
     this.patch('homeAssistantServers', list);
   }
 
