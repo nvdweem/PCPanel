@@ -286,6 +286,18 @@ light that follows something (a bulb, top left): a condition template, or its ac
 it (`FollowingOutputsChangedEvent`, the snapshot's `outputFollowing`, which also lists rings showing a level and meters); a
 fixed value doesn't count. Popups (`PopupFitDirective`) end above the bottom bar.
 
+**The list of actions** behind every *add action* button is `features/commands/command-picker.component.ts`; what it lists is
+`features/commands/command-rows.ts`: each function of a command as a row of its own (group, name, one-line explanation,
+icon, words it is also found by, and the values it fills in), apart from `command-catalog.ts`, which holds a command's
+fields. A new command needs a row there (loading the file throws without one). Card titles and icons come from the same
+rows (`commandLabel`, `commandIcon`: the row whose values the command has), so list and card agree. A row with `replaces`
+only shows while searching, in place of the row it is a variant of. On a control with both a dial and a press, searching
+also shows the other slot's rows in a frame (`other`, `pickOther`). The list is as wide as the nearest `data-picker-room`
+allows. Actions drag between a control's press slots (each slot card is a drop list), never to or from Rotate.
+The control page tells its own saves coming back over the socket from changes made elsewhere by comparing values
+(`sameValue`, `sent`), so a command's `buildEmpty` must hold every value
+the backend writes for it that isn't null, `""` or `false`.
+
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every
 `httpResource` is wrapped in `safeResource` (`services/safe-resource.ts`), because a bare `value()` throws while the
@@ -758,8 +770,8 @@ come from `WebView2.h`), loaded through Microsoft's own signed `WebView2Loader.d
 share a process); the `.deb` recommends either and the Flatpak uses the GNOME runtime, which has both. Links away from
 the app's origin open in the default browser (`Links`). macOS has no backend, so the UI hides the option there.
 
-**Picker window (`picker/`) and choosing a dial's app (`integration/volume/choose/`):** the *Choose the app a dial
-controls* button action (`CommandVolumeChooseApp`, #197) opens a short native list (`PickerWindowService`), which, like
+**Picker window (`picker/`) and choosing a dial's app (`integration/volume/choose/`):** the *Choose a dial's
+app* button action (`CommandVolumeChooseApp`, #197) opens a short native list (`PickerWindowService`), which, like
 the app window, is a **separate process**: the app's own executable with the `picker` arg (`Main.main` hands over to
 `PickerMain` before Quarkus), or on the JVM a `java -cp <classes+JNA>` of the same class (`-XstartOnFirstThread` on
 macOS). It talks a line protocol (`PickerProtocol`): the app writes `title`/`hint`/`item` lines and `show <row>`, then
