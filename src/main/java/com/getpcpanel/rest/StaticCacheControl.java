@@ -61,12 +61,12 @@ public class StaticCacheControl {
     }
 
     /**
-     * The non-static routes (REST, health, WebSocket upgrade, MCP) manage their own headers. {@code /.well-known} is where
-     * an MCP client looks for a sign-in service; it has to find nothing there rather than the app's page.
+     * The non-static routes (REST, health, WebSocket upgrade, MCP and the login of its agents) manage their own headers.
+     * {@code /.well-known} is where an MCP client looks for that login, and it must not find the app's page there.
      */
     static boolean isUiPath(String path) {
         return !path.startsWith("/api") && !path.startsWith("/q/") && !path.startsWith("/ws")
-                && !path.startsWith("/mcp") && !path.startsWith("/.well-known");
+                && !path.startsWith("/mcp") && !path.startsWith("/oauth") && !path.startsWith("/.well-known");
     }
 
     static boolean contentHashed(String path) {

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCPanel</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0D0E11; color: #9CA3AF; font: 14px/1.5 system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); padding: 24px; background: #14161B; border: 1px solid #262A32; border-radius: 14px; }
+  h1 { margin: 0 0 8px; font-size: 18px; color: #E9EBF0; overflow-wrap: anywhere; }
+  p { margin: 8px 0 0; }
+  .small { font-size: 12.5px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  button { padding: 9px 16px; border-radius: 9px; border: 1px solid #353A44; background: none; color: #C7CCD4; font: 600 13.5px system-ui, sans-serif; cursor: pointer; }
+  button.allow { border: 0; background: linear-gradient(#FFC24D, #E8870E); color: #1A1206; }
+  button:disabled { opacity: .5; cursor: default; }
+  section { display: none; }
+  main[data-view="ask"] .ask, main[data-view="elsewhere"] .elsewhere, main[data-view="failed"] .failed,
+  main[data-view="allowed"] .allowed, main[data-view="refused"] .refused, main[data-view="over"] .over { display: block; }
+</style>
+</head>
+<body>
+<main data-view="%VIEW%" data-login="%LOGIN%" data-request="%REQUEST%">
+  <section class="ask">
+    <h1>Let %NAME% configure PCPanel?</h1>
+    <p>It can read your setup, and change actions, profiles and lights.</p>
+    <p class="small">Changes that run things on this PC are asked separately.</p>
+    <div class="actions"><button id="refuse" disabled>Don't allow</button><button id="allow" class="allow" disabled>Allow</button></div>
+  </section>
+  <section class="elsewhere">
+    <h1>%NAME% wants to configure PCPanel</h1>
+    <p>Click <strong>Allow</strong> in the PCPanel window.</p>
+  </section>
+  <section class="allowed"><h1>%NAME% is connected</h1><p>You can close this page.</p></section>
+  <section class="refused"><h1>%NAME% was not let in</h1><p>You can close this page.</p></section>
+  <section class="over"><h1>This login is over</h1><p>Connect again from the agent.</p></section>
+  <section class="failed"><h1>The agent could not log in</h1><p>%MESSAGE%</p></section>
+</main>
+<script src="/oauth/authorize.js"></script>
+</body>
+</html>

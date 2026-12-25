@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { IntegrationSetupService } from '../../services/integration-setup.service';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { SettingsService } from '../../services/settings.service';
+import { AgentService } from '../../services/agent.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { PlatformService } from '../../services/platform.service';
 import { DebugService, DeviceTypeOverride, OsOverride } from '../../services/debug.service';
@@ -64,6 +65,7 @@ interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter'
 })
 export class SettingsComponent {
   private readonly settingsService = inject(SettingsService);
+  private readonly agents = inject(AgentService);
   private readonly integrations = inject(IntegrationDataService);
   private readonly integrationSetup = inject(IntegrationSetupService);
   private readonly toast = inject(ToastService);
@@ -138,7 +140,7 @@ export class SettingsComponent {
   /** Unsaved edits in {@link local}. */
   readonly mainDirty = signal(false);
   /** Unsaved edits anywhere on this page; Save saves them all. */
-  readonly dirty = computed(() => this.mainDirty() || this.wavelinkDirty() || this.sonarDirty() || this.discordDirty());
+  readonly dirty = computed(() => this.mainDirty() || this.wavelinkDirty() || this.sonarDirty() || this.discordDirty() || this.agents.dirty());
 
   /**
    * Backend-rendered overlay previews (the real renderer → PNG): the saved settings next to the local,
@@ -889,6 +891,7 @@ export class SettingsComponent {
       if (this.wavelinkDirty()) await this.saveWavelink();
       if (this.sonarDirty()) await this.saveSonar();
       if (this.discordDirty()) await this.saveDiscord();
+      if (this.agents.dirty()) await this.agents.save();
       this.history.checkpoint(); // a saved settings form is one undo step
       this.history.refreshSoon();
       this.toast.show('Settings saved', { kind: 'success' });
@@ -936,6 +939,7 @@ export class SettingsComponent {
     this.wavelinkEdits.set({});
     this.sonarEdits.set({});
     this.discordDirty.set(false);
+    this.agents.edit.set(null);
   }
 
   stayHere(): void { this.closeLeave(false); }

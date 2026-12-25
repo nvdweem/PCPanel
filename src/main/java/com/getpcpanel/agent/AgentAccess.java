@@ -11,10 +11,12 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 
@@ -28,31 +30,34 @@ import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Whether agents may configure the app through its MCP server, and the key they need for it. Kept in a file of its own
- * rather than in the save, because undo and restoring a backup replace the whole save, which would bring back a key that
- * was revoked.
- *
- * <p>The key alone lets nobody in: the first time an agent connects, the user has to agree to it in the app
- * ({@link AgentRequests}). Agents are told apart by the name they give themselves, which the key's holder could make up,
- * so this decision belongs to the key: a new key starts without agents. Only a hash of the key is stored; the key itself is shown once, when it is made.
+ * Whether agents may configure the app through its MCP server, and the agents the user let in, each with an access token
+ * of its own ({@link AgentOAuth} hands them out). Kept in a file of its own rather than in the save, because undo and
+ * restoring a backup replace the whole save, which would bring back an agent that was removed. Only a hash of a token is
+ * stored.
  */
 @Log4j2
 @ApplicationScoped
 public class AgentAccess {
     static final String FILE = "agent-access.properties";
-    static final String KEY_PREFIX = "pcpanel_";
     private static final String AGENT = "agent.";
     private static final String SCHEME = "Bearer ";
-    private static final int KEY_BYTES = 32;
+    private static final int SECRET_BYTES = 32;
+
+    /** An agent the user let in. */
+    public record Agent(String id, String name, Instant since) {
+    }
+
+    private record Granted(Agent agent, String tokenHash) {
+    }
 
     @Inject FileUtil fileUtil;
 
     private Path file;
     private boolean enabled;
-    @Nullable private String keyHash;
-    /** The agents the user let in with this key, by the name they give themselves. */
-    private final Set<String> agents = new LinkedHashSet<>();
-    @Nullable private volatile Instant lastUsed;
+    /** Signs the client ids {@link AgentOAuth} hands out. */
+    private String clientSecret = secret();
+    private final Map<String, Granted> agents = new LinkedHashMap<>();
+    private final Map<String, Instant> lastUsed = new ConcurrentHashMap<>();
 
     AgentAccess() {
     }
@@ -73,84 +78,84 @@ public class AgentAccess {
         return enabled;
     }
 
-    public synchronized boolean hasKey() {
-        return keyHash != null;
-    }
-
-    /** When an agent last used its key since the app started; null when none did. */
-    @Nullable
-    public Instant lastUsed() {
-        return lastUsed;
-    }
-
     public synchronized void setEnabled(boolean enabled) {
         this.enabled = enabled;
         write();
         log.info("Agents may {} configure PCPanel", enabled ? "now" : "no longer");
     }
 
-    /** Makes a new key, replacing the one there was, and answers it. */
-    public synchronized String newKey() {
-        var bytes = new byte[KEY_BYTES];
+    synchronized String clientSecret() {
+        return clientSecret;
+    }
+
+    /** The agents that were let in, oldest first. */
+    public synchronized List<Agent> agents() {
+        return agents.values().stream().map(Granted::agent).toList();
+    }
+
+    /** When the agent last did something since the app started; null when it did nothing. */
+    @Nullable
+    public Instant lastUsed(String id) {
+        return lastUsed.get(id);
+    }
+
+    /** Lets an agent in, and answers its access token. */
+    synchronized String letIn(String name) {
+        var token = secret();
+        var agent = new Agent(UUID.randomUUID().toString(), name, Instant.now());
+        agents.put(agent.id(), new Granted(agent, hash(token)));
+        write();
+        log.info("Agent '{}' may configure PCPanel", name);
+        return token;
+    }
+
+    /** Takes an agent's access back; answers it, or null when there is none of that id. */
+    @Nullable
+    public synchronized Agent remove(String id) {
+        var removed = agents.remove(id);
+        if (removed == null) {
+            return null;
+        }
+        lastUsed.remove(id);
+        write();
+        log.info("Agent '{}' may no longer configure PCPanel", removed.agent().name());
+        return removed.agent();
+    }
+
+    /** The agent whose request has this {@code Authorization} header; null when it may not use the MCP server. */
+    @Nullable
+    public Agent authenticate(@Nullable String authorization) {
+        if (!StringUtils.startsWithIgnoreCase(authorization, SCHEME)) {
+            return null;
+        }
+        return agentOf(authorization.substring(SCHEME.length()).strip());
+    }
+
+    @Nullable
+    synchronized Agent agentOf(String token) {
+        if (!enabled) {
+            return null;
+        }
+        var given = hash(token).getBytes(StandardCharsets.US_ASCII);
+        for (var granted : agents.values()) {
+            if (MessageDigest.isEqual(given, granted.tokenHash().getBytes(StandardCharsets.US_ASCII))) {
+                lastUsed.put(granted.agent().id(), Instant.now());
+                return granted.agent();
+            }
+        }
+        return null;
+    }
+
+    static String secret() {
+        var bytes = new byte[SECRET_BYTES];
         new SecureRandom().nextBytes(bytes);
-        var key = KEY_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        keyHash = hash(key);
-        agents.clear();
-        lastUsed = null;
-        write();
-        log.info("Made a new key for agents");
-        return key;
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    public synchronized void revokeKey() {
-        keyHash = null;
-        agents.clear();
-        lastUsed = null;
-        write();
-        log.info("Revoked the agents' key");
-    }
-
-    /** The agents that were let in. */
-    public synchronized List<String> agents() {
-        return List.copyOf(agents);
-    }
-
-    /** Whether agent {@code name} was let in, and agents are still switched on. */
-    public synchronized boolean isLetIn(String name) {
-        return enabled && keyHash != null && agents.contains(name);
-    }
-
-    public synchronized void letIn(String name) {
-        if (keyHash != null && agents.add(name)) {
-            write();
-            log.info("Agent '{}' may configure PCPanel", name);
-        }
-    }
-
-    public synchronized void remove(String name) {
-        if (agents.remove(name)) {
-            write();
-            log.info("Agent '{}' may no longer configure PCPanel", name);
-        }
-    }
-
-    /** Whether a request with this {@code Authorization} header may use the MCP server. */
-    public synchronized boolean allows(@Nullable String authorization) {
-        if (!enabled || keyHash == null || !StringUtils.startsWithIgnoreCase(authorization, SCHEME)) {
-            return false;
-        }
-        var given = hash(authorization.substring(SCHEME.length()).strip());
-        if (!MessageDigest.isEqual(given.getBytes(StandardCharsets.US_ASCII), keyHash.getBytes(StandardCharsets.US_ASCII))) {
-            return false;
-        }
-        lastUsed = Instant.now();
-        return true;
-    }
-
-    /** The key has 256 random bits, so a plain hash of it cannot be searched. */
-    private static String hash(String key) {
+    /** A token has 256 random bits, so a plain hash of it cannot be searched. */
+    private static String hash(String token) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -164,11 +169,14 @@ public class AgentAccess {
         try (var in = Files.newInputStream(file)) {
             stored.load(in);
             enabled = Boolean.parseBoolean(stored.getProperty("enabled"));
-            keyHash = StringUtils.trimToNull(stored.getProperty("keyHash"));
-            for (var i = 0; keyHash != null && stored.getProperty(AGENT + i) != null; i++) {
-                agents.add(stored.getProperty(AGENT + i));
+            clientSecret = StringUtils.defaultIfBlank(stored.getProperty("clientSecret"), clientSecret);
+            for (var i = 0; stored.getProperty(AGENT + i + ".id") != null; i++) {
+                var prefix = AGENT + i + ".";
+                var agent = new Agent(stored.getProperty(prefix + "id"), stored.getProperty(prefix + "name", ""), Instant.parse(stored.getProperty(prefix + "since", "")));
+                agents.put(agent.id(), new Granted(agent, stored.getProperty(prefix + "token", "")));
             }
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IOException | RuntimeException e) {
+            enabled = false;
             log.warn("Unable to read {}; agents stay switched off", file, e);
         }
     }
@@ -176,12 +184,14 @@ public class AgentAccess {
     private void write() {
         var stored = new Properties();
         stored.setProperty("enabled", Boolean.toString(enabled));
-        if (keyHash != null) {
-            stored.setProperty("keyHash", keyHash);
-        }
+        stored.setProperty("clientSecret", clientSecret);
         var i = 0;
-        for (var agent : agents) {
-            stored.setProperty(AGENT + i++, agent);
+        for (var granted : agents.values()) {
+            var prefix = AGENT + i++ + ".";
+            stored.setProperty(prefix + "id", granted.agent().id());
+            stored.setProperty(prefix + "name", granted.agent().name());
+            stored.setProperty(prefix + "since", granted.agent().since().toString());
+            stored.setProperty(prefix + "token", granted.tokenHash());
         }
         try {
             var next = file.resolveSibling(FILE + ".tmp");

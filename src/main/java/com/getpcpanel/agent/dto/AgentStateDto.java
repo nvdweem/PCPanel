@@ -5,10 +5,9 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
-
-/**
- * The switch for agents, the address they connect to, whether there is a key and which agents were let in. {@code key} is
- * only there in the answer to making one: it isn't stored.
- */
-public record AgentStateDto(boolean enabled, String address, boolean hasKey, @Nullable String key, List<String> agents, @Nullable Instant lastUsed) {
+/** The switch for agents, the address they connect to and the agents the user let in. */
+public record AgentStateDto(boolean enabled, String address, List<AgentDto> agents) {
+    /** An agent that was let in; {@code lastUsed} is since the app started. */
+    public record AgentDto(String id, String name, Instant since, @Nullable Instant lastUsed) {
+    }
 }

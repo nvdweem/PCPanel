@@ -19,7 +19,7 @@ const READ_MS = 800;
       <pc-modal [open]="true" [heading]="r.kind === 'connect' ? 'Let this agent in?' : 'Allow this change?'" [width]="480">
         <div class="body" tabindex="-1" pcAutofocus>
           @if (r.kind === 'connect') {
-            <p><strong class="name">{{ r.agent }}</strong> has your key and wants to configure PCPanel: read your setup, and change actions, profiles and lights.</p>
+            <p><strong class="name">{{ r.agent }}</strong> wants to configure PCPanel: read your setup, and change actions, profiles and lights.</p>
             <p class="small">Only allow it if you just connected it yourself. Changes that run things on this PC are asked separately.</p>
           } @else {
             <p><strong class="name">{{ r.agent }}</strong> wants to: {{ r.summary }}</p>

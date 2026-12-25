@@ -17,6 +17,22 @@ export interface AddMidiDeviceDto {
     templateId?: string;
 }
 
+export interface AgentAppDto {
+    connected: boolean;
+    file: string;
+    found: boolean;
+    id: string;
+    name: string;
+    signIn: string;
+}
+
+export interface AgentDto {
+    id: string;
+    lastUsed?: Date;
+    name: string;
+    since: Date;
+}
+
 export interface AgentRequestDto {
     agent: string;
     details: string[];
@@ -27,11 +43,8 @@ export interface AgentRequestDto {
 
 export interface AgentStateDto {
     address: string;
-    agents: string[];
+    agents: AgentDto[];
     enabled: boolean;
-    hasKey: boolean;
-    key?: string;
-    lastUsed?: Date;
 }
 
 export interface AnalogBand {

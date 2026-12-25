@@ -5,6 +5,8 @@ import java.util.Optional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.agent.AgentAccess;
+import com.getpcpanel.agent.AgentDoor;
+import com.getpcpanel.agent.rest.AgentAddress;
 
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.Router;
@@ -26,11 +28,11 @@ import lombok.extern.log4j.Log4j2;
  * has the cookie. The one exception among the gated paths is {@link #BOOTSTRAP_PATH}, which mints the
  * session and therefore cannot itself require one (it is authenticated by the single-use nonce instead).
  *
- * <p>{@code /mcp} is the exception to the cookie: agents reach it with their own key in the {@code Authorization} header
+ * <p>{@code /mcp} is the exception to the cookie: agents reach it with an access token of their own in the {@code Authorization} header
  * ({@link AgentAccess}), which opens nothing else, and the session cookie does not open it.
  *
  * <p>Disable with {@code pcpanel.http.require-session=false} (off in the {@code dev} profile so
- * {@code quarkus:dev} and a standalone Angular dev server work without the tray handshake). The agents' key is checked
+ * {@code quarkus:dev} and a standalone Angular dev server work without the tray handshake). An agent's token is checked
  * regardless.
  */
 @Log4j2
@@ -46,6 +48,7 @@ public class SessionAuthFilter {
 
     @Inject SessionTokenService tokens;
     @Inject AgentAccess agents;
+    @Inject AgentAddress address;
 
     void register(@Observes Router router) {
         router.route().order(Integer.MIN_VALUE + 1).handler(this::guardAgents);
@@ -59,15 +62,29 @@ public class SessionAuthFilter {
         log.info("Requiring a session cookie on /api and /ws requests (session-auth active)");
     }
 
-    /** Lets a request to the agents' MCP server through only with the agents' key, while agents are switched on. */
+    /**
+     * Lets a request to the agents' MCP server through only with the access token of an agent the user let in, while agents
+     * are switched on. Others are told where to log in, as the MCP specification has it.
+     */
     private void guardAgents(RoutingContext ctx) {
-        if (!isAgentPath(ctx.normalizedPath()) || agents.allows(ctx.request().getHeader(HttpHeaders.AUTHORIZATION))) {
+        if (!isAgentPath(ctx.normalizedPath())) {
             ctx.next();
             return;
         }
-        log.debug("Rejecting an agent's request {} (switched off or wrong key)", ctx.request().method());
-        ctx.response().setStatusCode(401).putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-           .end("Unauthorized: switch on agents in PCPanel (Settings > Agents) and send its key as 'Authorization: Bearer <key>'");
+        var agent = agents.authenticate(ctx.request().getHeader(HttpHeaders.AUTHORIZATION));
+        if (agent != null) {
+            AgentDoor.passed(ctx, agent);
+            ctx.next();
+            return;
+        }
+        ctx.response().putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (!agents.enabled()) {
+            ctx.response().setStatusCode(403).end("Agents are switched off. Switch them on in PCPanel: Settings > Agents (MCP)");
+            return;
+        }
+        ctx.response().setStatusCode(401)
+           .putHeader("WWW-Authenticate", "Bearer resource_metadata=\"" + address.base() + "/.well-known/oauth-protected-resource/mcp\"")
+           .end("Unauthorized: log in first; the user then lets you in");
     }
 
     private void guard(RoutingContext ctx) {
@@ -107,7 +124,7 @@ public class SessionAuthFilter {
 
     /**
      * Whether a (router-normalized) path is the agents' MCP server, in either form {@link #requiresSession} looks at, so
-     * an unusual spelling still needs the key.
+     * an unusual spelling still needs the token.
      */
     static boolean isAgentPath(String path) {
         return isUnderMcp(path) || isUnderMcp(withoutMatrixParams(path));

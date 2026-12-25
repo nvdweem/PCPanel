@@ -897,15 +897,25 @@ a same-user process that specifically targets the app (it can read the served pa
 lines), which remains out of scope — defeating a same-user attacker on a desktop is not achievable.
 
 **Agents (`agent/`, MCP at `/mcp`):** an AI agent on this computer can configure PCPanel. The server is in every build
-(`quarkus-mcp-server-http`, the default MCP server; the dev tools are the server `dev` at `/mcp-dev`), and getting in takes
-three things the user does: the switch in Settings → Agents (MCP), a key made there, and allowing the agent in a dialog the
-first time it connects. `SessionAuthFilter.guardAgents` lets a request to `/mcp/**` through only with the switch on and
-the key as bearer token (`AgentAccess`; `${pcpanel.root}/agent-access.properties` holds the key's SHA-256 and the agents let
-in; it is registered whatever `require-session` says, and the key opens nothing under `/api`, where the user's answers
-go in). `AgentDoor` (an `InitialCheck`) holds a new agent's connection up to 20 s for the user's answer, and every tool
-asks it again (`agent(connection)`), so removing an agent cuts off its open sessions. An agent is known by the name it
-gives itself, so the name tells agents apart and the key keeps others out. `AgentRequests` keeps what waits for the
-user, in memory only.
+(`quarkus-mcp-server-http`, the default MCP server; the dev tools are the server `dev` at `/mcp-dev`). An agent gets in
+through the OAuth login the MCP specification has: the switch in Settings → Agents (MCP) must be on, and the user allows
+the agent on the login page it opens.
+- `SessionAuthFilter.guardAgents` lets a request to `/mcp/**` through only with the access token of an agent that was let
+  in, on every request, so removing an agent cuts off its open sessions; otherwise it answers 401 with where to log in, or
+  403 while agents are switched off. It works whatever `require-session` says, and a token opens nothing under `/api`,
+  where the user's answers go in. `AgentAccess` keeps the agents and a hash of each token in
+  `${pcpanel.root}/agent-access.properties`. A token lasts until the agent is removed.
+- `AgentOAuth` is the login, `AgentOAuthResource` its addresses (`/.well-known/oauth-*`, `/oauth/*`): dynamic client
+  registration, PKCE (S256), codes that work once. A client id holds its own signed registration, so nothing is stored for
+  it and an agent that kept its id can log in again. A code only goes to an address on this computer: loopback (any port),
+  an app's own scheme, or the few editor pages in `EDITOR_PAGES`. The login page (`resources/agent/authorize.html`)
+  allows an agent through `/api/agents/requests`, which takes the UI's session: in a browser without one it sends the user
+  to the PCPanel window, so an agent can't allow itself. A new address outside `/api` also goes in `StaticCacheControl` and
+  Quinoa's ignored prefixes, or the UI's start page answers there.
+- `AgentApps` puts the address in the configuration of known agents (the *Connect* buttons). It touches only the entry
+  `pcpanel`, refuses a file it could not keep whole (comments in JSON), and holds no secret. `HomeFiles` reads and writes
+  those files, in the Flatpak through a shell on the host.
+- `AgentRequests` keeps what waits for the user, in memory only.
 - `AgentTools` are the tools, thin over `AgentEditor` (changes: one lock, each its own undo step through
   `SaveService.checkpoint`, made with `DeviceResource`'s methods so open pages follow), `AgentPlaces`, `AgentLighting` and
   `AgentChoices` (what a field can be set to now, from the UI's own resources). *Undo* takes back only the agent's own last

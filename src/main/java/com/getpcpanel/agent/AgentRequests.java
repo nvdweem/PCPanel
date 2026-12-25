@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
 
@@ -28,8 +28,6 @@ public class AgentRequests {
     /** More than anyone reads; an agent asking beyond it is told to wait. */
     static final int MAX_WAITING = 20;
     private static final int OUTCOMES = 100;
-    /** A refused agent that keeps trying doesn't raise the question again for this long. */
-    static final long REFUSED_MS = 60_000;
 
     /** How a change the user had to agree to went. */
     public record Outcome(String agent, String state, String message) {
@@ -41,13 +39,11 @@ public class AgentRequests {
         String apply();
     }
 
-    private record Waiting(AgentRequestDto request, @Nullable Change change, @Nullable CompletableFuture<Boolean> letIn) {
+    private record Waiting(AgentRequestDto request, @Nullable Change change, @Nullable Consumer<Boolean> connect) {
     }
 
-    private final AgentAccess access;
     private final Event<AgentRequestsChangedEvent> changed;
     private final Map<String, Waiting> waiting = new LinkedHashMap<>();
-    private final Map<String, Long> refused = new LinkedHashMap<>();
     private final Map<String, Outcome> outcomes = new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Outcome> eldest) {
@@ -56,8 +52,7 @@ public class AgentRequests {
     };
 
     @Inject
-    public AgentRequests(AgentAccess access, Event<AgentRequestsChangedEvent> changed) {
-        this.access = access;
+    public AgentRequests(Event<AgentRequestsChangedEvent> changed) {
         this.changed = changed;
     }
 
@@ -65,46 +60,39 @@ public class AgentRequests {
         return waiting.values().stream().map(Waiting::request).toList();
     }
 
-    /** Asks the user to let {@code agent} in; completes with the answer. Asking again joins the question already open. */
-    public CompletableFuture<Boolean> letIn(String agent) {
-        CompletableFuture<Boolean> answer;
-        synchronized (this) {
-            if (access.isLetIn(agent)) {
-                return CompletableFuture.completedFuture(true);
-            }
-            var refusedAt = refused.get(agent);
-            if (refusedAt != null && System.currentTimeMillis() - refusedAt < REFUSED_MS) {
-                return CompletableFuture.completedFuture(false);
-            }
-            for (var w : waiting.values()) {
-                if (w.letIn() != null && w.request().agent().equals(agent)) {
-                    return w.letIn().copy();
-                }
-            }
-            if (waiting.size() >= MAX_WAITING) {
-                return CompletableFuture.completedFuture(false);
-            }
-            answer = new CompletableFuture<>();
-            var request = new AgentRequestDto(UUID.randomUUID().toString(), Kind.connect, agent, agent + " wants to configure PCPanel", List.of());
-            waiting.put(request.id(), new Waiting(request, null, answer));
-            log.info("Agent '{}' asks to be let in", agent);
-        }
+    /** Asks the user to let {@code agent} in; {@code answered} gets the answer, or no when the question is dropped. */
+    public String connect(String agent, Consumer<Boolean> answered) {
+        var request = new AgentRequestDto(UUID.randomUUID().toString(), Kind.connect, agent, agent + " wants to configure PCPanel", List.of());
+        add(new Waiting(request, null, answered));
+        log.info("Agent '{}' asks to be let in", agent);
         announce();
-        return answer.copy();
+        return request.id();
     }
 
     /** Holds {@code change} until the user agrees; answers the id to ask {@link #outcome} with. */
     public String hold(String agent, String summary, List<String> details, Change change) {
         var request = new AgentRequestDto(UUID.randomUUID().toString(), Kind.change, agent, summary, List.copyOf(details));
-        synchronized (this) {
-            if (waiting.size() >= MAX_WAITING) {
-                throw new AgentException("The user already has " + MAX_WAITING + " requests to answer in PCPanel; wait until they have");
-            }
-            waiting.put(request.id(), new Waiting(request, change, null));
-        }
+        add(new Waiting(request, change, null));
         log.info("Agent '{}' asks for a change that runs things: {}", agent, summary);
         announce();
         return request.id();
+    }
+
+    /** Takes back a question that no longer matters; does nothing once it was answered. */
+    void withdraw(String id) {
+        synchronized (this) {
+            if (waiting.remove(id) == null) {
+                return;
+            }
+        }
+        announce();
+    }
+
+    private synchronized void add(Waiting request) {
+        if (waiting.size() >= MAX_WAITING) {
+            throw new AgentException("The user already has " + MAX_WAITING + " requests to answer in PCPanel; wait until they have");
+        }
+        waiting.put(request.request().id(), request);
     }
 
     /** The user's answer to request {@code id}; the text says what happened. Null when there is no such request (any more). */
@@ -119,15 +107,8 @@ public class AgentRequests {
         }
         var agent = request.request().agent();
         Outcome outcome;
-        if (request.letIn() != null) {
-            if (allow) {
-                access.letIn(agent);
-            } else {
-                synchronized (this) {
-                    refused.put(agent, System.currentTimeMillis());
-                }
-            }
-            request.letIn().complete(allow);
+        if (request.connect() != null) {
+            request.connect().accept(allow);
             outcome = new Outcome(agent, allow ? "done" : "refused", "");
         } else {
             outcome = allow ? apply(request) : new Outcome(agent, "refused", "The user did not agree to this change");
@@ -160,16 +141,14 @@ public class AgentRequests {
     }
 
     /**
-     * Drops what is waiting, for when agents are switched off or lose their key; {@code agent} null is all of them. An
-     * agent that was refused may ask again after it.
+     * Drops what is waiting, for when agents are switched off or one is removed; {@code agent} null is all of them.
      */
     public void drop(@Nullable String agent) {
         var dropped = new ArrayList<Waiting>();
         synchronized (this) {
-            refused.keySet().removeIf(name -> agent == null || agent.equals(name));
             waiting.values().removeIf(w -> (agent == null || agent.equals(w.request().agent())) && dropped.add(w));
         }
-        dropped.stream().filter(w -> w.letIn() != null).forEach(w -> w.letIn().complete(false));
+        dropped.stream().filter(w -> w.connect() != null).forEach(w -> w.connect().accept(false));
         if (!dropped.isEmpty()) {
             announce();
         }

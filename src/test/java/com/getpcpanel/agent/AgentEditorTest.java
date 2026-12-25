@@ -111,7 +111,7 @@ class AgentEditorTest {
         lighting.mapper = MAPPER;
         var curves = new CurveService();
         set(curves, "saveService", saves);
-        requests = new AgentRequests(new AgentAccess(tmp.resolve(AgentAccess.FILE)), mock(Event.class));
+        requests = new AgentRequests(mock(Event.class));
         sut = new AgentEditor();
         sut.mapper = MAPPER;
         sut.modules = modules();

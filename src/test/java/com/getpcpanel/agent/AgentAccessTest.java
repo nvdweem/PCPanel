@@ -1,7 +1,8 @@
 package com.getpcpanel.agent;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -25,64 +26,45 @@ class AgentAccessTest {
     }
 
     @Test
-    void isOffAndWithoutAKeyAtFirst() {
+    void isOffAndLetsNobodyInAtFirst() {
         assertFalse(access.enabled());
-        assertFalse(access.hasKey());
-        assertFalse(access.allows("Bearer "));
-        assertFalse(access.allows(null));
+        assertTrue(access.agents().isEmpty());
+        assertNull(access.authenticate(null));
+        assertNull(access.authenticate("Bearer "));
     }
 
     @Test
-    void takesItsKeyOnlyWhileSwitchedOn() {
-        var key = access.newKey();
-        assertFalse(access.allows("Bearer " + key));
+    void knowsAnAgentByItsTokenOnlyWhileSwitchedOn() {
+        var token = access.letIn("Claude Code");
+        assertNull(access.authenticate("Bearer " + token));
         access.setEnabled(true);
-        assertTrue(access.allows("Bearer " + key));
-        assertTrue(access.allows("bearer " + key));
-        assertFalse(access.allows(key));
-        assertFalse(access.allows("Bearer " + key + "x"));
-        assertFalse(access.allows("Bearer"));
+        assertEquals("Claude Code", access.authenticate("Bearer " + token).name());
+        assertEquals("Claude Code", access.authenticate("bearer " + token).name());
+        assertNull(access.authenticate(token));
+        assertNull(access.authenticate("Bearer " + token + "x"));
         access.setEnabled(false);
-        assertFalse(access.allows("Bearer " + key));
+        assertNull(access.authenticate("Bearer " + token));
     }
 
     @Test
-    void aNewKeyReplacesTheOldOneAndARevokedKeyIsGone() {
+    void removingAnAgentLeavesTheOthers() {
         access.setEnabled(true);
-        var first = access.newKey();
-        var second = access.newKey();
-        assertNotEquals(first, second);
-        assertFalse(access.allows("Bearer " + first));
-        assertTrue(access.allows("Bearer " + second));
-        access.revokeKey();
-        assertFalse(access.allows("Bearer " + second));
+        var first = access.letIn("Claude Code");
+        var second = access.letIn("Codex");
+        access.remove(access.authenticate("Bearer " + first).id());
+        assertNull(access.authenticate("Bearer " + first));
+        assertEquals("Codex", access.authenticate("Bearer " + second).name());
+        assertNull(new AgentAccess(file).authenticate("Bearer " + first));
     }
 
     @Test
-    void survivesARestartWithoutStoringTheKeyItself() throws IOException {
+    void survivesARestartWithoutStoringTheTokenItself() throws IOException {
         access.setEnabled(true);
-        var key = access.newKey();
-        assertFalse(Files.readString(file).contains(key));
-        assertTrue(new AgentAccess(file).allows("Bearer " + key));
-    }
-
-    @Test
-    void anAgentIsLetInForThisKeyOnly() {
-        access.setEnabled(true);
-        access.newKey();
-        assertFalse(access.isLetIn("claude-code"));
-        access.letIn("claude-code");
-        assertTrue(access.isLetIn("claude-code"));
-        assertFalse(access.isLetIn("other"));
-        assertTrue(new AgentAccess(file).isLetIn("claude-code"));
-        access.setEnabled(false);
-        assertFalse(access.isLetIn("claude-code"));
-        access.setEnabled(true);
-        access.newKey();
-        assertFalse(access.isLetIn("claude-code"));
-        assertFalse(new AgentAccess(file).isLetIn("claude-code"));
-        access.letIn("claude-code");
-        access.remove("claude-code");
-        assertFalse(access.isLetIn("claude-code"));
+        var token = access.letIn("Claude Code");
+        assertFalse(Files.readString(file).contains(token));
+        var again = new AgentAccess(file);
+        assertEquals(access.agents(), again.agents());
+        assertEquals("Claude Code", again.authenticate("Bearer " + token).name());
+        assertEquals(access.clientSecret(), again.clientSecret());
     }
 }
