@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostL
 import { HistoryButtonsComponent } from '../../features/history/history-buttons.component';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { IntegrationSetupService } from '../../services/integration-setup.service';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { SettingsService } from '../../services/settings.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
@@ -59,6 +61,7 @@ interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter'
 export class SettingsComponent {
   private readonly settingsService = inject(SettingsService);
   private readonly integrations = inject(IntegrationDataService);
+  private readonly integrationSetup = inject(IntegrationSetupService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly report = inject(ReportService);
@@ -272,8 +275,19 @@ export class SettingsComponent {
     });
 
     // Deep-link support: /settings?tab=homeassistant (used by the action editor's "Manage servers").
-    const tab = this.route.snapshot.queryParamMap.get('tab') as TabId | null;
-    if (tab && this.allTabs.some(t => t.id === tab)) this.activeTab.set(tab);
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const tab = params.get('tab') as TabId | null;
+      if (tab && this.allTabs.some(t => t.id === tab)) this.activeTab.set(tab);
+    });
+
+    // An integration was switched in the welcome or update dialog, shown over this page.
+    let switched = this.integrationSetup.switched();
+    effect(() => {
+      const now = this.integrationSetup.switched();
+      if (now === switched) return;
+      switched = now;
+      untracked(() => [this.wavelinkSettings, this.sonarSettings, this.discordSettings].forEach(r => r.reload()));
+    });
 
     // Seed the Discord credential draft from the server, unless the user is mid-edit.
     effect(() => {
