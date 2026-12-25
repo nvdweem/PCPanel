@@ -1071,6 +1071,11 @@ export interface OutputSetting {
     text?: string;
 }
 
+export interface PanelAccessDto {
+    attached: boolean;
+    blocked: boolean;
+}
+
 export interface PlatformLimitsDto {
     lockAndSleep?: string;
     notifications?: string;

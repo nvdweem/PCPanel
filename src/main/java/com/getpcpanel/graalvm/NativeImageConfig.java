@@ -175,6 +175,7 @@ import com.getpcpanel.rest.model.dto.AutostartRequestDto;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
 import com.getpcpanel.rest.model.dto.LightingTraceRequestDto;
 import com.getpcpanel.rest.model.dto.LightingTraceStateDto;
+import com.getpcpanel.rest.model.dto.PanelAccessDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
 import com.getpcpanel.rest.model.dto.DeviceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
@@ -617,6 +618,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         PlatformResource.PlatformInfo.class,
         AutostartStateDto.class,
         PlatformLimitsDto.class,
+        PanelAccessDto.class,
         AutostartRequestDto.class,
         LightingTraceStateDto.class,
         LightingTraceRequestDto.class,

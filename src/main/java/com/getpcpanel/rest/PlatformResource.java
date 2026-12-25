@@ -8,12 +8,14 @@ import org.apache.commons.lang3.SystemUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.alerts.NotificationWatch;
+import com.getpcpanel.device.provider.pcpanel.LinuxPanelAccess;
 import com.getpcpanel.platform.autostart.Autostart;
 import com.getpcpanel.platform.autostart.LinuxAutostart;
 import com.getpcpanel.platform.autostart.WindowsAutostart;
 import com.getpcpanel.rest.SystemResource.ErrorDto;
 import com.getpcpanel.rest.model.dto.AutostartRequestDto;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
+import com.getpcpanel.rest.model.dto.PanelAccessDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
 import com.getpcpanel.sleepdetection.LinuxSystemEventService;
 import com.getpcpanel.util.version.AutoUpdateService;
@@ -46,6 +48,7 @@ public class PlatformResource {
     @Inject AutoUpdateService autoUpdate;
     @Inject WindowsAutostart windowsAutostart;
     @Inject LinuxAutostart linuxAutostart;
+    @Inject LinuxPanelAccess panelAccess;
     @Inject NotificationWatch notificationWatch;
     /** Linux builds only. */
     @Inject Instance<LinuxSystemEventService> linuxSystemEvents;
@@ -94,6 +97,13 @@ public class PlatformResource {
                 linux == null ? null : linux.screensOffUnavailable(),
                 linux == null ? null : linux.lockAndSleepUnavailable(),
                 notificationWatch.unavailable());
+    }
+
+    /** Whether a PCPanel is plugged in and may be opened, for the help on the start page while none is connected. */
+    @GET
+    @jakarta.ws.rs.Path("/panel-access")
+    public PanelAccessDto panelAccess() {
+        return panelAccess.read();
     }
 
     /** The start-at-login registration; {@code supported} is false outside an installed Windows or Linux build. */

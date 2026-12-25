@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { PanelAccessDto } from '../../models/generated/backend.types';
+import { safeResource } from '../../services/safe-resource';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
 import { MidiStatusService } from '../../features/midi-device/midi-status.service';
@@ -56,6 +59,9 @@ export class HomeComponent {
   readonly hasDevices = computed(() => !this.debug.forceNoDevice() && this.facade.hasDevices());
   /** Backend host OS (or the debug OS override) — drives the platform-specific "not showing up?" hint. */
   readonly os = computed(() => this.debug.osOverride() || this.platform.os());
+  private readonly access = safeResource(httpResource<PanelAccessDto>(() => this.ready() && !this.hasDevices() && this.platform.os() === 'linux' ? '/api/platform/panel-access' : undefined));
+  /** What Linux says about a PCPanel that isn't connected. The debug "force no-device state" toggle previews the blocked help. */
+  readonly panelAccess = computed<PanelAccessDto | undefined>(() => this.debug.forceNoDevice() ? { attached: true, blocked: true } : this.access.value());
   readonly selected = this.facade.selected;
   readonly selectedSerial = this.facade.selectedSerial;
 
@@ -90,6 +96,12 @@ export class HomeComponent {
 
   constructor() {
     effect(() => this.lighting.serial.set(this.selectedSerial()));
+    // Plugging the panel in or allowing it changes the help, so it is looked at again while it shows.
+    effect(onCleanup => {
+      if (!this.ready() || this.hasDevices() || this.platform.os() !== 'linux') return;
+      const timer = setInterval(() => this.access.reload(), 3000);
+      onCleanup(() => clearInterval(timer));
+    });
     // The drawing follows the device: a control of another function that is used, or a switching button that sends
     // something when pressed, shows that function.
     const opened = Date.now(); // what was used before the page opened is not followed again
