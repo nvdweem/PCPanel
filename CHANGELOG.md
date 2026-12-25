@@ -48,6 +48,8 @@
 - (macOS) The panel lights up again when you wake the Mac, also after a night in which it woke briefly in the background (Power Nap), and stays dark during those background wakes instead of lighting up in the middle of the night.
 - (macOS) PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs. The Apple Silicon download asked for a macOS update on anything older than macOS 26 (Tahoe), and the Intel download on anything older than macOS 15 (Sequoia).
 - PCPanel takes about 30 MB less disk space, and uses a little less memory, mostly after you close its window or browser tab.
+- (Linux, Flatpak) The media keys and media lights work with players installed as a snap, such as Spotify and Firefox on Ubuntu. Those players refused PCPanel, so play/pause did nothing and a light on `{{ media.playing }}` stayed off.
+- (Linux, Wayland) Play/pause resumes the player it paused when several players are open.
 - The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.
 
 ## [2.6.0]

@@ -625,6 +625,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         SaveBackup[].class,
         HistoryDto.class,
 }, classNames = {
+        // dbus-java looks up the class of a bus error by name; HostMpris recognizes a refused call by it.
+        "org.freedesktop.dbus.errors.AccessDenied",
         // Jackson selects FileSerializer at runtime to serialize a java.io.File field (e.g.
         // ISndCtrl.RunningApplication.file, returned by GET /api/audio/applications). Its no-arg
         // constructor must be reflectively instantiable, or the endpoint 500s in the native image with

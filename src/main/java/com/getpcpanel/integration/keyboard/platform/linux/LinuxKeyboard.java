@@ -211,7 +211,7 @@ class LinuxKeyboard implements Keyboard {
             }
         }
         // No X server (pure Wayland) — fall back to MPRIS, outside the X lock since it never touches X.
-        LinuxMprisMediaControl.sendMediaKey(button);
+        LinuxMprisMediaControl.sendMediaKey(button, processes);
     }
 
     /**
