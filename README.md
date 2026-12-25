@@ -55,6 +55,9 @@ real changes on your system in real time:
 - **Setups** — start a profile from a ready-made setup, or share your own as a file or in the
   [discussions](https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups).
   Passwords and tokens are left out.
+- **AI agents** — let Claude Code, Codex, Gemini CLI, GitHub Copilot or another agent on your computer set up PCPanel
+  for you, through its MCP server (*Settings → Agents (MCP)*). It is off until you switch it on, and you allow each
+  agent yourself.
 - **Integrations** — drive **OBS** (scenes, source mute/volume, and streaming, recording, virtual
   camera and replay-buffer controls), **Voicemeeter**, SteelSeries **Sonar**, Elgato **Wave Link** (incl. routing the
   focused app's volume to its Wave Link channel), Elgato **Stream Deck** (press its plugins' actions, on Windows) and **Home Assistant** (run any action from a
@@ -203,6 +206,8 @@ computers in these cases:
 - **Things you set up yourself:** OBS, Voicemeeter, Elgato Wave Link, Elgato Stream Deck, SteelSeries Sonar
   and Discord are reached on your own computer; Discord's sign-in goes to `discord.com`; Home Assistant, MQTT, OSC and the
   *HTTP request* action go to the addresses you enter.
+- **AI agents:** an agent you allow reads your setup, without passwords and tokens, and may send it to the company
+  behind it.
 - **Report a problem** only opens a GitHub issue page in your browser with the details filled in; nothing
   is sent until you post it yourself.
 
