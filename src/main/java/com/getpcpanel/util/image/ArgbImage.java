@@ -20,6 +20,24 @@ public record ArgbImage(int width, int height, int[] argb) {
         return argb[y * width + x];
     }
 
+    /** This image with its corners rounded off, with a radius of {@code part} of its shortest side. */
+    public ArgbImage rounded(double part) {
+        var radius = Math.min(width, height) * part;
+        var out = argb.clone();
+        for (var y = 0; y < height; y++) {
+            for (var x = 0; x < width; x++) {
+                var dx = radius - Math.min(x + 0.5, width - x - 0.5);
+                var dy = radius - Math.min(y + 0.5, height - y - 0.5);
+                if (dx > 0 && dy > 0) {
+                    var covered = Math.clamp(radius - Math.hypot(dx, dy) + 0.5, 0, 1);
+                    var pixel = out[y * width + x];
+                    out[y * width + x] = (int) Math.round((pixel >>> 24) * covered) << 24 | pixel & 0xFFFFFF;
+                }
+            }
+        }
+        return new ArgbImage(width, height, out);
+    }
+
     /**
      * This image shrunk to fit in {@code max} by {@code max} pixels, keeping its shape; this image itself when it fits
      * already. Each new pixel is the average of the pixels it covers, weighted by their alpha, so a transparent

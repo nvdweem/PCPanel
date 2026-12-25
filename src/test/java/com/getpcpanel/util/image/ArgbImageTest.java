@@ -31,6 +31,17 @@ class ArgbImageTest {
     }
 
     @Test
+    void roundingCutsOnlyTheCorners() {
+        var pixels = new int[100];
+        Arrays.fill(pixels, 0xFFFF0000);
+        var image = new ArgbImage(10, 10, pixels).rounded(0.3);
+        assertEquals(0, image.getRGB(0, 0) >>> 24);
+        assertEquals(0, image.getRGB(9, 9) >>> 24);
+        assertEquals(0xFFFF0000, image.getRGB(5, 0));
+        assertEquals(0xFFFF0000, image.getRGB(3, 3));
+    }
+
+    @Test
     void aFullyTransparentAreaStaysTransparent() {
         assertEquals(0, new ArgbImage(4, 4).scaledToFit(2).argb()[0]);
     }

@@ -37,6 +37,7 @@ import one.util.streamex.StreamEx;
 @ApplicationScoped
 public class StreamDeckService {
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
+    private static final double KEY_ROUNDING = 0.2;
 
     private final StreamDeckApp app;
     private final BooleanSupplier enabled;
@@ -113,10 +114,10 @@ public class StreamDeckService {
         }
     }
 
-    /** The action's picture; empty when Stream Deck has none or cannot be asked. */
+    /** The action's picture, with rounded corners like a key; empty when Stream Deck has none or cannot be asked. */
     public synchronized Optional<ArgbImage> picture(String actionId) {
         try {
-            return withClient(deck -> deck.picture(actionId)).map(IconService::decodeImageDataUri);
+            return withClient(deck -> deck.picture(actionId)).map(IconService::decodeImageDataUri).map(picture -> picture.rounded(KEY_ROUNDING));
         } catch (NotAvailableException e) {
             return Optional.empty();
         } catch (StreamDeckException e) {
