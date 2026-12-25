@@ -172,6 +172,11 @@ class SndCtrlPulseAudio implements ISndCtrl {
         return StreamEx.of(current);
     }
 
+    @Override
+    public boolean isOwnVolume(AudioSession session) {
+        return session instanceof PulseAudioAudioSession pulse && selfWrites.wrote(pulse.index(), volumeFtoI(pulse.volume()), System.nanoTime());
+    }
+
     /**
      * A volume we wrote ourselves is not a change worth reporting. {@code setVolumeNoTrigger} already
      * updates the cached session so the usual diff sees nothing, but that only holds while the pactl

@@ -3,6 +3,8 @@ package com.getpcpanel.integration.volume;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -26,6 +28,7 @@ import com.getpcpanel.integration.volume.platform.AudioSessionEvent;
 import com.getpcpanel.integration.volume.platform.EventType;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
 
 import one.util.streamex.EntryStream;
 import one.util.streamex.StreamEx;
@@ -182,6 +185,7 @@ class NewSessionVolumeServiceTest {
             }
         };
         var triggered = new int[1];
+        sut.sndCtrl = ISndCtrl.noOp();
         sut.devices = new DeviceHolder() {
             @Override
             public <T extends Command> boolean hasCommandsOf(Class<T> clazz, Predicate<T> filter) {
@@ -205,6 +209,12 @@ class NewSessionVolumeServiceTest {
         assertTrue(sut.onNewAudioSession(new AudioSessionEvent(session, EventType.CHANGED)), "moved in the mixer");
         session.setVolume(0.33f);
         assertTrue(sut.onNewAudioSession(new AudioSessionEvent(session, EventType.CHANGED)), "moved to the same volume again");
+        assertEquals(2, triggered[0]);
+
+        sut.sndCtrl = mock(ISndCtrl.class);
+        when(sut.sndCtrl.isOwnVolume(session)).thenReturn(true);
+        session.setVolume(0.35f);
+        assertFalse(sut.onNewAudioSession(new AudioSessionEvent(session, EventType.CHANGED)), "set by a control, reported along with a mute");
         assertEquals(2, triggered[0]);
     }
 

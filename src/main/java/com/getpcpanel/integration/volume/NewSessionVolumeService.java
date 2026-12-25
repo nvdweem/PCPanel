@@ -61,7 +61,9 @@ class NewSessionVolumeService implements IFocusRedirector {
         // Force volume: a session that changed its volume gets its control's level back. Only the volume counts:
         // Windows also reports title and icon changes, and echoes PCPanel's own change of the volume, which would
         // otherwise be re-applied forever.
-        var forced = event.eventType() == EventType.CHANGED && save.get().isForceVolume() && volumeChanged;
+        // A volume PCPanel just set itself comes along with a mute of the app at the same moment; forcing it would put
+        // back the level of another control for the same app.
+        var forced = event.eventType() == EventType.CHANGED && save.get().isForceVolume() && volumeChanged && !sndCtrl.isOwnVolume(event.session());
         if (event.eventType() != EventType.ADDED && !forced) {
             return false;
         }

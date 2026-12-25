@@ -190,12 +190,17 @@ public class AgentSimulator {
             var stored = editor.text().stored(event.cmd());
             var names = StreamSupport.stream(stored.path("commands").spliterator(), false).map(a -> editor.label((ObjectNode) a)).collect(Collectors.joining(", "));
             parts.add(slot.doing() + " started " + names + (inSequence(stored) ? " (the next of these)" : ""));
-            parts.addAll(silence.of(event.cmd(), event.source() == PCPanelControlEvent.Source.DIAL));
+            parts.addAll(silence.of(event.cmd(), isHeldLevel(event)));
         }
         if (!record.held().isEmpty()) {
             parts.add("Not changed, as 'No volume jumps' waits until the control reaches " + Math.round(record.held().getLast().position() * 100 / 255f) + "%");
         }
         return parts.isEmpty() ? "it has no action for that, so nothing happened" : String.join("; ", parts);
+    }
+
+    /** Whether new sound gets the control's level: a control that sends steps has no position to give. */
+    private static boolean isHeldLevel(PCPanelControlEvent event) {
+        return event.source() == PCPanelControlEvent.Source.DIAL && (event.vol() == null || event.vol().steps() == null);
     }
 
     private static boolean inSequence(JsonNode stored) {

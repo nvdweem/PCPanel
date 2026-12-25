@@ -464,7 +464,7 @@
     "releaseOverlayIcon": {"is": "text", "about": "Icon on screen when releasing"}
   },
   "output": {
-    "text": {"is": "text", "about": "What a display shows; \\n starts its next line (get_overview says how much text fits). May hold {{ }} variables (list_choices templateVariables). In a display {{ percent }} and {{ name }} are about the device's fader: percent is the volume its action sets, or else where the fader stands."},
+    "text": {"is": "text", "about": "What a display shows; \\n starts its next line (get_overview says how much text fits). May hold {{ }} variables (list_choices templateVariables), such as {{ audio.target.volume }}, {{ audio.target.muted ? 'Muted' : bank.name }} or {{#if percent > 70}}loud{{#else}}ok{{/if}}. audio.target is what the control's actions are about in the bank it runs. In a display {{ percent }} and {{ name }} are about the device's fader: percent is the volume its action sets, or else where the fader stands."},
     "condition": {"is": "text", "about": "When a light is on: a {{ }} template giving true, blink or anything else for off; empty follows its button's press action (describe_action 'lights' tells how: a mute is on while muted, play/pause while paused), and without a state it is on while held"},
     "level": {"is": "option", "about": "What a motor fader or LED ring shows", "options": {"actions": "The level of the control's dial actions", "none": "Nothing", "value": "The number levelValue gives"}},
     "levelValue": {"is": "text", "about": "A {{ }} template giving a number from 0 to 100"},

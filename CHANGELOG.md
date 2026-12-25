@@ -60,6 +60,7 @@
 - **Linux: easier first setup.** When your PCPanel doesn't show up, the start page says whether it isn't seen or is blocked by Linux, with a button that gives you access to it after Linux asked for your password, and the download page now lists every step from installing to starting.
 - **New installations open PCPanel in its own window** instead of a browser tab. Existing installations keep their choice; it is in the welcome screen, Settings → General and the tray menu.
 - The welcome and update dialogs are shorter: *Open when PCPanel starts* is now only in Settings → General.
+- (Linux) With **Force volume** on and two controls for the same app, muting that app right after turning one of them no longer puts its volume back to where the other control stands.
 - (Linux) **Force volume** (*Settings → General → Volume*) is on in a new installation, so an app that resets its own volume stays at its control's level. Existing installations keep their choice; the update screen has a switch for it.
 
 ## [2.6.0]

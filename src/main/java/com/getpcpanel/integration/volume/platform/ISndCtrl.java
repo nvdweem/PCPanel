@@ -33,6 +33,11 @@ public interface ISndCtrl {
         fileNames.forEach(name -> setProcessVolume(name, device, volume));
     }
 
+    /** Whether the session's volume is one PCPanel set a moment ago, rather than the app or the mixer. */
+    default boolean isOwnVolume(AudioSession session) {
+        return false;
+    }
+
     void setFocusVolume(float volume);
 
     /**

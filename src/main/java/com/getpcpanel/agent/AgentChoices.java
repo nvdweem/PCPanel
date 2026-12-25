@@ -97,7 +97,7 @@ public class AgentChoices {
             case curves -> curves.library().stream().map(this::curve).toList();
             case templateVariables -> place == null || StringUtils.isBlank(control)
                     ? templates.catalog(path, null, 0, null)
-                    : templates.catalog(path, place.serial(), place.control(control), slotName(slot));
+                    : templates.catalog(path, place.serial(), place.control(control), slot == null && showsText(place, place.control(control)) ? "display" : slotName(slot));
             case homeAssistantServers -> homeAssistant.servers();
             case waveLink -> waveLink.listAllDevices();
             case streamDeck -> streamDeck.deck();
@@ -142,6 +142,11 @@ public class AgentChoices {
             throw new AgentException("Say which device this is for");
         }
         return place;
+    }
+
+    private static boolean showsText(Place place, int index) {
+        var layout = place.descriptor().layout();
+        return layout != null && layout.items().stream().anyMatch(i -> i.index() == index && i.lines() != null);
     }
 
     private static String slotName(@Nullable Slot slot) {

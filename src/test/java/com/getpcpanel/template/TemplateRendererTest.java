@@ -114,6 +114,7 @@ class TemplateRendererTest {
         assertEquals("Spotify 42%", render("{{ name }} {{ percent }}%", data()));
         assertEquals("Muted", render("{{ muted ? 'Muted' : name }}", data()));
         assertEquals("Muted", render("{{#if muted}}Muted{{#else}}{{ name }}{{/if}}", data()));
+        assertEquals("ok", render("{{#if percent > 70}}loud{{#else}}ok{{/if}}", data()));
         assertEquals("loud", render("{{#if percent > 40}}loud{{#else if percent > 10}}mid{{/if}}", data()));
         assertEquals("47", render("{{ percent + 5 }}", data()));
         assertEquals("Music 37", render("{{ wl.channel.music.name }} {{ wl.channel.get('music').level }}", data()));
