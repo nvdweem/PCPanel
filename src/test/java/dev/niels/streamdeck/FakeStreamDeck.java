@@ -26,10 +26,13 @@ public class FakeStreamDeck {
     public static final String PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     private static final String PICTURES = "{\"resources\":[{\"uri\":\"executable-actions://b\",\"name\":\"Mic\"},"
             + "{\"uri\":\"executable-actions://a\",\"icons\":[{\"mimeType\":\"image/png\",\"src\":\"" + PICTURE + "\"}]}]}";
+    public static final String NO_ACTIONS = "{\"structuredContent\":{\"actions\":[]}}";
     public static final String OK = "{\"structuredContent\":{\"status\":\"ok\"}}";
 
     /** The tools called after the session started, as {@code name} or {@code name:id}. */
     public final List<String> calls = new CopyOnWriteArrayList<>();
+    /** Whether the MCP Deck is on, which decides whether the tool to press an action is offered. */
+    public volatile boolean deckOn = true;
     private final PipedInputStream requests = new PipedInputStream(1 << 16);
     private final PipedInputStream responses = new PipedInputStream(1 << 16);
     private final OutputStream toServer;
@@ -81,6 +84,9 @@ public class FakeStreamDeck {
         }
         if ("resources/list".equals(message.path("method").asText())) {
             return PICTURES;
+        }
+        if ("tools/list".equals(message.path("method").asText())) {
+            return "{\"tools\":[{\"name\":\"action_list_executable\"}" + (deckOn ? ",{\"name\":\"action_execute\"}" : "") + "]}";
         }
         var name = message.path("params").path("name").asText();
         if ("generation_start".equals(name)) {

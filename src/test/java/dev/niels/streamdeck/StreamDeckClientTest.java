@@ -31,6 +31,16 @@ class StreamDeckClientTest {
     }
 
     @Test
+    void tellsAnEmptyDeckFromOneThatIsOff() throws Exception {
+        var server = new FakeStreamDeck(tool -> FakeStreamDeck.NO_ACTIONS);
+        try (var client = connect(server, 5_000)) {
+            assertEquals(List.of(), client.actions());
+            server.deckOn = false;
+            assertEquals(Reason.deckOff, assertThrows(StreamDeckException.class, client::actions).getReason());
+        }
+    }
+
+    @Test
     void pressesTheActionByItsId() throws Exception {
         var server = new FakeStreamDeck(tool -> FakeStreamDeck.OK);
         try (var client = connect(server, 5_000)) {

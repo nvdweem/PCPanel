@@ -39,6 +39,8 @@ public class StreamDeckClient implements AutoCloseable {
     /** Stream Deck keeps this text for its own statistics, so it says nothing about the user. */
     private static final String TASK = "List the actions on MCP Deck and press one when a button on a hardware controller is pressed.";
 
+    private static final String PRESS = "action_execute";
+
     private final ObjectMapper mapper = new ObjectMapper();
     private final OutputStream requests;
     private final Duration timeout;
@@ -84,7 +86,23 @@ public class StreamDeckClient implements AutoCloseable {
                         action.path("description").asText(""), action.path("row").asInt(), action.path("col").asInt(), action.path("current_state").asInt(), states(action)));
             }
         }
+        if (actions.isEmpty() && !deckOn()) {
+            throw new StreamDeckException(Reason.deckOff, "The MCP Deck is off");
+        }
         return List.copyOf(actions);
+    }
+
+    /**
+     * A deck that was switched off again lists no actions, just like an empty one; only one that was never on gives an
+     * error. Stream Deck offers its tool to press an action only while the deck is on.
+     */
+    private boolean deckOn() throws StreamDeckException {
+        for (var tool : request("tools/list", mapper.createObjectNode()).path("tools")) {
+            if (PRESS.equals(tool.path("name").asText())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<String> states(JsonNode action) {
@@ -109,7 +127,7 @@ public class StreamDeckClient implements AutoCloseable {
     }
 
     public void press(String actionId) throws StreamDeckException {
-        callTool("action_execute", inSession().put("id", actionId));
+        callTool(PRESS, inSession().put("id", actionId));
     }
 
     private ObjectNode inSession() {
