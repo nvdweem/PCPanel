@@ -74,7 +74,7 @@ import lombok.extern.log4j.Log4j2;
 @ApplicationScoped
 public class AgentEditor {
     private static final int MAX_STEPS = 30;
-    private static final String ASKED = "The user has to agree to this in PCPanel first; get_request tells how it went";
+    static final String ASKED = "The user has to agree to this in PCPanel first; get_request tells how it went";
     private static final int RUN_SECONDS = 5;
     private static final int MAX_ACTIONS = 50;
     private static final int MAX_BANKS = 64;
@@ -424,7 +424,7 @@ public class AgentEditor {
                + (StringUtils.isBlank(where.bank()) ? "" : ", bank " + where.bank()) + ")";
     }
 
-    private String label(ObjectNode action) {
+    String label(ObjectNode action) {
         return label(action.path(Command.TYPE_PROPERTY).asText());
     }
 
@@ -639,7 +639,8 @@ public class AgentEditor {
     // ── Banks ─────────────────────────────────────────────────────────────────
 
     /** Gives a control a further, empty bank; banks with one name on several controls are the same bank. */
-    public Change addBank(String device, @Nullable String profile, String control, String bank) {
+    /** @param firstBank what the control's own actions, its first bank, are called; needed when they have no name yet and the profile has banks */
+    public Change addBank(String device, @Nullable String profile, String control, String bank, @Nullable String firstBank) {
         return changing(() -> {
             var place = places.find(device, profile);
             var index = place.control(control);
@@ -647,6 +648,14 @@ public class AgentEditor {
             must(StringUtils.isNotBlank(bank), "A bank needs a name");
             var name = StringUtils.left(bank.strip(), 64);
             var banks = copy(place.profile().getBanks().get(index));
+            var others = ProfileBanks.order(place.profile());
+            must(ProfileBanks.hasBanks(banks) || others.isEmpty() || StringUtils.isNotBlank(firstBank),
+                    "Give firstBank too: the bank the control's own actions are for. The profile has " + String.join(", ", others));
+            must(!ProfileBanks.hasBanks(banks) || StringUtils.isBlank(firstBank) || ProfileBanks.name(banks, 0).equalsIgnoreCase(firstBank.strip()),
+                    "The control's first bank is called " + ProfileBanks.name(banks, 0) + " already; rename_bank changes that");
+            if (!ProfileBanks.hasBanks(banks) && StringUtils.isNotBlank(firstBank)) {
+                banks.setFirstName(StringUtils.left(firstBank.strip(), 64));
+            }
             var own = ProfileBanks.name(banks, 0);
             must(!own.equalsIgnoreCase(name) && ProfileBanks.indexOf(banks, name) < 0, "This control has a bank " + name + " already");
             must(banks.getBanks().size() < MAX_BANKS, "This control has " + MAX_BANKS + " banks already");
@@ -656,7 +665,8 @@ public class AgentEditor {
             added.setName(name);
             banks.getBanks().add(added);
             setBanks(place, index, banks);
-            return "Added bank " + name + " to " + place.label(index);
+            return "Added bank " + name + " to " + place.label(index) + "; the actions it had are its bank " + own + ". The profile's banks: "
+                   + String.join(", ", ProfileBanks.order(places.find(device, profile).profile()));
         });
     }
 

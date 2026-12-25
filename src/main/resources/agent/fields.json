@@ -493,7 +493,7 @@
   },
   "light": {
     "knob": {
-      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "VOLUME_GRADIENT": "Between color1 and color2 with the level", "AUDIO_LEVEL": "How loud something plays, in color1", "SENSOR": "A hardware sensor"}},
+      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "VOLUME_GRADIENT": "Follows where the control stands: color1 is low, color2 is high", "AUDIO_LEVEL": "How loud something plays, in color1", "SENSOR": "A hardware sensor"}},
       "color1": {"is": "color", "about": "The color"},
       "color2": {"is": "color", "about": "The second color"},
       "audioLevelSource": {"is": "text", "about": "For AUDIO_LEVEL: an audio device's name, app:<executable>, or empty for what the control drives"},
@@ -502,7 +502,7 @@
       "muteOverrideDeviceOrFollow": {"is": "text", "about": "What has to be muted for that color; empty is what the control drives"}
     },
     "slider": {
-      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "STATIC_GRADIENT": "From color1 to color2", "VOLUME_GRADIENT": "Between color1 and color2 with the level", "AUDIO_LEVEL": "How loud something plays, in color1", "SENSOR": "A hardware sensor"}},
+      "mode": {"is": "option", "about": "What the light shows", "options": {"NONE": "Off", "STATIC": "A color", "STATIC_GRADIENT": "From color1 to color2", "VOLUME_GRADIENT": "Follows where the control stands: color1 is low, color2 is high", "AUDIO_LEVEL": "How loud something plays, in color1", "SENSOR": "A hardware sensor"}},
       "color1": {"is": "color", "about": "The color"},
       "color2": {"is": "color", "about": "The second color"},
       "audioLevelSource": {"is": "text", "about": "For AUDIO_LEVEL: an audio device's name, app:<executable>, or empty for what the control drives"},

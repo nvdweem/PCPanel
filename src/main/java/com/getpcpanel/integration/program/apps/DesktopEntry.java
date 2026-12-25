@@ -20,6 +20,11 @@ public final class DesktopEntry {
      * {@code NoDisplay}, {@code Hidden}, not an application, or without a name or command.
      */
     public static @Nullable InstalledApp parse(String path, List<String> lines) {
+        return parse(path, lines, null);
+    }
+
+    /** As {@link #parse(String, List)}, with the name of the program its command ends up running, if known. */
+    static @Nullable InstalledApp parse(String path, List<String> lines, @Nullable String program) {
         var keys = new HashMap<String, String>();
         var inMain = false;
         for (var line : lines) {
@@ -39,7 +44,7 @@ public final class DesktopEntry {
             return null;
         }
         var windowClass = StringUtils.defaultIfBlank(keys.get("StartupWMClass"), windowClass(exec));
-        return StringUtils.isBlank(windowClass) ? null : new InstalledApp(name, path, windowClass);
+        return StringUtils.isBlank(windowClass) ? null : new InstalledApp(name, path, windowClass, path, StringUtils.firstNonBlank(program, windowClass(exec), windowClass));
     }
 
     /**

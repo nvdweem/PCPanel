@@ -1,6 +1,7 @@
 package com.getpcpanel.agent;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.TreeMap;
@@ -34,6 +35,7 @@ import com.getpcpanel.integration.voicemeeter.rest.VoiceMeeterResource;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
+import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.wavelink.WaveLinkService;
 import com.getpcpanel.integration.wavelink.rest.WaveLinkResource;
@@ -43,6 +45,7 @@ import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.sensors.rest.SensorResource;
 import com.getpcpanel.template.rest.TemplateResource;
+import com.sun.jna.Platform;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -59,6 +62,9 @@ public class AgentChoices {
         apps, audioDevices, outputDevices, inputDevices, profiles, banks, curves, templateVariables, homeAssistantServers, waveLink, streamDeck,
         displays, sensors, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels
     }
+
+    /** What the library Linux desktops play their notification and event sounds with calls itself. */
+    private static final String DESKTOP_SOUNDS = "libcanberra";
 
     @Inject ObjectMapper mapper;
     @Inject ISndCtrl sndCtrl;
@@ -178,11 +184,17 @@ public class AgentChoices {
                 result.add(app(ref, AppRef.label(ref), true));
             });
         });
-        for (var installed : InstalledApps.tidy(scanner.scan())) {
-            var executable = FilenameUtils.getName(installed.exe());
+        // of apps that run one program (Steam and its games), the one named after it gives the name
+        var installedApps = new ArrayList<>(InstalledApps.tidy(scanner.scan()));
+        installedApps.sort(Comparator.comparing(a -> !StringUtils.containsIgnoreCase(a.name(), FilenameUtils.getBaseName(a.program()))));
+        for (var installed : installedApps) {
+            var executable = FilenameUtils.getName(installed.program());
             if (StringUtils.isNotBlank(executable) && names.putIfAbsent(executable, installed.name()) == null) {
                 result.add(app(executable, installed.name(), false));
             }
+        }
+        if (!Platform.isMac()) {
+            result.add(app(Platform.isWindows() ? AudioSession.SYSTEM : DESKTOP_SOUNDS, "System sounds and notifications", null));
         }
         for (var group : List.of(EverythingElse.TOKEN, EverythingElse.FOCUS_TOKEN, EverythingElse.ALL_TOKEN)) {
             result.add(app(group, group, null));

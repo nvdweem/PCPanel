@@ -933,7 +933,13 @@ the agent on the login page it opens.
   told). A new way to decide an output belongs there too. A press action whose light follows a state says when in the
   `lights` of its entry in `fields.json` (`ActionCatalogTest`).
 - `change_many` makes several changes as one undo step, all or none (`AgentEditor.together`; the changes that run things wait
-  for the user together). `export_setup`/`import_setup` move a profile between devices or PCPanels as a setup.
+  for the user together); it covers every tool that changes one control, a bank or the lights (`AgentTools.TOGETHER`). `export_setup`/`import_setup` move a profile between devices or PCPanels as a setup.
+- `use_control` (`AgentSimulator`) presses, holds or turns a control through the device's own input events, so banks, the base
+  layer, hold and double press count, and answers with the actions that started. It needs *Run actions* too, and a control
+  whose actions are in `RunsThings` waits for the user, every time.
+- `list_choices apps` names an installed app by the program that runs, which its sound goes by (`InstalledApp.program`; on
+  Linux read from the launcher script, so Google Chrome is `chrome`), and the desktop's notification sounds (`libcanberra` on
+  Linux).
 - `run_action` runs an action right away (`CommandDispatcher.run`, one at a time with the controls' own), only for an agent
   with *Run actions* on: `AgentAccess.Agent.runActions`, off unless the user ticks it when letting the agent in or switches it
   on in Settings → Agents. A dial action takes a level and runs inside `CommandSetDialValue`. One in `RunsThings` still waits

@@ -44,6 +44,7 @@ import com.getpcpanel.integration.device.BrightnessService;
 import com.getpcpanel.profile.BankService;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.profile.dto.CurveDefinition;
@@ -70,6 +71,7 @@ class AgentEditorTest {
     private AgentRequests requests;
     private AgentPlaces places;
     private AgentLighting lighting;
+    private DeviceHolder devices;
     private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
     private final SetupService setups = mock(SetupService.class);
     private AgentEditor sut;
@@ -117,6 +119,7 @@ class AgentEditorTest {
         places = new AgentPlaces();
         places.saveService = saves;
         places.devices = holder;
+        devices = holder;
         lighting = new AgentLighting();
         lighting.mapper = MAPPER;
         var curves = new CurveService();
@@ -301,7 +304,7 @@ class AgentEditorTest {
     @Test
     void banksHoldActionsOfTheirOwn() {
         sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
-        sut.addBank("pro", "Main", "knob0", "Music");
+        sut.addBank("pro", "Main", "knob0", "Music", null);
         var music = new SlotRef("pro", "Main", "knob0", Slot.turn, "Music");
         sut.addAction(AGENT, music, json("{'_type':'volume.focus'}"), null);
 
@@ -510,5 +513,91 @@ class AgentEditorTest {
     @Test
     void tellsWhatACurveGives() {
         assertTrue(sut.saveCurve(new CurveDefinition("mine", "Mine", com.getpcpanel.profile.dto.CurveMode.amount, 0, null)).result().contains("25% at 25%, 50% at 50%, 75% at 75%"));
+    }
+
+    @Test
+    void theFirstBankOfAControlJoinsTheBanksTheProfileHas() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+        sut.addAction(AGENT, at("knob1", Slot.turn), json(VOLUME), null);
+        assertTrue(sut.addBank("pro", "Main", "knob0", "Music", "Alerts").result().contains("Alerts, Music"));
+
+        assertTrue(fails(() -> sut.addBank("pro", "Main", "knob1", "Music", null)).contains("Alerts, Music"));
+        sut.addBank("pro", "Main", "knob1", "Music", "Alerts");
+        assertEquals(List.of("Alerts", "Music"), ProfileBanks.order(profile("Main")));
+        assertTrue(fails(() -> sut.addBank("pro", "Main", "knob1", "Calls", "Other")).contains("rename_bank"));
+    }
+
+    @Test
+    void banksAndLightsAreChangedAndUndoneTogether() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+        sut.together(AGENT, List.of(
+                () -> sut.addBank("pro", "Main", "knob0", "Music", "Alerts"),
+                () -> sut.renameBank("pro", "Main", "Music", "Tunes"),
+                () -> sut.setLighting("pro", "Main", json("{'lightingMode':'ALL_COLOR','allColor':'#123456'}"))));
+        assertEquals(List.of("Alerts", "Tunes"), ProfileBanks.order(profile("Main")));
+
+        sut.undo();
+        assertEquals(List.of(), ProfileBanks.order(profile("Main")));
+        assertTrue(!"#123456".equals(profile("Main").getLightingConfig().allColor()));
+    }
+
+    /** Acts on the raw input as the interpreter does for a plain control: a press and a turn run their actions. */
+    @SuppressWarnings("unchecked")
+    private AgentSimulator simulator() {
+        var device = mock(com.getpcpanel.device.Device.class);
+        when(device.getSerialNumber()).thenReturn("pro");
+        when(devices.getDevice("pro")).thenReturn(java.util.Optional.of(device));
+        var simulator = new AgentSimulator();
+        simulator.editor = sut;
+        simulator.places = places;
+        simulator.requests = requests;
+        simulator.saveService = saves;
+        simulator.devices = devices;
+        simulator.baseLayer = new com.getpcpanel.profile.BaseLayerService();
+        simulator.events = mock(Event.class);
+        org.mockito.Mockito.doAnswer(call -> {
+            Object event = call.getArgument(0);
+            used.add(event);
+            if (event instanceof com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent turned && profile("Main").getDialData().containsKey(turned.knob())) {
+                simulator.onStarted(new PCPanelControlEvent("pro", turned.knob(), profile("Main").getDialData(turned.knob()), false, null, PCPanelControlEvent.Source.DIAL));
+            }
+            return null;
+        }).when(simulator.events).fire(any());
+        return simulator;
+    }
+
+    private final List<Object> used = new ArrayList<>();
+
+    @Test
+    void usingAControlTellsWhatItStarted() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null);
+        var simulator = simulator();
+        used.clear();
+
+        var result = simulator.use(AGENT, "pro", "knob0", AgentSimulator.Use.turn, 40, null).result();
+
+        assertTrue(result.contains("Turning started"), result);
+        assertEquals(new com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent("pro", 0, 102, false), used.getFirst());
+        assertTrue(simulator.use(AGENT, "pro", "knob1", AgentSimulator.Use.press, null, null).result().contains("nothing happened"));
+        assertTrue(fails(() -> simulator.use(AGENT, "pro", "knob0", AgentSimulator.Use.turn, null, 2)).contains("level"));
+    }
+
+    @Test
+    void usingAControlThatRunsThingsIsAskedEveryTimeAndOnlyDoneWhileItIsTheSame() {
+        var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
+        requests.answer(change.request(), new AgentRequests.Answer(true, false));
+        var simulator = simulator();
+        used.clear();
+
+        var asked = simulator.use(AGENT, "pro", "knob0", AgentSimulator.Use.press, null, null);
+        assertEquals(0, used.size());
+        assertEquals(1, requests.waiting().getFirst().details().size());
+        requests.answer(asked.request(), new AgentRequests.Answer(true, false));
+        assertEquals(2, used.size());
+
+        var again = simulator.use(AGENT, "pro", "knob0", AgentSimulator.Use.press, null, null);
+        sut.removeAction(AGENT, at("knob0", Slot.press), 0, "program.run");
+        requests.answer(again.request(), new AgentRequests.Answer(true, false));
+        assertEquals(2, used.size(), "what the user agreed to is no longer there");
     }
 }

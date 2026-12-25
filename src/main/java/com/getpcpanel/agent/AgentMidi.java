@@ -105,6 +105,12 @@ public class AgentMidi {
         return result;
     }
 
+    /** The MIDI devices that are plugged in but not added to PCPanel, by id. */
+    List<String> notAdded() {
+        var added = resource.statuses().keySet();
+        return resource.listDevices().stream().map(d -> d.id()).filter(id -> !added.contains(id)).toList();
+    }
+
     /** What a template is made of, as text. */
     static String guide() {
         try (InputStream in = AgentMidi.class.getResourceAsStream(GUIDE)) {

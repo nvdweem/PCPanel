@@ -75,11 +75,15 @@ class InstalledAppScannersTest {
                 LinuxInstalledApps.RECORD + "/usr/share/applications/mine.desktop",
                 "[Desktop Entry]", "Name=Mine (system)", "Exec=mine",
                 LinuxInstalledApps.RECORD + "/usr/share/applications/gimp.desktop",
-                "[Desktop Entry]", "Name=GIMP", "Exec=gimp-2.10 %U", "StartupWMClass=gimp");
+                "[Desktop Entry]", "Name=GIMP", "Exec=gimp-2.10 %U", "StartupWMClass=gimp",
+                LinuxInstalledApps.RECORD + "/usr/share/applications/google-chrome.desktop",
+                "[Desktop Entry]", "Name=Google Chrome", "Exec=/usr/bin/google-chrome-stable %U", "StartupWMClass=google-chrome",
+                LinuxInstalledApps.PROGRAM + "chrome");
 
         assertEquals(List.of(
                 new InstalledApp("Mine", "/home/me/.local/share/applications/mine.desktop", "run"),
-                new InstalledApp("GIMP", "/usr/share/applications/gimp.desktop", "gimp")),
+                new InstalledApp("GIMP", "/usr/share/applications/gimp.desktop", "gimp", "/usr/share/applications/gimp.desktop", "gimp-2.10"),
+                new InstalledApp("Google Chrome", "/usr/share/applications/google-chrome.desktop", "google-chrome", "/usr/share/applications/google-chrome.desktop", "chrome")),
                 LinuxInstalledApps.fromListing(listing));
     }
 

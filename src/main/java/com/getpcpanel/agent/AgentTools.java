@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -75,6 +76,7 @@ public class AgentTools {
     @Inject AgentChoices choices;
     @Inject AgentLighting lighting;
     @Inject AgentMidi midi;
+    @Inject AgentSimulator simulator;
     @Inject AgentRequests requests;
     @Inject SaveService saveService;
     @Inject FeedbackService feedback;
@@ -88,7 +90,7 @@ public class AgentTools {
     // ── Reading ───────────────────────────────────────────────────────────────
 
     @Tool(name = "get_overview", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "Start here: which PCPanel this is (version and data folder; tell them apart when several run), its devices, their controls (id, what the user calls it, and its slots: turn, press, ...) and lights, and their profiles.")
+            description = "Start here: which PCPanel this is (version and data folder; tell them apart when several run), its devices (and midiDevicesToAdd: plugged in, for use_midi_template), their controls (id, what the user calls it, and its slots: turn, press, ...) and lights, and their profiles.")
     ToolResponse overview() {
         return answer(agent -> {
             var result = mapper.createObjectNode();
@@ -122,6 +124,10 @@ public class AgentTools {
                 });
                 device.set("lights", mapper.valueToTree(lighting.names(place)));
             });
+            var notAdded = midi.notAdded();
+            if (!notAdded.isEmpty()) {
+                result.set("midiDevicesToAdd", mapper.valueToTree(notAdded)); // add one with use_midi_template
+            }
             return result;
         });
     }
@@ -137,22 +143,30 @@ public class AgentTools {
         return result.stream().distinct().toList();
     }
 
+    /** Those of {@code controls}, or all when none are named. */
+    private static List<Integer> indices(Place place, @Nullable List<String> controls) {
+        return isNamed(controls) ? controls.stream().map(place::control).distinct().toList() : indices(place);
+    }
+
+    private static boolean isNamed(@Nullable List<String> controls) {
+        return controls != null && !controls.isEmpty();
+    }
+
     @Tool(name = "get_profile", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
             description = "What the controls of a profile do: per slot its actions in order, each control's banks, settings and what it shows. "
                           + "An action's 'hidden' names fields holding a password or key, which you don't get. A control with nothing runs the base layer profile's.")
     ToolResponse profile(@ToolArg(description = DEVICE, required = false) String device,
             @ToolArg(description = PROFILE, required = false) String profile,
-            @ToolArg(description = "Only this control", required = false) String control) {
+            @ToolArg(description = "Only these controls, by id", required = false) List<String> controls) {
         return answer(agent -> {
             var place = places.find(device, profile);
             var result = mapper.createObjectNode().put("device", place.serial()).put("profile", place.profile().getName());
             result.set("banks", mapper.valueToTree(ProfileBanks.order(place.profile())));
-            var controls = result.putArray("controls");
-            var wanted = StringUtils.isBlank(control) ? indices(place) : List.of(place.control(control));
-            wanted.forEach(index -> {
+            var list = result.putArray("controls");
+            indices(place, controls).forEach(index -> {
                 var node = show(place, index);
-                if (!node.isEmpty() || !StringUtils.isBlank(control)) {
-                    controls.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
+                if (!node.isEmpty() || isNamed(controls)) {
+                    list.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
                 }
             });
             return result;
@@ -163,13 +177,17 @@ public class AgentTools {
             description = "How a connected device is right now, to check your work: the profile in use, where each dial and fader stands, the bank each control runs, "
                           + "and for a MIDI device what each light, display, ring, meter and motor fader was told to show, and why.")
     ToolResponse state(@ToolArg(description = DEVICE, required = false) String device,
-            @ToolArg(description = "Only this control", required = false) String control) {
+            @ToolArg(description = "Only these controls, by id", required = false) List<String> controls,
+            @ToolArg(description = "Only controls with actions or output settings of their own", required = false) Boolean onlySet) {
         return answer(agent -> {
             var place = places.find(device, null);
             var connected = devices.getDevice(place.serial()).orElseThrow(() -> new AgentException("This device isn't connected"));
             var result = mapper.createObjectNode().put("device", place.serial()).put("profileInUse", place.profile().getName());
-            var controls = result.putArray("controls");
-            for (var index : StringUtils.isBlank(control) ? indices(place) : List.of(place.control(control))) {
+            var list = result.putArray("controls");
+            for (var index : indices(place, controls)) {
+                if (Boolean.TRUE.equals(onlySet) && !isSet(place, index)) {
+                    continue;
+                }
                 var node = mapper.createObjectNode();
                 if (connected.hasKnobRotation(index) && !connected.sendsSteps(index)) {
                     node.put("position", Math.round(connected.getKnobRotation(index) * 100 / 255f) + "%");
@@ -181,8 +199,8 @@ public class AgentTools {
                 for (var output : feedback.explain(place.serial(), place.profile(), index)) {
                     node.putObject(output.kind().name()).put("shows", output.shown()).put("why", output.why());
                 }
-                if (!node.isEmpty() || !StringUtils.isBlank(control)) {
-                    controls.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
+                if (!node.isEmpty() || isNamed(controls)) {
+                    list.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
                 }
             }
             return result;
@@ -368,6 +386,26 @@ public class AgentTools {
         return answer(agent -> editor.setOrder(agent, slot(device, profile, control, slot, bank), inSequence ? CommandsType.sequential : CommandsType.allAtOnce));
     }
 
+    /** Whether a control has actions, in any bank, or settings for what it shows. */
+    private static boolean isSet(Place place, int index) {
+        var banks = place.profile().getBanks().get(index);
+        return ProfileBanks.hasBanks(banks) || place.profile().getOutputData().get(index) != null
+               || Stream.of(Slot.values()).anyMatch(slot -> Commands.hasCommands(slot.of(place.profile(), index)));
+    }
+
+    @Tool(name = "use_control", description = "Uses a control of a connected device as if the user pressed or turned it, to test what you set up, and tells which actions that started. "
+                                             + "It does them for real, in the profile and bank in use, and only when the user lets you run actions. "
+                                             + "When one of them runs things on the PC it waits until the user agrees in PCPanel, every time.")
+    ToolResponse useControl(@ToolArg(description = CONTROL) String control, @ToolArg(description = "What to do with it") AgentSimulator.Use use,
+            @ToolArg(description = "For turning a control with a position: where to turn it to, 0 to 100", required = false) Integer level,
+            @ToolArg(description = "For turning a control without one, such as a jog wheel: how many steps, below 0 to turn it back", required = false) Integer steps,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(agent -> {
+            door.mustRunActions();
+            return simulator.use(agent, device, control, use, level, steps);
+        });
+    }
+
     @Tool(name = "run_action", description = "Does an action right away, without putting it on a control: set a volume, mute, switch a scene, ... Only when the user lets you run actions. "
                                             + "One that runs things on the PC waits until the user agrees in PCPanel, every time.")
     ToolResponse runAction(@ToolArg(description = "The action: its _type and fields from describe_action") Map<String, Object> action,
@@ -388,12 +426,17 @@ public class AgentTools {
             "set_slot_order", List.of("slot", "inSequence", "bank"),
             "set_control_settings", List.of("settings"),
             "set_output", List.of("output"),
-            "add_bank", List.of("bank"));
+            "add_bank", List.of("bank", "firstBank"),
+            "remove_bank", List.of("bank"),
+            "rename_bank", List.of("bank", "name"),
+            "set_lighting", List.of("lighting"));
+    /** Those of {@link #TOGETHER} that are about the whole profile. */
+    private static final Set<String> WITHOUT_CONTROL = Set.of("rename_bank", "set_lighting");
 
-    @Tool(name = "change_many", description = "Makes many changes to the controls of a profile at once: all of them, or none when one is refused, and undone as one. "
+    @Tool(name = "change_many", description = "Makes many changes to a profile at once: all of them, or none when one is refused, and undone as one. "
                                              + "Changes that run things on the PC are asked of the user together.")
     ToolResponse changeMany(@ToolArg(description = "The changes in order, each as {\"tool\": \"add_action\", \"control\": \"knob0\", ...} with the arguments of that tool. "
-                                                   + "Tools: add_action, change_action, remove_action, set_slot_order, set_control_settings, set_output, add_bank") List<Map<String, Object>> changes,
+                                                   + "Tools: add_action, change_action, remove_action, set_slot_order, set_control_settings, set_output, add_bank, remove_bank, rename_bank, set_lighting") List<Map<String, Object>> changes,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
         return answer(agent -> {
             if (changes.isEmpty() || changes.size() > MAX_TOGETHER) {
@@ -410,11 +453,11 @@ public class AgentTools {
             throw new AgentException("There is no tool '" + tool + "' here; use one of " + String.join(", ", new TreeSet<>(TOGETHER.keySet())));
         }
         change.fieldNames().forEachRemaining(name -> {
-            if (!"tool".equals(name) && !"control".equals(name) && !arguments.contains(name)) {
-                throw new AgentException(tool + " has no argument " + name + "; it has control, " + String.join(", ", arguments));
+            if (!"tool".equals(name) && !("control".equals(name) && !WITHOUT_CONTROL.contains(tool)) && !arguments.contains(name)) {
+                throw new AgentException(tool + " has no argument " + name + "; it has " + (WITHOUT_CONTROL.contains(tool) ? "" : "control, ") + String.join(", ", arguments));
             }
         });
-        var control = needed(change, "control").asText();
+        var control = WITHOUT_CONTROL.contains(tool) ? "" : needed(change, "control").asText();
         var bank = change.path("bank").asText(null);
         Supplier<SlotRef> where = () -> slot(device, profile, control, slotOf(change), bank);
         return switch (tool) {
@@ -424,7 +467,10 @@ public class AgentTools {
             case "set_slot_order" -> editor.setOrder(agent, where.get(), needed(change, "inSequence").asBoolean() ? CommandsType.sequential : CommandsType.allAtOnce);
             case "set_control_settings" -> editor.setControlSettings(device, profile, control, fields(change, "settings"));
             case "set_output" -> editor.setOutput(device, profile, control, fields(change, "output"));
-            default -> editor.addBank(device, profile, control, bank);
+            case "remove_bank" -> editor.removeBank(device, profile, control, bank);
+            case "rename_bank" -> editor.renameBank(device, profile, needed(change, "bank").asText(), needed(change, "name").asText());
+            case "set_lighting" -> editor.setLighting(device, profile, fields(change, "lighting"));
+            default -> editor.addBank(device, profile, control, bank, change.path("firstBank").asText(null));
         };
     }
 
@@ -560,8 +606,9 @@ public class AgentTools {
     @Tool(name = "add_bank", annotations = @Tool.Annotations(destructiveHint = false),
             description = "Gives a control a further set of actions, a bank. Banks with one name on several controls switch together, by a 'Select bank' action.")
     ToolResponse addBank(@ToolArg(description = CONTROL) String control, @ToolArg(description = "The bank's name") String bank,
+            @ToolArg(description = "The name of the bank the control's own actions are for, when it has no banks yet; needed when the profile has banks", required = false) String firstBank,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
-        return answer(agent -> editor.addBank(device, profile, control, bank));
+        return answer(agent -> editor.addBank(device, profile, control, bank, firstBank));
     }
 
     @Tool(name = "remove_bank", description = "Removes a bank and its actions from a control.")
