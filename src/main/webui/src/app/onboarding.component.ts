@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { OnboardingService } from './services/onboarding.service';
 import { SettingsService } from './services/settings.service';
+import { SettingsDto } from './models/generated/backend.types';
 import { PlatformService } from './services/platform.service';
 import { AutostartService } from './services/autostart.service';
 import { DebugService } from './services/debug.service';
@@ -14,7 +15,8 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
 
 /**
  * Shows the first-run welcome dialog or the post-install/update dialog once on startup, based on the
- * backend onboarding hint. Both offer the integrations and how PCPanel starts and opens, and explain that the app
+ * backend onboarding hint. Both offer the integrations and how PCPanel starts and opens (the update dialog on Linux also force
+ * volume, which only new installations have on), and explain that the app
  * keeps running in the tray. Starting with Windows is left out: the installer asks for it. Closing the welcome dialog with
  * starting at login still off asks about it once more; the update dialog never does. Hosted at the app root so it overlays regardless of route.
  */
@@ -62,6 +64,15 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
               <pc-toggle [value]="appWindow()" (valueChange)="setAppWindow($event)"></pc-toggle>
             </div>
           }
+          @if (view === 'post-install' && platform.os() === 'linux') {
+            <div class="startup-row">
+              <div class="startup-text">
+                <div class="startup-label">Force volume</div>
+                <div class="startup-sub">Keeps an app at its control's level when its volume changes by itself; some apps go back to 100% with every new song.</div>
+              </div>
+              <pc-toggle [value]="forceVolume()" (valueChange)="setForceVolume($event)"></pc-toggle>
+            </div>
+          }
           <app-onboarding-integrations [onlyNew]="view === 'post-install'" (leave)="dismiss()"></app-onboarding-integrations>
         </div>
         <div class="actions"><button class="pc-btn primary" (click)="dismiss()">{{ view === 'new-user' ? 'Get started' : 'Done' }}</button></div>
@@ -104,6 +115,8 @@ export class OnboardingComponent {
   readonly changelogUrl = computed(() => this.info()?.changelogUrl ?? '');
   readonly appWindow = computed(() => this.settings.current()?.appWindow ?? false);
 
+  readonly forceVolume = computed(() => this.settings.current()?.forceVolume ?? false);
+
   readonly offersAutostart = computed(() => this.autostart.supported() && this.platform.os() !== 'windows');
   /** What was picked here, ahead of the backend's answer. */
   private readonly autostartPick = signal<boolean | null>(null);
@@ -145,12 +158,29 @@ export class OnboardingComponent {
   }
 
   setAppWindow(on: boolean): void {
+    this.save({ appWindow: on }, () => {
+      if (on) this.toast.show('PCPanel opened in its own window', { sub: 'You can close this tab.' });
+    });
+  }
+
+  setForceVolume(on: boolean): void {
+    this.save({ forceVolume: on });
+  }
+
+  /** Saves a setting picked here; shown at once, so a next pick builds on it. */
+  private save(change: Partial<SettingsDto>, done?: () => void): void {
     const cur = this.settings.current();
     if (!cur) return;
-    this.settings.updateSettings({ ...cur, appWindow: on }).subscribe({
+    const next = { ...cur, ...change };
+    this.settings.settings.set(next);
+    this.settings.updateSettings(next).subscribe({
       next: () => {
         this.settings.settings.reload();
-        if (on) this.toast.show('PCPanel opened in its own window', { sub: 'You can close this tab.' });
+        done?.();
+      },
+      error: () => {
+        this.settings.settings.reload();
+        this.toast.show('Could not save settings', { kind: 'error' });
       },
     });
   }
