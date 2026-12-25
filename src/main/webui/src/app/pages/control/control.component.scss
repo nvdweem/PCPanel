@@ -32,8 +32,8 @@
 .control-head .micro-label { margin: 0; }
 
 .slot-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 6px 12px 12px; }
-/* A slot without actions is just its head, and makes room for one dragged into it. */
-.slot-card.empty:not(.cdk-drop-list-receiving, .cdk-drop-list-dragging) { gap: 0; padding-bottom: 6px; }
+/* A slot without actions is just its head, until one is dragged into it. */
+.slot-card.empty:not(.cdk-drop-list-dragging) { padding-bottom: 6px; }
 /* The switch lines up with the rail's LIGHTING select. */
 .view-switch { display: block; margin-top: -3px; }
 .color-card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px; }
@@ -69,7 +69,7 @@
 .curve-select ::ng-deep .trigger { padding: 3px 12px 3px 4px; }
 .curve-peek { display: flex; flex: none; }
 
-.al-items { display: flex; flex-direction: column; gap: 12px; }
+.action-item + .action-item { margin-top: 2px; }
 .action-item { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .action-item.expanded { border-color: var(--line-2); }
 .action-item.cdk-drag-placeholder { opacity: .35; }

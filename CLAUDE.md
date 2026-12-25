@@ -295,8 +295,8 @@ only shows while searching, in place of the row it is a variant of. On a control
 also shows the other slot's rows in a frame (`other`, `pickOther`). The list is as wide as the nearest `data-picker-room`
 allows. Actions drag between a control's press slots (each slot card is a drop list), never to or from Rotate.
 The control page tells its own saves coming back over the socket from changes made elsewhere by comparing values
-(`sameValue`, `sent`), so a command's `buildEmpty` must hold every value
-the backend writes for it that isn't null, `""` or `false`.
+(`sameValue`, `SentValues`), so a command's `buildEmpty` must hold every value the backend writes for it that isn't
+null, `""` or `false`.
 
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every

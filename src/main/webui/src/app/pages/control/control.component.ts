@@ -384,7 +384,7 @@ export class ControlComponent {
       return;
     }
     await this.saveNow();
-    this.sentBanks = clone(data); // the rename echoes back as this
+    this.sentBanks.add(data); // the rename echoes back as this
     this.deviceService.renameBank(s.serial, this.targetProfile(), old, name)
       .subscribe({ error: () => this.toast.show('Could not rename the bank', { kind: 'error' }) });
   }
@@ -597,7 +597,11 @@ export class ControlComponent {
         this.popup.set(null);
         const want = this.slot();
         if (want) setTimeout(() => this.host.nativeElement.querySelector(`[data-slot="${want}"]`)?.scrollIntoView({ block: 'start' }));
-        for (const slot of SLOTS) this.seen[slot] = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
+        this.sentBanks.clear();
+        for (const slot of SLOTS) {
+          this.seen[slot] = snapProfile?.[SLOT_DATA[slot]]?.[String(i)];
+          this.sent[slot].clear();
+        }
       });
     });
     // A slot changed somewhere else (the panel's choose-app button, another window) replaces that slot here, so the
@@ -612,7 +616,7 @@ export class ControlComponent {
         const banks = snapProfile?.banks?.[String(i)];
         if (!sameValue(banks, this.seenBanks)) {
           this.seenBanks = clone(banks);
-          if (!sameValue(banks, this.sentBanks) && !sameValue(banks, this.bankData())) {
+          if (!this.sentBanks.cameBack(banks) && !sameValue(banks, this.bankData())) {
             const editing = this.editAfterSnapshot ?? this.bankNames()[this.editBank()];
             this.editAfterSnapshot = undefined;
             this.bankData.set(clone(banks) ?? null);
@@ -625,10 +629,7 @@ export class ControlComponent {
           if (sameValue(value, this.seen[slot])) continue;
           this.seen[slot] = value;
           const local = this.ownSig(slot);
-          const own = this.sent[slot]?.findIndex(v => sameValue(value, v)) ?? -1;
-          // Those before it have come back too, or never will.
-          if (own >= 0) this.sent[slot] = this.sent[slot]!.slice(own);
-          if (own >= 0 || sameValue(value, local())) continue;
+          if (this.sent[slot].cameBack(value) || sameValue(value, local())) continue;
           local.set(clone(value) ?? emptyCommands());
           const open = this.expanded();
           if (open?.startsWith(`${slot}:`) && Number(open.slice(slot.length + 1)) >= local().commands.length) this.expanded.set(null);
@@ -667,13 +668,12 @@ export class ControlComponent {
     if (Math.abs(next - zoom) >= 0.01) this.railZoom.set(next);
   }
 
-  /** Per slot, the snapshot's value as this page last saw it, and what this page saved lately, newest last: a save comes
-   *  back after the next one went out when they follow each other quickly. */
+  /** Per slot, the snapshot's value as this page last saw it, and what this page saved that has yet to come back. */
   private readonly seen: Partial<Record<Slot, Commands>> = {};
-  private readonly sent: Partial<Record<Slot, Commands[]>> = {};
+  private readonly sent = Object.fromEntries(SLOTS.map(s => [s, new SentValues<Commands>()])) as Record<Slot, SentValues<Commands>>;
   /** The control's banks as the snapshot last showed them, and as this page last saved them. */
   private seenBanks?: ControlBanks;
-  private sentBanks?: ControlBanks;
+  private readonly sentBanks = new SentValues<ControlBanks>();
   /** The bank the cards edit, by name, to edit again once the snapshot shows the banks in their new order. */
   private editAfterSnapshot?: string;
 
@@ -1149,8 +1149,8 @@ export class ControlComponent {
     const s = this.snap();
     if (!s || this.isLogo()) return;
     this.keepBankEdits();
-    for (const slot of SLOTS) this.sent[slot] = [...(this.sent[slot] ?? []), clone(this.ownSig(slot)())!].slice(-SENT_KEPT);
-    this.sentBanks = clone(this.bankData() ?? undefined);
+    for (const slot of SLOTS) this.sent[slot].add(this.ownSig(slot)(), this.seen[slot]);
+    this.sentBanks.add(this.bankData() ?? undefined, this.seenBanks);
     // Save to the profile being edited (the active one, or the base layer when reached via its chip).
     this.deviceService.setControlAssignments(s.serial, this.targetProfile(), this.idx(), {
       analog: this.rotate(),
@@ -1164,8 +1164,28 @@ export class ControlComponent {
   }
 }
 
-/** How many of its own saves the page keeps to recognize when they come back. */
-const SENT_KEPT = 10;
+/**
+ * What the page saved that has yet to come back over the socket, oldest first: when saves follow each other quickly, one
+ * comes back after the next went out.
+ */
+class SentValues<T> {
+  private values: (T | undefined)[] = [];
+
+  /** Notes a save; one that leaves what is {@code stored} as it is doesn't come back as a change. */
+  add(value: T | undefined, stored?: T): void {
+    if (sameValue(value, this.values.length ? this.values.at(-1) : stored)) return;
+    this.values.push(clone(value));
+  }
+
+  /** Whether {@code value} is one of these saves; it and those before it are then done with. */
+  cameBack(value: T | undefined): boolean {
+    const at = this.values.findIndex(v => sameValue(v, value));
+    this.values = this.values.slice(at + 1);
+    return at >= 0;
+  }
+
+  clear(): void { this.values = []; }
+}
 
 function emptyCommands(): Commands {
   return { commands: [], type: 'allAtOnce' };
