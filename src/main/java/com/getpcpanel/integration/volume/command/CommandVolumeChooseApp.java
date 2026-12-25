@@ -27,7 +27,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("volume.choose-app")
-@CommandMeta(label = "Choose the app a dial controls", category = CommandCategory.audio, kinds = { CommandKind.button }, icon = "volume")
+@CommandMeta(label = "Choose a dial's app", category = CommandCategory.audio, kinds = { CommandKind.button }, icon = "list")
 public class CommandVolumeChooseApp extends Command implements DeviceAction {
     /** Percent of a turn per row when none is set. */
     public static final int DEFAULT_STEP = 10;

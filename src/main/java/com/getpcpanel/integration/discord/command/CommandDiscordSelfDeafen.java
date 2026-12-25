@@ -21,7 +21,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("discord.self-deafen")
-@CommandMeta(label = "Discord — deafen self", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "volume-x", legacyIds = {"com.getpcpanel.discord.command.CommandDiscordSelfDeafen"})
+@CommandMeta(label = "Discord — deafen self", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "headphone-off", legacyIds = {"com.getpcpanel.discord.command.CommandDiscordSelfDeafen"})
 public final class CommandDiscordSelfDeafen extends CommandDiscord implements ButtonAction {
     private final MuteType muteType;
     @Nullable private final String overlayText;

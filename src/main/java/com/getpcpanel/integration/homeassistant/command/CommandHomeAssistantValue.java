@@ -32,7 +32,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("homeassistant.value")
-@CommandMeta(label = "Home Assistant — set value", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "homeassistant", icon = "sliders", legacyIds = {"com.getpcpanel.homeassistant.command.CommandHomeAssistantValue"})
+@CommandMeta(label = "Home Assistant — perform action with a value", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "homeassistant", icon = "house", legacyIds = {"com.getpcpanel.homeassistant.command.CommandHomeAssistantValue"})
 public class CommandHomeAssistantValue extends CommandHomeAssistant implements DialAction, SteppedOutput {
     private final String action;
     @Nullable private final Double min;

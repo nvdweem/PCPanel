@@ -34,7 +34,7 @@ import one.util.streamex.StreamEx;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("analogbands.change")
-@CommandMeta(label = "Action on change", category = CommandCategory.system, kinds = {CommandKind.dial}, icon = "sliders")
+@CommandMeta(label = "Action on change", category = CommandCategory.system, kinds = {CommandKind.dial}, icon = "rotate-cw")
 public class CommandChangeActions extends Command implements DialAction, NestedCommands {
     static final int DEFAULT_THROTTLE_MS = 150;
     static final int MAX_THROTTLE_MS = 10_000;

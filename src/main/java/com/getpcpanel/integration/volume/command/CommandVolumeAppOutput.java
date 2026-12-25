@@ -30,7 +30,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("volume.app-output")
-@CommandMeta(label = "Send app to audio device", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "cable")
+@CommandMeta(label = "Send app to audio device", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "route")
 public class CommandVolumeAppOutput extends CommandVolume implements ButtonAction {
     private final List<String> processName;
     @Nullable private final String device;

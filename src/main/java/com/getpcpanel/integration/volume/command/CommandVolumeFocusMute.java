@@ -18,7 +18,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("volume.focus-mute")
-@CommandMeta(label = "Focused-app mute", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "volume-x", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeFocusMute"})
+@CommandMeta(label = "Focused-app mute", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "focus-x", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeFocusMute"})
 public class CommandVolumeFocusMute extends CommandVolume implements ButtonAction, FocusDependent {
     private final MuteType muteType;
 

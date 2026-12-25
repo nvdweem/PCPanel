@@ -20,7 +20,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("voicemeeter.advanced-button")
-@CommandMeta(label = "Voicemeeter — button", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "voicemeeter", icon = "sliders", legacyIds = {"com.getpcpanel.commands.command.CommandVoiceMeeterAdvancedButton"})
+@CommandMeta(label = "Voicemeeter — any button", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "voicemeeter", icon = "toggle-right", legacyIds = {"com.getpcpanel.commands.command.CommandVoiceMeeterAdvancedButton"})
 public class CommandVoiceMeeterAdvancedButton extends CommandVoiceMeeter implements ButtonAction {
     private final String fullParam;
     private final Voicemeeter.ButtonControlMode bt;

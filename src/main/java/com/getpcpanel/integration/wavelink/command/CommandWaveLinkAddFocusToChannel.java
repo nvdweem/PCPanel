@@ -20,7 +20,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("wavelink.add-focus-to-channel")
-@CommandMeta(label = "Wave Link — add focused app", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "wavelink", icon = "plus", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkAddFocusToChannel"})
+@CommandMeta(label = "Wave Link — add focused app to channel", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "wavelink", icon = "plus", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkAddFocusToChannel"})
 public final class CommandWaveLinkAddFocusToChannel extends CommandWaveLink implements ButtonAction {
     @Nullable private final String id;
     @Nullable private final String name;

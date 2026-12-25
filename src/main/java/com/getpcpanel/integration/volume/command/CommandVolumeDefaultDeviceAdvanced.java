@@ -26,7 +26,7 @@ import lombok.extern.log4j.Log4j2;
 @AllArgsConstructor
 @ToString(callSuper = true)
 @JsonTypeName("volume.default-device-advanced")
-@CommandMeta(label = "Advanced default device", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "monitor", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDefaultDeviceAdvanced"})
+@CommandMeta(label = "Set several default devices", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "split", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDefaultDeviceAdvanced"})
 public class CommandVolumeDefaultDeviceAdvanced extends CommandVolume implements ButtonAction {
     private final String name;
     private final String mediaPb;

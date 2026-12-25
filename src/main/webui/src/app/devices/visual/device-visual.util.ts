@@ -1,6 +1,7 @@
 import { Command, Commands, LightingConfig } from '../../models/generated/backend.types';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
+import { commandLabel } from '../../features/commands/command-rows';
 import { appRefLabel, appRefName } from '../../features/commands/app-ref';
 import {
   ColorVisual, knobRingColor, lightingAnimClass, lightingAnimDuration, lightingBreathMin, resolveColorVisual,
@@ -101,8 +102,10 @@ function obsActionLabel(action: string): string {
   return ({
     START_STREAM: 'Start stream', STOP_STREAM: 'Stop stream', TOGGLE_STREAM: 'Toggle stream',
     START_RECORD: 'Start record', STOP_RECORD: 'Stop record', TOGGLE_RECORD: 'Toggle record',
-    TOGGLE_RECORD_PAUSE: 'Pause record', START_VIRTUAL_CAM: 'Start virtual cam', STOP_VIRTUAL_CAM: 'Stop virtual cam',
-    TOGGLE_VIRTUAL_CAM: 'Toggle virtual cam', TOGGLE_REPLAY_BUFFER: 'Toggle replay', SAVE_REPLAY_BUFFER: 'Save replay',
+    TOGGLE_RECORD_PAUSE: 'Toggle record pause', PAUSE_RECORD: 'Pause record', RESUME_RECORD: 'Resume record',
+    START_VIRTUAL_CAM: 'Start virtual cam', STOP_VIRTUAL_CAM: 'Stop virtual cam',
+    TOGGLE_VIRTUAL_CAM: 'Toggle virtual cam', START_REPLAY_BUFFER: 'Start replay', STOP_REPLAY_BUFFER: 'Stop replay',
+    TOGGLE_REPLAY_BUFFER: 'Toggle replay', SAVE_REPLAY_BUFFER: 'Save replay',
   } as Record<string, string>)[action] ?? 'Action';
 }
 
@@ -188,8 +191,8 @@ export function shortLabel(cmds: Commands | null | undefined, data?: Integration
     if (described) return described;
   }
   // No named target — use the command's catalog label ("App volume", "Brightness", "Discord — volume").
-  const meta = COMMAND_BY_TYPE.get((first as any)._type);
-  if (meta) return meta.label;
+  const label = commandLabel(first);
+  if (label) return label;
   // Last resort for an unknown id: its final path segment.
   return (first._type?.split('.').pop() ?? '');
 }

@@ -26,6 +26,7 @@ import {
   SelectComponent, SelectOption, SliderComponent, SpinnerComponent, StatusDotComponent, StatusKind, ToastService, ToggleComponent,
 } from '../../ui';
 import { CommandPickerComponent } from '../../features/commands/command-picker.component';
+import { commandIcon, commandLabel } from '../../features/commands/command-rows';
 import { CommandFieldsComponent } from '../../features/commands/command-fields.component';
 import { COMMAND_BY_TYPE, CommandDef } from '../../features/commands/command-catalog';
 import { CurveEditorComponent } from '../../features/curves/curve-editor.component';
@@ -647,7 +648,7 @@ export class SettingsComponent {
 
   /** Command types not offered as override targets: Brightness reads the live control position rather than
    *  a fed value, so a synthesized focus value can't drive it (it stays available on the control page). */
-  readonly focusTargetExclude = ['com.getpcpanel.commands.command.CommandBrightness'];
+  readonly focusTargetExclude = ['device.brightness'];
 
   /** Source apps available to pick (running processes), shared with the command editor's app picker. */
   readonly processItems = computed(() => this.integrations.processItems());
@@ -814,9 +815,9 @@ export class SettingsComponent {
     return type ? COMMAND_BY_TYPE.get(type) : undefined;
   }
   fvTargetLabel(t: FocusVolumeTarget): string {
-    return this.fvTargetDef(t)?.label ?? String((t?.command as Cmd)?.['_type'] ?? '').split('.').pop() ?? 'Target';
+    return commandLabel(t?.command as Cmd) ?? String((t?.command as Cmd)?.['_type'] ?? '').split('.').pop() ?? 'Target';
   }
-  fvTargetIcon(t: FocusVolumeTarget): IconName { return this.fvTargetDef(t)?.icon ?? 'volume'; }
+  fvTargetIcon(t: FocusVolumeTarget): IconName { return commandIcon(t?.command as Cmd) ?? 'volume'; }
 
   // ── New apps at their control's level ─────────────────────────────────────
   readonly newAppExceptionsOpen = signal(false);

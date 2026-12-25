@@ -81,6 +81,10 @@ class ObsCommandTest {
         assertEquals("StopRecord", ObsActionType.STOP_RECORD.getRequestType());
         assertEquals("ToggleRecordPause", ObsActionType.TOGGLE_RECORD_PAUSE.getRequestType());
         assertEquals("ToggleVirtualCam", ObsActionType.TOGGLE_VIRTUAL_CAM.getRequestType());
+        assertEquals("PauseRecord", ObsActionType.PAUSE_RECORD.getRequestType());
+        assertEquals("ResumeRecord", ObsActionType.RESUME_RECORD.getRequestType());
+        assertEquals("StartReplayBuffer", ObsActionType.START_REPLAY_BUFFER.getRequestType());
+        assertEquals("StopReplayBuffer", ObsActionType.STOP_REPLAY_BUFFER.getRequestType());
         assertEquals("SaveReplayBuffer", ObsActionType.SAVE_REPLAY_BUFFER.getRequestType());
     }
 

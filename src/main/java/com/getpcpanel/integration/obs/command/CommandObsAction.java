@@ -19,7 +19,7 @@ import lombok.ToString;
 
 /**
  * Performs a no-target OBS control action — start/stop/toggle streaming, recording, virtual camera and
- * replay buffer — via the OBS WebSocket. Each {@link ObsActionType} maps to its OBS request name. Lit while what it
+ * replay buffer, pause/resume a recording — via the OBS WebSocket. Each {@link ObsActionType} maps to its OBS request name. Lit while what it
  * starts or toggles runs (a recording pause action: while paused; a stop action: while it runs, so it can be stopped).
  */
 @Getter
@@ -55,9 +55,9 @@ public class CommandObsAction extends CommandObs implements ButtonAction, StateR
         return switch (action) {
             case START_STREAM, STOP_STREAM, TOGGLE_STREAM -> obs.output(ObsOutput.stream).active();
             case START_RECORD, STOP_RECORD, TOGGLE_RECORD -> obs.output(ObsOutput.record).active();
-            case TOGGLE_RECORD_PAUSE -> obs.output(ObsOutput.record).active() && obs.output(ObsOutput.record).paused();
+            case TOGGLE_RECORD_PAUSE, PAUSE_RECORD, RESUME_RECORD -> obs.output(ObsOutput.record).active() && obs.output(ObsOutput.record).paused();
             case START_VIRTUAL_CAM, STOP_VIRTUAL_CAM, TOGGLE_VIRTUAL_CAM -> obs.output(ObsOutput.virtualCam).active();
-            case TOGGLE_REPLAY_BUFFER -> obs.output(ObsOutput.replayBuffer).active();
+            case START_REPLAY_BUFFER, STOP_REPLAY_BUFFER, TOGGLE_REPLAY_BUFFER -> obs.output(ObsOutput.replayBuffer).active();
             case SAVE_REPLAY_BUFFER -> null;
         };
     }
@@ -76,10 +76,14 @@ public class CommandObsAction extends CommandObs implements ButtonAction, StateR
         START_RECORD("StartRecord", "Start recording"),
         STOP_RECORD("StopRecord", "Stop recording"),
         TOGGLE_RECORD("ToggleRecord", "Toggle recording"),
-        TOGGLE_RECORD_PAUSE("ToggleRecordPause", "Pause / resume recording"),
+        TOGGLE_RECORD_PAUSE("ToggleRecordPause", "Toggle recording pause"),
+        PAUSE_RECORD("PauseRecord", "Pause recording"),
+        RESUME_RECORD("ResumeRecord", "Resume recording"),
         START_VIRTUAL_CAM("StartVirtualCam", "Start virtual camera"),
         STOP_VIRTUAL_CAM("StopVirtualCam", "Stop virtual camera"),
         TOGGLE_VIRTUAL_CAM("ToggleVirtualCam", "Toggle virtual camera"),
+        START_REPLAY_BUFFER("StartReplayBuffer", "Start replay buffer"),
+        STOP_REPLAY_BUFFER("StopReplayBuffer", "Stop replay buffer"),
         TOGGLE_REPLAY_BUFFER("ToggleReplayBuffer", "Toggle replay buffer"),
         SAVE_REPLAY_BUFFER("SaveReplayBuffer", "Save replay buffer");
 

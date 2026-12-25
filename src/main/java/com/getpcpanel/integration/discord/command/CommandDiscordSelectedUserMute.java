@@ -27,7 +27,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("discord.selected-user-mute")
-@CommandMeta(label = "Discord — mute the selected member", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "volume-x")
+@CommandMeta(label = "Discord — mute the selected member", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "user-x")
 public final class CommandDiscordSelectedUserMute extends CommandDiscord implements DeviceAction, StateReadable {
     @ControlReference
     private final int control;

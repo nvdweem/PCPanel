@@ -20,7 +20,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("wavelink.main-output")
-@CommandMeta(label = "Wave Link — main output", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "wavelink", icon = "volume", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkMainOutput"})
+@CommandMeta(label = "Wave Link — main output", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "wavelink", icon = "monitor-speaker", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkMainOutput"})
 public final class CommandWaveLinkMainOutput extends CommandWaveLink implements ButtonAction {
     @Nullable private final String id;
     @Nullable private final String name;

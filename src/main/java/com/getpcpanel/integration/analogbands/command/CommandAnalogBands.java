@@ -47,7 +47,7 @@ import one.util.streamex.StreamEx;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("analogbands.ranges")
-@CommandMeta(label = "Stepped switch (ranges)", category = CommandCategory.system, kinds = {CommandKind.dial}, icon = "sliders", legacyIds = {"com.getpcpanel.commands.command.CommandAnalogBands"})
+@CommandMeta(label = "Stepped switch", category = CommandCategory.system, kinds = {CommandKind.dial}, icon = "stairs-arrow-up-right", legacyIds = {"com.getpcpanel.commands.command.CommandAnalogBands"})
 public class CommandAnalogBands extends Command implements DialAction, NestedCommands {
     private static final int MAX_RAW = 255;
 

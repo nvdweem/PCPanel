@@ -187,7 +187,9 @@
             @for (v of slots(); track v.slot) {
               @let slot = v.slot;
               @let cmds = sig(slot)().commands;
-              <section class="slot-card" [attr.data-slot]="slot">
+              <section class="slot-card" [class.empty]="!cmds.length" [attr.data-slot]="slot" data-picker-room
+                       cdkDropList [id]="'slot-' + slot" [cdkDropListData]="slot" [cdkDropListConnectedTo]="dropTargets(slot)"
+                       cdkDropListElementContainer=".al-items" (cdkDropListDropped)="drop(slot, $event)">
                 <div class="slot-head">
                   <span class="slot-glyph">{{ v.glyph }}</span>
                   <span class="slot-meta">
@@ -251,12 +253,12 @@
                         </div>
                       </ng-template>
                     }
-                    <pc-command-picker [kind]="kindOf(slot)" variant="chip" triggerLabel="add action" (pick)="addCommand(slot, $event)"></pc-command-picker>
+                    <pc-command-picker [kind]="kindOf(slot)" variant="chip" triggerLabel="add action" [other]="otherSlot(slot)"
+                                       (pick)="addCommand(slot, $event)" (pickOther)="addToOther(slot, $event)"></pc-command-picker>
                   </div>
                 </div>
 
-                @if (cmds.length) {
-                  <div cdkDropList (cdkDropListDropped)="drop(slot, $event)" class="al-items">
+                  <div class="al-items">
                     @for (cmd of cmds; track $index; let i = $index) {
                       @let key = slot + ':' + i;
                       <div class="action-item" cdkDrag [class.expanded]="expanded() === key"
@@ -298,7 +300,6 @@
                       </div>
                     }
                   </div>
-                }
               </section>
             }
           }

@@ -52,7 +52,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("dial.set-value")
-@CommandMeta(label = "Run dial actions at a level", category = CommandCategory.system, kinds = {CommandKind.button, CommandKind.dial}, icon = "sliders")
+@CommandMeta(label = "Run dial actions at a level", category = CommandCategory.system, kinds = {CommandKind.button, CommandKind.dial}, icon = "gauge")
 public class CommandSetDialValue extends Command implements DeviceAction, DialAction, NestedCommands {
     /** How far (in percent) a level read back may sit from {@link #value} and still count as at the value. */
     private static final int AT_VALUE_TOLERANCE = 1;

@@ -28,7 +28,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("osc.send")
-@CommandMeta(label = "OSC send", category = CommandCategory.system, kinds = {CommandKind.dial, CommandKind.button}, icon = "sliders", legacyIds = {"com.getpcpanel.commands.command.CommandOscSend"})
+@CommandMeta(label = "OSC send", category = CommandCategory.system, kinds = {CommandKind.dial, CommandKind.button}, icon = "send", legacyIds = {"com.getpcpanel.commands.command.CommandOscSend"})
 public class CommandOscSend extends CommandValueOutput {
     private final String address;
     /** Where a control that sends steps reads the current value. */

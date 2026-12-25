@@ -88,12 +88,6 @@ export interface CommandDef {
   kinds: CommandKind[];
   integration?: Integration;
   icon: IconName;
-  /** What it does, shown under its name in the picker. */
-  description?: string;
-  /** Url of a picture shown before its name in the picker. */
-  picture?: string;
-  /** Tooltip of its row in the picker. */
-  tooltip?: string;
   levelReadable?: boolean;
   buildEmpty: () => Record<string, any>;
   fields: FieldDef[];
@@ -119,13 +113,13 @@ const dialParams = () => ({ invert: false, moveStart: 0, moveEnd: 0 });
 
 // Voicemeeter.ControlType / DialType / ButtonType. A strip or bus ignores a parameter it does not have.
 const VM_CONTROL_TYPES = [{ value: 'STRIP', label: 'Input (strip)' }, { value: 'BUS', label: 'Output (bus)' }];
-const VM_DIAL_TYPES = [
+export const VM_DIAL_TYPES = [
   ['GAIN', 'Gain'], ['AUDIBILITY', 'Audibility'], ['COMP', 'Comp'], ['GATE', 'Gate'], ['LIMIT', 'Limit'],
   ['EQGAIN1', 'EQ gain 1'], ['EQGAIN2', 'EQ gain 2'], ['EQGAIN3', 'EQ gain 3'], ['REVERB', 'Reverb'], ['DELAY', 'Delay'],
   ['FX1', 'FX 1'], ['FX2', 'FX 2'], ['RETURNREVERB', 'Return reverb'], ['RETURNDELAY', 'Return delay'],
   ['RETURNFX1', 'Return FX 1'], ['RETURNFX2', 'Return FX 2'],
 ].map(([value, label]) => ({ value, label }));
-const VM_BUTTON_TYPES = [
+export const VM_BUTTON_TYPES = [
   ['MUTE', 'Mute'], ['SOLO', 'Solo'], ['MONO', 'Mono'], ['MC', 'M.C'], ['EQ', 'EQ'], ['SEL', 'Sel'],
   ['A1', 'A1'], ['A2', 'A2'], ['A3', 'A3'], ['A4', 'A4'], ['A5', 'A5'], ['B1', 'B1'], ['B2', 'B2'], ['B3', 'B3'],
   ['MIXA', 'Mix A'], ['MIXB', 'Mix B'], ['REPEAT', 'Repeat'], ['COMPOSITE', 'Composite'],
@@ -299,8 +293,8 @@ const FIELD_DEFS: FieldDef_[] = [
     fields: [
       {
         kind: 'select', key: 'button', label: 'Media key', options: [
-          { value: 'playPause', label: 'Play / pause' }, { value: 'next', label: 'Next' },
-          { value: 'prev', label: 'Previous' }, { value: 'stop', label: 'Stop' }, { value: 'mute', label: 'Mute' },
+          { value: 'playPause', label: 'Play / pause' }, { value: 'next', label: 'Next track' },
+          { value: 'prev', label: 'Previous track' }, { value: 'stop', label: 'Stop' }, { value: 'mute', label: 'Mute' },
         ],
       },
       // Windows: the first listed app that's running gets the key directly; if none run, it goes global.
@@ -384,8 +378,10 @@ const FIELD_DEFS: FieldDef_[] = [
         kind: 'select', key: 'action', label: 'Action', options: [
           { value: 'START_STREAM', label: 'Start streaming' }, { value: 'STOP_STREAM', label: 'Stop streaming' }, { value: 'TOGGLE_STREAM', label: 'Toggle streaming' },
           { value: 'START_RECORD', label: 'Start recording' }, { value: 'STOP_RECORD', label: 'Stop recording' }, { value: 'TOGGLE_RECORD', label: 'Toggle recording' },
-          { value: 'TOGGLE_RECORD_PAUSE', label: 'Pause / resume recording' },
+          { value: 'TOGGLE_RECORD_PAUSE', label: 'Toggle recording pause' },
+          { value: 'PAUSE_RECORD', label: 'Pause recording' }, { value: 'RESUME_RECORD', label: 'Resume recording' },
           { value: 'START_VIRTUAL_CAM', label: 'Start virtual camera' }, { value: 'STOP_VIRTUAL_CAM', label: 'Stop virtual camera' }, { value: 'TOGGLE_VIRTUAL_CAM', label: 'Toggle virtual camera' },
+          { value: 'START_REPLAY_BUFFER', label: 'Start replay buffer' }, { value: 'STOP_REPLAY_BUFFER', label: 'Stop replay buffer' },
           { value: 'TOGGLE_REPLAY_BUFFER', label: 'Toggle replay buffer' }, { value: 'SAVE_REPLAY_BUFFER', label: 'Save replay buffer' },
         ],
       },
@@ -634,10 +630,3 @@ export function isLevelReadable(type: string | undefined): boolean {
   return type === 'device.brightness' || !!(type && COMMAND_BY_TYPE.get(type)?.levelReadable);
 }
 
-export function commandsForKind(kind: CommandKind): CommandDef[] {
-  return COMMANDS.filter(c => c.kinds.includes(kind));
-}
-
-export function categoryLabel(cat: CommandCategory): string {
-  return cat === 'audio' ? 'AUDIO' : cat === 'system' ? 'DEVICE & SYSTEM' : 'INTEGRATIONS';
-}

@@ -16,7 +16,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("obs.set-scene")
-@CommandMeta(label = "OBS — switch scene", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "obs", icon = "film", legacyIds = {"com.getpcpanel.commands.command.CommandObsSetScene"})
+@CommandMeta(label = "OBS — switch scene", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "obs", icon = "clapperboard", legacyIds = {"com.getpcpanel.commands.command.CommandObsSetScene"})
 public class CommandObsSetScene extends CommandObs implements ButtonAction {
     private final String scene;
 

@@ -32,7 +32,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("program.shortcut")
-@CommandMeta(label = "Open app, file or website", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "zap", legacyIds = {"com.getpcpanel.commands.command.CommandShortcut"})
+@CommandMeta(label = "Open app, file or website", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "external-link", legacyIds = {"com.getpcpanel.commands.command.CommandShortcut"})
 public class CommandShortcut extends Command implements ButtonAction {
     /** How a Microsoft Store app is opened: by its app id. */
     private static final String STORE_APP = "shell:AppsFolder\\";

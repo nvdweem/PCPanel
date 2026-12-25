@@ -36,7 +36,7 @@ import one.util.streamex.StreamEx;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("analogbands.steps")
-@CommandMeta(label = "Action per step", category = CommandCategory.system, kinds = {CommandKind.dial}, icon = "sliders")
+@CommandMeta(label = "Action per step", category = CommandCategory.system, kinds = {CommandKind.dial}, icon = "footprints")
 public class CommandStepActions extends Command implements DialAction, NestedCommands {
     static final int DEFAULT_STEPS = 20;
     static final int MAX_STEPS = 255;

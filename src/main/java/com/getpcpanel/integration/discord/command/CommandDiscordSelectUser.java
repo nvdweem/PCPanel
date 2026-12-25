@@ -27,7 +27,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("discord.select-user")
-@CommandMeta(label = "Discord — select a member", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "chevrons-right")
+@CommandMeta(label = "Discord — select a member", category = CommandCategory.integration, kinds = {CommandKind.button}, integration = "discord", icon = "users")
 public final class CommandDiscordSelectUser extends CommandDiscord implements DeviceAction {
     @ControlReference
     private final int control;

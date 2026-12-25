@@ -32,7 +32,8 @@
 .control-head .micro-label { margin: 0; }
 
 .slot-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 6px 12px 12px; }
-.slot-card:not(:has(.al-items)) { padding-bottom: 6px; }
+/* A slot without actions is just its head, and makes room for one dragged into it. */
+.slot-card.empty:not(.cdk-drop-list-receiving, .cdk-drop-list-dragging) { gap: 0; padding-bottom: 6px; }
 /* The switch lines up with the rail's LIGHTING select. */
 .view-switch { display: block; margin-top: -3px; }
 .color-card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px; }
@@ -71,6 +72,8 @@
 .al-items { display: flex; flex-direction: column; gap: 12px; }
 .action-item { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .action-item.expanded { border-color: var(--line-2); }
+.action-item.cdk-drag-placeholder { opacity: .35; }
+.action-item.cdk-drag-animating, .cdk-drop-list-dragging .action-item:not(.cdk-drag-placeholder) { transition: transform 200ms cubic-bezier(0, 0, .2, 1); }
 .action-item.cdk-drag-preview { box-shadow: var(--sh-menu); }
 .ai-head { display: flex; align-items: center; gap: 11px; padding: 13px 15px; cursor: pointer; }
 .action-item.expanded .ai-head { background: var(--accent-tint-soft); border-bottom: 1px solid var(--line); }

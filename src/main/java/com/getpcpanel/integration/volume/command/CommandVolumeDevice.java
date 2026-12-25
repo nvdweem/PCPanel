@@ -18,7 +18,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("volume.device")
-@CommandMeta(label = "Device volume", category = CommandCategory.audio, kinds = {CommandKind.dial}, icon = "volume", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDevice"})
+@CommandMeta(label = "Device volume", category = CommandCategory.audio, kinds = {CommandKind.dial}, icon = "speaker", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDevice"})
 public class CommandVolumeDevice extends CommandVolume implements DialAction, LevelReadable {
     private final String deviceId;
     private final boolean unMuteOnVolumeChange;

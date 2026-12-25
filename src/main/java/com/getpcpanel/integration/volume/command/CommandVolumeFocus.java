@@ -20,7 +20,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("volume.focus")
-@CommandMeta(label = "Focused-app volume", category = CommandCategory.audio, kinds = {CommandKind.dial}, icon = "volume", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeFocus"})
+@CommandMeta(label = "Focused-app volume", category = CommandCategory.audio, kinds = {CommandKind.dial}, icon = "focus", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeFocus"})
 public class CommandVolumeFocus extends CommandVolume implements DialAction, LevelReadable, FocusDependent {
     private final DialCommandParams dialParams;
 

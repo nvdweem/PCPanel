@@ -16,7 +16,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("volume.default-device")
-@CommandMeta(label = "Set default device", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "monitor", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDefaultDevice"})
+@CommandMeta(label = "Set default input or output", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "star", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDefaultDevice"})
 public class CommandVolumeDefaultDevice extends CommandVolume implements ButtonAction {
     private final String deviceId;
 

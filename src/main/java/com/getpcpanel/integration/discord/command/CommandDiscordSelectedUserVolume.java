@@ -25,7 +25,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("discord.selected-user-volume")
-@CommandMeta(label = "Discord — selected member's volume", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "discord", icon = "volume")
+@CommandMeta(label = "Discord — selected member's volume", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "discord", icon = "user")
 public final class CommandDiscordSelectedUserVolume extends CommandDiscord implements DialAction, LevelReadable, DisplayText {
     /** What a display shows while nobody is in the channel. */
     public static final String NOBODY = "—";

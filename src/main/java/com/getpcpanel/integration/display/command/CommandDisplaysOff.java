@@ -27,7 +27,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("display.off")
-@CommandMeta(label = "Turn displays off", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "monitor")
+@CommandMeta(label = "Turn displays off", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "monitor-off")
 public class CommandDisplaysOff extends Command implements ButtonAction {
     /** {@link DisplayPower.DisplayInfo#id Ids} of the chosen monitors; empty means all displays. */
     private final List<String> displays;

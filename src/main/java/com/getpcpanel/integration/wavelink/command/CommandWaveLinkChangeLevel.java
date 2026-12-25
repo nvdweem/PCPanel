@@ -28,7 +28,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("wavelink.change-level")
-@CommandMeta(label = "Wave Link — level", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "wavelink", icon = "sliders", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkChangeLevel"})
+@CommandMeta(label = "Wave Link — level", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "wavelink", icon = "audio-lines", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkChangeLevel"})
 public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange implements DialAction, LevelReadable {
     @Nullable private final DialCommandParams dialParams;
 

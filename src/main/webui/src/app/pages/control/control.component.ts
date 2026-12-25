@@ -4,7 +4,7 @@ import { HistoryService } from '../../services/history.service';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { MidiStatusService } from '../../features/midi-device/midi-status.service';
-import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, DragDropModule, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
@@ -17,7 +17,8 @@ import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
 import { CommandFieldsComponent } from '../../features/commands/command-fields.component';
-import { CommandPickerComponent } from '../../features/commands/command-picker.component';
+import { CommandPickerComponent, OtherSlot } from '../../features/commands/command-picker.component';
+import { commandIcon, commandLabel } from '../../features/commands/command-rows';
 import { MappingPreviewComponent } from '../../features/commands/mapping-preview.component';
 import { DialParams } from '../../features/commands/mapping-curve.util';
 import { ControlLightingComponent } from '../../features/lighting/control-lighting.component';
@@ -736,9 +737,9 @@ export class ControlComponent {
   defFor(cmd: Command): CommandDef | undefined { return COMMAND_BY_TYPE.get(cmd._type); }
   labelFor(cmd: Command): string {
     // Prefer a label that names the actual target ("Music — Wave Link"); fall back to the generic catalog label.
-    return describeCommand(cmd, this.integrations) || this.defFor(cmd)?.label || cmd._type.split('.').pop() || '?';
+    return describeCommand(cmd, this.integrations) || commandLabel(cmd) || cmd._type.split('.').pop() || '?';
   }
-  iconFor(cmd: Command) { return this.defFor(cmd)?.icon ?? 'zap'; }
+  iconFor(cmd: Command) { return commandIcon(cmd) ?? 'zap'; }
 
   // ── slots ──────────────────────────────────────────────────────────────────
   /** The control's own slot, whichever bank the cards edit. */
@@ -763,6 +764,21 @@ export class ControlComponent {
     }
   }
   kindOf(slot: Slot): CommandKind { return slot === 'rotate' ? 'dial' : 'button'; }
+
+  /** Where the list of actions adds what doesn't fit {@code slot}: a dial action to Rotate, a press to Single press;
+   *  null on a control with only one kind of slot. */
+  private readonly otherSlots = computed(() => {
+    const slots = this.slots();
+    const rotate = slots.find(v => v.slot === 'rotate');
+    const press = slots.find(v => v.slot === 'press');
+    if (!rotate || !press) return null;
+    return new Map(slots.map(v => {
+      const to = v.slot === 'rotate' ? press : rotate;
+      return [v.slot, { own: v.title, name: to.title, glyph: to.glyph, control: this.title() }] as [Slot, OtherSlot];
+    }));
+  });
+  otherSlot(slot: Slot): OtherSlot | null { return this.otherSlots()?.get(slot) ?? null; }
+
   templateContext(slot: Slot): TemplateContext { return { serial: this.serial(), control: this.idx(), slot }; }
   countLabel(slot: Slot): string {
     const n = this.sig(slot)().commands.length;
@@ -804,6 +820,13 @@ export class ControlComponent {
     sig.set(next);
     this.expanded.set(`${slot}:${next.commands.length - 1}`);
     this.save();
+  }
+
+  /** An action picked in {@code slot}'s list that fits the control's other kind of slot, shown where it was added. */
+  addToOther(slot: Slot, def: CommandDef): void {
+    const to: Slot = slot === 'rotate' ? 'press' : 'rotate';
+    this.addCommand(to, def);
+    setTimeout(() => this.host.nativeElement.querySelector(`[data-slot="${to}"] .action-item.expanded`)?.scrollIntoView({ block: 'nearest' }));
   }
 
   removeCommand(slot: Slot, i: number): void {
@@ -853,12 +876,26 @@ export class ControlComponent {
     return slot === 'rotate' ? ((cmd as Record<string, any>)['dialParams'] ?? null) : null;
   }
 
-  drop(slot: Slot, ev: CdkDragDrop<Command[]>): void {
-    const sig = this.sig(slot);
-    const cmds = [...sig().commands];
-    moveItemInArray(cmds, ev.previousIndex, ev.currentIndex);
-    sig.set({ ...sig(), commands: cmds });
-    if (this.expanded()?.startsWith(slot + ':')) this.expanded.set(null);
+  /** The press slots an action can be dragged to; Rotate takes other actions, so nothing goes in or out there. */
+  dropTargets(slot: Slot): string[] {
+    return slot === 'rotate' ? [] : this.slots().filter(v => v.slot !== 'rotate' && v.slot !== slot).map(v => 'slot-' + v.slot);
+  }
+
+  /** Reorders a slot's actions, or moves one, settings and all, from one press slot to another. */
+  drop(slot: Slot, ev: CdkDragDrop<Slot>): void {
+    const from = ev.previousContainer.data;
+    if (from === slot && ev.previousIndex === ev.currentIndex) return;
+    this.endEdit();
+    const source = [...this.sig(from)().commands];
+    if (from === slot) {
+      moveItemInArray(source, ev.previousIndex, ev.currentIndex);
+    } else {
+      const target = [...this.sig(slot)().commands];
+      transferArrayItem(source, target, ev.previousIndex, ev.currentIndex);
+      this.sig(slot).update(c => ({ ...c, commands: target }));
+    }
+    this.sig(from).update(c => ({ ...c, commands: source }));
+    if ([slot, from].some(s => this.expanded()?.startsWith(s + ':'))) this.expanded.set(null);
     this.save();
   }
 

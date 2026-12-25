@@ -22,7 +22,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 @JsonTypeName("sonar.volume")
-@CommandMeta(label = "SteelSeries Sonar — volume", category = CommandCategory.integration, kinds = { CommandKind.dial }, integration = "sonar", icon = "sliders")
+@CommandMeta(label = "SteelSeries Sonar — volume", category = CommandCategory.integration, kinds = { CommandKind.dial }, integration = "sonar", icon = "volume")
 public final class CommandSonarVolume extends CommandSonar implements DialAction, LevelReadable {
     private final boolean unMuteOnVolumeChange;
     @Nullable private final DialCommandParams dialParams;

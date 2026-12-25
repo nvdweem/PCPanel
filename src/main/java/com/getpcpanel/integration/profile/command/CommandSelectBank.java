@@ -27,7 +27,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("profile.select-bank")
-@CommandMeta(label = "Select bank", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "chevrons-right")
+@CommandMeta(label = "Select bank", category = CommandCategory.system, kinds = {CommandKind.button}, icon = "layers")
 public class CommandSelectBank extends Command implements DeviceAction, StateReadable {
     @Nullable private final String bank;
 

@@ -1,218 +1,328 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { A11yModule } from '@angular/cdk/a11y';
-import { CommandCategory, CommandDef, CommandKind, COMMANDS, categoryLabel, Integration } from './command-catalog';
+import { CommandDef, CommandKind, Integration } from './command-catalog';
+import { COMMAND_ROWS, CommandRow, ROW_GROUPS, RowGroup, RowGroupId, searchRows } from './command-rows';
 import { IntegrationDataService } from './integration-data.service';
 import { PlatformService } from '../../services/platform.service';
 import { SettingsService } from '../../services/settings.service';
 import { IconComponent, PopupFitDirective, StatusDotComponent } from '../../ui';
 
 type Status = 'ok' | 'idle' | 'connecting';
-interface PickerGroup { label: string; status?: Status; statusText?: string; offline: boolean; unsupported?: boolean; rows: CommandDef[]; }
+interface GroupStatus { status?: Status; statusText?: string; offline?: boolean; unsupported?: boolean; }
+interface PickerGroup extends RowGroup, GroupStatus { rows: CommandRow[]; }
+
+/** Another slot of the same control, for actions of the other kind: found by searching, added there. */
+export interface OtherSlot {
+  /** The slot the picker adds to. */
+  own: string;
+  /** The slot the actions of the other kind go to. */
+  name: string;
+  glyph: string;
+  /** The control, as its page names it. */
+  control: string;
+}
+
+/** The list's width where it has the room, and what it keeps from the window's edges. */
+const WIDTH = 660;
+const EDGE = 16;
+/** Below this width the column of groups is narrower. */
+const NARROW = 600;
 
 /**
- * The single filterable command picker, shared by every place that lets the user choose a command (the
- * control page's "Add action" and the stepped-switch band editor). Generic commands are grouped by
- * category (Audio, Device & System); integration commands are grouped by integration (OBS, Voicemeeter,
- * Wave Link, Discord, Home Assistant, Sonar, Stream Deck) with the live connection status shown once on the group header. Emits the
- * chosen {@link CommandDef}; for an action of Stream Deck's MCP Deck one that starts with that action filled in. Reusing it keeps those affordances (and their behavior) in one place.
+ * The list of actions behind every "add action" button: the groups on the left, their actions on the right, each with
+ * its icon and one line that explains it ({@link COMMAND_ROWS}). It opens on All, every group below each other; a click
+ * on a group shows only that one. An integration's group shows its connection; one that is switched off is left out.
+ * Searching shows the matches of every group in one flat list, and with {@link other} the actions that only fit the
+ * control's other slot after them in a frame, which {@link pickOther} emits.
  *
- * <p>{@code inline}: the list is always shown under a heading instead of opening from a button (the control
- * page's add column, where it has room); the nested editors keep the small button.
+ * The focus stays in the filter box: the arrows move through the rows, Enter picks and Esc closes. The list is as wide as
+ * it needs, but no wider than the nearest `data-picker-room` around it.
  */
 @Component({
   selector: 'pc-command-picker',
   standalone: true,
   imports: [NgTemplateOutlet, OverlayModule, A11yModule, IconComponent, PopupFitDirective, StatusDotComponent],
   template: `
-    @if (inline()) {
-      <div class="inline">
-        <div class="micro-label inline-head">{{ triggerLabel() }}</div>
-        <ng-container [ngTemplateOutlet]="menu"></ng-container>
-      </div>
-    } @else {
-      <button #trigBtn [class]="variant() === 'chip' ? 'pc-chip dashed chip-trigger' : 'pc-btn trigger'"
-              [class.primary]="variant() === 'primary'" [class.subtle]="variant() === 'subtle'"
-              cdkOverlayOrigin #trig="cdkOverlayOrigin" (click)="toggle(trigBtn)">
-        <pc-icon name="plus" [size]="variant() === 'chip' ? 12 : variant() === 'subtle' ? 13 : 16" [strokeWidth]="variant() === 'chip' ? 2 : 2.4"></pc-icon> {{ triggerLabel() }}
-      </button>
-      <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="trig" [cdkConnectedOverlayOpen]="open()"
-                   [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-                   [cdkConnectedOverlayWidth]="menuWidth()" [cdkConnectedOverlayPositions]="positions()"
-                   (backdropClick)="open.set(false)" (detach)="open.set(false)">
-        <div class="popup" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" [pcPopupFit]="trig">
-          <ng-container [ngTemplateOutlet]="menu"></ng-container>
-        </div>
-      </ng-template>
-    }
-    <ng-template #menu>
-      <div class="menu">
+    <button #trigger type="button" [class]="variant() === 'chip' ? 'pc-chip dashed chip-trigger' : 'pc-btn trigger'"
+            cdkOverlayOrigin #trig="cdkOverlayOrigin" aria-haspopup="dialog" [attr.aria-expanded]="open()" (click)="toggle()">
+      <pc-icon name="plus" [size]="variant() === 'chip' ? 12 : 13" [strokeWidth]="variant() === 'chip' ? 2 : 2.4"></pc-icon> {{ triggerLabel() }}
+    </button>
+    <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="trig" [cdkConnectedOverlayOpen]="open()"
+                 [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                 [cdkConnectedOverlayWidth]="place().width" [cdkConnectedOverlayPositions]="positions()"
+                 (backdropClick)="close()" (detach)="close()">
+      <div class="menu" role="dialog" [attr.aria-label]="triggerLabel()" [class.narrow]="place().width < narrow"
+           cdkTrapFocus [cdkTrapFocusAutoCapture]="true" [pcPopupFit]="trig" [pcPopupFitOver]="true" (keydown)="onKey($event)">
         <div class="filter">
           <pc-icon name="search" [size]="13"></pc-icon>
-          <input class="filter-in" placeholder="Filter…" [value]="query()" (input)="query.set($any($event.target).value)">
+          <input class="filter-in" placeholder="Filter…" aria-label="Filter actions" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="true" aria-autocomplete="list" [attr.aria-controls]="listId"
+                 [attr.aria-activedescendant]="activeIndex() >= 0 ? listId + '-' + activeIndex() : null"
+                 [value]="query()" (input)="search($any($event.target).value)">
         </div>
-        <div class="rows">
-          @for (g of menuGroups(); track g.label) {
-            <div class="grp-label">
-              @if (g.status) { <pc-status-dot [kind]="g.status" [size]="6"></pc-status-dot> }
-              <span class="grp-name">{{ g.label }}</span>
-              @if (g.statusText) { <span class="grp-status">{{ g.statusText }}</span> }
-            </div>
-            @for (def of g.rows; track def.type + def.label + (def.tooltip ?? '')) {
-              <button class="row" [class.offline]="g.offline || g.unsupported" [disabled]="g.unsupported" [title]="def.tooltip ?? ''" (click)="choose(def)">
-                @if (def.picture) { <img class="row-pic" [src]="def.picture" alt=""> }
-                <span class="row-main">{{ rowLabel(def) }}@if (def.description) { <span class="row-desc">{{ def.description }}</span> }</span>
+        <div class="body">
+          @if (!searching()) {
+            <div class="groups" role="group" aria-label="Groups">
+              <button type="button" class="grp" [class.on]="!group()" [attr.aria-pressed]="!group()" (click)="show(null)">
+                <span class="grp-icon"><pc-icon name="grid" [size]="14"></pc-icon></span>
+                <span class="grp-title">All</span><span class="count">{{ total() }}</span>
               </button>
-            }
-          } @empty {
-            <div class="none">Nothing matches.</div>
+              @for (g of groups(); track g.id; let i = $index) {
+                @if (g.integration && !groups()[i - 1]?.integration) { <div class="grp-label"><span class="grp-name">Integrations</span></div> }
+                <button type="button" class="grp" [class.on]="group() === g.id" [class.offline]="g.offline || g.unsupported"
+                        [attr.aria-pressed]="group() === g.id" (click)="show(g.id)">
+                  <span class="grp-icon">
+                    @if (g.icon) { <pc-icon [name]="g.icon" [size]="14"></pc-icon> } @else { <pc-status-dot [kind]="g.status ?? 'idle'" [size]="6"></pc-status-dot> }
+                  </span>
+                  <span class="grp-title">{{ g.label }}</span><span class="count">{{ g.rows.length }}</span>
+                </button>
+              }
+            </div>
           }
+          <div #list class="rows" role="listbox" [id]="listId" aria-label="Actions">
+            @if (searching()) {
+              @for (r of found(); track r.key) {
+                <ng-container [ngTemplateOutlet]="rowTpl" [ngTemplateOutletContext]="{ $implicit: r, index: $index, other: false }"></ng-container>
+              }
+              @if (foundOther().length && other(); as o) {
+                <div class="frame" role="group" [attr.aria-label]="'Added to ' + o.name">
+                  <div class="frame-head">
+                    <span class="glyph">{{ o.glyph }}</span>
+                    <span class="frame-text">
+                      <span class="frame-title">{{ kind() === 'button'
+                        ? 'These work when you turn ' + o.control + ', not when you press it'
+                        : 'These work when you press ' + o.control + ', not when you turn it' }}</span>
+                      <span class="frame-sub">They are added to {{ o.name }}, not to {{ o.own }}</span>
+                    </span>
+                  </div>
+                  @for (r of foundOther(); track r.key) {
+                    <ng-container [ngTemplateOutlet]="rowTpl" [ngTemplateOutletContext]="{ $implicit: r, index: found().length + $index, other: true }"></ng-container>
+                  }
+                </div>
+              }
+              @if (!shown().length) { <div class="none">Nothing matches</div> }
+            } @else {
+              @for (g of shownGroups(); track g.id) {
+                <div class="grp-label">
+                  @if (g.status) { <pc-status-dot [kind]="g.status" [size]="6"></pc-status-dot> }
+                  <span class="grp-name">{{ g.label }}</span>
+                  @if (g.statusText) { <span class="grp-status">{{ g.statusText }}</span> }
+                </div>
+                @for (r of g.rows; track r.key) {
+                  <ng-container [ngTemplateOutlet]="rowTpl" [ngTemplateOutletContext]="{ $implicit: r, index: offsets().get(g.id)! + $index, other: false }"></ng-container>
+                }
+              }
+            }
+          </div>
         </div>
       </div>
     </ng-template>
+    <ng-template #rowTpl let-r let-index="index" let-other="other">
+      @let at = statusOf(r);
+      <button type="button" role="option" tabindex="-1" class="row" [id]="listId + '-' + index" [class.active]="activeIndex() === index"
+              [attr.aria-selected]="activeIndex() === index" [class.offline]="at.offline || at.unsupported" [disabled]="!!at.unsupported"
+              [title]="r.tooltip ?? ''" (mousemove)="active.set(index)" (click)="choose(r, other)">
+        @if (r.picture) { <img class="tile" [src]="r.picture" alt=""> } @else { <span class="tile"><pc-icon [name]="r.icon" [size]="14"></pc-icon></span> }
+        <span class="row-main">
+          <span class="row-name">{{ r.name }}</span>
+          @if (r.description) { <span class="row-desc">{{ r.description }}</span> }
+        </span>
+        @if (other && activeIndex() === index) {
+          <span class="row-add"><pc-icon name="plus" [size]="12"></pc-icon> Add to {{ this.other()?.name }}</span>
+        } @else if (searching()) {
+          <span class="row-group">{{ groupName(r) }}</span>
+        }
+      </button>
+    </ng-template>
   `,
-  styles: [`
-    :host { display: block; }
-    .trigger { padding: 11px; }
-    .chip-trigger { font: inherit; font-size: 12px; white-space: nowrap; }
-    .chip-trigger:hover { border-color: var(--accent); color: var(--text-1); }
-    .trigger.primary { width: 100%; }
-    /* Subtle variant: a small, low-emphasis "+ Add action" used inside dense editors (stepped-switch
-       bands) so the actions themselves stay the focus, not the add button. */
-    .trigger.subtle { width: auto; padding: 6px 10px; background: transparent; border: 1px dashed var(--line); color: var(--text-2); font-size: 12px; box-shadow: none; }
-    .trigger.subtle:hover { border-color: var(--accent, #FFB020); color: var(--text-1); }
-    /* Rendered in the global cdk-overlay container, so it is never clipped by a scrolling/overflow
-       ancestor (e.g. a nested .ai-body action body). Width is matched to the trigger via the overlay. */
-    .menu { width: 100%; box-sizing: border-box; background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg); padding: 8px; display: flex; flex-direction: column; min-height: 0; }
-    .rows { overflow: auto; min-height: 0; }
-    /* The popup's height is capped at the room below the trigger (PopupFitDirective); the rows scroll within it. */
-    /* Fills the overlay pane: a menu narrower than its pane leaves a strip that is neither menu nor backdrop. */
-    .popup { display: flex; flex-direction: column; width: 100%; }
-    .popup .menu { box-shadow: var(--sh-pop); }
-    /* Inline: fills its column; the filter stays put and the rows scroll. */
-    :host(.inline-host) { height: 100%; }
-    .inline { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
-    .inline .menu { flex: 1; }
-    .none { padding: 8px 9px; font-size: 12px; color: var(--text-3); }
-    .filter { display: flex; align-items: center; gap: 8px; background: var(--input); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; margin-bottom: 6px; color: var(--text-3); }
-    .filter-in { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text-1); font-size: 12px; }
-    .grp-label { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; color: var(--text-3); padding: 10px 9px 3px; }
-    .grp-name { text-transform: uppercase; }
-    .grp-status { margin-left: auto; letter-spacing: 0.06em; text-transform: uppercase; }
-    .row { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-soft); font-size: 12.5px; padding: 7px 9px 7px 18px; border-radius: var(--r-sm); cursor: pointer; }
-    .row-main { min-width: 0; }
-    .row-pic { width: 22px; height: 22px; border-radius: 5px; flex: none; }
-    .row-desc { display: block; font-size: 11px; color: var(--text-3); margin-top: 2px; }
-    .row:hover { background: var(--accent-tint-soft); color: var(--accent-text); }
-    .row.offline { color: var(--text-3); }
-    .row:disabled { cursor: not-allowed; }
-    .row:disabled:hover { background: transparent; color: var(--text-3); }
-  `],
+  styleUrl: './command-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.inline-host]': 'inline()' },
 })
 export class CommandPickerComponent {
+  private static count = 0;
   private readonly integrations = inject(IntegrationDataService);
   private readonly platform = inject(PlatformService);
   private readonly settings = inject(SettingsService);
 
-  /** Which control slot the picker is choosing for: 'dial' (rotate) or 'button' (press / band action). */
+  /** Which control slot the picker is choosing for: 'dial' (rotate) or 'button' (press / nested action). */
   readonly kind = input.required<CommandKind>();
-  /** Command types to hide here (e.g. Focus Override can't target Brightness — it reads the live control
-   *  position, not a fed value — so it's excluded there while staying available on the control page). */
+  /** Command types to leave out here (a focus override can't target Brightness: it reads the live control position). */
   readonly exclude = input<string[]>([]);
   readonly triggerLabel = input<string>('Add action');
-  /** 'primary' = the prominent full-width CTA (control page); 'subtle' = a small dashed button (band editor). */
-  /** chip: a small dashed "add action" chip whose menu opens right-aligned under it (the control page's slot rows). */
-  readonly variant = input<'primary' | 'subtle' | 'chip'>('primary');
-  readonly positions = computed<ConnectedPosition[]>(() => this.variant() === 'chip'
-    ? [{ originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 }, { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 }]
-    : [{ originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 }, { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 }]);
-  /** Always show the list under a {@link triggerLabel} heading instead of a button that opens it. */
-  readonly inline = input(false);
+  /** 'subtle': a small dashed button (nested editors); 'chip': a dashed chip at the end of its row, with the list
+   *  right-aligned under it (the control page's slots). */
+  readonly variant = input<'subtle' | 'chip'>('subtle');
+  /** The control's slot for actions of the other kind; without one, searching shows only what fits here. */
+  readonly other = input<OtherSlot | null>(null);
   readonly pick = output<CommandDef>();
+  /** An action for the {@link other} slot. */
+  readonly pickOther = output<CommandDef>();
 
-  readonly query = signal('');
+  readonly listId = `pc-actions-${CommandPickerComponent.count++}`;
+  readonly narrow = NARROW;
   readonly open = signal(false);
-  /** Overlay width, matched to the trigger so the dropdown lines up under the button. */
-  readonly menuWidth = signal(300);
+  readonly query = signal('');
+  readonly searching = computed(() => !!this.query().trim());
+  /** The group picked; null shows them all. One that is no longer in the list counts as all. */
+  private readonly pickedGroup = signal<RowGroupId | null>(null);
+  readonly group = computed(() => this.groups().find(g => g.id === this.pickedGroup())?.id ?? null);
+  /** The row the arrows or the pointer are on, by its place in {@link shown}; -1 for none. */
+  readonly active = signal(-1);
+  readonly activeIndex = computed(() => this.active() < this.shown().length ? this.active() : -1);
 
-  /** Reads what is on Stream Deck's MCP Deck whenever a list of button actions shows. */
+  private readonly trigger = viewChild.required<ElementRef<HTMLElement>>('trigger');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  readonly place = signal({ width: WIDTH, offsetX: 0 });
+  /** Only under the button: with too little room there the list moves up over it (PopupFitDirective). */
+  readonly positions = computed<ConnectedPosition[]>(() => {
+    const side = this.variant() === 'chip' ? 'end' : 'start';
+    return [{ originX: side, originY: 'bottom', overlayX: side, overlayY: 'top', offsetY: 6, offsetX: this.place().offsetX }];
+  });
+
+  /** Reads what is on Stream Deck's MCP Deck whenever a list with button actions shows. */
   private readonly _streamDeck = effect(() => {
-    if (this.kind() === 'button' && (this.inline() || this.open())) untracked(() => this.integrations.refreshStreamDeck());
+    if (this.open() && (this.kind() === 'button' || this.other())) untracked(() => this.integrations.refreshStreamDeck());
   });
 
-  /** Toggle the picker, sizing the overlay to the trigger button's current width. */
-  toggle(trigger: HTMLElement): void {
-    if (!this.open()) {
-      this.menuWidth.set(this.variant() === 'chip' ? 340 : Math.max(240, Math.round(trigger.getBoundingClientRect().width)));
-      this.integrations.refreshSonarStatus();
+  toggle(): void {
+    if (this.open()) {
+      this.close();
+      return;
     }
-    this.open.set(!this.open());
-  }
-
-  /** Integration groups, in display order; each gets its own status-chip header. */
-  private static readonly INTEGRATIONS: { id: Integration; label: string }[] = [
-    { id: 'obs', label: 'OBS' },
-    { id: 'voicemeeter', label: 'Voicemeeter' },
-    { id: 'wavelink', label: 'Wave Link' },
-    { id: 'discord', label: 'Discord' },
-    { id: 'homeassistant', label: 'Home Assistant' },
-    { id: 'sonar', label: 'SteelSeries Sonar' },
-    { id: 'streamdeck', label: 'Stream Deck' },
-  ];
-
-  readonly menuGroups = computed<PickerGroup[]>(() => {
-    const kind = this.kind();
-    const q = this.query().trim().toLowerCase();
-    const excluded = new Set(this.exclude());
-    const fits = (d: CommandDef) => d.kinds.includes(kind) && !excluded.has(d.type);
-    const found = (d: CommandDef) => !q || d.label.toLowerCase().includes(q);
-    const match = (d: CommandDef) => fits(d) && found(d);
-    const groups: PickerGroup[] = [];
-    // Generic command categories first — no integration, so no status chip.
-    for (const cat of ['audio', 'system'] as CommandCategory[]) {
-      const rows = COMMANDS.filter(d => d.category === cat && match(d));
-      if (rows.length) groups.push({ label: categoryLabel(cat), offline: false, rows });
-    }
-    // Then one group per enabled integration, with the live connection status on the group header.
-    for (const ig of CommandPickerComponent.INTEGRATIONS) {
-      if (!this.enabled(ig.id)) continue;
-      const defs = COMMANDS.filter(d => d.category === 'integration' && d.integration === ig.id && fits(d));
-      const rows = ig.id !== 'streamdeck' ? defs.filter(found)
-        : ig.label.toLowerCase().includes(q) ? this.withDeckActions(defs) : this.withDeckActions(defs).filter(found);
-      if (rows.length) groups.push({ label: ig.label, rows, ...this.integrationStatus(ig.id) });
-    }
-    return groups;
-  });
-
-  /** The actions on the MCP Deck in place of the one command that presses them; that command itself while there are none. */
-  private withDeckActions(defs: CommandDef[]): CommandDef[] {
-    const actions = this.integrations.streamDeckActions();
-    if (!actions.length) return defs;
-    return defs.flatMap(def => actions.map(a => ({
-      ...def,
-      label: a.name,
-      description: a.description,
-      picture: a.picture,
-      tooltip: a.position,
-      buildEmpty: () => ({ ...def.buildEmpty(), actionId: a.id, actionName: a.name }),
-    })));
-  }
-
-  /** The command's name as it reads under its group's header: "Discord — join voice" is "Join voice" there. */
-  rowLabel(def: CommandDef): string {
-    const at = def.category === 'integration' ? def.label.indexOf(' — ') : -1;
-    if (at < 0) return def.label;
-    const name = def.label.slice(at + 3);
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  }
-
-  choose(def: CommandDef): void {
-    this.pick.emit(def);
-    this.open.set(false);
     this.query.set('');
+    this.pickedGroup.set(null);
+    this.active.set(-1);
+    this.fitRoom();
+    this.integrations.refreshSonarStatus();
+    this.open.set(true);
+  }
+
+  close(): void { this.open.set(false); }
+
+  @HostListener('window:resize')
+  onResize(): void { if (this.open()) this.fitRoom(); }
+
+  /** Sizes the list to the room it has, and keeps it within that room's sides. */
+  private fitRoom(): void {
+    const button = this.trigger().nativeElement;
+    const from = button.getBoundingClientRect();
+    const room = button.closest('[data-picker-room]')?.getBoundingClientRect();
+    const left = Math.max(EDGE, room?.left ?? 0);
+    const right = Math.min(window.innerWidth - EDGE, room?.right ?? Infinity);
+    const width = Math.min(WIDTH, right - left);
+    const start = this.variant() === 'chip' ? from.right - width : from.left;
+    this.place.set({ width, offsetX: Math.max(left, Math.min(start, right - width)) - start });
+  }
+
+  // ── what it lists ──────────────────────────────────────────────────────────
+  private readonly statuses = computed(() => new Map<RowGroupId, GroupStatus>(
+    ROW_GROUPS.filter(g => g.integration && this.enabled(g.integration)).map(g => [g.id, this.integrationStatus(g.integration!)])));
+
+  /** The rows that fit here, integrations that are switched off left out. */
+  private readonly rows = computed(() => {
+    const excluded = new Set(this.exclude());
+    return this.listed(this.kind()).filter(r => !excluded.has(r.def.type));
+  });
+  /** The rows that fit only the other slot: an action both slots take is among the ones for here. */
+  private readonly otherRows = computed(() =>
+    this.other() ? this.listed(this.kind() === 'button' ? 'dial' : 'button').filter(r => !r.def.kinds.includes(this.kind())) : []);
+
+  readonly groups = computed<PickerGroup[]>(() => ROW_GROUPS
+    .map(g => ({ ...g, ...this.statuses().get(g.id), rows: this.rows().filter(r => r.group === g.id && !r.replaces) }))
+    .filter(g => g.rows.length));
+  readonly total = computed(() => this.groups().reduce((n, g) => n + g.rows.length, 0));
+  readonly shownGroups = computed(() => this.group() ? this.groups().filter(g => g.id === this.group()) : this.groups());
+  /** Where each shown group's rows start in {@link shown}. */
+  readonly offsets = computed(() => {
+    const offsets = new Map<RowGroupId, number>();
+    let at = 0;
+    for (const g of this.shownGroups()) {
+      offsets.set(g.id, at);
+      at += g.rows.length;
+    }
+    return offsets;
+  });
+
+  readonly found = computed(() => searchRows(this.rows(), this.query()));
+  readonly foundOther = computed(() => searchRows(this.otherRows(), this.query()));
+  /** Every row in view, in order. */
+  readonly shown = computed(() => this.searching() ? [...this.found(), ...this.foundOther()] : this.shownGroups().flatMap(g => g.rows));
+
+  private listed(kind: CommandKind): CommandRow[] {
+    const statuses = this.statuses();
+    return COMMAND_ROWS[kind]
+      .filter(r => statuses.has(r.group) || !ROW_GROUPS.find(g => g.id === r.group)!.integration)
+      .flatMap(r => r.def.type === 'streamdeck.action' ? this.deckRows(r) : [r]);
+  }
+
+  /** The keys on the MCP Deck in place of the one row that presses them; that row itself while there are none. */
+  private deckRows(row: CommandRow): CommandRow[] {
+    const actions = this.integrations.streamDeckActions();
+    if (!actions.length) return [row];
+    return actions.map(a => ({
+      ...row,
+      key: `${row.key}:${a.id}`,
+      name: a.name,
+      description: a.description || undefined,
+      picture: a.picture || undefined,
+      tooltip: a.position,
+      def: { ...row.def, buildEmpty: () => ({ ...row.def.buildEmpty(), actionId: a.id, actionName: a.name }) },
+    }));
+  }
+
+  statusOf(row: CommandRow): GroupStatus { return this.statuses().get(row.group) ?? {}; }
+
+  groupName(row: CommandRow): string {
+    const group = ROW_GROUPS.find(g => g.id === row.group)!;
+    return group.short ?? group.label;
+  }
+
+  // ── using it ───────────────────────────────────────────────────────────────
+  show(group: RowGroupId | null): void {
+    this.pickedGroup.set(group);
+    this.active.set(-1);
+    this.scrollToTop();
+  }
+
+  /** The first match is ready for Enter. */
+  search(query: string): void {
+    this.query.set(query);
+    this.active.set(this.searching() ? this.next(-1, 1) : -1);
+    this.scrollToTop();
+  }
+
+  onKey(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const to = this.next(this.activeIndex(), event.key === 'ArrowDown' ? 1 : -1);
+      if (to < 0) return;
+      this.active.set(to);
+      document.getElementById(`${this.listId}-${to}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      const at = this.activeIndex();
+      if (at >= 0) this.choose(this.shown()[at], this.searching() && at >= this.found().length);
+    }
+  }
+
+  /** The next row that can be picked from {@code at}, or {@code at} itself at the end of the list. */
+  private next(at: number, by: 1 | -1): number {
+    const rows = this.shown();
+    for (let i = at + by; i >= 0 && i < rows.length; i += by) if (!this.statusOf(rows[i]).unsupported) return i;
+    return at;
+  }
+
+  private scrollToTop(): void {
+    const list = this.list()?.nativeElement;
+    if (list) list.scrollTop = 0;
+  }
+
+  choose(row: CommandRow, other: boolean): void {
+    if (this.statusOf(row).unsupported) return;
+    this.close();
+    (other ? this.pickOther : this.pick).emit(row.def);
   }
 
   /** Whether the user has switched an integration on (Home Assistant: has a server). Unknown while its settings
@@ -232,7 +342,7 @@ export class CommandPickerComponent {
   }
 
   /** Live connection status for an integration, shown once on its group header. */
-  private integrationStatus(integration: Integration): { status?: Status; statusText?: string; offline: boolean; unsupported?: boolean } {
+  private integrationStatus(integration: Integration): GroupStatus {
     if ((integration === 'voicemeeter' && !this.platform.voicemeeterSupported())
       || (integration === 'wavelink' && !this.platform.waveLinkSupported())
       || (integration === 'sonar' && !this.platform.sonarSupported())

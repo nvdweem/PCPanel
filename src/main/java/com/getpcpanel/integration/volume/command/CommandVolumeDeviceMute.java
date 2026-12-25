@@ -16,7 +16,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("volume.device-mute")
-@CommandMeta(label = "Device mute", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "volume-x", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDeviceMute"})
+@CommandMeta(label = "Device mute", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "speaker-off", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDeviceMute"})
 public class CommandVolumeDeviceMute extends CommandVolume implements ButtonAction {
     private final String deviceId;
     private final MuteType muteType;
