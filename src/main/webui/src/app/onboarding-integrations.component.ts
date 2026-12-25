@@ -25,7 +25,7 @@ import { IconComponent, SpinnerComponent, StatusDotComponent, ToggleComponent } 
               @else { <span class="app-icon none"><pc-icon name="plug" [size]="16"></pc-icon></span> }
               <div class="app-text">
                 <div class="app-name">{{ i.name }}
-                  @if (i.connected && i.on) { <span class="state"><pc-status-dot kind="ok" [size]="6"></pc-status-dot> connected</span> }
+                  @if (i.on) { <span class="state"><pc-status-dot [kind]="i.connected ? 'ok' : 'idle'" [size]="6"></pc-status-dot> {{ i.connected ? 'connected' : 'not connected' }}</span> }
                 </div>
                 <div class="app-sub">
                   @if (failed().has(i.id)) { <span class="failed">Could not save this. Try again.</span> } @else { {{ i.hint ?? i.brings }} }
