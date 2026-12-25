@@ -151,6 +151,9 @@ nav.links a.active::after, nav.links a[aria-current="page"]::after { content:"";
 .about .section-head h2 { margin-bottom:0; }
 .about-text p { margin:0 0 14px; color:var(--text-soft); font-size:17px; }
 .about-text p:last-child { margin-bottom:0; }
+/* The old shop's address as plain text, with the product name standing out */
+.old-site { color:var(--text-3); white-space:nowrap; }
+.old-site b { color:var(--text-1); font-weight:600; }
 
 /* Hardware */
 .hw { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
