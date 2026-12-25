@@ -1076,6 +1076,10 @@ export interface PanelAccessDto {
     blocked: boolean;
 }
 
+export interface PanelAllowDto {
+    outcome: Outcome;
+}
+
 export interface PlatformLimitsDto {
     lockAndSleep?: string;
     notifications?: string;
@@ -1666,6 +1670,8 @@ export type Mode = "SCREEN" | "PROCESS" | "FOCUS";
 export type MuteType = "mute" | "unmute" | "toggle";
 
 export type ObsActionType = "START_STREAM" | "STOP_STREAM" | "TOGGLE_STREAM" | "START_RECORD" | "STOP_RECORD" | "TOGGLE_RECORD" | "TOGGLE_RECORD_PAUSE" | "START_VIRTUAL_CAM" | "STOP_VIRTUAL_CAM" | "TOGGLE_VIRTUAL_CAM" | "TOGGLE_REPLAY_BUFFER" | "SAVE_REPLAY_BUFFER";
+
+export type Outcome = "allowed" | "canceled" | "failed";
 
 export type OverlayPosition = "topLeft" | "topMiddle" | "topRight" | "middleLeft" | "middleMiddle" | "middleRight" | "bottomLeft" | "bottomMiddle" | "bottomRight";
 

@@ -16,6 +16,7 @@ import com.getpcpanel.rest.SystemResource.ErrorDto;
 import com.getpcpanel.rest.model.dto.AutostartRequestDto;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
 import com.getpcpanel.rest.model.dto.PanelAccessDto;
+import com.getpcpanel.rest.model.dto.PanelAllowDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
 import com.getpcpanel.sleepdetection.LinuxSystemEventService;
 import com.getpcpanel.util.version.AutoUpdateService;
@@ -27,6 +28,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
@@ -104,6 +106,13 @@ public class PlatformResource {
     @jakarta.ws.rs.Path("/panel-access")
     public PanelAccessDto panelAccess() {
         return panelAccess.read();
+    }
+
+    /** Lets this user open the PCPanel, after Linux asked for their password. Answers once that dialog is done. */
+    @POST
+    @jakarta.ws.rs.Path("/panel-access/allow")
+    public PanelAllowDto allowPanelAccess() {
+        return new PanelAllowDto(panelAccess.allow());
     }
 
     /** The start-at-login registration; {@code supported} is false outside an installed Windows or Linux build. */

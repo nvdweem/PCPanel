@@ -1171,7 +1171,9 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
 - Nullability annotated with `javax.annotation.@Nullable/@Nonnull` (JSR-305) — these feed the TS
   generator's optional-property detection.
 - `.editorconfig` defines formatting and a large set of IntelliJ inspection settings; follow it.
-- Linux device access needs udev rules and other setup — see the Linux guide (`packaging/pages/linux/`).
+- Linux device access needs udev rules and other setup — see the Linux guide (`packaging/pages/linux/`). `LinuxPanelAccess`
+  tells a blocked panel from one that isn't plugged in, and the start page's *Allow access* button writes the rule as root
+  through `pkexec` (on the host from the Flatpak), whose exit code 126 means the user closed the password dialog.
 - **External processes only go through `util/os/ProcessHelper`**, never `ProcessBuilder`/`Runtime.exec` directly
   (`ProcessUsageGuardTest` scans the compiled classes and fails the build otherwise). Pick the entry point by
   how the process is treated: `run`/`runWithInput` wait with a **deadline** (killed at it) and return drained

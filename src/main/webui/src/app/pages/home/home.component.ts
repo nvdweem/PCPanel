@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { PanelAccessDto } from '../../models/generated/backend.types';
+import { PanelAccessDto, PanelAllowDto } from '../../models/generated/backend.types';
 import { safeResource } from '../../services/safe-resource';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
@@ -46,7 +46,12 @@ export class HomeComponent {
   private readonly settings = inject(SettingsService);
   private readonly platform = inject(PlatformService);
   private readonly toast = inject(ToastService);
+  private readonly http = inject(HttpClient);
   readonly linuxAccessCommand = LINUX_ACCESS_COMMAND;
+  /** The password dialog of Linux is open. */
+  readonly allowing = signal(false);
+  readonly allowed = signal(false);
+  readonly showCommand = signal(false);
   private readonly debug = inject(DebugService);
   private readonly router = inject(Router);
   private readonly views = inject(ControlViewService);
@@ -179,6 +184,26 @@ export class HomeComponent {
     if (e.slot) queryParams['slot'] = e.slot;            // open a specific press/double-press tab
     if (e.profile) queryParams['profile'] = e.profile;   // edit the base-layer profile instead of the active one
     this.router.navigate(['/control', serial, controlRouteIndex(e)], Object.keys(queryParams).length ? { queryParams } : {});
+  }
+
+  /** Has Linux ask for the password and give access; the terminal command stands in where that fails. */
+  allowPanel(): void {
+    const failed = () => {
+      this.allowing.set(false);
+      this.showCommand.set(true);
+      this.toast.show('Linux could not give access', { sub: 'Use the command in the terminal instead.', kind: 'error' });
+    };
+    this.allowing.set(true);
+    this.allowed.set(false);
+    this.http.post<PanelAllowDto>('/api/platform/panel-access/allow', null).subscribe({
+      next: ({ outcome }) => {
+        if (outcome === 'failed') return failed();
+        this.allowing.set(false);
+        this.allowed.set(outcome === 'allowed');
+        this.access.reload();
+      },
+      error: failed,
+    });
   }
 
   copyLinuxAccessCommand(): void {

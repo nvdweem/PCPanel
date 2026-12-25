@@ -54,6 +54,7 @@
   font: 11px/1.5 var(--font-mono); color: var(--text-1); overflow-wrap: anywhere; user-select: all;
 }
 .empty-hint-copy { align-self: flex-start; }
-.empty-hint-link { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--accent); text-decoration: none; }
+.empty-hint-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 3px 0; }
+.empty-hint-link { padding: 0; border: none; background: none; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--accent); text-decoration: none; }
 .empty-hint-link:hover { text-decoration: underline; }
 
