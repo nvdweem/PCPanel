@@ -66,7 +66,7 @@ class WindowsAutostartTest {
         var runner = new FakeRunner(true, true);
         var autostart = new WindowsAutostart(runner, () -> Optional.of(EXE), false);
         assertEquals(new AutostartStateDto(false, false, false), autostart.state());
-        assertThrows(WindowsAutostart.AutostartException.class, () -> autostart.set(true));
+        assertThrows(Autostart.AutostartException.class, () -> autostart.set(true));
         assertTrue(runner.commands.isEmpty(), "must not touch the machine when unsupported");
     }
 
@@ -126,8 +126,8 @@ class WindowsAutostartTest {
     void theElevatedTaskBlocksBothDirections() {
         var runner = new FakeRunner(false, true);
         var autostart = supported(runner);
-        assertThrows(WindowsAutostart.AutostartException.class, () -> autostart.set(true));
-        assertThrows(WindowsAutostart.AutostartException.class, () -> autostart.set(false));
+        assertThrows(Autostart.AutostartException.class, () -> autostart.set(true));
+        assertThrows(Autostart.AutostartException.class, () -> autostart.set(false));
         assertFalse(runner.ran("powershell.exe"));
         assertFalse(runner.commands.stream().anyMatch(c -> c.get(1).equals("delete")));
     }
@@ -144,14 +144,14 @@ class WindowsAutostartTest {
                 return code;
             }
         };
-        assertThrows(WindowsAutostart.AutostartException.class, () -> supported(runner).set(true));
+        assertThrows(Autostart.AutostartException.class, () -> supported(runner).set(true));
     }
 
     @Test
     void anUnknownExePathIsReported() {
         var runner = new FakeRunner(false, false);
         var autostart = new WindowsAutostart(runner, Optional::empty, true);
-        assertThrows(WindowsAutostart.AutostartException.class, () -> autostart.set(true));
+        assertThrows(Autostart.AutostartException.class, () -> autostart.set(true));
         assertFalse(runner.ran("powershell.exe"));
     }
 }

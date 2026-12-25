@@ -60,7 +60,7 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
           @if (autostart.supported()) {
             <div class="startup-row">
               <div class="startup-text">
-                <div class="startup-label">Start with Windows</div>
+                <div class="startup-label">{{ autostart.label() }}</div>
                 @if (autostart.elevatedTask()) {
                   <div class="startup-sub">Set up by the installer to run as administrator.</div>
                 } @else {

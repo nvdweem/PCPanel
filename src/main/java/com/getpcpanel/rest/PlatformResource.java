@@ -8,6 +8,8 @@ import org.apache.commons.lang3.SystemUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.alerts.NotificationWatch;
+import com.getpcpanel.platform.autostart.Autostart;
+import com.getpcpanel.platform.autostart.LinuxAutostart;
 import com.getpcpanel.platform.autostart.WindowsAutostart;
 import com.getpcpanel.rest.SystemResource.ErrorDto;
 import com.getpcpanel.rest.model.dto.AutostartRequestDto;
@@ -42,7 +44,8 @@ import lombok.extern.log4j.Log4j2;
 public class PlatformResource {
 
     @Inject AutoUpdateService autoUpdate;
-    @Inject WindowsAutostart autostart;
+    @Inject WindowsAutostart windowsAutostart;
+    @Inject LinuxAutostart linuxAutostart;
     @Inject NotificationWatch notificationWatch;
     /** Linux builds only. */
     @Inject Instance<LinuxSystemEventService> linuxSystemEvents;
@@ -93,29 +96,33 @@ public class PlatformResource {
                 notificationWatch.unavailable());
     }
 
-    /** The start-with-Windows registration; {@code supported} is false outside an installed Windows build. */
+    /** The start-at-login registration; {@code supported} is false outside an installed Windows or Linux build. */
     @GET
     @jakarta.ws.rs.Path("/autostart")
     public AutostartStateDto autostart() {
-        return autostart.state();
+        return registration().state();
     }
 
     /**
-     * Registers or removes the start-with-Windows entry. 409 when it cannot be changed from here: the
-     * installer's elevated scheduled task owns the registration, or the build is not an installed
-     * Windows one.
+     * Registers or removes the start-at-login entry. 409 when it cannot be changed from here: the
+     * Windows installer's elevated scheduled task owns the registration, the build is not an installed
+     * one, or the entry can't be written.
      */
     @PUT
     @jakarta.ws.rs.Path("/autostart")
     @Consumes(MediaType.APPLICATION_JSON)
     public Response setAutostart(AutostartRequestDto request) {
         try {
-            autostart.set(request.enabled());
-            return Response.ok(autostart.state()).build();
-        } catch (WindowsAutostart.AutostartException e) {
-            log.warn("Start with Windows could not be changed: {}", e.getMessage());
+            registration().set(request.enabled());
+            return Response.ok(registration().state()).build();
+        } catch (Autostart.AutostartException e) {
+            log.warn("Starting at login could not be changed: {}", e.getMessage());
             return Response.status(Response.Status.CONFLICT).entity(new ErrorDto(e.getMessage())).build();
         }
+    }
+
+    private Autostart registration() {
+        return SystemUtils.IS_OS_LINUX ? linuxAutostart : windowsAutostart;
     }
 
     /**

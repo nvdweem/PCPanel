@@ -16,8 +16,6 @@
 #     host pactl/parec shims are only their fallback for when that connection fails. xdotool (only useful on
 #     non-KDE X11), kscreen-doctor/xset and ddcutil (Turn displays off) are forwarded to the host if present.
 #     These need the org.freedesktop.Flatpak talk permission below.
-#   * Autostart on login is not configured here; enable it via your desktop's autostart
-#     settings or `flatpak run` from a user systemd unit.
 app-id: com.getpcpanel.PCPanel
 # GNOME rather than the plain freedesktop runtime: it carries WebKitGTK, which the app window shows the UI in.
 runtime: org.gnome.Platform
@@ -85,6 +83,8 @@ finish-args:
   - --filesystem=xdg-run/app/com.discordapp.Discord:ro
   - --filesystem=xdg-run/snap.discord:ro
   - --filesystem=xdg-run/snap.discord-canary:ro
+  # "Start automatically" keeps its entry in the host's autostart folder (LinuxAutostart).
+  - --filesystem=xdg-config/autostart:create
   # No host-filesystem grant for the profile store: the host-backed per-app dir
   # ~/.var/app/com.getpcpanel.PCPanel/ is the persisted store ($HOME itself is an unbacked sandbox
   # overlay at /home/<user>), and PcPanelRoot resolves the data dir via

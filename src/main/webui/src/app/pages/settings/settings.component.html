@@ -75,7 +75,7 @@
             @if (autostart.supported()) {
               <div class="row">
                 <div class="row-text">
-                  <div class="row-label">Start with Windows</div>
+                  <div class="row-label">{{ autostart.label() }}</div>
                   @if (autostart.elevatedTask()) {
                     <div class="row-sub">Set up by the installer to run as administrator.</div>
                   } @else {

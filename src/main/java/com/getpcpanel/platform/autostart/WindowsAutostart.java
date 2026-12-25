@@ -36,7 +36,7 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 @ApplicationScoped
-public class WindowsAutostart {
+public class WindowsAutostart implements Autostart {
     static final String RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     static final String RUN_KEY_PS = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     /** Value and task name; keep in sync with {@code packaging/windows/pcpanel.iss}. */
@@ -48,12 +48,6 @@ public class WindowsAutostart {
     @FunctionalInterface
     public interface CommandRunner {
         int run(List<String> command) throws IOException, InterruptedException;
-    }
-
-    public static class AutostartException extends RuntimeException {
-        public AutostartException(String message) {
-            super(message);
-        }
     }
 
     private final CommandRunner runner;
@@ -71,6 +65,7 @@ public class WindowsAutostart {
         this.platformSupported = platformSupported;
     }
 
+    @Override
     public AutostartStateDto state() {
         if (!platformSupported) {
             return new AutostartStateDto(false, false, false);
@@ -80,6 +75,7 @@ public class WindowsAutostart {
     }
 
     /** Registers or removes the {@code HKCU\Run} value, and verifies the registry now says so. */
+    @Override
     public void set(boolean enabled) {
         if (!platformSupported) {
             throw new AutostartException("Start with Windows can only be changed on an installed Windows build.");
