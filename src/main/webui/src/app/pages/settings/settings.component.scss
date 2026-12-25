@@ -9,7 +9,7 @@
 }
 .back {
   display: flex; align-items: center; gap: 8px; background: transparent; border: none;
-  color: var(--text-2); cursor: pointer; font-size: 13px; padding: 0 10px 14px;
+  color: var(--text-2); cursor: pointer; font-size: 13px; padding: 0 10px 14px; text-decoration: none;
 }
 .back:hover { color: var(--text-1); }
 .back-row { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; margin-top: -8px; }
@@ -21,7 +21,7 @@
 .tab {
   display: flex; align-items: center; gap: 9px; font-size: 13.5px; padding: 10px 12px;
   border-radius: 9px; background: transparent; border: 1px solid transparent;
-  color: var(--text-2); cursor: pointer; text-align: left; width: 100%;
+  color: var(--text-2); cursor: pointer; text-align: left; width: 100%; box-sizing: border-box; text-decoration: none;
 }
 .tab:hover { background: #16181D; color: var(--text-1); }
 .tab.active { background: var(--accent-tint); border-color: var(--accent-border); color: var(--accent-text); }

@@ -877,7 +877,7 @@ export class ControlComponent {
    *  the same whichever field an older reader looks at. */
   setCurve(id: string): void {
     if (id === EDIT_CURVES) {
-      this.router.navigate(['/settings'], { queryParams: { tab: 'curves' } });
+      this.router.navigate(['/settings/curves']);
       return;
     }
     this.knob.update(k => ({ ...k, curve: id, logarithmic: id === LOGARITHMIC_ID }));

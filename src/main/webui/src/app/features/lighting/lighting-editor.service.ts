@@ -179,7 +179,7 @@ export class LightingEditor {
   ]);
   setAudioLevelCurve(id: string): void {
     if (id === EDIT_CURVES) {
-      this.router.navigate(['/settings'], { queryParams: { tab: 'curves' } });
+      this.router.navigate(['/settings/curves']);
       return;
     }
     this.patch({ audioLevelCurve: id === LINEAR_ID ? '' : id });

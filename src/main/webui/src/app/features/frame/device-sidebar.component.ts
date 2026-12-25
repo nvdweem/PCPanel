@@ -294,7 +294,7 @@ export class DeviceSidebarComponent implements OnDestroy {
 
   select(serial: string): void { this.facade.select(serial); }
 
-  openSettings(tab: string): void { this.router.navigate(['/settings'], { queryParams: { tab } }); }
+  openSettings(tab: string): void { this.router.navigate(['/settings', tab]); }
 
   typeLabel(d: DeviceSnapshotDto): string {
     return d.descriptor?.displayName || this.facade.friendlyType(d.deviceType);

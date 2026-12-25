@@ -1,9 +1,8 @@
 import { ReportService } from '../../services/report.service';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, input, signal, untracked } from '@angular/core';
 import { HistoryButtonsComponent } from '../../features/history/history-buttons.component';
 import { OverlayModule } from '@angular/cdk/overlay';
-import { ActivatedRoute, Router } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { IntegrationSetupService } from '../../services/integration-setup.service';
 import { HttpClient, httpResource } from '@angular/common/http';
@@ -50,7 +49,7 @@ interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter'
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [HistoryButtonsComponent, 
+  imports: [HistoryButtonsComponent, RouterLink,
     IconComponent, StatusDotComponent, SpinnerComponent, ToggleComponent,
     SegmentedComponent, SliderComponent, ColorPickerComponent, ModalComponent, SelectComponent,
     OverlayModule, AppPickerComponent, CommandPickerComponent, CommandFieldsComponent,
@@ -65,9 +64,7 @@ export class SettingsComponent {
   private readonly integrations = inject(IntegrationDataService);
   private readonly integrationSetup = inject(IntegrationSetupService);
   private readonly toast = inject(ToastService);
-  private readonly router = inject(Router);
   private readonly report = inject(ReportService);
-  private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   readonly platform = inject(PlatformService);
   readonly debug = inject(DebugService);
@@ -123,7 +120,9 @@ export class SettingsComponent {
     return v === this.SECRET_MASK ? '' : (v ?? '');
   }
 
-  readonly activeTab = signal<TabId>('general');
+  /** The tab in the url: /settings/obs. */
+  readonly tab = input<string>();
+  readonly activeTab = computed<TabId>(() => this.allTabs.find(t => t.id === this.tab())?.id ?? 'general');
   readonly saving = signal(false);
   readonly confirmLeaveOpen = signal(false);
 
@@ -287,12 +286,6 @@ export class SettingsComponent {
       });
     });
 
-    // Deep-link support: /settings?tab=homeassistant (used by the action editor's "Manage servers").
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
-      const tab = params.get('tab') as TabId | null;
-      if (tab && this.allTabs.some(t => t.id === tab)) this.activeTab.set(tab);
-    });
-
     // An integration was switched in the welcome or update dialog, shown over this page.
     let switched = this.integrationSetup.switched();
     effect(() => {
@@ -360,7 +353,7 @@ export class SettingsComponent {
   /** What this desktop can't detect (screens off, locking, notifications), shown next to the options that rely on it. */
   readonly limits = safeResource(httpResource<PlatformLimitsDto>(() => '/api/platform/limits'));
 
-  /** Browser refresh / tab close: warn if there are unsaved edits (in-app nav is guarded by back()). */
+  /** Browser refresh / tab close: warn if there are unsaved edits (leaving for another page asks through canLeave()). */
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(e: BeforeUnloadEvent): void {
     if (this.dirty()) {
@@ -408,12 +401,6 @@ export class SettingsComponent {
       case 'streamdeck': return this.platform.streamDeckSupported() ? this.streamDeckTabStatus() : 'disabled';
       default: return null;
     }
-  }
-
-  /** The url names the open tab, so a refresh stays on it; the browser's Back leaves Settings. */
-  setTab(id: TabId): void {
-    this.activeTab.set(id);
-    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: id }, replaceUrl: true });
   }
 
   // ── generic field updates (immutable) ───────────────────────────────────────
@@ -873,10 +860,10 @@ export class SettingsComponent {
     this.settings.reload();
   }
 
-  /** Saves what was changed, one part after the other; a part that fails keeps its edits, and those after it theirs. */
-  async save(thenLeave = false): Promise<void> {
+  /** Saves what was changed, one part after the other; a part that fails keeps its edits, and those after it theirs. Tells whether all is saved. */
+  async save(): Promise<boolean> {
     const dto = this.local();
-    if (!dto || this.saving()) return;
+    if (!dto || this.saving()) return false;
     this.saving.set(true);
     const openedWindow = dto.appWindow && !this.settings.value()?.appWindow;
     try {
@@ -884,14 +871,14 @@ export class SettingsComponent {
       if (this.wavelinkDirty()) await this.saveWavelink();
       if (this.sonarDirty()) await this.saveSonar();
       if (this.discordDirty()) await this.saveDiscord();
-      this.confirmLeaveOpen.set(false);
       this.history.checkpoint(); // a saved settings form is one undo step
       this.history.refreshSoon();
       this.toast.show('Settings saved', { kind: 'success' });
       if (openedWindow) this.toast.show('PCPanel opened in its own window', { sub: 'You can close this tab.' });
-      if (thenLeave) this.router.navigate(['/']);
+      return true;
     } catch {
       this.toast.show('Could not save settings', { kind: 'error' });
+      return false;
     } finally {
       this.saving.set(false);
       this.integrations.reload();
@@ -899,19 +886,31 @@ export class SettingsComponent {
   }
 
   // ── leave guard ──────────────────────────────────────────────────────────────
-  back(): void {
-    if (this.dirty()) { this.confirmLeaveOpen.set(true); return; }
-    this.router.navigate(['/']);
+  /** Continues, or calls off, the navigation waiting on the unsaved changes dialog. */
+  private answerLeave: ((leave: boolean) => void) | null = null;
+
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.dirty()) return true;
+    this.answerLeave?.(false);
+    this.confirmLeaveOpen.set(true);
+    return new Promise(resolve => this.answerLeave = resolve);
+  }
+
+  private closeLeave(leave: boolean): void {
+    this.confirmLeaveOpen.set(false);
+    this.answerLeave?.(leave);
+    this.answerLeave = null;
   }
 
   openReport(): void { this.report.open(); }
 
-  saveAndLeave(): void { this.save(true); }
+  async saveAndLeave(): Promise<void> {
+    if (await this.save()) this.closeLeave(true);
+  }
 
   leaveWithoutSaving(): void {
-    this.confirmLeaveOpen.set(false);
     this.discardEdits();
-    this.router.navigate(['/']);
+    this.closeLeave(true);
   }
 
   private discardEdits(): void {
@@ -921,7 +920,7 @@ export class SettingsComponent {
     this.discordDirty.set(false);
   }
 
-  stayHere(): void { this.confirmLeaveOpen.set(false); }
+  stayHere(): void { this.closeLeave(false); }
 
   // ── quit ──────────────────────────────────────────────────────────────────────
   /** Ask the backend to shut down. The server stops right after replying, so a completed POST and a

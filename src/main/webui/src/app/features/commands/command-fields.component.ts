@@ -119,7 +119,7 @@ type Cmd = Record<string, any>;
                   <pc-icon name="external-link" [size]="13"></pc-icon> Build this action in Home Assistant
                 </a>
               }
-              <a class="ha-link" routerLink="/settings" [queryParams]="{ tab: 'homeassistant' }">
+              <a class="ha-link" routerLink="/settings/homeassistant">
                 <pc-icon name="settings" [size]="13"></pc-icon> Manage servers
               </a>
               @if ($any(f).withValue) {

@@ -129,6 +129,6 @@ export class OnboardingIntegrationsComponent implements OnDestroy {
 
   open(id: IntegrationId): void {
     this.leave.emit();
-    this.router.navigate(['/settings'], { queryParams: { tab: id } });
+    this.router.navigate(['/settings', id]);
   }
 }
