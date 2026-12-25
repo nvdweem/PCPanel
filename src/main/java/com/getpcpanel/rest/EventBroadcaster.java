@@ -124,7 +124,7 @@ public class EventBroadcaster {
     }
 
     /** The device's full state for the UI, as sent when it connects and to every client that connects later. */
-    DeviceSnapshotDto snapshot(Device device, DeviceSave save) {
+    public DeviceSnapshotDto snapshot(Device device, DeviceSave save) {
         return DeviceSnapshotDto.from(device, save, proVisualColorsService, brightnessService.owner(device.getSerialNumber()).orElse(null),
                 shown(device).levels(), shown(device).lights(), following.getOrDefault(device.getSerialNumber(), Set.of()));
     }
