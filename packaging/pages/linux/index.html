@@ -266,7 +266,8 @@ systemctl --user enable --now pcpanel.service</code></pre>
 <p><strong>Media keys</strong> (play/pause, next, previous, stop) are normally injected as <code>XF86Audio*</code> key events
 through the X server (native X11 or XWayland), which the desktop forwards to the active player. On a
 pure Wayland session with <em>no</em> X server reachable, PCPanel instead controls the active player directly
-over MPRIS on the session D-Bus (the same mechanism <code>playerctl</code> uses), so these keep working. The
+over MPRIS on the session D-Bus (the same mechanism <code>playerctl</code> uses), so these keep working. The Flatpak
+does the same on every Wayland session. The
 <code>mute</code> action is a system-volume key with no MPRIS equivalent, so it requires an X server.</p>
 <h2 id="notes">Notes</h2>
 <h3 id="lights-off-when-locked-or-asleep">Lights off when locked or asleep</h3>

@@ -25,7 +25,7 @@ import com.getpcpanel.util.os.ProcessHelper;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Linux media-key fallback for sessions with no X server (pure Wayland), where the {@code XF86Audio*}
+ * Linux media keys for the Flatpak on Wayland and for sessions with no X server, where the {@code XF86Audio*}
  * keys {@link LinuxKeyboard} synthesises cannot be injected. Controls the active media player directly
  * through MPRIS on the session D-Bus — the same mechanism {@code playerctl} uses — so play/pause, next,
  * previous and stop keep working. {@code mute} is a <em>system-volume</em> action with no MPRIS
