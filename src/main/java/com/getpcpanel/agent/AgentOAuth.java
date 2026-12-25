@@ -72,6 +72,7 @@ public class AgentOAuth {
         final Instant until;
         String request = "";
         State outcome = State.waiting;
+        boolean shown;
         @Nullable String code;
         @Nullable Instant codeUntil;
 
@@ -243,6 +244,13 @@ public class AgentOAuth {
         }
         CompletableFuture.delayedExecutor(LOGIN_TIME.toSeconds(), TimeUnit.SECONDS).execute(() -> end(started));
         return login;
+    }
+
+    /** Whether to bring up PCPanel for {@code login}: once, so opening its link over and over doesn't keep doing it. */
+    public synchronized boolean showOnce(Login login) {
+        var first = !login.shown && login.outcome == State.waiting;
+        login.shown = true;
+        return first;
     }
 
     /** Ends a login that took too long, with its question to the user. */

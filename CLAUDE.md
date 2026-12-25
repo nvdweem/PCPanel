@@ -909,7 +909,7 @@ the agent on the login page it opens.
   registration, PKCE (S256), codes that work once. A client id holds its own signed registration, so nothing is stored for
   it and an agent that kept its id can log in again. A code only goes to an address on this computer: loopback (any port),
   an app's own scheme, or the few editor pages in `EDITOR_PAGES`. The login page (`resources/agent/authorize.html`)
-  allows an agent through `/api/agents/requests`, which takes the UI's session: in a browser without one it sends the user
+  allows an agent through `/api/agents/requests`, which takes the UI's session: in a browser without one it brings up PCPanel, once per login, and sends the user
   to the PCPanel window, so an agent can't allow itself. A new address outside `/api` also goes in `StaticCacheControl` and
   Quinoa's ignored prefixes, or the UI's start page answers there.
 - `AgentApps` puts the address in the configuration of known agents (the *Connect* buttons). It touches only the entry

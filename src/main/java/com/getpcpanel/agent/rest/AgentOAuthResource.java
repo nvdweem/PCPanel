@@ -126,7 +126,7 @@ public class AgentOAuthResource {
             }
             var login = oauth.begin(clientId, redirect, responseType, challenge, method, state);
             var canAnswer = !requireSession || sessions.isValidSession(session);
-            if (!canAnswer) {
+            if (!canAnswer && oauth.showOnce(login)) {
                 showMain.fire(new ShowMainEvent());
             }
             return page(200, canAnswer ? "ask" : "elsewhere", login.name(), "", login.id(), login.request());

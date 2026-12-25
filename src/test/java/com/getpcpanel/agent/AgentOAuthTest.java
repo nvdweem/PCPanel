@@ -139,6 +139,13 @@ class AgentOAuthTest {
     }
 
     @Test
+    void bringsUpPcPanelOncePerLogin() {
+        assertTrue(oauth.showOnce(begin(REDIRECT)));
+        assertFalse(oauth.showOnce(begin(REDIRECT)));
+        assertTrue(oauth.showOnce(begin("http://localhost:4000/callback")));
+    }
+
+    @Test
     void aLoginThatTakesTooLongIsOver() {
         var login = begin(REDIRECT);
         oauth.end(login);
