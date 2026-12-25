@@ -90,6 +90,10 @@ export interface CommandDef {
   icon: IconName;
   /** What it does, shown under its name in the picker. */
   description?: string;
+  /** Url of a picture shown before its name in the picker. */
+  picture?: string;
+  /** Tooltip of its row in the picker. */
+  tooltip?: string;
   levelReadable?: boolean;
   buildEmpty: () => Record<string, any>;
   fields: FieldDef[];

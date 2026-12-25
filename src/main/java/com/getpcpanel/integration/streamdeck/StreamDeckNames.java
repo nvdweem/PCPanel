@@ -10,7 +10,6 @@ import dev.niels.streamdeck.StreamDeckAction;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import one.util.streamex.IntStreamEx;
-import one.util.streamex.StreamEx;
 
 /** What to call the actions on the MCP Deck and their states. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -38,11 +37,10 @@ public final class StreamDeckNames {
         return state >= 0 && state < names.size() ? name(action) + " · " + names.get(state) : name(action);
     }
 
-    /** The actions by name; those that share one have their position added. */
+    /** The actions by name. The first with a name goes by just that, so it keeps it when another gets the same one; the others have their position added. */
     static Map<String, StreamDeckAction> byName(List<StreamDeckAction> actions) {
-        var shared = StreamEx.of(actions).map(StreamDeckNames::name).distinct(2).toSet();
         var result = new LinkedHashMap<String, StreamDeckAction>();
-        actions.forEach(a -> result.put(shared.contains(name(a)) ? name(a) + " (" + position(a) + ")" : name(a), a));
+        actions.forEach(a -> result.put(result.containsKey(name(a)) ? name(a) + " (" + position(a) + ")" : name(a), a));
         return result;
     }
 }

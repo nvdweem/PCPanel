@@ -651,9 +651,9 @@ export class CommandFieldsComponent {
 
   /** The actions on the MCP Deck, then the chosen one by its stored name while it is not among them. */
   readonly streamDeckOptions = computed<SelectOption[]>(() => {
-    const actions = this.data.streamDeck.value()?.actions ?? [];
+    const actions = this.data.streamDeckActions();
     const chosen = this.command()['actionId'];
-    const options: SelectOption[] = actions.map(a => ({ value: a.id, label: a.name, hint: a.position }));
+    const options: SelectOption[] = actions.map(a => ({ value: a.id, label: a.name, hint: a.position, icon: a.picture }));
     return !chosen || actions.some(a => a.id === chosen) ? options
       : [...options, { value: chosen, label: this.command()['actionName'] || 'Stream Deck action' }];
   });

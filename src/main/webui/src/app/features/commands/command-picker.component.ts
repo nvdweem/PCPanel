@@ -59,8 +59,9 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
               <span class="grp-name">{{ g.label }}</span>
               @if (g.statusText) { <span class="grp-status">{{ g.statusText }}</span> }
             </div>
-            @for (def of g.rows; track def.type + def.label) {
-              <button class="row" [class.offline]="g.offline || g.unsupported" [disabled]="g.unsupported" (click)="choose(def)">
+            @for (def of g.rows; track def.type + def.label + (def.tooltip ?? '')) {
+              <button class="row" [class.offline]="g.offline || g.unsupported" [disabled]="g.unsupported" [title]="def.tooltip ?? ''" (click)="choose(def)">
+                @if (def.picture) { <img class="row-pic" [src]="def.picture" alt=""> }
                 <span class="row-main">{{ rowLabel(def) }}@if (def.description) { <span class="row-desc">{{ def.description }}</span> }</span>
               </button>
             }
@@ -101,6 +102,7 @@ interface PickerGroup { label: string; status?: Status; statusText?: string; off
     .grp-status { margin-left: auto; letter-spacing: 0.06em; text-transform: uppercase; }
     .row { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-soft); font-size: 12.5px; padding: 7px 9px 7px 18px; border-radius: var(--r-sm); cursor: pointer; }
     .row-main { min-width: 0; }
+    .row-pic { width: 22px; height: 22px; border-radius: 5px; flex: none; }
     .row-desc { display: block; font-size: 11px; color: var(--text-3); margin-top: 2px; }
     .row:hover { background: var(--accent-tint-soft); color: var(--accent-text); }
     .row.offline { color: var(--text-3); }
@@ -187,13 +189,14 @@ export class CommandPickerComponent {
 
   /** The actions on the MCP Deck in place of the one command that presses them; that command itself while there are none. */
   private withDeckActions(defs: CommandDef[]): CommandDef[] {
-    const actions = this.integrations.streamDeck.value()?.actions ?? [];
+    const actions = this.integrations.streamDeckActions();
     if (!actions.length) return defs;
-    const shared = (name: string) => actions.filter(a => a.name === name).length > 1;
     return defs.flatMap(def => actions.map(a => ({
       ...def,
-      label: shared(a.name) ? `${a.name} (${a.position})` : a.name,
+      label: a.name,
       description: a.description,
+      picture: a.picture,
+      tooltip: a.position,
       buildEmpty: () => ({ ...def.buildEmpty(), actionId: a.id, actionName: a.name }),
     })));
   }

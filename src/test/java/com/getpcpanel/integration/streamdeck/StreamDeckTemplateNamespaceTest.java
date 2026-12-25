@@ -36,11 +36,11 @@ class StreamDeckTemplateNamespaceTest {
     }
 
     @Test
-    void actionsAreFoundByNameAndByPositionWhenTheyShareOne() {
+    void anActionKeepsItsNameWhenALaterOneGetsTheSame() {
         var actions = root(TemplateScope.EMPTY).getAction();
-        assertEquals(Set.of("Toggle Mute", "Site (row 1, key 2)", "Site (row 2, key 1)"), actions.keySet());
+        assertEquals(Set.of("Toggle Mute", "Site", "Site (row 2, key 1)"), actions.keySet());
         assertEquals(new ActionView("Toggle Mute", 2, "State 2"), actions.get("Toggle Mute"));
-        assertEquals(new ActionView("Site", null, null), actions.get("Site (row 1, key 2)"));
+        assertEquals(new ActionView("Site", null, null), actions.get("Site (row 2, key 1)"));
     }
 
     @Test

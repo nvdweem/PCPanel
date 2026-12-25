@@ -68,8 +68,8 @@ export class LightTargetComponent {
 
   /** Each state of the actions that have several, then the chosen one while its action is not on the deck. */
   private streamDeckItems(): SelectOption<string>[] {
-    const items = !this.streamDeckOn() ? [] : (this.data.streamDeck.value()?.actions ?? []).flatMap(a => a.states.map((state, i) =>
-      ({ value: `${STREAM_DECK_PREFIX}${a.id}, ${i + 1}`, label: `Stream Deck ${a.name}: ${state}`, hint: i === a.state ? 'now' : undefined })));
+    const items = !this.streamDeckOn() ? [] : this.data.streamDeckActions().flatMap(a => a.states.map((state, i) =>
+      ({ value: `${STREAM_DECK_PREFIX}${a.id}, ${i + 1}`, label: `Stream Deck ${a.name}: ${state}`, hint: i === a.state ? 'now' : undefined, icon: a.picture })));
     const chosen = this.value() ?? '';
     return !chosen.startsWith(STREAM_DECK_PREFIX) || items.some(i => i.value === chosen) ? items
       : [...items, { value: chosen, label: `Stream Deck action: State ${chosen.slice(chosen.lastIndexOf(' ') + 1)}` }];

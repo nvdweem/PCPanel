@@ -235,7 +235,7 @@ export class SettingsComponent {
   // Exposed for the template (the injected integrations service is private).
   private readonly streamDeckState = computed(() => this.integrations.streamDeck.value()?.state);
   readonly streamDeckDeckOn = computed(() => this.streamDeckState() === 'ready');
-  readonly streamDeckActions = computed(() => this.integrations.streamDeck.value()?.actions ?? []);
+  readonly streamDeckActions = this.integrations.streamDeckActions;
   readonly streamDeckLoading = computed(() => this.integrations.streamDeck.status() === 'loading');
   /** What the app itself still needs; what to do inside it is in the steps on the tab. */
   readonly streamDeckAppStep = computed(() =>

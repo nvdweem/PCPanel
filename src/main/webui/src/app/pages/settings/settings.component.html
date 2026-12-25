@@ -921,9 +921,9 @@
             <div class="micro-label section-label">READY TO USE</div>
             <div class="pc-card pad stack">
               <div class="chips">
-                @for (action of streamDeckActions(); track action.id) { <span class="pc-chip">{{ action.name }}</span> }
+                @for (action of streamDeckActions(); track action.id) { <span class="pc-chip sd-action" [title]="action.position"><img [src]="action.picture" alt=""> {{ action.name }}</span> }
               </div>
-              <div class="row-sub">These are the actions on your MCP Deck. Add <strong>Stream Deck action</strong> to a button of your device and pick one. Put more actions on the MCP Deck in Stream Deck and they show up here.</div>
+              <div class="row-sub">These are the actions on your MCP Deck. Add <strong>Stream Deck action</strong> to a button of your device and pick one. Put more actions on the MCP Deck in Stream Deck and they show up here. An action you give a title there goes by that title.</div>
             </div>
           }
           @if (!streamDeckLoading()) {
