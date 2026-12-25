@@ -38,14 +38,20 @@ import { IconComponent, SpinnerComponent, StatusDotComponent, ToggleComponent } 
         </div>
       }
       @if (!looking()) {
-        @for (group of others(); track group.label) {
-          <div class="others">
+        <div class="others">
+          @for (group of others(); track group.label) {
             <span class="others-label">{{ group.label }}</span>
-            @for (i of group.items; track i.id) {
-              <button type="button" class="other" [title]="'Open the ' + i.name + ' settings'" (click)="open(i.id)">{{ i.name }}</button>
-            }
-          </div>
-        }
+            <div class="chips">
+              @for (i of group.items; track i.id) {
+                <button type="button" class="other" [class.on]="i.on" (click)="open(i.id)"
+                        [title]="(i.on ? (i.connected ? 'Connected. ' : 'Not connected. ') : '') + 'Open the ' + i.name + ' settings'">
+                  @if (i.on) { <pc-status-dot [kind]="i.connected ? 'ok' : 'idle'" [size]="6"></pc-status-dot> }
+                  {{ i.name }}
+                </button>
+              }
+            </div>
+          }
+        </div>
       }
     }
   `,
@@ -65,9 +71,11 @@ import { IconComponent, SpinnerComponent, StatusDotComponent, ToggleComponent } 
     .app.on .app-sub { color: var(--text-2); }
     .set-up { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
     .set-up:hover { text-decoration: underline; }
-    .others { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .others-label { font-size: 11.5px; color: var(--text-3); margin-right: 2px; }
-    .other { display: inline-flex; align-items: center; gap: 5px; background: transparent; border: 1px solid var(--line-2); border-radius: var(--r-pill); padding: 3px 9px; font: inherit; font-size: 11.5px; color: var(--text-2); cursor: pointer; }
+    .others { display: grid; grid-template-columns: max-content 1fr; gap: 12px 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .others-label { font-size: 11.5px; color: var(--text-3); line-height: 25px; }
+    .other { display: inline-flex; align-items: center; gap: 7px; height: 25px; background: transparent; border: 1px solid var(--line); border-radius: var(--r-md); padding: 0 10px; font: inherit; font-size: 11.5px; color: var(--text-2); cursor: pointer; }
+    .other.on { background: var(--panel); color: var(--text-1); }
     .other:hover { color: var(--text-1); border-color: var(--text-3); }
     .failed { color: var(--err-text); }
   `],
