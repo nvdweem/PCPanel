@@ -98,15 +98,9 @@ function httpLabel(c: Command): string {
   const m = (c as any).method;
   return m ? `HTTP ${String(m).toUpperCase()}` : 'HTTP';
 }
-function obsActionLabel(action: string): string {
-  return ({
-    START_STREAM: 'Start stream', STOP_STREAM: 'Stop stream', TOGGLE_STREAM: 'Toggle stream',
-    START_RECORD: 'Start record', STOP_RECORD: 'Stop record', TOGGLE_RECORD: 'Toggle record',
-    TOGGLE_RECORD_PAUSE: 'Toggle record pause', PAUSE_RECORD: 'Pause record', RESUME_RECORD: 'Resume record',
-    START_VIRTUAL_CAM: 'Start virtual cam', STOP_VIRTUAL_CAM: 'Stop virtual cam',
-    TOGGLE_VIRTUAL_CAM: 'Toggle virtual cam', START_REPLAY_BUFFER: 'Start replay', STOP_REPLAY_BUFFER: 'Stop replay',
-    TOGGLE_REPLAY_BUFFER: 'Toggle replay', SAVE_REPLAY_BUFFER: 'Save replay',
-  } as Record<string, string>)[action] ?? 'Action';
+function obsActionLabel(c: Command): string {
+  const field = COMMAND_BY_TYPE.get(c._type)?.fields?.find((f: any) => f.key === 'action') as any;
+  return field?.options?.find((o: any) => o.value === (c as any).action)?.label ?? 'Action';
 }
 
 function wlNameOf(data: IntegrationDataService, id: string | undefined): string | undefined {
@@ -147,7 +141,7 @@ export function describeCommand(cmd: Command | undefined, data: IntegrationDataS
     case 'obs.set-source-volume': return c.sourceName ? `${c.sourceName} — OBS` : '';
     case 'obs.set-scene': return c.scene ? `${c.scene} — OBS` : '';
     case 'obs.mute-source': return c.source ? `${mutePrefixOf(c.type)}${c.source} — OBS` : '';
-    case 'obs.action': return c.action ? `${obsActionLabel(c.action)} — OBS` : '';
+    case 'obs.action': return c.action ? `${obsActionLabel(cmd)} — OBS` : '';
     case 'output.http-request': return c.url ? `${httpLabel(cmd)} ${c.url}` : '';
     case 'mqtt.publish': return c.topic ? `${c.topic} — MQTT` : '';
     case 'osc.send': return c.address ? `${c.address} — OSC` : '';

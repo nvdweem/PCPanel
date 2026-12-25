@@ -276,27 +276,34 @@ export function commandLabel(cmd: Record<string, any> | null | undefined): strin
 // ── search ───────────────────────────────────────────────────────────────────
 const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
+/** How well a row matches: the name holds what was typed as it is, holds its words, or the words are elsewhere in it. */
+enum Match { phrase, name, text }
+
+function matchOf(row: CommandRow, typed: string[]): Match | null {
+  const nameWords = wordsOf(row.name);
+  const name = nameWords.join(' ');
+  // A row that stands in for another one is there for its own name.
+  if (row.replaces && !typed.some(t => t.length > 1 && nameWords.some(w => w.startsWith(t)))) return null;
+  if (name.includes(typed.join(' '))) return Match.phrase;
+  if (typed.every(t => name.includes(t))) return Match.name;
+  const words = wordsOf(`${row.description ?? ''} ${ROW_GROUPS.find(g => g.id === row.group)!.label} ${row.words}`);
+  return typed.every(t => name.includes(t) || words.some(w => w.startsWith(t))) ? Match.text : null;
+}
+
 /**
  * The rows that match every word typed: anywhere in the name, or at the start of a word of the explanation, the group or
- * the extra words. Groups with a row that matches by name come first, and within a group those rows do.
+ * the extra words. The group with the best match comes first, and within a group its best matches do.
  */
 export function searchRows(rows: CommandRow[], query: string): CommandRow[] {
   const typed = wordsOf(query);
   if (!typed.length) return [];
-  const byName = new Set<CommandRow>();
-  const found = rows.filter(r => {
-    const name = r.name.toLowerCase();
-    if (typed.every(t => name.includes(t))) byName.add(r);
-    // A row that stands in for another one is there for its own name.
-    if (r.replaces && !typed.some(t => t.length > 1 && wordsOf(name).some(w => w.startsWith(t)))) return false;
-    if (byName.has(r)) return true;
-    const group = ROW_GROUPS.find(g => g.id === r.group)!;
-    const words = wordsOf(`${r.description ?? ''} ${group.label} ${r.words}`);
-    return typed.every(t => name.includes(t) || words.some(w => w.startsWith(t)));
+  const found = rows.flatMap((row, at) => {
+    const match = matchOf(row, typed);
+    return match === null ? [] : [{ row, at, match, group: ROW_GROUPS.findIndex(g => g.id === row.group) }];
   });
-  const replaced = new Set(found.map(r => r.replaces).filter(Boolean));
-  const shown = found.filter(r => !replaced.has(r.key));
-  const named = new Set(shown.filter(r => byName.has(r)).map(r => r.group));
-  const rank = (r: CommandRow) => ROW_GROUPS.findIndex(g => g.id === r.group) * 2 + (byName.has(r) ? 0 : 1) + (named.has(r.group) ? 0 : 1000);
-  return shown.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map(x => x.r);
+  const replaced = new Set(found.map(f => f.row.replaces).filter(Boolean));
+  const shown = found.filter(f => !replaced.has(f.row.key));
+  const best = new Map<number, Match>();
+  for (const f of shown) best.set(f.group, Math.min(best.get(f.group) ?? f.match, f.match));
+  return shown.sort((a, b) => best.get(a.group)! - best.get(b.group)! || a.group - b.group || a.match - b.match || a.at - b.at).map(f => f.row);
 }
