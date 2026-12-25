@@ -410,7 +410,11 @@ export class SettingsComponent {
     }
   }
 
-  setTab(id: TabId): void { this.activeTab.set(id); }
+  /** The url names the open tab, so a refresh stays on it; the browser's Back leaves Settings. */
+  setTab(id: TabId): void {
+    this.activeTab.set(id);
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: id }, replaceUrl: true });
+  }
 
   // ── generic field updates (immutable) ───────────────────────────────────────
   patch<K extends keyof SettingsDto>(key: K, value: SettingsDto[K]): void {
