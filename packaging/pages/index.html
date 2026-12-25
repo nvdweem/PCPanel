@@ -45,9 +45,13 @@
         <div class="cta">
           <a class="btn btn-primary" id="hero-dl" href="#download">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
-            <span id="hero-dl-label">Download</span>
+            <span><span id="hero-dl-label">Download</span><small id="hero-dl-sub" hidden></small></span>
           </a>
-          <a class="btn btn-ghost" href="https://github.com/nvdweem/PCPanel">
+          <a class="btn btn-ghost" id="hero-stable" href="#download" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+            <span><span id="hero-stable-label"></span><small>PCPanel only</small></span>
+          </a>
+          <a class="btn btn-ghost" id="hero-gh" href="https://github.com/nvdweem/PCPanel">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
             View on GitHub
           </a>
@@ -56,6 +60,8 @@
       </div>
 
       <div class="device" aria-hidden="true">
+        <!-- The shadow is a drawing of its own: it never changes, so the moving parts never redraw its blur. -->
+        <svg class="device-shadow" viewBox="0 0 564 530"><rect x="1" y="1" width="313" height="396" rx="28"/><rect x="262" y="158" width="300" height="369" rx="14"/></svg>
         <svg viewBox="0 0 564 530">
           <defs>
             <linearGradient id="chassis" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B1E24"/><stop offset="1" stop-color="#111318"/></linearGradient>
@@ -66,11 +72,11 @@
           <g transform="translate(-8 -8) scale(.92)">
           <rect x="10" y="10" width="340" height="430" rx="30" fill="url(#chassis)" stroke="#2A2E37"/>
 
-          <g style="color:#43E06A"><circle class="ring" cx="130" cy="78" r="32" stroke="currentColor" style="animation-delay:-1s"/></g>
-          <g style="color:#FFB020"><circle class="ring" cx="230" cy="78" r="32" stroke="currentColor" style="animation-delay:-3s"/></g>
-          <g style="color:#4D8DFF"><circle class="ring" cx="80" cy="168" r="32" stroke="currentColor" style="animation-delay:-5s"/></g>
-          <g style="color:#F2F2F2"><circle class="ring" cx="180" cy="168" r="32" stroke="currentColor" style="animation-delay:-2s"/></g>
-          <g style="color:#FF4D6A"><circle class="ring" cx="280" cy="168" r="32" stroke="currentColor" style="animation-delay:-7s"/></g>
+          <g style="color:#43E06A"><circle class="ring glow wide" cx="130" cy="78" r="32" stroke="currentColor" style="animation-delay:-1s"/><circle class="ring glow" cx="130" cy="78" r="32" stroke="currentColor" style="animation-delay:-1s"/><circle class="ring" cx="130" cy="78" r="32" stroke="currentColor" style="animation-delay:-1s"/></g>
+          <g style="color:#FFB020"><circle class="ring glow wide" cx="230" cy="78" r="32" stroke="currentColor" style="animation-delay:-3s"/><circle class="ring glow" cx="230" cy="78" r="32" stroke="currentColor" style="animation-delay:-3s"/><circle class="ring" cx="230" cy="78" r="32" stroke="currentColor" style="animation-delay:-3s"/></g>
+          <g style="color:#4D8DFF"><circle class="ring glow wide" cx="80" cy="168" r="32" stroke="currentColor" style="animation-delay:-5s"/><circle class="ring glow" cx="80" cy="168" r="32" stroke="currentColor" style="animation-delay:-5s"/><circle class="ring" cx="80" cy="168" r="32" stroke="currentColor" style="animation-delay:-5s"/></g>
+          <g style="color:#F2F2F2"><circle class="ring glow wide" cx="180" cy="168" r="32" stroke="currentColor" style="animation-delay:-2s"/><circle class="ring glow" cx="180" cy="168" r="32" stroke="currentColor" style="animation-delay:-2s"/><circle class="ring" cx="180" cy="168" r="32" stroke="currentColor" style="animation-delay:-2s"/></g>
+          <g style="color:#FF4D6A"><circle class="ring glow wide" cx="280" cy="168" r="32" stroke="currentColor" style="animation-delay:-7s"/><circle class="ring glow" cx="280" cy="168" r="32" stroke="currentColor" style="animation-delay:-7s"/><circle class="ring" cx="280" cy="168" r="32" stroke="currentColor" style="animation-delay:-7s"/></g>
           <g class="knob-turn" style="animation-delay:-1s"><circle cx="130" cy="78" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="128.5" y="58" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
           <g class="knob-turn" style="animation-delay:-4s"><circle cx="230" cy="78" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="228.5" y="58" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
           <g class="knob-turn" style="animation-delay:-2.5s"><circle cx="80" cy="168" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="78.5" y="148" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
@@ -78,20 +84,20 @@
           <g class="knob-turn" style="animation-delay:-0.5s"><circle cx="280" cy="168" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="278.5" y="148" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
 
           <rect x="77" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
-          <rect class="fill" x="77" y="250" width="6" height="120" rx="3" fill="#FF4D6A" style="filter:drop-shadow(0 0 6px #FF4D6A);animation-delay:-1s"/>
+          <rect class="fill" x="77" y="250" width="6" height="120" rx="3" fill="#FF4D6A" stroke="#FF4D6A" stroke-opacity=".22" stroke-width="7" style="animation-delay:-1s"/>
           <g class="thumb" style="animation-delay:-1s"><rect x="62" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
           <rect x="147" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
-          <rect class="fill" x="147" y="250" width="6" height="120" rx="3" fill="#43E06A" style="filter:drop-shadow(0 0 6px #43E06A);animation-delay:-3.2s"/>
+          <rect class="fill" x="147" y="250" width="6" height="120" rx="3" fill="#43E06A" stroke="#43E06A" stroke-opacity=".22" stroke-width="7" style="animation-delay:-3.2s"/>
           <g class="thumb" style="animation-delay:-3.2s"><rect x="132" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
           <rect x="217" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
-          <rect class="fill" x="217" y="250" width="6" height="120" rx="3" fill="#4D8DFF" style="filter:drop-shadow(0 0 6px #4D8DFF);animation-delay:-4.5s"/>
+          <rect class="fill" x="217" y="250" width="6" height="120" rx="3" fill="#4D8DFF" stroke="#4D8DFF" stroke-opacity=".22" stroke-width="7" style="animation-delay:-4.5s"/>
           <g class="thumb" style="animation-delay:-4.5s"><rect x="202" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
           <rect x="287" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
-          <rect class="fill" x="287" y="250" width="6" height="120" rx="3" fill="#D24DFF" style="filter:drop-shadow(0 0 6px #D24DFF);animation-delay:-2s"/>
+          <rect class="fill" x="287" y="250" width="6" height="120" rx="3" fill="#D24DFF" stroke="#D24DFF" stroke-opacity=".22" stroke-width="7" style="animation-delay:-2s"/>
           <g class="thumb" style="animation-delay:-2s"><rect x="272" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
 
           <rect x="150" y="398" width="60" height="26" rx="7" fill="#0E0F12" stroke="#2A2E37"/>
-          <text x="181" y="416" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="12" letter-spacing="3" fill="#FFB020" style="filter:drop-shadow(0 0 5px rgba(255,176,32,.6))">PC</text>
+          <text x="181" y="416" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="12" letter-spacing="3" fill="#FFB020">PC</text>
           </g>
 
           <g transform="translate(262 158) scale(1.5)">
@@ -109,14 +115,14 @@
             <!-- buttons -->
             <rect x="66" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <rect x="87" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
-            <rect x="108" y="60" width="18" height="10" rx="2" fill="#43E06A" fill-opacity=".85" style="filter:drop-shadow(0 0 3px #43E06A)"/>
-            <rect x="129" y="60" width="18" height="10" rx="2" fill="#FF5A5A" fill-opacity=".85" style="filter:drop-shadow(0 0 3px #FF5A5A)"/>
+            <rect x="108" y="60" width="18" height="10" rx="2" fill="#43E06A" fill-opacity=".85" stroke="#43E06A" stroke-opacity=".25" stroke-width="3"/>
+            <rect x="129" y="60" width="18" height="10" rx="2" fill="#FF5A5A" fill-opacity=".85" stroke="#FF5A5A" stroke-opacity=".25" stroke-width="3"/>
             <rect x="150" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <rect x="171" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
-            <rect x="66" y="83" width="18" height="10" rx="2" fill="#F2C14E" fill-opacity=".85" style="filter:drop-shadow(0 0 3px #F2C14E)"/>
+            <rect x="66" y="83" width="18" height="10" rx="2" fill="#F2C14E" fill-opacity=".85" stroke="#F2C14E" stroke-opacity=".25" stroke-width="3"/>
             <rect x="87" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <rect x="108" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
-            <rect x="129" y="83" width="18" height="10" rx="2" fill="#F2C14E" fill-opacity=".85" style="filter:drop-shadow(0 0 3px #F2C14E)"/>
+            <rect x="129" y="83" width="18" height="10" rx="2" fill="#F2C14E" fill-opacity=".85" stroke="#F2C14E" stroke-opacity=".25" stroke-width="3"/>
             <rect x="150" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <rect x="171" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <rect x="54" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
@@ -136,7 +142,7 @@
             <path d="M0 0 4 3 0 6zM4 0 8 3 4 6z" transform="translate(91 135)" fill="#C7CCD4"/>
             <rect x="111" y="131" width="24" height="14" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <path d="M1 0h6v6h-6z" transform="translate(119 135)" fill="#C7CCD4"/>
-            <rect x="139" y="131" width="24" height="14" rx="2" fill="#43E06A" fill-opacity=".85" style="filter:drop-shadow(0 0 3px #43E06A)"/>
+            <rect x="139" y="131" width="24" height="14" rx="2" fill="#43E06A" fill-opacity=".85" stroke="#43E06A" stroke-opacity=".25" stroke-width="3"/>
             <path d="M1.5 0 7 3 1.5 6z" transform="translate(147 135)" fill="#0B0C0F"/>
             <rect x="167" y="131" width="24" height="14" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <path d="M4 0a3 3 0 1 0 .01 0z" transform="translate(175 135)" fill="#C7CCD4"/>
@@ -144,7 +150,7 @@
             <rect x="72" y="221" width="16" height="11" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <rect x="54" y="208" width="16" height="11" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <rect x="90" y="208" width="16" height="11" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
-            <rect x="72" y="208" width="16" height="11" rx="2" fill="#4FD1D9" fill-opacity=".85" style="filter:drop-shadow(0 0 3px #4FD1D9)"/>
+            <rect x="72" y="208" width="16" height="11" rx="2" fill="#4FD1D9" fill-opacity=".85" stroke="#4FD1D9" stroke-opacity=".25" stroke-width="3"/>
             <rect x="176" y="155" width="14" height="9" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
             <text x="7" y="90.5" font-family="IBM Plex Sans, sans-serif" font-size="6.6" letter-spacing=".25" fill="#E9EBF0">X TOUCH ONE</text>
             <!-- motor fader, with the meter beside its upper half -->
@@ -374,6 +380,10 @@
       </div>
 
       <div class="dl">
+        <div class="channel" id="channel" role="group" aria-label="Choose a version" hidden>
+          <button type="button" data-channel="preview"><b></b><span>PCPanel and MIDI controllers, with everything on this page. A development build: newest work, tested less.</span></button>
+          <button type="button" data-channel="stable"><b></b><span>For your PCPanel, without MIDI controllers and the other news of the preview. The tested release.</span></button>
+        </div>
         <div class="tabs" role="tablist" aria-label="Choose your operating system">
           <button data-os="windows" role="tab"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Windows</button>
           <button data-os="mac" role="tab"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7 0 0-2.5-1-2.4-4zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>macOS</button>
@@ -413,8 +423,8 @@
               <div class="method-head"><h3>Flatpak</h3><span class="pill ok">Auto-updates</span></div>
               <p>Updates through your software center or <code>flatpak update</code>.</p>
               <div class="cmd"><code id="fp-stable">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref</code><button data-copy="fp-stable">Copy</button></div>
-              <p class="sub">Development snapshots instead:</p>
-              <div class="cmd"><code id="fp-snap">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref</code><button data-copy="fp-snap">Copy</button></div>
+              <div id="fp-other"><p class="sub">Development snapshots instead:</p>
+              <div class="cmd"><code id="fp-snap">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref</code><button data-copy="fp-snap">Copy</button></div></div>
             </div>
             <div class="method">
               <div class="method-head"><h3>AppImage</h3><span class="pill ok">Auto-updates</span></div>
@@ -528,6 +538,7 @@ to:    %userprofile%\.pcpanel\profiles.json</pre>
   </div>
 </footer>
 
+<script src="/download/channel.js"></script>
 <script>
 (function () {
   var REPO = 'nvdweem/PCPanel';
@@ -571,22 +582,65 @@ to:    %userprofile%\.pcpanel\profiles.json</pre>
     });
   });
 
-  // ---- The version of the newest stable release ------------------------------------------------------
-  // The download buttons are the /download/<target>/ short links, which find the file of the latest
-  // release themselves.
-  fetch('https://api.github.com/repos/' + REPO + '/releases/latest')
-    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (rel) {
-      var label = rel.tag_name || rel.name || 'release';
-      var date = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
-      var ver = document.getElementById('ver');
-      ver.textContent = 'Latest: ';
-      var link = document.createElement('a');
-      link.href = '/releases/#' + encodeURIComponent(rel.tag_name);
-      link.textContent = label;
-      ver.appendChild(link);
-      if (date) ver.appendChild(document.createTextNode(' · ' + date));
-      document.getElementById('ver-hero').textContent = label + (date ? ' · released ' + date : '');
+  // ---- The version the download buttons give --------------------------------------------------------
+  // The buttons are the /download/<target>/ short links, which find the file themselves. channel.js picks
+  // the release: until the version this page shows is released, visitors choose between its development
+  // build and the stable release. After that there is one version, and the choice stays hidden.
+  function releaseLink(rel, text) {
+    var a = document.createElement('a');
+    a.href = '/releases/#' + encodeURIComponent(rel.tag_name);
+    a.textContent = text;
+    return a;
+  }
+  function released(rel) {
+    return rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  }
+  function showVersion(rel, label) {
+    var ver = document.getElementById('ver'), date = released(rel);
+    ver.textContent = '';
+    ver.appendChild(releaseLink(rel, label));
+    if (date) ver.appendChild(document.createTextNode(' · ' + date));
+  }
+  function offerChoice(pick) {
+    var stable = pick.stable;
+    var short = { preview: pick.version.split(' ')[0], stable: stable.tag_name.replace(/^v/, '').split('.').slice(0, 2).join('.') };
+    var flatpak = { stable: document.getElementById('fp-stable').textContent, preview: document.getElementById('fp-snap').textContent };
+    var buttons = document.querySelectorAll('.channel button');
+    function choose(channel) {
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.channel === channel)); });
+      document.querySelectorAll('.os-panel a[href^="/download/"]').forEach(function (a) {
+        a.href = a.getAttribute('href').split('?')[0] + (channel === 'stable' ? '?stable' : '');
+      });
+      document.getElementById('fp-stable').textContent = flatpak[channel];
+      if (channel === 'stable') showVersion(stable, stable.tag_name);
+      else showVersion(pick.rel, pick.version);
+    }
+    buttons.forEach(function (b) {
+      b.querySelector('b').textContent = short[b.dataset.channel] + (b.dataset.channel === 'stable' ? ' Stable' : ' Preview');
+      b.addEventListener('click', function () { choose(b.dataset.channel); });
+    });
+    document.getElementById('channel').hidden = false;
+    document.getElementById('fp-other').hidden = true;
+    choose('preview');
+
+    // The two versions side by side at the top, in place of the GitHub button (GitHub is in the header too).
+    var second = document.getElementById('hero-stable');
+    document.getElementById('hero-dl-label').textContent = 'Get ' + short.preview + ' Preview';
+    document.getElementById('hero-dl-sub').textContent = 'PCPanel + MIDI controllers';
+    document.getElementById('hero-stable-label').textContent = 'Get ' + short.stable + ' Stable';
+    second.href = hero.getAttribute('href') + (hero.getAttribute('href').charAt(0) === '/' ? '?stable' : '');
+    hero.addEventListener('click', function () { choose('preview'); });
+    second.addEventListener('click', function () { choose('stable'); });
+    document.getElementById('hero-dl-sub').hidden = second.hidden = false;
+    document.getElementById('hero-gh').hidden = true;
+    document.getElementById('ver-hero').textContent = 'v' + short.preview + ' Preview' + (released(pick.rel) ? ' · released ' + released(pick.rel) : '');
+  }
+  window.pcpanelRelease()
+    .then(function (pick) {
+      if (pick.dev) { offerChoice(pick); return; }
+      showVersion(pick.rel, pick.rel.tag_name);
+      var date = released(pick.rel);
+      document.getElementById('ver-hero').textContent = pick.rel.tag_name + (date ? ' · released ' + date : '');
     })
     .catch(function () { document.getElementById('ver').textContent = 'Latest release on GitHub'; });
 })();
@@ -631,6 +685,41 @@ to:    %userprofile%\.pcpanel\profiles.json</pre>
   window.addEventListener('resize', queue);
   update();
 })();
+</script>
+<script>
+  // The drawings move at 30 frames a second, and only while they are in view.
+  // Left to the browser they redraw at the monitor's rate (240 times a second on some), also when scrolled
+  // away.
+  (function () {
+    if (!window.IntersectionObserver || !document.getAnimations || !window.CSSAnimation) return;
+    var FRAME = 1000 / 30;
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var scenes = Array.prototype.map.call(document.querySelectorAll('.device, .focus-demo, .midi-demo'), function (el) {
+      var moves = el.getAnimations({ subtree: true }).filter(function (a) { return a instanceof CSSAnimation; });
+      moves.forEach(function (a) { a.pause(); });
+      return { el: el, moves: moves, seen: false };
+    });
+    var timer = null, last = 0;
+    function step() {
+      var now = performance.now(), passed = Math.min(now - last, 100);
+      last = now;
+      scenes.forEach(function (s) {
+        if (s.seen) s.moves.forEach(function (a) { a.currentTime += passed; });
+      });
+    }
+    function update() {
+      var run = !still.matches && !document.hidden && scenes.some(function (s) { return s.seen; });
+      if (run && !timer) { last = performance.now(); timer = setInterval(step, FRAME); }
+      else if (!run && timer) { clearInterval(timer); timer = null; }
+    }
+    var watch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { scenes.forEach(function (s) { if (s.el === e.target) s.seen = e.isIntersecting; }); });
+      update();
+    });
+    scenes.forEach(function (s) { watch.observe(s.el); });
+    document.addEventListener('visibilitychange', update);
+    still.addEventListener('change', update);
+  })();
 </script>
 <script>
   // The drawing's timecode display shows the visitor's own time, changing on the second.

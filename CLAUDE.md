@@ -53,7 +53,8 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
   (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`) on GitHub's macOS images.
 - **The website (pcpanel.app)** is `packaging/pages/`: the landing page, `/releases/` (release notes and downloads,
   read from GitHub's releases API in the browser) and the `/download/<target>/` short links, sharing `site.css`
-  (the app's design tokens). `pages.yml` publishes it on a push to `main`, and the Flatpak job republishes it
+  (the app's design tokens). `download/channel.js` picks the release the download buttons and short links give:
+  the development build until a stable release of its `PREVIEW` version (3.0) is out, then the latest stable one. `pages.yml` publishes it on a push to `main`, and the Flatpak job republishes it
   with the OSTree repo; both copy the whole folder. The download files themselves stay on GitHub releases.
 - `package` produces a native executable at `target/*-runner` (Linux) / `target/*-runner.exe` (Windows).
 - CI (`.github/workflows/build-and-release.yml`) builds the native image on Windows, Linux and macOS
@@ -150,7 +151,9 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
     whether its certificate is trusted or the SignPath test one — taken from the installer's actual
     signature, the Windows job's `signature` output, so signing is never a changelog entry). So a **user-facing** change must add a bullet to
     that top (unversioned) section in the same PR, written for users not developers, or it ships with
-    release notes that omit it. Internal-only changes (native config, build plumbing, refactors with no
+    release notes that omit it. The section describes what changed **since the last stable release**: a fix
+    for something that only broke during development gets no bullet, and new bullets go where they fit, the
+    biggest news first, not on top. Internal-only changes (native config, build plumbing, refactors with no
     visible effect) stay out of it. When a version is finally cut, that top block is what gets the
     `## [version]` heading.
   - **Maintenance lines:** `releases/X.Y` is long-lived. Fix on the oldest affected line and **merge

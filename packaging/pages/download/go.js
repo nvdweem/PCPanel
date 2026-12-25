@@ -1,9 +1,8 @@
-// Short download links: pcpanel.app/download/<target>/ starts the download of that file of the latest release
-// and says what to do next. GitHub Pages is static and the asset names carry the version, so the page looks
+// Short download links: pcpanel.app/download/<target>/ starts the download of that file of the release
+// channel.js picks and says what to do next. GitHub Pages is static and the asset names carry the version, so the page looks
 // the file up via the GitHub API when it opens. Any failure points to the releases page.
 (function () {
   var REPO = 'nvdweem/PCPanel';
-  var API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
   var LINUX = '/linux/#preparation';
   var MAC = '/mac/';
 
@@ -85,15 +84,16 @@
   }
   if (!t) { failed(); return; }
 
-  fetch(API)
-    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (rel) {
+  window.pcpanelRelease(t[1], /[?&]stable\b/.test(location.search))
+    .then(function (pick) {
+      var rel = pick.rel, version = pick.version;
       var a = (rel.assets || []).filter(function (x) { return t[1].test(x.name); })[0];
       if (!a) return Promise.reject();
-      var version = (rel.tag_name || '').replace(/^v/, '');
       title.textContent = 'Your download is starting';
       lead.innerHTML = 'PCPanel Community Edition <b>' + esc(version) + '</b> for ' + esc(t[0]) + '. ' +
-        'Nothing yet? <a href="' + esc(a.browser_download_url) + '">Download it again</a>.';
+        'Nothing yet? <a href="' + esc(a.browser_download_url) + '">Download it again</a>.' +
+        (pick.dev ? ' This is a development build: it has the newest work, and is tested less than a release. ' +
+          'Rather have the stable version? Get <a href="?stable">' + esc(pick.stable.tag_name.replace(/^v/, '')) + '</a>.' : '');
       page.insertAdjacentHTML('beforeend',
         '<ol class="steps">' + t[2](a.name).map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
         '<div class="next"><a class="btn btn-ghost" href="/releases/#' + encodeURIComponent(rel.tag_name) + '">What\'s new in ' + esc(version) + '</a>' +

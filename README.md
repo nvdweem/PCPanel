@@ -124,7 +124,8 @@ The app ships as a self-contained native executable — **no Java installation i
 
 > The `Source code` asset attached to releases is not needed to run the app.
 
-Short links that always fetch the latest stable release (handy to share):
+Short links that always fetch the newest version (handy to share; until 3.0 is released they give its development build, and
+the stable release with `/?stable` behind them):
 [pcpanel.app/download](https://pcpanel.app/download/) (Windows installer on Windows, otherwise the download page),
 `/download/windows`, `/download/mac` (Apple Silicon), `/download/mac-intel`, `/download/deb`, `/download/appimage`,
 `/download/flatpak`, and `/download/snapshot` (the latest development build's release page).

@@ -1,0 +1,36 @@
+// Which release the site's download buttons and /download/<target>/ links give. The site already shows what
+// PREVIEW brings, so until a stable release of that version is out they give the development build and offer the
+// stable release next to it (?stable on a short link); from then on there is only the latest stable release again,
+// without a change here.
+(function () {
+  var PREVIEW = '3.0';
+  var API = 'https://api.github.com/repos/nvdweem/PCPanel/releases/';
+
+  function get(path) {
+    return fetch(API + path).then(function (r) { return r.ok ? r.json() : Promise.reject(); });
+  }
+  function before(tag, version) {
+    var a = tag.replace(/^v/, '').split('.'), b = version.split('.');
+    for (var i = 0; i < b.length; i++) {
+      var d = (parseInt(a[i], 10) || 0) - parseInt(b[i], 10);
+      if (d) return d < 0;
+    }
+    return false;
+  }
+
+  // Resolves to { rel, dev, version, stable }: the release to download, whether it is a development build, its
+  // version to show, and the latest stable release. `asset` (optional) is a file name pattern the release must
+  // have: a development build can lack the macOS files, and then the stable release is given. `wantStable`
+  // gives the stable release in any case.
+  window.pcpanelRelease = function (asset, wantStable) {
+    return get('latest').then(function (stable) {
+      var latest = { rel: stable, dev: false, version: stable.tag_name.replace(/^v/, ''), stable: stable };
+      if (wantStable || !before(stable.tag_name, PREVIEW)) return latest;
+      return get('tags/latest-snapshot').then(function (rel) {
+        var m = /([\d.]+)-SNAPSHOT.*\((\d+)\)/.exec(rel.name || '');
+        var usable = m && (rel.assets || []).some(function (a) { return !asset || asset.test(a.name); });
+        return usable ? { rel: rel, dev: true, version: m[1] + ' build ' + m[2], stable: stable } : latest;
+      }).catch(function () { return latest; });
+    });
+  };
+})();
