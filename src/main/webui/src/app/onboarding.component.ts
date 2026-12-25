@@ -46,7 +46,7 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
             <div class="startup-row">
               <div class="startup-text">
                 <div class="startup-label">{{ autostart.label() }}</div>
-                <div class="startup-sub">Starts PCPanel in the system tray when you sign in.</div>
+                <div class="startup-sub">Your PCPanel works right away, without opening this app first. It waits in the system tray.</div>
               </div>
               <pc-toggle [value]="autostart.enabled()" (valueChange)="autostart.set($event)"></pc-toggle>
             </div>
@@ -55,7 +55,7 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
             <div class="startup-row">
               <div class="startup-text">
                 <div class="startup-label">Open in its own window</div>
-                <div class="startup-sub">Shows PCPanel in an app window instead of a browser tab. Also in the tray menu.</div>
+                <div class="startup-sub">Turn this off to use a tab in your browser instead, which takes less memory while PCPanel is open.</div>
               </div>
               <pc-toggle [value]="appWindow()" (valueChange)="setAppWindow($event)"></pc-toggle>
             </div>

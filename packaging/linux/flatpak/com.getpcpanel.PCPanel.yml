@@ -83,7 +83,7 @@ finish-args:
   - --filesystem=xdg-run/app/com.discordapp.Discord:ro
   - --filesystem=xdg-run/snap.discord:ro
   - --filesystem=xdg-run/snap.discord-canary:ro
-  # "Start automatically" keeps its entry in the host's autostart folder (LinuxAutostart).
+  # "Start PCPanel when you sign in" keeps its entry in the host's autostart folder (LinuxAutostart).
   - --filesystem=xdg-config/autostart:create
   # No host-filesystem grant for the profile store: the host-backed per-app dir
   # ~/.var/app/com.getpcpanel.PCPanel/ is the persisted store ($HOME itself is an unbacked sandbox

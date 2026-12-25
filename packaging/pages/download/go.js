@@ -14,12 +14,11 @@
   }
 
   // The same rule as packaging/linux/70-pcpanel.rules, on one line.
-  var udev = '<b>Give yourself access to the PCPanel.</b> Linux blocks it until you do this once; it asks for your password.' + cmd(
+  var access = 'Allow it to use your PCPanel. Needed once; it asks for your password and shows nothing while you type it:' + cmd(
     'echo \'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"\' | sudo tee /etc/udev/rules.d/70-pcpanel.rules' +
-    ' && sudo udevadm control --reload-rules && sudo udevadm trigger') + 'Then unplug the PCPanel and plug it back in. Stuck? See the <a href="' + LINUX + '">Linux guide</a>.';
-  var terminal = 'Open the app called <b>Terminal</b> (or Konsole). Paste commands there with <b>Ctrl+Shift+V</b> and press Enter.';
-  var login = 'To have it start by itself, turn on <b>Start automatically</b> in the welcome screen (version 3.0 and newer), or later in Settings → General. ' +
-    'PCPanel lives in the system tray, next to the clock: click its icon to open it.';
+    ' && sudo udevadm control --reload-rules && sudo udevadm trigger');
+  var terminal = 'Open the app called <b>Terminal</b>. Paste the commands below there with <b>Ctrl+Shift+V</b> and press Enter.';
+  var noWindow = ' No window? Click the PCPanel icon next to the clock, or see the <a href="' + LINUX + '">Linux guide</a>.';
   var macSteps = function (file) {
     return [
       'Open <span class="file-name">' + esc(file) + '</span> and drag <b>PCPanel</b> to Applications.',
@@ -41,26 +40,23 @@
     'appimage': ['Linux (AppImage)', /x86_64\.AppImage$/i, function (file) {
       return [
         terminal,
-        udev,
-        'Start PCPanel. The first time, it opens by itself:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && chmod +x ' + file + ' && setsid -f ./' + file),
-        login,
+        access,
+        'Start PCPanel.' + noWindow + cmd('cd "$(xdg-user-dir DOWNLOAD)" && chmod +x ' + file + ' && setsid -f ./' + file),
         'New versions install themselves from the notification in the app.'
       ];
     }],
     'deb': ['Debian / Ubuntu', /_amd64\.deb$/i, function (file) {
       return [
-        'Install it, which also gives your user access to the PCPanel:' + cmd('sudo apt install ./' + file),
-        'Start <b>PCPanel</b> from your applications menu. The first time, it opens by itself.',
-        login
+        'Install it, which also gives your user access to the PCPanel:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && sudo apt install ./' + file),
+        'Start <b>PCPanel</b> from your applications menu.' + noWindow
       ];
     }],
     'flatpak': ['Linux (Flatpak bundle)', /\.flatpak$/i, function (file) {
       return [
         terminal,
         'Install it:' + cmd('cd "$(xdg-user-dir DOWNLOAD)" && flatpak install --user ./' + file),
-        udev,
-        'Start <b>PCPanel</b> from your applications menu, or with:' + cmd('setsid -f flatpak run com.getpcpanel.PCPanel'),
-        login,
+        access,
+        'Start <b>PCPanel</b> from your applications menu, or with this command.' + noWindow + cmd('setsid -f flatpak run com.getpcpanel.PCPanel'),
         'To get new versions through your software center, install from the PCPanel Flatpak repository instead, as the <a href="/#download">download options</a> show.'
       ];
     }]

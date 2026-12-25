@@ -96,7 +96,7 @@ sudo apt-get -f install   # only needed if dependencies were missing</code></pre
 <code>pulseaudio-utils</code> (<code>pactl</code>) is recommended for volume control; <code>kdotool</code> (for focus volume) is <strong>bundled</strong> next to the
 executable, so it works without a system install. <code>xdotool</code> is only <em>suggested</em> (the non-KDE-X11 fallback).</p>
 <h3 id="flatpak">Flatpak</h3>
-<p>A Flatpak is provided as an alternative.</p>
+<p>If the <code>flatpak</code> command isn't found, <a href="https://flatpak.org/setup/">set up Flatpak</a> for your distribution first.</p>
 <p>Install from the hosted repo so you get automatic updates (see <a href="#updating">Updating</a>):</p>
 <pre class="highlight"><code class="language-shell"># Stable channel (recommended):
 flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref
@@ -207,7 +207,7 @@ flatpak override --user --env=PCPANEL_ROOT=/var/data/pcpanel \
 <p>For autostart units (see below) add the same variable to the unit's environment (<code>Environment=PCPANEL_ROOT=…</code> for systemd,
 or an <code>env</code> prefix in the <code>Exec=</code> line for XDG autostart).</p>
 <h2 id="autostart-on-login">Autostart on login</h2>
-<p>Turn on <strong>Start automatically</strong> in the welcome screen, or later under Settings → General (version 3.0 and newer). PCPanel then
+<p>Turn on <strong>Start PCPanel when you sign in</strong> in the welcome screen, or later under Settings → General (version 3.0 and newer). PCPanel then
 starts in the system tray when you sign in. It works for the Flatpak, the AppImage and the <code>.deb</code>, on every desktop that
 follows the XDG autostart standard (GNOME, KDE, XFCE, …). Start an AppImage once by hand after moving it, and the registration follows.</p>
 <p>The switch writes <code>~/.config/autostart/com.getpcpanel.PCPanel.desktop</code>, the same entry your desktop's own autostart settings
@@ -223,7 +223,7 @@ X-GNOME-Autostart-enabled=true</code></pre>
 <p>For the <code>.deb</code> use <code>Exec=pcpanel quiet</code>, for an AppImage its full path followed by <code>quiet</code>. The <code>quiet</code>
 argument marks the launch as one your system performed at login, so a second start does not open the interface in your browser.</p>
 <h3 id="systemd-user-service">systemd user service</h3>
-<p>Use this instead of <em>Start automatically</em>, not next to it. Create <code>~/.config/systemd/user/pcpanel.service</code>:</p>
+<p>Use this instead of <em>Start PCPanel when you sign in</em>, not next to it. Create <code>~/.config/systemd/user/pcpanel.service</code>:</p>
 <pre class="highlight"><code class="language-ini">[Unit]
 Description=PCPanel
 After=graphical-session.target

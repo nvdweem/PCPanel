@@ -202,15 +202,27 @@ nav.links a.active::after, nav.links a[aria-current="page"]::after { content:"";
 .method p { margin:0; color:var(--text-2); font-size:15px; }
 .method .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
 .cmd { display:flex; align-items:stretch; margin-top:14px; border:1px solid var(--line); border-radius:var(--r-md); background:var(--input); overflow:hidden; }
-.cmd code { flex:1; min-width:0; border:0; border-radius:0; background:none; padding:12px 14px; font-size:13.5px; overflow-x:auto; white-space:pre; color:var(--text-soft); }
+.cmd code { flex:1; min-width:0; border:0; border-radius:0; background:none; padding:12px 14px; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:pre; color:var(--text-soft); }
 .cmd button { cursor:pointer; background:var(--raised); color:var(--text-2); border:0; border-left:1px solid var(--line); padding:0 16px; font:500 13px/1 var(--font-ui); }
 .cmd button:hover { color:var(--text-1); }
-.howto { counter-reset:step; list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
-.howto > li { counter-increment:step; position:relative; padding-left:40px; color:var(--text-2); font-size:15px; }
-.howto > li::before { content:counter(step); position:absolute; left:0; top:-1px; width:26px; height:26px; display:grid; place-items:center; border-radius:50%; background:var(--accent-tint); border:1px solid var(--accent-border); color:var(--accent-text); font:600 13px/1 var(--font-ui); }
-.howto b { color:var(--text-1); font-weight:600; }
-.howto .cmd { margin:10px 0; }
 .method p.sub { margin-top:14px; font-size:14px; }
+/* The Linux packages, and the steps of the chosen one. */
+.pkgs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.pkgs button { text-align:left; cursor:pointer; display:grid; gap:6px; align-content:start; padding:15px 17px; background:var(--canvas); border:1px solid var(--line); border-radius:var(--r-lg); color:var(--text-2); font:400 14px/1.45 var(--font-ui); }
+.pkgs button b { font:600 16px/1.2 var(--font-display); color:var(--text-1); }
+.pkgs button:hover { border-color:var(--line-2); }
+.pkgs button[aria-pressed="true"] { background:var(--accent-tint); border-color:var(--accent-border); }
+.howto { counter-reset:step; list-style:none; margin:34px 0 0; padding:0; }
+.howto > li { counter-increment:step; position:relative; padding:0 0 32px 52px; }
+.howto > li::before { content:counter(step); position:absolute; left:0; top:0; width:32px; height:32px; display:grid; place-items:center; border-radius:50%; background:var(--panel); border:1px solid var(--accent-border); color:var(--accent-text); font:600 14px/1 var(--font-display); }
+.howto > li:not(:last-child)::after { content:""; position:absolute; left:16px; top:40px; bottom:8px; width:1px; background:var(--line); }
+.howto h3 { font-size:17px; line-height:32px; }
+.howto p { margin:2px 0 0; max-width:640px; color:var(--text-2); font-size:15px; }
+.howto p b { color:var(--text-1); font-weight:600; }
+.howto .btn { margin-top:14px; }
+.howto > li:last-child { padding-bottom:22px; }
+.pkg-help { margin:0; padding-top:18px; border-top:1px solid var(--line); color:var(--text-2); font-size:14px; }
+@media (max-width:600px) { .pkgs { grid-template-columns:1fr; } .howto > li { padding-left:44px; } }
 .dl-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; padding:16px 26px 14px; border-top:1px solid var(--line); color:var(--text-2); font-size:14px; }
 .dl-foot .mono { font-family:var(--font-mono); font-size:13px; }
 @media (max-width:600px) { .os-panel { padding:24px 12px 16px; } .dl-foot { padding:14px 12px; } .tabs button svg { display:none; } }

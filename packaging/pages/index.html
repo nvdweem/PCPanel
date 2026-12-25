@@ -418,49 +418,63 @@
         </div>
 
         <div class="os-panel" data-os="linux" role="tabpanel">
-          <p class="lead">New to Linux? Take the Flatpak and follow the steps. You paste the commands in the app called <b>Terminal</b> (or Konsole): click Copy, paste with <b>Ctrl+Shift+V</b> and press Enter.</p>
-          <div class="methods">
-            <div class="method">
-              <div class="method-head"><h3>Flatpak</h3><span class="pill ok">Recommended</span><span class="pill ok">Auto-updates</span></div>
-              <ol class="howto">
-                <li><b>Install it.</b> Answer the questions with <b>y</b> and Enter.
-                  <div class="cmd"><code id="fp-stable">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref</code><button data-copy="fp-stable">Copy</button></div>
-                  <div id="fp-other"><p class="sub">Development snapshots instead:</p>
-                  <div class="cmd"><code id="fp-snap">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref</code><button data-copy="fp-snap">Copy</button></div></div>
-                  <p class="sub">“flatpak: command not found”? <a href="https://flatpak.org/setup/">Set up Flatpak</a> for your Linux first.</p></li>
-                <li><b>Give yourself access to the PCPanel.</b> Linux blocks it until you do this once. It asks for your password; nothing shows while you type it.
-                  <div class="cmd"><code id="fp-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="fp-udev">Copy</button></div>
-                  Then unplug the PCPanel and plug it back in.</li>
-                <li><b>Start PCPanel</b> from your applications menu, or with this command. The first time, it opens by itself.
-                  <div class="cmd"><code id="fp-run">setsid -f flatpak run com.getpcpanel.PCPanel</code><button data-copy="fp-run">Copy</button></div></li>
-                <li><b>Let it start by itself.</b> In the welcome screen, turn on <b>Start automatically</b> (version 3.0 and newer). You can change it later in Settings → General.</li>
-              </ol>
-            </div>
-            <div class="method">
-              <div class="method-head"><h3>AppImage</h3><span class="pill ok">Auto-updates</span></div>
-              <p>One file with everything in it, nothing to install. Great for immutable distros.</p>
-              <ol class="howto">
-                <li><b>Download it.</b>
-                  <div class="row"><a class="btn btn-primary" id="dl-appimage" href="/download/appimage/">Download the AppImage</a></div></li>
-                <li><b>Give yourself access to the PCPanel.</b> Linux blocks it until you do this once. It asks for your password; nothing shows while you type it.
-                  <div class="cmd"><code id="ai-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="ai-udev">Copy</button></div>
-                  Then unplug the PCPanel and plug it back in.</li>
-                <li><b>Start PCPanel.</b> The first time, it opens by itself.
-                  <div class="cmd"><code id="ai-cmd">cd "$(xdg-user-dir DOWNLOAD)" &amp;&amp; chmod +x PCPanel-*.AppImage &amp;&amp; setsid -f ./PCPanel-*.AppImage</code><button data-copy="ai-cmd">Copy</button></div></li>
-                <li><b>Let it start by itself.</b> In the welcome screen, turn on <b>Start automatically</b> (version 3.0 and newer). You can change it later in Settings → General.</li>
-              </ol>
-            </div>
-            <div class="method">
-              <div class="method-head"><h3>Debian / Ubuntu</h3></div>
-              <p>Updates come through your package manager.</p>
-              <div class="row"><a class="btn btn-ghost" id="dl-deb" href="/download/deb/">Download the .deb</a></div>
-              <div class="cmd"><code id="deb-cmd">sudo apt install ./pcpanel_*_amd64.deb</code><button data-copy="deb-cmd">Copy</button></div>
-            </div>
-            <div class="method">
-              <div class="method-head"><h3>Nothing happens?</h3></div>
-              <p>PCPanel lives in the system tray, the small icons next to the clock. Click its icon, or start PCPanel once more, and it opens. If it opens but says <b>No PCPanel connected</b>, repeat the access step and plug the PCPanel in again. More in the <a href="/linux/">Linux guide</a>.</p>
-            </div>
+          <div class="pkgs" role="group" aria-label="Choose a package">
+            <button type="button" data-pkg="flatpak" aria-pressed="true"><b>Flatpak</b><span>Best choice for most people. Updates itself.</span></button>
+            <button type="button" data-pkg="appimage" aria-pressed="false"><b>AppImage</b><span>One file, nothing to install. Updates itself.</span></button>
+            <button type="button" data-pkg="deb" aria-pressed="false"><b>.deb</b><span>For Debian and Ubuntu. You update it yourself.</span></button>
           </div>
+          <ol class="howto" data-pkg="flatpak">
+            <li>
+              <h3>Install PCPanel</h3>
+              <p>Open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter. Answer its questions with <b>y</b>.</p>
+              <div class="cmd"><code id="fp-stable">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref</code><button data-copy="fp-stable">Copy</button></div>
+              <div id="fp-other"><p>Development snapshots instead:</p><div class="cmd"><code id="fp-snap">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref</code><button data-copy="fp-snap">Copy</button></div></div>
+            </li>
+            <li>
+              <h3>Allow it to use your PCPanel</h3>
+              <p>Needed once. Linux asks for your password and shows nothing while you type it.</p>
+              <div class="cmd"><code id="fp-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="fp-udev">Copy</button></div>
+            </li>
+            <li>
+              <h3>Start PCPanel</h3>
+              <p>Find it in your applications menu. Not there yet? Use this once:</p>
+              <div class="cmd"><code id="fp-run">setsid -f flatpak run com.getpcpanel.PCPanel</code><button data-copy="fp-run">Copy</button></div>
+            </li>
+          </ol>
+          <ol class="howto" data-pkg="appimage" hidden>
+            <li>
+              <h3>Download PCPanel</h3>
+              <p>Keep the file: it is the app itself.</p>
+              <a class="btn btn-primary" id="dl-appimage" href="/download/appimage/">Download the AppImage</a>
+            </li>
+            <li>
+              <h3>Allow it to use your PCPanel</h3>
+              <p>Open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter. Needed once; it asks for your password and shows nothing while you type it.</p>
+              <div class="cmd"><code id="ai-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="ai-udev">Copy</button></div>
+            </li>
+            <li>
+              <h3>Start PCPanel</h3>
+              <p>Paste this in the terminal too.</p>
+              <div class="cmd"><code id="ai-cmd">cd "$(xdg-user-dir DOWNLOAD)" &amp;&amp; chmod +x PCPanel-*.AppImage &amp;&amp; setsid -f ./PCPanel-*.AppImage</code><button data-copy="ai-cmd">Copy</button></div>
+            </li>
+          </ol>
+          <ol class="howto" data-pkg="deb" hidden>
+            <li>
+              <h3>Download PCPanel</h3>
+              <p>It also gives you access to your PCPanel.</p>
+              <a class="btn btn-primary" id="dl-deb" href="/download/deb/">Download the .deb</a>
+            </li>
+            <li>
+              <h3>Install it</h3>
+              <p>Open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter.</p>
+              <div class="cmd"><code id="deb-cmd">cd "$(xdg-user-dir DOWNLOAD)" &amp;&amp; sudo apt install ./pcpanel_*_amd64.deb</code><button data-copy="deb-cmd">Copy</button></div>
+            </li>
+            <li>
+              <h3>Start PCPanel</h3>
+              <p>Find it in your applications menu.</p>
+            </li>
+          </ol>
+          <p class="pkg-help">Started, but no window? Click the PCPanel icon next to the clock. PCPanel not found, or no <code>flatpak</code> command? See the <a href="/linux/">Linux guide</a>.</p>
         </div>
 
         <div class="dl-foot">
@@ -585,6 +599,13 @@ to:    %userprofile%\.pcpanel\profiles.json</pre>
   }
   document.querySelectorAll('.tabs button').forEach(function (b) {
     b.addEventListener('click', function () { selectOS(b.dataset.os); });
+  });
+  // The packages for Linux: one set of steps at a time.
+  document.querySelectorAll('.pkgs button').forEach(function (b, _, all) {
+    b.addEventListener('click', function () {
+      all.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      document.querySelectorAll('.howto').forEach(function (h) { h.hidden = h.dataset.pkg !== b.dataset.pkg; });
+    });
   });
   var os = detectOS();
   selectOS(os || 'windows');

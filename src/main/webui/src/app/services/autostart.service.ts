@@ -24,7 +24,7 @@ export class AutostartService {
   readonly enabled = computed(() => this.state.value()?.enabled ?? false);
   readonly elevatedTask = computed(() => this.state.value()?.elevatedTask ?? false);
 
-  readonly label = computed(() => this.platform.os() === 'windows' ? 'Start with Windows' : 'Start automatically');
+  readonly label = computed(() => this.platform.os() === 'windows' ? 'Start with Windows' : 'Start PCPanel when you sign in');
 
   set(enabled: boolean): void {
     const body: AutostartRequestDto = { enabled };
@@ -32,7 +32,7 @@ export class AutostartService {
       next: () => this.state.reload(),
       error: (e: HttpErrorResponse) => {
         this.state.reload();
-        this.toast.show(`${this.label()} could not be changed`, { sub: e.error?.error ?? e.message, kind: 'error' });
+        this.toast.show(`“${this.label()}” could not be changed`, { sub: e.error?.error ?? e.message, kind: 'error' });
       },
     });
   }
