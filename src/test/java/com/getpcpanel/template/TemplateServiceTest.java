@@ -55,4 +55,18 @@ class TemplateServiceTest {
         var silent = (CoreTemplateVariables.FocusAppView) service.core.get("focusApp", TemplateScope.EMPTY);
         assertEquals(null, silent.getVolume(), "no audio: no volume");
     }
+
+    @Test
+    void percentIsTheLevelOfADialThatIsNotBeingTurned() {
+        var volume = new com.getpcpanel.commands.Commands(List.of(new Leveled()), com.getpcpanel.commands.CommandsType.allAtOnce);
+        assertEquals("40%", service.render("{{ percent }}%", new TemplateScope("x", 1, false, volume, null, null, null), () -> "fallback"));
+        assertEquals("%", service.render("{{ percent }}%", new TemplateScope("x", 1, true, volume, null, null, null), () -> "fallback"));
+    }
+
+    private static final class Leveled extends com.getpcpanel.commands.command.Command implements com.getpcpanel.commands.command.DialAction, com.getpcpanel.commands.command.LevelReadable {
+        @Override public Float readLevel() { return 0.4f; }
+        @Override public void execute(DialActionParameters context) { }
+        @Override public String buildLabel() { return "x"; }
+        @Override public DialCommandParams getDialParams() { return null; }
+    }
 }

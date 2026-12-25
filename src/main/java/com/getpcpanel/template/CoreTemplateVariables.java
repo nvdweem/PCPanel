@@ -9,12 +9,17 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.commands.command.DialAction;
+import com.getpcpanel.commands.command.LevelReadable;
+import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.AudioSession;
+import com.getpcpanel.profile.BaseLayerService;
 
 import io.quarkus.arc.All;
 import io.quarkus.qute.TemplateData;
@@ -37,6 +42,10 @@ public class CoreTemplateVariables {
     List<MuteStateResolver> muteResolvers;
     @Inject
     Instance<ISndCtrl> sndCtrl;
+    @Inject
+    Instance<BaseLayerService> baseLayer;
+    @Inject
+    Instance<CurveService> curves;
 
     @Nullable
     Object get(String name, TemplateScope scope) {
@@ -54,18 +63,40 @@ public class CoreTemplateVariables {
         };
     }
 
-    /** Where the control stands, 0–100: for a control that sends steps, the level its steps set, not a position. */
+    /** Where the control stands, 0–100, also while it isn't turned: for a control that sends steps, the level its steps set, not a position. */
     @Nullable
-    private static Long percent(TemplateScope scope) {
+    private Long percent(TemplateScope scope) {
         var dial = scope.dial();
         if (dial == null) {
-            return null;
+            return scope.button() ? null : standing(scope);
         }
         if (dial.steps() != null) {
             var level = dial.stepLevel(scope.commands());
             return level == null ? null : (long) Math.round(level * 100f);
         }
         return (long) Math.round(dial.getValue(null, 0f, 100f));
+    }
+
+    /** Where a dial that isn't being turned stands: the level its actions read back, else what its position gives. */
+    @Nullable
+    private Long standing(TemplateScope scope) {
+        if (scope.serial() == null || scope.control() < 0) {
+            return null;
+        }
+        if (scope.commands() != null) {
+            for (var command : scope.commands().getCommands()) {
+                var level = command instanceof DialAction && command instanceof LevelReadable readable ? readable.readLevel(scope.serial(), scope.control()) : null;
+                if (level != null) {
+                    return (long) Math.round(level * 100);
+                }
+            }
+        }
+        var device = device(scope).filter(d -> d.hasKnobRotation(scope.control()) && !d.sendsSteps(scope.control())).orElse(null);
+        if (device == null || !baseLayer.isResolvable() || !curves.isResolvable()) {
+            return null;
+        }
+        var settings = baseLayer.get().effectiveKnobSetting(scope.serial(), device.currentProfile(), scope.control());
+        return (long) Math.round(new DialValue(settings, curves.get().forControl(settings), device.getKnobRotation(scope.control())).getValue(null, 0f, 100f));
     }
 
     private Optional<Device> device(TemplateScope scope) {

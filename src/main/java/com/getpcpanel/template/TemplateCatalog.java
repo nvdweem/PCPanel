@@ -30,7 +30,7 @@ public class TemplateCatalog {
     private static final Set<String> IGNORED = Set.of("toString", "hashCode", "getClass");
     private static final Map<String, String> CORE_DOCS = Map.of(
             "value", "The value this field works with: the mapped value of the action, or the percentage in the overlay",
-            "percent", "The control's output level, 0–100",
+            "percent", "The control's level, 0–100",
             "raw", "The control's hardware position, 0–255",
             "name", "What the automatic name would have been",
             "muted", "Whether what the control drives is muted",
