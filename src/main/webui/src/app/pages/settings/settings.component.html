@@ -767,7 +767,7 @@
             @if (haTabStatus(); as st) { <pc-status-dot [kind]="st" [size]="8"></pc-status-dot> }
           </h2>
           <p class="page-sub">Connect to one or more Home Assistant servers to control them from your dials and
-            buttons. With a single server, actions select it automatically.</p>
+            buttons. An action without a chosen server uses the default: the first one that is on.</p>
 
           <div class="micro-label section-label">RATE LIMIT</div>
           <div class="pc-card pad stack">
@@ -790,9 +790,19 @@
               <div class="pc-card pad stack">
                 <div class="row">
                   <div class="row-text">
-                    <div class="row-label">{{ srv.name || 'Unnamed server' }}</div>
+                    <div class="row-label">{{ srv.name || 'Unnamed server' }}
+                      @if (srv.id === haDefaultServer()) { <span class="ha-default" title="Used by actions without a chosen server">default</span> }
+                    </div>
                   </div>
                   <div class="ha-row-actions">
+                    @if (s.homeAssistantServers.length > 1) {
+                      <button class="pc-icon-btn" title="Move up" aria-label="Move up" [disabled]="$first" (click)="moveHaServer($index, -1)">
+                        <pc-icon name="chevron-up" [size]="14"></pc-icon>
+                      </button>
+                      <button class="pc-icon-btn" title="Move down" aria-label="Move down" [disabled]="$last" (click)="moveHaServer($index, 1)">
+                        <pc-icon name="chevron-down" [size]="14"></pc-icon>
+                      </button>
+                    }
                     @if (srv.enabled) { <pc-status-dot [kind]="haServerConnected(srv.id) ? 'ok' : 'idle'" [size]="8"></pc-status-dot> }
                     <pc-toggle [value]="srv.enabled" (valueChange)="patchHaServer($index, 'enabled', $event)"></pc-toggle>
                     <button class="pc-btn ghost" (click)="removeHaServer($index)">

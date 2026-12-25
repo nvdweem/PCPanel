@@ -626,12 +626,12 @@ export class CommandFieldsComponent {
   /** Rendered literally in the help text (interpolating a string avoids Angular parsing the braces). */
   readonly valueToken = '{{ value }}';
 
-  // Auto-select the only Home Assistant server that is on when an action has none chosen yet, so
-  // single-server setups never have to pick. With several servers the user must choose explicitly.
+  // An action with no Home Assistant server chosen yet gets the first one that is on, which is the one the
+  // backend uses for it, so single-server setups never have to pick.
   private readonly _haAutoServer = effect(() => {
     if (this.def().integration !== 'homeassistant') return;
     const servers = (this.data.haServers.value() ?? []).filter(s => s.enabled);
-    if (!this.command()['server'] && servers.length === 1) {
+    if (!this.command()['server'] && servers.length) {
       this.set('server', servers[0].id);
     }
   });
@@ -674,11 +674,11 @@ export class CommandFieldsComponent {
     this.command.update(c => ({ ...c, actionId: id, actionName: name }));
   }
 
-  /** The selected server's Developer Tools → Actions page (single server auto-resolves), or null. */
+  /** The selected server's Developer Tools → Actions page (the first one that is on when none is chosen), or null. */
   readonly haBuildUrl = computed<string | null>(() => {
     const servers = (this.data.haServers.value() ?? []).filter(s => s.enabled);
     const sel = this.command()['server'];
-    const srv = servers.find(s => s.id === sel) ?? (servers.length === 1 ? servers[0] : undefined);
+    const srv = sel ? servers.find(s => s.id === sel) : servers[0];
     if (!srv?.url) return null;
     return srv.url.replace(/\/+$/, '') + '/config/developer-tools/action';
   });

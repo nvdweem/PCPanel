@@ -489,6 +489,19 @@ export class SettingsComponent {
     this.haToken.set('');
   }
 
+  /** The server actions without a chosen one use, marked once there is more than one. */
+  readonly haDefaultServer = computed(() => {
+    const servers = this.local()?.homeAssistantServers ?? [];
+    return servers.length > 1 ? servers.find(s => s.enabled)?.id : undefined;
+  });
+
+  moveHaServer(i: number, by: -1 | 1): void {
+    const list = [...(this.local()?.homeAssistantServers ?? [])];
+    if (!list[i] || !list[i + by]) return;
+    [list[i], list[i + by]] = [list[i + by], list[i]];
+    this.patch('homeAssistantServers', list);
+  }
+
   removeHaServer(i: number): void {
     const cur = this.local();
     if (!cur) return;

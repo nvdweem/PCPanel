@@ -54,6 +54,15 @@ class HomeAssistantServiceTest {
     }
 
     @Test
+    @DisplayName("an action without a server stays with the first one when another is added")
+    void addingAnotherKeepsTheFirst() {
+        var client = service(server("z-first", true), server("a-added", true)).resolve("");
+
+        assertNotNull(client);
+        assertEquals("z-first", client.getServer().id());
+    }
+
+    @Test
     @DisplayName("a saved server that does not say whether it is on, is on; off is kept")
     void savedServers() throws Exception {
         var mapper = new ObjectMapper();

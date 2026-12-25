@@ -2,6 +2,7 @@ package com.getpcpanel.integration.homeassistant;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -26,7 +27,7 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Owns the configured Home Assistant connections and is the single entry point the Home Assistant
  * commands use to talk to a server. Clients are rebuilt whenever the save file changes. A request
- * with no explicit server id resolves to the only server that is on when there is exactly one,
+ * with no explicit server id resolves to the first server that is on,
  * which is what lets single-server setups skip server selection entirely.
  */
 @Log4j2
@@ -69,9 +70,9 @@ public class HomeAssistantService {
     }
 
     /**
-     * Resolves the client to use for a command. A blank/{@code null} id auto-selects the single
-     * server that is on (the common case); with multiple servers an explicit id is required. A server
-     * that is off resolves to nothing.
+     * Resolves the client to use for a command. A blank/{@code null} id takes the first server that is
+     * on: new servers go to the end of the list, so adding one leaves those commands where they were.
+     * A server that is off resolves to nothing.
      */
     @Nullable
     public HomeAssistantClient resolve(@Nullable String serverId) {
@@ -79,7 +80,7 @@ public class HomeAssistantService {
             rebuild();
         }
         if (StringUtils.isBlank(serverId)) {
-            return clients.size() == 1 ? clients.values().iterator().next() : null;
+            return servers().stream().filter(s -> StringUtils.isNotBlank(s.id())).map(s -> clients.get(s.id())).filter(Objects::nonNull).findFirst().orElse(null);
         }
         return clients.get(serverId);
     }

@@ -195,6 +195,11 @@
 .pc-hint.err { color: var(--err-text); }
 
 // Discord: the numbered setup checklist.
+.ha-default {
+  margin-left: 8px; padding: 1px 7px; border-radius: var(--r-pill); font-size: 10.5px; font-weight: 400;
+  color: var(--accent-text); background: var(--accent-tint); border: 1px solid var(--accent-border);
+}
+
 .setup-steps {
   margin: 0; padding: 0; list-style: none; counter-reset: step;
   display: flex; flex-direction: column; gap: 10px;
