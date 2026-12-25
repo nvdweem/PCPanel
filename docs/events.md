@@ -95,6 +95,8 @@ up to date when you add or remove an event or an observer.
 | `ShowMainEvent` | `FileChecker`, `StatusNotifierItemImpl`, `TrayServiceWin`, `DBusMenuImpl`, `CommandOpenWebUi`, `StartupOnboarding` | `ShowMainService` (optional `redirect` lands the browser on a named in-app path, e.g. the tray's "Report a problem" → `/?report=1`) |
 | `OpenFolderEvent` | `TrayServiceWin`, `DBusMenuImpl` (tray "Open settings folder") | `ShowMainService` (reveals the folder in the OS file manager) |
 | `NewVersionAvailableEvent` | `VersionChecker` | (UI/notification consumers) |
+| `AgentRequestsChangedEvent` | `AgentRequests` (when what agents wait for the user to agree to changes) | `EventBroadcaster` (→ UI `agent_requests`, replayed to clients that connect later) |
+| `AgentChangedSettingsEvent` | `AgentEditor` (when an agent changes the curve library, or takes a change back) | `EventBroadcaster` (→ UI `settings_changed`, which reads the settings again) |
 | `AlertsLitEvent` | `AlertService` (when the notification lights showing change, previews included) | `EventBroadcaster` (→ UI `alerts_lit`, replayed to clients that connect later) |
 
 ---

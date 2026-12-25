@@ -1,4 +1,7 @@
-# PCPanel MCP server (dev-only)
+# PCPanel dev MCP server
+
+> This is about the **developer** server at `/mcp-dev`. The one at `/mcp`, with which a user's agent configures PCPanel,
+> is in every build and described under *Agents* in [`CLAUDE.md`](../CLAUDE.md).
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server that exposes the **running app's
 runtime state** and a **hardware-free test harness** to an agent — so you can introspect and validate
@@ -18,11 +21,11 @@ The tools are reachable **three ways** on the app's existing localhost server (`
    curl -s 127.0.0.1:7654/api/mcp/runtime-info | jq
    curl -s 127.0.0.1:7654/api/mcp                      # lists every endpoint
    ```
-2. **MCP Streamable HTTP** at `POST /mcp` — the standard MCP transport, a single HTTP endpoint
+2. **MCP Streamable HTTP** at `POST /mcp-dev` — the standard MCP transport, a single HTTP endpoint
    (JSON-RPC: `initialize` → `notifications/initialized` → `tools/list` / `tools/call`, carrying the
-   returned `Mcp-Session-Id` header). Register `http://127.0.0.1:7654/mcp` as a Streamable-HTTP MCP
+   returned `Mcp-Session-Id` header). Register `http://127.0.0.1:7654/mcp-dev` as a Streamable-HTTP MCP
    server in your client.
-3. **MCP over SSE** at `/mcp/sse` — the older SSE transport, for clients that only speak SSE.
+3. **MCP over SSE** at `/mcp-dev/sse` — the older SSE transport, for clients that only speak SSE.
 
 All three surfaces call the same code. The plain-REST one (1) exists precisely because connecting an
 MCP client to an app you just launched can be awkward — when in doubt, `curl /api/mcp/*`.
@@ -33,14 +36,14 @@ Nothing is built or wired unless you ask for it, at **two** levels:
 
 | Gate | Default | How to turn on | What it controls |
 | --- | --- | --- | --- |
-| Maven profile `mcp` (`-Dpcpanel.mcp=true`) | off | pass the flag on the build | Compiles `src/mcp/java` and adds the `quarkus-mcp-server-sse` dependency. Without it, **nothing** MCP exists in the build — the default/native/CI build is untouched. |
-| Build-time flag `pcpanel.mcp.dev` | `false` (`%dev` → `true`) | `quarkus:dev` turns it on automatically | Wires the **dev** tools (introspection, simulation, virtual devices). Future *non*-dev tools will omit this gate. |
+| Maven profile `mcp` (`-Dpcpanel.mcp=true`) | off | pass the flag on the build | Compiles `src/mcp/java`. Without it, no dev tool exists in the build. |
+| Build-time flag `pcpanel.mcp.dev` | `false` (`%dev` → `true`) | `quarkus:dev` turns it on automatically | Wires the **dev** tools (introspection, simulation, virtual devices). |
 
 The normal way to run it (dev mode turns the `dev` flag on for you):
 
 ```bash
 ./mvnw quarkus:dev -Dpcpanel.mcp=true
-# backend on :7654, MCP at /mcp/sse + /api/mcp, Angular on :4200
+# backend on :7654, MCP at /mcp-dev/sse + /api/mcp, Angular on :4200
 ```
 
 To exercise it without the Angular frontend (faster), add `-Dquarkus.quinoa.enabled=false`.
@@ -52,8 +55,7 @@ build-time property), e.g.:
 ./mvnw package -Dpcpanel.mcp=true -Dpcpanel.mcp.dev=true -Dquarkus.native.enabled=false
 ```
 
-The default build (`./mvnw package`, native, CI) passes neither flag, so the server is absent — no
-dependency, no endpoint, nothing reaches end users.
+The default build (`./mvnw package`, native, CI) passes neither flag, so no dev tool reaches end users.
 
 ## Tools
 
@@ -119,10 +121,5 @@ curl -s -XDELETE $BASE/virtual-device/deej:virtual
 ## Security
 
 Localhost-only (the app's HTTP server binds `127.0.0.1`). Gated off by default at the Maven level, so
-the shipped native build contains no MCP code, no extension, and no endpoint. Never enable it in a
-build intended for end users.
-
-The startup log emits `CORS filter must be enabled for Streamable HTTP MCP server endpoints` — this is
-harmless here: agents call these endpoints with `curl`/a native MCP client (not a browser), so CORS is
-not involved. Only enable `quarkus.http.cors.enabled=true` if you specifically need to drive the
-Streamable HTTP transport from a web page.
+the shipped native build contains none of these tools. Never enable it in a build intended for end users.
+Like the API, `/mcp-dev` needs the UI's session where `pcpanel.http.require-session` is on (it is off in dev mode).

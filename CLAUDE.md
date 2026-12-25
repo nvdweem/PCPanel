@@ -447,7 +447,7 @@ fields, secret header and URL query values; removed, never masked, since an impo
 Home Assistant server ids, writes Windows endpoint ids as the device's name, and leaves out Discord actions naming a member or
 channel unless they are kept (a blank Discord target means "yourself"). `SetupImporter` treats a setup as untrusted: 512 KiB,
 format and target checked, every `_type` must be a registered command (Jackson alone tolerates unknown ones), controls the
-device lacks skipped, and actions that run things on the PC (`RUNS_THINGS`) listed, with what they send, type or run, for a
+device lacks skipped, and actions that run things on the PC (`RunsThings`) listed, with what they send, type or run, for a
 confirm (`?confirmed=true`). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
 is still one; a bare class name is no action id and is refused. Audio devices named in a setup become the id of the
 connected device of that name on apply. A relative control of kind `wheel` turns endlessly (its position wraps) unless it was
@@ -878,7 +878,7 @@ to `GET /api/auth/bootstrap` (`AuthResource`), which swaps it for a session toke
 `HttpOnly; SameSite=Strict; Path=/` cookie and redirects to `/` (dropping the nonce from the URL). So
 the long-lived secret never transits a URL/command line, and `SameSite=Strict` is what stops the
 auto-attached cookie from reintroducing CSRF. `SessionAuthFilter` (one order behind `LocalHttpGuard`)
-requires a valid cookie on every `/api/**`, `/ws/**` + `/mcp/**` (the dev-only MCP server) request (bootstrap exempted; static shell left
+requires a valid cookie on every `/api/**`, `/ws/**` + `/mcp-dev/**` (the dev-only MCP server) request (bootstrap exempted; static shell left
 open — it holds no secret); `EventWebSocket.onOpen` re-checks it on the WS handshake. **The gate must
 decide on the same path form the router dispatches on**, or it is a full auth bypass: it keys off
 `ctx.normalizedPath()` (which collapses `.`/`..` segments and repeated slashes) with matrix parameters
@@ -894,6 +894,30 @@ so `quarkus:dev` and a standalone Angular dev server work without the handshake)
 fully closes the *website* vector and stops *opportunistic* local processes; it is **not** sound against
 a same-user process that specifically targets the app (it can read the served page/cookie files/command
 lines), which remains out of scope — defeating a same-user attacker on a desktop is not achievable.
+
+**Agents (`agent/`, MCP at `/mcp`):** an AI agent on this computer can configure PCPanel. The server is in every build
+(`quarkus-mcp-server-http`, the default MCP server; the dev tools are the server `dev` at `/mcp-dev`), and getting in takes
+three things the user does: the switch in Settings → Agents (MCP), a key made there, and allowing the agent in a dialog the
+first time it connects. `SessionAuthFilter.guardAgents` lets a request to `/mcp/**` through only with the switch on and
+the key as bearer token (`AgentAccess`; `${pcpanel.root}/agent-access.properties` holds the key's SHA-256 and the agents let
+in; it is registered whatever `require-session` says, and the key opens nothing under `/api`, where the user's answers
+go in). `AgentDoor` (an `InitialCheck`) holds a new agent's connection up to 20 s for the user's answer, and every tool
+asks it again (`agent(connection)`), so removing an agent cuts off its open sessions. An agent is known by the name it
+gives itself, so the name tells agents apart and the key keeps others out. `AgentRequests` keeps what waits for the
+user, in memory only.
+- `AgentTools` are the tools, thin over `AgentEditor` (changes: one lock, each its own undo step through
+  `SaveService.checkpoint`, made with `DeviceResource`'s methods so open pages follow), `AgentPlaces`, `AgentLighting` and
+  `AgentChoices` (what a field can be set to now, from the UI's own resources). *Undo* takes back only the agent's own last
+  step, by its identity (`SaveService.undo(Object)`). A tool that changes things must go through `AgentEditor`.
+- **What each action and setting is** stands in `src/main/resources/agent/fields.json`, read by `ActionCatalog`, which checks
+  what an agent sends against it and fills in defaults. A new command, field, option or setting needs an entry:
+  `ActionCatalogTest` fails without one.
+- **An action that runs things on this PC** (`profile/setup/RunsThings`, shared with importing a setup) is never saved
+  right away: `ActionText.addedRuns` compares a slot before and after, nested actions included, and any such action that is
+  new, changed or moved elsewhere makes the change wait (`AgentRequests.hold`) with the full text of what runs. Once allowed
+  it is made only if the slot is still as it was. A new command that runs or sends something belongs in `RunsThings.IDS`.
+- **Agents never see credentials:** `CommandSecrets.hide` blanks them per action (as setups do, and text a keystroke or the
+  clipboard holds), names the fields in `hidden`, and such a field can't be changed. Settings of integrations have no tool.
 
 **Integrations (`integration/*` — command-providing features only):** the external connectors
 `integration/obs/` (OBS websocket), `voicemeeter/` (JNA), `wavelink/` + `dev/niels/wavelink/` (Elgato
@@ -1166,12 +1190,12 @@ running on Windows against PCPanel hardware.
 
 ## MCP server (dev introspection + hardware-free test harness)
 
-There is an optional **MCP server** (`com.getpcpanel.mcp`, source root `src/mcp/java`) that exposes the
+Apart from the agents' server above there is an optional **dev MCP server** (`com.getpcpanel.mcp`, source root `src/mcp/java`) that exposes the
 running app's runtime state and a hardware-free test harness (synthetic input, virtual devices,
 audio-state read, log/error access). It is **off by default and never in the shipped build**. Run it in
 dev with `./mvnw quarkus:dev -Dpcpanel.mcp=true` — then reach the tools either as **plain REST** under
 `http://127.0.0.1:7654/api/mcp/*` (just `curl`, no MCP client — start at `GET /api/mcp`) or as an **MCP
-SSE** server at `http://127.0.0.1:7654/mcp/sse`. Two build-time gates: the Maven `mcp` profile
+SSE** server at `http://127.0.0.1:7654/mcp-dev/sse`. Two build-time gates: the Maven `mcp` profile
 (`-Dpcpanel.mcp=true`) compiles it in at all; `pcpanel.mcp.dev` (on in `%dev`) wires the dev tools.
 Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
 
