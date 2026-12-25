@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
@@ -27,6 +28,9 @@ import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
+import com.getpcpanel.integration.streamdeck.StreamDeckMuteResolver;
+import com.getpcpanel.integration.streamdeck.StreamDeckStates;
+import com.getpcpanel.integration.streamdeck.command.CommandStreamDeckAction;
 import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
@@ -176,6 +180,21 @@ class FeedbackServiceTest {
         service.refresh();
 
         assertEquals(LightState.on, outputs.lights.get(PLAY));
+    }
+
+    @Test
+    void lightFollowsAStreamDeckAction() {
+        var states = Mockito.mock(StreamDeckStates.class);
+        resolvers.add(new StreamDeckMuteResolver(states));
+        profile.setButtonData(PLAY, commands(new CommandStreamDeckAction("mute", "Toggle Mute", 0)));
+
+        Mockito.when(states.stateOf("mute")).thenReturn(Optional.of(0));
+        service.refresh();
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+
+        Mockito.when(states.stateOf("mute")).thenReturn(Optional.of(1));
+        service.refresh();
+        assertEquals(LightState.off, outputs.lights.get(PLAY));
     }
 
     @Test

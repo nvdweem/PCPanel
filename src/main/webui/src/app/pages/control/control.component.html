@@ -105,7 +105,7 @@
             <ng-container *ngTemplateOutlet="notificationsBlock; context: { $implicit: 'outputs' }"></ng-container>
             @if (examplesOpen() && hasCondition()) {
               <ul class="examples">
-                @for (ex of conditionExamples; track ex.template) {
+                @for (ex of conditionExamples(); track ex.template) {
                   <li class="ex">
                     <div class="ex-text"><code class="ex-code">{{ ex.template }}</code><span>{{ ex.text }}</span></div>
                     <button type="button" class="pc-btn ghost icon small" title="Copy" [attr.aria-label]="'Copy ' + ex.template" (click)="copyExample(ex.template)">

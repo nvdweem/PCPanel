@@ -254,7 +254,7 @@ type Cmd = Record<string, any>;
                   <div class="flabel">On state</div>
                   <pc-select [block]="true" [options]="streamDeckStates()" [value]="val('onState')"
                              (valueChange)="set('onState', $event)"></pc-select>
-                  <div class="bands-hint focus-hint">Now {{ action.states[action.state] }}. In its on state the button's light is on, or has the color of <i>Change color when muted</i>.</div>
+                  <div class="bands-hint focus-hint">Now {{ action.states[action.state] }}. In its on state the button's light @if (colorLights()) { has the <i>Muted color</i>: turn on <i>Change color when muted</i> on the Color tab. } @else { is on. }</div>
                 </div>
               }
             }
@@ -387,7 +387,7 @@ type Cmd = Record<string, any>;
                             </div>
                             @if (bandExpanded() === bandKey(bi, ci) && bandCmdDef(cmd); as cdef) {
                               <div class="bai-body">
-                                <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setBandCmd(bi, ci, $event)" slotKind="button" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
+                                <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setBandCmd(bi, ci, $event)" slotKind="button" [profiles]="profiles()" [colorLights]="colorLights()" [templateContext]="templateContext()"></pc-command-fields>
                               </div>
                             }
                           </div>
@@ -428,7 +428,7 @@ type Cmd = Record<string, any>;
                           </div>
                           @if (bandExpanded() === side.key + ':' + ci && bandCmdDef(cmd); as cdef) {
                             <div class="bai-body">
-                              <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd(side.key, ci, $event)" slotKind="button" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
+                              <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd(side.key, ci, $event)" slotKind="button" [profiles]="profiles()" [colorLights]="colorLights()" [templateContext]="templateContext()"></pc-command-fields>
                             </div>
                           }
                         </div>
@@ -455,7 +455,7 @@ type Cmd = Record<string, any>;
                       </div>
                       @if (bandExpanded() === $any(f).key + ':' + ci && bandCmdDef(cmd); as cdef) {
                         <div class="bai-body">
-                          <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd($any(f).key, ci, $event)" [slotKind]="$any(f).commandKind" [profiles]="profiles()" [templateContext]="templateContext()"></pc-command-fields>
+                          <pc-command-fields [def]="cdef" [command]="cmd" (commandChange)="setNestedCmd($any(f).key, ci, $event)" [slotKind]="$any(f).commandKind" [profiles]="profiles()" [colorLights]="colorLights()" [templateContext]="templateContext()"></pc-command-fields>
                         </div>
                       }
                     </div>
@@ -675,18 +675,10 @@ export class CommandFieldsComponent {
 
   /** What to do next in Stream Deck before an action can be picked or pressed; null when nothing. */
   readonly streamDeckHint = computed<string | null>(() => {
-    const deck = this.data.streamDeck.value();
-    switch (deck?.state) {
-      case undefined: return null;
-      case 'notInstalled': return 'Install Stream Deck 8.0 or newer to choose from its actions.';
-      case 'notRunning': return 'Start the Stream Deck app to choose from its actions.';
-      case 'deckOff': return 'In Stream Deck, open Preferences → AI and turn on Enable MCP Deck. Then put the actions you want here on it.';
-      case 'unavailable': return 'Waiting for the Stream Deck app to answer.';
-      default: break;
-    }
-    if (!deck!.actions.length) return 'Put an action on the MCP Deck in Stream Deck and it shows up here.';
+    const next = this.data.streamDeckNextStep();
     const chosen = this.command()['actionId'];
-    return chosen && !deck!.actions.some(a => a.id === chosen) ? 'This action was taken off the MCP Deck. Choose another, or put it back in Stream Deck.' : null;
+    if (next || !chosen || !this.data.streamDeckConnected() || this.streamDeckAction()) return next;
+    return 'This action was taken off the MCP Deck. Choose another, or put it back in Stream Deck.';
   });
 
   setStreamDeckAction(id: string): void {

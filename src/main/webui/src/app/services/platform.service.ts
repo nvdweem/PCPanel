@@ -2,13 +2,13 @@ import { computed, Injectable } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { safeResource } from './safe-resource';
 
-interface PlatformInfo { os: string; voicemeeter: boolean; waveLink: boolean; sonar: boolean; flatpak: boolean; autoUpdate: boolean; version: string; branch?: string | null; commit?: string | null; }
+interface PlatformInfo { os: string; voicemeeter: boolean; waveLink: boolean; sonar: boolean; streamDeck: boolean; flatpak: boolean; autoUpdate: boolean; version: string; branch?: string | null; commit?: string | null; }
 
 /**
  * Platform capabilities reported by the BACKEND (the machine the device + native
  * integrations actually run on) — not the browser, since the UI can be opened
  * from another device on the network. Drives hiding of platform-specific
- * integrations (Voicemeeter and Sonar = Windows only; Wave Link = Windows/macOS only).
+ * integrations (Voicemeeter, Sonar and Stream Deck = Windows only; Wave Link = Windows/macOS only).
  */
 @Injectable({ providedIn: 'root' })
 export class PlatformService {
@@ -25,6 +25,7 @@ export class PlatformService {
   readonly voicemeeterSupported = computed(() => this.info.value()?.voicemeeter ?? true);
   readonly waveLinkSupported = computed(() => this.info.value()?.waveLink ?? true);
   readonly sonarSupported = computed(() => this.info.value()?.sonar ?? true);
+  readonly streamDeckSupported = computed(() => this.info.value()?.streamDeck ?? true);
   /** True on an installed Windows build, where the app can download + run the installer itself; else the UI links to the release download page. Default false until the backend answers. */
   readonly autoUpdate = computed(() => this.info.value()?.autoUpdate ?? false);
   /** True only inside the Flatpak sandbox, where Discord's IPC socket is visible only if Discord was already running at launch. Default false until the backend answers. */

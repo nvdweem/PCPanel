@@ -4111,6 +4111,7 @@
   "sliderRollingAverage" : 27,
   "sendOnlyIfDelta" : 26,
   "workaroundsOnlySliders" : true,
+  "streamDeckEnabled" : true,
   "oscEnabled" : true,
   "oscListenPort" : 15,
   "oscConnections" : [ {

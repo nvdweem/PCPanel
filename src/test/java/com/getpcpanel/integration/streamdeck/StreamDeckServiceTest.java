@@ -48,20 +48,33 @@ class StreamDeckServiceTest {
         return new FakeApp(new StreamDeckApp.Found(true, SERVER), servers);
     }
 
+    private static StreamDeckService service(StreamDeckApp app) {
+        return new StreamDeckService(app, () -> true);
+    }
+
+    @Test
+    void switchedOffItStartsNothing() {
+        var app = running();
+        var service = new StreamDeckService(app, () -> false);
+        assertEquals(StreamDeckState.disabled, service.deck().state());
+        service.pressNow("a", "Mute");
+        assertEquals(0, app.starts);
+    }
+
     @Test
     void saysWhatIsMissing() throws Exception {
-        assertEquals(StreamDeckState.notInstalled, new StreamDeckService(new FakeApp(new StreamDeckApp.Found(true, Optional.empty()))).deck().state());
-        assertEquals(StreamDeckState.notRunning, new StreamDeckService(new FakeApp(new StreamDeckApp.Found(false, SERVER))).deck().state());
-        assertEquals(StreamDeckState.unavailable, new StreamDeckService(running()).deck().state());
+        assertEquals(StreamDeckState.notInstalled, service(new FakeApp(new StreamDeckApp.Found(true, Optional.empty()))).deck().state());
+        assertEquals(StreamDeckState.notRunning, service(new FakeApp(new StreamDeckApp.Found(false, SERVER))).deck().state());
+        assertEquals(StreamDeckState.unavailable, service(running()).deck().state());
         var off = new FakeStreamDeck(tool -> FakeStreamDeck.error("No AI device found"));
-        assertEquals(StreamDeckState.deckOff, new StreamDeckService(running(off)).deck().state());
+        assertEquals(StreamDeckState.deckOff, service(running(off)).deck().state());
     }
 
     @Test
     void oneConnectionServesTheListAndPresses() throws Exception {
         var server = new FakeStreamDeck(tool -> "action_execute".equals(tool) ? FakeStreamDeck.OK : FakeStreamDeck.TWO_ACTIONS);
         var app = running(server);
-        var service = new StreamDeckService(app);
+        var service = service(app);
         assertEquals(StreamDeckState.ready, service.deck().state());
         service.pressNow("a", "Mute");
         assertEquals(1, app.starts);
@@ -72,7 +85,7 @@ class StreamDeckServiceTest {
     void anExpiredSessionIsRenewedAndThePressRepeated() throws Exception {
         var expired = new FakeStreamDeck(tool -> FakeStreamDeck.error("error: unknown_generation_id"));
         var fresh = new FakeStreamDeck(tool -> FakeStreamDeck.OK);
-        new StreamDeckService(running(expired, fresh)).pressNow("a", "Mute");
+        service(running(expired, fresh)).pressNow("a", "Mute");
         assertEquals(List.of("action_execute:a"), fresh.calls);
     }
 
@@ -80,7 +93,7 @@ class StreamDeckServiceTest {
     void aFailedPressIsNotRepeatedButTheNextOneReconnects() throws Exception {
         var broken = new FakeStreamDeck(tool -> FakeStreamDeck.error("Something else"));
         var fresh = new FakeStreamDeck(tool -> FakeStreamDeck.OK);
-        var service = new StreamDeckService(running(broken, fresh));
+        var service = service(running(broken, fresh));
         service.pressNow("a", "Mute");
         assertEquals(List.of(), fresh.calls);
         service.pressNow("a", "Mute");

@@ -909,6 +909,39 @@
           </div>
         }
 
+        <!-- ── STREAM DECK ──────────────────────────────────────────────────── -->
+        @case ('streamdeck') {
+          <h2 class="page-title">
+            Stream Deck
+            @if (platform.streamDeckSupported() && streamDeckTabStatus(); as st) { <pc-status-dot [kind]="st" [size]="8"></pc-status-dot> }
+          </h2>
+
+          @if (!platform.streamDeckSupported()) {
+            <div class="pc-hint platform-note">{{ platformNote('streamdeck') }} These settings are shown for reference and can't be used on this host.</div>
+          }
+          <div class="pc-card pad stack" [class.disabled-block]="!platform.streamDeckSupported()">
+            <div class="row">
+              <div class="row-text">
+                <div class="row-label">Enable</div>
+                <div class="row-sub">Buttons can press actions in the Elgato Stream Deck app (8.0 or newer), including those of its plugins</div>
+              </div>
+              <pc-toggle [value]="s.streamDeckEnabled" [disabled]="!platform.streamDeckSupported()" (valueChange)="patch('streamDeckEnabled', $event)"></pc-toggle>
+            </div>
+            @if (s.streamDeckEnabled && streamDeckState() && streamDeckState() !== 'disabled') {
+              <div class="row">
+                <div class="row-text">
+                  <div class="row-label">Status</div>
+                  <div class="row-sub">
+                    @if (streamDeckNextStep(); as step) { {{ step }} }
+                    @else { Connected. On the MCP Deck: {{ streamDeckActions() }} }
+                  </div>
+                </div>
+                <pc-status-dot [kind]="streamDeckTabStatus()" [size]="8"></pc-status-dot>
+              </div>
+            }
+          </div>
+        }
+
         <!-- ── OVERLAY (showcase) ──────────────────────────────────────────── -->
         @case ('overlay') {
           <h2 class="page-title">Overlay</h2>

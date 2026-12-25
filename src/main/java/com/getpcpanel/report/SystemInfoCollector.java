@@ -76,6 +76,7 @@ public class SystemInfoCollector {
         out.append("\nIntegrations enabled\n");
         append(out, "obs", String.valueOf(save.isObsEnabled()));
         append(out, "voicemeeter", String.valueOf(save.isVoicemeeterEnabled()));
+        append(out, "streamDeck", String.valueOf(save.isStreamDeckEnabled()));
         append(out, "osc", String.valueOf(save.isOscEnabled()));
         append(out, "wave link", String.valueOf(save.getWaveLink() != null && save.getWaveLink().enabled()));
         append(out, "mqtt", String.valueOf(save.getMqtt() != null && save.getMqtt().enabled()));

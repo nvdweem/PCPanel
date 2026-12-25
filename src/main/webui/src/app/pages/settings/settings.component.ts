@@ -40,7 +40,7 @@ const SONAR_MAX_RATE = 25;
 /** Above this rate the Update rate row warns about SteelSeries GG's CPU use. */
 const SONAR_HIGH_CPU_RATE = 20;
 
-type TabId = 'general' | 'curves' | 'focusoverride' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'overlay' | 'debug';
+type TabId = 'general' | 'curves' | 'focusoverride' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'streamdeck' | 'overlay' | 'debug';
 interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter' | 'wavelink'; supported?: boolean; }
 
 @Component({
@@ -159,6 +159,7 @@ export class SettingsComponent {
     { id: 'mqtt', label: 'MQTT' },
     { id: 'homeassistant', label: 'Home Assistant' },
     { id: 'sonar', label: 'SteelSeries Sonar' },
+    { id: 'streamdeck', label: 'Stream Deck' },
     { id: 'debug', label: 'Debug' },
   ];
 
@@ -169,6 +170,7 @@ export class SettingsComponent {
     if (id === 'voicemeeter') return this.platform.voicemeeterSupported();
     if (id === 'wavelink') return this.platform.waveLinkSupported();
     if (id === 'sonar') return this.platform.sonarSupported();
+    if (id === 'streamdeck') return this.platform.streamDeckSupported();
     return true;
   }
 
@@ -176,6 +178,7 @@ export class SettingsComponent {
     if (id === 'voicemeeter') return 'Voicemeeter is only available on Windows.';
     if (id === 'wavelink') return 'Elgato Wave Link is only available on Windows and macOS.';
     if (id === 'sonar') return 'SteelSeries Sonar is only available on Windows.';
+    if (id === 'streamdeck') return 'Elgato Stream Deck actions are only available on Windows.';
     return '';
   }
 
@@ -215,6 +218,13 @@ export class SettingsComponent {
     this.integrations.sonarConnected() ? 'ok' : this.integrations.sonarLoading() ? 'connecting' : 'idle');
   // Exposed for the template (the injected integrations service is private).
   readonly sonarStatusValue = computed(() => this.integrations.sonarStatus.value());
+
+  // Exposed for the template (the injected integrations service is private).
+  readonly streamDeckState = computed(() => this.integrations.streamDeck.value()?.state);
+  readonly streamDeckActions = computed(() => this.integrations.streamDeck.value()?.actions.map(a => a.name).join(', ') ?? '');
+  readonly streamDeckNextStep = this.integrations.streamDeckNextStep;
+  readonly streamDeckTabStatus = computed<StatusKind>(() =>
+    this.integrations.streamDeckConnected() ? 'ok' : this.integrations.streamDeck.status() === 'loading' ? 'connecting' : 'idle');
 
   // Discord settings (not part of SettingsDto): enable + client id/secret. Edited in a local draft and
   // saved explicitly (credentials shouldn't PUT on every keystroke); status comes from the live endpoint.
@@ -306,6 +316,14 @@ export class SettingsComponent {
         stopSonarRefresh();
       }
     });
+    // The rail's dot needs Stream Deck's state once; its tab follows it, so each step done in Stream Deck shows up.
+    effect(onCleanup => {
+      if (!this.platform.streamDeckSupported() || !this.settings.value()?.streamDeckEnabled) return;
+      untracked(() => this.integrations.refreshStreamDeck());
+      if (this.activeTab() !== 'streamdeck') return;
+      const timer = setInterval(() => this.integrations.refreshStreamDeck(), 2000);
+      onCleanup(() => clearInterval(timer));
+    });
     inject(DestroyRef).onDestroy(() => {
       this.savedOverlayPreview.dispose();
       this.editedOverlayPreview.dispose();
@@ -361,6 +379,7 @@ export class SettingsComponent {
       case 'mqtt': return this.mqttTabStatus();
       case 'homeassistant': return this.haTabStatus();
       case 'sonar': return this.platform.sonarSupported() ? this.sonarTabStatus() : 'disabled';
+      case 'streamdeck': return this.platform.streamDeckSupported() ? this.streamDeckTabStatus() : 'disabled';
       default: return null;
     }
   }

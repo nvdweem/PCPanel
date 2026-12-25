@@ -81,6 +81,20 @@ export class IntegrationDataService {
   // Stream Deck's MCP server
   private readonly streamDeckWanted = signal(false);
   readonly streamDeck = safeResource(httpResource<StreamDeckDto>(() => this.streamDeckWanted() ? '/api/streamdeck' : undefined));
+  readonly streamDeckConnected = computed(() => this.streamDeck.value()?.state === 'ready');
+  /** What to do next before Stream Deck's actions can be used; null when nothing, or not known yet. */
+  readonly streamDeckNextStep = computed<string | null>(() => {
+    const deck = this.streamDeck.value();
+    switch (deck?.state) {
+      case 'disabled': return 'Turn on Stream Deck in Settings → Stream Deck to choose from its actions.';
+      case 'notInstalled': return 'Install Stream Deck 8.0 or newer to choose from its actions.';
+      case 'notRunning': return 'Start the Stream Deck app to choose from its actions.';
+      case 'deckOff': return 'In Stream Deck, open Preferences → AI and turn on Enable MCP Deck. Then put the actions you want here on it.';
+      case 'unavailable': return 'Waiting for the Stream Deck app to answer.';
+      case 'ready': return deck!.actions.length ? null : 'Put an action on the MCP Deck in Stream Deck and it shows up here.';
+      default: return null;
+    }
+  });
 
   // ── Honest connection state (frontend-only) ─────────────────────────────────
   // OBS returns data ONLY while it is actually connected (empty otherwise), so

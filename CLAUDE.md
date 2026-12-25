@@ -933,13 +933,13 @@ MCP server the Stream Deck app ships since 8.0 (`streamdeck-mcp.exe`, JSON-RPC o
 plugin. Hosting plugins ourselves was rejected: many manifests are encrypted, HTML plugins and settings pages need a browser,
 and Stream Deck dials are endless encoders. Stream Deck only lists and presses actions on its *MCP Deck* (a virtual deck the
 user turns on in Preferences → AI, not the ordinary Virtual Stream Deck), and only keys, not dials. That server can also
-change and delete profiles; `StreamDeckClient` only calls `action_list_executable` and `action_execute`. The server is started
-when a button or the action editor first needs it (connecting takes ~25 ms, a press ~5 ms) and exits when its stdin closes. A press is
+change and delete profiles; `StreamDeckClient` only calls `action_list_executable` and `action_execute`. The integration is off until
+switched on (`Save.streamDeckEnabled`, Settings → Stream Deck). The server is started when a button or the action editor first needs it (connecting takes ~25 ms, a press ~5 ms) and exits when its stdin closes. A press is
 repeated only when Stream Deck refused it for an expired session, because after any other failure it may already have run.
 Errors are told apart by their text (`No AI device found` = MCP Deck off). Action ids are stored in Stream Deck's profile file.
-Lights follow an action's state through `StreamDeckMuteResolver`, for muted colors and template buttons alike. Stream Deck sends
+Lights follow an action's state through `StreamDeckMuteResolver`, for muted colors and template buttons alike, and `{{ streamDeck.… }}` (`StreamDeckTemplateNamespace`) gives lights and displays the same states. Stream Deck sends
 no change notifications, over stdio nor HTTP (`resources/subscribe` succeeds and stays silent), and gives an action's default icon and title rather than
-what the plugin draws, so `StreamDeckStates` reads the deck twice a second, only while a light asks, plus right after a press. Which state
+what the plugin draws, so `StreamDeckStates` reads the deck twice a second, only while a light or text asks, plus right after a press. Which state
 means "on" differs per plugin, hence the command's `onState`.
 
 **macOS media buttons (`integration/keyboard/platform/osx/`):** play/pause, next and previous post the system media
@@ -957,7 +957,7 @@ YAML flow maps, Home Assistant Jinja and Qute's built-in namespaces (`config:`, 
 Functions are `@EngineConfiguration` resolvers in `TemplateFunctions` (one implementation serves the app
 engine and the bare-engine unit tests). Variables: `CoreTemplateVariables` (`value`, `percent`, `raw`,
 `name`, `muted`, `device`, `profile`, `control`, `focusApp`) plus one `TemplateNamespace` bean per
-integration (`wl`, `audio`, `obs`, `vm`, `discord`, `mqtt`, `ha`, `sonar`) exposing its live state as views and a
+integration (`wl`, `audio`, `obs`, `vm`, `discord`, `mqtt`, `ha`, `sonar`, `streamDeck`) exposing its live state as views and a
 `target` for what the control acts on. Rules for a namespace:
 - **Accessors read state the app already holds** — no I/O, no process launch, no blocking lock: the overlay
   renders on the HID input thread. That is why OBS offers only connection + source mute (its scenes/volumes

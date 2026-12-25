@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.streamdeck;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -9,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 
+import com.getpcpanel.integration.streamdeck.StreamDeckService.Deck;
 import com.getpcpanel.integration.volume.mutecolor.MuteOverridesDirtyEvent;
 import com.getpcpanel.util.concurrent.AppThreads;
 
@@ -21,8 +23,8 @@ import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
 
 /**
- * The state each action on the MCP Deck is in, for the lights that follow one. Stream Deck reports no changes (it
- * accepts a subscription and then stays silent), so the whole deck is read twice a second, only while a light asks.
+ * What is on the MCP Deck and the state each action is in, for the lights and displays that show it. Stream Deck reports no changes (it
+ * accepts a subscription and then stays silent), so the whole deck is read twice a second, only while one of them asks.
  *
  * <p>The muted colors ask only when something changed, so after {@link #RENEW_MILLIS} without a question they are
  * made to ask again; when nothing does, reading stops until the next question.
@@ -35,12 +37,14 @@ public class StreamDeckStates {
     static final long RETRY_MILLIS = 5_000;
     static final long RENEW_MILLIS = 30_000;
     private static final long STOP = -1;
+    private static final Deck UNKNOWN = new Deck(StreamDeckState.unavailable, List.of());
 
     private final StreamDeckService streamDeck;
     private final Event<MuteOverridesDirtyEvent> changed;
     private final LongSupplier clock;
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(AppThreads.factory("stream-deck-states", true));
     private final AtomicBoolean reading = new AtomicBoolean();
+    private volatile Deck deck = UNKNOWN;
     private volatile Map<String, Integer> states = Map.of();
     private volatile long lastAsked;
     /** Only touched on the timer's thread. */
@@ -62,9 +66,19 @@ public class StreamDeckStates {
      * deck, or before the first read. Never blocks.
      */
     public Optional<Integer> stateOf(String actionId) {
+        ask();
+        return Optional.ofNullable(states.get(actionId));
+    }
+
+    /** The deck as it was last read; empty before the first read. Never blocks. */
+    public Deck deck() {
+        ask();
+        return deck;
+    }
+
+    private void ask() {
         lastAsked = clock.getAsLong();
         start();
-        return Optional.ofNullable(states.get(actionId));
     }
 
     /** Reads right after a press, once the plugin has had time to react, so the light follows the button at once. */
@@ -102,6 +116,7 @@ public class StreamDeckStates {
     long tick() {
         var idle = idleMillis();
         if (idle > 2 * RENEW_MILLIS) {
+            deck = UNKNOWN;
             states = Map.of();
             return STOP;
         }
@@ -116,7 +131,7 @@ public class StreamDeckStates {
 
     /** Returns whether the deck could be read. */
     private boolean read() {
-        var deck = streamDeck.deck();
+        deck = streamDeck.deck();
         var now = StreamEx.of(deck.actions()).filter(action -> action.states().size() > 1).toMap(StreamDeckAction::id, StreamDeckAction::state);
         if (!now.equals(states)) {
             states = Map.copyOf(now);

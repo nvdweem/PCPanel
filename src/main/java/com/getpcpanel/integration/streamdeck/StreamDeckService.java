@@ -6,9 +6,12 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.SaveService.SaveEvent;
 import com.getpcpanel.util.concurrent.AppThreads;
 
 import dev.niels.streamdeck.StreamDeckAction;
@@ -17,12 +20,13 @@ import dev.niels.streamdeck.StreamDeckException;
 import dev.niels.streamdeck.StreamDeckException.Reason;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Presses actions on Stream Deck's MCP Deck, through the MCP server the Stream Deck app ships. Nothing runs until a
- * button or the action editor first asks for it; connecting takes some tens of milliseconds, so a connection that
+ * Presses actions on Stream Deck's MCP Deck, through the MCP server the Stream Deck app ships. Nothing runs while the
+ * integration is switched off, nor until a button or the action editor first asks for it; connecting takes some tens of milliseconds, so a connection that
  * ended (Stream Deck was closed) is simply made again on the next use.
  */
 @Log4j2
@@ -31,13 +35,26 @@ public class StreamDeckService {
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
 
     private final StreamDeckApp app;
+    private final BooleanSupplier enabled;
     /** Presses run here in order, so a Stream Deck that does not answer never holds up the command thread. */
     private final ExecutorService presses = Executors.newSingleThreadExecutor(AppThreads.factory("stream-deck-press", true));
     @Nullable private StreamDeckClient client;
 
     @Inject
-    public StreamDeckService(StreamDeckApp app) {
+    public StreamDeckService(StreamDeckApp app, SaveService saveService) {
+        this(app, () -> saveService.get().isStreamDeckEnabled());
+    }
+
+    StreamDeckService(StreamDeckApp app, BooleanSupplier enabled) {
         this.app = app;
+        this.enabled = enabled;
+    }
+
+    /** Switching the integration off ends the connection, once a press that is under way is done. */
+    void onSaveChanged(@Observes SaveEvent event) {
+        if (!event.save().isStreamDeckEnabled() && !presses.isShutdown()) {
+            presses.execute(this::disconnect);
+        }
     }
 
     /** What the MCP Deck holds now; {@code actions} is empty unless {@code state} is {@link StreamDeckState#ready}. */
@@ -100,6 +117,9 @@ public class StreamDeckService {
     }
 
     private StreamDeckClient connected() throws StreamDeckException, NotAvailableException {
+        if (!enabled.getAsBoolean()) {
+            throw new NotAvailableException(StreamDeckState.disabled);
+        }
         if (client != null && client.isOpen()) {
             return client;
         }
@@ -119,7 +139,7 @@ public class StreamDeckService {
         }
     }
 
-    private void disconnect() {
+    private synchronized void disconnect() {
         if (client != null) {
             client.close();
             client = null;
@@ -129,9 +149,7 @@ public class StreamDeckService {
     @PreDestroy
     void stop() {
         presses.shutdownNow();
-        synchronized (this) {
-            disconnect();
-        }
+        disconnect();
     }
 
     /** There is no Stream Deck to talk to. */

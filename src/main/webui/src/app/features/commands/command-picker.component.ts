@@ -196,8 +196,7 @@ export class CommandPickerComponent {
       case 'wavelink': return this.integrations.waveLinkSettings.hasValue() ? this.integrations.waveLinkSettings.value().enabled : true;
       case 'discord': return this.integrations.discordStatus.hasValue() ? this.integrations.discordStatus.value().enabled : true;
       case 'sonar': return this.integrations.sonarStatus.hasValue() ? this.integrations.sonarStatus.value().enabled : true;
-      // Nothing to switch on: it is there when the Stream Deck app is.
-      case 'streamdeck': return this.integrations.streamDeck.hasValue() && this.integrations.streamDeck.value().state !== 'notInstalled';
+      case 'streamdeck': return s?.streamDeckEnabled ?? true;
       default: return true;
     }
   }
@@ -206,13 +205,15 @@ export class CommandPickerComponent {
   private integrationStatus(integration: Integration): { status?: Status; statusText?: string; offline: boolean; unsupported?: boolean } {
     if ((integration === 'voicemeeter' && !this.platform.voicemeeterSupported())
       || (integration === 'wavelink' && !this.platform.waveLinkSupported())
-      || (integration === 'sonar' && !this.platform.sonarSupported())) {
+      || (integration === 'sonar' && !this.platform.sonarSupported())
+      || (integration === 'streamdeck' && !this.platform.streamDeckSupported())) {
       return { offline: false, unsupported: true, statusText: 'unavailable' };
     }
     if (integration === 'streamdeck') {
       switch (this.integrations.streamDeck.value()?.state) {
         case 'ready': return { status: 'ok', statusText: 'connected', offline: false };
         case 'deckOff': return { status: 'idle', statusText: 'MCP Deck is off', offline: true };
+        case 'notInstalled': return { status: 'idle', statusText: 'not installed', offline: true };
         case 'notRunning': return { status: 'idle', statusText: 'not running', offline: true };
         default: return { status: 'idle', statusText: 'not connected', offline: true };
       }

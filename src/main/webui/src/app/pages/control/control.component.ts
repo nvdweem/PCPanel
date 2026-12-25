@@ -1005,11 +1005,12 @@ export class ControlComponent {
       () => this.toast.show('Could not copy', { kind: 'error' }));
   }
   /** Light conditions to start from; every name in them is a template variable that exists. */
-  readonly conditionExamples: { template: string; text: string }[] = [
+  readonly conditionExamples = computed<{ template: string; text: string }[]>(() => [
     { template: '{{ muted }}', text: 'On while what its actions control is muted' },
     { template: '{{#if audio.defaultOutput.volume > 70}}on{{/if}}', text: 'On while the default output is above 70 %' },
     { template: '{{#if audio.defaultInput.muted}}blink{{/if}}', text: 'Blinks while the default microphone is muted' },
-  ];
+    ...(this.settings.current()?.streamDeckEnabled ? [{ template: '{{#if streamDeck.target.on}}blink{{/if}}', text: "Blinks while this button's Stream Deck action is in its on state" }] : []),
+  ]);
 
   /**
    * The control turns in steps rather than to a position (a jog wheel, an encoder that sends steps): it has no value,

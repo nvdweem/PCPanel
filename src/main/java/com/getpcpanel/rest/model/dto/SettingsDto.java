@@ -58,6 +58,9 @@ public class SettingsDto {
     private boolean voicemeeterEnabled;
     private String voicemeeterPath;
 
+    // Stream Deck
+    private boolean streamDeckEnabled;
+
     // OSC
     private boolean oscEnabled;
     private Integer oscListenPort;
@@ -132,6 +135,7 @@ public class SettingsDto {
         dto.obsPassword = SecretMasking.mask(save.getObsPassword());
         dto.voicemeeterEnabled = save.isVoicemeeterEnabled();
         dto.voicemeeterPath = save.getVoicemeeterPath();
+        dto.streamDeckEnabled = save.isStreamDeckEnabled();
         dto.oscEnabled = save.isOscEnabled();
         dto.oscListenPort = save.getOscListenPort();
         dto.oscConnections = save.getOscConnections();
@@ -202,6 +206,7 @@ public class SettingsDto {
         save.setObsPassword(SecretMasking.unmask(obsPassword, save.getObsPassword()));
         save.setVoicemeeterEnabled(voicemeeterEnabled);
         save.setVoicemeeterPath(voicemeeterPath);
+        save.setStreamDeckEnabled(streamDeckEnabled);
         save.setOscEnabled(oscEnabled);
         save.setOscListenPort(oscListenPort);
         save.setOscConnections(oscConnections);
