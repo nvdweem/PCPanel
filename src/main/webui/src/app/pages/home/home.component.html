@@ -8,8 +8,8 @@
     } @else if (!hasDevices()) {
       <div class="empty">
         <div class="empty-art" aria-hidden="true"><span class="dial"></span><span class="dial"></span><span class="bar"></span></div>
-        <div class="empty-title">No PCPanel connected</div>
-        <div class="empty-sub">Plug in your PCPanel with USB and it shows up here on its own. For a Deej or MIDI device, add it by hand.</div>
+        <div class="empty-title">No devices yet</div>
+        <div class="empty-sub">A PCPanel Mini, RGB or Pro shows up by itself when you plug it in. Add any other device, such as a MIDI controller or a Deej, here.</div>
         <button class="pc-btn primary empty-add" (click)="addDevice()">
           <pc-icon name="plus" [size]="14" [strokeWidth]="2.2"></pc-icon> Add a device
         </button>
@@ -38,7 +38,7 @@
               <div class="empty-hint-title">Your PCPanel is plugged in, but doesn't connect yet</div>
               <div class="empty-hint-body">Give it a few seconds. Still nothing? <strong>Unplug the PCPanel and plug it back in</strong>, and close other software that uses it.</div>
             } @else {
-              <div class="empty-hint-title">Plugged in but not showing up?</div>
+              <div class="empty-hint-title">PCPanel plugged in but not showing up?</div>
               <div class="empty-hint-body">Linux doesn't see a PCPanel. Check the cable, or try another USB port, directly on the computer.</div>
             }
             <a class="empty-hint-guide" href="https://pcpanel.app/linux/" target="_blank" rel="noopener noreferrer">Linux setup guide <pc-icon name="external-link" [size]="12"></pc-icon></a>
@@ -46,7 +46,7 @@
         }
         @if (os() === 'mac') {
           <div class="empty-hint">
-            <div class="empty-hint-title">Plugged in but not showing up?</div>
+            <div class="empty-hint-title">PCPanel plugged in but not showing up?</div>
             <div class="empty-hint-body">macOS needs the <strong>Input Monitoring</strong> permission: System Settings → Privacy &amp; Security → Input Monitoring → enable PCPanel, then quit and reopen PCPanel. Also click <strong>Allow</strong> on the USB-device prompt the first time you plug it in.</div>
           </div>
         }

@@ -118,7 +118,7 @@ export class DeviceStateService implements OnDestroy {
       void this.versionGuard.checkOnConnect();
       // Devices arrive on this socket as one snapshot per connected device, so with none connected (no panel
       // plugged in, or on Linux one that can't be opened without its udev rule) nothing ever arrives. Ask once,
-      // so the page shows its "no PCPanel connected" help instead of loading forever.
+      // so the page shows its "no devices yet" help instead of loading forever.
       this.http.get<DeviceDto[]>('/api/devices').subscribe({
         next: devices => {
           if (!devices.some(d => d.connected)) this.ready.set(true);

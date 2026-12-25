@@ -51,7 +51,7 @@ installing the Debian package the steps below are handled for you. <strong>Every
 the Flatpak — needs you to add the udev rule yourself.</strong> This includes the Flatpak: <code>--device=all</code> lets the sandbox <em>see</em> the
 device node, but the node is still owned <code>root:root</code> with mode <code>0600</code> on the host, and only a <code>uaccess</code> udev rule grants your
 logged-in user permission to open it. Without it the log repeats <code>Unable to open device … will keep retrying</code> and the UI shows
-the "No PCPanel connected" empty state even though the device was detected. Set the access up yourself:</p>
+an empty start page even though the device was detected. Set the access up yourself:</p>
 <ol>
 <li>Paste this in a terminal. It writes the rule to <code>/etc/udev/rules.d/70-pcpanel.rules</code> and loads it:
    <pre class="highlight"><code class="language-shell">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code></pre></li>

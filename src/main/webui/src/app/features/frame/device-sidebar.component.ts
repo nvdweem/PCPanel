@@ -56,7 +56,7 @@ const SHORT_LABEL = 4;
             </div>
           }
           @if (!devices().length) {
-            <div class="dev-empty">No devices yet. Plug in a PCPanel, or add one with +.</div>
+            <div class="dev-empty">Your devices show up here.</div>
           }
         </div>
       } @else {
