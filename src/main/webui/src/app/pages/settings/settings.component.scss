@@ -195,6 +195,20 @@
 .pc-hint.err { color: var(--err-text); }
 
 // Discord: the numbered setup checklist.
+.setup-steps {
+  margin: 0; padding: 0; list-style: none; counter-reset: step;
+  display: flex; flex-direction: column; gap: 10px;
+  font-size: 12.5px; color: var(--text-2); line-height: 1.55;
+  li { position: relative; padding-left: 32px; counter-increment: step; }
+  li::before {
+    content: counter(step); position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 11px;
+    background: var(--input); border: 1px solid var(--line-2); color: var(--text-2);
+  }
+  li.done::before { content: '✓'; color: var(--ok); border-color: currentColor; }
+  strong { color: var(--text-1); font-weight: 600; }
+}
+
 .discord-steps {
   margin: 4px 0 0; padding-left: 18px;
   font-size: 11px; color: var(--text-3); line-height: 1.55;

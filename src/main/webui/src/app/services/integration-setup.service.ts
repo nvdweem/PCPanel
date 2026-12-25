@@ -180,7 +180,7 @@ export class IntegrationSetupService {
     switch (this.data.streamDeck.value()?.state) {
       case 'notInstalled': return { hint: 'Needs Stream Deck 8.0 or newer.', setup: false };
       case 'notRunning': return { hint: 'Connects when the Stream Deck app is running.', setup: false };
-      case 'deckOff': return { hint: 'In Stream Deck, open Preferences → AI and turn on Enable MCP Deck. Then put the actions you want on it.', setup: false };
+      case 'deckOff': return { hint: 'Turn on the MCP Deck in Stream Deck once; the steps are in its settings.', setup: true };
       default: return { hint: 'Connecting to the Stream Deck app…', setup: false };
     }
   }

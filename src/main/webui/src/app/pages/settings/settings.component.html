@@ -907,9 +907,21 @@
               </div>
               <pc-toggle [value]="s.streamDeckEnabled" [disabled]="!platform.streamDeckSupported()" (valueChange)="patch('streamDeckEnabled', $event)"></pc-toggle>
             </div>
-            @if (s.streamDeckEnabled && streamDeckState() !== 'disabled' && streamDeckNextStep(); as step) {
+            @if (s.streamDeckEnabled && streamDeckAppStep(); as step) {
               <div class="pc-hint">{{ step }}</div>
             }
+          </div>
+
+          <div class="micro-label section-label">IN THE STREAM DECK APP</div>
+          <div class="pc-card pad stack">
+            <div class="row-sub">PCPanel uses the actions on the MCP Deck, an extra deck on your screen that is part of Stream Deck's AI features. You set it up once:</div>
+            <ol class="setup-steps">
+              <li [class.done]="streamDeckDeckOn()">Click the <strong>gear</strong> at the top of the Stream Deck window to open <strong>Preferences</strong>, and go to the <strong>AI</strong> tab.</li>
+              <li [class.done]="streamDeckDeckOn()">At the bottom, under <strong>MCP Deck</strong>, turn on <strong>Enable MCP Deck</strong>. The AI apps and HTTP server settings above it can stay as they are.</li>
+              <li [class.done]="streamDeckHasActions()">Back in the main window, click the name of your deck at the top left and choose <strong>MCP Deck</strong>.</li>
+              <li [class.done]="streamDeckHasActions()">Drag the actions you want to use from the list on the right onto its keys, and set them up as you would on any Stream Deck.</li>
+              <li>In PCPanel, click a button of your device, add <strong>Stream Deck action</strong> and pick one of them.</li>
+            </ol>
           </div>
         }
 
