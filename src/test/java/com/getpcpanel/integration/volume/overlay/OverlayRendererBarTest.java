@@ -190,6 +190,14 @@ class OverlayRendererBarTest {
     }
 
     @Test
+    void withoutALevelThereIsNoBar() {
+        for (var showAppName : new boolean[]{true, false}) {
+            assertEquals(true, redNearTheEdge(overlay(showAppName, true, 0), 400), "a level of 0% has a bar");
+            assertEquals(false, redNearTheEdge(overlay(showAppName, true, -1), 400), "no level, no bar");
+        }
+    }
+
+    @Test
     void theKnobKeepsThePaddingAtBothEnds() {
         for (var showAppName : new boolean[]{true, false}) {
             for (var showNumber : new boolean[]{true, false}) {

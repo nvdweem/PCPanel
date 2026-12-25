@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, effect, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, effect, untracked, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
@@ -208,9 +208,10 @@ const SHORT_LABEL = 4;
     .handle:hover { border-color: var(--text-3); }
     .resizing .handle { opacity: 0; }
   `],
+  host: { '(window:focus)': 'recheck(true)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DeviceSidebarComponent {
+export class DeviceSidebarComponent implements OnDestroy {
   private readonly state = inject(DeviceStateService);
   private readonly facade = inject(SelectedDeviceService);
   private readonly settings = inject(SettingsService);
@@ -248,25 +249,42 @@ export class DeviceSidebarComponent {
     if (this.streamDeckOn()) untracked(() => this.integrations.refreshStreamDeck());
   });
 
+  /** The backend has not said yet which integrations are connected. */
+  private readonly waiting = computed(() => !this.integrations.statusKnown());
+
+  /**
+   * Home Assistant and Stream Deck only tell whether they are there when asked: on coming back to this page, and
+   * now and then while one does not answer.
+   */
+  recheck(all: boolean): void {
+    if (document.hidden) return;
+    if (this.settings.current()?.homeAssistantServers.length && (all || !this.integrations.haConnected())) this.integrations.haStatus.reload();
+    if (this.streamDeckOn() && (all || !this.integrations.streamDeckConnected())) this.integrations.refreshStreamDeck();
+  }
+
+  private readonly recheckTimer = setInterval(() => this.recheck(false), 10_000);
+
+  ngOnDestroy(): void { clearInterval(this.recheckTimer); }
+
   readonly integrationRows = computed<IntegrationRow[]>(() => {
     const s = this.settings.current();
     if (!s) return [];
     const rows: IntegrationRow[] = [];
     // Green "connected" only with positive evidence of a live connection; otherwise
-    // an enabled integration is shown neutrally as "enabled" (never a false green).
-    if (s.obsEnabled) rows.push(row('OBS Studio', 'obs', this.integrations.obsConnected(), this.integrations.obsScenes.isLoading()));
-    if (s.voicemeeterEnabled && this.platform.voicemeeterSupported()) rows.push(row('Voicemeeter', 'voicemeeter', this.integrations.voicemeeterConnected(), this.integrations.vmAdvanced.isLoading()));
+    // an enabled integration is shown neutrally as "not connected" (never a false green).
+    if (s.obsEnabled) rows.push(row('OBS Studio', 'obs', this.integrations.obsConnected(), this.waiting()));
+    if (s.voicemeeterEnabled && this.platform.voicemeeterSupported()) rows.push(row('Voicemeeter', 'voicemeeter', this.integrations.voicemeeterConnected(), this.waiting()));
     if (this.platform.waveLinkSupported() && this.integrations.waveLinkSettings.value()?.enabled) {
-      rows.push(row('Wave Link', 'wavelink', this.integrations.waveLinkConnected(), this.integrations.waveLink.isLoading()));
+      rows.push(row('Wave Link', 'wavelink', this.integrations.waveLinkConnected(), this.waiting()));
     }
     if (this.integrations.discordStatus.value()?.enabled) {
-      rows.push(row('Discord', 'discord', this.integrations.discordConnected(), this.integrations.discordStatus.isLoading()));
+      rows.push(row('Discord', 'discord', this.integrations.discordConnected(), this.waiting()));
     }
-    if (s.oscEnabled) rows.push(row('OSC', 'osc', this.integrations.oscListening(), this.integrations.oscStatus.isLoading()));
-    if (s.mqtt?.enabled) rows.push(row('MQTT', 'mqtt', this.integrations.mqttConnected(), this.integrations.mqttStatus.isLoading()));
+    if (s.oscEnabled) rows.push(row('OSC', 'osc', this.integrations.oscListening(), this.waiting()));
+    if (s.mqtt?.enabled) rows.push(row('MQTT', 'mqtt', this.integrations.mqttConnected(), this.waiting()));
     if (s.homeAssistantServers.length) rows.push(row('Home Assistant', 'homeassistant', this.integrations.haConnected(), this.integrations.haStatus.isLoading()));
     if (this.platform.sonarSupported() && this.integrations.sonarStatus.value()?.enabled) {
-      rows.push(row('SteelSeries Sonar', 'sonar', this.integrations.sonarConnected(), this.integrations.sonarLoading()));
+      rows.push(row('SteelSeries Sonar', 'sonar', this.integrations.sonarConnected(), this.waiting()));
     }
     if (this.streamDeckOn()) {
       rows.push(row('Stream Deck', 'streamdeck', this.integrations.streamDeckConnected(), this.integrations.streamDeck.status() === 'loading'));
@@ -336,5 +354,5 @@ export class DeviceSidebarComponent {
 function row(name: string, tab: string, connected: boolean, loading: boolean): IntegrationRow {
   if (connected) return { name, tab, dot: 'ok', stateLabel: 'connected', connected: true };
   if (loading) return { name, tab, dot: 'connecting', stateLabel: 'connecting', connected: false };
-  return { name, tab, dot: 'idle', stateLabel: 'enabled', connected: false };
+  return { name, tab, dot: 'idle', stateLabel: 'not connected', connected: false };
 }

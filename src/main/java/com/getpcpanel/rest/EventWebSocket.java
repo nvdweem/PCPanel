@@ -140,6 +140,12 @@ public class EventWebSocket {
         } catch (Exception e) {
             log.warn("Failed to send the notification lights showing to new WS connection {}", connection.id(), e);
         }
+
+        try {
+            connection.sendText(objectMapper.writeValueAsString(eventBroadcaster.latestIntegrationStatus())).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
+        } catch (Exception e) {
+            log.warn("Failed to send which integrations are connected to new WS connection {}", connection.id(), e);
+        }
     }
 
     /**

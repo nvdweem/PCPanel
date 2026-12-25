@@ -35,7 +35,9 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.rest.model.dto.DeviceSnapshotDto;
 import com.getpcpanel.rest.model.dto.ProfileSnapshotDto;
+import com.getpcpanel.integration.IntegrationStatusChangedEvent;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
+import com.getpcpanel.rest.model.ws.WsIntegrationStatusEvent;
 import com.getpcpanel.rest.model.ws.WsAssignmentChangedEvent;
 import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsButtonEvent;
@@ -78,6 +80,8 @@ public class EventBroadcaster {
     private volatile WsNewVersionAvailableEvent latestNewVersion;
     /** Same for the notification lights showing now: a client that connects later still sees them. */
     private volatile WsAlertsLitEvent latestAlertsLit = new WsAlertsLitEvent(List.of(), List.of());
+    /** Same for which integrations are connected. */
+    private volatile WsIntegrationStatusEvent latestIntegrationStatus = new WsIntegrationStatusEvent(Map.of());
     /** Saved devices the UI has been told are offline, and the save they were read from. */
     private final Set<String> offlineShown = ConcurrentHashMap.newKeySet();
     /** What each device's outputs show, by serial. */
@@ -272,6 +276,17 @@ public class EventBroadcaster {
         var ws = new WsAlertsLitEvent(event.showing(), event.waiting());
         latestAlertsLit = ws;
         broadcast(ws);
+    }
+
+    void onIntegrationStatus(@Observes IntegrationStatusChangedEvent event) {
+        var ws = new WsIntegrationStatusEvent(event.connected());
+        latestIntegrationStatus = ws;
+        broadcast(ws);
+    }
+
+    /** Which integrations are connected; replayed to new WS clients. */
+    WsIntegrationStatusEvent latestIntegrationStatus() {
+        return latestIntegrationStatus;
     }
 
     /** The notification lights showing now; replayed to new WS clients. */

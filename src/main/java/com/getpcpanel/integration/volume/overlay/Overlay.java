@@ -207,13 +207,22 @@ public class Overlay {
                 return;
             }
             // Only the Windows overlay shows an icon, as in determineIconImage.
-            var icon = Platform.isWindows() && commands != null && iconService != null ? iconService.getImageFrom(commands, OverlaySlot.icon(setting, slot)) : null;
+            var icon = Platform.isWindows() ? feedbackIcon(event, commands, OverlaySlot.icon(setting, slot)) : null;
             var name = overlayName(setting, slot, event::text,
                     (template, derived) -> templates.render(template, TemplateContext.current().withName(derived), () -> template));
             overlay.show(new OverlayContent(event.level() == null ? -1 : event.level(), icon, name, null));
         } catch (Throwable t) {
             log.warn("Overlay failed to show button feedback; ignoring (hardware control is unaffected)", t);
         }
+    }
+
+    /** The icon the user picked for the button, else the one the action gave, else the one that goes with its actions. */
+    @Nullable
+    private ArgbImage feedbackIcon(ButtonFeedbackEvent event, @Nullable Commands commands, @Nullable String picked) {
+        if (event.icon() != null && StringUtils.isBlank(picked)) {
+            return event.icon();
+        }
+        return commands != null && iconService != null ? iconService.getImageFrom(commands, picked) : event.icon();
     }
 
     /** The actions of the press that fired {@code event}, or null when it was fired outside that press. */

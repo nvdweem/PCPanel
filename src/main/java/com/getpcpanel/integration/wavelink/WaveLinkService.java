@@ -3,6 +3,7 @@ package com.getpcpanel.integration.wavelink;
 import java.net.ConnectException;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -343,6 +344,11 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
     @Override
     public boolean owns(Command command) {
         return command instanceof CommandWaveLink;
+    }
+
+    @Override
+    public Set<String> appNames() {
+        return Set.of("elgato.wavelink", "wavelink");
     }
 
     @Override

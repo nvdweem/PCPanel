@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -95,6 +96,16 @@ public class StreamDeckClient implements AutoCloseable {
             }
         }
         return List.copyOf(names);
+    }
+
+    /** The action's picture as a {@code data:} URI; empty without one. Stream Deck gives the one of its first state, whatever state it is in. */
+    public Optional<String> picture(String actionId) throws StreamDeckException {
+        for (var resource : request("resources/list", mapper.createObjectNode()).path("resources")) {
+            if (("executable-actions://" + actionId).equals(resource.path("uri").asText())) {
+                return Optional.of(resource.path("icons").path(0).path("src").asText("")).filter(src -> !src.isEmpty());
+            }
+        }
+        return Optional.empty();
     }
 
     public void press(String actionId) throws StreamDeckException {

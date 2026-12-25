@@ -943,6 +943,12 @@ what the plugin draws, so `StreamDeckStates` reads the deck twice a second, only
 that follows its own action is on in the second state, Stream Deck's convention; plugins differ, so a muted color can follow a named
 action and state (`StreamDeck: <id>, <state>`) and a light condition can test `streamDeck.target.state`.
 
+**Integration connections:** `IntegrationStatusService` compares once a second what each integration already knows about its own
+connection (no app is contacted) and pushes a change to the UI (`integration_status`), which then reads that integration's lists
+again. Home Assistant and Stream Deck hold no connection, so the sidebar asks them when its window gets focus, and every 10 s while
+one does not answer. `IntegrationAppWatcher` reconnects an `IntegrationConnection` when its app (`appNames()`) comes to the front;
+the scheduled retries are the fallback for an app that starts in the background.
+
 **macOS media buttons (`integration/keyboard/platform/osx/`):** play/pause, next and previous post the system media
 keys (`OsxSystemMediaKeys`: an AppKit system-defined `NSEvent`, converted to a `CGEvent` and posted like a physical
 media key), so macOS picks the player. Posting needs Accessibility; without it, and for Stop, Mute and a Spotify

@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.template.TemplateContext;
+import com.getpcpanel.util.image.ArgbImage;
 
 /**
  * What a button action just did, for the overlay to show: "Spotify · Muted", "Default: Headphones", a profile name.
@@ -17,8 +18,17 @@ import com.getpcpanel.template.TemplateContext;
  * @param button the button's index in the device's digital input space
  * @param text   what happened, shown as the overlay's name line
  * @param level  a level the action set (0..1), shown as the overlay's bar; null for no bar
+ * @param icon   the picture to show; null for the one that goes with the button's actions
  */
-public record ButtonFeedbackEvent(String serial, int button, String text, @Nullable Float level) {
+public record ButtonFeedbackEvent(String serial, int button, String text, @Nullable Float level, @Nullable ArgbImage icon) {
+    public ButtonFeedbackEvent(String serial, int button, String text, @Nullable Float level) {
+        this(serial, button, text, level, null);
+    }
+
+    public ButtonFeedbackEvent withIcon(@Nullable ArgbImage picture) {
+        return new ButtonFeedbackEvent(serial, button, text, level, picture);
+    }
+
     /** Whether the running action runs for a button, so it is worth working out what to report. */
     public static boolean isButtonContext() {
         var scope = TemplateContext.current();

@@ -78,7 +78,7 @@ class Win32VolumeOverlay implements OverlayWindow {
     @Override
     public void show(OverlayContent content) {
         synchronized (lock) {
-            renderer.setValue(Math.round(content.value() * 100f));
+            renderer.setValue(content.value() < 0 ? -1 : Math.round(content.value() * 100f));
             renderer.setIcon(content.icon());
             renderer.setName(content.name());
             renderer.setBarColorOverride(content.barColorCss());

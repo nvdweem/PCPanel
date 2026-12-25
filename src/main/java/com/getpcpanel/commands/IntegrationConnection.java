@@ -1,5 +1,7 @@
 package com.getpcpanel.commands;
 
+import java.util.Set;
+
 import com.getpcpanel.commands.command.Command;
 
 /**
@@ -13,4 +15,9 @@ public interface IntegrationConnection {
 
     /** A command of this integration is about to run. Called on the input path, so it must not block. */
     void onUsed();
+
+    /** The app this connects to, as the names of its executables: lower case, without {@code .exe}. */
+    default Set<String> appNames() {
+        return Set.of();
+    }
 }

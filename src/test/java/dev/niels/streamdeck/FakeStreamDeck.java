@@ -22,6 +22,10 @@ public class FakeStreamDeck {
              {"col":1,"controller":"Keypad","id":"b","row":0,"title":"Mic\\nuit","type_name":"Toggle Mute"},
              {"col":0,"controller":"Keypad","id":"a","row":0,"title":"","type_name":"Toggle Mute","current_state":1,"state_count":2,"states":[{"index":0,"name":"Off"},{"index":1}]},
              {"col":0,"controller":"Encoder","id":"c","row":1,"title":"","type_name":"Volume Dial"}]}}""";
+    /** A 1 x 1 picture for action a, none for action b. */
+    public static final String PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    private static final String PICTURES = "{\"resources\":[{\"uri\":\"executable-actions://b\",\"name\":\"Mic\"},"
+            + "{\"uri\":\"executable-actions://a\",\"icons\":[{\"mimeType\":\"image/png\",\"src\":\"" + PICTURE + "\"}]}]}";
     public static final String OK = "{\"structuredContent\":{\"status\":\"ok\"}}";
 
     /** The tools called after the session started, as {@code name} or {@code name:id}. */
@@ -74,6 +78,9 @@ public class FakeStreamDeck {
     private String answer(JsonNode message, Function<String, String> tool) {
         if ("initialize".equals(message.path("method").asText())) {
             return "{}";
+        }
+        if ("resources/list".equals(message.path("method").asText())) {
+            return PICTURES;
         }
         var name = message.path("params").path("name").asText();
         if ("generation_start".equals(name)) {

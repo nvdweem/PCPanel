@@ -48,7 +48,11 @@ public class CommandStreamDeckAction extends Command implements ButtonAction {
         // Stream Deck answers later, on another thread; the overlay still has to know which button this was.
         var scope = TemplateContext.current();
         CdiHelper.getBean(StreamDeckService.class).press(actionId, actionName)
-                 .thenAccept(press -> report(press, text -> TemplateContext.run(scope, () -> ButtonFeedbackEvent.forCurrentControl(text, null).ifPresent(CdiHelper::fire))));
+                 .thenAccept(press -> report(press, text -> {
+                     var picture = CdiHelper.getBean(StreamDeckService.class).picture(actionId).orElse(null);
+                     TemplateContext.run(scope, () -> ButtonFeedbackEvent.forCurrentControl(text, null)
+                                                                         .map(event -> event.withIcon(picture)).ifPresent(CdiHelper::fire));
+                 }));
     }
 
     private void report(Press press, Consumer<String> show) {

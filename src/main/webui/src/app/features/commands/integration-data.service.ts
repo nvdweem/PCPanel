@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { AudioDevice, AudioSession } from '../../models/models';
 import {
@@ -7,6 +7,7 @@ import {
 import { PickerItem } from '../../ui';
 import { knownRoles, roleLabel } from './app-ref';
 import { safeResource } from '../../services/safe-resource';
+import { DeviceStateService } from '../../services/device-state.service';
 
 export interface VoiceMeeterParams { name: string; params: string[]; }
 
@@ -23,6 +24,37 @@ const ALL_BUT_FOCUSED = 'All apps except the focused one';
  */
 @Injectable({ providedIn: 'root' })
 export class IntegrationDataService {
+  private readonly status = inject(DeviceStateService).integrationStatus;
+  /** False until the backend has said which integrations are connected. */
+  readonly statusKnown = computed(() => this.status() !== null);
+
+  /** Reads an integration's lists again when it connects or loses its connection. */
+  private lastStatus: Record<string, boolean> | null = null;
+  private readonly _statusChanged = effect(() => {
+    const now = this.status();
+    const before = this.lastStatus;
+    this.lastStatus = now;
+    if (!now || !before) return;
+    untracked(() => Object.keys(now).filter(name => now[name] !== before[name]).forEach(name => this.reloadIntegration(name)));
+  });
+
+  private reloadIntegration(name: string): void {
+    const lists: Record<string, { reload(): unknown }[]> = {
+      obs: [this.obsScenes, this.obsSources],
+      voicemeeter: [this.vmBasic, this.vmAdvanced, this.vmAdvancedButtons],
+      wavelink: [this.waveLink],
+      discord: [this.discordStatus, this.discordUsers, this.discordChannels],
+      osc: [this.oscStatus],
+      mqtt: [this.mqttStatus],
+      sonar: [this.sonarStatus],
+    };
+    lists[name]?.forEach(list => list.reload());
+  }
+
+  private isConnected(name: string): boolean {
+    return this.status()?.[name] ?? false;
+  }
+
   // Audio
   readonly audioDevices = safeResource(httpResource<AudioDevice[]>(() => '/api/audio/devices'));
   readonly outputDevices = safeResource(httpResource<AudioDevice[]>(() => '/api/audio/devices/output'));
@@ -64,7 +96,7 @@ export class IntegrationDataService {
   readonly discordChannels = safeResource(httpResource<DiscordVoiceChannelDto[]>(() => '/api/discord/voice-channels'));
   readonly discordStatus = safeResource(httpResource<DiscordStatusDto>(() => '/api/discord/status'));
   /** Green only when authenticated — that's when the voice commands actually work. */
-  readonly discordConnected = computed(() => this.discordStatus.value()?.authenticated ?? false);
+  readonly discordConnected = computed(() => this.isConnected('discord'));
 
   // Home Assistant (servers carry their url so the action editor can link to HA's action builder)
   readonly haServers = safeResource(httpResource<HomeAssistantServerStatus[]>(() => '/api/homeassistant/servers'));
@@ -73,7 +105,7 @@ export class IntegrationDataService {
 
   // SteelSeries Sonar (ready = the backend's poll found Sonar and read its mode, which it does while Sonar is enabled)
   readonly sonarStatus = safeResource(httpResource<SonarStatusDto>(() => '/api/sonar/status'));
-  readonly sonarConnected = computed(() => this.sonarStatus.value()?.ready ?? false);
+  readonly sonarConnected = computed(() => this.isConnected('sonar'));
   /** First fetch only: a re-fetch keeps the last answer on screen instead of flashing "connecting". */
   readonly sonarLoading = computed(() => this.sonarStatus.status() === 'loading');
 
@@ -96,24 +128,14 @@ export class IntegrationDataService {
     }
   });
 
-  // ── Honest connection state (frontend-only) ─────────────────────────────────
-  // OBS returns data ONLY while it is actually connected (empty otherwise), so
-  // non-empty data is a reliable "connected" signal for it. Integrations whose
-  // data outlives the connection report their state themselves, as a field on
-  // the response. Voicemeeter lists its strips and buses only while it is
-  // connected, so the same holds for it.
-  readonly obsConnected = computed(() =>
-    (this.obsScenes.value()?.length ?? 0) > 0 || (this.obsSources.value()?.length ?? 0) > 0);
-  /**
-   * Wave Link reports its own connection state: its lists outlive a disconnect (they keep naming the
-   * targets a command is configured against), so a populated list is no evidence the connection is up.
-   */
-  readonly waveLinkConnected = computed(() => this.waveLink.value()?.connected ?? false);
-  readonly voicemeeterConnected = computed(() => (this.vmAdvanced.value()?.length ?? 0) > 0);
+  // Connection state, pushed by the backend the moment it changes.
+  readonly obsConnected = computed(() => this.isConnected('obs'));
+  readonly waveLinkConnected = computed(() => this.isConnected('wavelink'));
+  readonly voicemeeterConnected = computed(() => this.isConnected('voicemeeter'));
   /** OSC is "connected" when its listen socket is actually bound. */
-  readonly oscListening = computed(() => this.oscStatus.value()?.listening ?? false);
+  readonly oscListening = computed(() => this.isConnected('osc'));
   /** MQTT broker connection state (Paho client). */
-  readonly mqttConnected = computed(() => this.mqttStatus.value()?.connected ?? false);
+  readonly mqttConnected = computed(() => this.isConnected('mqtt'));
 
   /** Process list as picker items (deduped, with real icons when present). System Sounds is an audio
    *  session rather than a process, so /api/processes never lists it — it is pinned on top explicitly

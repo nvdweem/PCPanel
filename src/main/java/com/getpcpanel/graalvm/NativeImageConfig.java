@@ -123,6 +123,7 @@ import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
+import com.getpcpanel.rest.model.ws.WsIntegrationStatusEvent;
 import com.getpcpanel.profile.setup.dto.SetupExport;
 import com.getpcpanel.rest.model.dto.LearnedSourceDto;
 import com.getpcpanel.profile.setup.dto.SetupExportRequest;
@@ -564,6 +565,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         com.getpcpanel.device.rest.DeviceResource.BankRenameDto.class,
         // Pushed over the WebSocket as "alerts_lit"; not reached by the REST or Command walks.
         WsAlertsLitEvent.class,
+        WsIntegrationStatusEvent.class,
         // Pushed over the WebSocket as "brightness_owner" and inside the device snapshot.
         WsBrightnessOwnerEvent.class,
         WsBanksChangedEvent.class,

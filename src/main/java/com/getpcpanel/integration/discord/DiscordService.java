@@ -3,6 +3,7 @@ package com.getpcpanel.integration.discord;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
@@ -141,6 +142,11 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     @Override
     public boolean owns(Command command) {
         return command instanceof CommandDiscord;
+    }
+
+    @Override
+    public Set<String> appNames() {
+        return Set.of("discord", "discordptb", "discordcanary");
     }
 
     @Override

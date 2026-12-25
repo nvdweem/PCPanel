@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -137,6 +138,11 @@ public class SonarService implements IntegrationConnection {
     @Override
     public boolean owns(Command command) {
         return command instanceof CommandSonar;
+    }
+
+    @Override
+    public Set<String> appNames() {
+        return Set.of("steelseriesgg", "steelseriesggclient");
     }
 
     @Override

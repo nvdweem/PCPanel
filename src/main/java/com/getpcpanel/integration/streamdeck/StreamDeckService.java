@@ -11,9 +11,11 @@ import java.util.function.BooleanSupplier;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.commands.IconService;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.SaveService.SaveEvent;
 import com.getpcpanel.util.concurrent.AppThreads;
+import com.getpcpanel.util.image.ArgbImage;
 
 import dev.niels.streamdeck.StreamDeckAction;
 import dev.niels.streamdeck.StreamDeckClient;
@@ -108,6 +110,18 @@ public class StreamDeckService {
         } catch (StreamDeckException e) {
             log.debug("Could not list the Stream Deck actions: {}", e.getMessage());
             return new Deck(stateOf(e));
+        }
+    }
+
+    /** The action's picture; empty when Stream Deck has none or cannot be asked. */
+    public synchronized Optional<ArgbImage> picture(String actionId) {
+        try {
+            return withClient(deck -> deck.picture(actionId)).map(IconService::decodeImageDataUri);
+        } catch (NotAvailableException e) {
+            return Optional.empty();
+        } catch (StreamDeckException e) {
+            log.debug("Could not get the picture of a Stream Deck action: {}", e.getMessage());
+            return Optional.empty();
         }
     }
 

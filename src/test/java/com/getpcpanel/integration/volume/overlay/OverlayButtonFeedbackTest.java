@@ -12,6 +12,8 @@ import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import com.getpcpanel.commands.ButtonFeedbackEvent;
 import com.getpcpanel.commands.Commands;
@@ -24,6 +26,7 @@ import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.template.TemplateScope;
+import com.getpcpanel.util.image.ArgbImage;
 
 class OverlayButtonFeedbackTest {
     private static final String SERIAL = "serial-1";
@@ -54,6 +57,16 @@ class OverlayButtonFeedbackTest {
         assertEquals(1, shown.size());
         assertEquals("Spotify · Muted", shown.getFirst().name());
         assertEquals(-1f, shown.getFirst().value());
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "only the Windows overlay shows an icon")
+    void showsThePictureTheActionGave() {
+        var picture = new ArgbImage(1, 1, new int[] { 0xFFFF0000 });
+
+        overlay.onButtonFeedback(new ButtonFeedbackEvent(SERIAL, 2, "Toggle Mute", null).withIcon(picture));
+
+        assertEquals(picture, shown.getFirst().icon());
     }
 
     @Test

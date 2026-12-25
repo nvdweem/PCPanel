@@ -224,7 +224,7 @@ public class IconService {
      * it cannot parse.
      */
     @Nullable
-    static ArgbImage decodeImageDataUri(String uri) {
+    public static ArgbImage decodeImageDataUri(String uri) {
         var comma = uri.indexOf(',');
         if (comma < 0) {
             return null;

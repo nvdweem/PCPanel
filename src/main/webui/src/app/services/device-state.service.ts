@@ -59,6 +59,9 @@ export class DeviceStateService implements OnDestroy {
   /** The notifications showing now (or having a turn), and those waiting under one that shows, by id. */
   readonly alertsLit = signal<{ showing: string[]; waiting: string[] }>({ showing: [], waiting: [] });
 
+  /** Whether each integration that holds a connection has one now, by its settings tab's name; null until the backend said. */
+  readonly integrationStatus = signal<Record<string, boolean> | null>(null);
+
   readonly connected = signal(false);
   readonly reconnecting = signal(false);
   readonly lastError = signal<string | null>(null);
@@ -205,6 +208,7 @@ export class DeviceStateService implements OnDestroy {
       case 'new_version_available':
       case 'history_changed':
       case 'alerts_lit':
+      case 'integration_status':
       case 'brightness_owner':
         return true;
       case true:
@@ -335,6 +339,10 @@ export class DeviceStateService implements OnDestroy {
 
       case 'history_changed':
         this.history.set({ canUndo: event.canUndo, canRedo: event.canRedo });
+        return false;
+
+      case 'integration_status':
+        this.integrationStatus.set(event.connected);
         return false;
 
       case 'alerts_lit':

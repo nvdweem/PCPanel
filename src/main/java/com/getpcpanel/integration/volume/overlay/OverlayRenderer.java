@@ -35,6 +35,8 @@ class OverlayRenderer {
     private static final int DEFAULT_TEXT_COLOR = argb(230, 230, 230, 255);
 
     private int value;
+    /** Without a level there is no bar or number: the overlay only says what happened. */
+    private boolean hasValue = true;
     @Nullable private ArgbImage icon;
     private String name = "";
     @Nullable private Integer barColorOverride;      // bar color sourced from the control's light, or null to use barColor
@@ -66,7 +68,9 @@ class OverlayRenderer {
     private int barTrackColor = DEFAULT_BAR_TRACK_COLOR;
     private int textColor = DEFAULT_TEXT_COLOR;
 
+    /** The level, 0..100, or a negative value for none. */
     void setValue(int value) {
+        hasValue = value >= 0;
         this.value = Math.clamp(value, 0, 100);
     }
 
@@ -179,10 +183,26 @@ class OverlayRenderer {
                 0, 0, withAlpha(WHITE, Math.clamp(alpha(backgroundColor) / 4, 18, 60)),
                 0, h / 2f, withAlpha(WHITE, 0));
 
-        if (showAppName) {
+        if (!hasValue) {
+            renderText(g2, w, h);
+        } else if (showAppName) {
             renderTwoLine(g2, w, h);
         } else {
             renderOneLine(g2, w, h);
+        }
+    }
+
+    /** [icon] [name], centered in the window's height. */
+    private void renderText(GdiCanvas g2, int w, int h) {
+        var x = contentPadding;
+        if (showIcon && icon != null && iconSize > 0) {
+            g2.drawImage(icon, x, (h - iconSize) / 2, iconSize, iconSize);
+            x += iconSize + elementGap;
+        }
+        applyFont(g2);
+        var avail = w - contentPadding - x;
+        if (!name.isBlank() && avail > 4) {
+            g2.drawString(ellipsize(g2, name, avail), x, (h + g2.ascent() - g2.descent()) / 2, textColor);
         }
     }
 

@@ -2,6 +2,7 @@ package com.getpcpanel.integration.obs;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.IntegrationConnection;
@@ -24,7 +25,7 @@ import lombok.extern.log4j.Log4j2;
  * OBS integration via a custom OBS WebSocket 5 client.
  *
  * <p>Connects automatically when {@code obsEnabled=true} in the user's settings.
- * Reconnects every 30 s if the connection is lost.
+ * Reconnects within 30 s if the connection is lost, and at once when OBS comes to the front or a control uses it.
  * Fires {@link OBSConnectEvent} and {@link OBSMuteEvent} CDI events.
  */
 @Log4j2
@@ -32,10 +33,10 @@ import lombok.extern.log4j.Log4j2;
 public final class OBS implements IntegrationConnection {
     private static final long CONNECT_TIMEOUT_MS = 5_000;
     /**
-     * Spaces out reconnect attempts when OBS is down (base = the scheduled interval, capped at 5 min). The
-     * long cap is fine because using an OBS control reconnects at once ({@link #reconnectOnUse}).
+     * Spaces out reconnect attempts when OBS is down (base = the scheduled interval). An attempt is one refused
+     * connection, mostly on this PC, so the cap stays low enough to notice an OBS that started in the background.
      */
-    private final ReconnectBackoff backoff = new ReconnectBackoff(30_000, 300_000);
+    private final ReconnectBackoff backoff = new ReconnectBackoff(10_000, 30_000);
     private final ReconnectOnUse reconnectOnUse = new ReconnectOnUse("obs", ReconnectOnUse.DEFAULT_COOLDOWN_MS,
             this::isUnavailable, this::reconnectNow);
 
@@ -59,7 +60,7 @@ public final class OBS implements IntegrationConnection {
      * Apply OBS connection changes the moment settings are saved — including the initial SaveEvent
      * fired at startup, which is what makes OBS connect on launch. Without observing SaveEvent the
      * bean is only created lazily on the first scheduled tick, so the initial connection (and any
-     * enable/host/port/password change) would be delayed by up to one 30s interval. The scheduler
+     * enable/host/port/password change) would be delayed by up to one interval. The scheduler
      * still owns periodic reconnect when OBS drops.
      */
     // synchronized: the SaveEvent observer (REST/Debouncer thread) and the @Scheduled tick (scheduler
@@ -87,7 +88,7 @@ public final class OBS implements IntegrationConnection {
         }
     }
 
-    @Scheduled(every = "30s")
+    @Scheduled(every = "10s")
     public synchronized void reconnectIfNeeded() {
         var settings = save.get();
         if (!settings.isObsEnabled()) {
@@ -110,6 +111,11 @@ public final class OBS implements IntegrationConnection {
     @Override
     public boolean owns(Command command) {
         return command instanceof CommandObs;
+    }
+
+    @Override
+    public Set<String> appNames() {
+        return Set.of("obs64", "obs32", "obs");
     }
 
     @Override
@@ -139,7 +145,7 @@ public final class OBS implements IntegrationConnection {
                     });
             client.onOutputChange(outputs::put);
             client.connect(host, port, CONNECT_TIMEOUT_MS);
-            log.info("OBS: connecting to {}:{}", host, port);
+            log.debug("OBS: connecting to {}:{}", host, port);
         } catch (Exception e) {
             log.debug("OBS: connection attempt failed: {}", e.getMessage());
         }

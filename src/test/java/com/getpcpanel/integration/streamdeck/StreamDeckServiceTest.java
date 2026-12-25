@@ -82,6 +82,14 @@ class StreamDeckServiceTest {
     }
 
     @Test
+    void givesTheActionsPicture() throws Exception {
+        var service = service(running(new FakeStreamDeck(tool -> FakeStreamDeck.OK)));
+        assertEquals(1, service.picture("a").orElseThrow().width());
+        assertEquals(Optional.empty(), service.picture("b"));
+        assertEquals(Optional.empty(), service.picture("gone"));
+    }
+
+    @Test
     void aPressTellsHowItWent() throws Exception {
         var server = new FakeStreamDeck(tool -> "action_execute".equals(tool) ? FakeStreamDeck.OK : FakeStreamDeck.TWO_ACTIONS);
         var press = service(running(server)).pressNow("a", "Mute");

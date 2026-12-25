@@ -75,6 +75,7 @@ up to date when you add or remove an event or an observer.
 |-------|----------|-------------|
 | `OBSConnectEvent` | `OBS` | `MuteColorService`, `ObsConnectedVolumeService` |
 | `OBSMuteEvent` | `OBS` (from the websocket client callback) | `MuteColorService` |
+| `IntegrationStatusChangedEvent` | `IntegrationStatusService` (an integration connected or lost its connection) | `EventBroadcaster` (→ UI `integration_status`, replayed to clients that connect later) |
 | `VoiceMeeterConnectedEvent` | `Voicemeeter` | `VoiceMeeterConnectedVolumeService` |
 | `VoiceMeeterDirtyEvent` | `Voicemeeter` | `VoiceMeeterMuteService` |
 | `VoiceMeeterMuteEvent` | `VoiceMeeterMuteService` | `VoiceMeeterMuteResolver` (mute-color) |
@@ -90,7 +91,7 @@ up to date when you add or remove an event or an observer.
 |-------|----------|-------------|
 | `SystemEvent` (sleep/wake/wake-with-displays-off/lock/display-off/display-on) | `WindowsSystemEventService` / `LinuxSystemEventService` / `MacSystemEventService` | `SleepDetector`, `LightingTrace` (records it while the lighting trace is on) |
 | `PanelsDarkEvent` (`dark`, `awake`: dark for a lock/display-off only, not sleep) | `SleepDetector` (before the lights-off for sleep/lock/display-off; again when a dark PC goes to sleep or wakes still dark; after the relight on wake) | `AlertLighting` (no notification-light frames while dark; repaints on wake), `AlertService` (no notification-light relights while dark; with *Keep notification lights on while locked* and `awake`, asks `SleepDetector.showDarkFrame` instead), `VisualizerService` (wakes to park, or with *Keep the music visualizer running while locked* and `awake`, to carry on onto dark frames) |
-| `WindowFocusChangedEvent` | focus watchers | `DeviceHolder`, `ProfileWindowFocusService`, `MuteColorService` (a focused-app control's muted color tracks the app that now has focus), `AlertService` (clears the focused app's taskbar-flash lights), `FeedbackService` (refreshes controls that follow the focused app) |
+| `WindowFocusChangedEvent` | focus watchers | `IntegrationAppWatcher` (connects an integration whose app came to the front), `DeviceHolder`, `ProfileWindowFocusService`, `MuteColorService` (a focused-app control's muted color tracks the app that now has focus), `AlertService` (clears the focused app's taskbar-flash lights), `FeedbackService` (refreshes controls that follow the focused app) |
 | `ShowMainEvent` | `FileChecker`, `StatusNotifierItemImpl`, `TrayServiceWin`, `DBusMenuImpl`, `CommandOpenWebUi`, `StartupOnboarding` | `ShowMainService` (optional `redirect` lands the browser on a named in-app path, e.g. the tray's "Report a problem" → `/?report=1`) |
 | `OpenFolderEvent` | `TrayServiceWin`, `DBusMenuImpl` (tray "Open settings folder") | `ShowMainService` (reveals the folder in the OS file manager) |
 | `NewVersionAvailableEvent` | `VersionChecker` | (UI/notification consumers) |
