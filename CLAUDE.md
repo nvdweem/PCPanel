@@ -44,6 +44,9 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
                                       # Test classes run concurrently (the tests of one class in order). A test that
                                       # uses a JVM-wide global takes a lock: @ResourceLock("cdi") for FakeCdi/StubBeans,
                                       # @Isolated for one that counts child processes or measures a deadline.
+                                      # A test never depends on how fast the machine is (CI's Intel Mac takes seconds to
+                                      # start a process): answer from a fake (CannedProcessHelper) and move a fake clock
+                                      # (HomeAssistantStatesTest) instead of sleeping or waiting a number of seconds.
 ./mvnw verify -Pnative      # native build + failsafe integration tests against the runner binary
 ```
 

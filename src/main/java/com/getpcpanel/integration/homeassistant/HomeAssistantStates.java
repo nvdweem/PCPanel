@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
@@ -55,6 +56,8 @@ public class HomeAssistantStates {
     @Inject SaveService saveService;
     @Inject ObjectMapper objectMapper;
     @Inject HomeAssistantService service;
+    HomeAssistantSocket.Connector connector = HomeAssistantSocket::open;
+    LongSupplier clock = System::currentTimeMillis;
 
     private final Map<String, Feed> feeds = new ConcurrentHashMap<>();
     @Nullable private ScheduledExecutorService worker;
@@ -62,14 +65,19 @@ public class HomeAssistantStates {
 
     /** An entity something asked for. */
     private static final class Watch {
-        private final long since = System.currentTimeMillis();
-        private volatile long askedAt = since;
+        private final long since;
+        private volatile long askedAt;
         private volatile boolean kept;
         @Nullable private volatile HaState state;
         /** Released once Home Assistant told the state, or that there is no such entity. */
         private final CountDownLatch told = new CountDownLatch(1);
         /** Its number on the current connection; only the worker touches it. */
         @Nullable private Integer subscription;
+
+        private Watch(long since) {
+            this.since = since;
+            askedAt = since;
+        }
     }
 
     /** What is known of one server, and the connection it comes in on. */
@@ -106,7 +114,7 @@ public class HomeAssistantStates {
             }
             if (socket == null) {
                 if (!refused && backoff.ready(now)) {
-                    socket = new HomeAssistantSocket(server, objectMapper, this);
+                    socket = new HomeAssistantSocket(server, objectMapper, connector, clock, this);
                     socket.connect();
                 }
                 return;
@@ -151,7 +159,7 @@ public class HomeAssistantStates {
             onWorker(() -> {
                 ready = true;
                 backoff.onSuccess();
-                maintain(System.currentTimeMillis());
+                maintain(clock.getAsLong());
             });
         }
 
@@ -182,7 +190,7 @@ public class HomeAssistantStates {
                 socket = null;
                 ready = false;
                 namesAt = 0;
-                backoff.onFailure(System.currentTimeMillis());
+                backoff.onFailure(clock.getAsLong());
                 watches.values().forEach(w -> {
                     w.subscription = null;
                     w.state = null; // unknown until it is connected again
@@ -213,7 +221,7 @@ public class HomeAssistantStates {
     public boolean awaitAsked(long millis) {
         var deadline = System.currentTimeMillis() + millis;
         var open = feeds.values().stream().filter(f -> !f.refused).flatMap(f -> f.watches.values().stream())
-                        .filter(w -> w.told.getCount() > 0 && System.currentTimeMillis() - w.since < NEW_MS).toList();
+                        .filter(w -> w.told.getCount() > 0 && clock.getAsLong() - w.since < NEW_MS).toList();
         open.forEach(w -> waitFor(w, deadline - System.currentTimeMillis()));
         return open.stream().anyMatch(w -> w.told.getCount() == 0);
     }
@@ -232,7 +240,7 @@ public class HomeAssistantStates {
         if (feed == null) {
             return Map.of();
         }
-        var now = System.currentTimeMillis();
+        var now = clock.getAsLong();
         if (now - feed.namesAt > LIST_MS) {
             feed.namesWantedAt = now;
             wake(feed);
@@ -263,8 +271,8 @@ public class HomeAssistantStates {
             return null;
         }
         var fresh = !feed.watches.containsKey(entity);
-        var watch = feed.watches.computeIfAbsent(entity, e -> new Watch());
-        watch.askedAt = System.currentTimeMillis();
+        var watch = feed.watches.computeIfAbsent(entity, e -> new Watch(clock.getAsLong()));
+        watch.askedAt = clock.getAsLong();
         if (fresh) {
             wake(feed);
         }
@@ -328,12 +336,16 @@ public class HomeAssistantStates {
     }
 
     private void wake(Feed feed) {
-        onWorker(() -> feed.maintain(System.currentTimeMillis()));
+        onWorker(() -> feed.maintain(clock.getAsLong()));
+    }
+
+    ScheduledExecutorService newWorker() {
+        return Executors.newSingleThreadScheduledExecutor(r -> Thread.ofPlatform().daemon().name("home-assistant-states").unstarted(r));
     }
 
     private synchronized void onWorker(Runnable work) {
         if (worker == null) {
-            worker = Executors.newSingleThreadScheduledExecutor(r -> Thread.ofPlatform().daemon().name("home-assistant-states").unstarted(r));
+            worker = newWorker();
         }
         if (worker.isShutdown()) {
             return;
@@ -352,7 +364,7 @@ public class HomeAssistantStates {
 
     private void tick() {
         try {
-            var now = System.currentTimeMillis();
+            var now = clock.getAsLong();
             feeds.values().forEach(f -> f.maintain(now));
             synchronized (this) {
                 if (ticking != null && feeds.values().stream().allMatch(Feed::isIdle)) {

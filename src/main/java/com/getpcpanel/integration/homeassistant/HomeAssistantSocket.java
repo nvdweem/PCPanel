@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.function.LongSupplier;
 
 import javax.annotation.Nullable;
 
@@ -49,8 +50,15 @@ class HomeAssistantSocket implements WebSocket.Listener {
         void closed(boolean refused);
     }
 
+    /** Opens the websocket itself. */
+    interface Connector {
+        CompletableFuture<WebSocket> open(URI address, WebSocket.Listener listener);
+    }
+
     private final HomeAssistantServer server;
     private final ObjectMapper mapper;
+    private final Connector connector;
+    private final LongSupplier clock;
     private final Listener listener;
     private final StringBuilder text = new StringBuilder();
     private final Map<String, HaState> states = new HashMap<>();
@@ -60,17 +68,24 @@ class HomeAssistantSocket implements WebSocket.Listener {
     private CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
     private int lastId;
     private boolean closed;
-    private volatile long heardAt = System.currentTimeMillis();
+    private volatile long heardAt;
 
-    HomeAssistantSocket(HomeAssistantServer server, ObjectMapper mapper, Listener listener) {
+    HomeAssistantSocket(HomeAssistantServer server, ObjectMapper mapper, Connector connector, LongSupplier clock, Listener listener) {
         this.server = server;
         this.mapper = mapper;
+        this.connector = connector;
+        this.clock = clock;
         this.listener = listener;
+        heardAt = clock.getAsLong();
+    }
+
+    static CompletableFuture<WebSocket> open(URI address, WebSocket.Listener listener) {
+        return SharedHttpClient.get().newWebSocketBuilder().connectTimeout(CONNECT_TIMEOUT).buildAsync(address, listener);
     }
 
     void connect() {
         try {
-            SharedHttpClient.get().newWebSocketBuilder().connectTimeout(CONNECT_TIMEOUT).buildAsync(address(server.url()), this).whenComplete((ws, failure) -> {
+            connector.open(address(server.url()), this).whenComplete((ws, failure) -> {
                 if (failure != null) {
                     log.debug("No connection for the states of Home Assistant '{}': {}", server.name(), failure.getMessage());
                     end(false);
@@ -154,7 +169,7 @@ class HomeAssistantSocket implements WebSocket.Listener {
     @Override
     @Nullable
     public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
-        heardAt = System.currentTimeMillis();
+        heardAt = clock.getAsLong();
         text.append(data);
         if (last) {
             var message = text.toString();
