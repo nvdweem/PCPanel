@@ -9,11 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.getpcpanel.platform.process.LinuxProcessHelper.ActiveWindow;
 import com.getpcpanel.platform.process.LinuxProcessHelper.CommandOutput;
@@ -219,6 +222,32 @@ class LinuxProcessHelperTest {
                 .lacksWindowClass());
         assertFalse(new CommandOutput(1, List.of(), "Error: No such object path '/Scripting/Script2'").lacksWindowClass());
         assertFalse(new CommandOutput(0, List.of(), "").lacksWindowClass());
+    }
+
+    /** xdotool 3.20160805 (Ubuntu, Mint) reads the unknown subcommand as a window number, and fails with an X error on window 0. */
+    @Test
+    void anXdotoolThatTakesTheClassSubcommandForAWindowIsAskedWithoutIt(@TempDir Path dir) throws Exception {
+        var answer = Files.writeString(dir.resolve("answer"), "4242\nA song\n");
+        var sut = new LinuxProcessHelper();
+        sut.processHelper = new ProcessHelper() {
+            @Override
+            public ProcessBuilder builder(String... command) {
+                var line = List.of(command);
+                var asksWindow = line.contains("getactivewindow");
+                if (line.stream().noneMatch(part -> part.endsWith("xdotool"))) {
+                    return super.builder(FakeProcess.command("fail", "1", "not here"));
+                }
+                if (asksWindow && line.contains("getwindowclassname")) {
+                    return super.builder(FakeProcess.command("fail", "1", "X Error of failed request:  BadWindow (invalid Window parameter)"));
+                }
+                return super.builder(FakeProcess.command("print-file", answer.toString()));
+            }
+        };
+
+        var window = sut.getActiveWindow().orElseThrow();
+
+        assertEquals(4242, window.pid());
+        assertEquals("A song", window.windowName());
     }
 
     @Test

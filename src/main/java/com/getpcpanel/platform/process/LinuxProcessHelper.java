@@ -162,11 +162,16 @@ public class LinuxProcessHelper implements IProcessHelper {
         }
         var withClass = windowClassSupported.getOrDefault(tool, Boolean.TRUE);
         var answer = queryActiveWindow(tool, command, withClass);
-        if (withClass && answer.output().lacksWindowClass()) {
-            windowClassSupported.put(tool, Boolean.FALSE);
-            log.info("{} does not support 'getwindowclassname' (pre-2021); omitting it from focus matching - "
-                    + "PID-based matching is unaffected.", tool.tool);
+        // An older xdotool takes the word for a window number and fails on window 0, as it also does while nothing is
+        // focused. Only finding the window without it tells the two apart.
+        if (withClass && answer.window().isEmpty() && (answer.output().lacksWindowClass() || tool == Tool.XDoTool && answer.output().exitCode() > 0)) {
+            var unsupported = answer.output().lacksWindowClass();
             answer = queryActiveWindow(tool, command, false);
+            if (unsupported || answer.window().isPresent()) {
+                windowClassSupported.put(tool, Boolean.FALSE);
+                log.info("{} does not support 'getwindowclassname' (pre-2021); omitting it from focus matching - "
+                        + "PID-based matching is unaffected.", tool.tool);
+            }
         } else if (tool == Tool.KDoTool && answer.window().isEmpty() && answer.output().exitCode() > 0) {
             // Another program's KWin script can make a single call fail, which the next one doesn't.
             answer = queryActiveWindow(tool, command, withClass);
