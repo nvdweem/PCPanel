@@ -92,11 +92,12 @@ public class ChooseAppService implements InputCapture {
     /**
      * How a choose-app action chooses.
      *
-     * @param stepPercent  how far the dial turns per row; a control that sends steps moves a row per step
+     * @param stepPercent  how far the dial turns per row
+     * @param stepsPerRow  how many steps move one row, on a control that sends steps
      * @param pickup       whether the dial waits to reach a newly chosen target's level
      * @param integrations whether connected integrations' levels are listed besides the apps
      */
-    public record Options(ChooseAppMode mode, int stepPercent, boolean pickup, boolean integrations) {
+    public record Options(ChooseAppMode mode, int stepPercent, int stepsPerRow, boolean pickup, boolean integrations) {
     }
 
     /**
@@ -144,7 +145,7 @@ public class ChooseAppService implements InputCapture {
             items.add(new PickerModel.Item(target.label(), target.detail(), mine));
         }
         var scroll = sendsSteps(device, control)
-                ? ChooseAppScroll.stepping(targets.size(), current)
+                ? ChooseAppScroll.stepping(targets.size(), current, options.stepsPerRow())
                 : new ChooseAppScroll(targets.size(), current, device.getKnobRotation(control), options.stepPercent() / 100f);
         var created = new Session(serial, button, control, options, targets, scroll);
         synchronized (this) {

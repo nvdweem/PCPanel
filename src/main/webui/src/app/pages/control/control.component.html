@@ -260,7 +260,7 @@
                         </div>
                       </ng-template>
                     }
-                    <pc-command-picker [kind]="kindOf(slot)" variant="chip" triggerLabel="add action" [other]="otherSlot(slot)"
+                    <pc-command-picker [kind]="kindOf(slot)" variant="chip" triggerLabel="add action" [other]="otherSlot(slot)" [elsewhere]="elsewhere(slot)"
                                        (pick)="addCommand(slot, $event)" (pickOther)="addToOther(slot, $event)"></pc-command-picker>
                   </div>
                 </div>

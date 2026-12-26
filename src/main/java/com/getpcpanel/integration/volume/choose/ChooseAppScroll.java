@@ -13,7 +13,7 @@ package com.getpcpanel.integration.volume.choose;
  * evenly, whichever way the knob turns.
  *
  * <p>A control that sends steps (a jog wheel) has no position to go by: it starts on the app it already controls and
- * every step it turns moves one row ({@link #step}), stopping at the first and last.
+ * every so many steps it turns move one row ({@link #step}), stopping at the first and last.
  */
 final class ChooseAppScroll {
     static final float EDGE = 0.10f;
@@ -28,6 +28,9 @@ final class ChooseAppScroll {
     private float forwardStep;
     private float backStep;
     private int index;
+    /** For a control that sends steps: how many move one row, and those turned since the last row. */
+    private int stepsPerRow = 1;
+    private int turned;
 
     /**
      * @param count    the number of rows
@@ -50,20 +53,28 @@ final class ChooseAppScroll {
         rebase(start, raw);
     }
 
-    private ChooseAppScroll(int count, int current) {
+    private ChooseAppScroll(int count, int current, int stepsPerRow) {
         this.count = count;
+        this.stepsPerRow = Math.max(1, stepsPerRow);
         step = MIN_STEP;
         rebase(Math.max(0, current), 0);
     }
 
     /** For a control that sends steps. */
-    static ChooseAppScroll stepping(int count, int current) {
-        return new ChooseAppScroll(count, current);
+    static ChooseAppScroll stepping(int count, int current, int stepsPerRow) {
+        return new ChooseAppScroll(count, current, stepsPerRow);
     }
 
-    /** Moves {@code steps} rows, down the list for steps up; returns whether the highlighted row changed. */
+    /** Follows {@code steps} turned, down the list for steps up; returns whether the highlighted row changed. */
     boolean step(int steps) {
-        var next = (int) Math.clamp((long) index + steps, 0, Math.max(0, count - 1));
+        turned += steps;
+        var rows = turned / stepsPerRow;
+        turned -= rows * stepsPerRow;
+        var wanted = (long) index + rows;
+        var next = (int) Math.clamp(wanted, 0, Math.max(0, count - 1));
+        if (next != wanted) {
+            turned = 0; // past the end: turning back counts from there
+        }
         var changed = next != index;
         index = next;
         return changed;
@@ -78,6 +89,7 @@ final class ChooseAppScroll {
     void rebase(int row, int raw) {
         anchorIndex = Math.clamp(row, 0, Math.max(0, count - 1));
         anchorPosition = position(raw);
+        turned = 0;
         index = anchorIndex;
         var after = count - 1 - anchorIndex;
         forwardStep = after > 0 ? Math.max(MIN_STEP, Math.min(step, (1 - anchorPosition) / after)) : step;

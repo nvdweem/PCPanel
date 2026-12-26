@@ -35,7 +35,8 @@ const NARROW = 600;
  * its icon and one line that explains it ({@link COMMAND_ROWS}). It opens on All, every group below each other; a click
  * on a group shows only that one. An integration's group shows its connection; one that is switched off is left out.
  * Searching shows the matches of every group in one flat list, and with {@link other} the actions that only fit the
- * control's other slot after them in a frame, which {@link pickOther} emits.
+ * control's other slot after them in a frame, which {@link pickOther} emits. On a control with one kind of slot that frame
+ * names what other controls of the device can do ({@link elsewhere}), to look at only.
  *
  * The focus stays in the filter box: the arrows move through the rows, Enter picks and Esc closes. The list is as wide as
  * it needs, but no wider than the nearest `data-picker-room` around it.
@@ -102,6 +103,19 @@ const NARROW = 600;
                   }
                 </div>
               }
+              @if (foundOther().length && !other()) {
+                <div class="frame" role="group" [attr.aria-label]="elsewhereTitle()">
+                  <div class="frame-head">
+                    <span class="frame-text">
+                      <span class="frame-title">{{ elsewhereTitle() }}</span>
+                      <span class="frame-sub">{{ kind() === 'dial' ? 'Open a button to add them there' : 'Open a knob or slider to add them there' }}</span>
+                    </span>
+                  </div>
+                  @for (r of foundOther(); track r.key) {
+                    <ng-container [ngTemplateOutlet]="rowTpl" [ngTemplateOutletContext]="{ $implicit: r, index: found().length + $index, other: true }"></ng-container>
+                  }
+                </div>
+              }
               @if (!shown().length) { <div class="none">Nothing matches</div> }
             } @else {
               @for (g of shownGroups(); track g.id) {
@@ -122,7 +136,7 @@ const NARROW = 600;
     <ng-template #rowTpl let-r let-index="index" let-other="other">
       @let at = statusOf(r);
       <button type="button" role="option" tabindex="-1" class="row" [id]="listId + '-' + index" [class.active]="activeIndex() === index"
-              [attr.aria-selected]="activeIndex() === index" [class.offline]="at.offline || at.unsupported" [disabled]="!!at.unsupported"
+              [attr.aria-selected]="activeIndex() === index" [class.offline]="at.offline || at.unsupported" [disabled]="!!at.unsupported || (other && !this.other())"
               [title]="r.tooltip ?? ''" (mousemove)="active.set(index)" (click)="choose(r, other)">
         @if (r.picture) { <img class="tile" [src]="r.picture" alt=""> } @else { <span class="tile"><pc-icon [name]="r.icon" [size]="14"></pc-icon></span> }
         <span class="row-main">
@@ -156,6 +170,8 @@ export class CommandPickerComponent {
   readonly variant = input<'subtle' | 'chip'>('subtle');
   /** The control's slot for actions of the other kind; without one, searching shows only what fits here. */
   readonly other = input<OtherSlot | null>(null);
+  /** Without an {@link other} slot: the device has controls for actions of the other kind, which searching then names. */
+  readonly elsewhere = input<boolean>(false);
   readonly pick = output<CommandDef>();
   /** An action for the {@link other} slot. */
   readonly pickOther = output<CommandDef>();
@@ -183,7 +199,7 @@ export class CommandPickerComponent {
 
   /** Reads what is on Stream Deck's MCP Deck whenever a list with button actions shows. */
   private readonly _streamDeck = effect(() => {
-    if (this.open() && (this.kind() === 'button' || this.other())) untracked(() => this.integrations.refreshStreamDeck());
+    if (this.open() && (this.kind() === 'button' || this.other() || this.elsewhere())) untracked(() => this.integrations.refreshStreamDeck());
   });
 
   toggle(): void {
@@ -227,7 +243,7 @@ export class CommandPickerComponent {
   });
   /** The rows that fit only the other slot: an action both slots take is among the ones for here. */
   private readonly otherRows = computed(() =>
-    this.other() ? this.listed(this.kind() === 'button' ? 'dial' : 'button').filter(r => !r.def.kinds.includes(this.kind())) : []);
+    this.other() || this.elsewhere() ? this.listed(this.kind() === 'button' ? 'dial' : 'button').filter(r => !r.def.kinds.includes(this.kind())) : []);
 
   readonly groups = computed<PickerGroup[]>(() => ROW_GROUPS
     .map(g => ({ ...g, ...this.statuses().get(g.id), rows: this.rows().filter(r => r.group === g.id && !r.replaces) }))
@@ -244,6 +260,8 @@ export class CommandPickerComponent {
     }
     return offsets;
   });
+
+  elsewhereTitle(): string { return this.kind() === 'dial' ? 'These work when you press a button' : 'These work when you turn a knob or move a slider'; }
 
   readonly found = computed(() => searchRows(this.rows(), this.query()));
   readonly foundOther = computed(() => searchRows(this.otherRows(), this.query()));
@@ -310,8 +328,12 @@ export class CommandPickerComponent {
   /** The next row that can be picked from {@code at}, or {@code at} itself at the end of the list. */
   private next(at: number, by: 1 | -1): number {
     const rows = this.shown();
-    for (let i = at + by; i >= 0 && i < rows.length; i += by) if (!this.statusOf(rows[i]).unsupported) return i;
+    for (let i = at + by; i >= 0 && i < rows.length; i += by) if (this.canPick(rows[i], i)) return i;
     return at;
+  }
+
+  private canPick(row: CommandRow, at: number): boolean {
+    return !this.statusOf(row).unsupported && (!this.searching() || at < this.found().length || !!this.other());
   }
 
   private scrollToTop(): void {
@@ -320,7 +342,7 @@ export class CommandPickerComponent {
   }
 
   choose(row: CommandRow, other: boolean): void {
-    if (this.statusOf(row).unsupported) return;
+    if (this.statusOf(row).unsupported || other && !this.other()) return;
     this.close();
     (other ? this.pickOther : this.pick).emit(row.def);
   }

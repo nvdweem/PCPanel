@@ -492,6 +492,7 @@ export interface CommandVolumeChooseApp extends Command, DeviceAction {
     mode: ChooseAppMode;
     pickup: boolean;
     step: number;
+    stepsPerRow: number;
 }
 
 export interface CommandVolumeDefaultDevice extends CommandVolume, ButtonAction {

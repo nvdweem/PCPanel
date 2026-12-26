@@ -115,7 +115,7 @@ class ChooseAppScrollTest {
 
     @Test
     void aControlThatSendsStepsMovesARowPerStepFromItsOwnApp() {
-        var sut = ChooseAppScroll.stepping(4, 2);
+        var sut = ChooseAppScroll.stepping(4, 2, 1);
         assertEquals(2, sut.index());
         assertTrue(sut.step(1));
         assertFalse(sut.step(3), "stays on the last row");
@@ -126,6 +126,20 @@ class ChooseAppScrollTest {
         sut.rebase(3, 0);
         sut.step(-1);
         assertEquals(2, sut.index(), "goes on from a row chosen with the keyboard");
-        assertEquals(0, ChooseAppScroll.stepping(4, -1).index(), "no current app: the first row");
+        assertEquals(0, ChooseAppScroll.stepping(4, -1, 1).index(), "no current app: the first row");
+    }
+
+    @Test
+    void aFineWheelCanTakeMoreStepsPerRow() {
+        var sut = ChooseAppScroll.stepping(4, 0, 10);
+        assertFalse(sut.step(9));
+        assertTrue(sut.step(1), "single readings add up to a row");
+        assertEquals(1, sut.index());
+        assertFalse(sut.step(-9));
+        assertTrue(sut.step(-1));
+        assertEquals(0, sut.index());
+        sut.step(-35);
+        assertTrue(sut.step(10), "steps past the end don't count when turning back");
+        assertEquals(1, sut.index());
     }
 }

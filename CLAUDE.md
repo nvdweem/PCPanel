@@ -304,7 +304,7 @@ fields. A new command needs a row there (loading the file throws without one). A
 copies, which can be a password. Without anything chosen the title is the name of its row (`commandLabel`), and icons come
 from the same rows (`commandIcon`). A row with `replaces`
 only shows while searching, in place of the row it is a variant of. On a control with both a dial and a press, searching
-also shows the other slot's rows in a frame (`other`, `pickOther`). The list is as wide as the nearest `data-picker-room`
+also shows the other slot's rows in a frame (`other`, `pickOther`); on a control with one kind of slot that frame names what the device's other controls can do, to look at only (`elsewhere`). The list is as wide as the nearest `data-picker-room`
 allows. Actions drag between a control's press slots (each slot card is a drop list), never to or from Rotate.
 The control page tells its own saves coming back over the socket from changes made elsewhere by comparing values
 (`sameValue`, `SentValues` in `services/sent-values.ts`; `LightingEditor` does the same), so a page never writes back what
@@ -816,7 +816,7 @@ its own polling event loop on the first thread). Its JNA callbacks are registere
 `ChooseAppService` runs one session at a time and **captures input** through `device/InputCapture`, which
 `InputInterpreter` asks after debouncing: the target dial's readings move the highlight (`ChooseAppScroll`: the outer
 10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was, squeezed on a
-side whose rows don't fit; a control that sends steps, `DeviceLayout.Item.steps`, starts on its own app and moves a row per step instead; once the first or last row is reached it is tied there and the rows are spaced evenly) instead of changing
+side whose rows don't fit; a control that sends steps, `DeviceLayout.Item.steps`, starts on its own app and moves a row per `stepsPerRow` steps instead; once the first or last row is reached it is tied there and the rows are spaced evenly) instead of changing
 a volume, and the opening button's next press (and its release) chooses. The app list is `ISndCtrl.audioApps()`
 (`AudioApp`, merged per executable, playing first; macOS lists foreground apps with HAL process objects), less the apps
 an `IFocusRedirector` `managesFocusApp` (in a Wave Link channel, so their own volume is not what is heard), each

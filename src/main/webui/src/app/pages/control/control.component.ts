@@ -804,6 +804,13 @@ export class ControlComponent {
   });
   otherSlot(slot: Slot): OtherSlot | null { return this.otherSlots()?.get(slot) ?? null; }
 
+  /** Whether another control of the device takes actions of the other kind than this slot. */
+  elsewhere(slot: Slot): boolean {
+    const d = this.caps.descriptor();
+    if (!d) return false;
+    return slot === 'rotate' ? d.digitalInputs.length > 0 || d.analogInputs.some(a => a.hasButton) : d.analogInputs.length > 0;
+  }
+
   templateContext(slot: Slot): TemplateContext { return { serial: this.serial(), control: this.idx(), slot }; }
   countLabel(slot: Slot): string {
     const n = this.sig(slot)().commands.length;

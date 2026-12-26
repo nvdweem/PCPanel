@@ -80,7 +80,8 @@
       "fields": {
         "control": {"is": "control", "about": "The dial whose app is chosen; -1 is the dial this button belongs to, so a button without a dial needs one here", "default": -1},
         "mode": {"is": "option", "about": "What choosing an app does", "options": {"replace": "Replaces the dial's app", "add": "Adds it to the dial's apps, or removes it"}, "default": "replace"},
-        "step": {"is": "number", "about": "How far to turn per row, in %; a control that sends steps, such as a jog wheel, always moves one row per step", "min": 1, "max": 50, "default": 10},
+        "step": {"is": "number", "about": "How far to turn per row, in %; a control that sends steps uses stepsPerRow instead", "min": 1, "max": 50, "default": 10},
+        "stepsPerRow": {"is": "number", "about": "On a control that sends steps, such as a jog wheel: how many steps move one row. More for a wheel with many steps per turn", "min": 1, "max": 500, "default": 1},
         "integrations": {"is": "yesNo", "about": "Also list Wave Link, Sonar, Voicemeeter and OBS levels", "default": true},
         "pickup": {"is": "yesNo", "about": "Wait for the dial to reach the new app's level; does nothing on a control that sends steps", "default": false}
       }

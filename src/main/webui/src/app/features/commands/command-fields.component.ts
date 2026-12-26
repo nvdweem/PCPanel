@@ -750,7 +750,7 @@ export class CommandFieldsComponent {
     return this.def().fields.filter(f => {
       const w = (f as any).showWhen as { key: string; equals: string } | undefined;
       return (!w || this.val(w.key) === w.equals) && (!f.slot || !slot || f.slot === slot) && (f.steps === undefined || f.steps === steps)
-        && (!f.positionOf || !this.dialSendsSteps(f.positionOf))
+        && (!f.positionOf || !this.dialSendsSteps(f.positionOf)) && (!f.stepsOf || this.dialSendsSteps(f.stepsOf))
         && (f.kind !== 'ha-light' || this.followedByLight());
     });
   }
