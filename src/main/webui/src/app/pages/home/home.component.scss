@@ -8,10 +8,11 @@
   padding: 20px; min-height: 0; overflow: auto; scrollbar-gutter: stable;
 }
 /* Zoomed from HomeComponent to fit the stage — see MAX_DEVICE_ZOOM. */
-.device-row { flex: none; display: flex; gap: 24px; }
-.device-col { flex: none; display: flex; flex-direction: column; }
+/* The device with its hint centered below it, and beside the device the list of actions. */
+.device-row { flex: none; display: grid; column-gap: 24px; }
+.device-col { grid-area: 1 / 1; display: flex; flex-direction: column; }
 /* A template device's actions, listed beside it: as tall as the device, scrolling within. */
-.assignments { flex: none; width: 260px; }
+.assignments { grid-area: 1 / 2; width: 260px; }
 .light-row { margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
 .light-row .lighting { flex: 1; min-width: 0; }
 .device-stage { flex: none; }
@@ -23,7 +24,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   padding: 0 40px; text-align: center; font-size: 13px; color: var(--text-3);
 }
-.hint { flex: none; font-size: 12.5px; color: var(--text-3); margin-top: 20px; text-align: center; }
+.hint { grid-area: 2 / 1; font-size: 12.5px; color: var(--text-3); margin-top: 20px; text-align: center; }
 
 .loading { display: flex; align-items: center; gap: 18px; }
 .skeleton { display: flex; flex-direction: column; gap: 8px; }

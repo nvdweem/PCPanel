@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { PanelAccessDto, PanelAllowDto } from '../../models/generated/backend.types';
@@ -119,23 +119,45 @@ export class HomeComponent {
       const press = this.state.lastButton();
       if (press?.pressed && press.at >= opened) untracked(() => this.followDevice(press.serial, press.button, true));
     });
-    // Refit whenever the window resizes the stage or the device's own size changes (another device
-    // selected, assignment chips toggled). The device element exists only while one is selected.
+    // Another device, or other parts around it: fitted before the browser paints, so it never shows at the size that
+    // fitted what was there before.
+    afterRenderEffect(() => {
+      const stage = this.stageEl()?.nativeElement;
+      const device = this.deviceStageEl()?.nativeElement;
+      this.selected()?.descriptor;
+      this.hasLighting();
+      this.hasFunctions();
+      this.showAssignments();
+      if (stage && device) untracked(() => this.fitNow(stage, device));
+    });
+    // Refit whenever the window resizes the stage or the device's own size changes. The device element exists only while one is selected.
     effect(onCleanup => {
       const stage = this.stageEl()?.nativeElement;
       const device = this.deviceStageEl()?.nativeElement;
       if (!stage || !device) return;
-      const observer = new ResizeObserver(() => untracked(() => this.fitDevice(stage, device)));
+      const observer = new ResizeObserver(() => untracked(() => this.deviceZoom.update(zoom => this.fittingZoom(stage, device, zoom))));
       observer.observe(stage);
       observer.observe(device);
       onCleanup(() => observer.disconnect());
     });
   }
 
-  private fitDevice(stage: HTMLElement, device: HTMLElement): void {
-    const zoom = this.deviceZoom();
+  /** Fits the device at once. Sizes are rounded to the zoom they are measured at, so the outcome is measured again. */
+  private fitNow(stage: HTMLElement, device: HTMLElement): void {
+    let zoom = this.deviceZoom();
+    for (let i = 0; i < 4; i++) {
+      const next = this.fittingZoom(stage, device, zoom);
+      if (next === zoom) break;
+      zoom = next;
+      device.style.setProperty('zoom', String(zoom));
+    }
+    this.deviceZoom.set(zoom);
+  }
+
+  /** The zoom at which the device, drawn at `zoom` now, fits the stage; `zoom` itself when it does. */
+  private fittingZoom(stage: HTMLElement, device: HTMLElement, zoom: number): number {
     const rect = device.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!rect.width || !rect.height) return zoom;
     const style = getComputedStyle(stage);
     const hint = this.hintEl()?.nativeElement;
     const bar = this.barEl()?.nativeElement as HTMLElement | undefined;
@@ -152,7 +174,7 @@ export class HomeComponent {
     // A PCPanel stops at its cap; a template device (drawn small, with many controls) uses the room there is.
     const max = this.selected()?.descriptor?.layout ? Number.POSITIVE_INFINITY : MAX_DEVICE_ZOOM;
     const next = Math.max(MIN_DEVICE_ZOOM, Math.min(max, Math.floor(fit * 100) / 100));
-    if (Math.abs(next - zoom) >= 0.01) this.deviceZoom.set(next);
+    return Math.abs(next - zoom) >= 0.01 ? next : zoom;
   }
 
   addDevice(): void { this.layout.addDeviceOpen.set(true); }

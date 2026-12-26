@@ -74,8 +74,8 @@
           <pc-template-assignments #list class="assignments" [serial]="selected()!.serial" [highlight]="hovered()"
                                    (hover)="hovered.set($event)" (controlClick)="onControlClick($event)"></pc-template-assignments>
         }
+        <div class="hint" #hint>Click a control to configure it</div>
       </div>
-      <div class="hint" #hint>Click a control to configure it</div>
     }
   </section>
 </app-frame>
