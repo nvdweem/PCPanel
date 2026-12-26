@@ -42,7 +42,7 @@ up to date when you add or remove an event or an observer.
 |-------|----------|-------------|
 | `SaveService.SaveEvent` | `SaveService` (on load and after saves) | `DeviceHolder`, `Overlay`, `MqttService`, `MqttDeviceService`, `OSCService`, `WaveLinkService`, `SleepDetector` (relights if sleep detection was switched off while dark), `AlertService` (takes in the notification lights and wakes its threads), `SonarService` (recomputes the poll in-use gate from every profile's commands), `FeedbackService`, `MidiProvider` (reopens a device whose stored template differs, as after an undo) |
 | `ProfileSwitchedEvent` | `Device`, `DeviceResource` | `EventBroadcaster` (→ UI), `MuteColorService`, `FeedbackService` |
-| `BankChangedEvent` | `BankSwitcher` (*Select bank*) | `FeedbackService` (moves the fader, names the bank on the display), `MuteColorService`, `AnalogBandColorService` |
+| `BankChangedEvent` | `BankSwitcher` (*Select bank*) | `FeedbackService` (moves the fader, names the bank on the display), `MuteColorService`, `AnalogBandColorService`, `EventBroadcaster` (→ UI) |
 | `SaveService.SaveEvent` (offline devices) | `SaveService` | `EventBroadcaster.onSave` (shows saved devices that are not connected, `device_removed` for one that left the save) |
 | `FeedbackRefreshEvent` | `MidiProvider.testOutput` (an output test ended) | `FeedbackService` (shows the device's whole state again, focus-dependent controls included) |
 | `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen into a running bank) | `EventBroadcaster` (→ UI) |

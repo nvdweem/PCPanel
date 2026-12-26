@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
+import { BankTagComponent } from './bank-tag.component';
 import { PcKnobComponent } from './pc-knob.component';
 import { PcFaderComponent } from './pc-fader.component';
 import { analogPct } from './device-visual.util';
@@ -24,7 +25,7 @@ interface ButtonVM { index: number; label: string; }
 @Component({
   selector: 'pc-generic-device',
   standalone: true,
-  imports: [PcKnobComponent, PcFaderComponent],
+  imports: [BankTagComponent, PcKnobComponent, PcFaderComponent],
   template: `
     @if (snap(); as s) {
       <div class="chassis" [class.flat]="flat()">
@@ -36,7 +37,7 @@ interface ButtonVM { index: number; label: string; }
                      (click)="emit('dial', k.index, false, $event)" (contextmenu)="emit('dial', k.index, true, $event)"
                      (keydown.enter)="emit('dial', k.index, false, $event)" (keydown.space)="emit('dial', k.index, false, $event); $event.preventDefault()">
                   <pc-knob [value]="k.pct" [color]="k.color" [size]="knobSize()"></pc-knob>
-                  @if (showLabels()) { <span class="lbl">{{ k.label }}</span> }
+                  @if (showLabels()) { <span class="lbl">{{ k.label }}</span> <pc-bank-tag [serial]="serial()" [index]="k.index"></pc-bank-tag> }
                 </div>
               }
             </div>
@@ -51,7 +52,7 @@ interface ButtonVM { index: number; label: string; }
                      (click)="emit('slider', f.index, false, $event)" (contextmenu)="emit('slider', f.index, true, $event)"
                      (keydown.enter)="emit('slider', f.index, false, $event)" (keydown.space)="emit('slider', f.index, false, $event); $event.preventDefault()">
                   <pc-fader [value]="f.pct" [colors]="[f.color]" [height]="faderHeight()"></pc-fader>
-                  @if (showLabels()) { <span class="lbl">{{ f.label }}</span> }
+                  @if (showLabels()) { <span class="lbl">{{ f.label }}</span> <pc-bank-tag [serial]="serial()" [index]="f.index"></pc-bank-tag> }
                 </div>
               }
             </div>
@@ -64,7 +65,7 @@ interface ButtonVM { index: number; label: string; }
               @for (b of buttons(); track b.index) {
                 <button type="button" class="pad" [attr.aria-label]="'Configure ' + b.label" [title]="b.label"
                         (click)="emit('button', b.index, false, $event)" (contextmenu)="emit('button', b.index, true, $event)">
-                  @if (showLabels()) { {{ b.label }} }
+                  @if (showLabels()) { {{ b.label }} <pc-bank-tag [serial]="serial()" [index]="b.index"></pc-bank-tag> }
                 </button>
               }
             </div>
@@ -109,6 +110,7 @@ interface ButtonVM { index: number; label: string; }
     .lbl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: #8A909B; }
     .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
     .pad {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       min-width: 44px; height: 28px; padding: 0 10px; border-radius: 7px; cursor: pointer;
       background: var(--raised); border: 1px solid var(--raised-line); color: #8A909B;
       font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em;

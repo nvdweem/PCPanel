@@ -147,6 +147,7 @@
 }
 .bank-strip .pc-chip.naming { cursor: text; padding-right: 10px; }
 .bank-strip .pc-chip.dragged { opacity: .35; }
+.bank-strip .bank-live { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 6px var(--ok); flex: none; }
 .bank-strip .bank-drop { width: 2px; align-self: stretch; border-radius: 2px; background: var(--accent); margin: 0 -5px; }
 .bank-ghost { position: fixed; z-index: 1000; pointer-events: none; box-shadow: 0 8px 20px rgba(0,0,0,.6); border-color: var(--text-3); }
 .bank-strip .chip-icon { display: inline-flex; opacity: .75; position: relative; top: 1px; }

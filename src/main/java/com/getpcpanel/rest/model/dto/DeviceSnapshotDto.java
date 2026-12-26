@@ -47,6 +47,8 @@ public record DeviceSnapshotDto(
         // The device's base-layer profile assignments (null when none is flagged, or it is the active
         // profile). Lets the UI show base-layer fallbacks per slot and edit them in place.
         @Nullable ProfileSnapshotDto baseLayerSnapshot,
+        // The bank the current profile runs; null without banks, and for a device that isn't connected (it starts on the first).
+        @Nullable String activeBank,
         List<Integer> analogValues,
         // What each level output (an LED ring, a motor fader) was last sent, by output index, 0–255.
         Map<Integer, Integer> outputLevels,
@@ -74,7 +76,7 @@ public record DeviceSnapshotDto(
     }
 
     public static DeviceSnapshotDto from(Device device, DeviceSave deviceSave, ProVisualColorsService proVisualColorsService,
-            @Nullable BrightnessOwner brightnessOwner, Map<Integer, Integer> outputLevels, Map<Integer, String> outputLights,
+            @Nullable BrightnessOwner brightnessOwner, @Nullable String activeBank, Map<Integer, Integer> outputLevels, Map<Integer, String> outputLights,
             Set<Integer> outputFollowing) {
         var dt = device.deviceType();
         var descriptor = device.descriptor();
@@ -108,6 +110,7 @@ public record DeviceSnapshotDto(
                 device.getSavedLightingConfig(),
                 ProfileSnapshotDto.from(profile),
                 baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
+                activeBank,
                 knobValues,
                 outputLevels,
                 outputLights,
@@ -153,6 +156,7 @@ public record DeviceSnapshotDto(
                 profile.getLightingConfig(),
                 ProfileSnapshotDto.from(profile),
                 baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
+                null,
                 IntStream.range(0, size).mapToObj(i -> 0).toList(),
                 Map.of(),
                 Map.of(),

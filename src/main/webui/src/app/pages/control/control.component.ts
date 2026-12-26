@@ -16,6 +16,7 @@ import { OutputDefaultDto, OutputSetting, Bank, Command, Commands, ControlBanks,
 import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { safeResource } from '../../services/safe-resource';
+import { activeBankIndex } from '../../services/banks';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
@@ -213,6 +214,8 @@ export class ControlComponent {
     const data = this.bankData();
     return [data?.firstName || 'Bank 1', ...(data?.banks ?? []).map((b, i) => b.name || `Bank ${i + 2}`)];
   });
+  /** The bank the control runs now, marked on its chip whichever bank the cards edit. */
+  readonly activeBank = computed(() => this.hasBanks() ? activeBankIndex(this.bankData(), this.snap()?.activeBank) : null);
   /** The bank chip whose name is being typed. */
   readonly namingBank = signal<number | null>(null);
   readonly addBankOpen = signal(false);
@@ -597,7 +600,7 @@ export class ControlComponent {
         this.knob.set({ ...EMPTY_KNOB, ...(snapProfile?.knobSettings?.[String(i)] ?? {}) });
         this.bankData.set(clone(snapProfile?.banks?.[String(i)]) ?? null);
         this.seenBanks = clone(snapProfile?.banks?.[String(i)]);
-        this.editBank.set(0);
+        this.selectBank(activeBankIndex(this.bankData(), s.activeBank), false);
         this.expanded.set(null);
         this.popup.set(null);
         const want = this.slot();

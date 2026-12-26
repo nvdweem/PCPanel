@@ -700,6 +700,7 @@ export interface DeviceSet {
 }
 
 export interface DeviceSnapshotDto extends WsEvent {
+    activeBank?: string;
     analogCount: number;
     analogValues: number[];
     baseLayerSnapshot?: ProfileSnapshotDto;
@@ -1541,6 +1542,12 @@ export interface WsAssignmentChangedEvent extends WsEvent {
     type: "assignment_changed";
 }
 
+export interface WsBankChangedEvent extends WsEvent {
+    activeBank?: string;
+    serial: string;
+    type: "bank_changed";
+}
+
 export interface WsBanksChangedEvent extends WsEvent {
     banks?: ControlBanks;
     index: number;
@@ -1592,7 +1599,7 @@ export interface WsDeviceRenamedEvent extends WsEvent {
 }
 
 export interface WsEvent {
-    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "visual_colors_changed";
+    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "bank_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "visual_colors_changed";
 }
 
 export interface WsHistoryChangedEvent extends WsEvent {
@@ -1652,6 +1659,7 @@ export interface WsOutputLevelsEvent extends WsEvent {
 }
 
 export interface WsProfileSwitchedEvent extends WsEvent {
+    activeBank?: string;
     baseLayerSnapshot?: ProfileSnapshotDto;
     dialColors: string[];
     lightingConfig: LightingConfig;
@@ -1763,4 +1771,4 @@ export type VolumeButton = "mute" | "next" | "prev" | "stop" | "playPause";
 
 export type WaveLinkCommandTarget = "Input" | "Channel" | "Mix" | "Output" | "MixMaster";
 
-export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;
+export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsBankChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;

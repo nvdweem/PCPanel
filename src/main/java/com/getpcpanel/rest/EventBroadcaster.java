@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.rest.model.ws.WsBankChangedEvent;
 import com.getpcpanel.rest.model.ws.WsOutputFollowingEvent;
 import com.getpcpanel.rest.model.ws.WsOutputLevelsEvent;
 import com.getpcpanel.device.feedback.FollowingOutputsChangedEvent;
@@ -25,6 +26,8 @@ import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRot
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.DeviceHolder.DeviceFullyConnectedEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEvent;
+import com.getpcpanel.profile.BankChangedEvent;
+import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.HistoryChangedEvent;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
@@ -78,6 +81,7 @@ public class EventBroadcaster {
     @Inject ProVisualColorsService proVisualColorsService;
     @Inject WebSocketBroadcastQueue broadcastQueue;
     @Inject BrightnessService brightnessService;
+    @Inject BaseLayerService baseLayer;
 
     // The version check runs once at startup and may complete before any browser opens the
     // websocket. Cache the result so EventWebSocket can replay it to clients that connect later.
@@ -130,6 +134,7 @@ public class EventBroadcaster {
     /** The device's full state for the UI, as sent when it connects and to every client that connects later. */
     public DeviceSnapshotDto snapshot(Device device, DeviceSave save) {
         return DeviceSnapshotDto.from(device, save, proVisualColorsService, brightnessService.owner(device.getSerialNumber()).orElse(null),
+                baseLayer.activeBankName(device.getSerialNumber(), device.currentProfile()),
                 shown(device).levels(), shown(device).lights(), following.getOrDefault(device.getSerialNumber(), Set.of()));
     }
 
@@ -229,9 +234,9 @@ public class EventBroadcaster {
         }
         deviceSave.getProfile(event.profileName()).ifPresent(profile -> {
             var colors = colorsFor(event.serial());
-            var baseLayer = deviceSave.getProfiles().stream().filter(Profile::isBaseLayer).filter(b -> b != profile).findFirst().orElse(null);
+            var base = deviceSave.getProfiles().stream().filter(Profile::isBaseLayer).filter(b -> b != profile).findFirst().orElse(null);
             broadcast(new WsProfileSwitchedEvent(event.serial(), event.profileName(), ProfileSnapshotDto.from(profile),
-                    baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
+                    base == null ? null : ProfileSnapshotDto.from(base), baseLayer.activeBankName(event.serial(), profile),
                     profile.lightingConfig(), colors.dialColors(), colors.sliderLabelColors(), colors.sliderColors(), colors.logoColor()));
         });
     }
@@ -256,6 +261,12 @@ public class EventBroadcaster {
 
     public void onBanksChanged(@Observes BanksChangedEvent event) {
         broadcast(new WsBanksChangedEvent(event.serial(), event.profile(), event.index(), event.banks()));
+    }
+
+    /** Another profile's bank can change too (a rename), so the current profile's own is sent. */
+    void onBankChanged(@Observes BankChangedEvent event) {
+        deviceHolder.getDevice(event.serial()).map(Device::currentProfile)
+                    .ifPresent(profile -> broadcast(new WsBankChangedEvent(event.serial(), baseLayer.activeBankName(event.serial(), profile))));
     }
 
     public void onOutputChanged(@Observes OutputChangedEvent event) {

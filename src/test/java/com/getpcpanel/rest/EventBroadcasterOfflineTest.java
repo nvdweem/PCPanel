@@ -13,6 +13,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.getpcpanel.device.Device;
+import com.getpcpanel.profile.BankChangedEvent;
+import com.getpcpanel.profile.BankService;
+import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.dto.Bank;
+import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
@@ -59,6 +65,24 @@ class EventBroadcasterOfflineTest {
         sut.onOutputLevels(new com.getpcpanel.device.feedback.OutputLevelsChangedEvent("desk", java.util.Map.of(3, 128)));
 
         assertTrue(sent.getFirst().contains("\"output_levels\"") && sent.getFirst().contains("\"3\":128"), sent.toString());
+    }
+
+    /** A rename tells of the bank renamed, which need not be the one the device runs. */
+    @Test
+    void theUiHearsWhichBankTheCurrentProfileRuns() {
+        var profile = save.getDevices().get("desk").getProfiles().getFirst();
+        profile.getBanks().put(1, new ControlBanks("Game", List.of(new Bank("b2", "Chat", null, null))));
+        var device = mock(Device.class);
+        when(device.currentProfile()).thenReturn(profile);
+        when(sut.deviceHolder.getDevice("desk")).thenReturn(Optional.of(device));
+        var banks = new BankService();
+        sut.baseLayer = mock(BaseLayerService.class);
+        when(sut.baseLayer.activeBankName("desk", profile)).thenAnswer(i -> banks.active("desk", profile.getName()));
+        banks.setActive("desk", profile.getName(), "Chat");
+
+        sut.onBankChanged(new BankChangedEvent("desk", profile.getName(), "Game"));
+
+        assertTrue(sent.getFirst().contains("\"bank_changed\"") && sent.getFirst().contains("\"activeBank\":\"Chat\""), sent.toString());
     }
 
     @Test

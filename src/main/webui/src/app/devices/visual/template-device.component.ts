@@ -10,6 +10,7 @@ import { IconComponent, IconName, isIconName } from '../../ui/icon/icon.componen
 import { PcFaderComponent } from './pc-fader.component';
 import { analogPct } from './device-visual.util';
 import { AssignmentChipsService } from './assignment-chips.service';
+import { banksText, controlBanks } from '../../services/banks';
 import { ControlClick, ControlKind } from './control-click';
 import { DeviceLayout } from '../../models/generated/backend.types';
 import { DeviceFunctionService, NORMAL, shownIn } from './device-functions';
@@ -50,6 +51,8 @@ interface ItemVM {
   assigned: boolean;
   /** The icon of its actions, shown in its corner for quick reference; null shows a dot. */
   badge: string | null;
+  /** Its banks, for its tooltip, when it has any: marked in its bottom right corner. */
+  banks: string | null;
   /** Its light follows something (a condition template, or its actions' state), not lit only while held or fixed on or off. */
   conditional: boolean;
   /** While picking the visualizer's lights: whether it shows the music, or can't (a fader, a display); null otherwise. */
@@ -193,13 +196,16 @@ function ringLayout(count: number): RingLed[] {
                  [style.left.px]="it.left" [style.top.px]="it.top" [style.width.px]="it.width" [style.height.px]="it.height"
                  [style.transform]="it.rotation ? 'rotate(' + it.rotation + 'deg)' : null"
                  [attr.role]="it.clickKind ? 'button' : null" [attr.tabindex]="it.clickKind ? 0 : null"
-                 [attr.aria-label]="it.clickKind ? 'Configure ' + it.label : it.label" [title]="it.label"
+                 [attr.aria-label]="it.clickKind ? 'Configure ' + it.label : it.label" [title]="it.banks ? it.label + ' · ' + it.banks : it.label"
                  (click)="click(it, false, $event)" (contextmenu)="click(it, true, $event)"
                  (keydown.enter)="click(it, false, $event)" [class.hl]="it.hl" [class.pressed]="it.pressed" [class.lifted]="it.lifted"
                  [class.vis-on]="it.vis === 'on'" [class.vis-off]="it.vis === 'off'" [class.vis-na]="it.vis === 'na'"
                  (mouseenter)="it.clickKind && hover.emit(it.index)" (mouseleave)="it.clickKind && hover.emit(null)">
               @if (it.badge) { <img class="badge" [src]="it.badge" alt="" aria-hidden="true"> }
               @else if (it.assigned) { <span class="dot" aria-hidden="true"></span> }
+              @if (it.banks) {
+                <span class="banked" aria-hidden="true"><pc-icon name="layers" [size]="8" [strokeWidth]="2.6"></pc-icon></span>
+              }
               @if (it.conditional) {
                 <span class="cond" aria-hidden="true">
                   <pc-icon name="lightbulb" [size]="7" [strokeWidth]="2.6"></pc-icon>
@@ -307,6 +313,10 @@ function ringLayout(count: number): RingLed[] {
     }
     /* A light with a condition carries a bulb in the other corner, its center as high and as far from the edge as the dot's. */
     .cond { position: absolute; top: .5px; left: .5px; display: flex; color: var(--accent); pointer-events: none; z-index: 1; }
+    /* A control with banks carries layers in its bottom right corner. */
+    .banked { position: absolute; right: 1px; bottom: 1px; display: flex; color: var(--accent); pointer-events: none; z-index: 1; }
+    .kind-fader .banked { right: -8px; bottom: -8px; }
+    .kind-knob .banked, .kind-encoder .banked, .kind-wheel .banked { right: calc(14.6% - 4px); bottom: calc(14.6% - 4px); }
     .kind-fader .dot { top: -6px; right: -6px; }
     /* On a round control, at the top right of its circle rather than of its box. */
     .kind-knob .dot, .kind-encoder .dot, .kind-wheel .dot { top: calc(14.6% - 2px); right: calc(14.6% - 2px); }
@@ -400,8 +410,20 @@ export class TemplateDeviceComponent {
     const out = new Map<number, string | null>();
     if (!this.showDots() || !s || !layout) return out;
     for (const it of layout.items) {
-      const chips = this.chips.controlChips(s.currentProfileSnapshot, s.baseLayerSnapshot, it.index, true);
+      const chips = this.chips.controlChips(s, it.index, true);
       if (chips.length) out.set(it.index, chips.find(c => c.icon)?.icon ?? null);
+    }
+    return out;
+  });
+
+  /** The controls with banks by index, each with what its tooltip says of them. */
+  private readonly banked = computed(() => {
+    const s = this.snap();
+    const out = new Map<number, string>();
+    if (!this.showDots() || !s) return out;
+    for (const it of this.layout()?.items ?? []) {
+      const banks = controlBanks(s, it.index);
+      if (banks) out.set(it.index, banksText(banks));
     }
     return out;
   });
@@ -516,6 +538,7 @@ export class TemplateDeviceComponent {
         selected: !!clickKind && clickKind === this.selectedKind() && it.index === this.selectedIndex(),
         assigned: !!clickKind && clickKind !== 'output' && this.assigned().has(it.index),
         badge: clickKind && clickKind !== 'output' ? this.assigned().get(it.index) ?? null : null,
+        banks: clickKind && clickKind !== 'output' ? this.banked().get(it.index) ?? null : null,
         conditional: this.conditional().has(it.index),
         vis: this.picks() ? (visualizable(it.kind, this.rings().has(it.index), this.lights().has(it.index))
           ? (this.picks()!.has('control:' + it.index) ? 'on' : 'off') : 'na') : null,

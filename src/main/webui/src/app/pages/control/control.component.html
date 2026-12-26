@@ -149,6 +149,7 @@
                       <button type="button" class="pc-chip toggle on" [attr.data-bank]="$index" [class.dragged]="bankDrag()?.index === $index"
                               [attr.title]="bankNames().length > 1 ? 'Drag to change the order' : null"
                               (pointerdown)="bankPointerDown($event, $index)" (dblclick)="namingBank.set($index)">
+                        @if (activeBank() === $index) { <span class="bank-live" title="Active now" aria-label="Active now" role="img"></span> }
                         {{ name }}
                         <span class="chip-icon" title="Rename" (click)="$event.stopPropagation(); namingBank.set($index)"><pc-icon name="pencil" [size]="12"></pc-icon></span>
                         <span class="chip-icon" title="Remove from this control" (click)="$event.stopPropagation(); removeBank($index)"><pc-icon name="x" [size]="12"></pc-icon></span>
@@ -156,7 +157,7 @@
                     } @else {
                       <button type="button" class="pc-chip toggle" [attr.data-bank]="$index" [class.dragged]="bankDrag()?.index === $index"
                               [attr.title]="bankNames().length > 1 ? 'Drag to change the order' : null"
-                              (pointerdown)="bankPointerDown($event, $index)" (click)="bankClicked($index)">{{ name }}</button>
+                              (pointerdown)="bankPointerDown($event, $index)" (click)="bankClicked($index)">@if (activeBank() === $index) { <span class="bank-live" title="Active now" aria-label="Active now" role="img"></span> }{{ name }}</button>
                     }
                   }
                   @if (bankDrop() === bankNames().length) { <span class="bank-drop"></span> }

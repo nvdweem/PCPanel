@@ -436,6 +436,7 @@ controls of a profile are the same bank. Every control with actions can have ban
 control's own actions are its first bank, named `firstName`; each further `Bank` has all five slots, a slot without
 actions being null). `Profile.bankOrder` holds the profile's banks in order; `ProfileBanks.normalize` keeps every control's
 banks in that order (a control's first bank in it becomes its own actions) and the order to the names a control has.
+The UI follows it (`DeviceSnapshotDto.activeBank`, `bank_changed`; `services/banks.ts` resolves a control's banks and slots as the backend does): Home marks controls with banks and lists the running bank's actions, and the control page opens on it.
 A profile has one active bank (`BankService`, in memory per device and profile, so a profile keeps it while another runs
 and every run starts on the first). `BaseLayerService.effective*` resolve a control's slot in the active bank, else its
 first bank when it lacks that bank; an empty slot falls back to the base layer's same control in the same bank, so

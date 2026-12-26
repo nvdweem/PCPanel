@@ -14,6 +14,7 @@ public record WsProfileSwitchedEvent(
         String profileName,
         ProfileSnapshotDto profileSnapshot,
         @Nullable ProfileSnapshotDto baseLayerSnapshot,
+        @Nullable String activeBank,
         LightingConfig lightingConfig,
         List<String> dialColors,
         List<String> sliderLabelColors,

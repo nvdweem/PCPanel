@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { NgTemplateOutlet } from '@angular/common';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
+import { BanksVM, controlBanks, slotCommands } from '../../services/banks';
+import { BankTagComponent } from './bank-tag.component';
 import { AssignmentChipsService, ChipVM } from './assignment-chips.service';
 import { LightingConfig } from '../../models/generated/backend.types';
 import { PcKnobComponent } from './pc-knob.component';
@@ -13,8 +15,8 @@ import { ControlClick, ControlKind } from './control-click';
 
 export type { ControlClick, ControlKind } from './control-click';
 
-interface KnobVM { index: number; label: string; pct: number; color: string; off: boolean; selected: boolean; chips: ChipVM[]; anim: string; dur: string; bmin: number; }
-interface FaderVM { index: number; label: string; pct: number; colors: string[]; labelColor: string; off: boolean; selected: boolean; chips: ChipVM[]; anim: string; dur: string; bmin: number; }
+interface KnobVM { index: number; label: string; pct: number; color: string; off: boolean; selected: boolean; chips: ChipVM[]; banks: BanksVM | null; anim: string; dur: string; bmin: number; }
+interface FaderVM { index: number; label: string; pct: number; colors: string[]; labelColor: string; off: boolean; selected: boolean; chips: ChipVM[]; banks: BanksVM | null; anim: string; dur: string; bmin: number; }
 
 /** Whether a screen color (already through `ledScreenColor`) is dark enough to draw the control as unlit. */
 function nearBlack(hex: string): boolean {
@@ -33,7 +35,7 @@ function nearBlack(hex: string): boolean {
   selector: 'pc-device',
   host: { '[class.picking]': 'selectedKind() !== null || picks() !== null', '[class.picking-lights]': 'picks() !== null', '[style.--knob-size.px]': 'knobSize()' },
   standalone: true,
-  imports: [NgTemplateOutlet, PcKnobComponent, PcFaderComponent, PcLogoComponent],
+  imports: [BankTagComponent, NgTemplateOutlet, PcKnobComponent, PcFaderComponent, PcLogoComponent],
   template: `
     @if (snap(); as s) {
       <div class="chassis" [class.flat]="flat()">
@@ -61,8 +63,9 @@ function nearBlack(hex: string): boolean {
                       [style.text-shadow]="f.off ? 'none' : '0 0 9px ' + f.labelColor + 'AA'">{{ f.label }}</span>
                 <pc-fader [value]="f.pct" [colors]="f.colors" [off]="f.off"
                           [height]="faderHeight()" [animClass]="f.anim" [animDuration]="f.dur" [breathMin]="f.bmin"></pc-fader>
-                @if (showChips() && f.chips.length) {
+                @if (showChips() && (f.chips.length || f.banks)) {
                   <div class="chips">
+                    <pc-bank-tag [serial]="serial()" [index]="f.index"></pc-bank-tag>
                     @for (c of f.chips; track $index) {
                       <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.label + ' · from base layer — click to edit there' : c.label" (click)="chipClick(f.index, c, $event)">
                         @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
@@ -101,9 +104,10 @@ function nearBlack(hex: string): boolean {
         <pc-knob [value]="k.pct" [color]="k.color" [off]="k.off" [size]="knobSize()"
                  [animClass]="k.anim" [animDuration]="k.dur" [breathMin]="k.bmin"></pc-knob>
         @if (showLabels()) { <span class="k-label">{{ k.label }}</span> }
-        @if (showChips() && k.chips.length) {
+        @if (showChips() && (k.chips.length || k.banks)) {
           <div class="chips">
-            @for (c of k.chips; track $index) {
+            <pc-bank-tag [serial]="serial()" [index]="k.index"></pc-bank-tag>
+                    @for (c of k.chips; track $index) {
               <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.label + ' · from base layer — click to edit there' : c.label" (click)="chipClick(k.index, c, $event)">
                 @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
                 @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
@@ -214,7 +218,7 @@ export class PcDeviceComponent {
   /** Assignment chips for a knob: turn (dial), single-press and double-press, each shown when the
    *  active profile OR the base layer has a command for that slot. */
   private knobChips(i: number): ChipVM[] {
-    return this.chips.controlChips(this.snap()?.currentProfileSnapshot, this.snap()?.baseLayerSnapshot, i);
+    return this.chips.controlChips(this.snap(), i);
   }
 
   /** Sliders map only their analog movement, so just the single turn chip (active or base-layer). */
@@ -222,7 +226,7 @@ export class PcDeviceComponent {
     const prof = this.snap()?.currentProfileSnapshot;
     const base = this.snap()?.baseLayerSnapshot;
     const key = String(analogIdx);
-    const chip = this.chips.slotChip(prof?.dialData?.[key], base?.dialData?.[key], {
+    const chip = this.chips.slotChip(slotCommands(prof, analogIdx, 'dialData', this.snap()?.activeBank), slotCommands(base, analogIdx, 'dialData', this.snap()?.activeBank), {
       activeOverlay: this.chips.overlayIconSrc(prof?.knobSettings?.[key]?.overlayIcon),
       baseOverlay: this.chips.overlayIconSrc(base?.knobSettings?.[key]?.overlayIcon),
     });
@@ -248,7 +252,7 @@ export class PcDeviceComponent {
       out.push({
         index: i, label: `K${i + 1}`, pct,
         color: vis.fill, off, selected,
-        chips: this.knobChips(i),
+        chips: this.knobChips(i), banks: controlBanks(s, i),
         anim: vis.animClass, dur: vis.animDuration, bmin: vis.breathMin,
       });
     }
@@ -270,7 +274,7 @@ export class PcDeviceComponent {
       const labelColor = label ? ledScreenColor(label) : first;
       const off = segs.every(nearBlack);
       out.push({
-        index: analogIdx, label: `S${j + 1}`, pct: analogPct(s.analogValues?.[analogIdx]),
+        banks: controlBanks(s, analogIdx), index: analogIdx, label: `S${j + 1}`, pct: analogPct(s.analogValues?.[analogIdx]),
         colors: segs.length ? segs : ['#2A2E37'], labelColor,
         off, selected: this.selectedKind() === 'slider' && this.selectedIndex() === analogIdx,
         chips: this.faderChips(analogIdx),

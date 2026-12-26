@@ -1,6 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
-import { Commands, ProfileSnapshotDto } from '../../models/generated/backend.types';
+import { Commands, DeviceSnapshotDto } from '../../models/generated/backend.types';
+import { slotCommands, SlotData } from '../../services/banks';
 import { overlayIconImageSrc, processNameOf, shortLabel } from './device-visual.util';
 
 /** The Wave Link channel id a command acts on (so its Elgato icon can be looked up), or undefined. */
@@ -88,24 +89,25 @@ export class AssignmentChipsService {
 
   /**
    * Every chip of control `index`: its turn, then single press, double press and, with `holdAndRelease`, hold and
-   * release, each shown when the active profile or the base layer has actions there.
+   * release, each shown when the active profile or the base layer has actions there in the bank that runs now.
    */
-  controlChips(prof: ProfileSnapshotDto | undefined | null, base: ProfileSnapshotDto | undefined | null, index: number,
-               holdAndRelease = false): ChipVM[] {
+  controlChips(s: DeviceSnapshotDto | undefined | null, index: number, holdAndRelease = false): ChipVM[] {
+    const prof = s?.currentProfileSnapshot;
+    const base = s?.baseLayerSnapshot;
     const key = String(index);
     const activeOverlay = this.overlayIconSrc(prof?.knobSettings?.[key]?.overlayIcon);
     const baseOverlay = this.overlayIconSrc(base?.knobSettings?.[key]?.overlayIcon);
     const out: ChipVM[] = [];
-    const push = (active: Commands | undefined, baseCmd: Commands | undefined, tag?: string, slot?: 'press' | 'dblpress') => {
-      const chip = this.slotChip(active, baseCmd, { tag, slot, activeOverlay, baseOverlay });
+    const push = (data: SlotData, tag?: string, slot?: 'press' | 'dblpress') => {
+      const chip = this.slotChip(slotCommands(prof, index, data, s?.activeBank), slotCommands(base, index, data, s?.activeBank), { tag, slot, activeOverlay, baseOverlay });
       if (chip) out.push(chip);
     };
-    push(prof?.dialData?.[key], base?.dialData?.[key]);
-    push(prof?.buttonData?.[key], base?.buttonData?.[key], 'P', 'press');
-    push(prof?.dblButtonData?.[key], base?.dblButtonData?.[key], 'PP', 'dblpress');
+    push('dialData');
+    push('buttonData', 'P', 'press');
+    push('dblButtonData', 'PP', 'dblpress');
     if (holdAndRelease) {
-      push(prof?.holdButtonData?.[key], base?.holdButtonData?.[key], 'H');
-      push(prof?.releaseButtonData?.[key], base?.releaseButtonData?.[key], 'R');
+      push('holdButtonData', 'H');
+      push('releaseButtonData', 'R');
     }
     return out;
   }

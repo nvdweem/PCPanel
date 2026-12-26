@@ -142,6 +142,7 @@ import com.getpcpanel.rest.model.ws.WsBanksChangedEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceRemovedEvent;
 import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
+import com.getpcpanel.rest.model.ws.WsBankChangedEvent;
 import com.getpcpanel.rest.model.ws.WsOutputFollowingEvent;
 import com.getpcpanel.rest.model.ws.WsOutputLevelsEvent;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
@@ -607,6 +608,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WsOutputChangedEvent.class,
         WsOutputLevelsEvent.class,
         WsOutputFollowingEvent.class,
+        WsBankChangedEvent.class,
         BrightnessOwner.class,
         BrightnessSource.class,
         CurvePoint.class,
