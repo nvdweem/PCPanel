@@ -1023,7 +1023,9 @@ callback class against the real runtime.
 for an entity (a template, a step, a fader), subscribed per entity (`subscribe_entities`); an entity unasked for 60 s is dropped,
 except those a *Home Assistant value* action reads (`readEntity`), which are followed all the time. A refused token is not tried
 again until the settings change. That action is `LevelReadable` through `ValueInterpolator.position`, so a motor fader, ring,
-`percent` and *no volume jumps* follow the entity; `brightness_pct` is made up by `HaState` (0 when off).
+`percent` and *no volume jumps* follow the entity; `brightness_pct` is made up by `HaState` (0 when off). *Home Assistant action*
+is `StateReadable`: a button's light follows its `readEntity` (*Light follows*, listed from `/api/homeassistant/entities`), else the one
+entity a `toggle` switches (`HaActionYaml.toggledEntity`).
 
 `integration/homeassistant/` is *outbound* control (the app drives Home Assistant), distinct from the
 MQTT auto-discovery in `integration/mqtt/` (which lets Home Assistant discover the app). It holds both

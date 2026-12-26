@@ -12,7 +12,7 @@
 ## Lights and texts
 
 - Without a condition a button's light follows its press action, for an action with a state (lights in describe_action). For another action it depends on the device; get_state says why a light is on or off.
-- A Home Assistant action has no state of its own: give its light a condition on the entity, such as {{ ha.entity.get('light.desk').on }}. .state is the entity's state, .percent its brightness, volume or position, .attribute.<name> an attribute, .name its name.
+- The light of a Home Assistant action follows its readEntity, which also differs per bank; a toggle of one entity follows that entity by itself. For anything else use a condition, such as {{ ha.entity.get('light.desk').percent > 50 }}: .on is whether it is on, .state is the entity's state, .percent its brightness, volume or position, .attribute.<name> an attribute, .name its name.
 - A condition can also use banks, mutes, playing media, the focused app and more: list_choices templateVariables. {{ a || b }}, {{ a == 'x' ? 'true' : 'blink' }} and {{#if a && b}}true{{#else}}blink{{/if}} all work.
 - A text left standing as {{ ... }} holds something PCPanel doesn't know; the answer of set_output names it.
 

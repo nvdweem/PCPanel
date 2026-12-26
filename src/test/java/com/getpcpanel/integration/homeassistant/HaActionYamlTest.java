@@ -14,6 +14,16 @@ import org.junit.jupiter.api.Test;
 @DisplayName("HaActionYaml parsing")
 class HaActionYamlTest {
     @Test
+    void aToggleOfOneEntityTellsWhichItSwitches() {
+        assertEquals("switch.fan", HaActionYaml.toggledEntity("action: switch.toggle\ntarget:\n  entity_id: switch.fan"));
+        assertEquals("light.desk", HaActionYaml.toggledEntity("action: homeassistant.toggle\ntarget:\n  entity_id:\n    - light.desk"));
+        assertNull(HaActionYaml.toggledEntity("action: light.toggle\ntarget:\n  entity_id: [light.a, light.b]"));
+        assertNull(HaActionYaml.toggledEntity("action: light.turn_on\ntarget:\n  entity_id: light.desk"));
+        assertNull(HaActionYaml.toggledEntity("action: light.toggle\ntarget:\n  area_id: office"));
+        assertNull(HaActionYaml.toggledEntity(null));
+    }
+
+    @Test
     @DisplayName("action + target + data → domain/service and a flat merged body")
     void parsesActionTargetData() {
         var parsed = HaActionYaml.parse("""

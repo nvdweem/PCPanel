@@ -3,6 +3,9 @@ package com.getpcpanel.integration.homeassistant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+
+import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -24,7 +27,9 @@ import lombok.extern.log4j.Log4j2;
  * Java types — which is both safer and friendlier to the native image.
  */
 @Log4j2
-final class HaActionYaml {
+public final class HaActionYaml {
+    private static final Pattern ENTITY = Pattern.compile("\\w+\\.\\w+");
+
     private HaActionYaml() {
     }
 
@@ -76,6 +81,24 @@ final class HaActionYaml {
             body.put("entity_id", map.get("entity_id"));
         }
         return new ParsedAction(domain, service, body);
+    }
+
+    /** The entity a {@code toggle} action switches; null for any other action, or when it switches several. */
+    @Nullable
+    public static String toggledEntity(@Nullable String yaml) {
+        if (!StringUtils.contains(yaml, ".toggle")) {
+            return null;
+        }
+        var parsed = parse(yaml);
+        if (parsed == null || !"toggle".equals(parsed.service())) {
+            return null;
+        }
+        var entity = parsed.data().get("entity_id");
+        if (entity instanceof List<?> list) {
+            entity = list.size() == 1 ? list.getFirst() : null;
+        }
+        var id = asText(entity);
+        return id != null && ENTITY.matcher(id).matches() ? id : null;
     }
 
     private static void putAll(Map<String, Object> into, Map<?, ?> from) {

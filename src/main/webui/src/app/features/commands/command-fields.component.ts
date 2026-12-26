@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, mo
 import { OverlayModule } from '@angular/cdk/overlay';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource, StepReading } from './command-catalog';
 import { CommandPickerComponent } from './command-picker.component';
 import { commandIcon, commandLabel } from './command-rows';
@@ -11,13 +11,14 @@ import { actionCurve, mappingCurve, TrimRange } from './mapping-curve.util';
 import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
 import { appRefLabel } from './app-ref';
-import { CurveDefinition } from '../../models/generated/backend.types';
+import { CurveDefinition, HomeAssistantEntityDto } from '../../models/generated/backend.types';
 import {
   AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, SegmentedComponent,
   SelectComponent, SelectOption, SliderComponent, TemplateInputComponent, ToggleComponent,
 } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { DeviceStateService } from '../../services/device-state.service';
+import { safeResource } from '../../services/safe-resource';
 
 type DeviceField = Extract<FieldDef, { kind: 'device' }>;
 
@@ -184,6 +185,13 @@ type Cmd = Record<string, any>;
               <pc-select [block]="true" [options]="liveOptions($any(f).source)" [value]="val($any(f).key)"
                          [searchable]="!!$any(f).searchable" [allowCustom]="!!$any(f).allowCustom"
                          placeholder="—" (valueChange)="set($any(f).key, $event)"></pc-select>
+            </div>
+          }
+          @case ('ha-light') {
+            <div class="field-block">
+              <div class="flabel">Light follows</div>
+              <pc-select [block]="true" [options]="haLightOptions()" [value]="val($any(f).key) || ''"
+                         [searchable]="true" [allowCustom]="true" (valueChange)="set($any(f).key, $event)"></pc-select>
             </div>
           }
           @case ('device') {
@@ -604,6 +612,8 @@ export class CommandFieldsComponent {
   readonly steps = input<boolean>(false);
   /** The device has colored lights, so a Stepped switch position can show a color of its own. */
   readonly colorLights = input<boolean>(true);
+  /** The command is a press action of a control whose light shows the state of that action. */
+  readonly followedByLight = input<boolean>(false);
   /** The (?) whose explanation shows. */
   readonly helpOpen = signal<string | null>(null);
   /** The kind of slot the command sits in, so a field meant for the other kind stays out; null shows every field. */
@@ -649,6 +659,23 @@ export class CommandFieldsComponent {
   // A saved target that is an installed app shows as that app, so the list is needed as soon as the editor is.
   private readonly _installedApps = effect(() => {
     if (this.def().fields.some(f => f.kind === 'open-or-focus')) this.data.wantInstalledApps();
+  });
+
+  /** The entities of the action's server, read only where a light can follow one. */
+  private readonly haEntities = safeResource(httpResource<HomeAssistantEntityDto[]>(() => {
+    if (!this.followedByLight() || !this.def().fields.some(f => f.kind === 'ha-light')) return undefined;
+    return '/api/homeassistant/entities?server=' + encodeURIComponent(this.command()['server'] ?? '');
+  }));
+
+  /** What the light can follow: by itself what a toggle switches (as the backend decides), or an entity that is on or off. */
+  readonly haLightOptions = computed<SelectOption[]>(() => {
+    const toggled = toggledEntity(this.command()['action']);
+    const entities = (this.haEntities.value() ?? []).filter(e => HA_ON_OFF.has(e.id.split('.')[0]));
+    const options: SelectOption[] = [
+      { value: '', label: toggled ? `What it switches — ${toggled}` : 'Nothing: on while pressed' },
+      ...entities.map(e => ({ value: e.id, label: e.name === e.id ? e.id : `${e.name} — ${e.id}` })),
+    ];
+    return options;
   });
 
   /** Follows the MCP Deck while its actions can be picked, so one just put there in Stream Deck shows up by itself. */
@@ -702,7 +729,8 @@ export class CommandFieldsComponent {
     const steps = this.steps();
     return this.def().fields.filter(f => {
       const w = (f as any).showWhen as { key: string; equals: string } | undefined;
-      return (!w || this.val(w.key) === w.equals) && (!f.slot || !slot || f.slot === slot) && (f.steps === undefined || f.steps === steps);
+      return (!w || this.val(w.key) === w.equals) && (!f.slot || !slot || f.slot === slot) && (f.steps === undefined || f.steps === steps)
+        && (f.kind !== 'ha-light' || this.followedByLight());
     });
   }
 
@@ -1218,6 +1246,20 @@ function readingKey(source: StepReading, cmd: Cmd): string {
 }
 
 /** The entity a pasted Home Assistant action is for, or null. */
+/** The kinds of Home Assistant entities whose state is on or off, or counts as such (open, playing, home, unlocked). */
+const HA_ON_OFF = new Set(['automation', 'binary_sensor', 'cover', 'device_tracker', 'fan', 'group', 'humidifier', 'input_boolean', 'light',
+  'lock', 'media_player', 'person', 'remote', 'schedule', 'script', 'siren', 'switch', 'timer', 'update', 'valve']);
+
+/** The one entity a toggle action switches, else null; HaActionYaml.toggledEntity decides for the light itself. */
+function toggledEntity(yaml: unknown): string | null {
+  const text = String(yaml ?? '');
+  if (!/^\s*(?:-\s*)?(?:action|service):\s*["']?\w+\.toggle\b/m.test(text)) return null;
+  const inline = /entity_id:[ \t]*\[?[ \t]*["']?(\w+\.\w+)["']?[ \t]*\]?[ \t]*$/m.exec(text);
+  if (inline) return inline[1];
+  const list = /entity_id:[ \t]*\n((?:[ \t]*-[ \t]*\S+[ \t]*(?:\n|$))+)/.exec(text)?.[1].match(/\w+\.\w+/g);
+  return list?.length === 1 ? list[0] : null;
+}
+
 function entityOf(yaml: unknown): string | null {
   return /entity_id:\s*\[?\s*["']?([\w.]+)/.exec(String(yaml ?? ''))?.[1] ?? null;
 }

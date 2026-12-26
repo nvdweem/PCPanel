@@ -274,9 +274,10 @@ export interface CommandHomeAssistant extends Command {
     server?: string;
 }
 
-export interface CommandHomeAssistantAction extends CommandHomeAssistant, ButtonAction {
+export interface CommandHomeAssistantAction extends CommandHomeAssistant, ButtonAction, StateReadable {
     _type: "homeassistant.action";
     action: string;
+    readEntity?: string;
 }
 
 export interface CommandHomeAssistantValue extends CommandHomeAssistant, DialAction, LevelReadable, SteppedOutput {
@@ -858,6 +859,11 @@ export interface HistoryDto {
 }
 
 export interface HomeAssistantCommandModule extends CommandModule {
+}
+
+export interface HomeAssistantEntityDto {
+    id: string;
+    name: string;
 }
 
 export interface HomeAssistantServer {

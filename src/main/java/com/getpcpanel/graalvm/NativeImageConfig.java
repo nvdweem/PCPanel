@@ -95,6 +95,7 @@ import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistant;
 import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantAction;
 import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantValue;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
+import com.getpcpanel.integration.homeassistant.dto.HomeAssistantEntityDto;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServerStatus;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.AnalogKind;
@@ -496,6 +497,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         // element AND its array type reachable for Jackson serialization in the native image).
         HomeAssistantServer.class,
         HomeAssistantServer[].class,
+        HomeAssistantEntityDto.class,
+        HomeAssistantEntityDto[].class,
         HomeAssistantServerStatus.class,
         HomeAssistantServerStatus[].class,
 

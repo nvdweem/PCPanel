@@ -231,9 +231,11 @@
     },
     "homeassistant.action": {
       "about": "Performs a Home Assistant action",
+      "lights": "On while readEntity is on (or open, playing, home, unlocked); without it, a toggle of one entity follows that entity",
       "fields": {
         "server": {"is": "text", "about": "The Home Assistant server's id; empty is the only one", "choices": "homeAssistantServers", "default": ""},
-        "action": {"is": "text", "about": "YAML of a Home Assistant action, such as 'action: light.toggle\ntarget:\n  entity_id: light.desk'. May hold {{ }} variables (list_choices templateVariables).", "default": ""}
+        "action": {"is": "text", "about": "YAML of a Home Assistant action, such as 'action: light.toggle\ntarget:\n  entity_id: light.desk'. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
+        "readEntity": {"is": "text", "about": "The entity whose state the button's light follows, such as switch.desk; empty is the one a toggle switches", "default": ""}
       }
     },
     "homeassistant.value": {

@@ -291,7 +291,7 @@
                     @if (expanded() === key && defFor(cmd)) {
                       <div class="ai-body">
                         <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)" [slotKind]="kindOf(slot)"
-                                           [steps]="slot === 'rotate' && sendsSteps()" [colorLights]="lighting.hasGlobalLighting()"
+                                           [steps]="slot === 'rotate' && sendsSteps()" [followedByLight]="slot === 'press' && hasCondition()" [colorLights]="lighting.hasGlobalLighting()"
                                            [responseCurve]="activeCurve()" [trim]="knob()" [profiles]="s.profiles"
                                            [templateContext]="templateContext(slot)"></pc-command-fields>
                       </div>
