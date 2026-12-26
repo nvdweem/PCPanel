@@ -42,7 +42,7 @@
 - **Device volume** and **Device mute** can be set to *Default microphone*: they then always control whichever microphone is the default one.
 - *No volume jumps* now also works for Discord, Wave Link and SteelSeries Sonar volume dials.
 - A **Stepped switch** position's feedback color can be switched off. The knob or slider light then keeps its own lighting while that position is selected, such as a Sensor light; a position with a color still shows it. A device without colored lights, such as most MIDI controllers, doesn't offer a feedback color.
-- A display or overlay can show the volume of the app you are in: `{{ focusApp.volume }}` (0–100) and `{{ focusApp.muted }}`, next to its name `{{ focusApp }}`.
+- A display or overlay can show the volume of the app you are in: `{{ focusApp.volume }}` (0–100) and `{{ focusApp.muted }}`, next to its name `{{ focusApp }}`. `{{ focusApp.onDial.jog }}` says whether the app is on that dial or slider, so a button's light can show it (*Light on when*).
 - Comparing and combining works in any `{{ … }}`, not only after `#if`: `{{ percent > 70 ? 'loud' : 'ok' }}`, `{{ focusApp.name != 'spotify' }}` or `{{ muted || percent == 0 }}`.
 - Actions say what they do, on Home and on a control's page: *Run backup.sh*, *Press Ctrl+Shift+M*, *Open Firefox*, *Next track* or *Turn on desk lamp* instead of *Run command*, *Keystroke* or *Media*. Home also shows how many more actions a press or turn runs, with all of them in the tooltip.
 - The volume overlay names an **App volume** dial by its apps alone (`Discord.exe`, or `chrome.exe, msedge.exe`), without the brackets and `(unmute)` it showed before.

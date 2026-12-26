@@ -374,11 +374,11 @@ class SndCtrlOsx implements ISndCtrl {
         return focusApplication(processHelper.getFrontmostApp());
     }
 
-    /** By the app's name, which App volume goes by here, rather than its executable. */
+    /** By the app's name, which App volume goes by here, rather than its executable; {@link #audioApps()} names it the same. */
     @Override
     public @Nullable FocusedApp focusedApp() {
         var app = processHelper.getFrontmostApp();
-        return app == null ? null : FocusedApp.of(StringUtils.defaultIfBlank(app.name(), appName(app.executablePath())), audioApps());
+        return app == null ? null : FocusedApp.of(StringUtils.defaultIfBlank(app.name(), appName(app.executablePath())), List.of());
     }
 
     private static String focusApplication(@Nullable OsxProcessHelper.FrontmostApp app) {

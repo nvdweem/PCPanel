@@ -410,6 +410,17 @@ public class ChooseAppService implements InputCapture {
         }
     }
 
+    /** Whether dial {@code control} of device {@code serial} controls the app in front, or the integration's level that stands for it. */
+    public boolean isFocusedAppOn(String serial, int control) {
+        var device = devices.getDevice(serial).orElse(null);
+        var dial = device == null ? null : baseLayer.effectiveDial(serial, device.currentProfile(), control);
+        if (!Commands.hasCommands(dial)) {
+            return false;
+        }
+        var focused = sndCtrl.focusedApp();
+        return focused != null && ChooseAppAssignment.assigned(dial, targetOf(focused, dial));
+    }
+
     /** What stands for the app in front on a dial: an integration's level for it, else the app by the name {@code dial} has for it. */
     private ChooseTarget targetOf(ISndCtrl.FocusedApp focused, @Nullable Commands dial) {
         for (var source : sources) {

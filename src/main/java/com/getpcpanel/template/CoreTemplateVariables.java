@@ -1,6 +1,7 @@
 package com.getpcpanel.template;
 
 import java.io.File;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -16,10 +17,12 @@ import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.integration.volume.choose.ChooseAppService;
 import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.setup.ControlIds;
 
 import io.quarkus.arc.All;
 import io.quarkus.qute.TemplateData;
@@ -46,6 +49,8 @@ public class CoreTemplateVariables {
     Instance<BaseLayerService> baseLayer;
     @Inject
     Instance<CurveService> curves;
+    @Inject
+    Instance<ChooseAppService> chooseApp;
 
     @Nullable
     Object get(String name, TemplateScope scope) {
@@ -58,7 +63,7 @@ public class CoreTemplateVariables {
             case "device" -> device(scope).map(DeviceView::new).orElse(null);
             case "profile" -> device(scope).map(d -> d.currentProfile().getName()).orElse(null);
             case "control" -> device(scope).map(d -> ControlView.of(d, scope)).orElse(null);
-            case "focusApp" -> focusApp();
+            case "focusApp" -> focusApp(scope);
             default -> null;
         };
     }
@@ -130,7 +135,7 @@ public class CoreTemplateVariables {
     }
 
     @Nullable
-    private FocusAppView focusApp() {
+    private FocusAppView focusApp(TemplateScope scope) {
         if (!sndCtrl.isResolvable()) {
             return null;
         }
@@ -143,7 +148,22 @@ public class CoreTemplateVariables {
         var session = snd.getAllSessions().stream()
                          .filter(s -> s.matches(app) || s.executable() != null && file.equalsIgnoreCase(s.executable().getName()))
                          .findFirst().orElse(null);
-        return new FocusAppView(StringUtils.removeEndIgnoreCase(file, ".exe"), session);
+        return new FocusAppView(StringUtils.removeEndIgnoreCase(file, ".exe"), session, onDial(scope));
+    }
+
+    /** Whether the focused app is on a dial of the device, by the dial's id. */
+    private LazyMap<Boolean> onDial(TemplateScope scope) {
+        var dials = new LinkedHashMap<String, Integer>();
+        device(scope).ifPresent(device -> {
+            var ids = ControlIds.of(device.descriptor());
+            device.descriptor().analogInputs().forEach(input -> {
+                var id = ids.idOf(input.index());
+                if (id != null) {
+                    dials.put(id, input.index());
+                }
+            });
+        });
+        return LazyMap.of(dials, id -> chooseApp.isResolvable() && chooseApp.get().isFocusedAppOn(scope.serial(), dials.get(id)));
     }
 
     /** The focused application: its name, and its volume and mute when it plays audio. */
@@ -152,10 +172,12 @@ public class CoreTemplateVariables {
     public static final class FocusAppView {
         private final String name;
         @Nullable private final AudioSession session;
+        private final LazyMap<Boolean> onDial;
 
-        FocusAppView(String name, @Nullable AudioSession session) {
+        FocusAppView(String name, @Nullable AudioSession session, LazyMap<Boolean> onDial) {
             this.name = name;
             this.session = session;
+            this.onDial = onDial;
         }
 
         @TemplateDoc("Name")
@@ -173,6 +195,11 @@ public class CoreTemplateVariables {
         @Nullable
         public Boolean getMuted() {
             return session == null ? null : session.muted();
+        }
+
+        @TemplateDoc("Whether a dial or slider of this device controls it, by control")
+        public LazyMap<Boolean> getOnDial() {
+            return onDial;
         }
 
         @Override
