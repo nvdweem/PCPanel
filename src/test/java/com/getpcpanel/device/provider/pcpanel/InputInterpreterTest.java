@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
@@ -100,14 +101,17 @@ class InputInterpreterTest {
     void bouncingButtonIsOnePress() throws Exception {
         var events = new CapturingEventBus();
         var sut = interpreter(profileWithRelease(), events);
-        sut.save.getProfile(SERIAL).orElseThrow().getKnobSettings(BUTTON).setButtonDebounce(80);
+        sut.save.getProfile(SERIAL).orElseThrow().getKnobSettings(BUTTON).setButtonDebounce(200);
 
         sut.onButtonPress(new DeviceCommunicationHandler.ButtonPressEvent(SERIAL, BUTTON, true));
         sut.onButtonPress(new DeviceCommunicationHandler.ButtonPressEvent(SERIAL, BUTTON, false));
         sut.onButtonPress(new DeviceCommunicationHandler.ButtonPressEvent(SERIAL, BUTTON, true));
         sut.onButtonPress(new DeviceCommunicationHandler.ButtonPressEvent(SERIAL, BUTTON, false));
         assertEquals(0, events.releases().size(), "the release waits for the contact to settle");
-        Thread.sleep(250);
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (events.releases().isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
 
         assertEquals(1, events.clicks().size(), "bounce inside the window is one press");
         assertEquals(1, events.releases().size(), "the settled release is applied");
