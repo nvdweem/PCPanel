@@ -3,6 +3,8 @@ package com.getpcpanel.integration.wavelink;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.command.Command;
@@ -26,9 +28,18 @@ public class WaveLinkChooseTargets implements ChooseTargetSource {
             return List.of();
         }
         var result = new ArrayList<ChooseTarget>();
-        waveLink.getChannels().values().forEach(c -> result.add(new Level(WaveLinkCommandTarget.Channel, c.id(), name(c.name(), c.id()), "Wave Link")));
+        waveLink.getChannels().values().forEach(c -> result.add(channel(c.id(), c.name())));
         waveLink.getMixes().values().forEach(m -> result.add(new Level(WaveLinkCommandTarget.MixMaster, m.id(), name(m.name(), m.id()), "Wave Link mix")));
         return result;
+    }
+
+    @Override
+    public @Nullable ChooseTarget levelOf(String app) {
+        return waveLink.channelOf(app).map(id -> channel(id, waveLink.nameForId(id))).orElse(null);
+    }
+
+    private static ChooseTarget channel(String id, @Nullable String name) {
+        return new Level(WaveLinkCommandTarget.Channel, id, name(name, id), "Wave Link");
     }
 
     @Override
@@ -36,7 +47,7 @@ public class WaveLinkChooseTargets implements ChooseTargetSource {
         return command instanceof CommandWaveLinkChangeLevel;
     }
 
-    private static String name(String name, String id) {
+    private static String name(@Nullable String name, String id) {
         return StringUtils.defaultIfBlank(name, id);
     }
 

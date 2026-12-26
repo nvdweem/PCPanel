@@ -28,6 +28,7 @@ import org.apache.commons.lang3.math.NumberUtils;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
 import com.getpcpanel.integration.volume.platform.AudioDeviceEvent;
 import com.getpcpanel.integration.volume.platform.AudioSession;
@@ -388,6 +389,23 @@ class SndCtrlPulseAudio implements ISndCtrl {
     @Override
     public @Nullable String getFocusApplication() {
         return processHelper.getActiveWindow().map(ActiveWindow::primaryIdentifier).orElse(null);
+    }
+
+    @Override
+    public @Nullable FocusedApp focusedApp() {
+        return processHelper.getActiveWindow().map(window -> {
+            synchronized (sessions) {
+                return focusedApp(window, allSessions().toList());
+            }
+        }).orElse(null);
+    }
+
+    /** The app of {@code window}: by its stream's name when it has sound, as that can differ from the window's. */
+    static @Nullable FocusedApp focusedApp(ActiveWindow window, Collection<PulseAudioAudioSession> sessions) {
+        var streams = AudioApp.fromSessions(StreamEx.of(sessions).filter(s -> matchesWindow(s, window)).toList());
+        var known = streams.isEmpty() ? FocusedApp.of(window.primaryIdentifier(), streams) : new FocusedApp(streams.getFirst(), Set.of());
+        return known == null ? null : new FocusedApp(known.app(),
+                StreamEx.of(known.app().name(), window.process(), window.flatpakAppId(), window.windowClass()).filter(StringUtils::isNotBlank).toSet());
     }
 
     /**

@@ -257,7 +257,7 @@ class SndCtrlOsx implements ISndCtrl {
         });
     }
 
-    private @Nullable OsxProcessHelper.RunningApp focusedApp() {
+    private @Nullable OsxProcessHelper.RunningApp focusedRunningApp() {
         var front = processHelper.getFrontmostApp();
         if (front == null || front.pid() <= 0) {
             return null;
@@ -275,7 +275,7 @@ class SndCtrlOsx implements ISndCtrl {
 
     @Override
     public void muteFocus(MuteType mute) {
-        var app = focusedApp();
+        var app = focusedRunningApp();
         if (app != null) {
             muteApp(app, mute);
         }
@@ -372,6 +372,13 @@ class SndCtrlOsx implements ISndCtrl {
     @Override
     public String getFocusApplication() {
         return focusApplication(processHelper.getFrontmostApp());
+    }
+
+    /** By the app's name, which App volume goes by here, rather than its executable. */
+    @Override
+    public @Nullable FocusedApp focusedApp() {
+        var app = processHelper.getFrontmostApp();
+        return app == null ? null : FocusedApp.of(StringUtils.defaultIfBlank(app.name(), appName(app.executablePath())), audioApps());
     }
 
     private static String focusApplication(@Nullable OsxProcessHelper.FrontmostApp app) {

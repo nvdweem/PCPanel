@@ -62,6 +62,8 @@ import com.getpcpanel.integration.voicemeeter.command.CommandVoiceMeeterBasicBut
 import com.getpcpanel.integration.volume.command.CommandVolume;
 import com.getpcpanel.integration.volume.command.CommandVolumeApplicationDeviceToggle;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
+import com.getpcpanel.integration.volume.command.CommandVolumeFocusToDial;
+import com.getpcpanel.integration.volume.command.FocusAppMode;
 import com.getpcpanel.integration.volume.command.CommandVolumeAppOutput;
 import com.getpcpanel.integration.volume.command.CommandVolumeChooseApp;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDevice;
@@ -346,6 +348,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandVolumeAppOutput.class,
         CommandVolumeChooseApp.class,
         ChooseAppMode.class,
+        CommandVolumeFocusToDial.class,
+        FocusAppMode.class,
         CommandVolumeDefaultDevice.class,
         CommandVolumeDefaultDeviceAdvanced.class,
         CommandVolumeDefaultDeviceToggle.class,

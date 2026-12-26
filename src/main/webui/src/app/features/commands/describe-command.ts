@@ -169,6 +169,7 @@ const DESCRIBE: Record<string, Describe | null> = {
     return app && device && `Send ${app} to ${c['device'] ? device : lowerFirst(device)}`;
   },
   'volume.choose-app': () => '',
+  'volume.focus-to-dial': c => ({ toggle: 'Add or remove the focused app on a dial', add: 'Add the focused app to a dial', remove: 'Remove the focused app from a dial' } as Record<string, string>)[c['mode']] ?? '',
 
   'keyboard.media': c => {
     const key = optionLabel(c, 'button');

@@ -45,7 +45,7 @@ up to date when you add or remove an event or an observer.
 | `BankChangedEvent` | `BankSwitcher` (*Select bank*) | `FeedbackService` (moves the fader, names the bank on the display), `MuteColorService`, `AnalogBandColorService`, `EventBroadcaster` (→ UI) |
 | `SaveService.SaveEvent` (offline devices) | `SaveService` | `EventBroadcaster.onSave` (shows saved devices that are not connected, `device_removed` for one that left the save) |
 | `FeedbackRefreshEvent` | `MidiProvider.testOutput` (an output test ended) | `FeedbackService` (shows the device's whole state again, focus-dependent controls included) |
-| `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen into a running bank) | `EventBroadcaster` (→ UI) |
+| `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen, or the focused app put, into a running bank) | `EventBroadcaster` (→ UI) |
 | `EventBroadcaster.OutputChangedEvent` | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `OutputLevelsChangedEvent` | `MidiProvider.MidiDevice` (a level output sent a new value) | `EventBroadcaster` (→ UI, and the snapshot) |
 | `FollowingOutputsChangedEvent` | `FeedbackService` (which outputs follow something changed: a light's condition template or actions' state, a ring's level, a meter) | `EventBroadcaster` (→ UI, and the snapshot) |

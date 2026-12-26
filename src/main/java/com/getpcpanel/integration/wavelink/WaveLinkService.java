@@ -261,6 +261,11 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
      * then by directly matching the executable name against channel apps for apps whose names happen to
      * match.
      */
+    /** The id of the channel {@code app} is in, while Wave Link is connected. */
+    Optional<String> channelOf(String app) {
+        return isConnected() ? resolveChannelForFocusApp(app) : Optional.empty();
+    }
+
     private Optional<String> resolveChannelForFocusApp(String targetProcess) {
         var identity = identityFor(targetProcess);
         if (identity != null) {

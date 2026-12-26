@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,9 @@ import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
 import com.getpcpanel.integration.volume.command.CommandVolumeDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.command.FocusAppMode;
 import com.getpcpanel.integration.volume.platform.AudioApp;
+import com.getpcpanel.integration.volume.platform.ISndCtrl.FocusedApp;
 
 class ChooseAppAssignmentTest {
     private static final DialCommandParams INVERTED = new DialCommandParams(true, 5, null);
@@ -144,5 +147,55 @@ class ChooseAppAssignmentTest {
     @Test
     void listsTheAssignedApps() {
         assertEquals(List.of("a", "b", "c"), ChooseAppAssignment.assigned(dial(app("a", "b"), app("b", "c"))));
+    }
+
+    private static ChooseAppAssignment.Result focused(Commands dial, String app, FocusAppMode mode) {
+        return ChooseAppAssignment.apply(dial, new AppTarget(new AudioApp(app, app, false)), mode, ChooseAppAssignmentTest::levels);
+    }
+
+    private static List<String> apps(ChooseAppAssignment.Result result) {
+        return ChooseAppAssignment.assigned(result.commands());
+    }
+
+    @Test
+    void theFocusedAppReplacesIsAddedOrRemovedAsAsked() {
+        var dial = dial(app("a.exe"));
+        assertEquals(List.of("b.exe"), apps(focused(dial, "b.exe", FocusAppMode.replace)));
+        assertEquals(List.of("a.exe", "b.exe"), apps(focused(dial, "b.exe", FocusAppMode.toggle)));
+        assertEquals(List.of("a.exe", "b.exe"), apps(focused(dial, "b.exe", FocusAppMode.add)));
+        assertEquals(List.of(), apps(focused(dial, "a.exe", FocusAppMode.toggle)));
+        assertEquals(List.of(), apps(focused(dial, "A", FocusAppMode.remove)));
+        assertEquals(List.of("a.exe"), apps(focused(null, "a.exe", FocusAppMode.add)));
+    }
+
+    @Test
+    void addingWhatIsThereAndRemovingWhatIsNotChangeNothing() {
+        assertFalse(focused(dial(app("a.exe")), "a.exe", FocusAppMode.add).changed());
+        assertFalse(focused(dial(app("a.exe")), "b.exe", FocusAppMode.remove).changed());
+        assertFalse(focused(null, "b.exe", FocusAppMode.remove).changed());
+    }
+
+    @Test
+    void anAppIsRemovedFromEveryAppVolumeActionOfTheDial() {
+        var result = focused(dial(app("a.exe"), app("b.exe", "c.exe"), app("b.exe")), "b.exe", FocusAppMode.toggle);
+        assertTrue(result.removed());
+        assertEquals(List.of("a.exe", "c.exe"), apps(result));
+        assertEquals(2, result.commands().getCommands().size());
+    }
+
+    @Test
+    void theFocusedAppGoesByTheNameTheDialHasForIt() {
+        var focused = new FocusedApp(new AudioApp("Spotify", "Spotify", true), Set.of("Spotify", "com.spotify.Client"));
+        assertEquals("com.spotify.Client", ChooseAppService.named(focused, List.of("firefox", "com.spotify.Client")).name());
+        assertEquals("Spotify", ChooseAppService.named(focused, List.of("firefox")).name());
+    }
+
+    @Test
+    void theFocusedAppIsNamedAsTheAppWithSound() {
+        var known = List.of(new AudioApp("Game.exe", "My Game", true));
+        assertEquals(known.getFirst(), FocusedApp.of("C:\\Games\\game.exe", known).app());
+        assertEquals(new AudioApp("other.exe", "other", false), FocusedApp.of("C:\\Apps\\other.exe", known).app());
+        assertNull(FocusedApp.of("", known));
+        assertNull(FocusedApp.of(null, known));
     }
 }

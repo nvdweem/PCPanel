@@ -86,6 +86,13 @@
         "pickup": {"is": "yesNo", "about": "Wait for the dial to reach the new app's level; does nothing on a control that sends steps", "default": false}
       }
     },
+    "volume.focus-to-dial": {
+      "about": "Puts the app in front on a dial, or takes it off, without a window. Changes the dial's own App volume action, and saves",
+      "fields": {
+        "control": {"is": "control", "about": "The dial whose apps change; -1 is the dial this button belongs to, so a button without a dial needs one here", "default": -1},
+        "mode": {"is": "option", "about": "What it does with the app", "options": {"replace": "Replaces the dial's app", "toggle": "Adds it to the dial's apps, or removes it", "add": "Adds it to the dial's apps", "remove": "Removes it from the dial's apps"}, "default": "replace"}
+      }
+    },
     "device.brightness": {
       "about": "Brightness of the lights on the PCPanel",
       "fields": {}

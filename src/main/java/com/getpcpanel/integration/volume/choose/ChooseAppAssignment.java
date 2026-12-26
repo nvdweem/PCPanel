@@ -18,6 +18,7 @@ import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
+import com.getpcpanel.integration.volume.command.FocusAppMode;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 
@@ -97,7 +98,16 @@ final class ChooseAppAssignment {
         return new Result(new Commands(result, type), replaced, true, false);
     }
 
-    /** Puts app {@code app} on the dial's first App volume action, or takes it off when it is there already. */
+    /** What putting the focused app on a dial does; {@code target} is on the dial already when one of its actions controls it. */
+    static Result apply(@Nullable Commands dial, ChooseTarget target, FocusAppMode mode, Predicate<Command> choosable) {
+        var there = assigned(dial, target);
+        if (mode == FocusAppMode.add && there || mode == FocusAppMode.remove && !there) {
+            return new Result(dial == null ? new Commands(List.of(), null) : dial, null, false, false);
+        }
+        return apply(dial, target, mode == FocusAppMode.replace ? ChooseAppMode.replace : ChooseAppMode.add, choosable);
+    }
+
+    /** Puts app {@code app} on the dial's first App volume action, or takes it off every one that has it. */
     private static Result addApp(List<Command> commands, @Nullable CommandsType type, String app, DialCommandParams params) {
         var first = indexOf(commands, CommandVolumeProcess.class::isInstance);
         if (first < 0) {
@@ -105,22 +115,33 @@ final class ChooseAppAssignment {
             commands.add(created);
             return new Result(new Commands(commands, type), created, true, false);
         }
+        if (commands.stream().anyMatch(command -> has(command, app))) {
+            var left = new ArrayList<Command>();
+            for (var command : commands) {
+                if (!has(command, app)) {
+                    left.add(command);
+                    continue;
+                }
+                var process = (CommandVolumeProcess) command;
+                var remaining = process.getProcessName().stream().filter(name -> !same(name, app)).toList();
+                if (!remaining.isEmpty()) {
+                    left.add(like(remaining, process));
+                }
+            }
+            return new Result(new Commands(left, type), null, true, true);
+        }
         var existing = (CommandVolumeProcess) commands.get(first);
         var names = existing.getProcessName() == null ? List.<String>of() : existing.getProcessName();
-        if (names.stream().anyMatch(name -> same(name, app))) {
-            var remaining = names.stream().filter(name -> !same(name, app)).toList();
-            if (remaining.isEmpty()) {
-                commands.remove(first);
-            } else {
-                commands.set(first, like(remaining, existing));
-            }
-            return new Result(new Commands(commands, type), null, true, true);
-        }
         var added = new ArrayList<>(names);
         added.add(app);
         var updated = like(added, existing);
         commands.set(first, updated);
         return new Result(new Commands(commands, type), updated, true, false);
+    }
+
+    private static boolean has(Command command, String app) {
+        return command instanceof CommandVolumeProcess process && process.getProcessName() != null
+                && process.getProcessName().stream().anyMatch(name -> same(name, app));
     }
 
     /** Gives an integration target an action of its own, or takes off every action that controls it. */

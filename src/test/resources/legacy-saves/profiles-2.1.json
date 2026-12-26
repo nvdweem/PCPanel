@@ -15,17 +15,17 @@
             "maxTrim" : 533,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-535",
-            "overlayName" : "overlayName-35",
-            "turnOverlayIcon" : "turnOverlayIcon-21",
-            "turnOverlayName" : "turnOverlayName-22",
-            "pressOverlayIcon" : "pressOverlayIcon-17",
-            "pressOverlayName" : "pressOverlayName-18",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-13",
-            "dblPressOverlayName" : "dblPressOverlayName-14",
-            "holdOverlayIcon" : "holdOverlayIcon-15",
-            "holdOverlayName" : "holdOverlayName-16",
-            "releaseOverlayIcon" : "releaseOverlayIcon-19",
-            "releaseOverlayName" : "releaseOverlayName-20",
+            "overlayName" : "overlayName-236",
+            "turnOverlayIcon" : "turnOverlayIcon-241",
+            "turnOverlayName" : "turnOverlayName-242",
+            "pressOverlayIcon" : "pressOverlayIcon-237",
+            "pressOverlayName" : "pressOverlayName-238",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-232",
+            "dblPressOverlayName" : "dblPressOverlayName-233",
+            "holdOverlayIcon" : "holdOverlayIcon-234",
+            "holdOverlayName" : "holdOverlayName-235",
+            "releaseOverlayIcon" : "releaseOverlayIcon-239",
+            "releaseOverlayName" : "releaseOverlayName-240",
             "buttonDebounce" : 532,
             "logarithmic" : true
           },
@@ -34,17 +34,17 @@
             "maxTrim" : 537,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-539",
-            "overlayName" : "overlayName-36",
-            "turnOverlayIcon" : "turnOverlayIcon-31",
-            "turnOverlayName" : "turnOverlayName-32",
-            "pressOverlayIcon" : "pressOverlayIcon-27",
-            "pressOverlayName" : "pressOverlayName-28",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-23",
-            "dblPressOverlayName" : "dblPressOverlayName-24",
-            "holdOverlayIcon" : "holdOverlayIcon-25",
-            "holdOverlayName" : "holdOverlayName-26",
-            "releaseOverlayIcon" : "releaseOverlayIcon-29",
-            "releaseOverlayName" : "releaseOverlayName-30",
+            "overlayName" : "overlayName-247",
+            "turnOverlayIcon" : "turnOverlayIcon-252",
+            "turnOverlayName" : "turnOverlayName-253",
+            "pressOverlayIcon" : "pressOverlayIcon-248",
+            "pressOverlayName" : "pressOverlayName-249",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-243",
+            "dblPressOverlayName" : "dblPressOverlayName-244",
+            "holdOverlayIcon" : "holdOverlayIcon-245",
+            "holdOverlayName" : "holdOverlayName-246",
+            "releaseOverlayIcon" : "releaseOverlayIcon-250",
+            "releaseOverlayName" : "releaseOverlayName-251",
             "buttonDebounce" : 536,
             "logarithmic" : true
           },
@@ -53,17 +53,17 @@
             "maxTrim" : 541,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-543",
-            "overlayName" : "overlayName-37",
-            "turnOverlayIcon" : "turnOverlayIcon-41",
-            "turnOverlayName" : "turnOverlayName-42",
-            "pressOverlayIcon" : "pressOverlayIcon-37",
-            "pressOverlayName" : "pressOverlayName-38",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-33",
-            "dblPressOverlayName" : "dblPressOverlayName-34",
-            "holdOverlayIcon" : "holdOverlayIcon-35",
-            "holdOverlayName" : "holdOverlayName-36",
-            "releaseOverlayIcon" : "releaseOverlayIcon-39",
-            "releaseOverlayName" : "releaseOverlayName-40",
+            "overlayName" : "overlayName-258",
+            "turnOverlayIcon" : "turnOverlayIcon-263",
+            "turnOverlayName" : "turnOverlayName-264",
+            "pressOverlayIcon" : "pressOverlayIcon-259",
+            "pressOverlayName" : "pressOverlayName-260",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-254",
+            "dblPressOverlayName" : "dblPressOverlayName-255",
+            "holdOverlayIcon" : "holdOverlayIcon-256",
+            "holdOverlayName" : "holdOverlayName-257",
+            "releaseOverlayIcon" : "releaseOverlayIcon-261",
+            "releaseOverlayName" : "releaseOverlayName-262",
             "buttonDebounce" : 540,
             "logarithmic" : true
           },
@@ -72,17 +72,17 @@
             "maxTrim" : 545,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-547",
-            "overlayName" : "overlayName-38",
-            "turnOverlayIcon" : "turnOverlayIcon-51",
-            "turnOverlayName" : "turnOverlayName-52",
-            "pressOverlayIcon" : "pressOverlayIcon-47",
-            "pressOverlayName" : "pressOverlayName-48",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-43",
-            "dblPressOverlayName" : "dblPressOverlayName-44",
-            "holdOverlayIcon" : "holdOverlayIcon-45",
-            "holdOverlayName" : "holdOverlayName-46",
-            "releaseOverlayIcon" : "releaseOverlayIcon-49",
-            "releaseOverlayName" : "releaseOverlayName-50",
+            "overlayName" : "overlayName-269",
+            "turnOverlayIcon" : "turnOverlayIcon-274",
+            "turnOverlayName" : "turnOverlayName-275",
+            "pressOverlayIcon" : "pressOverlayIcon-270",
+            "pressOverlayName" : "pressOverlayName-271",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-265",
+            "dblPressOverlayName" : "dblPressOverlayName-266",
+            "holdOverlayIcon" : "holdOverlayIcon-267",
+            "holdOverlayName" : "holdOverlayName-268",
+            "releaseOverlayIcon" : "releaseOverlayIcon-272",
+            "releaseOverlayName" : "releaseOverlayName-273",
             "buttonDebounce" : 544,
             "logarithmic" : true
           }
@@ -111,43 +111,43 @@
             "color2" : "color2-489",
             "muteOverrideDeviceOrFollow" : "Follow what is controlled by this knob/slider",
             "muteOverrideColor" : "muteOverrideColor-491",
-            "audioLevelSource" : "audioLevelSource-21",
+            "audioLevelSource" : "audioLevelSource-176",
             "sensor" : {
-              "sensor" : "sensor-18",
-              "min" : 17.25,
-              "max" : 15.25,
-              "low" : "low-14",
-              "mid" : "mid-16",
-              "high" : "high-13"
+              "sensor" : "sensor-183",
+              "min" : 182.25,
+              "max" : 180.25,
+              "low" : "low-179",
+              "mid" : "mid-181",
+              "high" : "high-178"
             }
           }, {
-            "mode" : "AUDIO_LEVEL",
+            "mode" : "NONE",
             "color1" : "color1-493",
             "color2" : "color2-494",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-497",
             "muteOverrideColor" : "muteOverrideColor-496",
-            "audioLevelSource" : "audioLevelSource-23",
+            "audioLevelSource" : "audioLevelSource-184",
             "sensor" : {
-              "sensor" : "sensor-25",
-              "min" : 24.25,
-              "max" : 22.25,
-              "low" : "low-21",
-              "mid" : "mid-23",
-              "high" : "high-20"
+              "sensor" : "sensor-192",
+              "min" : 191.25,
+              "max" : 189.25,
+              "low" : "low-188",
+              "mid" : "mid-190",
+              "high" : "high-187"
             }
           } ],
           "sliderLabelConfigs" : [ {
-            "mode" : "STATIC",
+            "mode" : "NONE",
             "color" : "color-519",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-522",
             "muteOverrideColor" : "muteOverrideColor-521",
             "sensor" : {
-              "sensor" : "sensor-45",
-              "min" : 44.25,
-              "max" : 42.25,
-              "low" : "low-41",
-              "mid" : "mid-43",
-              "high" : "high-40"
+              "sensor" : "sensor-216",
+              "min" : 215.25,
+              "max" : 213.25,
+              "low" : "low-212",
+              "mid" : "mid-214",
+              "high" : "high-211"
             },
             "followSlider" : true
           }, {
@@ -156,12 +156,12 @@
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-526",
             "muteOverrideColor" : "muteOverrideColor-525",
             "sensor" : {
-              "sensor" : "sensor-51",
-              "min" : 50.25,
-              "max" : 48.25,
-              "low" : "low-47",
-              "mid" : "mid-49",
-              "high" : "high-46"
+              "sensor" : "sensor-223",
+              "min" : 222.25,
+              "max" : 220.25,
+              "low" : "low-219",
+              "mid" : "mid-221",
+              "high" : "high-218"
             },
             "followSlider" : true
           } ],
@@ -171,14 +171,14 @@
             "color2" : "color2-510",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-513",
             "muteOverrideColor" : "muteOverrideColor-512",
-            "audioLevelSource" : "audioLevelSource-26",
+            "audioLevelSource" : "audioLevelSource-193",
             "sensor" : {
-              "sensor" : "sensor-32",
-              "min" : 31.25,
-              "max" : 29.25,
-              "low" : "low-28",
-              "mid" : "mid-30",
-              "high" : "high-27"
+              "sensor" : "sensor-200",
+              "min" : 199.25,
+              "max" : 197.25,
+              "low" : "low-196",
+              "mid" : "mid-198",
+              "high" : "high-195"
             }
           }, {
             "mode" : "AUDIO_LEVEL",
@@ -186,14 +186,14 @@
             "color2" : "color2-515",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-518",
             "muteOverrideColor" : "muteOverrideColor-517",
-            "audioLevelSource" : "audioLevelSource-28",
+            "audioLevelSource" : "audioLevelSource-201",
             "sensor" : {
-              "sensor" : "sensor-39",
-              "min" : 38.25,
-              "max" : 36.25,
-              "low" : "low-35",
-              "mid" : "mid-37",
-              "high" : "high-34"
+              "sensor" : "sensor-209",
+              "min" : 208.25,
+              "max" : 206.25,
+              "low" : "low-205",
+              "mid" : "mid-207",
+              "high" : "high-204"
             }
           } ],
           "logoConfig" : {
@@ -202,34 +202,34 @@
             "brightness" : 20,
             "speed" : 24,
             "hue" : 22,
-            "audioLevelSource" : "audioLevelSource-33",
+            "audioLevelSource" : "audioLevelSource-224",
             "sensor" : {
-              "sensor" : "sensor-58",
-              "min" : 57.25,
-              "max" : 55.25,
-              "low" : "low-54",
-              "mid" : "mid-56",
-              "high" : "high-53"
+              "sensor" : "sensor-231",
+              "min" : 230.25,
+              "max" : 228.25,
+              "low" : "low-227",
+              "mid" : "mid-229",
+              "high" : "high-226"
             }
           },
           "globalBrightness" : 485,
-          "audioLevelCurve" : "audioLevelCurve-6",
+          "audioLevelCurve" : "audioLevelCurve-160",
           "visualizer" : {
-            "when" : "ALWAYS",
+            "when" : "PLAYING",
             "sources" : [ {
-              "kind" : "INPUT",
-              "device" : "device-14",
-              "app" : "app-15"
-            }, {
               "kind" : "OUTPUT",
-              "device" : "device-17",
-              "app" : "app-18"
+              "device" : "device-169",
+              "app" : "app-170"
+            }, {
+              "kind" : "ANY_APP",
+              "device" : "device-172",
+              "app" : "app-173"
             } ],
-            "lights" : [ "lights-10", "lights-11" ],
-            "lightsMode" : null,
-            "style" : "TWO_COLORS",
-            "lowColor" : "lowColor-12",
-            "highColor" : "highColor-9"
+            "lights" : [ "lights-164", "lights-165" ],
+            "lightsMode" : "UNASSIGNED",
+            "style" : "RAINBOW",
+            "lowColor" : "lowColor-167",
+            "highColor" : "highColor-163"
           }
         },
         "focusBackOnLost" : true,
@@ -262,108 +262,114 @@
           }
         },
         "outputData" : {
-          "5" : {
-            "text" : "text-7",
-            "condition" : "condition-6"
+          "147" : {
+            "text" : "text-152",
+            "condition" : "condition-149",
+            "level" : "actions",
+            "levelValue" : "levelValue-151",
+            "audioSource" : "audioSource-148"
           },
-          "8" : {
-            "text" : "text-10",
-            "condition" : "condition-9"
+          "153" : {
+            "text" : "text-158",
+            "condition" : "condition-155",
+            "level" : "actions",
+            "levelValue" : "levelValue-157",
+            "audioSource" : "audioSource-154"
           }
         },
         "banks" : {
-          "1" : {
-            "firstName" : "firstName-6",
+          "69" : {
+            "firstName" : "firstName-74",
             "banks" : [ {
-              "id" : "id-2",
-              "name" : "name-3"
+              "id" : "id-70",
+              "name" : "name-71"
             }, {
-              "id" : "id-4",
-              "name" : "name-5"
+              "id" : "id-72",
+              "name" : "name-73"
             } ]
           },
-          "7" : {
-            "firstName" : "firstName-12",
+          "75" : {
+            "firstName" : "firstName-80",
             "banks" : [ {
-              "id" : "id-8",
-              "name" : "name-9"
+              "id" : "id-76",
+              "name" : "name-77"
             }, {
-              "id" : "id-10",
-              "name" : "name-11"
+              "id" : "id-78",
+              "name" : "name-79"
             } ]
           }
         },
         "bankOrder" : [ "bankOrder-67", "bankOrder-68" ],
         "notifications" : {
-          "notificationsKey-73" : [ {
+          "notificationsKey-85" : [ {
             "trigger" : "NOTIFICATION",
-            "app" : "app-75",
-            "target" : "target-76",
-            "color" : "color-77",
+            "app" : "app-87",
+            "target" : "target-88",
+            "color" : "color-89",
             "blink" : true,
-            "stopAfterSeconds" : 78,
+            "stopAfterSeconds" : 90,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-79", "exceptApps-80" ],
+            "exceptApps" : [ "exceptApps-91", "exceptApps-92" ],
             "effect" : "STEADY",
-            "periodMs" : 82,
-            "pattern" : "pattern-83",
-            "source" : "source-84",
-            "blinkColor" : "blinkColor-85",
-            "brightness" : 86,
-            "id" : "id-87",
-            "text" : "text-88"
+            "periodMs" : 94,
+            "pattern" : "pattern-95",
+            "source" : "source-96",
+            "blinkColor" : "blinkColor-97",
+            "brightness" : 98,
+            "id" : "id-99",
+            "text" : "text-100"
           }, {
             "trigger" : "MIC_IN_USE",
-            "app" : "app-90",
-            "target" : "target-91",
-            "color" : "color-92",
+            "app" : "app-102",
+            "target" : "target-103",
+            "color" : "color-104",
             "blink" : true,
-            "stopAfterSeconds" : 93,
+            "stopAfterSeconds" : 105,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-94", "exceptApps-95" ],
+            "exceptApps" : [ "exceptApps-106", "exceptApps-107" ],
             "effect" : "STEADY",
-            "periodMs" : 97,
-            "pattern" : "pattern-98",
-            "source" : "source-99",
-            "blinkColor" : "blinkColor-100",
-            "brightness" : 101,
-            "id" : "id-102",
-            "text" : "text-103"
+            "periodMs" : 109,
+            "pattern" : "pattern-110",
+            "source" : "source-111",
+            "blinkColor" : "blinkColor-112",
+            "brightness" : 113,
+            "id" : "id-114",
+            "text" : "text-115"
           } ],
-          "notificationsKey-104" : [ {
+          "notificationsKey-116" : [ {
             "trigger" : "MIC_IN_USE",
-            "app" : "app-106",
-            "target" : "target-107",
-            "color" : "color-108",
+            "app" : "app-118",
+            "target" : "target-119",
+            "color" : "color-120",
             "blink" : true,
-            "stopAfterSeconds" : 109,
+            "stopAfterSeconds" : 121,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-110", "exceptApps-111" ],
+            "exceptApps" : [ "exceptApps-122", "exceptApps-123" ],
             "effect" : "BLINK",
-            "periodMs" : 113,
-            "pattern" : "pattern-114",
-            "source" : "source-115",
-            "blinkColor" : "blinkColor-116",
-            "brightness" : 117,
-            "id" : "id-118",
-            "text" : "text-119"
+            "periodMs" : 125,
+            "pattern" : "pattern-126",
+            "source" : "source-127",
+            "blinkColor" : "blinkColor-128",
+            "brightness" : 129,
+            "id" : "id-130",
+            "text" : "text-131"
           }, {
             "trigger" : "TASKBAR_FLASH",
-            "app" : "app-121",
-            "target" : "target-122",
-            "color" : "color-123",
+            "app" : "app-133",
+            "target" : "target-134",
+            "color" : "color-135",
             "blink" : true,
-            "stopAfterSeconds" : 124,
+            "stopAfterSeconds" : 136,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-125", "exceptApps-126" ],
+            "exceptApps" : [ "exceptApps-137", "exceptApps-138" ],
             "effect" : "BLINK",
-            "periodMs" : 128,
-            "pattern" : "pattern-129",
-            "source" : "source-130",
-            "blinkColor" : "blinkColor-131",
-            "brightness" : 132,
-            "id" : "id-133",
-            "text" : "text-134"
+            "periodMs" : 140,
+            "pattern" : "pattern-141",
+            "source" : "source-142",
+            "blinkColor" : "blinkColor-143",
+            "brightness" : 144,
+            "id" : "id-145",
+            "text" : "text-146"
           } ]
         },
         "mainProfile" : true,
@@ -383,17 +389,17 @@
             "maxTrim" : 615,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-617",
-            "overlayName" : "overlayName-72",
-            "turnOverlayIcon" : "turnOverlayIcon-73",
-            "turnOverlayName" : "turnOverlayName-74",
-            "pressOverlayIcon" : "pressOverlayIcon-69",
-            "pressOverlayName" : "pressOverlayName-70",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-65",
-            "dblPressOverlayName" : "dblPressOverlayName-66",
-            "holdOverlayIcon" : "holdOverlayIcon-67",
-            "holdOverlayName" : "holdOverlayName-68",
-            "releaseOverlayIcon" : "releaseOverlayIcon-71",
-            "releaseOverlayName" : "releaseOverlayName-72",
+            "overlayName" : "overlayName-444",
+            "turnOverlayIcon" : "turnOverlayIcon-449",
+            "turnOverlayName" : "turnOverlayName-450",
+            "pressOverlayIcon" : "pressOverlayIcon-445",
+            "pressOverlayName" : "pressOverlayName-446",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-440",
+            "dblPressOverlayName" : "dblPressOverlayName-441",
+            "holdOverlayIcon" : "holdOverlayIcon-442",
+            "holdOverlayName" : "holdOverlayName-443",
+            "releaseOverlayIcon" : "releaseOverlayIcon-447",
+            "releaseOverlayName" : "releaseOverlayName-448",
             "buttonDebounce" : 614,
             "logarithmic" : true
           },
@@ -402,17 +408,17 @@
             "maxTrim" : 619,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-621",
-            "overlayName" : "overlayName-73",
-            "turnOverlayIcon" : "turnOverlayIcon-83",
-            "turnOverlayName" : "turnOverlayName-84",
-            "pressOverlayIcon" : "pressOverlayIcon-79",
-            "pressOverlayName" : "pressOverlayName-80",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-75",
-            "dblPressOverlayName" : "dblPressOverlayName-76",
-            "holdOverlayIcon" : "holdOverlayIcon-77",
-            "holdOverlayName" : "holdOverlayName-78",
-            "releaseOverlayIcon" : "releaseOverlayIcon-81",
-            "releaseOverlayName" : "releaseOverlayName-82",
+            "overlayName" : "overlayName-455",
+            "turnOverlayIcon" : "turnOverlayIcon-460",
+            "turnOverlayName" : "turnOverlayName-461",
+            "pressOverlayIcon" : "pressOverlayIcon-456",
+            "pressOverlayName" : "pressOverlayName-457",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-451",
+            "dblPressOverlayName" : "dblPressOverlayName-452",
+            "holdOverlayIcon" : "holdOverlayIcon-453",
+            "holdOverlayName" : "holdOverlayName-454",
+            "releaseOverlayIcon" : "releaseOverlayIcon-458",
+            "releaseOverlayName" : "releaseOverlayName-459",
             "buttonDebounce" : 618,
             "logarithmic" : true
           },
@@ -421,17 +427,17 @@
             "maxTrim" : 623,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-625",
-            "overlayName" : "overlayName-74",
-            "turnOverlayIcon" : "turnOverlayIcon-93",
-            "turnOverlayName" : "turnOverlayName-94",
-            "pressOverlayIcon" : "pressOverlayIcon-89",
-            "pressOverlayName" : "pressOverlayName-90",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-85",
-            "dblPressOverlayName" : "dblPressOverlayName-86",
-            "holdOverlayIcon" : "holdOverlayIcon-87",
-            "holdOverlayName" : "holdOverlayName-88",
-            "releaseOverlayIcon" : "releaseOverlayIcon-91",
-            "releaseOverlayName" : "releaseOverlayName-92",
+            "overlayName" : "overlayName-466",
+            "turnOverlayIcon" : "turnOverlayIcon-471",
+            "turnOverlayName" : "turnOverlayName-472",
+            "pressOverlayIcon" : "pressOverlayIcon-467",
+            "pressOverlayName" : "pressOverlayName-468",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-462",
+            "dblPressOverlayName" : "dblPressOverlayName-463",
+            "holdOverlayIcon" : "holdOverlayIcon-464",
+            "holdOverlayName" : "holdOverlayName-465",
+            "releaseOverlayIcon" : "releaseOverlayIcon-469",
+            "releaseOverlayName" : "releaseOverlayName-470",
             "buttonDebounce" : 622,
             "logarithmic" : true
           },
@@ -440,17 +446,17 @@
             "maxTrim" : 627,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-629",
-            "overlayName" : "overlayName-75",
-            "turnOverlayIcon" : "turnOverlayIcon-103",
-            "turnOverlayName" : "turnOverlayName-104",
-            "pressOverlayIcon" : "pressOverlayIcon-99",
-            "pressOverlayName" : "pressOverlayName-100",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-95",
-            "dblPressOverlayName" : "dblPressOverlayName-96",
-            "holdOverlayIcon" : "holdOverlayIcon-97",
-            "holdOverlayName" : "holdOverlayName-98",
-            "releaseOverlayIcon" : "releaseOverlayIcon-101",
-            "releaseOverlayName" : "releaseOverlayName-102",
+            "overlayName" : "overlayName-477",
+            "turnOverlayIcon" : "turnOverlayIcon-482",
+            "turnOverlayName" : "turnOverlayName-483",
+            "pressOverlayIcon" : "pressOverlayIcon-478",
+            "pressOverlayName" : "pressOverlayName-479",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-473",
+            "dblPressOverlayName" : "dblPressOverlayName-474",
+            "holdOverlayIcon" : "holdOverlayIcon-475",
+            "holdOverlayName" : "holdOverlayName-476",
+            "releaseOverlayIcon" : "releaseOverlayIcon-480",
+            "releaseOverlayName" : "releaseOverlayName-481",
             "buttonDebounce" : 626,
             "logarithmic" : true
           }
@@ -479,14 +485,14 @@
             "color2" : "color2-571",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-574",
             "muteOverrideColor" : "muteOverrideColor-573",
-            "audioLevelSource" : "audioLevelSource-59",
+            "audioLevelSource" : "audioLevelSource-385",
             "sensor" : {
-              "sensor" : "sensor-76",
-              "min" : 75.25,
-              "max" : 73.25,
-              "low" : "low-72",
-              "mid" : "mid-74",
-              "high" : "high-71"
+              "sensor" : "sensor-392",
+              "min" : 391.25,
+              "max" : 389.25,
+              "low" : "low-388",
+              "mid" : "mid-390",
+              "high" : "high-387"
             }
           }, {
             "mode" : "STATIC",
@@ -494,42 +500,42 @@
             "color2" : "color2-576",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-579",
             "muteOverrideColor" : "muteOverrideColor-578",
-            "audioLevelSource" : "audioLevelSource-61",
+            "audioLevelSource" : "audioLevelSource-393",
             "sensor" : {
-              "sensor" : "sensor-83",
-              "min" : 82.25,
-              "max" : 80.25,
-              "low" : "low-79",
-              "mid" : "mid-81",
-              "high" : "high-78"
+              "sensor" : "sensor-400",
+              "min" : 399.25,
+              "max" : 397.25,
+              "low" : "low-396",
+              "mid" : "mid-398",
+              "high" : "high-395"
             }
           } ],
           "sliderLabelConfigs" : [ {
-            "mode" : "STATIC",
+            "mode" : "NONE",
             "color" : "color-601",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-604",
             "muteOverrideColor" : "muteOverrideColor-603",
             "sensor" : {
-              "sensor" : "sensor-103",
-              "min" : 102.25,
-              "max" : 100.25,
-              "low" : "low-99",
-              "mid" : "mid-101",
-              "high" : "high-98"
+              "sensor" : "sensor-423",
+              "min" : 422.25,
+              "max" : 420.25,
+              "low" : "low-419",
+              "mid" : "mid-421",
+              "high" : "high-418"
             },
             "followSlider" : true
           }, {
-            "mode" : "SENSOR",
+            "mode" : "STATIC",
             "color" : "color-605",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-608",
             "muteOverrideColor" : "muteOverrideColor-607",
             "sensor" : {
-              "sensor" : "sensor-110",
-              "min" : 109.25,
-              "max" : 107.25,
-              "low" : "low-106",
-              "mid" : "mid-108",
-              "high" : "high-105"
+              "sensor" : "sensor-430",
+              "min" : 429.25,
+              "max" : 427.25,
+              "low" : "low-426",
+              "mid" : "mid-428",
+              "high" : "high-425"
             },
             "followSlider" : true
           } ],
@@ -539,14 +545,14 @@
             "color2" : "color2-592",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-595",
             "muteOverrideColor" : "muteOverrideColor-594",
-            "audioLevelSource" : "audioLevelSource-63",
+            "audioLevelSource" : "audioLevelSource-401",
             "sensor" : {
-              "sensor" : "sensor-90",
-              "min" : 89.25,
-              "max" : 87.25,
-              "low" : "low-86",
-              "mid" : "mid-88",
-              "high" : "high-85"
+              "sensor" : "sensor-408",
+              "min" : 407.25,
+              "max" : 405.25,
+              "low" : "low-404",
+              "mid" : "mid-406",
+              "high" : "high-403"
             }
           }, {
             "mode" : "STATIC_GRADIENT",
@@ -554,50 +560,50 @@
             "color2" : "color2-597",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-600",
             "muteOverrideColor" : "muteOverrideColor-599",
-            "audioLevelSource" : "audioLevelSource-65",
+            "audioLevelSource" : "audioLevelSource-409",
             "sensor" : {
-              "sensor" : "sensor-97",
-              "min" : 96.25,
-              "max" : 94.25,
-              "low" : "low-93",
-              "mid" : "mid-95",
-              "high" : "high-92"
+              "sensor" : "sensor-416",
+              "min" : 415.25,
+              "max" : 413.25,
+              "low" : "low-412",
+              "mid" : "mid-414",
+              "high" : "high-411"
             }
           } ],
           "logoConfig" : {
-            "mode" : "BREATH",
+            "mode" : "NONE",
             "color" : "color-582",
             "brightness" : 102,
             "speed" : 106,
             "hue" : 104,
-            "audioLevelSource" : "audioLevelSource-69",
+            "audioLevelSource" : "audioLevelSource-431",
             "sensor" : {
-              "sensor" : "sensor-117",
-              "min" : 116.25,
-              "max" : 114.25,
-              "low" : "low-113",
-              "mid" : "mid-115",
-              "high" : "high-112"
+              "sensor" : "sensor-439",
+              "min" : 438.25,
+              "max" : 436.25,
+              "low" : "low-435",
+              "mid" : "mid-437",
+              "high" : "high-434"
             }
           },
           "globalBrightness" : 567,
-          "audioLevelCurve" : "audioLevelCurve-44",
+          "audioLevelCurve" : "audioLevelCurve-369",
           "visualizer" : {
-            "when" : "PLAYING",
+            "when" : "OFF",
             "sources" : [ {
-              "kind" : "ANY_APP",
-              "device" : "device-52",
-              "app" : "app-53"
+              "kind" : "INPUT",
+              "device" : "device-378",
+              "app" : "app-379"
             }, {
-              "kind" : "APP",
-              "device" : "device-55",
-              "app" : "app-56"
+              "kind" : "OUTPUT",
+              "device" : "device-381",
+              "app" : "app-382"
             } ],
-            "lights" : [ "lights-48", "lights-49" ],
-            "lightsMode" : null,
-            "style" : "RAINBOW",
-            "lowColor" : "lowColor-50",
-            "highColor" : "highColor-47"
+            "lights" : [ "lights-373", "lights-374" ],
+            "lightsMode" : "ALL",
+            "style" : "PULSE",
+            "lowColor" : "lowColor-376",
+            "highColor" : "highColor-372"
           }
         },
         "focusBackOnLost" : true,
@@ -630,108 +636,114 @@
           }
         },
         "outputData" : {
-          "66" : {
-            "text" : "text-68",
-            "condition" : "condition-67"
+          "356" : {
+            "text" : "text-361",
+            "condition" : "condition-358",
+            "level" : "value",
+            "levelValue" : "levelValue-360",
+            "audioSource" : "audioSource-357"
           },
-          "63" : {
-            "text" : "text-65",
-            "condition" : "condition-64"
+          "362" : {
+            "text" : "text-367",
+            "condition" : "condition-364",
+            "level" : "value",
+            "levelValue" : "levelValue-366",
+            "audioSource" : "audioSource-363"
           }
         },
         "banks" : {
-          "23" : {
-            "firstName" : "firstName-28",
+          "278" : {
+            "firstName" : "firstName-283",
             "banks" : [ {
-              "id" : "id-24",
-              "name" : "name-25"
+              "id" : "id-279",
+              "name" : "name-280"
             }, {
-              "id" : "id-26",
-              "name" : "name-27"
+              "id" : "id-281",
+              "name" : "name-282"
             } ]
           },
-          "29" : {
-            "firstName" : "firstName-34",
+          "284" : {
+            "firstName" : "firstName-289",
             "banks" : [ {
-              "id" : "id-30",
-              "name" : "name-31"
+              "id" : "id-285",
+              "name" : "name-286"
             }, {
-              "id" : "id-32",
-              "name" : "name-33"
+              "id" : "id-287",
+              "name" : "name-288"
             } ]
           }
         },
-        "bankOrder" : [ "bankOrder-141", "bankOrder-142" ],
+        "bankOrder" : [ "bankOrder-276", "bankOrder-277" ],
         "notifications" : {
-          "notificationsKey-147" : [ {
-            "trigger" : "TASKBAR_FLASH",
-            "app" : "app-149",
-            "target" : "target-150",
-            "color" : "color-151",
-            "blink" : true,
-            "stopAfterSeconds" : 152,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-153", "exceptApps-154" ],
-            "effect" : "PULSE",
-            "periodMs" : 156,
-            "pattern" : "pattern-157",
-            "source" : "source-158",
-            "blinkColor" : "blinkColor-159",
-            "brightness" : 160,
-            "id" : "id-161",
-            "text" : "text-162"
-          }, {
+          "notificationsKey-294" : [ {
             "trigger" : "WINDOW_TITLE",
-            "app" : "app-164",
-            "target" : "target-165",
-            "color" : "color-166",
+            "app" : "app-296",
+            "target" : "target-297",
+            "color" : "color-298",
             "blink" : true,
-            "stopAfterSeconds" : 167,
+            "stopAfterSeconds" : 299,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-168", "exceptApps-169" ],
+            "exceptApps" : [ "exceptApps-300", "exceptApps-301" ],
             "effect" : "PULSE",
-            "periodMs" : 171,
-            "pattern" : "pattern-172",
-            "source" : "source-173",
-            "blinkColor" : "blinkColor-174",
-            "brightness" : 175,
-            "id" : "id-176",
-            "text" : "text-177"
-          } ],
-          "notificationsKey-178" : [ {
-            "trigger" : "WINDOW_TITLE",
-            "app" : "app-180",
-            "target" : "target-181",
-            "color" : "color-182",
-            "blink" : true,
-            "stopAfterSeconds" : 183,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-184", "exceptApps-185" ],
-            "effect" : "STEADY",
-            "periodMs" : 187,
-            "pattern" : "pattern-188",
-            "source" : "source-189",
-            "blinkColor" : "blinkColor-190",
-            "brightness" : 191,
-            "id" : "id-192",
-            "text" : "text-193"
+            "periodMs" : 303,
+            "pattern" : "pattern-304",
+            "source" : "source-305",
+            "blinkColor" : "blinkColor-306",
+            "brightness" : 307,
+            "id" : "id-308",
+            "text" : "text-309"
           }, {
             "trigger" : "NOTIFICATION",
-            "app" : "app-195",
-            "target" : "target-196",
-            "color" : "color-197",
+            "app" : "app-311",
+            "target" : "target-312",
+            "color" : "color-313",
             "blink" : true,
-            "stopAfterSeconds" : 198,
+            "stopAfterSeconds" : 314,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-199", "exceptApps-200" ],
+            "exceptApps" : [ "exceptApps-315", "exceptApps-316" ],
+            "effect" : "PULSE",
+            "periodMs" : 318,
+            "pattern" : "pattern-319",
+            "source" : "source-320",
+            "blinkColor" : "blinkColor-321",
+            "brightness" : 322,
+            "id" : "id-323",
+            "text" : "text-324"
+          } ],
+          "notificationsKey-325" : [ {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-327",
+            "target" : "target-328",
+            "color" : "color-329",
+            "blink" : true,
+            "stopAfterSeconds" : 330,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-331", "exceptApps-332" ],
             "effect" : "STEADY",
-            "periodMs" : 202,
-            "pattern" : "pattern-203",
-            "source" : "source-204",
-            "blinkColor" : "blinkColor-205",
-            "brightness" : 206,
-            "id" : "id-207",
-            "text" : "text-208"
+            "periodMs" : 334,
+            "pattern" : "pattern-335",
+            "source" : "source-336",
+            "blinkColor" : "blinkColor-337",
+            "brightness" : 338,
+            "id" : "id-339",
+            "text" : "text-340"
+          }, {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-342",
+            "target" : "target-343",
+            "color" : "color-344",
+            "blink" : true,
+            "stopAfterSeconds" : 345,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-346", "exceptApps-347" ],
+            "effect" : "STEADY",
+            "periodMs" : 349,
+            "pattern" : "pattern-350",
+            "source" : "source-351",
+            "blinkColor" : "blinkColor-352",
+            "brightness" : 353,
+            "id" : "id-354",
+            "text" : "text-355"
           } ]
         },
         "mainProfile" : false,
@@ -1250,7 +1262,8 @@
               "_type" : "homeassistant.action",
               "server" : "arg0-120",
               "action" : "arg1-121",
-              "overlayText" : "arg2-122"
+              "overlayText" : "arg2-122",
+              "readEntity" : null
             } ],
             "type" : "allAtOnce"
           },
@@ -1269,78 +1282,76 @@
           },
           "35" : {
             "commands" : [ {
-              "_type" : "dial.set-value",
-              "value" : 100,
-              "commands" : null,
-              "toggleBack" : true,
-              "dialParams" : null,
-              "invert" : false
+              "_type" : "discord.select-user",
+              "control" : 1592,
+              "step" : "arg1-1593"
             } ],
             "type" : "allAtOnce"
           },
           "36" : {
             "commands" : [ {
-              "_type" : "display.off",
-              "displays" : [ "arg0-264", "arg0-265" ]
+              "_type" : "discord.selected-user-mute",
+              "control" : 1594,
+              "muteType" : "toggle"
             } ],
             "type" : "allAtOnce"
           },
           "37" : {
             "commands" : [ {
-              "_type" : "sonar.mute",
-              "channel" : "Mic",
-              "mix" : "monitoring",
-              "muteType" : "unmute"
+              "_type" : "display.off",
+              "displays" : [ "arg0-1600", "arg0-1601" ]
             } ],
             "type" : "allAtOnce"
           },
           "38" : {
             "commands" : [ {
-              "_type" : "volume.app-output",
-              "processName" : [ "arg0-273", "arg0-274" ],
-              "device" : "arg1-275"
+              "_type" : "profile.select-bank",
+              "bank" : "arg0-1602"
             } ],
             "type" : "allAtOnce"
           },
           "39" : {
             "commands" : [ {
-              "_type" : "volume.choose-app",
-              "control" : 404,
-              "mode" : "add",
-              "step" : 50,
-              "pickup" : false,
-              "integrations" : true
+              "_type" : "sonar.mute",
+              "channel" : "Chat",
+              "mix" : "both",
+              "muteType" : "mute"
             } ],
             "type" : "allAtOnce"
           },
           "40" : {
             "commands" : [ {
-              "_type" : "profile.select-bank",
-              "bank" : "arg1-130"
+              "_type" : "streamdeck.action",
+              "actionId" : "arg0-1612",
+              "actionName" : "arg1-1613"
             } ],
             "type" : "allAtOnce"
           },
           "41" : {
             "commands" : [ {
-              "_type" : "discord.select-user",
-              "control" : 57,
-              "step" : "arg1-58"
+              "_type" : "volume.app-output",
+              "processName" : [ "arg0-1614", "arg0-1615" ],
+              "device" : "arg1-1616"
             } ],
             "type" : "allAtOnce"
           },
           "42" : {
             "commands" : [ {
-              "_type" : "discord.selected-user-mute",
-              "control" : 59,
-              "muteType" : "mute"
+              "_type" : "volume.choose-app",
+              "control" : 1617,
+              "mode" : "replace",
+              "step" : 50,
+              "stepsPerRow" : 500,
+              "pickup" : true,
+              "integrations" : true
             } ],
             "type" : "allAtOnce"
           },
           "43" : {
             "commands" : [ {
-              "_type" : "streamdeck.action",
-              "actionId" : "arg0-639",
-              "actionName" : "arg1-640"
+              "_type" : "volume.focus-to-dial",
+              "control" : 1621,
+              "mode" : "add"
             } ],
             "type" : "allAtOnce"
           }
@@ -1400,7 +1411,8 @@
                 "invert" : true,
                 "moveStart" : 134,
                 "moveEnd" : 135,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1418,7 +1430,8 @@
                 "invert" : true,
                 "moveStart" : 143,
                 "moveEnd" : 144,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1433,7 +1446,8 @@
                 "invert" : true,
                 "moveStart" : 150,
                 "moveEnd" : 151,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1449,7 +1463,8 @@
                 "invert" : true,
                 "moveStart" : 158,
                 "moveEnd" : 159,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1463,7 +1478,8 @@
                 "invert" : true,
                 "moveStart" : 194,
                 "moveEnd" : 195,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "unMuteOnVolumeChange" : true,
               "invert" : true
@@ -1477,7 +1493,8 @@
                 "invert" : true,
                 "moveStart" : 198,
                 "moveEnd" : 199,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1492,7 +1509,8 @@
                 "invert" : true,
                 "moveStart" : 204,
                 "moveEnd" : 205,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "unMuteOnVolumeChange" : true,
               "invert" : true
@@ -1506,7 +1524,8 @@
                 "invert" : true,
                 "moveStart" : 134,
                 "moveEnd" : 135,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             }, {
@@ -1516,7 +1535,8 @@
                 "invert" : true,
                 "moveStart" : 143,
                 "moveEnd" : 144,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1532,7 +1552,8 @@
                 "invert" : true,
                 "moveStart" : 7,
                 "moveEnd" : 8,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1565,7 +1586,8 @@
                 "invert" : true,
                 "moveStart" : 104,
                 "moveEnd" : 105,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "unmuteOnChange" : true,
               "invert" : true
@@ -1579,7 +1601,8 @@
                 "invert" : true,
                 "moveStart" : 108,
                 "moveEnd" : 109,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "undeafenOnChange" : true,
               "invert" : true
@@ -1594,7 +1617,8 @@
                 "invert" : true,
                 "moveStart" : 115,
                 "moveEnd" : 116,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1609,7 +1633,8 @@
                 "invert" : true,
                 "moveStart" : 118,
                 "moveEnd" : 119,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "invert" : true
             } ],
@@ -1627,7 +1652,8 @@
                 "invert" : true,
                 "moveStart" : 128,
                 "moveEnd" : 129,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "stepValue" : null,
               "readEntity" : null,
@@ -1649,7 +1675,8 @@
                 "invert" : true,
                 "moveStart" : 135,
                 "moveEnd" : 136,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "stepValue" : null,
               "readTopic" : null,
@@ -1670,7 +1697,8 @@
                 "invert" : true,
                 "moveStart" : 142,
                 "moveEnd" : 143,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "stepValue" : null,
               "readAddress" : null,
@@ -1693,7 +1721,8 @@
                 "invert" : true,
                 "moveStart" : 151,
                 "moveEnd" : 152,
-                "step" : null
+                "step" : null,
+                "curve" : null
               },
               "stepValue" : null,
               "readUrl" : null,
@@ -1707,7 +1736,7 @@
             "commands" : [ {
               "_type" : "analogbands.change",
               "commands" : null,
-              "throttleMs" : 261,
+              "throttleMs" : 1589,
               "dialParams" : null,
               "invert" : false
             } ],
@@ -1726,17 +1755,12 @@
           },
           "21" : {
             "commands" : [ {
-              "_type" : "sonar.volume",
-              "channel" : "Master",
-              "mix" : "monitoring",
-              "unMuteOnVolumeChange" : true,
-              "dialParams" : {
-                "invert" : true,
-                "moveStart" : 271,
-                "moveEnd" : 272,
-                "step" : null
-              },
-              "invert" : true
+              "_type" : "dial.set-value",
+              "value" : 100,
+              "commands" : null,
+              "toggleBack" : true,
+              "dialParams" : null,
+              "invert" : false
             } ],
             "type" : "allAtOnce"
           },
@@ -1746,9 +1770,27 @@
               "clearMuteOnChange" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 61,
-                "moveEnd" : 62,
-                "step" : null
+                "moveStart" : 1596,
+                "moveEnd" : 1597,
+                "step" : 1598,
+                "curve" : "curve-1599"
+              },
+              "invert" : true
+            } ],
+            "type" : "allAtOnce"
+          },
+          "23" : {
+            "commands" : [ {
+              "_type" : "sonar.volume",
+              "channel" : "Aux",
+              "mix" : "both",
+              "unMuteOnVolumeChange" : true,
+              "dialParams" : {
+                "invert" : true,
+                "moveStart" : 1608,
+                "moveEnd" : 1609,
+                "step" : 1610,
+                "curve" : "curve-1611"
               },
               "invert" : true
             } ],
@@ -1761,17 +1803,17 @@
             "maxTrim" : 84,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-86",
-            "overlayName" : "overlayName-102",
-            "turnOverlayIcon" : "turnOverlayIcon-119",
-            "turnOverlayName" : "turnOverlayName-120",
-            "pressOverlayIcon" : "pressOverlayIcon-115",
-            "pressOverlayName" : "pressOverlayName-116",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-111",
-            "dblPressOverlayName" : "dblPressOverlayName-112",
-            "holdOverlayIcon" : "holdOverlayIcon-113",
-            "holdOverlayName" : "holdOverlayName-114",
-            "releaseOverlayIcon" : "releaseOverlayIcon-117",
-            "releaseOverlayName" : "releaseOverlayName-118",
+            "overlayName" : "overlayName-711",
+            "turnOverlayIcon" : "turnOverlayIcon-716",
+            "turnOverlayName" : "turnOverlayName-717",
+            "pressOverlayIcon" : "pressOverlayIcon-712",
+            "pressOverlayName" : "pressOverlayName-713",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-707",
+            "dblPressOverlayName" : "dblPressOverlayName-708",
+            "holdOverlayIcon" : "holdOverlayIcon-709",
+            "holdOverlayName" : "holdOverlayName-710",
+            "releaseOverlayIcon" : "releaseOverlayIcon-714",
+            "releaseOverlayName" : "releaseOverlayName-715",
             "buttonDebounce" : 83,
             "logarithmic" : true
           },
@@ -1780,17 +1822,17 @@
             "maxTrim" : 88,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-90",
-            "overlayName" : "overlayName-103",
-            "turnOverlayIcon" : "turnOverlayIcon-129",
-            "turnOverlayName" : "turnOverlayName-130",
-            "pressOverlayIcon" : "pressOverlayIcon-125",
-            "pressOverlayName" : "pressOverlayName-126",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-121",
-            "dblPressOverlayName" : "dblPressOverlayName-122",
-            "holdOverlayIcon" : "holdOverlayIcon-123",
-            "holdOverlayName" : "holdOverlayName-124",
-            "releaseOverlayIcon" : "releaseOverlayIcon-127",
-            "releaseOverlayName" : "releaseOverlayName-128",
+            "overlayName" : "overlayName-722",
+            "turnOverlayIcon" : "turnOverlayIcon-727",
+            "turnOverlayName" : "turnOverlayName-728",
+            "pressOverlayIcon" : "pressOverlayIcon-723",
+            "pressOverlayName" : "pressOverlayName-724",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-718",
+            "dblPressOverlayName" : "dblPressOverlayName-719",
+            "holdOverlayIcon" : "holdOverlayIcon-720",
+            "holdOverlayName" : "holdOverlayName-721",
+            "releaseOverlayIcon" : "releaseOverlayIcon-725",
+            "releaseOverlayName" : "releaseOverlayName-726",
             "buttonDebounce" : 87,
             "logarithmic" : true
           },
@@ -1799,17 +1841,17 @@
             "maxTrim" : 92,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-94",
-            "overlayName" : "overlayName-104",
-            "turnOverlayIcon" : "turnOverlayIcon-139",
-            "turnOverlayName" : "turnOverlayName-140",
-            "pressOverlayIcon" : "pressOverlayIcon-135",
-            "pressOverlayName" : "pressOverlayName-136",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-131",
-            "dblPressOverlayName" : "dblPressOverlayName-132",
-            "holdOverlayIcon" : "holdOverlayIcon-133",
-            "holdOverlayName" : "holdOverlayName-134",
-            "releaseOverlayIcon" : "releaseOverlayIcon-137",
-            "releaseOverlayName" : "releaseOverlayName-138",
+            "overlayName" : "overlayName-733",
+            "turnOverlayIcon" : "turnOverlayIcon-738",
+            "turnOverlayName" : "turnOverlayName-739",
+            "pressOverlayIcon" : "pressOverlayIcon-734",
+            "pressOverlayName" : "pressOverlayName-735",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-729",
+            "dblPressOverlayName" : "dblPressOverlayName-730",
+            "holdOverlayIcon" : "holdOverlayIcon-731",
+            "holdOverlayName" : "holdOverlayName-732",
+            "releaseOverlayIcon" : "releaseOverlayIcon-736",
+            "releaseOverlayName" : "releaseOverlayName-737",
             "buttonDebounce" : 91,
             "logarithmic" : true
           },
@@ -1818,17 +1860,17 @@
             "maxTrim" : 96,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-98",
-            "overlayName" : "overlayName-105",
-            "turnOverlayIcon" : "turnOverlayIcon-149",
-            "turnOverlayName" : "turnOverlayName-150",
-            "pressOverlayIcon" : "pressOverlayIcon-145",
-            "pressOverlayName" : "pressOverlayName-146",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-141",
-            "dblPressOverlayName" : "dblPressOverlayName-142",
-            "holdOverlayIcon" : "holdOverlayIcon-143",
-            "holdOverlayName" : "holdOverlayName-144",
-            "releaseOverlayIcon" : "releaseOverlayIcon-147",
-            "releaseOverlayName" : "releaseOverlayName-148",
+            "overlayName" : "overlayName-744",
+            "turnOverlayIcon" : "turnOverlayIcon-749",
+            "turnOverlayName" : "turnOverlayName-750",
+            "pressOverlayIcon" : "pressOverlayIcon-745",
+            "pressOverlayName" : "pressOverlayName-746",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-740",
+            "dblPressOverlayName" : "dblPressOverlayName-741",
+            "holdOverlayIcon" : "holdOverlayIcon-742",
+            "holdOverlayName" : "holdOverlayName-743",
+            "releaseOverlayIcon" : "releaseOverlayIcon-747",
+            "releaseOverlayName" : "releaseOverlayName-748",
             "buttonDebounce" : 95,
             "logarithmic" : true
           },
@@ -1837,17 +1879,17 @@
             "maxTrim" : 1,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-102",
-            "overlayName" : "overlayName-106",
-            "turnOverlayIcon" : "turnOverlayIcon-159",
-            "turnOverlayName" : "turnOverlayName-160",
-            "pressOverlayIcon" : "pressOverlayIcon-155",
-            "pressOverlayName" : "pressOverlayName-156",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-151",
-            "dblPressOverlayName" : "dblPressOverlayName-152",
-            "holdOverlayIcon" : "holdOverlayIcon-153",
-            "holdOverlayName" : "holdOverlayName-154",
-            "releaseOverlayIcon" : "releaseOverlayIcon-157",
-            "releaseOverlayName" : "releaseOverlayName-158",
+            "overlayName" : "overlayName-755",
+            "turnOverlayIcon" : "turnOverlayIcon-760",
+            "turnOverlayName" : "turnOverlayName-761",
+            "pressOverlayIcon" : "pressOverlayIcon-756",
+            "pressOverlayName" : "pressOverlayName-757",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-751",
+            "dblPressOverlayName" : "dblPressOverlayName-752",
+            "holdOverlayIcon" : "holdOverlayIcon-753",
+            "holdOverlayName" : "holdOverlayName-754",
+            "releaseOverlayIcon" : "releaseOverlayIcon-758",
+            "releaseOverlayName" : "releaseOverlayName-759",
             "buttonDebounce" : 99,
             "logarithmic" : true
           },
@@ -1856,17 +1898,17 @@
             "maxTrim" : 104,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-106",
-            "overlayName" : "overlayName-107",
-            "turnOverlayIcon" : "turnOverlayIcon-169",
-            "turnOverlayName" : "turnOverlayName-170",
-            "pressOverlayIcon" : "pressOverlayIcon-165",
-            "pressOverlayName" : "pressOverlayName-166",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-161",
-            "dblPressOverlayName" : "dblPressOverlayName-162",
-            "holdOverlayIcon" : "holdOverlayIcon-163",
-            "holdOverlayName" : "holdOverlayName-164",
-            "releaseOverlayIcon" : "releaseOverlayIcon-167",
-            "releaseOverlayName" : "releaseOverlayName-168",
+            "overlayName" : "overlayName-766",
+            "turnOverlayIcon" : "turnOverlayIcon-771",
+            "turnOverlayName" : "turnOverlayName-772",
+            "pressOverlayIcon" : "pressOverlayIcon-767",
+            "pressOverlayName" : "pressOverlayName-768",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-762",
+            "dblPressOverlayName" : "dblPressOverlayName-763",
+            "holdOverlayIcon" : "holdOverlayIcon-764",
+            "holdOverlayName" : "holdOverlayName-765",
+            "releaseOverlayIcon" : "releaseOverlayIcon-769",
+            "releaseOverlayName" : "releaseOverlayName-770",
             "buttonDebounce" : 103,
             "logarithmic" : true
           },
@@ -1875,17 +1917,17 @@
             "maxTrim" : 108,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-110",
-            "overlayName" : "overlayName-108",
-            "turnOverlayIcon" : "turnOverlayIcon-179",
-            "turnOverlayName" : "turnOverlayName-180",
-            "pressOverlayIcon" : "pressOverlayIcon-175",
-            "pressOverlayName" : "pressOverlayName-176",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-171",
-            "dblPressOverlayName" : "dblPressOverlayName-172",
-            "holdOverlayIcon" : "holdOverlayIcon-173",
-            "holdOverlayName" : "holdOverlayName-174",
-            "releaseOverlayIcon" : "releaseOverlayIcon-177",
-            "releaseOverlayName" : "releaseOverlayName-178",
+            "overlayName" : "overlayName-777",
+            "turnOverlayIcon" : "turnOverlayIcon-782",
+            "turnOverlayName" : "turnOverlayName-783",
+            "pressOverlayIcon" : "pressOverlayIcon-778",
+            "pressOverlayName" : "pressOverlayName-779",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-773",
+            "dblPressOverlayName" : "dblPressOverlayName-774",
+            "holdOverlayIcon" : "holdOverlayIcon-775",
+            "holdOverlayName" : "holdOverlayName-776",
+            "releaseOverlayIcon" : "releaseOverlayIcon-780",
+            "releaseOverlayName" : "releaseOverlayName-781",
             "buttonDebounce" : 107,
             "logarithmic" : true
           },
@@ -1894,17 +1936,17 @@
             "maxTrim" : 112,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-114",
-            "overlayName" : "overlayName-109",
-            "turnOverlayIcon" : "turnOverlayIcon-189",
-            "turnOverlayName" : "turnOverlayName-190",
-            "pressOverlayIcon" : "pressOverlayIcon-185",
-            "pressOverlayName" : "pressOverlayName-186",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-181",
-            "dblPressOverlayName" : "dblPressOverlayName-182",
-            "holdOverlayIcon" : "holdOverlayIcon-183",
-            "holdOverlayName" : "holdOverlayName-184",
-            "releaseOverlayIcon" : "releaseOverlayIcon-187",
-            "releaseOverlayName" : "releaseOverlayName-188",
+            "overlayName" : "overlayName-788",
+            "turnOverlayIcon" : "turnOverlayIcon-793",
+            "turnOverlayName" : "turnOverlayName-794",
+            "pressOverlayIcon" : "pressOverlayIcon-789",
+            "pressOverlayName" : "pressOverlayName-790",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-784",
+            "dblPressOverlayName" : "dblPressOverlayName-785",
+            "holdOverlayIcon" : "holdOverlayIcon-786",
+            "holdOverlayName" : "holdOverlayName-787",
+            "releaseOverlayIcon" : "releaseOverlayIcon-791",
+            "releaseOverlayName" : "releaseOverlayName-792",
             "buttonDebounce" : 111,
             "logarithmic" : true
           },
@@ -1913,17 +1955,17 @@
             "maxTrim" : 116,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-118",
-            "overlayName" : "overlayName-110",
-            "turnOverlayIcon" : "turnOverlayIcon-199",
-            "turnOverlayName" : "turnOverlayName-200",
-            "pressOverlayIcon" : "pressOverlayIcon-195",
-            "pressOverlayName" : "pressOverlayName-196",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-191",
-            "dblPressOverlayName" : "dblPressOverlayName-192",
-            "holdOverlayIcon" : "holdOverlayIcon-193",
-            "holdOverlayName" : "holdOverlayName-194",
-            "releaseOverlayIcon" : "releaseOverlayIcon-197",
-            "releaseOverlayName" : "releaseOverlayName-198",
+            "overlayName" : "overlayName-799",
+            "turnOverlayIcon" : "turnOverlayIcon-804",
+            "turnOverlayName" : "turnOverlayName-805",
+            "pressOverlayIcon" : "pressOverlayIcon-800",
+            "pressOverlayName" : "pressOverlayName-801",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-795",
+            "dblPressOverlayName" : "dblPressOverlayName-796",
+            "holdOverlayIcon" : "holdOverlayIcon-797",
+            "holdOverlayName" : "holdOverlayName-798",
+            "releaseOverlayIcon" : "releaseOverlayIcon-802",
+            "releaseOverlayName" : "releaseOverlayName-803",
             "buttonDebounce" : 115,
             "logarithmic" : true
           }
@@ -1952,14 +1994,14 @@
             "color2" : "color2-40",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-43",
             "muteOverrideColor" : "muteOverrideColor-42",
-            "audioLevelSource" : "audioLevelSource-92",
+            "audioLevelSource" : "audioLevelSource-655",
             "sensor" : {
-              "sensor" : "sensor-131",
-              "min" : 130.25,
-              "max" : 128.25,
-              "low" : "low-127",
-              "mid" : "mid-129",
-              "high" : "high-126"
+              "sensor" : "sensor-662",
+              "min" : 661.25,
+              "max" : 659.25,
+              "low" : "low-658",
+              "mid" : "mid-660",
+              "high" : "high-657"
             }
           }, {
             "mode" : "STATIC",
@@ -1967,14 +2009,14 @@
             "color2" : "color2-45",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-48",
             "muteOverrideColor" : "muteOverrideColor-47",
-            "audioLevelSource" : "audioLevelSource-94",
+            "audioLevelSource" : "audioLevelSource-663",
             "sensor" : {
-              "sensor" : "sensor-138",
-              "min" : 137.25,
-              "max" : 135.25,
-              "low" : "low-134",
-              "mid" : "mid-136",
-              "high" : "high-133"
+              "sensor" : "sensor-670",
+              "min" : 669.25,
+              "max" : 667.25,
+              "low" : "low-666",
+              "mid" : "mid-668",
+              "high" : "high-665"
             }
           } ],
           "sliderLabelConfigs" : [ {
@@ -1983,12 +2025,12 @@
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-73",
             "muteOverrideColor" : "muteOverrideColor-72",
             "sensor" : {
-              "sensor" : "sensor-158",
-              "min" : 157.25,
-              "max" : 155.25,
-              "low" : "low-154",
-              "mid" : "mid-156",
-              "high" : "high-153"
+              "sensor" : "sensor-692",
+              "min" : 691.25,
+              "max" : 689.25,
+              "low" : "low-688",
+              "mid" : "mid-690",
+              "high" : "high-687"
             },
             "followSlider" : true
           }, {
@@ -1997,12 +2039,12 @@
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-77",
             "muteOverrideColor" : "muteOverrideColor-76",
             "sensor" : {
-              "sensor" : "sensor-164",
-              "min" : 163.25,
-              "max" : 161.25,
-              "low" : "low-160",
-              "mid" : "mid-162",
-              "high" : "high-159"
+              "sensor" : "sensor-698",
+              "min" : 697.25,
+              "max" : 695.25,
+              "low" : "low-694",
+              "mid" : "mid-696",
+              "high" : "high-693"
             },
             "followSlider" : true
           } ],
@@ -2012,14 +2054,14 @@
             "color2" : "color2-61",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-64",
             "muteOverrideColor" : "muteOverrideColor-63",
-            "audioLevelSource" : "audioLevelSource-96",
+            "audioLevelSource" : "audioLevelSource-671",
             "sensor" : {
-              "sensor" : "sensor-145",
-              "min" : 144.25,
-              "max" : 142.25,
-              "low" : "low-141",
-              "mid" : "mid-143",
-              "high" : "high-140"
+              "sensor" : "sensor-678",
+              "min" : 677.25,
+              "max" : 675.25,
+              "low" : "low-674",
+              "mid" : "mid-676",
+              "high" : "high-673"
             }
           }, {
             "mode" : "VOLUME_GRADIENT",
@@ -2027,14 +2069,14 @@
             "color2" : "color2-66",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-69",
             "muteOverrideColor" : "muteOverrideColor-68",
-            "audioLevelSource" : "audioLevelSource-98",
+            "audioLevelSource" : "audioLevelSource-679",
             "sensor" : {
-              "sensor" : "sensor-152",
-              "min" : 151.25,
-              "max" : 149.25,
-              "low" : "low-148",
-              "mid" : "mid-150",
-              "high" : "high-147"
+              "sensor" : "sensor-686",
+              "min" : 685.25,
+              "max" : 683.25,
+              "low" : "low-682",
+              "mid" : "mid-684",
+              "high" : "high-681"
             }
           } ],
           "logoConfig" : {
@@ -2043,34 +2085,34 @@
             "brightness" : 51,
             "speed" : 55,
             "hue" : 53,
-            "audioLevelSource" : "audioLevelSource-100",
+            "audioLevelSource" : "audioLevelSource-699",
             "sensor" : {
-              "sensor" : "sensor-171",
-              "min" : 170.25,
-              "max" : 168.25,
-              "low" : "low-167",
-              "mid" : "mid-169",
-              "high" : "high-166"
+              "sensor" : "sensor-706",
+              "min" : 705.25,
+              "max" : 703.25,
+              "low" : "low-702",
+              "mid" : "mid-704",
+              "high" : "high-701"
             }
           },
           "globalBrightness" : 36,
-          "audioLevelCurve" : "audioLevelCurve-77",
+          "audioLevelCurve" : "audioLevelCurve-639",
           "visualizer" : {
-            "when" : "PLAYING",
+            "when" : "OFF",
             "sources" : [ {
-              "kind" : "OUTPUT",
-              "device" : "device-85",
-              "app" : "app-86"
-            }, {
               "kind" : "ANY_APP",
-              "device" : "device-88",
-              "app" : "app-89"
+              "device" : "device-648",
+              "app" : "app-649"
+            }, {
+              "kind" : "APP",
+              "device" : "device-651",
+              "app" : "app-652"
             } ],
-            "lights" : [ "lights-81", "lights-82" ],
-            "lightsMode" : null,
-            "style" : "RAINBOW",
-            "lowColor" : "lowColor-83",
-            "highColor" : "highColor-80"
+            "lights" : [ "lights-643", "lights-644" ],
+            "lightsMode" : "ALL",
+            "style" : "PULSE",
+            "lowColor" : "lowColor-646",
+            "highColor" : "highColor-642"
           }
         },
         "focusBackOnLost" : true,
@@ -2109,21 +2151,27 @@
           }
         },
         "outputData" : {
-          "119" : {
-            "text" : "text-121",
-            "condition" : "condition-120"
+          "627" : {
+            "text" : "text-632",
+            "condition" : "condition-629",
+            "level" : "actions",
+            "levelValue" : "levelValue-631",
+            "audioSource" : "audioSource-628"
           },
-          "122" : {
-            "text" : "text-124",
-            "condition" : "condition-123"
+          "633" : {
+            "text" : "text-638",
+            "condition" : "condition-635",
+            "level" : "actions",
+            "levelValue" : "levelValue-637",
+            "audioSource" : "audioSource-634"
           }
         },
         "banks" : {
-          "51" : {
-            "firstName" : "firstName-56",
+          "552" : {
+            "firstName" : "firstName-557",
             "banks" : [ {
-              "id" : "id-52",
-              "name" : "name-53",
+              "id" : "id-553",
+              "name" : "name-554",
               "dialData" : {
                 "commands" : [ {
                   "_type" : "device.brightness",
@@ -2131,7 +2179,8 @@
                     "invert" : true,
                     "moveStart" : 134,
                     "moveEnd" : 135,
-                    "step" : null
+                    "step" : null,
+                    "curve" : null
                   },
                   "invert" : true
                 } ],
@@ -2146,8 +2195,8 @@
                 "type" : "allAtOnce"
               }
             }, {
-              "id" : "id-54",
-              "name" : "name-55",
+              "id" : "id-555",
+              "name" : "name-556",
               "dialData" : {
                 "commands" : [ {
                   "_type" : "device.brightness",
@@ -2155,7 +2204,8 @@
                     "invert" : true,
                     "moveStart" : 134,
                     "moveEnd" : 135,
-                    "step" : null
+                    "step" : null,
+                    "curve" : null
                   },
                   "invert" : true
                 } ],
@@ -2163,11 +2213,11 @@
               }
             } ]
           },
-          "45" : {
-            "firstName" : "firstName-50",
+          "558" : {
+            "firstName" : "firstName-563",
             "banks" : [ {
-              "id" : "id-46",
-              "name" : "name-47",
+              "id" : "id-559",
+              "name" : "name-560",
               "dialData" : {
                 "commands" : [ {
                   "_type" : "device.brightness",
@@ -2175,7 +2225,8 @@
                     "invert" : true,
                     "moveStart" : 134,
                     "moveEnd" : 135,
-                    "step" : null
+                    "step" : null,
+                    "curve" : null
                   },
                   "invert" : true
                 } ],
@@ -2190,8 +2241,8 @@
                 "type" : "allAtOnce"
               }
             }, {
-              "id" : "id-48",
-              "name" : "name-49",
+              "id" : "id-561",
+              "name" : "name-562",
               "dialData" : {
                 "commands" : [ {
                   "_type" : "device.brightness",
@@ -2199,7 +2250,8 @@
                     "invert" : true,
                     "moveStart" : 134,
                     "moveEnd" : 135,
-                    "step" : null
+                    "step" : null,
+                    "curve" : null
                   },
                   "invert" : true
                 } ],
@@ -2208,77 +2260,77 @@
             } ]
           }
         },
-        "bankOrder" : [ "bankOrder-281", "bankOrder-282" ],
+        "bankOrder" : [ "bankOrder-550", "bankOrder-551" ],
         "notifications" : {
-          "notificationsKey-284" : [ {
+          "notificationsKey-565" : [ {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-567",
+            "target" : "target-568",
+            "color" : "color-569",
+            "blink" : true,
+            "stopAfterSeconds" : 570,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-571", "exceptApps-572" ],
+            "effect" : "STEADY",
+            "periodMs" : 574,
+            "pattern" : "pattern-575",
+            "source" : "source-576",
+            "blinkColor" : "blinkColor-577",
+            "brightness" : 578,
+            "id" : "id-579",
+            "text" : "text-580"
+          }, {
             "trigger" : "MIC_IN_USE",
-            "app" : "app-286",
-            "target" : "target-287",
-            "color" : "color-288",
+            "app" : "app-582",
+            "target" : "target-583",
+            "color" : "color-584",
             "blink" : true,
-            "stopAfterSeconds" : 289,
+            "stopAfterSeconds" : 585,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-290", "exceptApps-291" ],
-            "effect" : "BLINK",
-            "periodMs" : 293,
-            "pattern" : "pattern-294",
-            "source" : "source-295",
-            "blinkColor" : "blinkColor-296",
-            "brightness" : 297,
-            "id" : "id-298",
-            "text" : "text-299"
-          }, {
-            "trigger" : "TASKBAR_FLASH",
-            "app" : "app-301",
-            "target" : "target-302",
-            "color" : "color-303",
-            "blink" : true,
-            "stopAfterSeconds" : 304,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-305", "exceptApps-306" ],
-            "effect" : "BLINK",
-            "periodMs" : 308,
-            "pattern" : "pattern-309",
-            "source" : "source-310",
-            "blinkColor" : "blinkColor-311",
-            "brightness" : 312,
-            "id" : "id-313",
-            "text" : "text-314"
+            "exceptApps" : [ "exceptApps-586", "exceptApps-587" ],
+            "effect" : "STEADY",
+            "periodMs" : 589,
+            "pattern" : "pattern-590",
+            "source" : "source-591",
+            "blinkColor" : "blinkColor-592",
+            "brightness" : 593,
+            "id" : "id-594",
+            "text" : "text-595"
           } ],
-          "notificationsKey-315" : [ {
-            "trigger" : "TASKBAR_FLASH",
-            "app" : "app-317",
-            "target" : "target-318",
-            "color" : "color-319",
+          "notificationsKey-596" : [ {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-598",
+            "target" : "target-599",
+            "color" : "color-600",
             "blink" : true,
-            "stopAfterSeconds" : 320,
+            "stopAfterSeconds" : 601,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-321", "exceptApps-322" ],
-            "effect" : "PULSE",
-            "periodMs" : 324,
-            "pattern" : "pattern-325",
-            "source" : "source-326",
-            "blinkColor" : "blinkColor-327",
-            "brightness" : 328,
-            "id" : "id-329",
-            "text" : "text-330"
+            "exceptApps" : [ "exceptApps-602", "exceptApps-603" ],
+            "effect" : "BLINK",
+            "periodMs" : 605,
+            "pattern" : "pattern-606",
+            "source" : "source-607",
+            "blinkColor" : "blinkColor-608",
+            "brightness" : 609,
+            "id" : "id-610",
+            "text" : "text-611"
           }, {
-            "trigger" : "WINDOW_TITLE",
-            "app" : "app-332",
-            "target" : "target-333",
-            "color" : "color-334",
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-613",
+            "target" : "target-614",
+            "color" : "color-615",
             "blink" : true,
-            "stopAfterSeconds" : 335,
+            "stopAfterSeconds" : 616,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-336", "exceptApps-337" ],
-            "effect" : "PULSE",
-            "periodMs" : 339,
-            "pattern" : "pattern-340",
-            "source" : "source-341",
-            "blinkColor" : "blinkColor-342",
-            "brightness" : 343,
-            "id" : "id-344",
-            "text" : "text-345"
+            "exceptApps" : [ "exceptApps-617", "exceptApps-618" ],
+            "effect" : "BLINK",
+            "periodMs" : 620,
+            "pattern" : "pattern-621",
+            "source" : "source-622",
+            "blinkColor" : "blinkColor-623",
+            "brightness" : 624,
+            "id" : "id-625",
+            "text" : "text-626"
           } ]
         },
         "mainProfile" : true,
@@ -2298,17 +2350,17 @@
             "maxTrim" : 264,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-266",
-            "overlayName" : "overlayName-141",
-            "turnOverlayIcon" : "turnOverlayIcon-219",
-            "turnOverlayName" : "turnOverlayName-220",
-            "pressOverlayIcon" : "pressOverlayIcon-215",
-            "pressOverlayName" : "pressOverlayName-216",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-211",
-            "dblPressOverlayName" : "dblPressOverlayName-212",
-            "holdOverlayIcon" : "holdOverlayIcon-213",
-            "holdOverlayName" : "holdOverlayName-214",
-            "releaseOverlayIcon" : "releaseOverlayIcon-217",
-            "releaseOverlayName" : "releaseOverlayName-218",
+            "overlayName" : "overlayName-971",
+            "turnOverlayIcon" : "turnOverlayIcon-976",
+            "turnOverlayName" : "turnOverlayName-977",
+            "pressOverlayIcon" : "pressOverlayIcon-972",
+            "pressOverlayName" : "pressOverlayName-973",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-967",
+            "dblPressOverlayName" : "dblPressOverlayName-968",
+            "holdOverlayIcon" : "holdOverlayIcon-969",
+            "holdOverlayName" : "holdOverlayName-970",
+            "releaseOverlayIcon" : "releaseOverlayIcon-974",
+            "releaseOverlayName" : "releaseOverlayName-975",
             "buttonDebounce" : 263,
             "logarithmic" : true
           },
@@ -2317,17 +2369,17 @@
             "maxTrim" : 268,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-270",
-            "overlayName" : "overlayName-142",
-            "turnOverlayIcon" : "turnOverlayIcon-229",
-            "turnOverlayName" : "turnOverlayName-230",
-            "pressOverlayIcon" : "pressOverlayIcon-225",
-            "pressOverlayName" : "pressOverlayName-226",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-221",
-            "dblPressOverlayName" : "dblPressOverlayName-222",
-            "holdOverlayIcon" : "holdOverlayIcon-223",
-            "holdOverlayName" : "holdOverlayName-224",
-            "releaseOverlayIcon" : "releaseOverlayIcon-227",
-            "releaseOverlayName" : "releaseOverlayName-228",
+            "overlayName" : "overlayName-982",
+            "turnOverlayIcon" : "turnOverlayIcon-987",
+            "turnOverlayName" : "turnOverlayName-988",
+            "pressOverlayIcon" : "pressOverlayIcon-983",
+            "pressOverlayName" : "pressOverlayName-984",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-978",
+            "dblPressOverlayName" : "dblPressOverlayName-979",
+            "holdOverlayIcon" : "holdOverlayIcon-980",
+            "holdOverlayName" : "holdOverlayName-981",
+            "releaseOverlayIcon" : "releaseOverlayIcon-985",
+            "releaseOverlayName" : "releaseOverlayName-986",
             "buttonDebounce" : 267,
             "logarithmic" : true
           },
@@ -2336,17 +2388,17 @@
             "maxTrim" : 272,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-274",
-            "overlayName" : "overlayName-143",
-            "turnOverlayIcon" : "turnOverlayIcon-239",
-            "turnOverlayName" : "turnOverlayName-240",
-            "pressOverlayIcon" : "pressOverlayIcon-235",
-            "pressOverlayName" : "pressOverlayName-236",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-231",
-            "dblPressOverlayName" : "dblPressOverlayName-232",
-            "holdOverlayIcon" : "holdOverlayIcon-233",
-            "holdOverlayName" : "holdOverlayName-234",
-            "releaseOverlayIcon" : "releaseOverlayIcon-237",
-            "releaseOverlayName" : "releaseOverlayName-238",
+            "overlayName" : "overlayName-993",
+            "turnOverlayIcon" : "turnOverlayIcon-998",
+            "turnOverlayName" : "turnOverlayName-999",
+            "pressOverlayIcon" : "pressOverlayIcon-994",
+            "pressOverlayName" : "pressOverlayName-995",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-989",
+            "dblPressOverlayName" : "dblPressOverlayName-990",
+            "holdOverlayIcon" : "holdOverlayIcon-991",
+            "holdOverlayName" : "holdOverlayName-992",
+            "releaseOverlayIcon" : "releaseOverlayIcon-996",
+            "releaseOverlayName" : "releaseOverlayName-997",
             "buttonDebounce" : 271,
             "logarithmic" : true
           },
@@ -2355,17 +2407,17 @@
             "maxTrim" : 276,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-278",
-            "overlayName" : "overlayName-144",
-            "turnOverlayIcon" : "turnOverlayIcon-249",
-            "turnOverlayName" : "turnOverlayName-250",
-            "pressOverlayIcon" : "pressOverlayIcon-245",
-            "pressOverlayName" : "pressOverlayName-246",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-241",
-            "dblPressOverlayName" : "dblPressOverlayName-242",
-            "holdOverlayIcon" : "holdOverlayIcon-243",
-            "holdOverlayName" : "holdOverlayName-244",
-            "releaseOverlayIcon" : "releaseOverlayIcon-247",
-            "releaseOverlayName" : "releaseOverlayName-248",
+            "overlayName" : "overlayName-1004",
+            "turnOverlayIcon" : "turnOverlayIcon-1009",
+            "turnOverlayName" : "turnOverlayName-1010",
+            "pressOverlayIcon" : "pressOverlayIcon-1005",
+            "pressOverlayName" : "pressOverlayName-1006",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1000",
+            "dblPressOverlayName" : "dblPressOverlayName-1001",
+            "holdOverlayIcon" : "holdOverlayIcon-1002",
+            "holdOverlayName" : "holdOverlayName-1003",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1007",
+            "releaseOverlayName" : "releaseOverlayName-1008",
             "buttonDebounce" : 275,
             "logarithmic" : true
           },
@@ -2374,17 +2426,17 @@
             "maxTrim" : 280,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-282",
-            "overlayName" : "overlayName-145",
-            "turnOverlayIcon" : "turnOverlayIcon-259",
-            "turnOverlayName" : "turnOverlayName-260",
-            "pressOverlayIcon" : "pressOverlayIcon-255",
-            "pressOverlayName" : "pressOverlayName-256",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-251",
-            "dblPressOverlayName" : "dblPressOverlayName-252",
-            "holdOverlayIcon" : "holdOverlayIcon-253",
-            "holdOverlayName" : "holdOverlayName-254",
-            "releaseOverlayIcon" : "releaseOverlayIcon-257",
-            "releaseOverlayName" : "releaseOverlayName-258",
+            "overlayName" : "overlayName-1015",
+            "turnOverlayIcon" : "turnOverlayIcon-1020",
+            "turnOverlayName" : "turnOverlayName-1021",
+            "pressOverlayIcon" : "pressOverlayIcon-1016",
+            "pressOverlayName" : "pressOverlayName-1017",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1011",
+            "dblPressOverlayName" : "dblPressOverlayName-1012",
+            "holdOverlayIcon" : "holdOverlayIcon-1013",
+            "holdOverlayName" : "holdOverlayName-1014",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1018",
+            "releaseOverlayName" : "releaseOverlayName-1019",
             "buttonDebounce" : 279,
             "logarithmic" : true
           },
@@ -2393,17 +2445,17 @@
             "maxTrim" : 284,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-286",
-            "overlayName" : "overlayName-146",
-            "turnOverlayIcon" : "turnOverlayIcon-269",
-            "turnOverlayName" : "turnOverlayName-270",
-            "pressOverlayIcon" : "pressOverlayIcon-265",
-            "pressOverlayName" : "pressOverlayName-266",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-261",
-            "dblPressOverlayName" : "dblPressOverlayName-262",
-            "holdOverlayIcon" : "holdOverlayIcon-263",
-            "holdOverlayName" : "holdOverlayName-264",
-            "releaseOverlayIcon" : "releaseOverlayIcon-267",
-            "releaseOverlayName" : "releaseOverlayName-268",
+            "overlayName" : "overlayName-1026",
+            "turnOverlayIcon" : "turnOverlayIcon-1031",
+            "turnOverlayName" : "turnOverlayName-1032",
+            "pressOverlayIcon" : "pressOverlayIcon-1027",
+            "pressOverlayName" : "pressOverlayName-1028",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1022",
+            "dblPressOverlayName" : "dblPressOverlayName-1023",
+            "holdOverlayIcon" : "holdOverlayIcon-1024",
+            "holdOverlayName" : "holdOverlayName-1025",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1029",
+            "releaseOverlayName" : "releaseOverlayName-1030",
             "buttonDebounce" : 283,
             "logarithmic" : true
           },
@@ -2412,17 +2464,17 @@
             "maxTrim" : 288,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-290",
-            "overlayName" : "overlayName-147",
-            "turnOverlayIcon" : "turnOverlayIcon-279",
-            "turnOverlayName" : "turnOverlayName-280",
-            "pressOverlayIcon" : "pressOverlayIcon-275",
-            "pressOverlayName" : "pressOverlayName-276",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-271",
-            "dblPressOverlayName" : "dblPressOverlayName-272",
-            "holdOverlayIcon" : "holdOverlayIcon-273",
-            "holdOverlayName" : "holdOverlayName-274",
-            "releaseOverlayIcon" : "releaseOverlayIcon-277",
-            "releaseOverlayName" : "releaseOverlayName-278",
+            "overlayName" : "overlayName-1037",
+            "turnOverlayIcon" : "turnOverlayIcon-1042",
+            "turnOverlayName" : "turnOverlayName-1043",
+            "pressOverlayIcon" : "pressOverlayIcon-1038",
+            "pressOverlayName" : "pressOverlayName-1039",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1033",
+            "dblPressOverlayName" : "dblPressOverlayName-1034",
+            "holdOverlayIcon" : "holdOverlayIcon-1035",
+            "holdOverlayName" : "holdOverlayName-1036",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1040",
+            "releaseOverlayName" : "releaseOverlayName-1041",
             "buttonDebounce" : 287,
             "logarithmic" : true
           },
@@ -2431,17 +2483,17 @@
             "maxTrim" : 292,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-294",
-            "overlayName" : "overlayName-148",
-            "turnOverlayIcon" : "turnOverlayIcon-289",
-            "turnOverlayName" : "turnOverlayName-290",
-            "pressOverlayIcon" : "pressOverlayIcon-285",
-            "pressOverlayName" : "pressOverlayName-286",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-281",
-            "dblPressOverlayName" : "dblPressOverlayName-282",
-            "holdOverlayIcon" : "holdOverlayIcon-283",
-            "holdOverlayName" : "holdOverlayName-284",
-            "releaseOverlayIcon" : "releaseOverlayIcon-287",
-            "releaseOverlayName" : "releaseOverlayName-288",
+            "overlayName" : "overlayName-1048",
+            "turnOverlayIcon" : "turnOverlayIcon-1053",
+            "turnOverlayName" : "turnOverlayName-1054",
+            "pressOverlayIcon" : "pressOverlayIcon-1049",
+            "pressOverlayName" : "pressOverlayName-1050",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1044",
+            "dblPressOverlayName" : "dblPressOverlayName-1045",
+            "holdOverlayIcon" : "holdOverlayIcon-1046",
+            "holdOverlayName" : "holdOverlayName-1047",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1051",
+            "releaseOverlayName" : "releaseOverlayName-1052",
             "buttonDebounce" : 291,
             "logarithmic" : true
           },
@@ -2450,17 +2502,17 @@
             "maxTrim" : 296,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-298",
-            "overlayName" : "overlayName-149",
-            "turnOverlayIcon" : "turnOverlayIcon-299",
-            "turnOverlayName" : "turnOverlayName-300",
-            "pressOverlayIcon" : "pressOverlayIcon-295",
-            "pressOverlayName" : "pressOverlayName-296",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-291",
-            "dblPressOverlayName" : "dblPressOverlayName-292",
-            "holdOverlayIcon" : "holdOverlayIcon-293",
-            "holdOverlayName" : "holdOverlayName-294",
-            "releaseOverlayIcon" : "releaseOverlayIcon-297",
-            "releaseOverlayName" : "releaseOverlayName-298",
+            "overlayName" : "overlayName-1059",
+            "turnOverlayIcon" : "turnOverlayIcon-1064",
+            "turnOverlayName" : "turnOverlayName-1065",
+            "pressOverlayIcon" : "pressOverlayIcon-1060",
+            "pressOverlayName" : "pressOverlayName-1061",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1055",
+            "dblPressOverlayName" : "dblPressOverlayName-1056",
+            "holdOverlayIcon" : "holdOverlayIcon-1057",
+            "holdOverlayName" : "holdOverlayName-1058",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1062",
+            "releaseOverlayName" : "releaseOverlayName-1063",
             "buttonDebounce" : 295,
             "logarithmic" : true
           }
@@ -2489,14 +2541,14 @@
             "color2" : "color2-220",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-223",
             "muteOverrideColor" : "muteOverrideColor-222",
-            "audioLevelSource" : "audioLevelSource-131",
+            "audioLevelSource" : "audioLevelSource-915",
             "sensor" : {
-              "sensor" : "sensor-189",
-              "min" : 188.25,
-              "max" : 186.25,
-              "low" : "low-185",
-              "mid" : "mid-187",
-              "high" : "high-184"
+              "sensor" : "sensor-922",
+              "min" : 921.25,
+              "max" : 919.25,
+              "low" : "low-918",
+              "mid" : "mid-920",
+              "high" : "high-917"
             }
           }, {
             "mode" : "STATIC",
@@ -2504,14 +2556,14 @@
             "color2" : "color2-225",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-228",
             "muteOverrideColor" : "muteOverrideColor-227",
-            "audioLevelSource" : "audioLevelSource-133",
+            "audioLevelSource" : "audioLevelSource-923",
             "sensor" : {
-              "sensor" : "sensor-196",
-              "min" : 195.25,
-              "max" : 193.25,
-              "low" : "low-192",
-              "mid" : "mid-194",
-              "high" : "high-191"
+              "sensor" : "sensor-930",
+              "min" : 929.25,
+              "max" : 927.25,
+              "low" : "low-926",
+              "mid" : "mid-928",
+              "high" : "high-925"
             }
           } ],
           "sliderLabelConfigs" : [ {
@@ -2520,12 +2572,12 @@
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-253",
             "muteOverrideColor" : "muteOverrideColor-252",
             "sensor" : {
-              "sensor" : "sensor-216",
-              "min" : 215.25,
-              "max" : 213.25,
-              "low" : "low-212",
-              "mid" : "mid-214",
-              "high" : "high-211"
+              "sensor" : "sensor-952",
+              "min" : 951.25,
+              "max" : 949.25,
+              "low" : "low-948",
+              "mid" : "mid-950",
+              "high" : "high-947"
             },
             "followSlider" : true
           }, {
@@ -2534,12 +2586,12 @@
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-257",
             "muteOverrideColor" : "muteOverrideColor-256",
             "sensor" : {
-              "sensor" : "sensor-222",
-              "min" : 221.25,
-              "max" : 219.25,
-              "low" : "low-218",
-              "mid" : "mid-220",
-              "high" : "high-217"
+              "sensor" : "sensor-958",
+              "min" : 957.25,
+              "max" : 955.25,
+              "low" : "low-954",
+              "mid" : "mid-956",
+              "high" : "high-953"
             },
             "followSlider" : true
           } ],
@@ -2549,14 +2601,14 @@
             "color2" : "color2-241",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-244",
             "muteOverrideColor" : "muteOverrideColor-243",
-            "audioLevelSource" : "audioLevelSource-135",
+            "audioLevelSource" : "audioLevelSource-931",
             "sensor" : {
-              "sensor" : "sensor-203",
-              "min" : 202.25,
-              "max" : 200.25,
-              "low" : "low-199",
-              "mid" : "mid-201",
-              "high" : "high-198"
+              "sensor" : "sensor-938",
+              "min" : 937.25,
+              "max" : 935.25,
+              "low" : "low-934",
+              "mid" : "mid-936",
+              "high" : "high-933"
             }
           }, {
             "mode" : "VOLUME_GRADIENT",
@@ -2564,14 +2616,14 @@
             "color2" : "color2-246",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-249",
             "muteOverrideColor" : "muteOverrideColor-248",
-            "audioLevelSource" : "audioLevelSource-137",
+            "audioLevelSource" : "audioLevelSource-939",
             "sensor" : {
-              "sensor" : "sensor-210",
-              "min" : 209.25,
-              "max" : 207.25,
-              "low" : "low-206",
-              "mid" : "mid-208",
-              "high" : "high-205"
+              "sensor" : "sensor-946",
+              "min" : 945.25,
+              "max" : 943.25,
+              "low" : "low-942",
+              "mid" : "mid-944",
+              "high" : "high-941"
             }
           } ],
           "logoConfig" : {
@@ -2580,34 +2632,34 @@
             "brightness" : 111,
             "speed" : 115,
             "hue" : 113,
-            "audioLevelSource" : "audioLevelSource-139",
+            "audioLevelSource" : "audioLevelSource-959",
             "sensor" : {
-              "sensor" : "sensor-229",
-              "min" : 228.25,
-              "max" : 226.25,
-              "low" : "low-225",
-              "mid" : "mid-227",
-              "high" : "high-224"
+              "sensor" : "sensor-966",
+              "min" : 965.25,
+              "max" : 963.25,
+              "low" : "low-962",
+              "mid" : "mid-964",
+              "high" : "high-961"
             }
           },
           "globalBrightness" : 216,
-          "audioLevelCurve" : "audioLevelCurve-116",
+          "audioLevelCurve" : "audioLevelCurve-899",
           "visualizer" : {
-            "when" : "PLAYING",
+            "when" : "ALWAYS",
             "sources" : [ {
               "kind" : "ANY_APP",
-              "device" : "device-124",
-              "app" : "app-125"
+              "device" : "device-908",
+              "app" : "app-909"
             }, {
               "kind" : "APP",
-              "device" : "device-127",
-              "app" : "app-128"
+              "device" : "device-911",
+              "app" : "app-912"
             } ],
-            "lights" : [ "lights-120", "lights-121" ],
-            "lightsMode" : null,
-            "style" : "RAINBOW",
-            "lowColor" : "lowColor-122",
-            "highColor" : "highColor-119"
+            "lights" : [ "lights-903", "lights-904" ],
+            "lightsMode" : "PICKED",
+            "style" : "TWO_COLORS",
+            "lowColor" : "lowColor-906",
+            "highColor" : "highColor-902"
           }
         },
         "focusBackOnLost" : true,
@@ -2646,108 +2698,114 @@
           }
         },
         "outputData" : {
-          "176" : {
-            "text" : "text-178",
-            "condition" : "condition-177"
+          "886" : {
+            "text" : "text-891",
+            "condition" : "condition-888",
+            "level" : "none",
+            "levelValue" : "levelValue-890",
+            "audioSource" : "audioSource-887"
           },
-          "179" : {
-            "text" : "text-181",
-            "condition" : "condition-180"
+          "892" : {
+            "text" : "text-897",
+            "condition" : "condition-894",
+            "level" : "none",
+            "levelValue" : "levelValue-896",
+            "audioSource" : "audioSource-893"
           }
         },
         "banks" : {
-          "69" : {
-            "firstName" : "firstName-74",
+          "808" : {
+            "firstName" : "firstName-813",
             "banks" : [ {
-              "id" : "id-70",
-              "name" : "name-71"
+              "id" : "id-809",
+              "name" : "name-810"
             }, {
-              "id" : "id-72",
-              "name" : "name-73"
+              "id" : "id-811",
+              "name" : "name-812"
             } ]
           },
-          "63" : {
-            "firstName" : "firstName-68",
+          "814" : {
+            "firstName" : "firstName-819",
             "banks" : [ {
-              "id" : "id-64",
-              "name" : "name-65"
+              "id" : "id-815",
+              "name" : "name-816"
             }, {
-              "id" : "id-66",
-              "name" : "name-67"
+              "id" : "id-817",
+              "name" : "name-818"
             } ]
           }
         },
-        "bankOrder" : [ "bankOrder-351", "bankOrder-352" ],
+        "bankOrder" : [ "bankOrder-806", "bankOrder-807" ],
         "notifications" : {
-          "notificationsKey-357" : [ {
-            "trigger" : "NOTIFICATION",
-            "app" : "app-359",
-            "target" : "target-360",
-            "color" : "color-361",
-            "blink" : true,
-            "stopAfterSeconds" : 362,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-363", "exceptApps-364" ],
-            "effect" : "PULSE",
-            "periodMs" : 366,
-            "pattern" : "pattern-367",
-            "source" : "source-368",
-            "blinkColor" : "blinkColor-369",
-            "brightness" : 370,
-            "id" : "id-371",
-            "text" : "text-372"
-          }, {
+          "notificationsKey-824" : [ {
             "trigger" : "MIC_IN_USE",
-            "app" : "app-374",
-            "target" : "target-375",
-            "color" : "color-376",
+            "app" : "app-826",
+            "target" : "target-827",
+            "color" : "color-828",
             "blink" : true,
-            "stopAfterSeconds" : 377,
+            "stopAfterSeconds" : 829,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-378", "exceptApps-379" ],
-            "effect" : "PULSE",
-            "periodMs" : 381,
-            "pattern" : "pattern-382",
-            "source" : "source-383",
-            "blinkColor" : "blinkColor-384",
-            "brightness" : 385,
-            "id" : "id-386",
-            "text" : "text-387"
-          } ],
-          "notificationsKey-388" : [ {
-            "trigger" : "MIC_IN_USE",
-            "app" : "app-390",
-            "target" : "target-391",
-            "color" : "color-392",
-            "blink" : true,
-            "stopAfterSeconds" : 393,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-394", "exceptApps-395" ],
-            "effect" : "STEADY",
-            "periodMs" : 397,
-            "pattern" : "pattern-398",
-            "source" : "source-399",
-            "blinkColor" : "blinkColor-400",
-            "brightness" : 401,
-            "id" : "id-402",
-            "text" : "text-403"
+            "exceptApps" : [ "exceptApps-830", "exceptApps-831" ],
+            "effect" : "BLINK",
+            "periodMs" : 833,
+            "pattern" : "pattern-834",
+            "source" : "source-835",
+            "blinkColor" : "blinkColor-836",
+            "brightness" : 837,
+            "id" : "id-838",
+            "text" : "text-839"
           }, {
             "trigger" : "TASKBAR_FLASH",
-            "app" : "app-405",
-            "target" : "target-406",
-            "color" : "color-407",
+            "app" : "app-841",
+            "target" : "target-842",
+            "color" : "color-843",
             "blink" : true,
-            "stopAfterSeconds" : 408,
+            "stopAfterSeconds" : 844,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-409", "exceptApps-410" ],
-            "effect" : "STEADY",
-            "periodMs" : 412,
-            "pattern" : "pattern-413",
-            "source" : "source-414",
-            "blinkColor" : "blinkColor-415",
-            "brightness" : 416,
-            "id" : "id-417",
-            "text" : "text-418"
+            "exceptApps" : [ "exceptApps-845", "exceptApps-846" ],
+            "effect" : "BLINK",
+            "periodMs" : 848,
+            "pattern" : "pattern-849",
+            "source" : "source-850",
+            "blinkColor" : "blinkColor-851",
+            "brightness" : 852,
+            "id" : "id-853",
+            "text" : "text-854"
+          } ],
+          "notificationsKey-855" : [ {
+            "trigger" : "TASKBAR_FLASH",
+            "app" : "app-857",
+            "target" : "target-858",
+            "color" : "color-859",
+            "blink" : true,
+            "stopAfterSeconds" : 860,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-861", "exceptApps-862" ],
+            "effect" : "PULSE",
+            "periodMs" : 864,
+            "pattern" : "pattern-865",
+            "source" : "source-866",
+            "blinkColor" : "blinkColor-867",
+            "brightness" : 868,
+            "id" : "id-869",
+            "text" : "text-870"
+          }, {
+            "trigger" : "WINDOW_TITLE",
+            "app" : "app-872",
+            "target" : "target-873",
+            "color" : "color-874",
+            "blink" : true,
+            "stopAfterSeconds" : 875,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-876", "exceptApps-877" ],
+            "effect" : "PULSE",
+            "periodMs" : 879,
+            "pattern" : "pattern-880",
+            "source" : "source-881",
+            "blinkColor" : "blinkColor-882",
+            "brightness" : 883,
+            "id" : "id-884",
+            "text" : "text-885"
           } ]
         },
         "mainProfile" : false,
@@ -2984,86 +3042,86 @@
         "providerConfigKey-15" : "providerConfigValue-16"
       },
       "notifications" : {
-        "notificationsKey-219" : [ {
+        "notificationsKey-488" : [ {
+          "trigger" : "MIC_IN_USE",
+          "app" : "app-490",
+          "target" : "target-491",
+          "color" : "color-492",
+          "blink" : true,
+          "stopAfterSeconds" : 493,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-494", "exceptApps-495" ],
+          "effect" : "BLINK",
+          "periodMs" : 497,
+          "pattern" : "pattern-498",
+          "source" : "source-499",
+          "blinkColor" : "blinkColor-500",
+          "brightness" : 501,
+          "id" : "id-502",
+          "text" : "text-503"
+        }, {
           "trigger" : "TASKBAR_FLASH",
-          "app" : "app-221",
-          "target" : "target-222",
-          "color" : "color-223",
+          "app" : "app-505",
+          "target" : "target-506",
+          "color" : "color-507",
           "blink" : true,
-          "stopAfterSeconds" : 224,
+          "stopAfterSeconds" : 508,
           "disabled" : true,
-          "exceptApps" : [ "exceptApps-225", "exceptApps-226" ],
-          "effect" : "PULSE",
-          "periodMs" : 228,
-          "pattern" : "pattern-229",
-          "source" : "source-230",
-          "blinkColor" : "blinkColor-231",
-          "brightness" : 232,
-          "id" : "id-233",
-          "text" : "text-234"
-        }, {
-          "trigger" : "WINDOW_TITLE",
-          "app" : "app-236",
-          "target" : "target-237",
-          "color" : "color-238",
-          "blink" : true,
-          "stopAfterSeconds" : 239,
-          "disabled" : true,
-          "exceptApps" : [ "exceptApps-240", "exceptApps-241" ],
-          "effect" : "PULSE",
-          "periodMs" : 243,
-          "pattern" : "pattern-244",
-          "source" : "source-245",
-          "blinkColor" : "blinkColor-246",
-          "brightness" : 247,
-          "id" : "id-248",
-          "text" : "text-249"
+          "exceptApps" : [ "exceptApps-509", "exceptApps-510" ],
+          "effect" : "BLINK",
+          "periodMs" : 512,
+          "pattern" : "pattern-513",
+          "source" : "source-514",
+          "blinkColor" : "blinkColor-515",
+          "brightness" : 516,
+          "id" : "id-517",
+          "text" : "text-518"
         } ],
-        "notificationsKey-250" : [ {
-          "trigger" : "WINDOW_TITLE",
-          "app" : "app-252",
-          "target" : "target-253",
-          "color" : "color-254",
+        "notificationsKey-519" : [ {
+          "trigger" : "TASKBAR_FLASH",
+          "app" : "app-521",
+          "target" : "target-522",
+          "color" : "color-523",
           "blink" : true,
-          "stopAfterSeconds" : 255,
+          "stopAfterSeconds" : 524,
           "disabled" : true,
-          "exceptApps" : [ "exceptApps-256", "exceptApps-257" ],
-          "effect" : "STEADY",
-          "periodMs" : 259,
-          "pattern" : "pattern-260",
-          "source" : "source-261",
-          "blinkColor" : "blinkColor-262",
-          "brightness" : 263,
-          "id" : "id-264",
-          "text" : "text-265"
+          "exceptApps" : [ "exceptApps-525", "exceptApps-526" ],
+          "effect" : "PULSE",
+          "periodMs" : 528,
+          "pattern" : "pattern-529",
+          "source" : "source-530",
+          "blinkColor" : "blinkColor-531",
+          "brightness" : 532,
+          "id" : "id-533",
+          "text" : "text-534"
         }, {
-          "trigger" : "NOTIFICATION",
-          "app" : "app-267",
-          "target" : "target-268",
-          "color" : "color-269",
+          "trigger" : "WINDOW_TITLE",
+          "app" : "app-536",
+          "target" : "target-537",
+          "color" : "color-538",
           "blink" : true,
-          "stopAfterSeconds" : 270,
+          "stopAfterSeconds" : 539,
           "disabled" : true,
-          "exceptApps" : [ "exceptApps-271", "exceptApps-272" ],
-          "effect" : "STEADY",
-          "periodMs" : 274,
-          "pattern" : "pattern-275",
-          "source" : "source-276",
-          "blinkColor" : "blinkColor-277",
-          "brightness" : 278,
-          "id" : "id-279",
-          "text" : "text-280"
+          "exceptApps" : [ "exceptApps-540", "exceptApps-541" ],
+          "effect" : "PULSE",
+          "periodMs" : 543,
+          "pattern" : "pattern-544",
+          "source" : "source-545",
+          "blinkColor" : "blinkColor-546",
+          "brightness" : 547,
+          "id" : "id-548",
+          "text" : "text-549"
         } ]
       },
       "notificationShow" : {
-        "notificationShowKey-215" : {
+        "notificationShowKey-484" : {
           "allInTurn" : true,
-          "turnSeconds" : 216,
+          "turnSeconds" : 485,
           "atOnce" : true
         },
-        "notificationShowKey-217" : {
+        "notificationShowKey-486" : {
           "allInTurn" : true,
-          "turnSeconds" : 218,
+          "turnSeconds" : 487,
           "atOnce" : true
         }
       },
@@ -3084,17 +3142,17 @@
             "maxTrim" : 369,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-371",
-            "overlayName" : "overlayName-183",
-            "turnOverlayIcon" : "turnOverlayIcon-320",
-            "turnOverlayName" : "turnOverlayName-321",
-            "pressOverlayIcon" : "pressOverlayIcon-316",
-            "pressOverlayName" : "pressOverlayName-317",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-312",
-            "dblPressOverlayName" : "dblPressOverlayName-313",
-            "holdOverlayIcon" : "holdOverlayIcon-314",
-            "holdOverlayName" : "holdOverlayName-315",
-            "releaseOverlayIcon" : "releaseOverlayIcon-318",
-            "releaseOverlayName" : "releaseOverlayName-319",
+            "overlayName" : "overlayName-1300",
+            "turnOverlayIcon" : "turnOverlayIcon-1305",
+            "turnOverlayName" : "turnOverlayName-1306",
+            "pressOverlayIcon" : "pressOverlayIcon-1301",
+            "pressOverlayName" : "pressOverlayName-1302",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1296",
+            "dblPressOverlayName" : "dblPressOverlayName-1297",
+            "holdOverlayIcon" : "holdOverlayIcon-1298",
+            "holdOverlayName" : "holdOverlayName-1299",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1303",
+            "releaseOverlayName" : "releaseOverlayName-1304",
             "buttonDebounce" : 368,
             "logarithmic" : true
           },
@@ -3103,17 +3161,17 @@
             "maxTrim" : 373,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-375",
-            "overlayName" : "overlayName-184",
-            "turnOverlayIcon" : "turnOverlayIcon-330",
-            "turnOverlayName" : "turnOverlayName-331",
-            "pressOverlayIcon" : "pressOverlayIcon-326",
-            "pressOverlayName" : "pressOverlayName-327",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-322",
-            "dblPressOverlayName" : "dblPressOverlayName-323",
-            "holdOverlayIcon" : "holdOverlayIcon-324",
-            "holdOverlayName" : "holdOverlayName-325",
-            "releaseOverlayIcon" : "releaseOverlayIcon-328",
-            "releaseOverlayName" : "releaseOverlayName-329",
+            "overlayName" : "overlayName-1311",
+            "turnOverlayIcon" : "turnOverlayIcon-1316",
+            "turnOverlayName" : "turnOverlayName-1317",
+            "pressOverlayIcon" : "pressOverlayIcon-1312",
+            "pressOverlayName" : "pressOverlayName-1313",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1307",
+            "dblPressOverlayName" : "dblPressOverlayName-1308",
+            "holdOverlayIcon" : "holdOverlayIcon-1309",
+            "holdOverlayName" : "holdOverlayName-1310",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1314",
+            "releaseOverlayName" : "releaseOverlayName-1315",
             "buttonDebounce" : 372,
             "logarithmic" : true
           },
@@ -3122,17 +3180,17 @@
             "maxTrim" : 377,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-379",
-            "overlayName" : "overlayName-185",
-            "turnOverlayIcon" : "turnOverlayIcon-340",
-            "turnOverlayName" : "turnOverlayName-341",
-            "pressOverlayIcon" : "pressOverlayIcon-336",
-            "pressOverlayName" : "pressOverlayName-337",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-332",
-            "dblPressOverlayName" : "dblPressOverlayName-333",
-            "holdOverlayIcon" : "holdOverlayIcon-334",
-            "holdOverlayName" : "holdOverlayName-335",
-            "releaseOverlayIcon" : "releaseOverlayIcon-338",
-            "releaseOverlayName" : "releaseOverlayName-339",
+            "overlayName" : "overlayName-1322",
+            "turnOverlayIcon" : "turnOverlayIcon-1327",
+            "turnOverlayName" : "turnOverlayName-1328",
+            "pressOverlayIcon" : "pressOverlayIcon-1323",
+            "pressOverlayName" : "pressOverlayName-1324",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1318",
+            "dblPressOverlayName" : "dblPressOverlayName-1319",
+            "holdOverlayIcon" : "holdOverlayIcon-1320",
+            "holdOverlayName" : "holdOverlayName-1321",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1325",
+            "releaseOverlayName" : "releaseOverlayName-1326",
             "buttonDebounce" : 376,
             "logarithmic" : true
           },
@@ -3141,17 +3199,17 @@
             "maxTrim" : 381,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-383",
-            "overlayName" : "overlayName-186",
-            "turnOverlayIcon" : "turnOverlayIcon-350",
-            "turnOverlayName" : "turnOverlayName-351",
-            "pressOverlayIcon" : "pressOverlayIcon-346",
-            "pressOverlayName" : "pressOverlayName-347",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-342",
-            "dblPressOverlayName" : "dblPressOverlayName-343",
-            "holdOverlayIcon" : "holdOverlayIcon-344",
-            "holdOverlayName" : "holdOverlayName-345",
-            "releaseOverlayIcon" : "releaseOverlayIcon-348",
-            "releaseOverlayName" : "releaseOverlayName-349",
+            "overlayName" : "overlayName-1333",
+            "turnOverlayIcon" : "turnOverlayIcon-1338",
+            "turnOverlayName" : "turnOverlayName-1339",
+            "pressOverlayIcon" : "pressOverlayIcon-1334",
+            "pressOverlayName" : "pressOverlayName-1335",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1329",
+            "dblPressOverlayName" : "dblPressOverlayName-1330",
+            "holdOverlayIcon" : "holdOverlayIcon-1331",
+            "holdOverlayName" : "holdOverlayName-1332",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1336",
+            "releaseOverlayName" : "releaseOverlayName-1337",
             "buttonDebounce" : 380,
             "logarithmic" : true
           }
@@ -3180,14 +3238,14 @@
             "color2" : "color2-325",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-328",
             "muteOverrideColor" : "muteOverrideColor-327",
-            "audioLevelSource" : "audioLevelSource-170",
+            "audioLevelSource" : "audioLevelSource-1241",
             "sensor" : {
-              "sensor" : "sensor-247",
-              "min" : 246.25,
-              "max" : 244.25,
-              "low" : "low-243",
-              "mid" : "mid-245",
-              "high" : "high-242"
+              "sensor" : "sensor-1248",
+              "min" : 1247.25,
+              "max" : 1245.25,
+              "low" : "low-1244",
+              "mid" : "mid-1246",
+              "high" : "high-1243"
             }
           }, {
             "mode" : "STATIC",
@@ -3195,42 +3253,42 @@
             "color2" : "color2-330",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-333",
             "muteOverrideColor" : "muteOverrideColor-332",
-            "audioLevelSource" : "audioLevelSource-172",
+            "audioLevelSource" : "audioLevelSource-1249",
             "sensor" : {
-              "sensor" : "sensor-254",
-              "min" : 253.25,
-              "max" : 251.25,
-              "low" : "low-250",
-              "mid" : "mid-252",
-              "high" : "high-249"
+              "sensor" : "sensor-1256",
+              "min" : 1255.25,
+              "max" : 1253.25,
+              "low" : "low-1252",
+              "mid" : "mid-1254",
+              "high" : "high-1251"
             }
           } ],
           "sliderLabelConfigs" : [ {
-            "mode" : "STATIC",
+            "mode" : "SENSOR",
             "color" : "color-355",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-358",
             "muteOverrideColor" : "muteOverrideColor-357",
             "sensor" : {
-              "sensor" : "sensor-274",
-              "min" : 273.25,
-              "max" : 271.25,
-              "low" : "low-270",
-              "mid" : "mid-272",
-              "high" : "high-269"
+              "sensor" : "sensor-1280",
+              "min" : 1279.25,
+              "max" : 1277.25,
+              "low" : "low-1276",
+              "mid" : "mid-1278",
+              "high" : "high-1275"
             },
             "followSlider" : true
           }, {
-            "mode" : "SENSOR",
+            "mode" : "NONE",
             "color" : "color-359",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-362",
             "muteOverrideColor" : "muteOverrideColor-361",
             "sensor" : {
-              "sensor" : "sensor-281",
-              "min" : 280.25,
-              "max" : 278.25,
-              "low" : "low-277",
-              "mid" : "mid-279",
-              "high" : "high-276"
+              "sensor" : "sensor-1287",
+              "min" : 1286.25,
+              "max" : 1284.25,
+              "low" : "low-1283",
+              "mid" : "mid-1285",
+              "high" : "high-1282"
             },
             "followSlider" : true
           } ],
@@ -3240,29 +3298,29 @@
             "color2" : "color2-346",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-349",
             "muteOverrideColor" : "muteOverrideColor-348",
-            "audioLevelSource" : "audioLevelSource-174",
+            "audioLevelSource" : "audioLevelSource-1257",
             "sensor" : {
-              "sensor" : "sensor-261",
-              "min" : 260.25,
-              "max" : 258.25,
-              "low" : "low-257",
-              "mid" : "mid-259",
-              "high" : "high-256"
+              "sensor" : "sensor-1264",
+              "min" : 1263.25,
+              "max" : 1261.25,
+              "low" : "low-1260",
+              "mid" : "mid-1262",
+              "high" : "high-1259"
             }
           }, {
-            "mode" : "STATIC_GRADIENT",
+            "mode" : "NONE",
             "color1" : "color1-350",
             "color2" : "color2-351",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-354",
             "muteOverrideColor" : "muteOverrideColor-353",
-            "audioLevelSource" : "audioLevelSource-176",
+            "audioLevelSource" : "audioLevelSource-1265",
             "sensor" : {
-              "sensor" : "sensor-268",
-              "min" : 267.25,
-              "max" : 265.25,
-              "low" : "low-264",
-              "mid" : "mid-266",
-              "high" : "high-263"
+              "sensor" : "sensor-1273",
+              "min" : 1272.25,
+              "max" : 1270.25,
+              "low" : "low-1269",
+              "mid" : "mid-1271",
+              "high" : "high-1268"
             }
           } ],
           "logoConfig" : {
@@ -3271,34 +3329,34 @@
             "brightness" : 96,
             "speed" : 100,
             "hue" : 98,
-            "audioLevelSource" : "audioLevelSource-181",
+            "audioLevelSource" : "audioLevelSource-1288",
             "sensor" : {
-              "sensor" : "sensor-288",
-              "min" : 287.25,
-              "max" : 285.25,
-              "low" : "low-284",
-              "mid" : "mid-286",
-              "high" : "high-283"
+              "sensor" : "sensor-1295",
+              "min" : 1294.25,
+              "max" : 1292.25,
+              "low" : "low-1291",
+              "mid" : "mid-1293",
+              "high" : "high-1290"
             }
           },
           "globalBrightness" : 321,
-          "audioLevelCurve" : "audioLevelCurve-155",
+          "audioLevelCurve" : "audioLevelCurve-1225",
           "visualizer" : {
             "when" : "PLAYING",
             "sources" : [ {
-              "kind" : "APP",
-              "device" : "device-163",
-              "app" : "app-164"
-            }, {
               "kind" : "INPUT",
-              "device" : "device-166",
-              "app" : "app-167"
+              "device" : "device-1234",
+              "app" : "app-1235"
+            }, {
+              "kind" : "OUTPUT",
+              "device" : "device-1237",
+              "app" : "app-1238"
             } ],
-            "lights" : [ "lights-159", "lights-160" ],
-            "lightsMode" : null,
+            "lights" : [ "lights-1229", "lights-1230" ],
+            "lightsMode" : "UNASSIGNED",
             "style" : "RAINBOW",
-            "lowColor" : "lowColor-161",
-            "highColor" : "highColor-158"
+            "lowColor" : "lowColor-1232",
+            "highColor" : "highColor-1228"
           }
         },
         "focusBackOnLost" : true,
@@ -3331,108 +3389,114 @@
           }
         },
         "outputData" : {
-          "234" : {
-            "text" : "text-236",
-            "condition" : "condition-235"
+          "1212" : {
+            "text" : "text-1217",
+            "condition" : "condition-1214",
+            "level" : "actions",
+            "levelValue" : "levelValue-1216",
+            "audioSource" : "audioSource-1213"
           },
-          "237" : {
-            "text" : "text-239",
-            "condition" : "condition-238"
+          "1218" : {
+            "text" : "text-1223",
+            "condition" : "condition-1220",
+            "level" : "actions",
+            "levelValue" : "levelValue-1222",
+            "audioSource" : "audioSource-1219"
           }
         },
         "banks" : {
-          "85" : {
-            "firstName" : "firstName-90",
+          "1134" : {
+            "firstName" : "firstName-1139",
             "banks" : [ {
-              "id" : "id-86",
-              "name" : "name-87"
+              "id" : "id-1135",
+              "name" : "name-1136"
             }, {
-              "id" : "id-88",
-              "name" : "name-89"
+              "id" : "id-1137",
+              "name" : "name-1138"
             } ]
           },
-          "91" : {
-            "firstName" : "firstName-96",
+          "1140" : {
+            "firstName" : "firstName-1145",
             "banks" : [ {
-              "id" : "id-92",
-              "name" : "name-93"
+              "id" : "id-1141",
+              "name" : "name-1142"
             }, {
-              "id" : "id-94",
-              "name" : "name-95"
+              "id" : "id-1143",
+              "name" : "name-1144"
             } ]
           }
         },
-        "bankOrder" : [ "bankOrder-491", "bankOrder-492" ],
+        "bankOrder" : [ "bankOrder-1132", "bankOrder-1133" ],
         "notifications" : {
-          "notificationsKey-497" : [ {
+          "notificationsKey-1150" : [ {
+            "trigger" : "WINDOW_TITLE",
+            "app" : "app-1152",
+            "target" : "target-1153",
+            "color" : "color-1154",
+            "blink" : true,
+            "stopAfterSeconds" : 1155,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-1156", "exceptApps-1157" ],
+            "effect" : "STEADY",
+            "periodMs" : 1159,
+            "pattern" : "pattern-1160",
+            "source" : "source-1161",
+            "blinkColor" : "blinkColor-1162",
+            "brightness" : 1163,
+            "id" : "id-1164",
+            "text" : "text-1165"
+          }, {
             "trigger" : "NOTIFICATION",
-            "app" : "app-499",
-            "target" : "target-500",
-            "color" : "color-501",
+            "app" : "app-1167",
+            "target" : "target-1168",
+            "color" : "color-1169",
             "blink" : true,
-            "stopAfterSeconds" : 502,
+            "stopAfterSeconds" : 1170,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-503", "exceptApps-504" ],
-            "effect" : "BLINK",
-            "periodMs" : 506,
-            "pattern" : "pattern-507",
-            "source" : "source-508",
-            "blinkColor" : "blinkColor-509",
-            "brightness" : 510,
-            "id" : "id-511",
-            "text" : "text-512"
-          }, {
-            "trigger" : "MIC_IN_USE",
-            "app" : "app-514",
-            "target" : "target-515",
-            "color" : "color-516",
-            "blink" : true,
-            "stopAfterSeconds" : 517,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-518", "exceptApps-519" ],
-            "effect" : "BLINK",
-            "periodMs" : 521,
-            "pattern" : "pattern-522",
-            "source" : "source-523",
-            "blinkColor" : "blinkColor-524",
-            "brightness" : 525,
-            "id" : "id-526",
-            "text" : "text-527"
+            "exceptApps" : [ "exceptApps-1171", "exceptApps-1172" ],
+            "effect" : "STEADY",
+            "periodMs" : 1174,
+            "pattern" : "pattern-1175",
+            "source" : "source-1176",
+            "blinkColor" : "blinkColor-1177",
+            "brightness" : 1178,
+            "id" : "id-1179",
+            "text" : "text-1180"
           } ],
-          "notificationsKey-528" : [ {
-            "trigger" : "MIC_IN_USE",
-            "app" : "app-530",
-            "target" : "target-531",
-            "color" : "color-532",
+          "notificationsKey-1181" : [ {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-1183",
+            "target" : "target-1184",
+            "color" : "color-1185",
             "blink" : true,
-            "stopAfterSeconds" : 533,
+            "stopAfterSeconds" : 1186,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-534", "exceptApps-535" ],
-            "effect" : "PULSE",
-            "periodMs" : 537,
-            "pattern" : "pattern-538",
-            "source" : "source-539",
-            "blinkColor" : "blinkColor-540",
-            "brightness" : 541,
-            "id" : "id-542",
-            "text" : "text-543"
+            "exceptApps" : [ "exceptApps-1187", "exceptApps-1188" ],
+            "effect" : "BLINK",
+            "periodMs" : 1190,
+            "pattern" : "pattern-1191",
+            "source" : "source-1192",
+            "blinkColor" : "blinkColor-1193",
+            "brightness" : 1194,
+            "id" : "id-1195",
+            "text" : "text-1196"
           }, {
-            "trigger" : "TASKBAR_FLASH",
-            "app" : "app-545",
-            "target" : "target-546",
-            "color" : "color-547",
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-1198",
+            "target" : "target-1199",
+            "color" : "color-1200",
             "blink" : true,
-            "stopAfterSeconds" : 548,
+            "stopAfterSeconds" : 1201,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-549", "exceptApps-550" ],
-            "effect" : "PULSE",
-            "periodMs" : 552,
-            "pattern" : "pattern-553",
-            "source" : "source-554",
-            "blinkColor" : "blinkColor-555",
-            "brightness" : 556,
-            "id" : "id-557",
-            "text" : "text-558"
+            "exceptApps" : [ "exceptApps-1202", "exceptApps-1203" ],
+            "effect" : "BLINK",
+            "periodMs" : 1205,
+            "pattern" : "pattern-1206",
+            "source" : "source-1207",
+            "blinkColor" : "blinkColor-1208",
+            "brightness" : 1209,
+            "id" : "id-1210",
+            "text" : "text-1211"
           } ]
         },
         "mainProfile" : true,
@@ -3452,17 +3516,17 @@
             "maxTrim" : 451,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-453",
-            "overlayName" : "overlayName-221",
-            "turnOverlayIcon" : "turnOverlayIcon-372",
-            "turnOverlayName" : "turnOverlayName-373",
-            "pressOverlayIcon" : "pressOverlayIcon-368",
-            "pressOverlayName" : "pressOverlayName-369",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-364",
-            "dblPressOverlayName" : "dblPressOverlayName-365",
-            "holdOverlayIcon" : "holdOverlayIcon-366",
-            "holdOverlayName" : "holdOverlayName-367",
-            "releaseOverlayIcon" : "releaseOverlayIcon-370",
-            "releaseOverlayName" : "releaseOverlayName-371",
+            "overlayName" : "overlayName-1509",
+            "turnOverlayIcon" : "turnOverlayIcon-1514",
+            "turnOverlayName" : "turnOverlayName-1515",
+            "pressOverlayIcon" : "pressOverlayIcon-1510",
+            "pressOverlayName" : "pressOverlayName-1511",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1505",
+            "dblPressOverlayName" : "dblPressOverlayName-1506",
+            "holdOverlayIcon" : "holdOverlayIcon-1507",
+            "holdOverlayName" : "holdOverlayName-1508",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1512",
+            "releaseOverlayName" : "releaseOverlayName-1513",
             "buttonDebounce" : 450,
             "logarithmic" : true
           },
@@ -3471,17 +3535,17 @@
             "maxTrim" : 455,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-457",
-            "overlayName" : "overlayName-222",
-            "turnOverlayIcon" : "turnOverlayIcon-382",
-            "turnOverlayName" : "turnOverlayName-383",
-            "pressOverlayIcon" : "pressOverlayIcon-378",
-            "pressOverlayName" : "pressOverlayName-379",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-374",
-            "dblPressOverlayName" : "dblPressOverlayName-375",
-            "holdOverlayIcon" : "holdOverlayIcon-376",
-            "holdOverlayName" : "holdOverlayName-377",
-            "releaseOverlayIcon" : "releaseOverlayIcon-380",
-            "releaseOverlayName" : "releaseOverlayName-381",
+            "overlayName" : "overlayName-1520",
+            "turnOverlayIcon" : "turnOverlayIcon-1525",
+            "turnOverlayName" : "turnOverlayName-1526",
+            "pressOverlayIcon" : "pressOverlayIcon-1521",
+            "pressOverlayName" : "pressOverlayName-1522",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1516",
+            "dblPressOverlayName" : "dblPressOverlayName-1517",
+            "holdOverlayIcon" : "holdOverlayIcon-1518",
+            "holdOverlayName" : "holdOverlayName-1519",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1523",
+            "releaseOverlayName" : "releaseOverlayName-1524",
             "buttonDebounce" : 454,
             "logarithmic" : true
           },
@@ -3490,17 +3554,17 @@
             "maxTrim" : 459,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-461",
-            "overlayName" : "overlayName-223",
-            "turnOverlayIcon" : "turnOverlayIcon-392",
-            "turnOverlayName" : "turnOverlayName-393",
-            "pressOverlayIcon" : "pressOverlayIcon-388",
-            "pressOverlayName" : "pressOverlayName-389",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-384",
-            "dblPressOverlayName" : "dblPressOverlayName-385",
-            "holdOverlayIcon" : "holdOverlayIcon-386",
-            "holdOverlayName" : "holdOverlayName-387",
-            "releaseOverlayIcon" : "releaseOverlayIcon-390",
-            "releaseOverlayName" : "releaseOverlayName-391",
+            "overlayName" : "overlayName-1531",
+            "turnOverlayIcon" : "turnOverlayIcon-1536",
+            "turnOverlayName" : "turnOverlayName-1537",
+            "pressOverlayIcon" : "pressOverlayIcon-1532",
+            "pressOverlayName" : "pressOverlayName-1533",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1527",
+            "dblPressOverlayName" : "dblPressOverlayName-1528",
+            "holdOverlayIcon" : "holdOverlayIcon-1529",
+            "holdOverlayName" : "holdOverlayName-1530",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1534",
+            "releaseOverlayName" : "releaseOverlayName-1535",
             "buttonDebounce" : 458,
             "logarithmic" : true
           },
@@ -3509,17 +3573,17 @@
             "maxTrim" : 463,
             "curve" : "logarithmic",
             "overlayIcon" : "overlayIcon-465",
-            "overlayName" : "overlayName-224",
-            "turnOverlayIcon" : "turnOverlayIcon-402",
-            "turnOverlayName" : "turnOverlayName-403",
-            "pressOverlayIcon" : "pressOverlayIcon-398",
-            "pressOverlayName" : "pressOverlayName-399",
-            "dblPressOverlayIcon" : "dblPressOverlayIcon-394",
-            "dblPressOverlayName" : "dblPressOverlayName-395",
-            "holdOverlayIcon" : "holdOverlayIcon-396",
-            "holdOverlayName" : "holdOverlayName-397",
-            "releaseOverlayIcon" : "releaseOverlayIcon-400",
-            "releaseOverlayName" : "releaseOverlayName-401",
+            "overlayName" : "overlayName-1542",
+            "turnOverlayIcon" : "turnOverlayIcon-1547",
+            "turnOverlayName" : "turnOverlayName-1548",
+            "pressOverlayIcon" : "pressOverlayIcon-1543",
+            "pressOverlayName" : "pressOverlayName-1544",
+            "dblPressOverlayIcon" : "dblPressOverlayIcon-1538",
+            "dblPressOverlayName" : "dblPressOverlayName-1539",
+            "holdOverlayIcon" : "holdOverlayIcon-1540",
+            "holdOverlayName" : "holdOverlayName-1541",
+            "releaseOverlayIcon" : "releaseOverlayIcon-1545",
+            "releaseOverlayName" : "releaseOverlayName-1546",
             "buttonDebounce" : 462,
             "logarithmic" : true
           }
@@ -3543,19 +3607,19 @@
           "breathBrightness" : 41,
           "breathSpeed" : 43,
           "knobConfigs" : [ {
-            "mode" : "STATIC",
+            "mode" : "NONE",
             "color1" : "color1-406",
             "color2" : "color2-407",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-410",
             "muteOverrideColor" : "muteOverrideColor-409",
-            "audioLevelSource" : "audioLevelSource-207",
+            "audioLevelSource" : "audioLevelSource-1449",
             "sensor" : {
-              "sensor" : "sensor-306",
-              "min" : 305.25,
-              "max" : 303.25,
-              "low" : "low-302",
-              "mid" : "mid-304",
-              "high" : "high-301"
+              "sensor" : "sensor-1457",
+              "min" : 1456.25,
+              "max" : 1454.25,
+              "low" : "low-1453",
+              "mid" : "mid-1455",
+              "high" : "high-1452"
             }
           }, {
             "mode" : "VOLUME_GRADIENT",
@@ -3563,28 +3627,28 @@
             "color2" : "color2-412",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-415",
             "muteOverrideColor" : "muteOverrideColor-414",
-            "audioLevelSource" : "audioLevelSource-210",
+            "audioLevelSource" : "audioLevelSource-1458",
             "sensor" : {
-              "sensor" : "sensor-313",
-              "min" : 312.25,
-              "max" : 310.25,
-              "low" : "low-309",
-              "mid" : "mid-311",
-              "high" : "high-308"
+              "sensor" : "sensor-1465",
+              "min" : 1464.25,
+              "max" : 1462.25,
+              "low" : "low-1461",
+              "mid" : "mid-1463",
+              "high" : "high-1460"
             }
           } ],
           "sliderLabelConfigs" : [ {
-            "mode" : "STATIC",
+            "mode" : "NONE",
             "color" : "color-437",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-440",
             "muteOverrideColor" : "muteOverrideColor-439",
             "sensor" : {
-              "sensor" : "sensor-334",
-              "min" : 333.25,
-              "max" : 331.25,
-              "low" : "low-330",
-              "mid" : "mid-332",
-              "high" : "high-329"
+              "sensor" : "sensor-1488",
+              "min" : 1487.25,
+              "max" : 1485.25,
+              "low" : "low-1484",
+              "mid" : "mid-1486",
+              "high" : "high-1483"
             },
             "followSlider" : true
           }, {
@@ -3593,12 +3657,12 @@
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-444",
             "muteOverrideColor" : "muteOverrideColor-443",
             "sensor" : {
-              "sensor" : "sensor-340",
-              "min" : 339.25,
-              "max" : 337.25,
-              "low" : "low-336",
-              "mid" : "mid-338",
-              "high" : "high-335"
+              "sensor" : "sensor-1495",
+              "min" : 1494.25,
+              "max" : 1492.25,
+              "low" : "low-1491",
+              "mid" : "mid-1493",
+              "high" : "high-1490"
             },
             "followSlider" : true
           } ],
@@ -3608,14 +3672,14 @@
             "color2" : "color2-428",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-431",
             "muteOverrideColor" : "muteOverrideColor-430",
-            "audioLevelSource" : "audioLevelSource-212",
+            "audioLevelSource" : "audioLevelSource-1466",
             "sensor" : {
-              "sensor" : "sensor-320",
-              "min" : 319.25,
-              "max" : 317.25,
-              "low" : "low-316",
-              "mid" : "mid-318",
-              "high" : "high-315"
+              "sensor" : "sensor-1473",
+              "min" : 1472.25,
+              "max" : 1470.25,
+              "low" : "low-1469",
+              "mid" : "mid-1471",
+              "high" : "high-1468"
             }
           }, {
             "mode" : "STATIC_GRADIENT",
@@ -3623,50 +3687,50 @@
             "color2" : "color2-433",
             "muteOverrideDeviceOrFollow" : "muteOverrideDeviceOrFollow-436",
             "muteOverrideColor" : "muteOverrideColor-435",
-            "audioLevelSource" : "audioLevelSource-214",
+            "audioLevelSource" : "audioLevelSource-1474",
             "sensor" : {
-              "sensor" : "sensor-327",
-              "min" : 326.25,
-              "max" : 324.25,
-              "low" : "low-323",
-              "mid" : "mid-325",
-              "high" : "high-322"
+              "sensor" : "sensor-1481",
+              "min" : 1480.25,
+              "max" : 1478.25,
+              "low" : "low-1477",
+              "mid" : "mid-1479",
+              "high" : "high-1476"
             }
           } ],
           "logoConfig" : {
-            "mode" : "AUDIO_LEVEL",
+            "mode" : "BREATH",
             "color" : "color-418",
             "brightness" : 58,
             "speed" : 62,
             "hue" : 60,
-            "audioLevelSource" : "audioLevelSource-218",
+            "audioLevelSource" : "audioLevelSource-1496",
             "sensor" : {
-              "sensor" : "sensor-347",
-              "min" : 346.25,
-              "max" : 344.25,
-              "low" : "low-343",
-              "mid" : "mid-345",
-              "high" : "high-342"
+              "sensor" : "sensor-1504",
+              "min" : 1503.25,
+              "max" : 1501.25,
+              "low" : "low-1500",
+              "mid" : "mid-1502",
+              "high" : "high-1499"
             }
           },
           "globalBrightness" : 403,
-          "audioLevelCurve" : "audioLevelCurve-192",
+          "audioLevelCurve" : "audioLevelCurve-1433",
           "visualizer" : {
             "when" : "ALWAYS",
             "sources" : [ {
-              "kind" : "ANY_APP",
-              "device" : "device-200",
-              "app" : "app-201"
+              "kind" : "INPUT",
+              "device" : "device-1442",
+              "app" : "app-1443"
             }, {
-              "kind" : "APP",
-              "device" : "device-203",
-              "app" : "app-204"
+              "kind" : "OUTPUT",
+              "device" : "device-1445",
+              "app" : "app-1446"
             } ],
-            "lights" : [ "lights-196", "lights-197" ],
-            "lightsMode" : null,
+            "lights" : [ "lights-1437", "lights-1438" ],
+            "lightsMode" : "PICKED",
             "style" : "TWO_COLORS",
-            "lowColor" : "lowColor-198",
-            "highColor" : "highColor-195"
+            "lowColor" : "lowColor-1440",
+            "highColor" : "highColor-1436"
           }
         },
         "focusBackOnLost" : true,
@@ -3699,108 +3763,114 @@
           }
         },
         "outputData" : {
-          "293" : {
-            "text" : "text-295",
-            "condition" : "condition-294"
+          "1420" : {
+            "text" : "text-1425",
+            "condition" : "condition-1422",
+            "level" : "none",
+            "levelValue" : "levelValue-1424",
+            "audioSource" : "audioSource-1421"
           },
-          "296" : {
-            "text" : "text-298",
-            "condition" : "condition-297"
+          "1426" : {
+            "text" : "text-1431",
+            "condition" : "condition-1428",
+            "level" : "none",
+            "levelValue" : "levelValue-1430",
+            "audioSource" : "audioSource-1427"
           }
         },
         "banks" : {
-          "113" : {
-            "firstName" : "firstName-118",
+          "1342" : {
+            "firstName" : "firstName-1347",
             "banks" : [ {
-              "id" : "id-114",
-              "name" : "name-115"
+              "id" : "id-1343",
+              "name" : "name-1344"
             }, {
-              "id" : "id-116",
-              "name" : "name-117"
+              "id" : "id-1345",
+              "name" : "name-1346"
             } ]
           },
-          "107" : {
-            "firstName" : "firstName-112",
+          "1348" : {
+            "firstName" : "firstName-1353",
             "banks" : [ {
-              "id" : "id-108",
-              "name" : "name-109"
+              "id" : "id-1349",
+              "name" : "name-1350"
             }, {
-              "id" : "id-110",
-              "name" : "name-111"
+              "id" : "id-1351",
+              "name" : "name-1352"
             } ]
           }
         },
-        "bankOrder" : [ "bankOrder-565", "bankOrder-566" ],
+        "bankOrder" : [ "bankOrder-1340", "bankOrder-1341" ],
         "notifications" : {
-          "notificationsKey-571" : [ {
-            "trigger" : "TASKBAR_FLASH",
-            "app" : "app-573",
-            "target" : "target-574",
-            "color" : "color-575",
-            "blink" : true,
-            "stopAfterSeconds" : 576,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-577", "exceptApps-578" ],
-            "effect" : "STEADY",
-            "periodMs" : 580,
-            "pattern" : "pattern-581",
-            "source" : "source-582",
-            "blinkColor" : "blinkColor-583",
-            "brightness" : 584,
-            "id" : "id-585",
-            "text" : "text-586"
-          }, {
+          "notificationsKey-1358" : [ {
             "trigger" : "WINDOW_TITLE",
-            "app" : "app-588",
-            "target" : "target-589",
-            "color" : "color-590",
+            "app" : "app-1360",
+            "target" : "target-1361",
+            "color" : "color-1362",
             "blink" : true,
-            "stopAfterSeconds" : 591,
+            "stopAfterSeconds" : 1363,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-592", "exceptApps-593" ],
-            "effect" : "STEADY",
-            "periodMs" : 595,
-            "pattern" : "pattern-596",
-            "source" : "source-597",
-            "blinkColor" : "blinkColor-598",
-            "brightness" : 599,
-            "id" : "id-600",
-            "text" : "text-601"
-          } ],
-          "notificationsKey-602" : [ {
-            "trigger" : "WINDOW_TITLE",
-            "app" : "app-604",
-            "target" : "target-605",
-            "color" : "color-606",
-            "blink" : true,
-            "stopAfterSeconds" : 607,
-            "disabled" : true,
-            "exceptApps" : [ "exceptApps-608", "exceptApps-609" ],
+            "exceptApps" : [ "exceptApps-1364", "exceptApps-1365" ],
             "effect" : "BLINK",
-            "periodMs" : 611,
-            "pattern" : "pattern-612",
-            "source" : "source-613",
-            "blinkColor" : "blinkColor-614",
-            "brightness" : 615,
-            "id" : "id-616",
-            "text" : "text-617"
+            "periodMs" : 1367,
+            "pattern" : "pattern-1368",
+            "source" : "source-1369",
+            "blinkColor" : "blinkColor-1370",
+            "brightness" : 1371,
+            "id" : "id-1372",
+            "text" : "text-1373"
           }, {
             "trigger" : "NOTIFICATION",
-            "app" : "app-619",
-            "target" : "target-620",
-            "color" : "color-621",
+            "app" : "app-1375",
+            "target" : "target-1376",
+            "color" : "color-1377",
             "blink" : true,
-            "stopAfterSeconds" : 622,
+            "stopAfterSeconds" : 1378,
             "disabled" : true,
-            "exceptApps" : [ "exceptApps-623", "exceptApps-624" ],
+            "exceptApps" : [ "exceptApps-1379", "exceptApps-1380" ],
             "effect" : "BLINK",
-            "periodMs" : 626,
-            "pattern" : "pattern-627",
-            "source" : "source-628",
-            "blinkColor" : "blinkColor-629",
-            "brightness" : 630,
-            "id" : "id-631",
-            "text" : "text-632"
+            "periodMs" : 1382,
+            "pattern" : "pattern-1383",
+            "source" : "source-1384",
+            "blinkColor" : "blinkColor-1385",
+            "brightness" : 1386,
+            "id" : "id-1387",
+            "text" : "text-1388"
+          } ],
+          "notificationsKey-1389" : [ {
+            "trigger" : "NOTIFICATION",
+            "app" : "app-1391",
+            "target" : "target-1392",
+            "color" : "color-1393",
+            "blink" : true,
+            "stopAfterSeconds" : 1394,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-1395", "exceptApps-1396" ],
+            "effect" : "PULSE",
+            "periodMs" : 1398,
+            "pattern" : "pattern-1399",
+            "source" : "source-1400",
+            "blinkColor" : "blinkColor-1401",
+            "brightness" : 1402,
+            "id" : "id-1403",
+            "text" : "text-1404"
+          }, {
+            "trigger" : "MIC_IN_USE",
+            "app" : "app-1406",
+            "target" : "target-1407",
+            "color" : "color-1408",
+            "blink" : true,
+            "stopAfterSeconds" : 1409,
+            "disabled" : true,
+            "exceptApps" : [ "exceptApps-1410", "exceptApps-1411" ],
+            "effect" : "PULSE",
+            "periodMs" : 1413,
+            "pattern" : "pattern-1414",
+            "source" : "source-1415",
+            "blinkColor" : "blinkColor-1416",
+            "brightness" : 1417,
+            "id" : "id-1418",
+            "text" : "text-1419"
           } ]
         },
         "mainProfile" : false,
@@ -3917,93 +3987,93 @@
         "providerConfigKey-24" : "providerConfigValue-25"
       },
       "notifications" : {
-        "notificationsKey-429" : [ {
+        "notificationsKey-1070" : [ {
+          "trigger" : "WINDOW_TITLE",
+          "app" : "app-1072",
+          "target" : "target-1073",
+          "color" : "color-1074",
+          "blink" : true,
+          "stopAfterSeconds" : 1075,
+          "disabled" : true,
+          "exceptApps" : [ "exceptApps-1076", "exceptApps-1077" ],
+          "effect" : "BLINK",
+          "periodMs" : 1079,
+          "pattern" : "pattern-1080",
+          "source" : "source-1081",
+          "blinkColor" : "blinkColor-1082",
+          "brightness" : 1083,
+          "id" : "id-1084",
+          "text" : "text-1085"
+        }, {
           "trigger" : "NOTIFICATION",
-          "app" : "app-431",
-          "target" : "target-432",
-          "color" : "color-433",
+          "app" : "app-1087",
+          "target" : "target-1088",
+          "color" : "color-1089",
           "blink" : true,
-          "stopAfterSeconds" : 434,
+          "stopAfterSeconds" : 1090,
           "disabled" : true,
-          "exceptApps" : [ "exceptApps-435", "exceptApps-436" ],
-          "effect" : "PULSE",
-          "periodMs" : 438,
-          "pattern" : "pattern-439",
-          "source" : "source-440",
-          "blinkColor" : "blinkColor-441",
-          "brightness" : 442,
-          "id" : "id-443",
-          "text" : "text-444"
-        }, {
-          "trigger" : "MIC_IN_USE",
-          "app" : "app-446",
-          "target" : "target-447",
-          "color" : "color-448",
-          "blink" : true,
-          "stopAfterSeconds" : 449,
-          "disabled" : true,
-          "exceptApps" : [ "exceptApps-450", "exceptApps-451" ],
-          "effect" : "PULSE",
-          "periodMs" : 453,
-          "pattern" : "pattern-454",
-          "source" : "source-455",
-          "blinkColor" : "blinkColor-456",
-          "brightness" : 457,
-          "id" : "id-458",
-          "text" : "text-459"
+          "exceptApps" : [ "exceptApps-1091", "exceptApps-1092" ],
+          "effect" : "BLINK",
+          "periodMs" : 1094,
+          "pattern" : "pattern-1095",
+          "source" : "source-1096",
+          "blinkColor" : "blinkColor-1097",
+          "brightness" : 1098,
+          "id" : "id-1099",
+          "text" : "text-1100"
         } ],
-        "notificationsKey-460" : [ {
-          "trigger" : "MIC_IN_USE",
-          "app" : "app-462",
-          "target" : "target-463",
-          "color" : "color-464",
+        "notificationsKey-1101" : [ {
+          "trigger" : "NOTIFICATION",
+          "app" : "app-1103",
+          "target" : "target-1104",
+          "color" : "color-1105",
           "blink" : true,
-          "stopAfterSeconds" : 465,
+          "stopAfterSeconds" : 1106,
           "disabled" : true,
-          "exceptApps" : [ "exceptApps-466", "exceptApps-467" ],
-          "effect" : "STEADY",
-          "periodMs" : 469,
-          "pattern" : "pattern-470",
-          "source" : "source-471",
-          "blinkColor" : "blinkColor-472",
-          "brightness" : 473,
-          "id" : "id-474",
-          "text" : "text-475"
+          "exceptApps" : [ "exceptApps-1107", "exceptApps-1108" ],
+          "effect" : "PULSE",
+          "periodMs" : 1110,
+          "pattern" : "pattern-1111",
+          "source" : "source-1112",
+          "blinkColor" : "blinkColor-1113",
+          "brightness" : 1114,
+          "id" : "id-1115",
+          "text" : "text-1116"
         }, {
-          "trigger" : "TASKBAR_FLASH",
-          "app" : "app-477",
-          "target" : "target-478",
-          "color" : "color-479",
+          "trigger" : "MIC_IN_USE",
+          "app" : "app-1118",
+          "target" : "target-1119",
+          "color" : "color-1120",
           "blink" : true,
-          "stopAfterSeconds" : 480,
+          "stopAfterSeconds" : 1121,
           "disabled" : true,
-          "exceptApps" : [ "exceptApps-481", "exceptApps-482" ],
-          "effect" : "STEADY",
-          "periodMs" : 484,
-          "pattern" : "pattern-485",
-          "source" : "source-486",
-          "blinkColor" : "blinkColor-487",
-          "brightness" : 488,
-          "id" : "id-489",
-          "text" : "text-490"
+          "exceptApps" : [ "exceptApps-1122", "exceptApps-1123" ],
+          "effect" : "PULSE",
+          "periodMs" : 1125,
+          "pattern" : "pattern-1126",
+          "source" : "source-1127",
+          "blinkColor" : "blinkColor-1128",
+          "brightness" : 1129,
+          "id" : "id-1130",
+          "text" : "text-1131"
         } ]
       },
       "notificationShow" : {
-        "notificationShowKey-425" : {
+        "notificationShowKey-1066" : {
           "allInTurn" : true,
-          "turnSeconds" : 426,
+          "turnSeconds" : 1067,
           "atOnce" : true
         },
-        "notificationShowKey-427" : {
+        "notificationShowKey-1068" : {
           "allInTurn" : true,
-          "turnSeconds" : 428,
+          "turnSeconds" : 1069,
           "atOnce" : true
         }
       },
       "legacyAlertsMoved" : true
     }
   },
-  "templateVersion" : 260,
+  "templateVersion" : 1588,
   "mainUIIcons" : true,
   "openBrowserOnStartup" : true,
   "appWindow" : true,
@@ -4012,7 +4082,7 @@
   "autoUpdate" : true,
   "forceVolume" : true,
   "newAppsAtDialLevel" : true,
-  "newAppsAtDialLevelExceptions" : [ "newAppsAtDialLevelExceptions-226", "newAppsAtDialLevelExceptions-227" ],
+  "newAppsAtDialLevelExceptions" : [ "newAppsAtDialLevelExceptions-1550", "newAppsAtDialLevelExceptions-1551" ],
   "sleepDetectionEnabled" : true,
   "visualizerWhileLocked" : true,
   "notificationLightsWhileLocked" : true,
@@ -4022,40 +4092,40 @@
   "startupAnimation" : true,
   "notificationAlerts" : [ {
     "trigger" : "TASKBAR_FLASH",
-    "app" : "app-229",
-    "target" : "target-230",
-    "color" : "color-231",
+    "app" : "app-1553",
+    "target" : "target-1554",
+    "color" : "color-1555",
     "blink" : true,
-    "stopAfterSeconds" : 232,
+    "stopAfterSeconds" : 1556,
     "disabled" : true,
-    "exceptApps" : [ "exceptApps-233", "exceptApps-234" ],
-    "effect" : "BLINK",
-    "periodMs" : 236,
-    "pattern" : "pattern-237",
-    "source" : "source-238",
-    "blinkColor" : "blinkColor-239",
-    "brightness" : 240,
-    "id" : null,
-    "text" : null
-  }, {
-    "trigger" : "MIC_IN_USE",
-    "app" : "app-242",
-    "target" : "target-243",
-    "color" : "color-244",
-    "blink" : true,
-    "stopAfterSeconds" : 245,
-    "disabled" : true,
-    "exceptApps" : [ "exceptApps-246", "exceptApps-247" ],
+    "exceptApps" : [ "exceptApps-1557", "exceptApps-1558" ],
     "effect" : "PULSE",
-    "periodMs" : 249,
-    "pattern" : "pattern-250",
-    "source" : "source-251",
-    "blinkColor" : "blinkColor-252",
-    "brightness" : 253,
-    "id" : null,
-    "text" : null
+    "periodMs" : 1560,
+    "pattern" : "pattern-1561",
+    "source" : "source-1562",
+    "blinkColor" : "blinkColor-1563",
+    "brightness" : 1564,
+    "id" : "id-1565",
+    "text" : "text-1566"
+  }, {
+    "trigger" : "WINDOW_TITLE",
+    "app" : "app-1568",
+    "target" : "target-1569",
+    "color" : "color-1570",
+    "blink" : true,
+    "stopAfterSeconds" : 1571,
+    "disabled" : true,
+    "exceptApps" : [ "exceptApps-1572", "exceptApps-1573" ],
+    "effect" : "PULSE",
+    "periodMs" : 1575,
+    "pattern" : "pattern-1576",
+    "source" : "source-1577",
+    "blinkColor" : "blinkColor-1578",
+    "brightness" : 1579,
+    "id" : "id-1580",
+    "text" : "text-1581"
   } ],
-  "holdInterval" : 2250,
+  "holdInterval" : 15490,
   "preventClickWhenDblClick" : true,
   "skipControlledFocusApps" : true,
   "focusVolumeOverrides" : [ {
@@ -4148,12 +4218,14 @@
     "id" : "id-70",
     "name" : "name-71",
     "url" : "url-72",
-    "token" : "token-73"
+    "token" : "token-73",
+    "enabled" : true
   }, {
     "id" : "id-74",
     "name" : "name-75",
     "url" : "url-76",
-    "token" : "token-77"
+    "token" : "token-77",
+    "enabled" : true
   } ],
   "homeAssistantDebounceMs" : 69,
   "discord" : {
@@ -4190,11 +4262,11 @@
   "overlayWindowCornerRounding" : 24,
   "overlayBarHeight" : 20,
   "overlayBarCornerRounding" : 19,
-  "overlayKnobSize" : 254,
-  "overlayTakeoverMarkerWidth" : 258,
-  "overlayTakeoverMarkerColor" : "overlayTakeoverMarkerColor-255",
-  "overlayTakeoverMarkerHeight" : 256,
-  "overlayTakeoverMarkerRounding" : 257,
+  "overlayKnobSize" : 1582,
+  "overlayTakeoverMarkerWidth" : 1586,
+  "overlayTakeoverMarkerColor" : "overlayTakeoverMarkerColor-1583",
+  "overlayTakeoverMarkerHeight" : 1584,
+  "overlayTakeoverMarkerRounding" : 1585,
   "overlayTakeoverText" : true,
   "overlayPosition" : "middleMiddle",
   "overlayPadding" : 21,

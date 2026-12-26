@@ -24,6 +24,7 @@ import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.IFocusRedirector;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
+import com.getpcpanel.integration.volume.command.FocusAppMode;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
@@ -345,27 +346,90 @@ public class ChooseAppService implements InputCapture {
         if (device == null) {
             return;
         }
-        var profile = device.currentProfile();
-        var before = baseLayer.effectiveDial(chosen.serial, profile, chosen.control);
+        var before = baseLayer.effectiveDial(chosen.serial, device.currentProfile(), chosen.control);
         var result = ChooseAppAssignment.apply(before, target, chosen.options.mode(), this::choosable);
         if (result.changed()) {
-            // into the bank the dial runs, so choosing never overwrites the actions of a bank that is not running
-            var intoBank = baseLayer.setActiveBankDial(chosen.serial, profile, chosen.control, result.commands());
-            if (!intoBank) {
-                profile.setDialData(chosen.control, result.commands());
-            }
-            save.save();
-            if (intoBank) {
-                eventBus.fire(new BanksChangedEvent(chosen.serial, profile.getName(), chosen.control, profile.getBanks().get(chosen.control)));
-            } else {
-                eventBus.fire(new AssignmentChangedEvent(chosen.serial, profile.getName(), Kinds.dial, chosen.control, result.commands()));
-            }
+            store(device, chosen.serial, chosen.control, result, target);
             if (result.action() != null && chosen.options.pickup()) {
                 takeover.requirePickup(chosen.serial, chosen.control, result.action());
             }
-            log.info("Dial {} of {} {} {}", chosen.control, chosen.serial, result.removed() ? "no longer controls" : "now controls", target.label());
         }
         feedback(chosen.serial, chosen.button, result.removed() ? "Removed " + target.label() : target.label());
+    }
+
+    /** Makes {@code result} the dial's actions in the running profile, and saves. */
+    private void store(Device device, String serial, int control, ChooseAppAssignment.Result result, ChooseTarget target) {
+        var profile = device.currentProfile();
+        save.checkpoint(); // an undo step of its own, apart from what is being edited in the UI
+        // into the bank the dial runs, so choosing never overwrites the actions of a bank that is not running
+        var intoBank = baseLayer.setActiveBankDial(serial, profile, control, result.commands());
+        if (!intoBank) {
+            profile.setDialData(control, result.commands());
+        }
+        save.save();
+        save.checkpoint();
+        if (intoBank) {
+            eventBus.fire(new BanksChangedEvent(serial, profile.getName(), control, profile.getBanks().get(control)));
+        } else {
+            eventBus.fire(new AssignmentChangedEvent(serial, profile.getName(), Kinds.dial, control, result.commands()));
+        }
+        log.info("Dial {} of {} {} {}", control, serial, result.removed() ? "no longer controls" : "now controls", target.label());
+    }
+
+    /**
+     * Puts the app in front on dial {@code control} of device {@code serial}, or takes it off, as {@code mode} says: the
+     * same change as choosing it in the picker. An app whose volume an integration sets (one in a Wave Link channel)
+     * stands for that level.
+     */
+    public void putFocusedApp(String serial, int button, int control, FocusAppMode mode) {
+        var device = devices.getDevice(serial).orElse(null);
+        var spec = device == null ? null : analog(device, control);
+        if (device == null || spec == null) {
+            log.warn("No dial {} on {} to put the focused app on", control, serial);
+            feedback(serial, button, "No dial to put the app on");
+            return;
+        }
+        var focused = sndCtrl.focusedApp();
+        if (focused == null) {
+            feedback(serial, button, "No app in front");
+            return;
+        }
+        var before = baseLayer.effectiveDial(serial, device.currentProfile(), control);
+        var target = targetOf(focused, before);
+        var result = ChooseAppAssignment.apply(before, target, mode, this::choosable);
+        if (result.changed()) {
+            store(device, serial, control, result, target);
+        }
+        var text = switch (mode) {
+            case replace -> spec.label() + ": " + target.label();
+            case remove -> result.changed() ? "Removed " + target.label() : target.label() + " is not on " + spec.label();
+            case add, toggle -> result.removed() ? "Removed " + target.label() : "Added " + target.label();
+        };
+        if (button >= 0) {
+            eventBus.fire(new ButtonFeedbackEvent(serial, button, text, null, iconOf(target)));
+        }
+    }
+
+    /** What stands for the app in front on a dial: an integration's level for it, else the app by the name {@code dial} has for it. */
+    private ChooseTarget targetOf(ISndCtrl.FocusedApp focused, @Nullable Commands dial) {
+        for (var source : sources) {
+            try {
+                var level = source.levelOf(focused.app().name());
+                if (level != null) {
+                    return level;
+                }
+            } catch (RuntimeException e) {
+                log.debug("Unable to ask {} about {}", source.getClass().getSimpleName(), focused.app().name(), e);
+            }
+        }
+        return new AppTarget(named(focused, ChooseAppAssignment.assigned(dial)));
+    }
+
+    /** The focused app, by the name it has among {@code assigned} when it is one of those. */
+    static AudioApp named(ISndCtrl.FocusedApp focused, List<String> assigned) {
+        var app = focused.app();
+        return assigned.stream().filter(name -> ChooseAppAssignment.contains(focused.names(), name)).findFirst()
+                       .map(name -> new AudioApp(name, app.label(), app.playing())).orElse(app);
     }
 
     /** Ends {@code ended}'s session without a choice. */

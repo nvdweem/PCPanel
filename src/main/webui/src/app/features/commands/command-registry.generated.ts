@@ -66,6 +66,7 @@ export const GENERATED_COMMANDS: GeneratedCommand[] = [
   { type: 'volume.device-mute', label: 'Device mute', category: 'audio', kinds: ['button'], icon: 'speaker-off', legacy: 'com.getpcpanel.commands.command.CommandVolumeDeviceMute' },
   { type: 'volume.focus', label: 'Focused-app volume', category: 'audio', kinds: ['dial'], icon: 'focus', legacy: 'com.getpcpanel.commands.command.CommandVolumeFocus', levelReadable: true },
   { type: 'volume.focus-mute', label: 'Focused-app mute', category: 'audio', kinds: ['button'], icon: 'focus-x', legacy: 'com.getpcpanel.commands.command.CommandVolumeFocusMute' },
+  { type: 'volume.focus-to-dial', label: 'Put the focused app on a dial', category: 'audio', kinds: ['button'], icon: 'focus' },
   { type: 'volume.process', label: 'App volume', category: 'audio', kinds: ['dial'], icon: 'volume', legacy: 'com.getpcpanel.commands.command.CommandVolumeProcess', levelReadable: true },
   { type: 'volume.process-mute', label: 'App mute', category: 'audio', kinds: ['button'], icon: 'volume-x', legacy: 'com.getpcpanel.commands.command.CommandVolumeProcessMute' },
   { type: 'wavelink.add-focus-to-channel', label: 'Wave Link — add focused app to channel', category: 'integration', kinds: ['button'], integration: 'wavelink', icon: 'plus', legacy: 'com.getpcpanel.wavelink.command.CommandWaveLinkAddFocusToChannel' },

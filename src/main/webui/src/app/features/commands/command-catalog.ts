@@ -219,6 +219,19 @@ const FIELD_DEFS: FieldDef_[] = [
     ],
   },
   {
+    type: 'volume.focus-to-dial',
+    buildEmpty: () => ({ _type: 'volume.focus-to-dial', control: -1, mode: 'replace' }),
+    fields: [
+      { kind: 'control', key: 'control', label: 'Dial', defaultLabel: 'This dial', dial: true },
+      { kind: 'select', key: 'mode', label: 'The focused app', options: [
+        { value: 'replace', label: "Replaces the dial's app" },
+        { value: 'toggle', label: "Is added to the dial's apps, or removed" },
+        { value: 'add', label: "Is added to the dial's apps" },
+        { value: 'remove', label: "Is removed from the dial's apps" },
+      ] },
+    ],
+  },
+  {
     type: 'volume.app-output',
     buildEmpty: () => ({ _type: 'volume.app-output', processName: [], device: '', overlayText: '' }),
     fields: [

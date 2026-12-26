@@ -2,6 +2,8 @@ package com.getpcpanel.integration.volume.choose;
 
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import com.getpcpanel.commands.command.Command;
 
 /**
@@ -11,6 +13,14 @@ import com.getpcpanel.commands.command.Command;
 public interface ChooseTargetSource {
     /** The targets to offer now, in the order to show them. */
     List<ChooseTarget> targets();
+
+    /**
+     * The level this integration sets for {@code app} in place of the app's own volume, which then changes nothing
+     * that is heard; null when it sets none.
+     */
+    default @Nullable ChooseTarget levelOf(String app) {
+        return null;
+    }
 
     /**
      * Whether {@code command} is one of this integration's level actions, which choosing in replace mode swaps out

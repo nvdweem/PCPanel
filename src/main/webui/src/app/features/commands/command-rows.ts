@@ -131,6 +131,7 @@ const PRESS_ROWS: CommandRow[] = [
   row('audio', 'volume.default-device-advanced', 'Input and output, for media and for calls', 'advanced communication comms recording'),
   row('audio', 'volume.app-output', 'Plays an app on another device', 'route output move'),
   row('audio', 'volume.choose-app', 'Opens a list to pick the app a dial controls', 'pick assign select switch menu picker window knob slider fader wheel volume program'),
+  row('audio', 'volume.focus-to-dial', 'The dial then controls the app you are working in', 'add remove toggle assign pick active current window knob slider fader wheel volume program'),
 
   media('playPause', 'Play / pause', 'Starts or pauses what is playing', 'play', 'resume music song spotify'),
   media('next', 'Next track', 'Goes to the next track', 'skip-forward', 'skip song music back'),

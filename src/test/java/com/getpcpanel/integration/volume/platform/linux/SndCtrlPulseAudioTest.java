@@ -54,6 +54,22 @@ class SndCtrlPulseAudioTest {
         assertFalse(SndCtrlPulseAudio.matches(session, "chrome"));
     }
 
+    /** The focused window's app goes by its stream's name, or by the window's own while it has no sound. */
+    @Test
+    void theFocusedAppIsNamedAfterItsStream() {
+        var stream = session(Map.of(
+                "application.process.id", "1234",
+                "application.process.binary", "spotify",
+                "application.name", "Spotify"));
+
+        var playing = SndCtrlPulseAudio.focusedApp(new ActiveWindow(1234, "MainThrd", null, "music-player", "A song"), List.of(stream));
+        assertEquals("spotify", playing.app().name());
+        assertTrue(playing.names().contains("music-player"));
+        assertFalse(playing.names().contains("A song"), "a title is no name of the app");
+
+        assertEquals("firefox", SndCtrlPulseAudio.focusedApp(new ActiveWindow(99, "firefox", null, "Navigator", null), List.of(stream)).app().name());
+    }
+
     /**
      * Proton/Wine games expose their stream as {@code <game>.exe}, but the focused window's title is just the game
      * name (e.g. window "Deadlock" vs stream "deadlock.exe"). Dropping a trailing .exe on both sides lets focus

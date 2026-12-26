@@ -840,7 +840,9 @@ the dial's actions in the active profile (`ChooseAppAssignment`: replace puts th
 other choosable ones; add appends an app to the App volume action, or gives an integration target its own action, and
 removes either when the dial has it already), saves (one undo step) and fires `AssignmentChangedEvent`, which the
 control page applies per slot (it keeps what it last saw and last saved per slot, so its own echo is a no-op and its
-next save doesn't write the old actions back). Only with the action's `pickup` (default off) does it call
+next save doesn't write the old actions back). *Put the focused app on a dial*
+(`CommandVolumeFocusToDial`, `putFocusedApp`) makes the same change without a window for `ISndCtrl.focusedApp()`, which names the app as its
+session does; an app whose volume an integration sets stands for that level (`ChooseTargetSource.levelOf`). Only with the action's `pickup` (default off) does it call
 `SoftTakeover.requirePickup`, which holds that action back until the dial reaches the target's level whether or not
 *No volume jumps* is on. `PickerDesktopTest` (`-Dpcpanel.pickertest=true`, a desktop
 needed; `-Dpcpanel.picker.exe=<runner>` for the native executable) works a real picker window with the system's own

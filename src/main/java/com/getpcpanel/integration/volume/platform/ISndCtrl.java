@@ -8,6 +8,9 @@ import java.util.Set;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.StringUtils;
+
 public interface ISndCtrl {
     /** The device id that stands for the default microphone; a blank one is the default output. */
     String DEFAULT_INPUT = "defaultInput";
@@ -46,6 +49,31 @@ public interface ISndCtrl {
      */
     default List<AudioApp> audioApps() {
         return AudioApp.fromSessions(getAllSessions());
+    }
+
+    /**
+     * The app in front.
+     *
+     * @param app   the app, named as {@link #audioApps()} names it once it has sound
+     * @param names every name an App volume action may know it by
+     */
+    record FocusedApp(AudioApp app, Set<String> names) {
+        /** {@code focus}, a program's name or path, as the one of {@code apps} it is, or else by its file name. */
+        public static @Nullable FocusedApp of(@Nullable String focus, Collection<AudioApp> apps) {
+            var name = FilenameUtils.getName(StringUtils.defaultString(focus));
+            if (StringUtils.isBlank(name)) {
+                return null;
+            }
+            var bare = StringUtils.removeEndIgnoreCase(name, ".exe");
+            var app = apps.stream().filter(a -> StringUtils.removeEndIgnoreCase(a.name(), ".exe").equalsIgnoreCase(bare)).findFirst()
+                          .orElseGet(() -> new AudioApp(name, bare, false));
+            return new FocusedApp(app, Set.of(app.name()));
+        }
+    }
+
+    /** The app in front, for putting it on a dial; null when none is known. */
+    default @Nullable FocusedApp focusedApp() {
+        return FocusedApp.of(getFocusApplication(), audioApps());
     }
 
     /**
