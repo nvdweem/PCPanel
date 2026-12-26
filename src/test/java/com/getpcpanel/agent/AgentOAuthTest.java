@@ -51,7 +51,7 @@ class AgentOAuthTest {
     }
 
     private String allowed(Login login) {
-        requests.answer(login.request(), new AgentRequests.Answer(true, false));
+        requests.answer(login.request(), new AgentRequests.Answer(true, false, false));
         var code = Pattern.compile("[?&]code=([^&]+)").matcher(oauth.destination(login.id()));
         assertTrue(code.find());
         return code.group(1);
@@ -77,7 +77,7 @@ class AgentOAuthTest {
     @Test
     void aRefusedAgentGetsNoCode() {
         var login = begin(REDIRECT);
-        requests.answer(login.request(), new AgentRequests.Answer(false, false));
+        requests.answer(login.request(), new AgentRequests.Answer(false, false, false));
         assertEquals(REDIRECT + "?error=access_denied&state=s+t%26x", oauth.destination(login.id()));
         assertEquals(AgentOAuth.State.refused, oauth.state(login.id()));
     }

@@ -3,6 +3,7 @@ package com.getpcpanel.agent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -12,13 +13,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentEditor.Change;
 import com.getpcpanel.agent.AgentPlaces.Place;
-import com.getpcpanel.agent.dto.AgentRequestDto;
+import com.getpcpanel.commands.ActionReports;
+import com.getpcpanel.commands.CommandDispatcher;
 import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.commands.TakeoverPendingEvent;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent;
+import com.getpcpanel.profile.BankService;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
 
@@ -63,6 +66,8 @@ public class AgentSimulator {
     @Inject SaveService saveService;
     @Inject DeviceHolder devices;
     @Inject AgentSilence silence;
+    @Inject BankService banks;
+    @Inject CommandDispatcher dispatcher;
     @Inject Event<Object> events;
     @Nullable private volatile Recording recording;
 
@@ -80,8 +85,8 @@ public class AgentSimulator {
         }
     }
 
-    /** Uses a control of a connected device; one whose actions run things on this PC waits for the user, every time. */
-    public Change use(String agent, @Nullable String device, String control, Use use, @Nullable Integer level, @Nullable Integer steps) {
+    /** Uses a control of a connected device; one whose actions run things on this PC waits for the user, unless they let this agent do exactly this again. */
+    public Change use(String agent, String agentId, @Nullable String device, String control, Use use, @Nullable Integer level, @Nullable Integer steps) {
         var place = places.find(device, null);
         var index = place.control(control);
         var connected = devices.getDevice(place.serial()).orElseThrow(() -> new AgentException("This device isn't connected"));
@@ -89,17 +94,41 @@ public class AgentSimulator {
         var actions = actions(place.serial(), place, index, use);
         var none = editor.text().stored(null);
         var runs = actions.stream().flatMap(a -> editor.text().addedRuns(none, a).stream()).toList();
-        var name = use.text + " " + place.label(index);
+        var profile = place.profile().getName();
+        var bank = baseLayer.activeBankName(place.serial(), place.profile());
+        var ownBank = baseLayer.activeBankName(place.serial(), place.profile(), index);
+        var name = use.text + " " + place.label(index) + (ownBank == null ? "" : " in bank " + ownBank);
         if (runs.isEmpty()) {
             return Change.done(perform(agent, name, connected, index, use, level, steps));
         }
-        return new Change(AgentEditor.ASKED, requests.hold(AgentRequestDto.Kind.run, agent, name + " now", runs, () -> {
-            var now = places.find(place.serial(), null);
-            if (!actions(place.serial(), now, index, use).equals(actions)) {
-                throw new AgentException("What this control does changed meanwhile, so nothing was done");
+        var to = level != null ? " to " + level + "%" : steps != null ? " by " + steps + " steps" : "";
+        return requests.run(agent, agentId, name + to + " now", runs, () -> {
+            if (!places.find(place.serial(), null).profile().getName().equals(profile)) {
+                throw new AgentException("Another profile than " + profile + " is in use now, so nothing was done");
             }
-            return perform(agent, name, connected, index, use, level, steps);
-        }));
+            return inBank(place.serial(), profile, bank, () -> {
+                if (!actions(place.serial(), places.find(place.serial(), null), index, use).equals(actions)) {
+                    throw new AgentException("What this control does changed meanwhile, so nothing was done");
+                }
+                return perform(agent, name, connected, index, use, level, steps);
+            });
+        });
+    }
+
+    /** Does {@code work} with the profile on the bank it was on when the agent asked, and puts back the one it is on now. */
+    private synchronized String inBank(String serial, String profile, @Nullable String bank, Supplier<String> work) {
+        var before = banks.active(serial, profile);
+        if (bank == null || bank.equalsIgnoreCase(baseLayer.activeBankName(serial, places.find(serial, profile).profile()))) {
+            return work.get();
+        }
+        banks.setActive(serial, profile, bank);
+        try {
+            return work.get();
+        } finally {
+            if (bank.equals(banks.active(serial, profile))) { // else the control itself switched to another one
+                banks.setActive(serial, profile, before);
+            }
+        }
     }
 
     private static void check(Place place, int index, Use use, boolean sendsSteps, @Nullable Integer level, @Nullable Integer steps) {
@@ -135,7 +164,7 @@ public class AgentSimulator {
         log.info("Agent '{}' uses a control: {}", agent, name);
         var record = new Recording(device.getSerialNumber(), index, Collections.synchronizedList(new ArrayList<>()), Collections.synchronizedList(new ArrayList<>()));
         recording = record;
-        try {
+        try (var reports = ActionReports.listen()) {
             switch (use) {
                 case turn -> turn(device, index, level, steps);
                 case press -> press(device, index, EDGE_MILLIS);
@@ -148,10 +177,15 @@ public class AgentSimulator {
             if (use == Use.press && saveService.get().isPreventClickWhenDblClick()) { // a press is only decided once no second one follows
                 sleep(saveService.get().getDblClickInterval() + MARGIN_MILLIS);
             }
+            var done = dispatcher.awaitIdle(AgentEditor.REPORT_MILLIS);
+            var told = new ArrayList<>(reports.outcomes(AgentEditor.REPORT_MILLIS));
+            if (!done) {
+                told.add("PCPanel is still busy with actions");
+            }
+            return name + ": " + told(record) + (told.isEmpty() ? "" : ". " + String.join("; ", told));
         } finally {
             recording = null;
         }
-        return name + ": " + told(record);
     }
 
     private void turn(Device device, int index, @Nullable Integer level, @Nullable Integer steps) {

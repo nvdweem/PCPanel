@@ -24,6 +24,11 @@ public class AgentDoor {
         return current().name();
     }
 
+    /** What tells that agent from another one of the same name. */
+    public String agentId() {
+        return current().id();
+    }
+
     /** Refuses unless the user lets the agent run actions right away. */
     public void mustRunActions() {
         if (!current().runActions()) {

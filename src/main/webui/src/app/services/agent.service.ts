@@ -68,9 +68,9 @@ export class AgentService {
     this.apps.reload();
   }
 
-  async answer(request: AgentRequestDto, allow: boolean, runActions = false): Promise<void> {
+  async answer(request: AgentRequestDto, allow: boolean, runActions = false, again = false): Promise<void> {
     try {
-      const result = await firstValueFrom(this.http.post<Result>(`/api/agents/requests/${request.id}`, { allow, runActions }));
+      const result = await firstValueFrom(this.http.post<Result>(`/api/agents/requests/${request.id}`, { allow, runActions, again }));
       if (result.state === 'failed') this.toast.show(request.kind === 'run' ? 'This did not run' : 'Nothing was changed', { sub: result.message, kind: 'warn', timeout: 8000 });
     } catch (e: any) {
       if (e?.status !== 404) { // answered in another window already

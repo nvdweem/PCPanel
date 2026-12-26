@@ -119,6 +119,23 @@ public final class CommandDispatcher {
         return result;
     }
 
+    /** Waits at most {@code millis} until no action is running or waiting to; whether that came. */
+    public boolean awaitIdle(long millis) {
+        var deadline = System.currentTimeMillis() + millis;
+        while (!map.isEmpty() || running != null) {
+            if (System.currentTimeMillis() >= deadline) {
+                return false;
+            }
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
+    }
+
     private final class HandlerThread extends Thread {
         private final Object waiter = new Object();
         private volatile boolean stopped;
@@ -144,10 +161,10 @@ public final class CommandDispatcher {
                     var cmd = entry.getValue();
                     if (cmd == null)
                         continue;
+                    var current = new RunningCommand(entry.getKey(), System.currentTimeMillis());
+                    running = current; // before it leaves the map, so awaitIdle always sees it in one of the two
                     map.remove(entry.getKey());
 
-                    var current = new RunningCommand(entry.getKey(), System.currentTimeMillis());
-                    running = current;
                     try {
                         cmd.run();
                     } catch (Throwable t) {

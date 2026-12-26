@@ -29,6 +29,10 @@ const READ_MS = 800;
             <ul class="details">
               @for (detail of r.details; track $index) { <li>{{ detail }}</li> }
             </ul>
+            @if (r.kind === 'run') {
+              <label class="also"><input type="checkbox" [checked]="again()" (change)="again.set($any($event.target).checked)">
+                <span>Don't ask again for exactly this until PCPanel closes</span></label>
+            }
           }
         </div>
         <div class="actions">
@@ -65,6 +69,7 @@ export class AgentRequestsComponent {
   readonly busy = signal(false);
   readonly ready = signal(false);
   readonly runActions = signal(false);
+  readonly again = signal(false);
   private readonly showing = computed(() => this.request()?.id);
 
   constructor() {
@@ -72,6 +77,7 @@ export class AgentRequestsComponent {
       this.showing();
       this.ready.set(false);
       this.runActions.set(false);
+      this.again.set(false);
       const timer = setTimeout(() => this.ready.set(true), READ_MS);
       onCleanup(() => clearTimeout(timer));
     });
@@ -80,7 +86,7 @@ export class AgentRequestsComponent {
   async answer(request: AgentRequestDto, allow: boolean): Promise<void> {
     this.busy.set(true);
     try {
-      await this.agents.answer(request, allow, this.runActions());
+      await this.agents.answer(request, allow, this.runActions(), this.again());
     } finally {
       this.busy.set(false);
     }

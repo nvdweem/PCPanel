@@ -25,7 +25,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentPlaces.Place;
-import com.getpcpanel.agent.dto.AgentRequestDto;
+import com.getpcpanel.commands.ActionReports;
 import com.getpcpanel.commands.CommandDispatcher;
 import com.getpcpanel.commands.CommandModule;
 import com.getpcpanel.commands.Commands;
@@ -77,6 +77,8 @@ public class AgentEditor {
     private static final int MAX_STEPS = 30;
     static final String ASKED = "The user has to agree to this in PCPanel first; get_request tells how it went";
     private static final int RUN_SECONDS = 5;
+    /** How long an answer waits for what an action hears back, such as from Home Assistant. */
+    static final long REPORT_MILLIS = 5_000;
     private static final int MAX_ACTIONS = 50;
     private static final int MAX_BANKS = 64;
     private static final int MAX_PROFILES = 100;
@@ -440,9 +442,9 @@ public class AgentEditor {
 
     /**
      * Runs an action right away, as a press, or as a dial at {@code level} (0–100); {@code control} is the one it runs for,
-     * if any. One that runs things on this PC waits for the user every time.
+     * if any. One that runs things on this PC waits for the user, unless they let this agent do exactly this again.
      */
-    public Change run(String agent, @Nullable String device, @Nullable String control, ObjectNode action, @Nullable Integer level) {
+    public Change run(String agent, String agentId, @Nullable String device, @Nullable String control, ObjectNode action, @Nullable Integer level) {
         must(level == null || level >= 0 && level <= 100, "level is from 0 to 100");
         var type = catalog.currentId(action.path(Command.TYPE_PROPERTY).asText(null));
         var place = places.find(StringUtils.isBlank(device) && StringUtils.isBlank(control) && !isAboutDevice(type) ? places.any() : device, null);
@@ -464,8 +466,7 @@ public class AgentEditor {
         if (runs.isEmpty()) {
             return Change.done(runNow(agent, name, event));
         }
-        return new Change(ASKED,
-                requests.hold(AgentRequestDto.Kind.run, agent, "Run " + name + " now", runs, () -> runNow(agent, name, event)));
+        return requests.run(agent, agentId, "Run " + name + (level == null ? "" : " at " + level + "%") + " now", runs, () -> runNow(agent, name, event));
     }
 
     /** Whether an action does something to the device it runs on, so an agent has to say which when there are several. */
@@ -475,10 +476,11 @@ public class AgentEditor {
 
     private String runNow(String agent, String name, PCPanelControlEvent event) {
         log.info("Agent '{}' runs {}", agent, name);
-        try {
+        try (var reports = ActionReports.listen()) {
             dispatcher.run(event).get(RUN_SECONDS, TimeUnit.SECONDS);
             var silent = silence.of(event.cmd(), false);
-            return "Ran " + name + (silent.isEmpty() ? "" : ", but " + String.join("; ", silent));
+            var told = reports.outcomes(REPORT_MILLIS);
+            return "Ran " + name + (silent.isEmpty() ? "" : ", but " + String.join("; ", silent)) + (told.isEmpty() ? "" : ". " + String.join("; ", told));
         } catch (TimeoutException e) {
             return "Started " + name + ", which is still busy";
         } catch (ExecutionException e) {

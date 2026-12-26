@@ -1,9 +1,11 @@
 package com.getpcpanel.agent;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -28,6 +30,8 @@ public class AgentRequests {
     /** More than anyone reads; an agent asking beyond it is told to wait. */
     static final int MAX_WAITING = 20;
     private static final int OUTCOMES = 100;
+    private static final String WAITING = "waiting";
+    private static final String RUNNING = "running";
 
     /** How a change the user had to agree to went. */
     public record Outcome(String agent, String state, String message) {
@@ -39,16 +43,24 @@ public class AgentRequests {
         String apply();
     }
 
-    /** The user's answer; {@code runActions} goes with letting an agent in, for one that may run actions right away. */
-    public record Answer(boolean allow, boolean runActions) {
-        static final Answer NO = new Answer(false, false);
+    /**
+     * The user's answer; {@code runActions} goes with letting an agent in, for one that may run actions right away, and
+     * {@code again} with running something: the agent may then do exactly this again until PCPanel closes.
+     */
+    public record Answer(boolean allow, boolean runActions, boolean again) {
+        static final Answer NO = new Answer(false, false, false);
     }
 
-    private record Waiting(AgentRequestDto request, @Nullable Change change, @Nullable Consumer<Answer> connect) {
+    /** What the user lets an agent do again without asking: the same thing, running the same. */
+    private record Grant(String agentId, String summary, List<String> details) {
+    }
+
+    private record Waiting(AgentRequestDto request, @Nullable Change change, @Nullable Consumer<Answer> connect, @Nullable Grant again) {
     }
 
     private final Event<AgentRequestsChangedEvent> changed;
     private final Map<String, Waiting> waiting = new LinkedHashMap<>();
+    private final Set<Grant> granted = new HashSet<>();
     private final Map<String, Outcome> outcomes = new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Outcome> eldest) {
@@ -68,7 +80,7 @@ public class AgentRequests {
     /** Asks the user to let {@code agent} in; {@code answered} gets the answer, or no when the question is dropped. */
     public String connect(String agent, Consumer<Answer> answered) {
         var request = new AgentRequestDto(UUID.randomUUID().toString(), Kind.connect, agent, agent + " wants to configure PCPanel", List.of());
-        add(new Waiting(request, null, answered));
+        add(new Waiting(request, null, answered, null));
         log.info("Agent '{}' asks to be let in", agent);
         announce();
         return request.id();
@@ -76,13 +88,32 @@ public class AgentRequests {
 
     /** Holds {@code change} until the user agrees; answers the id to ask {@link #outcome} with. */
     public String hold(String agent, String summary, List<String> details, Change change) {
-        return hold(Kind.change, agent, summary, details, change);
+        return hold(Kind.change, agent, summary, details, change, null);
     }
 
-    /** As {@link #hold(String, String, List, Change)}, for something other than a change to a control. */
-    String hold(Kind kind, String agent, String summary, List<String> details, Change change) {
+    /**
+     * Runs something for the agent with {@code agentId} once the user agrees, or right away when they let it do exactly
+     * this again; answers how it went, or the id to ask {@link #outcome} with.
+     */
+    AgentEditor.Change run(String agent, String agentId, String summary, List<String> details, Change change) {
+        var grant = new Grant(agentId, summary, List.copyOf(details));
+        synchronized (this) {
+            if (!granted.contains(grant)) {
+                return new AgentEditor.Change(AgentEditor.ASKED, hold(Kind.run, agent, summary, details, change, grant));
+            }
+        }
+        log.info("Agent '{}' does again what the user allowed: {}", agent, summary);
+        return AgentEditor.Change.done(change.apply());
+    }
+
+    /** Has the agent with {@code agentId} (null: every agent) ask again for everything it runs. */
+    public synchronized void askAgain(@Nullable String agentId) {
+        granted.removeIf(g -> agentId == null || g.agentId().equals(agentId));
+    }
+
+    private String hold(Kind kind, String agent, String summary, List<String> details, Change change, @Nullable Grant again) {
         var request = new AgentRequestDto(UUID.randomUUID().toString(), kind, agent, summary, List.copyOf(details));
-        add(new Waiting(request, change, null));
+        add(new Waiting(request, change, null, again));
         log.info("Agent '{}' asks for something that runs things: {}", agent, summary);
         announce();
         return request.id();
@@ -115,7 +146,12 @@ public class AgentRequests {
             if (request == null) {
                 return null;
             }
+            outcomes.put(id, new Outcome(request.request().agent(), RUNNING, "The user agreed; it is being done now"));
+            if (allow && answer.again() && request.again() != null) {
+                granted.add(request.again());
+            }
         }
+        announce();
         var agent = request.request().agent();
         Outcome outcome;
         if (request.connect() != null) {
@@ -126,8 +162,8 @@ public class AgentRequests {
         }
         synchronized (this) {
             outcomes.put(id, outcome);
+            notifyAll();
         }
-        announce();
         return outcome;
     }
 
@@ -143,11 +179,32 @@ public class AgentRequests {
         }
     }
 
-    /** How {@code agent}'s request went: waiting, done, refused or failed; null when it has no such request. */
+    /** {@link #outcome}, waiting at most {@code millis} for the user's answer and for what it starts to be done. */
+    @Nullable
+    public synchronized Outcome await(String agent, String id, long millis) {
+        var deadline = System.currentTimeMillis() + millis;
+        var outcome = outcome(agent, id);
+        while (outcome != null && List.of(WAITING, RUNNING).contains(outcome.state())) {
+            var left = deadline - System.currentTimeMillis();
+            if (left <= 0) {
+                break;
+            }
+            try {
+                wait(left);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            outcome = outcome(agent, id);
+        }
+        return outcome;
+    }
+
+    /** How {@code agent}'s request went: waiting, running, done, refused or failed; null when it has no such request. */
     @Nullable
     public synchronized Outcome outcome(String agent, String id) {
         var request = waiting.get(id);
-        var outcome = request == null ? outcomes.get(id) : new Outcome(request.request().agent(), "waiting", "The user has not answered yet in PCPanel");
+        var outcome = request == null ? outcomes.get(id) : new Outcome(request.request().agent(), WAITING, "The user has not answered yet in PCPanel");
         return outcome == null || !outcome.agent().equals(agent) ? null : outcome;
     }
 
@@ -158,6 +215,7 @@ public class AgentRequests {
         var dropped = new ArrayList<Waiting>();
         synchronized (this) {
             waiting.values().removeIf(w -> (agent == null || agent.equals(w.request().agent())) && dropped.add(w));
+            notifyAll();
         }
         dropped.stream().filter(w -> w.connect() != null).forEach(w -> w.connect().accept(Answer.NO));
         if (!dropped.isEmpty()) {

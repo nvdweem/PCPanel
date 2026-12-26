@@ -62,6 +62,7 @@ public class AgentResource {
         access.setEnabled(request.enabled());
         if (!request.enabled()) {
             requests.drop(null);
+            requests.askAgain(null);
             oauth.stop();
         }
         return state();
@@ -71,6 +72,7 @@ public class AgentResource {
     @Path("/connected/{id}")
     public AgentStateDto setPermissions(@PathParam("id") String id, Permissions permissions) {
         access.setRunActions(id, permissions.runActions());
+        requests.askAgain(id);
         return state();
     }
 
@@ -78,6 +80,7 @@ public class AgentResource {
     @Path("/connected/{id}")
     public AgentStateDto remove(@PathParam("id") String id) {
         var removed = access.remove(id);
+        requests.askAgain(id);
         if (removed != null) {
             requests.drop(removed.name());
         }

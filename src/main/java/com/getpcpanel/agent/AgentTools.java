@@ -69,6 +69,8 @@ public class AgentTools {
     private static final String TYPE = "The _type of the action there, to be sure it is the right one";
 
     private static final int MAX_TOGETHER = 100;
+    /** Within what agents wait for a tool to answer. */
+    private static final int MAX_WAIT = 45;
 
     @Inject ObjectMapper mapper;
     @Inject AgentDoor door;
@@ -409,27 +411,27 @@ public class AgentTools {
     }
 
     @Tool(name = "use_control", description = "Uses a control of a connected device as if the user pressed or turned it, to test what you set up, and tells which actions that started. "
-                                             + "It does them for real, in the profile and bank in use, and only when the user lets you run actions. "
-                                             + "When one of them runs things on the PC it waits until the user agrees in PCPanel, every time.")
+                                             + "It does them for real, in the profile and bank in use now, and only when the user lets you run actions. The answer gives what Home Assistant or a web address said back. "
+                                             + "When one of them runs things on the PC it waits until the user agrees in PCPanel; they can let you do exactly the same again without asking.")
     ToolResponse useControl(@ToolArg(description = CONTROL) String control, @ToolArg(description = "What to do with it") AgentSimulator.Use use,
             @ToolArg(description = "For turning a control with a position: where to turn it to, 0 to 100", required = false) Integer level,
             @ToolArg(description = "For turning a control without one, such as a jog wheel: how many steps, below 0 to turn it back", required = false) Integer steps,
             @ToolArg(description = DEVICE, required = false) String device) {
         return answer(agent -> {
             door.mustRunActions();
-            return simulator.use(agent, device, control, use, level, steps);
+            return simulator.use(agent, door.agentId(), device, control, use, level, steps);
         });
     }
 
     @Tool(name = "run_action", description = "Does an action right away, without putting it on a control: set a volume, mute, switch a scene, ... Only when the user lets you run actions. "
-                                            + "One that runs things on the PC waits until the user agrees in PCPanel, every time.")
+                                            + "One that runs things on the PC waits until the user agrees in PCPanel; they can let you do exactly the same again without asking.")
     ToolResponse runAction(@ToolArg(description = "The action: its _type and fields from describe_action") Map<String, Object> action,
             @ToolArg(description = "For an action for turning, such as a volume: the level to set, 0 to 100", required = false) Integer level,
             @ToolArg(description = "The control it runs for, when that matters: for an action or text about 'this control'", required = false) String control,
             @ToolArg(description = DEVICE, required = false) String device) {
         return answer(agent -> {
             door.mustRunActions();
-            return editor.run(agent, device, control, object(action), level);
+            return editor.run(agent, door.agentId(), device, control, object(action), level);
         });
     }
 
@@ -747,10 +749,12 @@ public class AgentTools {
     }
 
     @Tool(name = "get_request", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "How a change the user had to agree to went: waiting, done, refused or failed.")
-    ToolResponse request(@ToolArg(description = "The request from the answer to your change") String request) {
+            description = "How something the user had to agree to went: waiting, running, done, refused or failed. With waitSeconds it answers as soon as the user did, so you need not ask again and again.")
+    ToolResponse request(@ToolArg(description = "The request from the answer to your change") String request,
+            @ToolArg(description = "How long to wait for the user at most, 0 to " + MAX_WAIT + " seconds; without it not at all", required = false) Integer waitSeconds) {
         return answer(agent -> {
-            var outcome = requests.outcome(agent, request);
+            var seconds = waitSeconds == null ? 0 : Math.clamp(waitSeconds, 0, MAX_WAIT);
+            var outcome = requests.await(agent, request, seconds * 1_000L);
             if (outcome == null) {
                 throw new AgentException("There is no such request (any more)");
             }
