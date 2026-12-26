@@ -298,8 +298,11 @@ fixed value doesn't count. Popups (`PopupFitDirective`) end above the bottom bar
 **The list of actions** behind every *add action* button is `features/commands/command-picker.component.ts`; what it lists is
 `features/commands/command-rows.ts`: each function of a command as a row of its own (group, name, one-line explanation,
 icon, words it is also found by, and the values it fills in), apart from `command-catalog.ts`, which holds a command's
-fields. A new command needs a row there (loading the file throws without one). Card titles and icons come from the same
-rows (`commandLabel`, `commandIcon`: the row whose values the command has), so list and card agree. A row with `replaces`
+fields. A new command needs a row there (loading the file throws without one). A configured action goes by what it does
+("Run backup.sh", "Turn on desk lamp") on cards, in Home's chips and lists, and in nested and focus volume actions:
+`describe-command.ts` (`commandTitle`), which also throws when a command has no entry. It never shows text an action types or
+copies, which can be a password. Without anything chosen the title is the name of its row (`commandLabel`), and icons come
+from the same rows (`commandIcon`). A row with `replaces`
 only shows while searching, in place of the row it is a variant of. On a control with both a dial and a press, searching
 also shows the other slot's rows in a frame (`other`, `pickOther`). The list is as wide as the nearest `data-picker-room`
 allows. Actions drag between a control's press slots (each slot card is a drop list), never to or from Rotate.

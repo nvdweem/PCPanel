@@ -6,7 +6,8 @@ import { RouterLink } from '@angular/router';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource, StepReading } from './command-catalog';
 import { CommandPickerComponent } from './command-picker.component';
-import { commandIcon, commandLabel } from './command-rows';
+import { commandIcon } from './command-rows';
+import { commandTitle } from './describe-command';
 import { actionCurve, mappingCurve, TrimRange } from './mapping-curve.util';
 import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
@@ -1016,7 +1017,7 @@ export class CommandFieldsComponent {
   bands(): any[] { const b = this.command()['bands']; return Array.isArray(b) ? b : []; }
   bandCmds(b: any): Cmd[] { const c = b?.commands?.commands; return Array.isArray(c) ? c : []; }
   bandCmdDef(cmd: Cmd): CommandDef | undefined { const t = cmd?.['_type']; return t ? COMMAND_BY_TYPE.get(t) : undefined; }
-  bandCmdLabel(cmd: Cmd): string { return commandLabel(cmd) ?? String(cmd?.['_type'] ?? '').split('.').pop() ?? 'Action'; }
+  bandCmdLabel(cmd: Cmd): string { return commandTitle(cmd, this.data); }
   bandCmdIcon(cmd: Cmd): IconName { return commandIcon(cmd) ?? 'zap'; }
   bandKey(bandIdx: number, cmdIdx: number): string { return bandIdx + ':' + cmdIdx; }
 

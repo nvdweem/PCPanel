@@ -22,7 +22,8 @@ import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../fea
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
 import { CommandFieldsComponent } from '../../features/commands/command-fields.component';
 import { CommandPickerComponent, OtherSlot } from '../../features/commands/command-picker.component';
-import { commandIcon, commandLabel } from '../../features/commands/command-rows';
+import { commandIcon } from '../../features/commands/command-rows';
+import { commandTitle } from '../../features/commands/describe-command';
 import { MappingPreviewComponent } from '../../features/commands/mapping-preview.component';
 import { actionCurve, DialParams } from '../../features/commands/mapping-curve.util';
 import { ControlLightingComponent } from '../../features/lighting/control-lighting.component';
@@ -37,7 +38,7 @@ import { counterpart, DeviceFunctionService } from '../../devices/visual/device-
 import { FunctionSwitchComponent } from '../../devices/visual/function-switch.component';
 import { clickKindOf } from '../../devices/visual/template-device.component';
 import { KINDS } from '../../features/template-builder/template-model';
-import { analogPct, describeCommand, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
+import { analogPct, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
 import { ControlNotificationsComponent, NotificationKind } from '../../features/notifications/control-notifications.component';
 import { copyText } from '../../services/copy-text';
@@ -762,10 +763,7 @@ export class ControlComponent {
   });
 
   defFor(cmd: Command): CommandDef | undefined { return COMMAND_BY_TYPE.get(cmd._type); }
-  labelFor(cmd: Command): string {
-    // Prefer a label that names the actual target ("Music — Wave Link"); fall back to the generic catalog label.
-    return describeCommand(cmd, this.integrations) || commandLabel(cmd) || cmd._type.split('.').pop() || '?';
-  }
+  labelFor(cmd: Command): string { return commandTitle(cmd, this.integrations); }
   iconFor(cmd: Command) { return commandIcon(cmd) ?? 'zap'; }
 
   // ── slots ──────────────────────────────────────────────────────────────────

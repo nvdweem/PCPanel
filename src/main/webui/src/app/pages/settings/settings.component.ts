@@ -27,7 +27,8 @@ import {
   SelectComponent, SelectOption, SliderComponent, SpinnerComponent, StatusDotComponent, StatusKind, ToastService, ToggleComponent,
 } from '../../ui';
 import { CommandPickerComponent } from '../../features/commands/command-picker.component';
-import { commandIcon, commandLabel } from '../../features/commands/command-rows';
+import { commandIcon } from '../../features/commands/command-rows';
+import { commandTitle } from '../../features/commands/describe-command';
 import { CommandFieldsComponent } from '../../features/commands/command-fields.component';
 import { COMMAND_BY_TYPE, CommandDef } from '../../features/commands/command-catalog';
 import { CurveEditorComponent } from '../../features/curves/curve-editor.component';
@@ -819,7 +820,7 @@ export class SettingsComponent {
     return type ? COMMAND_BY_TYPE.get(type) : undefined;
   }
   fvTargetLabel(t: FocusVolumeTarget): string {
-    return commandLabel(t?.command as Cmd) ?? String((t?.command as Cmd)?.['_type'] ?? '').split('.').pop() ?? 'Target';
+    return commandTitle(t?.command as Cmd, this.integrations) || 'Target';
   }
   fvTargetIcon(t: FocusVolumeTarget): IconName { return commandIcon(t?.command as Cmd) ?? 'volume'; }
 

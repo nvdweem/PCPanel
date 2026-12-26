@@ -1,9 +1,7 @@
-import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL } from '../../features/commands/device-options.util';
-import { Command, Commands, LightingConfig } from '../../models/generated/backend.types';
+import { Commands, LightingConfig } from '../../models/generated/backend.types';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
-import { COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
-import { commandLabel } from '../../features/commands/command-rows';
-import { appRefLabel, appRefName } from '../../features/commands/app-ref';
+import { commandTitle } from '../../features/commands/describe-command';
+import { appRefName } from '../../features/commands/app-ref';
 import {
   ColorVisual, knobRingColor, lightingAnimClass, lightingAnimDuration, lightingBreathMin, resolveColorVisual,
 } from '../pcpanel/lighting-animation';
@@ -80,125 +78,15 @@ export function knobColor(dialColors: string[] | undefined, i: number, total: nu
   return knobRingColor(config, i, total, fallback);
 }
 
-/** The first app of an action's app list, as shown to the user. */
-function appName(arr: unknown): string | undefined {
-  const first = firstName(arr);
-  return first ? appRefLabel(first) : first;
-}
-
-function firstName(arr: unknown): string | undefined {
-  return Array.isArray(arr) && arr.length ? String(arr[0]) : undefined;
-}
-function mutePrefix(c: Command): string {
-  return mutePrefixOf((c as any).muteType);
-}
-function mutePrefixOf(t: string | undefined): string {
-  return t === 'unmute' ? 'Unmute ' : 'Mute ';
-}
-function httpLabel(c: Command): string {
-  const m = (c as any).method;
-  return m ? `HTTP ${String(m).toUpperCase()}` : 'HTTP';
-}
-function obsActionLabel(c: Command): string {
-  const field = COMMAND_BY_TYPE.get(c._type)?.fields?.find((f: any) => f.key === 'action') as any;
-  return field?.options?.find((o: any) => o.value === (c as any).action)?.label ?? 'Action';
-}
-
-function wlNameOf(data: IntegrationDataService, id: string | undefined): string | undefined {
-  if (!id) return undefined;
-  const all = [...data.wlChannels(), ...data.wlInputs(), ...data.wlMixes(), ...data.wlOutputs()];
-  return all.find(x => x.id === id)?.name || undefined;
-}
-function deviceNameOf(data: IntegrationDataService, id: string | undefined): string | undefined {
-  if (!id) return undefined;
-  if (id === DEFAULT_INPUT) return DEFAULT_INPUT_LABEL;
-  return (data.audioDevices.value() ?? []).find(d => d.id === id)?.name || undefined;
-}
-/** Friendly display name for a Discord user targeted by username; the raw username when the live list
- *  isn't loaded (Discord off), so a configured target still names itself. */
-function discordNameOf(data: IntegrationDataService, username: string | undefined): string | undefined {
-  if (!username) return undefined;
-  return (data.discordUsers.value() ?? []).find(u => u.username === username)?.displayName || username;
-}
-
-/**
- * Descriptive label for a configured command that names its actual target — e.g. the Wave Link
- * channel, OBS source, audio device or app it acts on ("Music — Wave Link", "Mic — OBS"). Names
- * that are only known to the backend (Wave Link ids, audio-device ids) are resolved through the
- * live {@link IntegrationDataService} lists. Returns '' for commands that have no meaningful target
- * to name, so callers can fall back to a generic label.
- */
-export function describeCommand(cmd: Command | undefined, data: IntegrationDataService): string {
-  if (!cmd) return '';
-  const c = cmd as any;
-  // Keyed on the persisted _type id (the short "integration.name" form emitted by @CommandMeta), so it
-  // survives the class-name → id rename. Returns '' when there's no target to name; shortLabel then uses
-  // the command's catalog label.
-  switch (c._type as string) {
-    case 'volume.process': { const n = appName(c.processName); return n ? `${n} — Volume` : ''; }
-    case 'volume.process-mute': { const n = appName(c.processName); return n ? `${mutePrefix(cmd)}${n}` : ''; }
-    case 'volume.device': { const n = deviceNameOf(data, c.deviceId); return n ? `${n} — Volume` : ''; }
-    case 'volume.device-mute': { const n = deviceNameOf(data, c.deviceId); return n ? `${mutePrefix(cmd)}${n}` : ''; }
-    case 'volume.default-device': { const n = deviceNameOf(data, c.deviceId); return n ? `${n} — Default device` : ''; }
-    case 'obs.set-source-volume': return c.sourceName ? `${c.sourceName} — OBS` : '';
-    case 'obs.set-scene': return c.scene ? `${c.scene} — OBS` : '';
-    case 'obs.mute-source': return c.source ? `${mutePrefixOf(c.type)}${c.source} — OBS` : '';
-    case 'obs.action': return c.action ? `${obsActionLabel(cmd)} — OBS` : '';
-    case 'output.http-request': return c.url ? `${httpLabel(cmd)} ${c.url}` : '';
-    case 'mqtt.publish': return c.topic ? `${c.topic} — MQTT` : '';
-    case 'osc.send': return c.address ? `${c.address} — OSC` : '';
-    case 'voicemeeter.advanced':
-    case 'voicemeeter.advanced-button': return c.fullParam ? `${c.fullParam} — Voicemeeter` : '';
-    case 'wavelink.change-level': { const n = wlNameOf(data, c.id1); return n ? `${n} — Wave Link` : ''; }
-    case 'wavelink.change-mute': { const n = wlNameOf(data, c.id1); return n ? `${mutePrefix(cmd)}${n} — Wave Link` : ''; }
-    case 'wavelink.main-output': { const n = wlNameOf(data, c.id) || c.name; return n ? `${n} — Wave Link` : ''; }
-    case 'wavelink.add-focus-to-channel': { const n = wlNameOf(data, c.id) || c.name; return n ? `Add focus → ${n} — Wave Link` : ''; }
-    case 'profile.select-bank': {
-      switch (c.bank || 'first') {
-        case 'next': return 'Next bank';
-        case 'previous': return 'Previous bank';
-        case 'first': return 'First bank';
-        default: return `${c.bank} — Select bank`;
-      }
-    }
-    case 'streamdeck.action': return c.actionName ? `${c.actionName} — Stream Deck` : '';
-    case 'keyboard.media': {
-      // The key as the action's editor names it, and the app it goes to first when one is listed.
-      const field = COMMAND_BY_TYPE.get(c._type)?.fields?.find((f: any) => f.key === 'button') as any;
-      const key = field?.options?.find((o: any) => o.value === c.button)?.label ?? '';
-      const app = appName(c.apps);
-      return key && app ? `${key} — ${app}` : key;
-    }
-    case 'discord.volume': {
-      // mic/output are your own; anything else is another member's username (raw when Discord is offline).
-      if (!c.target || c.target === 'mic') return 'Mic — Discord';
-      if (c.target === 'output') return 'Output — Discord';
-      return `${discordNameOf(data, c.target)} — Discord`;
-    }
-    default: return '';
-  }
-}
-
 /** The process name a control's first command targets (for app-icon lookup), if any. */
 export function processNameOf(cmds: Commands | null | undefined): string | undefined {
   const pn = (cmds?.commands?.[0] as any)?.processName;
   return Array.isArray(pn) && pn.length ? appRefName(String(pn[0])) : undefined;
 }
 
-/** Short human label for a control's command list (for chips / labels). When the live integration
- *  data is supplied, the named-target form ("Music — Wave Link") is preferred. */
-export function shortLabel(cmds: Commands | null | undefined, data?: IntegrationDataService): string {
-  const first = cmds?.commands?.[0];
-  if (!first) return '';
-  if (data) {
-    const described = describeCommand(first, data);
-    if (described) return described;
-  }
-  // No named target — use the command's catalog label ("App volume", "Brightness", "Discord — volume").
-  const label = commandLabel(first);
-  if (label) return label;
-  // Last resort for an unknown id: its final path segment.
-  return (first._type?.split('.').pop() ?? '');
+/** Short label for a control's command list (for chips): what its first action does. */
+export function shortLabel(cmds: Commands | null | undefined, data: IntegrationDataService): string {
+  return commandTitle(cmds?.commands?.[0], data);
 }
 
 export type { ColorVisual };
