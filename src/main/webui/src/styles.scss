@@ -156,8 +156,6 @@ input, textarea, select { font-family: inherit; }
   background: var(--panel); color: var(--text-soft); white-space: nowrap;
   transition: border-color .12s, background .12s, color .12s;
 }
-/* An icon beside a label centers on the label's lowercase letters. */
-.pc-btn:not(.icon) > pc-icon { position: relative; top: 1.5px; }
 .pc-btn:hover { border-color: var(--line-2); color: var(--text-1); }
 .pc-btn:disabled { opacity: .5; cursor: not-allowed; }
 .pc-btn.primary {
