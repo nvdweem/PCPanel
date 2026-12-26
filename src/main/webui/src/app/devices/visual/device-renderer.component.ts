@@ -35,6 +35,8 @@ import { ControlClick } from './control-click';
                          (controlClick)="controlClick.emit($event)"></pc-generic-device>
     }
   `,
+  // Exactly as large as the drawing: as inline content it would get a text line's room below it, which grows with the zoom.
+  styles: [`:host { display: inline-flex; vertical-align: top; }`],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DeviceRendererComponent {

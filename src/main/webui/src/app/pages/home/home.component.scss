@@ -24,7 +24,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   padding: 0 40px; text-align: center; font-size: 13px; color: var(--text-3);
 }
-.hint { grid-area: 2 / 1; font-size: 12.5px; color: var(--text-3); margin-top: 20px; text-align: center; }
+.hint { grid-area: 2 / 1; font-size: 12.5px; color: var(--text-3); margin-top: 12px; text-align: center; }
 
 .loading { display: flex; align-items: center; gap: 18px; }
 .skeleton { display: flex; flex-direction: column; gap: 8px; }
