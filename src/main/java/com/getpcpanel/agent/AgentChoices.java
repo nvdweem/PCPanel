@@ -1,11 +1,16 @@
 package com.getpcpanel.agent;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
@@ -39,6 +44,8 @@ import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.wavelink.WaveLinkService;
 import com.getpcpanel.integration.wavelink.rest.WaveLinkResource;
+import com.getpcpanel.platform.IProcessHelper;
+import com.getpcpanel.platform.IProcessHelper.RunningProgram;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.SaveService;
@@ -54,6 +61,10 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class AgentChoices {
     private static final int DISCORD_SECONDS = 10;
+    private static final long NOTE_MILLIS = 3_000;
+    private static final long DISPLAYS_NANOS = TimeUnit.MINUTES.toNanos(10);
+    /** Linux cuts a process's name off here. */
+    private static final int PROCESS_NAME = 15;
     /** Pictures the UI shows, which are large and say nothing to an agent. */
     private static final List<String> PICTURES = List.of("image", "icon", "avatar", "avatarUrl");
 
@@ -66,8 +77,14 @@ public class AgentChoices {
     /** What the library Linux desktops play their notification and event sounds with calls itself. */
     private static final String DESKTOP_SOUNDS = "libcanberra";
 
+    private static final String NO_SINGLE_DISPLAYS = "No monitor can be chosen on its own on this PC; leave displays empty, which switches all of them off";
+
+    @Nullable private CompletableFuture<Boolean> singleDisplays;
+    private long displaysAskedAt;
+
     @Inject ObjectMapper mapper;
     @Inject ISndCtrl sndCtrl;
+    @Inject IProcessHelper processes;
     @Inject SaveService saveService;
     @Inject InstalledAppScanner scanner;
     @Inject OBS obsApp;
@@ -128,9 +145,33 @@ public class AgentChoices {
             case discordChannels -> why("Discord", discordService.settings().enabled(), discordService.isAuthenticated());
             case streamDeck -> why("Stream Deck", save.isStreamDeckEnabled(), false);
             case homeAssistantServers -> "No Home Assistant server is set up in PCPanel's settings";
+            case displays -> NO_SINGLE_DISPLAYS;
             case banks -> "This profile has no banks; add_bank makes one";
             default -> "There are none on this PC now";
         };
+    }
+
+    /** What about an action isn't the same on every PC; null when there is nothing to say. */
+    @Nullable
+    String note(String action) {
+        return "display.off".equals(action) && Boolean.FALSE.equals(hasSingleDisplays()) ? NO_SINGLE_DISPLAYS : null;
+    }
+
+    /** Whether monitors can be switched one by one here; null while that isn't known, as asking every monitor can take long. */
+    @Nullable
+    private synchronized Boolean hasSingleDisplays() {
+        if (singleDisplays == null || singleDisplays.isDone() && System.nanoTime() - displaysAskedAt > DISPLAYS_NANOS) {
+            displaysAskedAt = System.nanoTime();
+            singleDisplays = CompletableFuture.supplyAsync(() -> !displays.list().isEmpty());
+        }
+        try {
+            return singleDisplays.get(NOTE_MILLIS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (ExecutionException | TimeoutException e) {
+            return null;
+        }
     }
 
     private static String why(String app, boolean enabled, boolean connected) {
@@ -179,9 +220,11 @@ public class AgentChoices {
         sndCtrl.getRunningApplications().forEach(app -> names.putIfAbsent(app.file().getName(), app.name()));
         var roles = new TreeMap<String, List<String>>(String.CASE_INSENSITIVE_ORDER);
         roles.putAll(sndCtrl.sessionRoles());
+        var programs = processes.programs();
+        var focused = focusName(new File(StringUtils.defaultString(sndCtrl.getFocusApplication())).getName());
         var result = new ArrayList<Object>();
         names.forEach((executable, title) -> {
-            result.add(app(executable, title, true));
+            result.add(runningApp(executable, title, StringUtils.defaultIfBlank(processOf(executable, programs), executable), focused));
             var parts = new ArrayList<>(AppRef.knownRoles(executable));
             roles.getOrDefault(executable, List.of()).stream().filter(r -> !parts.contains(r)).forEach(parts::add);
             parts.forEach(role -> {
@@ -195,7 +238,8 @@ public class AgentChoices {
         for (var installed : installedApps) {
             var executable = FilenameUtils.getName(installed.program());
             if (StringUtils.isNotBlank(executable) && names.putIfAbsent(executable, installed.name()) == null) {
-                result.add(app(executable, installed.name(), false));
+                var process = processOf(executable, programs);
+                result.add(process == null ? app(executable, installed.name(), false) : runningApp(executable, installed.name(), process, focused));
             }
         }
         if (!Platform.isMac()) {
@@ -207,7 +251,31 @@ public class AgentChoices {
         return result;
     }
 
-    private static Object app(String value, @Nullable String title, @Nullable Boolean running) {
+    /** With the name its process goes by: what {@code focusApp.name} gives, which can differ from the program's. */
+    private static Object runningApp(String value, @Nullable String title, String process, String focused) {
+        var app = app(value, title, true);
+        app.put("focusName", focusName(process));
+        if (focusName(process).equalsIgnoreCase(focused)) {
+            app.put("focused", true);
+        }
+        return app;
+    }
+
+    private static String focusName(String process) {
+        return StringUtils.removeEndIgnoreCase(process, ".exe");
+    }
+
+    /** The name of the process that program {@code executable} runs as; null when it doesn't run, or that isn't known here. */
+    @Nullable
+    static String processOf(String executable, List<RunningProgram> programs) {
+        var snap = "/snap/" + executable + "/"; // whose command and program can have different names
+        return programs.stream().filter(p -> {
+            var file = StringUtils.substringBefore(p.command(), ' ');
+            return p.name().equalsIgnoreCase(StringUtils.left(executable, PROCESS_NAME)) || FilenameUtils.getName(file).equalsIgnoreCase(executable) || file.startsWith(snap);
+        }).map(RunningProgram::name).findFirst().orElse(null);
+    }
+
+    private static Map<String, Object> app(String value, @Nullable String title, @Nullable Boolean running) {
         var app = new LinkedHashMap<String, Object>();
         app.put("value", value);
         app.put("name", StringUtils.defaultIfBlank(title, value));

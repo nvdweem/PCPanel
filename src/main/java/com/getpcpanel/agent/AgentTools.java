@@ -160,6 +160,12 @@ public class AgentTools {
         return controls != null && !controls.isEmpty();
     }
 
+    @Tool(name = "get_guidelines", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "What makes a setup work well, and what tends to surprise people: layout, lights and testing, with what is special about the user's devices. Read it before making more than one change.")
+    ToolResponse guidelines() {
+        return answer(agent -> ToolResponse.success(AgentGuidelines.of(places.kinds())));
+    }
+
     @Tool(name = "get_profile", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
             description = "What the controls of a profile do: per slot its actions in order, each control's banks, settings and what it shows. "
                           + "An action's 'hidden' names fields holding a password or key, which you don't get. A control with nothing runs the base layer profile's.")
@@ -276,12 +282,17 @@ public class AgentTools {
             editor.catalog().actions().forEach((id, meta) -> {
                 var kinds = List.of(meta.kinds());
                 if (slot == null || kinds.contains(slot.kind())) {
-                    result.addObject().put(Command.TYPE_PROPERTY, id).put("name", meta.label()).put("about", editor.catalog().about(id))
+                    result.addObject().put(Command.TYPE_PROPERTY, id).put("name", meta.label()).put("about", about(id))
                           .set("for", mapper.valueToTree(kinds.stream().map(k -> k == CommandKind.dial ? "turning" : "pressing").toList()));
                 }
             });
             return result;
         });
+    }
+
+    private String about(String action) {
+        var note = choices.note(action);
+        return editor.catalog().about(action) + (note == null ? "" : ". " + note);
     }
 
     @Tool(name = "describe_action", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
@@ -293,7 +304,7 @@ public class AgentTools {
             if (id == null) {
                 throw new AgentException("There is no action '" + type + "'; list_actions gives them");
             }
-            var result = mapper.createObjectNode().put(Command.TYPE_PROPERTY, id).put("about", catalog.about(id));
+            var result = mapper.createObjectNode().put(Command.TYPE_PROPERTY, id).put("about", about(id));
             if (!catalog.lights(id).isEmpty()) {
                 result.put("lights", catalog.lights(id));
             }
@@ -337,7 +348,7 @@ public class AgentTools {
     }
 
     @Tool(name = "list_choices", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "What a field can be set to on this PC now, for a field whose description names 'choices'. An empty list says why. An app that isn't running may turn out to make sound under another name than its program's: check once it plays.")
+            description = "What a field can be set to on this PC now, for a field whose description names 'choices'. An empty list says why. Of apps, value goes in an action, and focusName is what {{ focusApp.name }} gives. An app that isn't running may turn out to make sound under another name than its program's: check once it plays.")
     ToolResponse listChoices(@ToolArg(description = "What to list") AgentChoices.Source choices,
             @ToolArg(description = DEVICE, required = false) String device,
             @ToolArg(description = PROFILE, required = false) String profile,

@@ -220,4 +220,15 @@ class LinuxProcessHelperTest {
         assertFalse(new CommandOutput(1, List.of(), "Error: No such object path '/Scripting/Script2'").lacksWindowClass());
         assertFalse(new CommandOutput(0, List.of(), "").lacksWindowClass());
     }
+
+    @Test
+    void readsProgramsByColumnAsNamesCanHoldSpaces() {
+        assertEquals(java.util.List.of(
+                new com.getpcpanel.platform.IProcessHelper.RunningProgram(4399, "firefox", "/snap/firefox/8545/firefox"),
+                new com.getpcpanel.platform.IProcessHelper.RunningProgram(6351, "Privileged Cont", "/snap/firefox/8545/firefox -contentproc")),
+                LinuxProcessHelper.parsePrograms(java.util.List.of(
+                        "      4399 firefox         /snap/firefox/8545/firefox",
+                        "      6351 Privileged Cont /snap/firefox/8545/firefox -contentproc",
+                        "error: something else went wrong here")));
+    }
 }

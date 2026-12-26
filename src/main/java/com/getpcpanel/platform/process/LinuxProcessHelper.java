@@ -281,6 +281,29 @@ public class LinuxProcessHelper implements IProcessHelper {
         return index < lines.size() ? lines.get(index) : null;
     }
 
+    private static final int PID_WIDTH = 10;
+    private static final int NAME_WIDTH = 15;
+
+    @Override
+    public List<RunningProgram> programs() {
+        try {
+            return parsePrograms(run(FlatpakHost.command("ps", "-ww", "-u", System.getProperty("user.name"), "--sort=pid", "-o",
+                    "pid:" + PID_WIDTH + "=,comm:" + NAME_WIDTH + "=,args=")).stdout());
+        } catch (Exception e) {
+            log.debug("Unable to list the running programs", e);
+            return List.of();
+        }
+    }
+
+    /** Reads {@code ps}' columns by width, as a process's name can hold spaces. */
+    static List<RunningProgram> parsePrograms(List<String> lines) {
+        return StreamEx.of(lines)
+                       .filter(l -> l.length() > PID_WIDTH + NAME_WIDTH + 2 && NumberUtils.isDigits(l.substring(0, PID_WIDTH).strip()))
+                       .map(l -> new RunningProgram(Long.parseLong(l.substring(0, PID_WIDTH).strip()), l.substring(PID_WIDTH + 1, PID_WIDTH + 1 + NAME_WIDTH).strip(),
+                               l.substring(PID_WIDTH + NAME_WIDTH + 2).strip()))
+                       .toList();
+    }
+
     private @Nullable String processName(int pid) {
         try {
             return lineFrom(FlatpakHost.command("ps", "-p", String.valueOf(pid), "-o", "comm="));

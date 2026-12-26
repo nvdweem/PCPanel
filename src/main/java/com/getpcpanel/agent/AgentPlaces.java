@@ -1,6 +1,7 @@
 package com.getpcpanel.agent;
 
 import java.util.List;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -12,9 +13,11 @@ import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.setup.ControlIds;
+import com.getpcpanel.profile.setup.SetupTarget;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import one.util.streamex.EntryStream;
 
 /** Finds the devices, profiles and controls an agent names. */
 @ApplicationScoped
@@ -74,6 +77,11 @@ public class AgentPlaces {
         var name = StringUtils.defaultIfBlank(profile, save.getCurrentProfileName());
         var found = save.getProfile(name).orElseThrow(() -> new AgentException("There is no profile '" + name + "'; get_overview gives them"));
         return new Place(serial, save, descriptor, ControlIds.of(descriptor), found);
+    }
+
+    /** The kinds of the user's devices, as a setup names the kind it is for. */
+    Set<String> kinds() {
+        return EntryStream.of(saveService.get().getDevices()).mapKeyValue(this::descriptor).nonNull().map(SetupTarget::of).toSet();
     }
 
     /** A device for something that doesn't depend on which: a connected one, else any. Null without devices. */

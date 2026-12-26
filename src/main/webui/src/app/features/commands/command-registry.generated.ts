@@ -37,7 +37,7 @@ export const GENERATED_COMMANDS: GeneratedCommand[] = [
   { type: 'discord.volume', label: 'Discord — volume', category: 'integration', kinds: ['dial'], integration: 'discord', icon: 'headphones', legacy: 'com.getpcpanel.discord.command.CommandDiscordVolume', levelReadable: true },
   { type: 'display.off', label: 'Turn displays off', category: 'system', kinds: ['button'], icon: 'monitor-off' },
   { type: 'homeassistant.action', label: 'Home Assistant — perform action', category: 'integration', kinds: ['button'], integration: 'homeassistant', icon: 'house', legacy: 'com.getpcpanel.homeassistant.command.CommandHomeAssistantAction' },
-  { type: 'homeassistant.value', label: 'Home Assistant — perform action with a value', category: 'integration', kinds: ['dial'], integration: 'homeassistant', icon: 'house', legacy: 'com.getpcpanel.homeassistant.command.CommandHomeAssistantValue' },
+  { type: 'homeassistant.value', label: 'Home Assistant — perform action with a value', category: 'integration', kinds: ['dial'], integration: 'homeassistant', icon: 'house', legacy: 'com.getpcpanel.homeassistant.command.CommandHomeAssistantValue', levelReadable: true },
   { type: 'keyboard.keystroke', label: 'Keystroke', category: 'system', kinds: ['button'], icon: 'keyboard', legacy: 'com.getpcpanel.commands.command.CommandKeystroke' },
   { type: 'keyboard.media', label: 'Media', category: 'system', kinds: ['button'], icon: 'play', legacy: 'com.getpcpanel.commands.command.CommandMedia' },
   { type: 'mqtt.publish', label: 'MQTT publish', category: 'system', kinds: ['dial', 'button'], icon: 'message-square', legacy: 'com.getpcpanel.commands.command.CommandMqttPublish' },

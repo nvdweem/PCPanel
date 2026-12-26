@@ -1,5 +1,6 @@
 package com.getpcpanel.platform;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -12,6 +13,15 @@ import java.util.OptionalInt;
  * app list is audio sessions only).
  */
 public interface IProcessHelper {
+    /** A program the user runs: its process's name, and the command it was started with. */
+    record RunningProgram(long pid, String name, String command) {
+    }
+
+    /** The programs the user runs, oldest first, where the app list only knows those that play sound (Linux); empty elsewhere. */
+    default List<RunningProgram> programs() {
+        return List.of();
+    }
+
     /** PID of the process owning the currently focused / foreground window, or empty if it can't be resolved. */
     OptionalInt foregroundPid();
 

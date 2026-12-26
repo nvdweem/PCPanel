@@ -426,7 +426,7 @@ device's fader, a timecode display the time). It refreshes on a 100 ms tick, sta
 and on input, profile, save and dark events; the timer reads only what integrations already hold. The device sends only
 what changed, holds its fader while the template's touch control is held (without one, for 300 ms after the fader
 moves), drops its own position reported back within 300 ms, and seeds an encoder's ticks from the written level. Dark
-panels and exit (`@Priority(1)`) blank lights and displays. Levels are read from the volume, Discord, Wave Link and
+panels and exit (`@Priority(1)`) blank lights and displays. Levels are read from the volume, Discord, Wave Link, Home Assistant value (with a `readEntity`) and
 Sonar actions; Voicemeeter and OBS levels are not (a DLL read and an uncached value). Event observers only queue work
 for the feedback thread, and a template device fires its input events after releasing its lock, so input never waits on
 a refresh. Controls with a `FocusDependent` action are refreshed on focus changes, not on the tick.
@@ -471,7 +471,7 @@ jumps" is skipped, and `CommandDispatcher` adds up the steps of a control's wait
 *Stepped switch* (`CommandAnalogBands.step`, `wrap`) and *Action per step* take the steps as they are. The value outputs
 (MQTT, OSC, HTTP, Home Assistant value; `SteppedOutput`, `ValueSteps`) move between `min` and `max` by `stepValue`, from the
 value read where they read (`readingKey`, answered by a `StepReadingSource` per integration: `MqttService.watch`, the OSC
-listener, HA `GET /api/states`; HTTP is asked: `HttpStepReadings` GETs `readUrl` when a step needs it, i.e. after a pause
+listener, `HomeAssistantStates`; HTTP is asked: `HttpStepReadings` GETs `readUrl` when a step needs it, i.e. after a pause
 of `READ_BACK_MS`, and without an answer goes on from the value sent last) or the value they sent last; reading but having
 received nothing they send nothing. With `wrap` a step past one end goes to that end, and from there to the other end.
 `GET /api/steps/now` feeds the editor's NOW line. The control page hides VALUE, the curve, trim and the input mapping for such a
@@ -948,16 +948,24 @@ the agent on the login page it opens.
   for the user together); it covers every tool that changes one control, a bank or the lights (`AgentTools.TOGETHER`). `export_setup`/`import_setup` move a profile between devices or PCPanels as a setup.
 - `use_control` (`AgentSimulator`) presses, holds or turns a control through the device's own input events, so banks, the base
   layer, hold and double press count, and answers with the actions that started. It needs *Run actions* too, and a control
-  whose actions are in `RunsThings` waits for the user, every time. `AgentSilence` adds, there and for `run_action`, which
+  whose actions are in `RunsThings` waits for the user (`AgentRequests.run`), then runs in the profile and bank in use when the
+  agent asked, else not at all. The user can let one agent do exactly the same again, by its text and what it runs, until
+  PCPanel closes (`AgentRequests.Grant`, in memory). `AgentSilence` adds, there and for `run_action`, which
   apps an *App volume* or *App mute* found no sound of, as those do nothing to a silent app.
-- An answer that renders templates first calls `MediaPlayback.awaitFirstRead`, as the players are only read from the first ask on.
+- An answer that renders templates first calls `MediaPlayback.awaitFirstRead`, as the players are only read from the first ask on, and
+  goes through `TemplateService.preview`, which waits for what a namespace is asked for the first time (`TemplateNamespace.awaitAsked`).
 - `list_choices apps` names an installed app by the program that runs, which its sound goes by (`InstalledApp.program`; on
   Linux read from the launcher script, so Google Chrome is `chrome`), and the desktop's notification sounds (`libcanberra` on
-  Linux).
+  Linux). `running` on Linux also comes from the process list (`IProcessHelper.programs`), as the app list there only holds what
+  plays sound; `focusName` is the process's name, which `focusApp.name` gives (`idea` for the snap `intellij-idea`).
 - `run_action` runs an action right away (`CommandDispatcher.run`, one at a time with the controls' own), only for an agent
   with *Run actions* on: `AgentAccess.Agent.runActions`, off unless the user ticks it when letting the agent in or switches it
   on in Settings → Agents. A dial action takes a level and runs inside `CommandSetDialValue`. One in `RunsThings` still waits
-  for the user, every time.
+  for the user, as with `use_control`.
+- What an action hears back later (Home Assistant, HTTP, a step without a known value) it tells `commands/ActionReports`, which
+  only keeps it while `use_control` or `run_action` listens, to answer how it went. Such a sentence never holds an address or key.
+- `get_guidelines` gives `resources/agent/guidelines.md`: its general part and the sections of the user's kinds of devices
+  (heading `## Name {<setup target>}`). Keep it true when what it describes changes.
 - **What each action and setting is** stands in `src/main/resources/agent/fields.json`, read by `ActionCatalog`, which checks
   what an agent sends against it and fills in defaults. A new command, field, option or setting needs an entry:
   `ActionCatalogTest` fails without one.
@@ -1006,6 +1014,12 @@ shutdown hook stops the app without the main thread); the menu's Quit uses `Quar
 `run()`. `MacAppKitMacTest` (`-Dpcpanel.mactest=true`) drives the
 callback class against the real runtime.
 
+**Home Assistant states (`HomeAssistantStates`, `HomeAssistantSocket`):** one websocket per server, open only while something asks
+for an entity (a template, a step, a fader), subscribed per entity (`subscribe_entities`); an entity unasked for 60 s is dropped,
+except those a *Home Assistant value* action reads (`readEntity`), which are followed all the time. A refused token is not tried
+again until the settings change. That action is `LevelReadable` through `ValueInterpolator.position`, so a motor fader, ring,
+`percent` and *no volume jumps* follow the entity; `brightness_pct` is made up by `HaState` (0 when off).
+
 `integration/homeassistant/` is *outbound* control (the app drives Home Assistant), distinct from the
 MQTT auto-discovery in `integration/mqtt/` (which lets Home Assistant discover the app). It holds both
 its own command types (`integration/homeassistant/command/` — every feature's commands live in its own
@@ -1053,6 +1067,8 @@ MQTT topic/payload, OSC address, Home Assistant action YAML, the Run command) ar
 text becomes `{_lit.get(n)}` placeholders filled from data (Qute never lexes a user `{`, `}` or `\`), and a
 `{{ … }}` tag becomes a Qute tag only when **every** root, namespace and function in it is ours — so JSON,
 YAML flow maps, Home Assistant Jinja and Qute's built-in namespaces (`config:`, `inject:`, `str:`) stay text.
+A tag with a comparison or logic (`{{ a || b }}`, `{{ a == b ? x : y }}`) becomes a Qute `#if` (`TemplateConditions`), since
+Qute's own operators outside a section only know truthiness; one it can't write as that stays text and is reported.
 Functions are `@EngineConfiguration` resolvers in `TemplateFunctions` (one implementation serves the app
 engine and the bare-engine unit tests). Variables: `CoreTemplateVariables` (`value`, `percent`, `raw`,
 `name`, `muted`, `device`, `profile`, `control`, `focusApp`) plus one `TemplateNamespace` bean per
@@ -1060,7 +1076,8 @@ integration (`wl`, `audio`, `obs`, `vm`, `discord`, `mqtt`, `ha`, `sonar`, `stre
 `target` for what the control acts on. Rules for a namespace:
 - **Accessors read state the app already holds** — no I/O, no process launch, no blocking lock: the overlay
   renders on the HID input thread. That is why OBS offers only connection + source mute (its scenes/volumes
-  are websocket round-trips) and Home Assistant only server names (its `isConnected` can hit the network).
+  are websocket round-trips) and Home Assistant no connection state (its `isConnected` can hit the network). Its
+  entities (`ha.entity.get('light.desk')`) come from `HomeAssistantStates`: asking never waits and has the entity followed from then on.
 - Views are lazy (a getter runs only when a template reaches it; id-keyed collections are `LazyMap`s), so a
   namespace can expose everything without a per-render cost. Levels/volumes are exposed as 0–100 (0–200 where
   the integration itself uses that), never 0..1.

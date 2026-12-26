@@ -243,4 +243,12 @@ class ActionCatalogTest {
             }
         }
     }
+
+    @Test
+    void aFormulaThatCannotBeWorkedOutIsRefused() throws Exception {
+        var sut = catalog();
+        sut.complete(json("{'_type':'homeassistant.value','formula':'floor(255*x^2+0.5)'}"), CommandKind.dial);
+        var wrong = json("{'_type':'homeassistant.value','formula':'round(255*x)'}");
+        assertTrue(assertThrows(AgentException.class, () -> sut.complete(wrong, CommandKind.dial)).getMessage().contains("round"));
+    }
 }
