@@ -9,17 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import com.getpcpanel.platform.process.LinuxProcessHelper.ActiveWindow;
 import com.getpcpanel.platform.process.LinuxProcessHelper.CommandOutput;
+import com.getpcpanel.util.os.CannedProcessHelper;
 import com.getpcpanel.util.os.FakeProcess;
 import com.getpcpanel.util.os.ProcessHelper;
 
@@ -226,21 +225,19 @@ class LinuxProcessHelperTest {
 
     /** xdotool 3.20160805 (Ubuntu, Mint) reads the unknown subcommand as a window number, and fails with an X error on window 0. */
     @Test
-    void anXdotoolThatTakesTheClassSubcommandForAWindowIsAskedWithoutIt(@TempDir Path dir) throws Exception {
-        var answer = Files.writeString(dir.resolve("answer"), "4242\nA song\n");
+    void anXdotoolThatTakesTheClassSubcommandForAWindowIsAskedWithoutIt() {
         var sut = new LinuxProcessHelper();
-        sut.processHelper = new ProcessHelper() {
+        sut.processHelper = new CannedProcessHelper() {
             @Override
-            public ProcessBuilder builder(String... command) {
-                var line = List.of(command);
-                var asksWindow = line.contains("getactivewindow");
-                if (line.stream().noneMatch(part -> part.endsWith("xdotool"))) {
-                    return super.builder(FakeProcess.command("fail", "1", "not here"));
-                }
-                if (asksWindow && line.contains("getwindowclassname")) {
-                    return super.builder(FakeProcess.command("fail", "1", "X Error of failed request:  BadWindow (invalid Window parameter)"));
-                }
-                return super.builder(FakeProcess.command("print-file", answer.toString()));
+            public Result run(Duration timeout, Map<String, String> env, String... command) {
+                return List.of(command).contains("getwindowclassname")
+                        ? new Result(false, 1, List.of(), List.of("X Error of failed request:  BadWindow (invalid Window parameter)"))
+                        : super.run(timeout, env, command);
+            }
+
+            @Override
+            protected String answer(String line) {
+                return !line.contains("xdotool") ? null : line.contains("getactivewindow") ? "4242\nA song" : "/usr/bin/xdotool";
             }
         };
 
