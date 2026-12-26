@@ -90,26 +90,23 @@ public class LinuxProcessHelper implements IProcessHelper {
         // single focus-volume knob tick resolves it up to three times (the overlay's show/skip check, the
         // redirector/skip decision, and the actual stream match), and a fast slider sweep fires dozens of
         // ticks; one of those resolutions runs synchronously on the HID input thread, so the per-tick cost
-        // throttles event delivery and the volume crawls behind the slider instead of snapping to it. The
-        // focused window cannot meaningfully change within such a burst, so cache the resolution for a brief
-        // window: every resolution during the burst then reuses a single helper call. The TTL is short enough
-        // that a genuine focus change is reflected on the next tick.
-        var now = System.nanoTime();
-        var cached = activeWindowCache;
-        if (cached != null && now - cached.at() < ACTIVE_WINDOW_CACHE_NANOS) {
-            return Optional.of(cached.window());
-        }
-        var result = resolveActiveWindow();
-        result.ifPresent(window -> activeWindowCache = new CachedActiveWindow(window, now));
-        return result;
+        // would throttle event delivery and the volume would crawl behind the slider. The focused window
+        // cannot meaningfully change within such a burst, so the burst shares one lookup, across threads too.
+        // The reuse is short enough that a genuine focus change is reflected on the next tick.
+        return activeWindow.get();
     }
 
-    /** One resolution attempt across every tool, bypassing the burst cache. Also refreshes {@link #toolStatus}. */
+    private final SharedLookup<ActiveWindow> activeWindow = new SharedLookup<>(this::resolveActiveWindow, TimeUnit.MILLISECONDS.toNanos(200));
+    private final FocusFailures focusFailures = new FocusFailures();
+
+    /** One resolution attempt across every tool, not shared with other callers. Also refreshes {@link #toolStatus}. */
     private Optional<ActiveWindow> resolveActiveWindow() {
         var result = getActiveWindow(Tool.HyprCtl)
                 .or(() -> getActiveWindow(Tool.KDoTool))
                 .or(() -> getActiveWindow(Tool.XDoTool));
-        if (result.isEmpty() && !nothingIsFocused()) {
+        if (result.isPresent()) {
+            focusFailures.resolved();
+        } else if (!nothingIsFocused()) {
             warnFocusUnavailable();
         }
         return result;
@@ -121,27 +118,24 @@ public class LinuxProcessHelper implements IProcessHelper {
     /**
      * Whether a tool answered the question and the answer was simply that nothing is focused. Resolving no
      * window then says nothing about the configuration, so it must not raise {@link #warnFocusUnavailable()}:
-     * that warning fires a one-shot desktop notification, so a single tick with focus on an empty workspace or
-     * a layer surface (launcher, notification, lock screen) left a Hyprland user - where focus volume works -
-     * permanently told that focused-app control is unavailable. Only hyprctl distinguishes the two cases: it
-     * answers {@code {}}, while a silent kdotool/xdotool may equally mean the desktop refused.
+     * focus on an empty workspace or a layer surface (launcher, notification, lock screen) is normal. Only
+     * hyprctl distinguishes the two cases: it answers {@code {}}, while a silent kdotool/xdotool may equally
+     * mean the desktop refused.
      */
     private boolean nothingIsFocused() {
         return NOTHING_FOCUSED.equals(toolStatus.get(Tool.HyprCtl));
     }
 
-    private static final long ACTIVE_WINDOW_CACHE_NANOS = TimeUnit.MILLISECONDS.toNanos(200);
-    private volatile CachedActiveWindow activeWindowCache;
-
-    private record CachedActiveWindow(ActiveWindow window, long at) {
+    /** Whether kdotool ran without an error and named no window: on KDE that may just mean that none is focused. */
+    private boolean kdotoolReportedNoWindow() {
+        return isKdeSession() && toolStatus.getOrDefault(Tool.KDoTool, "").endsWith(NO_WINDOW_REPORTED);
     }
 
     // xdotool only learned `getwindowclassname` in 2021 (jordansissel/xdotool#247); older builds - e.g. the
     // 3.20160805 that still ships on Linux Mint/Cinnamon - abort the whole chained invocation on the unknown
-    // subcommand and print nothing, so the focused window never resolves and focus volume silently does nothing
-    // (#112). kdotool always supports it. Probe optimistically and, if a tool turns out not to, remember it so
-    // every later tick skips the doomed command and only loses the (fallback-only) window class - PID matching,
-    // the robust path, is unaffected.
+    // subcommand and print nothing (#112). kdotool always supports it. Probe optimistically and, if a tool says
+    // it doesn't know it, remember that, so every later tick skips the doomed command and only loses the
+    // (fallback-only) window class - PID matching, the robust path, is unaffected.
     private final Map<Tool, Boolean> windowClassSupported = new ConcurrentHashMap<>();
 
     /**
@@ -167,29 +161,31 @@ public class LinuxProcessHelper implements IProcessHelper {
             return queryHyprlandWindow(tool, command);
         }
         var withClass = windowClassSupported.getOrDefault(tool, Boolean.TRUE);
-        var window = queryActiveWindow(tool, command, withClass);
-        if (window.isEmpty() && withClass) {
-            // The chain may have failed because this tool lacks getwindowclassname. Retry without it; if that
-            // resolves the window, the classname subcommand was the culprit - stop sending it from now on.
-            var fallback = queryActiveWindow(tool, command, false);
-            fallback.ifPresent(w -> {
-                windowClassSupported.put(tool, Boolean.FALSE);
-                log.info("{} does not support 'getwindowclassname' (pre-2021); omitting it from focus matching - "
-                        + "PID-based matching is unaffected.", tool.tool);
-            });
-            return fallback;
+        var answer = queryActiveWindow(tool, command, withClass);
+        if (withClass && answer.output().lacksWindowClass()) {
+            windowClassSupported.put(tool, Boolean.FALSE);
+            log.info("{} does not support 'getwindowclassname' (pre-2021); omitting it from focus matching - "
+                    + "PID-based matching is unaffected.", tool.tool);
+            answer = queryActiveWindow(tool, command, false);
+        } else if (tool == Tool.KDoTool && answer.window().isEmpty() && answer.output().exitCode() > 0) {
+            // Another program's KWin script can make a single call fail, which the next one doesn't.
+            answer = queryActiveWindow(tool, command, withClass);
         }
-        return window;
+        return answer.window();
     }
 
-    private Optional<ActiveWindow> queryActiveWindow(Tool tool, String command, boolean withClass) {
+    private record WindowAnswer(Optional<ActiveWindow> window, CommandOutput output) {
+    }
+
+    private WindowAnswer queryActiveWindow(Tool tool, String command, boolean withClass) {
         CommandOutput output;
         try {
-            output = run(StreamEx.of(command).append(windowQuerySubcommands(withClass)).toArray(String[]::new));
+            var line = StreamEx.of(command).append(windowQuerySubcommands(withClass)).toArray(String[]::new);
+            output = tool == Tool.KDoTool ? runKdotool(line) : run(line);
         } catch (Exception e) {
             toolStatus.put(tool, "could not be started: " + e);
             log.error("Unable to resolve active window with {}", tool.tool, e);
-            return Optional.empty();
+            return new WindowAnswer(Optional.empty(), new CommandOutput(EXIT_NOT_STARTED, List.of(), ""));
         }
         var pid = NumberUtils.toInt(line(output.stdout(), 0), -1);
         if (pid == -1) {
@@ -197,12 +193,12 @@ public class LinuxProcessHelper implements IProcessHelper {
             // non-KDE desktop, no X11 display on Wayland, a missing host binary behind the Flatpak shim),
             // so keep it rather than discarding it into a silent empty Optional.
             toolStatus.put(tool, command + ": " + output.failureDetail());
-            return Optional.empty();
+            return new WindowAnswer(Optional.empty(), output);
         }
         toolStatus.put(tool, "resolved the focused window (pid " + pid + ")");
         var windowClass = withClass ? StringUtils.trimToNull(line(output.stdout(), 1)) : null;
         var windowName = StringUtils.trimToNull(line(output.stdout(), withClass ? 2 : 1));
-        return Optional.of(new ActiveWindow(pid, processName(pid), flatpakAppId(pid), windowClass, windowName));
+        return new WindowAnswer(Optional.of(new ActiveWindow(pid, processName(pid), flatpakAppId(pid), windowClass, windowName)), output);
     }
 
     private Optional<ActiveWindow> queryHyprlandWindow(Tool tool, String command) {
@@ -347,7 +343,7 @@ public class LinuxProcessHelper implements IProcessHelper {
         if (isHyprlandSession()) {
             return new WindowTool(WindowTool.Kind.HYPRCTL, Tool.HyprCtl.command());
         }
-        if (StringUtils.containsIgnoreCase(System.getenv("XDG_CURRENT_DESKTOP"), "KDE")) {
+        if (isKdeSession()) {
             return new WindowTool(WindowTool.Kind.KDOTOOL, Tool.KDoTool.command());
         }
         return new WindowTool(WindowTool.Kind.XDOTOOL, Tool.XDoTool.command());
@@ -364,9 +360,12 @@ public class LinuxProcessHelper implements IProcessHelper {
                 || StringUtils.containsIgnoreCase(System.getenv("XDG_CURRENT_DESKTOP"), "Hyprland");
     }
 
+    private static boolean isKdeSession() {
+        return StringUtils.containsIgnoreCase(System.getenv("XDG_CURRENT_DESKTOP"), "KDE");
+    }
+
     private static final long WARN_LOG_INTERVAL_MS = 5L * 60 * 1000;
     private volatile long lastNoToolWarnAt;
-    private volatile boolean desktopNotified;
 
     /**
      * Focus volume and the other focused-window features need a helper that can name the focused window.
@@ -378,26 +377,24 @@ public class LinuxProcessHelper implements IProcessHelper {
      * an installation problem. Hyprland's is a compositor-specific API, not a Wayland protocol, so it says
      * nothing about wlroots compositors in general.
      *
-     * <p>Reaching that conclusion used to be impossible from the outside, because the failure was silent in
-     * exactly the case that matters: the old check only complained when <em>no tool was installed</em>, and
-     * inside the Flatpak both are always installed (kdotool is bundled, xdotool is a {@code flatpak-spawn}
-     * shim) - so a GNOME-Wayland user got no log line, no notification and a bare "Could not read the focused
-     * app" in the UI (#151). Warn on the resolution failing instead, and quote what each tool actually said.
+     * <p>A tool being installed says nothing: inside the Flatpak kdotool is bundled and xdotool is a
+     * {@code flatpak-spawn} shim, so both are there on every desktop (#151). So this goes by the resolution failing,
+     * and quotes what each tool actually said. The log has every failure (throttled); the desktop popup waits until
+     * {@link FocusFailures} says it isn't a passing one.
      */
     private void warnFocusUnavailable() {
         var now = System.currentTimeMillis();
         if (now - lastNoToolWarnAt > WARN_LOG_INTERVAL_MS) {
             lastNoToolWarnAt = now;
-            log.warn("Could not resolve the focused window - focus volume and the focused-app features cannot work. "
+            log.warn("Could not resolve the focused window - focus volume and the focused-app features need it. "
                     + "{}. Tools: {}. Focused-window detection needs KDE Plasma (kdotool, bundled with the "
                     + ".deb/AppImage/Flatpak), Hyprland (hyprctl) or an X11 session (xdotool); other Wayland "
                     + "sessions such as GNOME expose no API for it. See pcpanel.app/linux.", describeSession(), describeTools());
         }
-        if (!desktopNotified) {
-            desktopNotified = true;
-            sendDesktopNotification("PCPanel: focused-app control unavailable",
-                    "The focused window could not be resolved on this desktop. Focus volume needs KDE Plasma, "
-                            + "Hyprland or an X11 session; see the log for details.");
+        if (kdotoolReportedNoWindow()) {
+            focusFailures.inconclusive();
+        } else if (focusFailures.failed(System.nanoTime())) {
+            sendDesktopNotification("PCPanel: focused-app control unavailable", unavailableReason());
         }
     }
 
@@ -460,8 +457,12 @@ public class LinuxProcessHelper implements IProcessHelper {
             return Optional.of("No window is focused right now, so there is no focused app to control. "
                     + "Focus a window and try again.");
         }
-        return Optional.of(focusUnavailableReason(env("XDG_CURRENT_DESKTOP"), System.getenv("DISPLAY"),
-                toolDetail(Tool.KDoTool), toolDetail(Tool.XDoTool), toolDetail(Tool.HyprCtl)));
+        return Optional.of(unavailableReason());
+    }
+
+    private String unavailableReason() {
+        return focusUnavailableReason(env("XDG_CURRENT_DESKTOP"), System.getenv("DISPLAY"),
+                toolDetail(Tool.KDoTool), toolDetail(Tool.XDoTool), toolDetail(Tool.HyprCtl));
     }
 
     static String focusUnavailableReason(String desktop, @Nullable String x11Display, String kdotoolDetail,
@@ -528,15 +529,28 @@ public class LinuxProcessHelper implements IProcessHelper {
     private static final int MAX_STDERR_CHARS = 400;
     private static final int EXIT_TIMED_OUT = -1;
     private static final int EXIT_INTERRUPTED = -2;
+    private static final int EXIT_NOT_STARTED = -3;
+    private static final String NO_WINDOW_REPORTED = "no window reported";
 
     /**
-     * Runs a helper and keeps everything needed to explain a failure: stdout, the exit code, and stderr.
-     * stderr used to be discarded, which is precisely why a non-working tool looked identical to a working
-     * one that found no window.
+     * Runs a helper and keeps everything needed to explain a failure: stdout, the exit code, and stderr, which is
+     * what tells a non-working tool from a working one that found no window.
      */
     CommandOutput run(String... cmd) throws IOException {
+        return output(() -> processHelper.run(Duration.ofMillis(COMMAND_TIMEOUT_MS), ProcessHelper.PARSEABLE_OUTPUT, cmd));
+    }
+
+    private CommandOutput runKdotool(String... cmd) throws IOException {
+        return output(() -> Kdotool.run(processHelper, Duration.ofMillis(COMMAND_TIMEOUT_MS), ProcessHelper.PARSEABLE_OUTPUT, cmd));
+    }
+
+    private interface Execution {
+        ProcessHelper.Result run() throws IOException, InterruptedException;
+    }
+
+    private static CommandOutput output(Execution execution) throws IOException {
         try {
-            var result = processHelper.run(Duration.ofMillis(COMMAND_TIMEOUT_MS), ProcessHelper.PARSEABLE_OUTPUT, cmd);
+            var result = execution.run();
             var stderr = StringUtils.abbreviate(StringUtils.trimToEmpty(String.join(" ", result.stderr())), MAX_STDERR_CHARS);
             if (result.timedOut()) {
                 return new CommandOutput(EXIT_TIMED_OUT, List.of(), stderr); // A killed tool's partial answer is not one.
@@ -550,12 +564,18 @@ public class LinuxProcessHelper implements IProcessHelper {
 
     /** A helper invocation's full outcome — stdout is the answer, the rest is why there wasn't one. */
     record CommandOutput(int exitCode, List<String> stdout, String stderr) {
+        /** The tool refused the chain because it doesn't know {@code getwindowclassname}, rather than failing for any other reason. */
+        boolean lacksWindowClass() {
+            return exitCode != 0 && StringUtils.containsIgnoreCase(stderr, "unknown command: getwindowclassname");
+        }
+
         /** Why this invocation produced nothing usable, phrased for a log line or a bug report. */
         String failureDetail() {
             var reason = switch (exitCode) {
                 case EXIT_TIMED_OUT -> "timed out after " + COMMAND_TIMEOUT_MS + "ms";
                 case EXIT_INTERRUPTED -> "interrupted";
-                case 0 -> "no window reported";
+                case EXIT_NOT_STARTED -> "could not be started";
+                case 0 -> NO_WINDOW_REPORTED;
                 default -> "exit " + exitCode;
             };
             return StringUtils.isBlank(stderr) ? reason : reason + " - " + stderr;

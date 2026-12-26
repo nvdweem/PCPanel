@@ -93,7 +93,9 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
   and `packaging/linux/check-glibc.sh` (via `GLIBC_MAX` in the AppImage step) fails the build if anything
   needs more than 2.35. `LinuxProcessHelper` prefers a `kdotool` sibling of its
   own binary over the `PATH` lookup; `xdotool` is only an optional non-KDE-X11 fallback (kdotool covers
-  X11, so the two are never both required). Inside the Flatpak, kdotool runs in the sandbox and drives
+  X11, so the two are never both required). Every kdotool call goes through `Kdotool.run`, one at a time: each loads a
+  script into KWin, and overlapping calls lose theirs. Focus lookups asked for at the same time share one (`SharedLookup`),
+  so they never line up. Inside the Flatpak, kdotool runs in the sandbox and drives
   the host KWin over D-Bus (`--talk-name=org.kde.KWin`); `kdotool-wrapper.sh` points its `TMPDIR` at the
   host-visible per-app cache dir (`XDG_CACHE_HOME` = `~/.var/app/<id>/cache`, identity-mapped into the
   sandbox — *not* `$HOME`, which is an unbacked overlay) so the host KWin can read the temp KWin script

@@ -2,15 +2,18 @@ package com.getpcpanel.integration.program.platform.linux;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.integration.program.WindowFocuser;
 import com.getpcpanel.platform.LinuxBuild;
+import com.getpcpanel.platform.process.Kdotool;
 import com.getpcpanel.platform.process.LinuxProcessHelper;
 import com.getpcpanel.platform.process.LinuxProcessHelper.WindowTool;
 import com.getpcpanel.util.ExeNames;
@@ -67,14 +70,14 @@ class LinuxWindowFocuser implements WindowFocuser {
             return Result.NOT_RUNNING;
         }
         if (minimizeIfFocused) {
-            var active = run(tool.command(), "getactivewindow");
+            var active = run(tool, "getactivewindow");
             var activeWindow = active == null || active.stdout().isEmpty() ? null : active.stdout().getFirst().strip();
-            if (windows.contains(activeWindow) && succeeded(run(tool.command(), "windowminimize", activeWindow))) {
+            if (windows.contains(activeWindow) && succeeded(run(tool, "windowminimize", activeWindow))) {
                 return Result.MINIMIZED;
             }
         }
         for (var window : windows) {
-            if (succeeded(run(tool.command(), "windowactivate", window))) {
+            if (succeeded(run(tool, "windowactivate", window))) {
                 return Result.FOCUSED;
             }
         }
@@ -82,12 +85,12 @@ class LinuxWindowFocuser implements WindowFocuser {
     }
 
     private boolean hyprlandFocus(WindowTool tool, String classRegex) {
-        var answer = run(tool.command(), "dispatch", "focuswindow", "class:" + classRegex);
+        var answer = run(tool, "dispatch", "focuswindow", "class:" + classRegex);
         return answer != null && answer.stdout().contains("ok");
     }
 
     private List<String> search(WindowTool tool, String classRegex) {
-        var search = run(tool.command(), "search", "--class", classRegex);
+        var search = run(tool, "search", "--class", classRegex);
         return search == null ? List.of() : search.stdout().stream().map(String::strip).filter(StringUtils::isNotEmpty).toList();
     }
 
@@ -114,9 +117,10 @@ class LinuxWindowFocuser implements WindowFocuser {
         return result != null && result.succeeded();
     }
 
-    private @Nullable ProcessHelper.Result run(String... command) {
+    private @Nullable ProcessHelper.Result run(WindowTool tool, String... arguments) {
+        var command = ArrayUtils.addFirst(arguments, tool.command());
         try {
-            return processes.run(TIMEOUT, command);
+            return tool.kind() == WindowTool.Kind.KDOTOOL ? Kdotool.run(processes, TIMEOUT, Map.of(), command) : processes.run(TIMEOUT, command);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;

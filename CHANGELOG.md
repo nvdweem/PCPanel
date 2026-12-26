@@ -56,6 +56,7 @@
 - (Linux, Flatpak) On Wayland, the *Keystroke* action, typed text and the *Mute* media key work, and notification lights on a window title or a taskbar flash work for apps that run through XWayland. KDE Plasma asks for permission to *Control input devices* when PCPanel sends a key; choose *Approve*.
 - (Linux, Flatpak) PCPanel's Flatpak repository is signed, so an install for all users (made without `--user`) updates without root. If yours fails with *Can't pull from untrusted non-gpg verified remote*, reinstall it once as described under [Updating](https://pcpanel.app/linux/#updating); your settings are kept.
 - (Linux, Wayland) Play/pause resumes the player it paused when several players are open.
+- (Linux) On KDE Plasma, *focused-app control unavailable* no longer pops up while focus volume works, and turning a focus volume dial no longer skips a step now and then.
 - The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.
 - **Linux: PCPanel can start by itself when you sign in.** The welcome screen asks for it, and you can change it under Settings → General. It works for the Flatpak, the AppImage and the `.deb`.
 - **Linux: easier first setup.** When your PCPanel doesn't show up, the start page says whether it isn't seen or is blocked by Linux, with a button that gives you access to it after Linux asked for your password, and the download page now lists every step from installing to starting.

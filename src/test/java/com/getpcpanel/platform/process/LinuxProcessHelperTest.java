@@ -211,4 +211,13 @@ class LinuxProcessHelperTest {
         assertEquals(before, ProcessHandle.current().children().filter(ProcessHandle::isAlive).map(ProcessHandle::pid).toList(),
                 "the hung tool must be killed, not leaked");
     }
+
+    /** Only a tool that says it doesn't know the subcommand lacks it; any other failure must not cost the window class. */
+    @Test
+    void onlyAnUnknownCommandMeansTheWindowClassIsUnsupported() {
+        assertTrue(new CommandOutput(1, List.of(), "xdotool: Unknown command: getwindowclassname Run 'xdotool help' if you want a command list")
+                .lacksWindowClass());
+        assertFalse(new CommandOutput(1, List.of(), "Error: No such object path '/Scripting/Script2'").lacksWindowClass());
+        assertFalse(new CommandOutput(0, List.of(), "").lacksWindowClass());
+    }
 }
