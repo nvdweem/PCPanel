@@ -67,10 +67,10 @@ function nearBlack(hex: string): boolean {
                   <div class="chips">
                     <pc-bank-tag [serial]="serial()" [index]="f.index"></pc-bank-tag>
                     @for (c of f.chips; track $index) {
-                      <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.label + ' · from base layer — click to edit there' : c.label" (click)="chipClick(f.index, c, $event)">
+                      <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.all + (c.more ? '\n' : ' · ') + 'from base layer — click to edit there' : c.all" (click)="chipClick(f.index, c, $event)">
                         @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
                         @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
-                        <span class="chip-txt">{{ c.label }}</span>
+                        <span class="chip-txt">{{ c.label }}</span>@if (c.more) { <span class="chip-more">+{{ c.more }}</span> }
                       </span>
                     }
                   </div>
@@ -108,10 +108,10 @@ function nearBlack(hex: string): boolean {
           <div class="chips">
             <pc-bank-tag [serial]="serial()" [index]="k.index"></pc-bank-tag>
                     @for (c of k.chips; track $index) {
-              <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.label + ' · from base layer — click to edit there' : c.label" (click)="chipClick(k.index, c, $event)">
+              <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.all + (c.more ? '\n' : ' · ') + 'from base layer — click to edit there' : c.all" (click)="chipClick(k.index, c, $event)">
                 @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
                 @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
-                <span class="chip-txt">{{ c.label }}</span>
+                <span class="chip-txt">{{ c.label }}</span>@if (c.more) { <span class="chip-more">+{{ c.more }}</span> }
               </span>
             }
           </div>
@@ -176,6 +176,7 @@ function nearBlack(hex: string): boolean {
     /* Inherited-from-base-layer chips read as secondary: dashed outline, dimmed, italic label. */
     .chip.base { border-style: dashed; border-color: var(--line-2); background: transparent; opacity: 0.8; }
     .chip.base .chip-txt { font-style: italic; color: var(--text-3); }
+    .chip-more { flex: none; font-size: 8.5px; color: var(--text-3); }
     .chip-tag { font-family: var(--font-mono); font-size: 8px; font-weight: 600; letter-spacing: 0.03em; color: var(--accent); flex: none; }
     .chip-ico { width: 12px; height: 12px; border-radius: 3px; object-fit: contain; flex: none; }
     .chip-txt { font-size: 8.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

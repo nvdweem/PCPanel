@@ -31,10 +31,10 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
           </span>
           <span class="chips">
             @for (c of r.chips; track $index) {
-              <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.label + ' · from base layer' : c.label">
+              <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.all + (c.more ? '\n' : ' · ') + 'from base layer' : c.all">
                 @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
                 @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
-                <span class="chip-txt">{{ c.label }}</span>
+                <span class="chip-txt">{{ c.label }}</span>@if (c.more) { <span class="chip-more">+{{ c.more }}</span> }
               </span>
             }
           </span>
@@ -64,6 +64,7 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
     }
     .chip.base { border-style: dashed; border-color: var(--line-2); background: transparent; opacity: 0.8; }
     .chip.base .chip-txt { font-style: italic; color: var(--text-3); }
+    .chip-more { flex: none; color: var(--text-3); }
     .chip-tag { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.03em; color: var(--accent); flex: none; }
     .chip-ico { width: 13px; height: 13px; border-radius: 3px; object-fit: contain; flex: none; }
     .chip-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2,7 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { Commands, DeviceSnapshotDto } from '../../models/generated/backend.types';
 import { slotCommands, SlotData } from '../../services/banks';
-import { overlayIconImageSrc, processNameOf, shortLabel } from './device-visual.util';
+import { allLabels, overlayIconImageSrc, processNameOf, shortLabel } from './device-visual.util';
 
 /** The Wave Link channel id a command acts on (so its Elgato icon can be looked up), or undefined. */
 function wlChannelIdOf(cmd: Record<string, any>): string | undefined {
@@ -26,9 +26,10 @@ function wlMixIdOf(cmd: Record<string, any>): string | undefined {
 /**
  * One assignment chip. `tag` marks a slot other than the turn (P = single press, PP = double press, H = hold,
  * R = release); the turn chip has no tag but may carry the controlled app's icon. `baseLayer` marks a fallback from the
- * base-layer profile, drawn apart and edited there.
+ * base-layer profile, drawn apart and edited there. `label` is the slot's first action, `more` how many follow it, and
+ * `all` names every one of them, for the tooltip.
  */
-export interface ChipVM { tag?: string; icon?: string; label: string; slot?: 'press' | 'dblpress'; baseLayer?: boolean; }
+export interface ChipVM { tag?: string; icon?: string; label: string; more: number; all: string; slot?: 'press' | 'dblpress'; baseLayer?: boolean; }
 
 /** The chips a control's actions show as: the same on a PCPanel's drawing and in a template device's list. */
 @Injectable({ providedIn: 'root' })
@@ -76,13 +77,14 @@ export class AssignmentChipsService {
   slotChip(active: Commands | undefined, base: Commands | undefined,
            opts: { tag?: string; slot?: 'press' | 'dblpress'; activeOverlay?: string; baseOverlay?: string }): ChipVM | null {
     const data = this.integrations;
+    const rest = (cmds: Commands | undefined) => ({ more: (cmds?.commands?.length ?? 1) - 1, all: allLabels(cmds, data) });
     const activeLabel = shortLabel(active, data);
     if (activeLabel) {
-      return { tag: opts.tag, label: activeLabel, icon: opts.activeOverlay ?? this.commandIcon(active), slot: opts.slot };
+      return { tag: opts.tag, label: activeLabel, ...rest(active), icon: opts.activeOverlay ?? this.commandIcon(active), slot: opts.slot };
     }
     const baseLabel = shortLabel(base, data);
     if (baseLabel) {
-      return { tag: opts.tag, label: baseLabel, icon: opts.baseOverlay ?? this.commandIcon(base), slot: opts.slot, baseLayer: true };
+      return { tag: opts.tag, label: baseLabel, ...rest(base), icon: opts.baseOverlay ?? this.commandIcon(base), slot: opts.slot, baseLayer: true };
     }
     return null;
   }

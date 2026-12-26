@@ -89,4 +89,11 @@ export function shortLabel(cmds: Commands | null | undefined, data: IntegrationD
   return commandTitle(cmds?.commands?.[0], data);
 }
 
+/** Every action of a command list, for its chip's tooltip: one per line, under how they run when there are several. */
+export function allLabels(cmds: Commands | null | undefined, data: IntegrationDataService): string {
+  const titles = (cmds?.commands ?? []).map(c => commandTitle(c, data));
+  if (titles.length < 2) return titles.join('');
+  return [cmds?.type === 'sequential' ? 'In sequence:' : 'All at once:', ...titles.map(t => `• ${t}`)].join('\n');
+}
+
 export type { ColorVisual };
