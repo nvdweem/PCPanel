@@ -166,6 +166,8 @@ input, textarea, select { font-family: inherit; }
 .pc-btn.primary:hover { filter: brightness(1.05); }
 .pc-btn.ghost { background: transparent; }
 .pc-btn.danger { background: var(--err); color: #1A0608; border: none; font-weight: 500; }
+/* The way back from a page, the same on every page. */
+.pc-btn.back { padding: 6px 12px 6px 8px; gap: 6px; text-decoration: none; }
 .pc-btn.icon { padding: 0; width: 34px; height: 34px; }
 
 /* Inset icon button (toolbar gear, back chevron) */

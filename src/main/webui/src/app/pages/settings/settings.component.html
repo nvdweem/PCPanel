@@ -4,8 +4,8 @@
   <!-- ── Left tab rail ──────────────────────────────────────────────────────── -->
   <aside class="rail">
     <div class="back-row">
-      <a class="back" routerLink="/">
-        <pc-icon name="chevron-left" [size]="15"></pc-icon> Back
+      <a class="pc-btn ghost back" routerLink="/" title="Back" aria-label="Back">
+        <pc-icon name="chevron-left" [size]="15"></pc-icon><span>Back</span>
       </a>
       <button class="pc-icon-btn" title="Report a problem" aria-label="Report a problem" (click)="openReport()">
         <pc-icon name="bug" [size]="17" [strokeWidth]="1.8"></pc-icon>

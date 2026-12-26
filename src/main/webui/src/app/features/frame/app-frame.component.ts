@@ -65,7 +65,7 @@ const MANUAL_PROVIDERS = ['deej', 'maple'];
     .frame { display: flex; height: 100%; background: var(--canvas); color: var(--text-1); }
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar { height: 56px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-bottom: 1px solid var(--line-soft); }
-    .back { padding: 6px 12px 6px 8px; margin-right: 4px; gap: 6px; }
+    .back { margin-right: 4px; }
     .name {
       font-family: var(--font-display); font-weight: 600; font-size: 16px; border-bottom: 1.5px dashed var(--raised-line);
       padding-bottom: 1px; cursor: pointer; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
