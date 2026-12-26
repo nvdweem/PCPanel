@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCPanel Community Edition — physical controls for everything on your PC</title>
+<meta name="description" content="Free, open-source community software for MIDI controllers and PCPanel devices: per-app volume, Discord voice, OBS, media keys, lighting and more on real knobs, faders and buttons. Windows, macOS and Linux.">
+<meta property="og:title" content="PCPanel Community Edition">
+<meta property="og:description" content="The community-made app that turns the knobs, faders and buttons of a MIDI controller or PCPanel into physical controls for per-app volume, Discord, OBS, media and more.">
+<meta property="og:image" content="https://pcpanel.app/app-icon.png">
+<meta property="og:url" content="https://pcpanel.app/">
+<link rel="canonical" href="https://pcpanel.app/">
+<meta name="theme-color" content="#0B0C0F">
+<link rel="icon" href="app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="app-icon.png" alt="" width="30" height="30">PCPanel <small>Community Edition</small></a>
+    <nav class="links" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#integrations">Integrations</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#app">The app</a>
+      <a href="#faq">FAQ</a>
+      <a href="/releases/">Releases</a>
+    </nav>
+    <a class="gh-link" href="https://github.com/nvdweem/PCPanel" aria-label="PCPanel Community Edition on GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    <a class="btn btn-primary btn-sm" href="#download">Download</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow">Community project · Free &amp; open source</span>
+        <h1>Real knobs for <em>everything</em> on your PC.</h1>
+        <p class="lead">Give Discord, Spotify and your game each their own dial. Mute your mic with a button, switch OBS scenes, skip a track. Works with your MIDI controller, motor faders and displays included, and with every PCPanel, on Windows, macOS and Linux.</p>
+        <div class="cta">
+          <a class="btn btn-primary" id="hero-dl" href="#download">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+            <span><span id="hero-dl-label">Download</span><small id="hero-dl-sub" hidden></small></span>
+          </a>
+          <a class="btn btn-ghost" id="hero-stable" href="#download" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+            <span><span id="hero-stable-label"></span><small>PCPanel only</small></span>
+          </a>
+          <a class="btn btn-ghost" id="hero-gh" href="https://github.com/nvdweem/PCPanel">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            View on GitHub
+          </a>
+        </div>
+        <div class="ver-line" id="ver-hero"></div>
+      </div>
+
+      <div class="device" aria-hidden="true">
+        <!-- The shadow is a drawing of its own: it never changes, so the moving parts never redraw its blur. -->
+        <svg class="device-shadow" viewBox="0 0 564 530"><rect x="1" y="1" width="313" height="396" rx="28"/><rect x="262" y="158" width="300" height="369" rx="14"/></svg>
+        <svg viewBox="0 0 564 530">
+          <defs>
+            <linearGradient id="chassis" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B1E24"/><stop offset="1" stop-color="#111318"/></linearGradient>
+            <radialGradient id="cap" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#4A4F5B"/><stop offset=".55" stop-color="#23262E"/><stop offset="1" stop-color="#111318"/></radialGradient>
+            <linearGradient id="thumbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A707C"/><stop offset="1" stop-color="#3A3F4B"/></linearGradient>
+            <linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3F4B"/><stop offset="1" stop-color="#23262E"/></linearGradient>
+          </defs>
+          <g transform="translate(-8 -8) scale(.92)">
+          <rect x="10" y="10" width="340" height="430" rx="30" fill="url(#chassis)" stroke="#2A2E37"/>
+
+          <g style="color:#43E06A"><circle class="ring glow wide" cx="130" cy="78" r="32" stroke="currentColor" style="animation-delay:-1s"/><circle class="ring glow" cx="130" cy="78" r="32" stroke="currentColor" style="animation-delay:-1s"/><circle class="ring" cx="130" cy="78" r="32" stroke="currentColor" style="animation-delay:-1s"/></g>
+          <g style="color:#FFB020"><circle class="ring glow wide" cx="230" cy="78" r="32" stroke="currentColor" style="animation-delay:-3s"/><circle class="ring glow" cx="230" cy="78" r="32" stroke="currentColor" style="animation-delay:-3s"/><circle class="ring" cx="230" cy="78" r="32" stroke="currentColor" style="animation-delay:-3s"/></g>
+          <g style="color:#4D8DFF"><circle class="ring glow wide" cx="80" cy="168" r="32" stroke="currentColor" style="animation-delay:-5s"/><circle class="ring glow" cx="80" cy="168" r="32" stroke="currentColor" style="animation-delay:-5s"/><circle class="ring" cx="80" cy="168" r="32" stroke="currentColor" style="animation-delay:-5s"/></g>
+          <g style="color:#F2F2F2"><circle class="ring glow wide" cx="180" cy="168" r="32" stroke="currentColor" style="animation-delay:-2s"/><circle class="ring glow" cx="180" cy="168" r="32" stroke="currentColor" style="animation-delay:-2s"/><circle class="ring" cx="180" cy="168" r="32" stroke="currentColor" style="animation-delay:-2s"/></g>
+          <g style="color:#FF4D6A"><circle class="ring glow wide" cx="280" cy="168" r="32" stroke="currentColor" style="animation-delay:-7s"/><circle class="ring glow" cx="280" cy="168" r="32" stroke="currentColor" style="animation-delay:-7s"/><circle class="ring" cx="280" cy="168" r="32" stroke="currentColor" style="animation-delay:-7s"/></g>
+          <g class="knob-turn" style="animation-delay:-1s"><circle cx="130" cy="78" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="128.5" y="58" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
+          <g class="knob-turn" style="animation-delay:-4s"><circle cx="230" cy="78" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="228.5" y="58" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
+          <g class="knob-turn" style="animation-delay:-2.5s"><circle cx="80" cy="168" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="78.5" y="148" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
+          <g class="knob-turn" style="animation-delay:-5.5s"><circle cx="180" cy="168" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="178.5" y="148" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
+          <g class="knob-turn" style="animation-delay:-0.5s"><circle cx="280" cy="168" r="24" fill="url(#cap)" stroke="#0B0C0F" stroke-width="2"/><rect x="278.5" y="148" width="3" height="13" rx="1.5" fill="#E9EBF0"/></g>
+
+          <rect x="77" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
+          <rect class="fill" x="77" y="250" width="6" height="120" rx="3" fill="#FF4D6A" stroke="#FF4D6A" stroke-opacity=".22" stroke-width="7" style="animation-delay:-1s"/>
+          <g class="thumb" style="animation-delay:-1s"><rect x="62" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
+          <rect x="147" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
+          <rect class="fill" x="147" y="250" width="6" height="120" rx="3" fill="#43E06A" stroke="#43E06A" stroke-opacity=".22" stroke-width="7" style="animation-delay:-3.2s"/>
+          <g class="thumb" style="animation-delay:-3.2s"><rect x="132" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
+          <rect x="217" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
+          <rect class="fill" x="217" y="250" width="6" height="120" rx="3" fill="#4D8DFF" stroke="#4D8DFF" stroke-opacity=".22" stroke-width="7" style="animation-delay:-4.5s"/>
+          <g class="thumb" style="animation-delay:-4.5s"><rect x="202" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
+          <rect x="287" y="250" width="6" height="120" rx="3" fill="#0E0F12" stroke="#23262E"/>
+          <rect class="fill" x="287" y="250" width="6" height="120" rx="3" fill="#D24DFF" stroke="#D24DFF" stroke-opacity=".22" stroke-width="7" style="animation-delay:-2s"/>
+          <g class="thumb" style="animation-delay:-2s"><rect x="272" y="363" width="36" height="14" rx="4" fill="url(#thumbg)" stroke="#0B0C0F"/></g>
+
+          <rect x="150" y="398" width="60" height="26" rx="7" fill="#0E0F12" stroke="#2A2E37"/>
+          <text x="181" y="416" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="12" letter-spacing="3" fill="#FFB020">PC</text>
+          </g>
+
+          <g transform="translate(262 158) scale(1.5)">
+            <rect width="200" height="246" rx="9" fill="url(#chassis)" stroke="#3A3F4B" stroke-width="1.2"/>
+            <!-- encoder with its LED ring -->
+            <circle cx="13.9" cy="46.1" r="1.1" fill="#FF4D4D"/><circle cx="11.1" cy="41.6" r="1.1" fill="#FF4D4D"/><circle cx="10.6" cy="36.2" r="1.1" fill="#FF4D4D"/><circle cx="12.7" cy="31.2" r="1.1" fill="#FF4D4D"/><circle cx="16.8" cy="27.8" r="1.1" fill="#FF4D4D"/><circle cx="22.0" cy="26.5" r="1.1" fill="#FF4D4D"/><circle cx="27.2" cy="27.8" r="1.1" fill="#FF4D4D"/><circle cx="31.3" cy="31.2" r="1.1" fill="#FF4D4D"/><circle cx="33.4" cy="36.2" r="1.1" fill="#2A2E37"/><circle cx="32.9" cy="41.6" r="1.1" fill="#2A2E37"/><circle cx="30.1" cy="46.1" r="1.1" fill="#2A2E37"/>
+            <g class="knob-turn" style="animation-delay:-3s"><circle cx="22" cy="38" r="8" fill="url(#cap)" stroke="#0B0C0F"/><rect x="21.3" y="31.5" width="1.4" height="4.5" rx=".7" fill="#E9EBF0"/></g>
+            <!-- the segment displays and the channel display -->
+            <g font-family="IBM Plex Mono, monospace" font-weight="500" fill="#FFB020">
+              <rect x="55" y="24" width="22" height="14" rx="1.5" fill="#07080A" stroke="#23262E" stroke-width=".6"/><text x="66" y="34.6" text-anchor="middle" font-size="10">04</text>
+              <rect x="86" y="24" width="105" height="14" rx="1.5" fill="#07080A" stroke="#23262E" stroke-width=".6"/><text x="138" y="34.6" text-anchor="middle" font-size="10" letter-spacing="1.5" id="hero-clock">20:41:07</text>
+            </g>
+            <rect x="7" y="55" width="28" height="17" rx="1.5" fill="#1D3B66" stroke="#4D8DFF" stroke-width=".5"/>
+            <g font-family="IBM Plex Mono, monospace" font-size="5.6" font-weight="500" fill="#E9F1FF" text-anchor="middle"><text class="scribble" x="21" y="62.5">Spotify</text><text class="scribble" x="21" y="62.5">Discord</text><text class="scribble" x="21" y="62.5">Game</text><text x="21" y="69">volume</text></g>
+            <!-- buttons -->
+            <rect x="66" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="87" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="108" y="60" width="18" height="10" rx="2" fill="#43E06A" fill-opacity=".85" stroke="#43E06A" stroke-opacity=".25" stroke-width="3"/>
+            <rect x="129" y="60" width="18" height="10" rx="2" fill="#FF5A5A" fill-opacity=".85" stroke="#FF5A5A" stroke-opacity=".25" stroke-width="3"/>
+            <rect x="150" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="171" y="60" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="66" y="83" width="18" height="10" rx="2" fill="#F2C14E" fill-opacity=".85" stroke="#F2C14E" stroke-opacity=".25" stroke-width="3"/>
+            <rect x="87" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="108" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="129" y="83" width="18" height="10" rx="2" fill="#F2C14E" fill-opacity=".85" stroke="#F2C14E" stroke-opacity=".25" stroke-width="3"/>
+            <rect x="150" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="171" y="83" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="54" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="74.5" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="95" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="115.5" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="136" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="156.5" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="177" y="112" width="18" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="57" y="154" width="21" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="82" y="154" width="21" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="57" y="172" width="21" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="82" y="172" width="21" height="10" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="55" y="131" width="24" height="14" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <path d="M4 0 0 3 4 6zM8 0 4 3 8 6z" transform="translate(63 135)" fill="#C7CCD4"/>
+            <rect x="83" y="131" width="24" height="14" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <path d="M0 0 4 3 0 6zM4 0 8 3 4 6z" transform="translate(91 135)" fill="#C7CCD4"/>
+            <rect x="111" y="131" width="24" height="14" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <path d="M1 0h6v6h-6z" transform="translate(119 135)" fill="#C7CCD4"/>
+            <rect x="139" y="131" width="24" height="14" rx="2" fill="#43E06A" fill-opacity=".85" stroke="#43E06A" stroke-opacity=".25" stroke-width="3"/>
+            <path d="M1.5 0 7 3 1.5 6z" transform="translate(147 135)" fill="#0B0C0F"/>
+            <rect x="167" y="131" width="24" height="14" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <path d="M4 0a3 3 0 1 0 .01 0z" transform="translate(175 135)" fill="#C7CCD4"/>
+            <rect x="72" y="195" width="16" height="11" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="72" y="221" width="16" height="11" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="54" y="208" width="16" height="11" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="90" y="208" width="16" height="11" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <rect x="72" y="208" width="16" height="11" rx="2" fill="#4FD1D9" fill-opacity=".85" stroke="#4FD1D9" stroke-opacity=".25" stroke-width="3"/>
+            <rect x="176" y="155" width="14" height="9" rx="2" fill="url(#key)" stroke="#0B0C0F" stroke-width=".6"/>
+            <text x="7" y="90.5" font-family="IBM Plex Sans, sans-serif" font-size="6.6" letter-spacing=".25" fill="#E9EBF0">X TOUCH ONE</text>
+            <!-- motor fader, with the meter beside its upper half -->
+            <rect x="19" y="104" width="4" height="124" rx="2" fill="#07080A" stroke="#23262E" stroke-width=".6"/>
+            <g class="thumb" style="animation-delay:-2.4s"><rect x="11" y="219" width="20" height="13" rx="2" fill="url(#thumbg)" stroke="#0B0C0F"/><rect x="11" y="225" width="20" height="1" fill="#E9EBF0"/></g>
+            <g class="meter"><rect x="36" y="156.5" width="3.5" height="6" rx=".6" fill="#43E06A"/><rect x="36" y="149" width="3.5" height="6" rx=".6" fill="#43E06A"/><rect x="36" y="141.5" width="3.5" height="6" rx=".6" fill="#43E06A"/><rect x="36" y="134" width="3.5" height="6" rx=".6" fill="#43E06A"/><rect x="36" y="126.5" width="3.5" height="6" rx=".6" fill="#43E06A"/><rect x="36" y="119" width="3.5" height="6" rx=".6" fill="#FFB020"/><rect x="36" y="111.5" width="3.5" height="6" rx=".6" fill="#FFB020"/><rect x="36" y="104" width="3.5" height="6" rx=".6" fill="#FF4D6A"/></g>
+            <!-- jog wheel -->
+            <circle cx="147.5" cy="198" r="32" fill="url(#cap)" stroke="#0B0C0F" stroke-width="1.5"/><circle cx="147.5" cy="198" r="26" fill="none" stroke="#0B0C0F" stroke-opacity=".6"/>
+            <g class="jog"><circle cx="147.5" cy="198" r="26" fill="none"/><circle cx="147.5" cy="180" r="5" fill="#111318" stroke="#4A4F5B" stroke-width=".7"/></g>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section id="about" class="band about">
+    <div class="wrap split">
+      <div class="section-head">
+        <span class="eyebrow">Who makes this</span>
+        <h2>Built by the people who use it.</h2>
+      </div>
+      <div class="about-text">
+        <p>It started in 2021 with one <span class="old-site">www.get<b>PCPanel</b>.com</span> user who wanted more from the software that came with the device. Since 2022 it has grown into this community app, with ideas, fixes and testing from the people who use it.</p>
+        <p>Now it grows beyond the PCPanel: any MIDI controller can do the same job. The name stayed, but this is a volunteer project, separate from the company that made and sold PCPanel devices. For orders, warranty or repairs, contact the seller of your device.</p>
+        <p><a href="https://github.com/nvdweem/PCPanel">Follow the project on GitHub →</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">What it does</span>
+        <h2>Your controller, with a brain.</h2>
+        <p>Bind every knob, fader and button to an action. The app turns each movement into a change on your system, instantly.</p>
+      </div>
+      <div class="grid">
+        <div class="card spotlight">
+          <div>
+            <span class="eyebrow">Focus volume</span>
+            <h3>One knob for whatever you're using.</h3>
+            <p>Turn it and it changes the volume of the app in front of you. Click into Spotify and it's Spotify; switch to your game and the same knob turns the game down. No knob to set up per app.</p>
+            <ul>
+              <li>Follows the focused window as you switch</li>
+              <li>Reaches an app's Elgato Wave Link channel</li>
+              <li>Combine it with dedicated knobs for the apps you always want at hand</li>
+            </ul>
+          </div>
+          <div class="focus-demo" aria-hidden="true">
+            <div class="focus-knob"></div>
+            <div class="windows">
+              <div class="win"><i style="--c:#43E06A"></i>Spotify<b>FOCUS</b></div>
+              <div class="win"><i style="--c:#7C8CFF"></i>Discord<b>FOCUS</b></div>
+              <div class="win"><i style="--c:#FF4D6A"></i>Your game<b>FOCUS</b></div>
+            </div>
+          </div>
+        </div>
+        <div class="card spotlight">
+          <div>
+            <span class="eyebrow">MIDI controllers</span>
+            <h3>It answers back.</h3>
+            <p>A control surface shows what it controls. Change Spotify's volume on your PC and the motor fader moves along; mute Discord and the button lights up.</p>
+            <ul>
+              <li>Motor faders, LED rings and meters follow the real level</li>
+              <li>Displays name the app, the Discord member or any text you choose</li>
+              <li>Button lights show mute, play, recording and more</li>
+              <li>The Behringer X-TOUCH ONE is built in; the template builder learns your own controller</li>
+            </ul>
+          </div>
+          <div class="midi-demo" aria-hidden="true">
+            <div class="strip" style="--c:#43E06A;--d:-1s"><b>Spotify</b><span class="track"><i></i></span><em>MUTE</em></div>
+            <div class="strip muted" style="--c:#7C8CFF;--d:-3.2s"><b>Discord</b><span class="track"><i></i></span><em>MUTE</em></div>
+            <div class="strip" style="--c:#FF4D6A;--d:-4.5s"><b>Game</b><span class="track"><i></i></span><em>MUTE</em></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div>
+          <h3>Per-app volume</h3>
+          <p>A physical dial for Discord, Spotify, your game and your browser. Press a button to pick another playing app for a dial.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></div>
+          <h3>Mic &amp; devices</h3>
+          <p>Set any input or output level, mute with a press, push-to-talk on release, and switch your default playback device.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg></div>
+          <h3>Discord voice</h3>
+          <p>Mute, deafen, join a channel or share your screen. Step through the people in your voice channel and set how loud you hear each one.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg></div>
+          <h3>Streaming</h3>
+          <p>Switch OBS scenes, mute sources, start the stream or recording with a button that lights while it runs, and drive Voicemeeter, Wave Link and Sonar mixes.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+          <h3>RGB that means something</h3>
+          <p>Per-control colors and effects, a music visualizer, mute colors, even a CPU or GPU sensor on a knob.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg></div>
+          <h3>Profiles</h3>
+          <p>Separate setups for gaming, streaming and work. Switch from a button, a dial, or automatically when an app takes focus.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></div>
+          <h3>Media &amp; shortcuts</h3>
+          <p>Play, pause and skip, send any keystroke or shortcut, or launch and close a program.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M7 11h6"/></svg></div>
+          <h3>On-screen overlay</h3>
+          <p>See the level as you turn a knob. The app lives in your tray or menu bar and stays out of your way.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c4 0 6-16 16-16"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="4" r="1.5"/></svg></div>
+          <h3>Fine control</h3>
+          <p>Response curves, no volume jumps when a level changed elsewhere, and separate press, double-press, hold and release actions.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="12" width="18" height="9" rx="1.5"/><path d="M7 16.5h6"/></svg></div>
+          <h3>Banks</h3>
+          <p>Give controls several sets of actions and switch them all with one button: the fader and its mute go from your game to your chat together.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2.2 2.2 0 0 0 4 0"/></svg></div>
+          <h3>Notifications</h3>
+          <p>Let a control light up or blink for a new message, a flashing taskbar button or a live microphone, or show it on a display.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></div>
+          <h3>Share your setup</h3>
+          <p>Start from a ready-made setup, or share your own profile or controller template with others. Passwords and tokens stay with you.</p>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 3 1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M19 15v6M16 18h6"/></svg></div>
+          <h3>Let your AI agent set it up</h3>
+          <p>Ask Claude Code, Codex, Gemini CLI or another agent on your computer to put Spotify on the third knob, make a gaming profile or build a template for your MIDI controller. It is off until you switch it on, you allow each agent yourself, and PCPanel asks you before anything that runs a program is added.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="integrations" class="band">
+    <div class="wrap split">
+      <div class="section-head">
+        <span class="eyebrow">Integrations</span>
+        <h2>Plays well with the apps you already use.</h2>
+        <p>Connect once in Settings and their controls show up in the action menu, ready to put on a knob or button.</p>
+      </div>
+      <div>
+        <div class="chips">
+          <span class="chip"><i></i>OBS Studio</span>
+          <span class="chip"><i></i>Discord</span>
+          <span class="chip"><i></i>Voicemeeter</span>
+          <span class="chip"><i></i>Elgato Wave Link</span>
+          <span class="chip"><i></i>Elgato Stream Deck</span>
+          <span class="chip"><i></i>SteelSeries Sonar</span>
+          <span class="chip"><i></i>Home Assistant</span>
+          <span class="chip"><i></i>MQTT</span>
+          <span class="chip"><i></i>OSC</span>
+          <span class="chip"><i></i>HTTP requests</span>
+          <span class="chip"><i></i>HWiNFO sensors</span>
+        </div>
+        <p class="chips-note">Map a dial straight into a request with <code>{{ value }}</code>: a Home Assistant light's brightness, an MQTT topic, an OSC fader in your DAW.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="hardware">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Hardware</span>
+        <h2>Use the controller you have.</h2>
+        <p>MIDI controllers, PCPanel devices and serial mixers all run the same actions through the same interface, and you can use several at once.</p>
+      </div>
+      <h3 class="hw-sub">MIDI controllers</h3>
+      <div class="hw hw-midi">
+        <div class="card"><span class="tag">Template included</span><h3>Behringer X-TOUCH ONE</h3><p>Motor fader, display, meter, jog wheel and all of its buttons, in its standard Mackie Control mode. Add it and it shows on screen as it sits on your desk.</p></div>
+        <div class="card"><span class="tag">Template builder</span><h3>Your MIDI controller</h3><p>Move a fader or press a button and the builder adds it. Choose what its lights and displays show, and lay it out like the real thing.</p></div>
+        <div class="card card-ask"><span class="tag">Community</span><h3>Templates and setups</h3><p>Find a template for your controller, or post the one you made for the next person.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups">Browse and share →</a></div>
+      </div>
+      <h3 class="hw-sub">PCPanel</h3>
+      <div class="hw">
+        <div class="card"><span class="tag">USB</span><h3>PCPanel Pro</h3><p>5 knobs, 4 sliders, RGB everywhere.</p></div>
+        <div class="card"><span class="tag">USB</span><h3>PCPanel Mini</h3><p>4 push-knobs with RGB rings.</p></div>
+        <div class="card"><span class="tag">USB</span><h3>PCPanel RGB</h3><p>The original: 4 push-knobs with RGB.</p></div>
+        <div class="card"><span class="tag">Serial</span><h3>PCPanel Maple</h3><p>4 push-knobs, connected over serial.</p></div>
+      </div>
+      <h3 class="hw-sub">Other controllers</h3>
+      <div class="hw hw-other">
+        <div class="card"><span class="tag">Serial <span class="pill">Untested</span></span><h3>Deej</h3><p>The open-source Arduino volume mixer. Pick its serial port and bind each slider like a PCPanel dial.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/new?category=general">Tried it? Tell us how it went →</a></div>
+        <div class="card card-ask"><span class="tag">Your controller?</span><h3>Request support</h3><p>Have a knob box, mixer or button deck the app doesn't know yet? Tell us what it is and how it connects.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/new?category=ideas">Request support for a device →</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="app">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">The app</span>
+        <h2>Click a knob, choose what it does.</h2>
+        <p>Your device on screen, laid out as it sits on your desk. Each control gets its own actions and lights.</p>
+      </div>
+      <div class="gallery">
+        <a class="shot shot-main" href="/img/main-window.png"><img src="/img/main-window.png" width="960" height="860" loading="lazy" alt="The PCPanel editor showing a PCPanel Pro: each knob and slider labeled with what it controls, such as Spotify, Discord and the focused app"></a>
+        <div class="gallery-side">
+          <figure>
+            <a class="shot" href="/img/bind-control-panel.png"><img src="/img/bind-control-panel.png" width="1440" height="1528" loading="lazy" alt="A knob's actions: Spotify's volume on turn, media keys on a press and a double press"></a>
+            <figcaption>Actions for each turn and press</figcaption>
+          </figure>
+          <figure>
+            <a class="shot" href="/img/lighting-panel.png"><img src="/img/lighting-panel.png" width="1440" height="906" loading="lazy" alt="Choosing a slider's light: off, a static color or gradient, a gradient that follows the volume, the audio level, or a sensor"></a>
+            <figcaption>A light for every control</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+  <dialog class="viewer" id="viewer" aria-label="Screenshot">
+    <button type="button" class="viewer-close" aria-label="Close">×</button>
+    <img alt="">
+    <p class="viewer-caption"></p>
+  </dialog>
+
+  <section id="download" class="band">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Download</span>
+        <h2>Get PCPanel Community Edition.</h2>
+        <p>A single native app for Windows, macOS and Linux. No Java needed.</p>
+      </div>
+
+      <div class="dl">
+        <div class="channel" id="channel" role="group" aria-label="Choose a version" hidden>
+          <button type="button" data-channel="preview"><b></b><span>PCPanel and MIDI controllers, with everything on this page. A development build: newest work, tested less.</span></button>
+          <button type="button" data-channel="stable"><b></b><span>For your PCPanel, without MIDI controllers and the other news of the preview. The tested release.</span></button>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Choose your operating system">
+          <button data-os="windows" role="tab"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Windows</button>
+          <button data-os="mac" role="tab"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7 0 0-2.5-1-2.4-4zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>macOS</button>
+          <button data-os="linux" role="tab"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"/></svg>Linux</button>
+        </div>
+
+        <div class="os-panel" data-os="windows" role="tabpanel">
+          <p class="lead">Per-user install, no administrator rights needed. Optionally starts with Windows.</p>
+          <div class="methods">
+            <div class="method">
+              <div class="method-head"><h3>Windows installer</h3><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>Updates itself</span></div>
+              <p>PCPanel tells you about a new version and installs it with one click.</p>
+              <div class="row"><a class="btn btn-primary" id="dl-win" href="/download/windows/">Download for Windows</a></div>
+              <p class="sub">If Windows SmartScreen warns about the installer, choose <b>More info → Run anyway</b>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="os-panel" data-os="mac" role="tabpanel">
+          <p class="lead">Device volume, mute and default device, plus per-app and focused-app volume on macOS 14.4 or newer. The app is not notarized, so macOS asks for a one-time approval the first time it opens. See the <a href="/mac/">macOS notes</a>.</p>
+          <div class="methods">
+            <div class="method">
+              <div class="method-head"><h3>Disk image (.dmg)</h3></div>
+              <p>Pick the one for your Mac's chip.</p>
+              <div class="row">
+                <a class="btn btn-primary" id="dl-mac-arm" href="/download/mac/">Apple Silicon</a>
+                <a class="btn btn-ghost" id="dl-mac-intel" href="/download/mac-intel/">Intel</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="os-panel" data-os="linux" role="tabpanel">
+          <div class="pkgs" role="group" aria-label="Choose a package">
+            <button type="button" data-pkg="flatpak" aria-pressed="true"><b><svg class="logo" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M12 1 2.5 6.2v11.6L12 23l9.5-5.2V6.2zm0 2.6v8.1l-1 .6-6.7-3.9V7.8zm7.4 5v8L12 20.8v-7.9z"/></svg>Flatpak <span class="fact star"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1-5.4-3-5.4 3 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>Recommended</span></b><span>Works on almost every Linux.</span><span class="facts"><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>Updates itself</span></span></button>
+            <button type="button" data-pkg="appimage" aria-pressed="false"><b><svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path transform="rotate(0 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path transform="rotate(45 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path transform="rotate(90 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path transform="rotate(135 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path transform="rotate(180 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path transform="rotate(225 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path transform="rotate(270 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path transform="rotate(315 12 12)" d="M10.3 1h3.4v4h-3.4z"/><path fill-rule="evenodd" d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2zm-1.5 3.8h3V12h3L12 16.9 7.5 12h3z"/></svg>AppImage</b><span>Portable: runs from anywhere.</span><span class="facts"><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>Updates itself</span></span></button>
+            <button type="button" data-pkg="deb" aria-pressed="false"><b><svg class="logo" viewBox="2.9 2.8 11.4 11.4" fill="currentColor" aria-hidden="true"><path stroke="currentColor" stroke-width=".35" transform="translate(0 -1036.36)" d="m8.838 1050.33c-.644-.107-1.567-.472-2.139-.845-1.256-.819-2.077-1.729-2.584-2.865-.169-.378-.261-.67-.524-1.667-.066-.248-.147-.521-.181-.606-.058-.145-.06-.193-.035-.676.024-.458.101-1.079.143-1.144.008-.012.027-.016.042-.01.051.031.099-.11.145-.431.026-.176.066-.36.089-.41.024-.05.063-.159.088-.243.058-.194.137-.342.381-.718.107-.165.219-.345.248-.4.034-.064.071-.096.106-.089.033.01.087-.035.145-.111.248-.328 1.417-1.294 1.525-1.261.03.01.153-.032.274-.09.219-.106.316-.13.316-.08 0 .015-.032.047-.07.073-.068.045-.067.046.039.021.06-.014.162-.034.226-.044.079-.013.111-.032.1-.059-.01-.024.013-.047.056-.058.108-.028.276-.024.276.01 0 .037-.096.074-.172.067-.052-.01-.055 0-.016.025.039.026.039.031.003.032-.024 0-.036.01-.027.018.01.01.075-.011.145-.045.07-.034.198-.077.285-.095.107-.022.158-.047.158-.079 0-.04.05-.044.383-.027.211.011.529.043.707.071.324.051.324.051.444-.016.145-.08.377-.09.439-.02.022.026.084.069.137.095.086.043.092.043.056 0-.069-.08 0-.078.267.01.862.277 1.566.771 2.087 1.466.124.165.131.239.014.139l-.067-.057.051.096c.028.053.051.112.051.132 0 .02.083.166.184.324.228.358.292.478.277.522-.007.019-.108-.107-.225-.28-.117-.173-.29-.406-.385-.518-.141-.167-.178-.196-.207-.16-.019.024-.067.048-.105.053l-.07.01.069.13c.038.071.074.115.08.098.033-.095.186.03.256.208.023.058.083.177.134.265.051.088.086.166.078.173-.008.01-.054-.016-.103-.053l-.089-.067.061.1c.033.055.089.122.124.149.044.034.064.087.066.171.004.154.095.335.145.288.078-.075.094-.028.074.216-.014.18-.007.299.027.425.052.191.041.238-.035.149-.048-.057-.049-.057-.027 0 .046.127.081.316.071.39-.018.139-.072.081-.091-.097l-.018-.173-.005.184c-.003.101-.028.297-.055.436-.028.139-.042.309-.032.38.019.135.006.14-.112.044-.048-.039-.056-.032-.089.086-.028.099-.027.155.001.237.02.06.032.14.026.179-.014.09-.089.118-.089.033 0-.107-.042-.069-.172.155-.35.603-.904 1.071-1.532 1.291-.37.13-.618.178-1.035.201l-.376.021.186.055c.15.044.238.051.454.034.283-.022.616-.081.767-.136.06-.022.101-.023.122-.01.049.047-.387.232-.646.274-.44.071-1.03-.01-1.55-.203-.353-.134-.877-.482-.797-.53.015-.01.115.037.221.101.136.083.194.104.194.073 0-.059.02-.056.128.018.098.067.398.191.615.254.236.069.145-.015-.172-.156-1-.448-1.417-.896-1.624-1.751-.076-.313.005-1 .144-1.216.035-.055.064-.122.064-.149 0-.119.207-.434.419-.637.374-.359.763-.508 1.268-.486.244.011.348.031.551.109.23.088.52.272.432.274-.021.001-.112-.029-.203-.065-.138-.055-.227-.066-.541-.068-.441 0-.656.058-.97.27-.445.3-.692.646-.78 1.091-.059.298-.061.381-.015.677.026.17.045.22.078.208.028-.01.043.01.043.041 0 .106.24.534.406.726.4.461 1.047.755 1.66.755.318 0 .576-.059.813-.185.095-.051.215-.113.267-.138.182-.089.295-.19.427-.383.073-.107.153-.195.178-.195.036 0 .034.015-.008.083-.14.221.188-.181.358-.439l.19-.289-.021-.19c-.02-.182-.017-.194.074-.285.088-.088.096-.114.106-.351.009-.211.003-.255-.036-.255-.036 0-.052-.056-.067-.241-.021-.245-.228-1.067-.276-1.096-.015-.01-.055-.088-.09-.176-.118-.297-.324-.583-.646-.894-.463-.448-1.046-.794-1.597-.947-.469-.13-1.264-.083-1.831.109-.277.094-.549.218-.595.271-.021.024-.051.036-.067.027-.017-.01-.012-.037.011-.064.104-.121-.242.1-.465.297-.135.119-.25.219-.256.224-.006.01.02 0 .058-.01.063-.016.066-.011.032.05-.022.039-.137.111-.277.172-.236.103-.389.216-.511.378-.048.065-.051.079-.013.064.027-.01.049-.01.049.014 0 .086-.081.182-.202.238-.267.124-.735.788-.986 1.397-.112.272-.11.262-.049.262.064 0 .06.07-.028.445-.128.546-.128.529.011 1.297.17.936.269 1.249.458 1.443.044.045.087.142.107.239.023.116.061.193.133.265.066.066.088.107.062.116-.049.017.105.239.247.353.071.058.124.077.181.066.125-.023.253.046.448.243.203.205.224.26.089.241-.087-.012-.089-.01-.046.053.025.036.115.123.202.192.121.098.152.14.137.186-.022.066.041.128.182.18.088.032.116.101.05.122-.02.01.103.128.274.271.192.16.321.248.34.231.049-.045.111-.032.112.024.001.062.056.126.255.299.126.109.157.123.234.102.07-.019.115-.01.214.058.198.129.318.18.421.18.101 0 .116.028.063.122-.028.05-.022.058.042.058.041 0 .156.027.256.06.228.075.322.08.265.014-.084-.098.005-.071.306.091.421.226.633.252 1.471.179.124-.011.164-.01.164.026 0 .026-.108.065-.305.111-.26.06-.398.072-.931.078-.42.01-.707-.01-.871-.033z"/></svg>.deb</b><span>For Debian, Ubuntu and Mint.</span></button>
+          </div>
+          <ol class="howto" data-pkg="flatpak">
+            <li>
+              <h3>Install PCPanel</h3>
+              <p>Open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter. Answer its questions with <b>y</b>.</p>
+              <div class="cmd"><code id="fp-stable">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.stable.flatpakref</code><button data-copy="fp-stable">Copy</button></div>
+              <div id="fp-other"><p>Development snapshots instead:</p><div class="cmd"><code id="fp-snap">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref</code><button data-copy="fp-snap">Copy</button></div></div>
+            </li>
+            <li>
+              <h3>Allow it to use your PCPanel</h3>
+              <p>Needed once. Linux asks for your password and shows nothing while you type it.</p>
+              <div class="cmd"><code id="fp-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="fp-udev">Copy</button></div>
+            </li>
+            <li>
+              <h3>Start PCPanel</h3>
+              <p>Find it in your applications menu. Not there yet? Use this once:</p>
+              <div class="cmd"><code id="fp-run">setsid -f flatpak run com.getpcpanel.PCPanel</code><button data-copy="fp-run">Copy</button></div>
+            </li>
+          </ol>
+          <ol class="howto" data-pkg="appimage" hidden>
+            <li>
+              <h3>Download PCPanel</h3>
+              <p>Keep the file: it is the app itself.</p>
+              <a class="btn btn-primary" id="dl-appimage" href="/download/appimage/">Download the AppImage</a>
+            </li>
+            <li>
+              <h3>Allow it to use your PCPanel</h3>
+              <p>Open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter. Needed once; it asks for your password and shows nothing while you type it.</p>
+              <div class="cmd"><code id="ai-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="ai-udev">Copy</button></div>
+            </li>
+            <li>
+              <h3>Start PCPanel</h3>
+              <p>Paste this in the terminal too.</p>
+              <div class="cmd"><code id="ai-cmd">cd "$(xdg-user-dir DOWNLOAD)" &amp;&amp; chmod +x PCPanel-*.AppImage &amp;&amp; setsid -f ./PCPanel-*.AppImage</code><button data-copy="ai-cmd">Copy</button></div>
+            </li>
+          </ol>
+          <ol class="howto" data-pkg="deb" hidden>
+            <li>
+              <h3>Download PCPanel</h3>
+              <p>It also gives you access to your PCPanel.</p>
+              <a class="btn btn-primary" id="dl-deb" href="/download/deb/">Download the .deb</a>
+            </li>
+            <li>
+              <h3>Install it</h3>
+              <p>Open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter.</p>
+              <div class="cmd"><code id="deb-cmd">cd "$(xdg-user-dir DOWNLOAD)" &amp;&amp; sudo apt install ./pcpanel_*_amd64.deb</code><button data-copy="deb-cmd">Copy</button></div>
+            </li>
+            <li>
+              <h3>Start PCPanel</h3>
+              <p>Find it in your applications menu.</p>
+            </li>
+          </ol>
+          <p class="pkg-help">Is your PCPanel not found, or is there no <code>flatpak</code> command? See the <a href="/linux/">Linux guide</a>.</p>
+        </div>
+
+        <div class="dl-foot">
+          <span class="mono" id="ver">Looking up the latest release…</span>
+          <span>What changed in each version, and older downloads: <a href="/releases/">releases</a>.</span>
+        </div>
+      </div>
+
+      <div class="feedback">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <div>
+          <h3>Tell us how it goes</h3>
+          <p>PCPanel Community Edition grows with its users' feedback. Share an idea or ask a question in the discussions. Ran into a bug? <b>Report a problem</b> in the app fills in the details for you.</p>
+        </div>
+        <div class="feedback-actions">
+          <a class="btn btn-ghost" href="https://github.com/nvdweem/PCPanel/discussions">Discussions</a>
+          <a class="btn btn-ghost" href="https://github.com/nvdweem/PCPanel/issues/new/choose">Report a bug</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="trust">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Open by design</span>
+        <h2>Yours, and only yours.</h2>
+      </div>
+      <div class="trust">
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+          <h3>Private</h3>
+          <p>No account to sign up for. Your profiles and settings are stored on your own computer.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></div>
+          <h3>Free and open source</h3>
+          <p>Free to use, with all of its code on <a href="https://github.com/nvdweem/PCPanel">GitHub</a> for anyone to read or improve.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></svg></div>
+          <h3>Shaped by its users</h3>
+          <p>New features and fixes come from what its users ask for. Your <a href="https://github.com/nvdweem/PCPanel/discussions/categories/ideas">ideas</a> are welcome.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">FAQ</span>
+        <h2>Good to know.</h2>
+      </div>
+      <details>
+        <summary>Is this the official PCPanel software?</summary>
+        <div><p>No. It is the community's own continuation of the app, made by volunteers. The company behind the PCPanel devices (formerly at getpcpanel.com) has no part in it, and this project does not make or sell hardware.</p></div>
+      </details>
+      <details>
+        <summary>Do I need a PCPanel?</summary>
+        <div><p>No. A MIDI controller works on its own, and so does a serial mixer. The name comes from the device the app was first made for.</p></div>
+      </details>
+      <details>
+        <summary>How do I set up my MIDI controller?</summary>
+        <div><p>Click <b>+</b> next to your devices, choose <b>MIDI</b> and pick your controller. For an X-TOUCH ONE choose its template. For another controller choose <b>New template</b> and click <b>Add and edit</b>: in the template builder, <b>Learn from device</b> adds each control you move or press.</p></div>
+      </details>
+      <details>
+        <summary>How do I let an AI agent set up PCPanel?</summary>
+        <div><p>Switch it on under <b>Settings → Agents (MCP)</b> and click <b>Connect</b> next to your agent, or give the address there to another agent on your computer. The agent then opens a page where you allow it. It doesn't get to see your passwords and tokens, and you can remove it again at any time.</p></div>
+      </details>
+      <details>
+        <summary>How do I move over from the official PCPanel app?</summary>
+        <div>
+          <p>On first launch the app finds your official profile and offers to import it. To do it by hand, copy the settings file:</p>
+          <pre>from:  %localappdata%\PCPanel Software\save.json
+to:    %userprofile%\.pcpanel\profiles.json</pre>
+        </div>
+      </details>
+      <details>
+        <summary>Can it control apps that run as administrator?</summary>
+        <div><p>Yes. The Windows installer can start PCPanel with administrator rights at sign-in, which lets it reach elevated apps too.</p></div>
+      </details>
+      <details>
+        <summary>Something is broken, or I have an idea.</summary>
+        <div><p>Use <b>Report a problem</b> in the app: it gathers the details that help and opens a prefilled issue. Or go straight to the <a href="https://github.com/nvdweem/PCPanel/issues">issue tracker</a>. Ideas and questions are welcome in the <a href="https://github.com/nvdweem/PCPanel/discussions">discussions</a>.</p></div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>PCPanel Community Edition is a volunteer project. It is not affiliated with the PCPanel hardware company (formerly getpcpanel.com) or with Behringer. Product names belong to their owners.</p>
+    <nav aria-label="Links">
+      <a href="https://github.com/nvdweem/PCPanel">GitHub</a>
+      <a href="/releases/">Releases</a>
+      <a href="https://github.com/nvdweem/PCPanel/issues">Issues</a>
+      <a href="https://github.com/nvdweem/PCPanel/discussions">Discussions</a>
+      <a href="https://github.com/nvdweem/PCPanel/blob/main/CONTRIBUTING.md">Contribute</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="/download/channel.js"></script>
+<script>
+(function () {
+  var REPO = 'nvdweem/PCPanel';
+
+  // ---- Operating system: picks the download tab and the hero button --------------------------------
+  function detectOS() {
+    var s = navigator.userAgent + ' ' + (navigator.platform || '');
+    if (/Android|iPhone|iPad|iPod/i.test(s)) return null; // a phone: no download of its own, show every option
+    if (/Windows|Win64|Win32/i.test(s)) return 'windows';
+    if (/Mac/i.test(s)) return 'mac';
+    if (/Linux|X11|CrOS/i.test(s)) return 'linux';
+    return null;
+  }
+  var OS_NAME = { windows: 'Windows', mac: 'macOS', linux: 'Linux' };
+  function selectOS(os) {
+    document.querySelectorAll('.tabs button').forEach(function (b) {
+      b.setAttribute('aria-selected', String(b.dataset.os === os));
+    });
+    document.querySelectorAll('.os-panel').forEach(function (p) {
+      p.classList.toggle('active', p.dataset.os === os);
+    });
+  }
+  document.querySelectorAll('.tabs button').forEach(function (b) {
+    b.addEventListener('click', function () { selectOS(b.dataset.os); });
+  });
+  // The packages for Linux: one set of steps at a time.
+  document.querySelectorAll('.pkgs button').forEach(function (b, _, all) {
+    b.addEventListener('click', function () {
+      all.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      document.querySelectorAll('.howto').forEach(function (h) { h.hidden = h.dataset.pkg !== b.dataset.pkg; });
+    });
+  });
+  var os = detectOS();
+  selectOS(os || 'windows');
+  if (os) document.getElementById('hero-dl-label').textContent = 'Download for ' + OS_NAME[os];
+  // Windows and Apple Silicon go straight to the file; Linux has several formats, so it opens the tab.
+  var hero = document.getElementById('hero-dl');
+  if (os === 'windows') hero.href = '/download/windows/';
+  else if (os === 'mac') hero.href = '/download/mac/';
+
+  // ---- Copy buttons --------------------------------------------------------------------------------
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      navigator.clipboard.writeText(document.getElementById(btn.dataset.copy).textContent).then(function () {
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
+      });
+    });
+  });
+
+  // ---- The version the download buttons give --------------------------------------------------------
+  // The buttons are the /download/<target>/ short links, which find the file themselves. channel.js picks
+  // the release: until the version this page shows is released, visitors choose between its development
+  // build and the stable release. After that there is one version, and the choice stays hidden.
+  function releaseLink(rel, text) {
+    var a = document.createElement('a');
+    a.href = '/releases/#' + encodeURIComponent(rel.tag_name);
+    a.textContent = text;
+    return a;
+  }
+  function released(rel) {
+    return rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  }
+  function showVersion(rel, label) {
+    var ver = document.getElementById('ver'), date = released(rel);
+    ver.textContent = '';
+    ver.appendChild(releaseLink(rel, label));
+    if (date) ver.appendChild(document.createTextNode(' · ' + date));
+  }
+  function offerChoice(pick) {
+    var stable = pick.stable;
+    var short = { preview: pick.version.split(' ')[0], stable: stable.tag_name.replace(/^v/, '').split('.').slice(0, 2).join('.') };
+    var flatpak = { stable: document.getElementById('fp-stable').textContent, preview: document.getElementById('fp-snap').textContent };
+    var buttons = document.querySelectorAll('.channel button');
+    function choose(channel) {
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.channel === channel)); });
+      document.querySelectorAll('.os-panel a[href^="/download/"]').forEach(function (a) {
+        a.href = a.getAttribute('href').split('?')[0] + (channel === 'stable' ? '?stable' : '');
+      });
+      document.getElementById('fp-stable').textContent = flatpak[channel];
+      if (channel === 'stable') showVersion(stable, stable.tag_name);
+      else showVersion(pick.rel, pick.version);
+    }
+    buttons.forEach(function (b) {
+      b.querySelector('b').textContent = short[b.dataset.channel] + (b.dataset.channel === 'stable' ? ' Stable' : ' Preview');
+      b.addEventListener('click', function () { choose(b.dataset.channel); });
+    });
+    document.getElementById('channel').hidden = false;
+    document.getElementById('fp-other').hidden = true;
+    choose('preview');
+
+    // The two versions side by side at the top, in place of the GitHub button (GitHub is in the header too).
+    var second = document.getElementById('hero-stable');
+    document.getElementById('hero-dl-label').textContent = 'Get ' + short.preview + ' Preview';
+    document.getElementById('hero-dl-sub').textContent = 'PCPanel + MIDI controllers';
+    document.getElementById('hero-stable-label').textContent = 'Get ' + short.stable + ' Stable';
+    second.href = hero.getAttribute('href') + (hero.getAttribute('href').charAt(0) === '/' ? '?stable' : '');
+    hero.addEventListener('click', function () { choose('preview'); });
+    second.addEventListener('click', function () { choose('stable'); });
+    document.getElementById('hero-dl-sub').hidden = second.hidden = false;
+    document.getElementById('hero-gh').hidden = true;
+    document.getElementById('ver-hero').textContent = 'v' + short.preview + ' Preview' + (released(pick.rel) ? ' · released ' + released(pick.rel) : '');
+  }
+  window.pcpanelRelease()
+    .then(function (pick) {
+      if (pick.dev) { offerChoice(pick); return; }
+      showVersion(pick.rel, pick.rel.tag_name);
+      var date = released(pick.rel);
+      document.getElementById('ver-hero').textContent = pick.rel.tag_name + (date ? ' · released ' + date : '');
+    })
+    .catch(function () { document.getElementById('ver').textContent = 'Latest release on GitHub'; });
+})();
+
+// ---- Screenshots open large on the page ----
+(function () {
+  var dlg = document.getElementById('viewer');
+  if (!dlg || !dlg.showModal) return;   // without <dialog>, the links open the image itself
+  var img = dlg.querySelector('img'), cap = dlg.querySelector('.viewer-caption');
+  document.querySelectorAll('#app a.shot').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var src = a.querySelector('img');
+      img.src = a.href; img.alt = src.alt; cap.textContent = src.alt;
+      dlg.showModal();
+    });
+  });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('.viewer-close')) dlg.close(); });
+})();
+
+// ---- Top bar: highlight the section in view ----
+(function () {
+  var links = {};
+  document.querySelectorAll('nav.links a[href^="#"]').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  // Every section, so one without a link (the hero, the download) highlights nothing.
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main > section'));
+  var current = null, queued = false;
+  function update() {
+    queued = false;
+    // The section that holds the line a third of the way down the window; at the very bottom, the last one.
+    var line = window.innerHeight / 3, hit = null;
+    sections.forEach(function (s) { if (s.getBoundingClientRect().top <= line) hit = s; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) hit = sections[sections.length - 1];
+    var a = hit && links[hit.id] || null;
+    if (a === current) return;
+    if (current) current.classList.remove('active');
+    if (a) a.classList.add('active');
+    current = a;
+  }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+  update();
+})();
+</script>
+<script>
+  // The drawings move at 30 frames a second, and only while they are in view.
+  // Left to the browser they redraw at the monitor's rate (240 times a second on some), also when scrolled
+  // away.
+  (function () {
+    if (!window.IntersectionObserver || !document.getAnimations || !window.CSSAnimation) return;
+    var FRAME = 1000 / 30;
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var scenes = Array.prototype.map.call(document.querySelectorAll('.device, .focus-demo, .midi-demo'), function (el) {
+      var moves = el.getAnimations({ subtree: true }).filter(function (a) { return a instanceof CSSAnimation; });
+      moves.forEach(function (a) { a.pause(); });
+      return { el: el, moves: moves, seen: false };
+    });
+    var timer = null, last = 0;
+    function step() {
+      var now = performance.now(), passed = Math.min(now - last, 100);
+      last = now;
+      scenes.forEach(function (s) {
+        if (s.seen) s.moves.forEach(function (a) { a.currentTime += passed; });
+      });
+    }
+    function update() {
+      var run = !still.matches && !document.hidden && scenes.some(function (s) { return s.seen; });
+      if (run && !timer) { last = performance.now(); timer = setInterval(step, FRAME); }
+      else if (!run && timer) { clearInterval(timer); timer = null; }
+    }
+    var watch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { scenes.forEach(function (s) { if (s.el === e.target) s.seen = e.isIntersecting; }); });
+      update();
+    });
+    scenes.forEach(function (s) { watch.observe(s.el); });
+    document.addEventListener('visibilitychange', update);
+    still.addEventListener('change', update);
+  })();
+</script>
+<script>
+  // The drawing's timecode display shows the visitor's own time, changing on the second.
+  (function tick() {
+    var now = new Date();
+    document.getElementById('hero-clock').textContent =
+      [now.getHours(), now.getMinutes(), now.getSeconds()].map(function (n) { return String(n).padStart(2, '0'); }).join(':');
+    setTimeout(tick, 1000 - now.getMilliseconds());
+  })();
+</script>
+</body>
+</html>
