@@ -56,13 +56,13 @@ public class TemplateResource {
     public TemplateCatalogDto catalog(@QueryParam("path") @Nullable String path, @QueryParam("serial") @Nullable String serial,
                                       @QueryParam("control") int control, @QueryParam("slot") @Nullable String slot) {
         var normalized = StringUtils.defaultString(path);
-        return forNotification(slot, () -> new TemplateCatalogDto(normalized, catalog.children(normalized, scope(serial, control, slot, null, null, null))));
+        return forNotification(slot, () -> new TemplateCatalogDto(normalized, catalog.children(normalized, scope(serial, control, slot, null, null, null, null))));
     }
 
     @POST
     @Path("/preview")
     public TemplatePreviewDto preview(TemplatePreviewRequestDto request) {
-        var scope = scope(request.serial(), request.control(), request.slot(), request.min(), request.max(), request.formula());
+        var scope = scope(request.serial(), request.control(), request.slot(), request.min(), request.max(), request.formula(), request.curve());
         var result = forNotification(request.slot(), () -> templates.preview(StringUtils.defaultString(request.source()), scope));
         return new TemplatePreviewDto(result.output(), result.literalTags(), result.error());
     }
@@ -91,7 +91,8 @@ public class TemplateResource {
     static final String NOTIFICATION_SLOT = "notification:";
 
     /** The scope a template of this control's {@code slot} renders in, from the control's saved actions and current position. */
-    private TemplateScope scope(@Nullable String serial, int index, @Nullable String slot, @Nullable Double min, @Nullable Double max, @Nullable String formula) {
+    private TemplateScope scope(@Nullable String serial, int index, @Nullable String slot, @Nullable Double min, @Nullable Double max, @Nullable String formula,
+            @Nullable String curve) {
         if (StringUtils.isBlank(serial)) {
             return TemplateScope.EMPTY;
         }
@@ -109,11 +110,13 @@ public class TemplateResource {
             default -> baseLayer.effectiveDial(serial, profile, control);
         };
         DialValue dial = null;
+        DialValue action = null;
         var stepped = !button && devices.getDevice(serial).map(d -> d.sendsSteps(control)).orElse(false);
         if (!button && profile != null && !stepped) { // a control that sends steps has no position to show
             var setting = baseLayer.effectiveKnobSetting(serial, profile, control);
             var raw = devices.getDevice(serial).map(d -> d.getKnobRotation(control)).orElse(0);
-            dial = new DialValue(setting, curves.forControl(setting), raw);
+            dial = new DialValue(curves.calculatorFor(setting), raw);
+            action = StringUtils.isBlank(curve) ? new DialValue(setting, curves.forControl(setting), raw) : new DialValue(setting, curves.resolve(curve), raw);
         }
         Object value;
         if (stepped) { // what its actions set: the level they read back
@@ -123,9 +126,9 @@ public class TemplateResource {
             value = level == null ? null : kind.equals("overlay") ? (Object) Math.round(level * 100f)
                     : TemplateFunctions.normalize(ValueInterpolator.translate(level, min, max, formula));
         } else if (kind.equals("overlay")) {
-            value = dial == null ? null : Math.round(dial.getValue(null, 0f, 100f));
+            value = dial == null ? null : Math.round(dial.shown(commands, 0f, 100f));
         } else {
-            var position = dial == null ? 1d : dial.getValue(null, 0f, 1f);
+            var position = action == null ? 1d : action.getValue(null, 0f, 1f);
             value = TemplateFunctions.normalize(ValueInterpolator.translate(position, min, max, formula));
         }
         return new TemplateScope(serial, control, button, commands, dial, value, null);

@@ -3,7 +3,7 @@
 ## Layout
 
 - A volume sounds most even on the logarithmic curve (curve in set_control_settings); a control without one is straight.
-- A control has one curve, also when its banks do different things. An action that sends a value can shape it itself with formula, where x comes after the curve.
+- When a control's actions or banks need different curves, give an action its own with curve in its dialParams (linear for a straight one); it goes in place of the control's. An action that sends a value can also shape it with formula, where x comes after the curve.
 - A motor fader on the volume of the focused app moves at every switch of window. An encoder, or a slider without a motor, doesn't.
 - For one fader with several uses, give banks of the same names to the fader and what belongs to it, such as its mute and the jog wheel: they switch together.
 - A knob or slider sets its position as soon as it is touched: at 0% it silences the app or switches the lamp off.

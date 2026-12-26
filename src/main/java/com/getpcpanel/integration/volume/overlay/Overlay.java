@@ -151,7 +151,7 @@ public class Overlay {
         // desktop's native OSD shows the true volume, so the scale doesn't apply there (the setting
         // is disabled in the UI) — always report the real linear level.
         var useLog = save.get().isOverlayUseLog() && !Platform.isLinux();
-        return vol == null ? -1 : useLog ? vol.getValue(null, 0, 1) : vol.value() / 255f;
+        return vol == null ? -1 : useLog ? vol.shown(commands, 0, 1) : vol.value() / 255f;
     }
 
     /**
@@ -168,10 +168,10 @@ public class Overlay {
             if (vol == null) {
                 return;
             }
-            var takeover = barValue(new DialValue(vol.settings(), event.position()), null);
+            var takeover = barValue(new DialValue(vol.settings(), event.position()), event.control().cmd());
             var cai = determineIconImage(event.control());
             var name = takeoverName(cai.name, takeover, save.get().isOverlayTakeoverText());
-            overlay.show(new OverlayContent(barValue(vol, null), cai.icon, name, cai.barColorCss, takeover));
+            overlay.show(new OverlayContent(barValue(vol, event.control().cmd()), cai.icon, name, cai.barColorCss, takeover));
         } catch (Throwable t) {
             log.warn("Overlay failed to show a takeover hint; ignoring (hardware control is unaffected)", t);
         }
@@ -286,7 +286,7 @@ public class Overlay {
             var name = overlayName(setting, slot, detected, (template, derived) -> {
                 var scope = event.templateScope().withName(derived);
                 var stepped = event.vol() == null ? null : event.vol().stepLevel(data);
-                var percent = event.vol() == null ? null : stepped != null ? Math.round(stepped * 100f) : Math.round(event.vol().getValue(null, 0f, 100f));
+                var percent = event.vol() == null ? null : stepped != null ? Math.round(stepped * 100f) : Math.round(event.vol().shown(data, 0f, 100f));
                 return templates.render(template, scope.withValue(percent), () -> template);
             });
             return new CommandAndIcon(data, icon, name, OverlaySlot.hasOwnName(setting, slot), barColorFromLight(event));

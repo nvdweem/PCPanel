@@ -413,7 +413,7 @@ public class FeedbackService {
                 var level = readable.readLevel(serial, index);
                 if (level != null) {
                     var settings = baseLayer.effectiveKnobSetting(serial, profile, index);
-                    return SoftTakeover.positionFor(new DialValue(settings, curves.forControl(settings), 0), command, level);
+                    return SoftTakeover.positionFor(new DialValue(curves.calculatorFor(settings), 0), command, level);
                 }
             }
         }

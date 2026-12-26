@@ -74,7 +74,7 @@ public class CoreTemplateVariables {
             var level = dial.stepLevel(scope.commands());
             return level == null ? null : (long) Math.round(level * 100f);
         }
-        return (long) Math.round(dial.getValue(null, 0f, 100f));
+        return (long) Math.round(dial.shown(scope.commands(), 0f, 100f));
     }
 
     /** Where a dial that isn't being turned stands: the level its actions read back, else what its position gives. */
@@ -96,7 +96,7 @@ public class CoreTemplateVariables {
             return null;
         }
         var settings = baseLayer.get().effectiveKnobSetting(scope.serial(), device.currentProfile(), scope.control());
-        return (long) Math.round(new DialValue(settings, curves.get().forControl(settings), device.getKnobRotation(scope.control())).getValue(null, 0f, 100f));
+        return (long) Math.round(new DialValue(curves.get().calculatorFor(settings), device.getKnobRotation(scope.control())).shown(scope.commands(), 0f, 100f));
     }
 
     private Optional<Device> device(TemplateScope scope) {

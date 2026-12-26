@@ -82,7 +82,8 @@ public class SetupImporter {
 
     /**
      * As above; {@code addCurve} adds a curve the setup carries to the user's library and answers the id it got there
-     * (another when the library holds a different curve of that id), which the controls then use.
+     * (another when the library holds a different curve of that id), which the controls and actions then use. It is only
+     * called for a setup that can be read.
      */
     public Profile apply(DeviceDescriptor descriptor, String text, String name, boolean confirmed, Supplier<LightingConfig> lighting,
             Function<CurveDefinition, String> addCurve) {
@@ -90,8 +91,26 @@ public class SetupImporter {
         if (!parsed.preview().runs().isEmpty() && !confirmed) {
             throw new SetupException("This setup runs programs or sends requests; confirm them first");
         }
-        var profile = new Profile(name, lighting);
         resolveAudioDevices(parsed.controls());
+        fill(new Profile(name, lighting), parsed); // throws for a setup that can't be read, before anything of it is kept
+        var curveIds = new HashMap<String, String>();
+        for (var curve : parsed.curves()) {
+            curveIds.put(curve.id(), addCurve.apply(curve));
+        }
+        for (var params : parsed.controls().findValues(SetupExporter.DIAL_PARAMS)) {
+            if (params instanceof ObjectNode own && curveIds.containsKey(own.path("curve").asText(""))) {
+                own.put("curve", curveIds.get(own.get("curve").asText()));
+            }
+        }
+        var profile = new Profile(name, lighting);
+        fill(profile, parsed);
+        profile.getKnobSettings().values().stream().filter(Objects::nonNull).filter(s -> curveIds.containsKey(s.getCurve()))
+               .forEach(s -> s.setCurve(curveIds.get(s.getCurve())));
+        return profile;
+    }
+
+    /** Puts a setup's actions, settings and notifications in {@code profile}. */
+    private void fill(Profile profile, Parsed parsed) {
         parsed.controls().fields().forEachRemaining(entry -> {
             var index = parsed.ids().indexOf(entry.getKey());
             if (index == null) {
@@ -115,13 +134,6 @@ public class SetupImporter {
             profile.setBankOrder(parsed.bankOrder());
             ProfileBanks.normalize(profile);
         }
-        var curveIds = new HashMap<String, String>();
-        for (var curve : parsed.curves()) {
-            curveIds.put(curve.id(), addCurve.apply(curve));
-        }
-        profile.getKnobSettings().values().stream().filter(Objects::nonNull).filter(s -> curveIds.containsKey(s.getCurve()))
-               .forEach(s -> s.setCurve(curveIds.get(s.getCurve())));
-        return profile;
     }
 
     /** The bank order a setup carries: at most {@value #MAX_BANKS} names; null when it has none. */

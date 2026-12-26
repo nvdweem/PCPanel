@@ -738,6 +738,7 @@ export interface DialActionParameters {
 }
 
 export interface DialCommandParams {
+    curve?: string;
     invert: boolean;
     moveEnd?: number;
     moveStart?: number;
@@ -1408,6 +1409,7 @@ export interface TemplatePreviewDto {
 
 export interface TemplatePreviewRequestDto {
     control: number;
+    curve?: string;
     formula?: string;
     max?: number;
     min?: number;

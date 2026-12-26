@@ -1,5 +1,5 @@
 import { CurveDefinition } from '../../models/generated/backend.types';
-import { curveFn } from '../curves/curve.util';
+import { curveFn, LINEAR_ID } from '../curves/curve.util';
 
 /** Shared input-mapping transfer-curve math, used by both the full editor graph
  *  (command-fields) and the compact header preview (mapping-preview). */
@@ -18,6 +18,8 @@ export interface DialParams {
   moveStart?: number;
   /** amount (0..100) trimmed off the top; end position = 100 - moveEnd */
   moveEnd?: number;
+  /** id of the action's own response curve; without one the control's applies */
+  curve?: string;
 }
 
 /** The control's output range, as percentages — everything the curve produces is squeezed into it. */
@@ -37,6 +39,12 @@ export interface MappingShape {
   /** y of the path at each end, for the dot markers. */
   y0: number;
   y1: number;
+}
+
+/** The curve an action goes through: its own (straight once deleted, as the backend has it), else the control's. */
+export function actionCurve(p: DialParams | null | undefined, control: CurveDefinition | null, library: CurveDefinition[]): CurveDefinition | null {
+  if (!p?.curve) return control;
+  return library.find(c => c.id === p.curve) ?? library.find(c => c.id === LINEAR_ID) ?? null;
 }
 
 const clamp = (v: number): number => Math.max(0, Math.min(100, v ?? 0));

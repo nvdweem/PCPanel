@@ -198,7 +198,7 @@
         "readProperty": {"is": "text", "about": "Property holding the value when the answer is JSON (on a control that sends steps: where it reads the current value)"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }
@@ -212,7 +212,7 @@
         "readProperty": {"is": "text", "about": "Property holding the value when the message is JSON (on a control that sends steps: where it reads the current value)"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }
@@ -224,7 +224,7 @@
         "readAddress": {"is": "text", "about": "OSC address (on a control that sends steps: where it reads the current value)"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }
@@ -245,7 +245,7 @@
         "readAttribute": {"is": "text", "about": "Attribute of that entity; empty is its state. brightness_pct is a light's brightness in %, 0 when it is off"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }
@@ -437,7 +437,8 @@
     "invert": {"is": "yesNo", "about": "Turning up lowers the value", "default": false},
     "moveStart": {"is": "number", "about": "The first so many % of the dial's travel give the lowest value", "min": 0, "max": 100, "default": 0},
     "moveEnd": {"is": "number", "about": "The last so many % of the dial's travel give the highest value", "min": 0, "max": 100, "default": 0},
-    "step": {"is": "number", "about": "On a control that sends steps: change per step in %, 2 when left out", "min": 1, "max": 10}
+    "step": {"is": "number", "about": "On a control that sends steps: change per step in %, 2 when left out", "min": 1, "max": 10},
+    "curve": {"is": "text", "about": "This action's own response curve by id, in place of the control's; empty follows the control. It does nothing on a control that sends steps", "choices": "curves"}
   },
   "position": {
     "start": {"is": "number", "about": "Where it starts, in % of the range", "min": 0, "max": 100},

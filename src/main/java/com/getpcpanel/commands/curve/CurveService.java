@@ -30,7 +30,8 @@ public class CurveService {
         return resolve(setting == null ? null : setting.getCurve());
     }
 
+    /** The control's calculator, in which an action's own curve goes before the control's. */
     public DialValueCalculator calculatorFor(@Nullable KnobSetting setting) {
-        return new DialValueCalculator(setting, forControl(setting));
+        return new DialValueCalculator(setting, forControl(setting), this::resolve);
     }
 }

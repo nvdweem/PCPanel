@@ -7,7 +7,7 @@ import { HttpClient } from '@angular/common/http';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource, StepReading } from './command-catalog';
 import { CommandPickerComponent } from './command-picker.component';
 import { commandIcon, commandLabel } from './command-rows';
-import { mappingCurve, TrimRange } from './mapping-curve.util';
+import { actionCurve, mappingCurve, TrimRange } from './mapping-curve.util';
 import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
 import { appRefLabel } from './app-ref';
@@ -484,6 +484,13 @@ type Cmd = Record<string, any>;
                 <span class="rlabel">Invert direction</span>
                 <pc-toggle [value]="!!command()['dialParams'].invert" (valueChange)="setDial('invert', $event)"></pc-toggle>
               </div>
+              @if (curveLibrary().length) {
+                <div>
+                  <div class="flabel">Response curve</div>
+                  <pc-select title="Response curve of this action" [options]="curveOptions()" [value]="curveChoice()"
+                             (valueChange)="setDial('curve', $event || null)"></pc-select>
+                </div>
+              }
               <div class="map-fields">
                 <div class="pc-field">
                   <div class="pc-field-label">Start</div>
@@ -538,7 +545,7 @@ type Cmd = Record<string, any>;
     .mapping { border-top: 1px solid var(--line-hair); padding-top: 16px; }
     .mapping.only { border-top: none; padding-top: 0; }
     .map-row { display: flex; gap: 18px; align-items: flex-start; }
-    .map-controls { flex: 1; display: flex; flex-direction: column; gap: 11px; padding-top: 8px; }
+    .map-controls { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 11px; padding-top: 8px; }
     .map-fields { display: flex; gap: 8px; }
     .map-fields .pc-field { flex: 1; }
     .no-fields { font-size: 12.5px; color: var(--text-3); }
@@ -585,6 +592,8 @@ export class CommandFieldsComponent {
   readonly showMapping = input<boolean>(false);
   /** The control's response curve, so the mapping graph plots the shape the dial actually applies. */
   readonly responseCurve = input<CurveDefinition | null>(null);
+  /** The curves the action can use in place of the control's; without any the choice stays out (not on a control's dial). */
+  readonly curveLibrary = input<CurveDefinition[]>([]);
   /** The control's trim range, which bounds what that shape produces. */
   readonly trim = input<TrimRange | null>(null);
   readonly profiles = input<string[]>([]);
@@ -604,7 +613,7 @@ export class CommandFieldsComponent {
   /** The control's context plus this command's own value mapping, which {{ value }} goes through. */
   readonly fieldTemplateContext = computed<TemplateContext | null>(() => {
     const cmd = this.command();
-    return { ...(this.templateContext() ?? {}), min: cmd['min'] ?? null, max: cmd['max'] ?? null, formula: cmd['formula'] ?? null };
+    return { ...(this.templateContext() ?? {}), min: cmd['min'] ?? null, max: cmd['max'] ?? null, formula: cmd['formula'] ?? null, curve: cmd['dialParams']?.curve ?? null };
   });
 
   readonly appsOpen = model<string | null>(null);
@@ -956,7 +965,16 @@ export class CommandFieldsComponent {
 
   // Transfer curve on the 150x100 graph (x 18..132, y 82(0%)..24(100%)), via the shared mapping math.
   readonly curve = computed(() =>
-    mappingCurve(this.command()['dialParams'], { x0: 18, x1: 132, yBottom: 82, yTop: 24 }, this.responseCurve(), this.trim()));
+    mappingCurve(this.command()['dialParams'], { x0: 18, x1: 132, yBottom: 82, yTop: 24 }, this.ownCurve(), this.trim()));
+
+  /** The curve this action goes through. */
+  private readonly ownCurve = computed(() => actionCurve(this.command()['dialParams'], this.responseCurve(), this.curveLibrary()));
+  readonly curveOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Same as the control', hint: this.responseCurve()?.name },
+    ...this.curveLibrary().map(c => ({ value: c.id, label: c.name || c.id })),
+  ]);
+  /** The chosen curve; the control's when the action has none of its own. */
+  readonly curveChoice = computed(() => this.command()['dialParams']?.curve ? this.ownCurve()?.id ?? '' : '');
 
   // ── stepped-switch bands ─────────────────────────────────────────────────────
   // Each band holds a Commands list ({ commands: [...], type }); a position can run any number of

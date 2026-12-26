@@ -84,7 +84,7 @@ public final class InputInterpreter {
                 return;
             }
             var settings = save.getProfile(event.serialNum()).map(p -> baseLayer.effectiveKnobSetting(event.serialNum(), p, event.knob())).orElse(null);
-            var dial = new DialValue(settings, curves.forControl(settings), value);
+            var dial = new DialValue(curves.calculatorFor(settings), value);
             if (event.ticks() != null) {
                 dial = new DialValue(dial.settings(), value, new DialSteps(event.serialNum(), event.knob(), event.ticks()));
             }

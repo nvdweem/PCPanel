@@ -69,4 +69,9 @@ public record DialValue(
         }
         return settings.calcValue(cmd, value, min, max);
     }
+
+    /** The control's level as the overlay and templates show it while it runs {@code commands}; see {@link DialValueCalculator#calcShown}. */
+    public float shown(@Nullable Commands commands, float min, float max) {
+        return settings.calcShown(commands, value, min, max);
+    }
 }

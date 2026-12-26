@@ -1273,7 +1273,7 @@
             (dismiss)="curvePendingDelete.set(null)">
     <div class="leave-body">
       <p class="leave-msg">"{{ curvePendingDelete()?.name || curvePendingDelete()?.id }}" will be removed.
-        Controls using it go back to Linear.</p>
+        Controls and actions using it go back to Linear.</p>
       <div class="leave-actions">
         <button class="pc-btn ghost" (click)="curvePendingDelete.set(null)">Cancel</button>
         <button class="pc-btn danger" (click)="confirmRemoveCurve()">Delete</button>

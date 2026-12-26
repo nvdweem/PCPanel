@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -38,6 +39,9 @@ import com.getpcpanel.report.ProfileRedactor;
 public class SetupExporter {
     public static final int FORMAT_VERSION = 1;
 
+    /** The object of a dial action that says how it takes the control's position, its own curve included. */
+    static final String DIAL_PARAMS = "dialParams";
+
     /** Discord values that name nobody in particular. */
     private static final Set<String> DISCORD_SENTINELS = Set.of("", "self", "mic", "output");
     private static final Set<String> DISCORD_PERSONAL = Set.of("username", "target", "userId", "channelId", "channelName", "guildId", "guildName");
@@ -49,7 +53,7 @@ public class SetupExporter {
     private static final Pattern SECRET_HEADER = Pattern.compile("(?i)(authorization|proxy-authorization|cookie|.*token.*|.*key.*|.*secret.*|.*auth.*)");
 
     /**
-     * {@code curves} is the user's curve library; the ones the profile's controls use go along. {@code notifications} are the
+     * {@code curves} is the user's curve library; the ones the profile's controls and actions use go along. {@code notifications} are the
      * notifications to share, per control as the save names it, top first; empty to share none.
      */
     public record Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves,
@@ -103,7 +107,9 @@ public class SetupExporter {
         }
         setup.put("target", SetupTarget.of(descriptor));
         setup.set("controls", controls);
-        var used = profile.getKnobSettings().values().stream().filter(Objects::nonNull).map(KnobSetting::getCurve).filter(Objects::nonNull).collect(Collectors.toSet());
+        var used = Stream.concat(
+                profile.getKnobSettings().values().stream().filter(Objects::nonNull).map(KnobSetting::getCurve).filter(Objects::nonNull),
+                controls.findValues(DIAL_PARAMS).stream().map(params -> params.path("curve")).filter(JsonNode::isTextual).map(JsonNode::asText)).collect(Collectors.toSet());
         var curves = options.curves().stream().filter(c -> c != null && used.contains(c.id())).toList();
         if (!curves.isEmpty()) {
             setup.set("curves", mapper.valueToTree(curves));

@@ -359,6 +359,16 @@ class AgentEditorTest {
     }
 
     @Test
+    void anActionTakesACurveOfItsOwn() {
+        sut.addAction(AGENT, at("knob0", Slot.turn), json("{'_type':'volume.focus','dialParams':{'curve':'logarithmic'}}"), 0);
+        assertEquals("logarithmic", seen("knob0", Slot.turn).path(0).path("dialParams").path("curve").asText());
+
+        assertTrue(fails(() -> sut.changeAction(AGENT, at("knob0", Slot.turn), 0, "volume.focus", json("{'dialParams':{'curve':'nope'}}"))).contains("nope"));
+        sut.changeAction(AGENT, at("knob0", Slot.turn), 0, "volume.focus", json("{'dialParams':{'curve':''}}"));
+        assertTrue(seen("knob0", Slot.turn).path(0).path("dialParams").path("curve").asText("").isEmpty());
+    }
+
+    @Test
     void setsAControlsSettings() {
         sut.setControlSettings("pro", "Main", "knob0", json("{'maxTrim':80,'curve':'logarithmic','overlayName':'Music'}"));
         assertEquals(80, profile("Main").getKnobSettings(0).getMaxTrim());

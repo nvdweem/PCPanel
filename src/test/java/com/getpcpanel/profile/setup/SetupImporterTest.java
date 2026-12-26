@@ -191,6 +191,22 @@ class SetupImporterTest {
         assertEquals("soft-2", profile.getKnobSettings().get(1).getCurve());
     }
 
+    @Test
+    void anActionsOwnCurveTravelsWithTheSetupInABankToo() throws Exception {
+        var soft = new com.getpcpanel.profile.dto.CurveDefinition("soft", "Soft", com.getpcpanel.profile.dto.CurveMode.amount, 30, null);
+        var source = new Profile("Mine", () -> LightingConfig.createAllColor("#000000"));
+        var dial = "{\"commands\":[{\"_type\":\"device.brightness\",\"dialParams\":{\"invert\":true,\"curve\":\"soft\"}}]}";
+        source.getDialData().put(1, MAPPER.readValue(dial, Commands.class));
+        source.getBanks().put(1, MAPPER.readValue("{\"firstName\":\"A\",\"banks\":[{\"name\":\"B\",\"dialData\":" + dial + "}]}", com.getpcpanel.profile.dto.ControlBanks.class));
+        var export = new SetupExporter(MAPPER, REFS).export(PRO, source,
+                new SetupExporter.Options("Curves", null, null, false, java.util.List.of(soft)), Map.<String, String>of()::get);
+
+        var profile = IMPORTER.apply(PRO, export.json(), "Mixer", false, () -> LightingConfig.createAllColor("#000000"), c -> c.id() + "-2");
+
+        assertEquals("soft-2", MAPPER.valueToTree(profile.getDialData().get(1)).at("/commands/0/dialParams/curve").asText());
+        assertEquals("soft-2", MAPPER.valueToTree(profile.getBanks().get(1)).at("/banks/0/dialData/commands/0/dialParams/curve").asText());
+    }
+
     private static NotificationAlert alert(AlertTrigger trigger, String app, String id) {
         return new NotificationAlert(trigger, app, "knob:0", "#FF0000", true, null).withTarget(null).withId(id);
     }

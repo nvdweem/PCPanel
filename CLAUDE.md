@@ -476,7 +476,7 @@ of `READ_BACK_MS`, and without an answer goes on from the value sent last) or th
 received nothing they send nothing. With `wrap` a step past one end goes to that end, and from there to the other end.
 `GET /api/steps/now` feeds the editor's NOW line. The control page hides VALUE, the curve, trim and the input mapping for such a
 control, and `pc-command-fields [steps]` shows the step fields (catalog `steps: true|false`, `group` headings).
-A setup carries the response curves its controls use (`curves`); applying adds each to the library under its id, or a
+A setup carries the response curves its controls and actions use (`curves`); applying adds each to the library under its id, or a
 free `<id>-<n>` when the library has a different curve of that id. Applying adds a new profile in one save. Starter setups ship in `src/main/resources/setups/` (listed in `index.json`,
 `setups/**` in both native resource lists), and a template's own setups are offered as `<template id>:<setup id>`; `StarterSetupsTest` applies each on its device kind. Sharing opens a prefilled
 GitHub Discussions post (`DiscussionLinks`, category `templates-and-setups`; a file too large for the URL is attached by hand).
@@ -521,8 +521,13 @@ its points. Curves are **named** (`CurveDefinition` in `profile/dto/`, stored in
 control references one by id (`KnobSetting.curve`). `Curves.resolve` checks the saved library **before**
 the built-in `linear`/`logarithmic`, so saving an entry under a built-in id retunes it for every control
 at once and deleting that entry restores the default; an unresolvable id evaluates linear rather than
-throwing. `DialValueCalculator` takes the **resolved** curve — never a `KnobSetting` alone — so no path
-can silently skip the user's library; `CurveService` does the resolving for CDI callers.
+throwing. An action can name a curve of its own (`DialCommandParams.curve`, chosen in its input mapping; null follows the control),
+which replaces the control's for that action, so each bank or action on a dial can respond differently.
+`DialValueCalculator` takes the control's **resolved** curve plus the library an action's own is looked up in — never a
+`KnobSetting` alone — so no path can silently skip the user's library; CDI callers get it from
+`CurveService.calculatorFor`. Built without a library (*Run dial actions at a level*, focus overrides) every action gets the
+given curve, so a level set as it is stays that level. The overlay and `{{ percent }}` show the control through its first
+dial action's curve (`DialValue.shown`).
 `KnobSetting.isLogarithmic()/setLogarithmic()` are hand-written accessors, not a field: they keep the
 pre-curves JSON readable and keep new saves legible to an older build. Curve types hang off `Save`, not
 the `Command` graph, so `ReflectionRegistrationCoverageTest` does not reach them — they are registered

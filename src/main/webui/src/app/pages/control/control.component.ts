@@ -21,7 +21,7 @@ import { CommandFieldsComponent } from '../../features/commands/command-fields.c
 import { CommandPickerComponent, OtherSlot } from '../../features/commands/command-picker.component';
 import { commandIcon, commandLabel } from '../../features/commands/command-rows';
 import { MappingPreviewComponent } from '../../features/commands/mapping-preview.component';
-import { DialParams } from '../../features/commands/mapping-curve.util';
+import { actionCurve, DialParams } from '../../features/commands/mapping-curve.util';
 import { ControlLightingComponent } from '../../features/lighting/control-lighting.component';
 import { LightTargetComponent } from '../../features/lighting/light-target.component';
 import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
@@ -721,7 +721,7 @@ export class ControlComponent {
     // The WS snapshot normalizes every provider's analog value to the canonical 0–255 domain at the backend edge.
     Math.round(analogPct(this.snap()?.analogValues?.[this.idx()])));
   /** The curve library, so this page can plot and evaluate exactly what the backend will apply. */
-  private readonly curveLibrary = computed(() => this.settings.current()?.curves ?? []);
+  readonly curveLibrary = computed(() => this.settings.current()?.curves ?? []);
 
   readonly curveOptions = computed<SelectOption[]>(() => [
     ...this.curveLibrary().map(curve => ({ value: curve.id, label: curve.name || curve.id })),
@@ -887,6 +887,9 @@ export class ControlComponent {
   onDragStarted(): void { this.dragging = true; }
   onDragEnded(): void { setTimeout(() => (this.dragging = false)); }
   onHeadClick(slot: Slot, i: number): void { if (this.dragging) return; this.toggleExpand(slot, i); }
+
+  /** The curve an action's preview draws: its own, else the control's. */
+  curveOf(params: DialParams): CurveDefinition | null { return actionCurve(params, this.activeCurve(), this.curveLibrary()); }
 
   /** dialParams to preview in the action header: rotate slot only, for commands that map a range. */
   mapParams(slot: Slot, cmd: Command): DialParams | null {

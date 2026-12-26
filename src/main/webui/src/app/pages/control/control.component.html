@@ -207,7 +207,7 @@
                     @if (slot === 'rotate' && !sendsSteps()) {
                       <span class="pill" title="Where the control is now"><span class="pill-label">VALUE</span><span class="pill-val value">{{ valuePct() }}%</span></span>
                       @if (curveIsShaped()) {
-                        <span class="pill" title="What the actions receive, after the response curve"><span class="pill-label">ACTUAL</span><span class="pill-val actual">{{ actualPct() }}%</span></span>
+                        <span class="pill" title="What the actions receive, after the control's response curve"><span class="pill-label">ACTUAL</span><span class="pill-val actual">{{ actualPct() }}%</span></span>
                       }
                       <pc-select class="curve-select" title="Response curve" [options]="curveOptions()" [value]="activeCurve().id"
                                  (valueChange)="setCurve($any($event))">
@@ -270,7 +270,7 @@
                           <button type="button" class="map-btn" title="Input mapping" aria-label="Input mapping"
                                   [class.open]="popup() === 'map:' + key"
                                   cdkOverlayOrigin #map="cdkOverlayOrigin" (click)="togglePopup('map:' + key)">
-                            <pc-mapping-preview class="ai-map" [dialParams]="mp" [responseCurve]="activeCurve()" [trim]="knob()"></pc-mapping-preview>
+                            <pc-mapping-preview class="ai-map" [dialParams]="mp" [responseCurve]="curveOf(mp)" [trim]="knob()"></pc-mapping-preview>
                           </button>
                           <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="map" [cdkConnectedOverlayOpen]="popup() === 'map:' + key"
                                        [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
@@ -278,7 +278,7 @@
                                        (backdropClick)="popup.set(null)" (detach)="popup.set(null)">
                             <div class="pc-popup map-pop" [pcPopupFit]="map">
                               <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)" [slotKind]="kindOf(slot)"
-                                                 [mappingOnly]="true" [responseCurve]="activeCurve()" [trim]="knob()"
+                                                 [mappingOnly]="true" [responseCurve]="activeCurve()" [curveLibrary]="curveLibrary()" [trim]="knob()"
                                                  [profiles]="s.profiles" [templateContext]="templateContext(slot)"></pc-command-fields>
                             </div>
                           </ng-template>

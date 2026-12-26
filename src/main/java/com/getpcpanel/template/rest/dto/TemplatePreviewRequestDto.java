@@ -13,7 +13,8 @@ import javax.annotation.Nullable;
  * @param min     the command's value mapping, as the command itself would apply it to {@code {{ value }}}
  * @param max     see {@code min}
  * @param formula see {@code min}
+ * @param curve   the action's own response curve, when it has one
  */
 public record TemplatePreviewRequestDto(String source, @Nullable String serial, int control, @Nullable String slot,
-                                        @Nullable Double min, @Nullable Double max, @Nullable String formula) {
+                                        @Nullable Double min, @Nullable Double max, @Nullable String formula, @Nullable String curve) {
 }

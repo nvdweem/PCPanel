@@ -12,6 +12,8 @@ export interface TemplateContext {
   min?: number | null;
   max?: number | null;
   formula?: string | null;
+  /** The action's own response curve, when it has one. */
+  curve?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -35,6 +37,7 @@ export class TemplateService {
       min: ctx?.min ?? undefined,
       max: ctx?.max ?? undefined,
       formula: ctx?.formula || undefined,
+      curve: ctx?.curve || undefined,
     };
     return this.http.post<TemplatePreviewDto>('/api/templates/preview', body);
   }

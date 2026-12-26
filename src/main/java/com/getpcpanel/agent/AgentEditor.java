@@ -176,6 +176,7 @@ public class AgentEditor {
             // only what the agent sends is checked: what it leaves alone may be something it can't see, or hold an older value
             var checked = fields.deepCopy().put(Command.TYPE_PROPERTY, type);
             catalog.complete(checked, where.slot().kind());
+            actionCurves(checked);
             text.resolveControls(checked, place(where).ids());
             fields.fieldNames().forEachRemaining(name -> action.set(name, merged(action.path(name), checked.get(name), fields.get(name))));
         }));
@@ -234,6 +235,7 @@ public class AgentEditor {
         var result = action.deepCopy();
         must(!result.has(ActionText.HIDDEN), "This action holds a value you can't see; ask the user to add it in PCPanel, or use move_action");
         catalog.complete(result, where.slot().kind());
+        actionCurves(result);
         text.resolveControls(result, place(where).ids());
         return result;
     }
@@ -530,6 +532,11 @@ public class AgentEditor {
         }
         return (place.isCurrent() ? "Now: " : "With this profile in use: ")
                + String.join("; ", outputs.stream().map(o -> o.kind() + (o.now() == null ? "" : " " + o.now().replace("\n", " / ")) + " (" + o.why() + ")").toList());
+    }
+
+    /** Checks the curves actions name for themselves, nested ones included. */
+    private void actionCurves(JsonNode action) {
+        action.findValues("dialParams").forEach(params -> curve(params.path("curve").asText("")));
     }
 
     private void curve(String id) {

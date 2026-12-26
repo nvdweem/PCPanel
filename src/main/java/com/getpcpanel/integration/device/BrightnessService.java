@@ -165,7 +165,8 @@ public class BrightnessService {
     record BrightnessControl(int index, String profile, CommandBrightness command, @Nullable KnobSetting knobSetting) {
         /** Carries a response curve rather than running straight through — finer low-end control. */
         boolean shaped() {
-            return knobSetting != null && StringUtils.isNotBlank(knobSetting.getCurve());
+            return knobSetting != null && StringUtils.isNotBlank(knobSetting.getCurve())
+                    || command.getDialParams() != null && command.getDialParams().curve() != null;
         }
     }
 

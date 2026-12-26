@@ -3,6 +3,8 @@ package com.getpcpanel.commands;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.integration.device.command.CommandBrightness;
@@ -101,5 +103,35 @@ class DialValueCalculatorTest {
         var calculator = new DialValueCalculator(setting, Curves.resolve(setting.getCurve(), null));
 
         assertEquals(50f, calculator.calcValue(null, 128, 0, 100), 0.3f);
+    }
+
+    @Test
+    void anActionsOwnCurveReplacesTheControls() {
+        var own = action("own");
+        var calculator = new DialValueCalculator(new KnobSetting(), x -> x * x, id -> "own".equals(id) ? x -> 1 - x : Curve.LINEAR);
+
+        assertEquals(64, calculator.calcValue(own, 51, 0, 80), 0.01);
+        assertEquals(3.2, calculator.calcValue(action(null), 51, 0, 80), 0.01);
+        assertEquals(3.2, calculator.calcValue(action(" "), 51, 0, 80), 0.01);
+        assertEquals(3.2, calculator.calcValue(null, 51, 0, 80), 0.01);
+    }
+
+    @Test
+    void withoutALibraryAnActionsOwnCurveLeavesTheLevelAlone() {
+        assertEquals(20, new DialValueCalculator(null, Curve.LINEAR).calcValue(action("own"), 51, 0, 100), 0.01);
+    }
+
+    @Test
+    void whatIsShownGoesThroughTheFirstActionsCurveOnly() {
+        var calculator = new DialValueCalculator(null, Curve.LINEAR, id -> x -> x / 2);
+        var inverted = new CommandBrightness(new DialCommandParams(true, 25, 25, null, "own"));
+
+        assertEquals(10, calculator.calcShown(new Commands(List.of(inverted, action(null)), null), 51, 0, 100), 0.01);
+        assertEquals(20, calculator.calcShown(new Commands(List.of(action(null), inverted), null), 51, 0, 100), 0.01);
+        assertEquals(20, calculator.calcShown(null, 51, 0, 100), 0.01);
+    }
+
+    private static CommandBrightness action(String curve) {
+        return new CommandBrightness(new DialCommandParams(false, null, null, null, curve));
     }
 }
