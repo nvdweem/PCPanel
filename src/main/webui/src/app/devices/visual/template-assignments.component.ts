@@ -3,12 +3,12 @@ import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { DeviceLayout } from '../../models/generated/backend.types';
 import { AssignmentChipsService, ChipVM } from './assignment-chips.service';
-import { BanksVM, banksText, controlBanks } from '../../services/banks';
-import { IconComponent } from '../../ui/icon/icon.component';
+import { controlBanks } from '../../services/banks';
+import { BankTagComponent } from './bank-tag.component';
 import { ControlClick, ControlKind } from './control-click';
 import { DeviceFunctionService, shownIn } from './device-functions';
 
-interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM[]; banks: BanksVM | null; }
+interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM[]; }
 
 /**
  * The actions of a template device's controls as a list beside its drawing, where a chip under every one of its many
@@ -18,7 +18,7 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
 @Component({
   selector: 'pc-template-assignments',
   standalone: true,
-  imports: [IconComponent],
+  imports: [BankTagComponent],
   template: `
     <div class="list" role="list" aria-label="Actions on this device">
       @for (r of rows(); track r.index) {
@@ -27,12 +27,7 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
                 (click)="open(r, $event)">
           <span class="head">
             <span class="name">{{ r.label }}</span>
-            @if (r.banks; as b) {
-              <span class="banks" [title]="banksText(b)">
-                <pc-icon name="layers" [size]="11"></pc-icon>
-                @for (n of b.names; track $index) { <span class="bank" [class.on]="$index === b.active">{{ n }}</span> }
-              </span>
-            }
+            <pc-bank-tag [serial]="serial()" [index]="r.index" [size]="11"></pc-bank-tag>
           </span>
           <span class="chips">
             @for (c of r.chips; track $index) {
@@ -59,10 +54,8 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
     .row:hover, .row.hl { border-color: var(--accent-border-2, var(--accent)); background: var(--accent-tint); }
     .row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .name { font-size: 12.5px; font-weight: 600; color: var(--text-1); }
-    .head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; max-width: 100%; }
-    .banks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; font-size: 11px; color: var(--text-3); }
-    /* The bank that runs now, whose actions the row lists. */
-    .bank.on { color: var(--accent-text); font-weight: 600; }
+    .head { display: flex; align-items: center; gap: 10px; max-width: 100%; --bank-tag-width: 100%; }
+    .head .name { flex: none; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
     .chip {
       display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; box-sizing: border-box;
@@ -104,12 +97,9 @@ export class TemplateAssignmentsComponent {
       const kind = actionKind(it.kind);
       if (!kind) return [];
       const chips = this.chips.controlChips(s, it.index, kind === 'button');
-      const banks = controlBanks(s, it.index);
-      return chips.length || banks ? [{ index: it.index, kind, label: it.label, chips, banks }] : [];
+      return chips.length || controlBanks(s, it.index) ? [{ index: it.index, kind, label: it.label, chips }] : [];
     });
   });
-
-  protected readonly banksText = banksText;
 
   open(r: RowVM, event: Event): void {
     this.controlClick.emit({ kind: r.kind, index: r.index, contextClicked: false, event });
