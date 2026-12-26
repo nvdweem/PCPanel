@@ -543,9 +543,10 @@ public class FeedbackService {
             return List.of();
         }
         return out.outputs().stream().filter(o -> o.index() == index && o.shows()).map(output -> {
+            var why = why(serial, profile, output); // first, as it waits for what a template asks for the first time
             var shown = out.shown(index, output.kind());
             return new Explained(output.kind(), now(out, serial, profile, output), shown instanceof Integer level ? percent(level) : shown == null ? null : shown.toString(),
-                    dark ? "the lights are off, as the PC is locked or asleep" : why(serial, profile, output));
+                    dark ? "the lights are off, as the PC is locked or asleep" : why);
         }).toList();
     }
 

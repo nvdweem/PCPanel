@@ -279,7 +279,7 @@ export interface CommandHomeAssistantAction extends CommandHomeAssistant, Button
     action: string;
 }
 
-export interface CommandHomeAssistantValue extends CommandHomeAssistant, DialAction, SteppedOutput {
+export interface CommandHomeAssistantValue extends CommandHomeAssistant, DialAction, LevelReadable, SteppedOutput {
     _type: "homeassistant.value";
     action: string;
     formula?: string;

@@ -1,6 +1,10 @@
 package com.getpcpanel.integration.homeassistant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,5 +73,35 @@ class HomeAssistantValueMappingTest {
         assertEquals("turn_on", parsed.service());
         assertEquals(63, parsed.data().get("brightness"), "the whole number must arrive as an integer, not 63.0");
         assertEquals("light.living_room", parsed.data().get("entity_id"));
+    }
+
+    @Test
+    @DisplayName("a value read back gives the position that sends it")
+    void valueToPosition() {
+        assertEquals(0.5, ValueInterpolator.position(20, 10d, 30d, null));
+        assertEquals(0.25, ValueInterpolator.position(75, 100d, 0d, null));
+        assertEquals(1d, ValueInterpolator.position(400, 0d, 255d, null));
+        assertNull(ValueInterpolator.position(5, 5d, 5d, null));
+        assertEquals(0.5, ValueInterpolator.position(25, null, null, "100 * x^2"), 0.005);
+        assertNull(ValueInterpolator.position(3, null, null, "3 + 0 * x"));
+    }
+
+    @Test
+    @DisplayName("what is off counts as 0, and a brightness reads in % too")
+    void stateNumbers() {
+        var on = new HaState("on", Map.of("brightness", 128));
+        assertEquals(50d, on.number("brightness_pct"));
+        assertEquals(50L, on.percent());
+        assertNull(on.number(""));
+        var attributes = new HashMap<String, Object>();
+        attributes.put("brightness", null);
+        var off = new HaState("off", attributes);
+        assertEquals(0d, off.number("brightness_pct"));
+        assertEquals(0d, off.number("brightness"));
+        assertEquals(0L, off.percent());
+        assertEquals(21.5, new HaState("21.5", Map.of()).number(null));
+        assertNull(new HaState("unavailable", Map.of()).number(null));
+        assertNull(new HaState("21.5", Map.of()).percent());
+        assertEquals(40L, new HaState("playing", Map.of("volume_level", 0.4)).percent());
     }
 }

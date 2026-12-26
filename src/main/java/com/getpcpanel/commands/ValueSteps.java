@@ -39,6 +39,8 @@ public final class ValueSteps {
         if (base == null && reading != null) {
             base = CdiHelper.getBean(StepReadings.class).read(reading);
             if (base == null && !output.noAnswerGoesOn()) {
+                ActionReports.report("nothing was sent, as the current value isn't known (yet) where this action reads it: "
+                                     + String.join(" ", reading.strip().split("\\s*\n\\s*")));
                 return null;
             }
         }

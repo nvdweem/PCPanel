@@ -12,9 +12,12 @@ import com.getpcpanel.commands.meta.CommandMeta;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.getpcpanel.commands.SteppedOutput;
 import com.getpcpanel.commands.ValueSteps;
+import com.getpcpanel.commands.StepReadings;
 import com.getpcpanel.commands.command.DialAction;
+import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.template.Templates;
+import com.getpcpanel.util.CdiHelper;
 import com.getpcpanel.util.ValueInterpolator;
 
 import lombok.Getter;
@@ -28,19 +31,20 @@ import lombok.ToString;
  * {@code min} and {@code max}, or via the {@code formula} (with {@code x} the 0..1 position), then
  * substituted into the YAML before it is sent. On a control that sends steps the number moves between {@code min} and
  * {@code max} by {@code stepValue} per step instead, from the entity's state or attribute when it is filled in ({@link ValueSteps}).
+ * With an entity to read, the control's level is what it says, so a motor fader follows it.
  */
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("homeassistant.value")
 @CommandMeta(label = "Home Assistant — perform action with a value", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "homeassistant", icon = "house", legacyIds = {"com.getpcpanel.homeassistant.command.CommandHomeAssistantValue"})
-public class CommandHomeAssistantValue extends CommandHomeAssistant implements DialAction, SteppedOutput {
+public class CommandHomeAssistantValue extends CommandHomeAssistant implements DialAction, LevelReadable, SteppedOutput {
     private final String action;
     @Nullable private final Double min;
     @Nullable private final Double max;
     @Nullable private final String formula;
     private final DialCommandParams dialParams;
     @Nullable private final Double stepValue;
-    /** Where a control that sends steps reads the current value: an entity, and its attribute (empty: its state). */
+    /** Where it reads the current value: an entity, and its attribute (empty: its state). */
     @Nullable private final String readEntity;
     @Nullable private final String readAttribute;
     @Nullable private final Boolean wrap;
@@ -81,6 +85,27 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
         return "ha|" + StringUtils.defaultString(action);
     }
 
+    /** What this control set last, while Home Assistant may still tell the value from before, else what it reads. */
+    @Override
+    @Nullable
+    public Float readLevel() {
+        var reading = readingKey();
+        if (reading == null) {
+            return null;
+        }
+        var value = service().justSent(throttleKey());
+        if (value == null) {
+            value = CdiHelper.getBean(StepReadings.class).latest(reading);
+        }
+        var position = value == null ? null : ValueInterpolator.position(value, min, max, formula);
+        return position == null ? null : position.floatValue();
+    }
+
+    /** A stable value rather than this action: a new one is made from every edited or reloaded profile. */
+    private String throttleKey() {
+        return "ha " + server + ' ' + action;
+    }
+
     @Override
     public void execute(DialActionParameters context) {
         if (StringUtils.isBlank(action)) {
@@ -104,7 +129,10 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
         // value (server + action) rather than `this`: a fresh command instance is deserialized on every
         // profile edit/reload, so an identity key would strand a dead entry in the shared Debouncer map.
         // (A plain String, not a record — a nested record here would be scraped into the generated TS.)
-        service().callActionThrottled("ha " + server + ' ' + action, server, yaml);
+        if (readingKey() != null) {
+            service().sent(throttleKey(), value);
+        }
+        service().callActionThrottled(throttleKey(), server, yaml);
     }
 
     @Override

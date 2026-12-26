@@ -104,7 +104,9 @@ public class TemplateService {
     /** A render for the editor preview: the output, the tags that stayed text, and any error. */
     public TemplateResult preview(String source, TemplateScope scope) {
         try {
-            return renderer.render(source, name -> root(name, scope));
+            var result = renderer.render(source, name -> root(name, scope));
+            var more = hasTags(source) && namespaces.stream().filter(TemplateNamespace::awaitAsked).count() > 0;
+            return more ? renderer.render(source, name -> root(name, scope)) : result;
         } catch (RuntimeException e) {
             return new TemplateResult("", List.of(), String.valueOf(e.getMessage()));
         }

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.Map;
@@ -13,6 +14,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.getpcpanel.commands.ActionReports;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServerStatus;
 import com.getpcpanel.profile.SaveService;
@@ -38,6 +40,8 @@ public class HomeAssistantService {
     /** Short timeout for the UI status probe so an unreachable server can't pin a REST worker thread for
      *  the full 10s service-call timeout (and N dead servers don't add up to N*10s). */
     private static final java.time.Duration STATUS_PING_TIMEOUT = java.time.Duration.ofSeconds(2);
+    /** How long a value sent wins over the one read back, which lags while the device changes. */
+    private static final long SENT_WINS_MS = 2_000L;
     /** Shown for plain-http servers on non-local hosts; local http installs are the norm and must not warn. */
     private static final String PLAIN_HTTP_WARNING = "Plain HTTP to a non-local host: the access token is sent unencrypted. Use https.";
 
@@ -47,6 +51,7 @@ public class HomeAssistantService {
 
     // serverId -> client, rebuilt on every save so url/token edits take effect immediately.
     private final Map<String, HomeAssistantClient> clients = new ConcurrentHashMap<>();
+    private final Map<String, Sent> sent = new ConcurrentHashMap<>();
     private final Map<String, CachedStatus> statusCache = new ConcurrentHashMap<>();
     // Server ids already warned about plain http over a non-local network, so the warning logs once per run.
     private final Set<String> plainHttpWarned = ConcurrentHashMap.newKeySet();
@@ -85,12 +90,16 @@ public class HomeAssistantService {
         return clients.get(serverId);
     }
 
-    /** Parse a pasted Home Assistant action YAML and perform it on the resolved server. */
-    public boolean callAction(@Nullable String serverId, String actionYaml) {
+    /** Parse a pasted Home Assistant action YAML and perform it on the resolved server; how it went goes to {@link ActionReports}. */
+    public void callAction(@Nullable String serverId, String actionYaml) {
+        ActionReports.report(call(serverId, actionYaml));
+    }
+
+    private CompletableFuture<String> call(@Nullable String serverId, String actionYaml) {
         var client = resolve(serverId);
         if (client == null) {
             log.warn("Home Assistant: no server resolved for id '{}' (configured: {})", serverId, clients.size());
-            return false;
+            return CompletableFuture.completedFuture("Home Assistant was not asked: this server isn't set up, or is off");
         }
         var server = client.getServer();
         if (HaUrls.isNonLocalPlainHttp(server.url()) && plainHttpWarned.add(server.id())) {
@@ -98,7 +107,7 @@ public class HomeAssistantService {
         }
         var parsed = HaActionYaml.parse(actionYaml);
         if (parsed == null) {
-            return false;
+            return CompletableFuture.completedFuture("Home Assistant was not asked: the action isn't YAML with 'action: domain.name'");
         }
         return client.callService(parsed.domain(), parsed.service(), parsed.data());
     }
@@ -115,6 +124,20 @@ public class HomeAssistantService {
             return;
         }
         debouncer.throttleLeading(key, () -> callAction(serverId, actionYaml), window, TimeUnit.MILLISECONDS);
+    }
+
+    /** Notes the value an action that also reads it was sent with. */
+    public void sent(String key, double value) {
+        var now = System.currentTimeMillis();
+        sent.values().removeIf(s -> now - s.at() > SENT_WINS_MS);
+        sent.put(key, new Sent(value, now));
+    }
+
+    /** The value sent for {@code key} a moment ago, or null: until the light has changed, its state is still the one from before. */
+    @Nullable
+    public Double justSent(String key) {
+        var last = sent.get(key);
+        return last == null || System.currentTimeMillis() - last.at() > SENT_WINS_MS ? null : Double.valueOf(last.value());
     }
 
     private int debounceMs() {
@@ -155,6 +178,9 @@ public class HomeAssistantService {
         var connected = client.ping(STATUS_PING_TIMEOUT);
         statusCache.put(id, new CachedStatus(connected, now + STATUS_TTL_MS));
         return connected;
+    }
+
+    private record Sent(double value, long at) {
     }
 
     private record CachedStatus(boolean connected, long expiry) {

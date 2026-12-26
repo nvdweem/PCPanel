@@ -96,7 +96,7 @@ type Cmd = Record<string, any>;
                 <input class="pc-input" [class.mono]="$any(f).mono" [placeholder]="$any(f).placeholder || ''"
                        [value]="val($any(f).key) ?? ''" (input)="set($any(f).key, $any($event.target).value)">
               }
-              @if ($any(f).now) {
+              @if ($any(f).now && nowField()) {
                 <div class="preview"><span class="plabel">Now</span><span class="pval">{{ nowText() }}</span></div>
               }
             </div>
@@ -737,12 +737,15 @@ export class CommandFieldsComponent {
     return Math.min(10, Math.max(1, Math.round(v) || 1));
   }
 
-  // ── NOW: what an action with a value of its own goes on from, on a control that sends steps ──
+  // ── NOW: the value an action with a value of its own reads, or on a control that sends steps goes on from ──
 
   private readonly http = inject(HttpClient);
   private readonly stepNow = signal<StepNowDto | null>(null);
-  /** The field that shows NOW, which says where the action reads and what it sends to. */
-  private readonly nowField = computed(() => this.steps() ? this.def().fields.find(f => f.kind === 'text' && f.now) as Extract<FieldDef, { kind: 'text' }> | undefined : undefined);
+  /** The field that shows NOW, which says where the action reads and what it sends to; on a control with a position once it reads somewhere. */
+  readonly nowField = computed(() => {
+    const field = this.def().fields.find(f => f.kind === 'text' && f.now) as Extract<FieldDef, { kind: 'text' }> | undefined;
+    return field?.now && (this.steps() || readingKey(field.now.reading, this.command())) ? field : undefined;
+  });
 
   readonly nowText = computed(() => {
     const now = this.stepNow();

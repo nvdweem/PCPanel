@@ -21,6 +21,9 @@ public final class ValueInterpolator {
     /** Matches {@code {{ value }}} with any inner whitespace. */
     private static final Pattern VALUE_TOKEN = Pattern.compile("\\{\\{\\s*value\\s*}}");
 
+    /** As fine as a control's own positions. */
+    private static final int POSITIONS = 255;
+
     private ValueInterpolator() {
     }
 
@@ -35,6 +38,44 @@ public final class ValueInterpolator {
             }
         }
         return linear(x, min, max);
+    }
+
+    /** The position (0..1) that {@link #translate} makes {@code value} of, or the closest one; null when every position gives the same. */
+    @Nullable
+    public static Double position(double value, @Nullable Double min, @Nullable Double max, @Nullable String formula) {
+        var from = translate(0, min, max, formula);
+        if (StringUtils.isBlank(formula)) {
+            var range = translate(1, min, max, null) - from;
+            return range == 0 ? null : Double.valueOf(Math.clamp((value - from) / range, 0, 1));
+        }
+        var best = 0;
+        var closest = Double.MAX_VALUE;
+        var varies = false;
+        try {
+            var expression = new ExpressionBuilder(formula).variable("x").build();
+            for (var i = 0; i <= POSITIONS; i++) {
+                var here = expression.setVariable("x", i / (double) POSITIONS).evaluate();
+                varies |= here != from;
+                if (Math.abs(here - value) < closest) {
+                    closest = Math.abs(here - value);
+                    best = i;
+                }
+            }
+        } catch (RuntimeException e) {
+            return position(value, min, max, null); // as translate does with a formula it can't work out
+        }
+        return varies ? Double.valueOf(best / (double) POSITIONS) : null;
+    }
+
+    /** What is wrong with {@code formula}, or null when it works; {@link #translate} goes on without one that doesn't. */
+    @Nullable
+    public static String problem(String formula) {
+        try {
+            new ExpressionBuilder(formula).variable("x").build().setVariable("x", 0.5).evaluate();
+            return null;
+        } catch (RuntimeException e) {
+            return StringUtils.defaultIfBlank(e.getMessage(), "it can't be worked out");
+        }
     }
 
     private static double linear(double x, @Nullable Double min, @Nullable Double max) {

@@ -198,7 +198,7 @@
         "readProperty": {"is": "text", "about": "Property holding the value when the answer is JSON (on a control that sends steps: where it reads the current value)"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }
@@ -212,7 +212,7 @@
         "readProperty": {"is": "text", "about": "Property holding the value when the message is JSON (on a control that sends steps: where it reads the current value)"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }
@@ -224,7 +224,7 @@
         "readAddress": {"is": "text", "about": "OSC address (on a control that sends steps: where it reads the current value)"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }
@@ -241,11 +241,11 @@
       "fields": {
         "server": {"is": "text", "about": "The Home Assistant server's id; empty is the only one", "choices": "homeAssistantServers", "default": ""},
         "action": {"is": "text", "about": "YAML of a Home Assistant action, such as 'action: light.toggle\ntarget:\n  entity_id: light.desk'. {{ value }} in it is the value. May hold {{ }} variables (list_choices templateVariables).", "default": ""},
-        "readEntity": {"is": "text", "about": "Entity (on a control that sends steps: where it reads the current value)"},
-        "readAttribute": {"is": "text", "about": "Attribute of that entity; empty is its state (on a control that sends steps: where it reads the current value)"},
+        "readEntity": {"is": "text", "about": "The entity that holds the value now, such as light.desk. A motor fader, LED ring and {{ percent }} then follow it, and steps go on from it (without it, from the value sent last)"},
+        "readAttribute": {"is": "text", "about": "Attribute of that entity; empty is its state. brightness_pct is a light's brightness in %, 0 when it is off"},
         "min": {"is": "number", "about": "Value sent at 0 %, or the lowest value on a control that sends steps", "default": 0},
         "max": {"is": "number", "about": "Value sent at 100 %, or the highest value on a control that sends steps", "default": 100},
-        "formula": {"is": "text", "about": "Turns the position into the value instead of min and max; x is 0 to 1, such as 2000+x*4000", "default": ""},
+        "formula": {"is": "formula", "about": "Turns the position into the value instead of min and max; x is the position from 0 to 1, after the control's curve, range and invert, such as 2000+x*4000 or 255*x^2. It takes + - * / % ^, pi, e and abs, ceil, floor, sqrt, cbrt, pow, exp, expm1, log, log1p, log2, log10, signum, sin, cos, tan, cot, asin, acos, atan, sinh, cosh, tanh; floor(x+0.5) rounds", "default": ""},
         "stepValue": {"is": "number", "about": "On a control that sends steps: change per step"},
         "wrap": {"is": "yesNo", "about": "On a control that sends steps: after the highest value comes the lowest, and the other way round"}
       }

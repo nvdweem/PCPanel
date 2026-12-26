@@ -38,6 +38,7 @@ class HomeAssistantClientTest {
     private final ConcurrentLinkedQueue<CapturedRequest> requests = new ConcurrentLinkedQueue<>();
     private HttpServer server;
     private volatile int status;
+    private volatile String answer;
 
     private record CapturedRequest(String method, String path, String authorization, String contentType, String body) {
     }
@@ -45,6 +46,7 @@ class HomeAssistantClientTest {
     @BeforeEach
     void startServer() throws IOException {
         status = 200;
+        answer = "";
         requests.clear();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
@@ -56,6 +58,7 @@ class HomeAssistantClientTest {
                     exchange.getRequestHeaders().getFirst("Content-Type"),
                     body));
             exchange.sendResponseHeaders(status, 0);
+            exchange.getResponseBody().write(answer.getBytes(StandardCharsets.UTF_8));
             exchange.close();
         });
         server.start();
@@ -119,8 +122,7 @@ class HomeAssistantClientTest {
     @Test
     @DisplayName("callService POSTs the data as JSON to /api/services/{domain}/{service}")
     void callServicePostsJson() throws Exception {
-        var ok = client(baseUrl(), "secret").callService("light", "turn_on", Map.of("entity_id", "light.living_room"));
-        assertTrue(ok);
+        client(baseUrl(), "secret").callService("light", "turn_on", Map.of("entity_id", "light.living_room"));
 
         var req = awaitRequest();
         assertEquals("POST", req.method());
@@ -133,7 +135,7 @@ class HomeAssistantClientTest {
     @Test
     @DisplayName("callService with null data sends an empty JSON object")
     void callServiceNullData() throws Exception {
-        assertTrue(client(baseUrl(), "secret").callService("switch", "toggle", null));
+        client(baseUrl(), "secret").callService("switch", "toggle", null);
         assertEquals("{}", awaitRequest().body());
     }
 
@@ -151,5 +153,23 @@ class HomeAssistantClientTest {
         var haServer = new HomeAssistantServer("id1", "test", baseUrl(), "secret", true);
         assertEquals(haServer, new HomeAssistantClient(haServer, mapper).getServer());
         assertNull(requests.poll(), "construction alone must not touch the server");
+    }
+
+    @Test
+    @DisplayName("the outcome of callService says what changed, or what went wrong")
+    void callServiceTellsHowItWent() {
+        var client = client(baseUrl(), "secret");
+        answer = "[{\"entity_id\":\"light.desk\",\"state\":\"on\"}]";
+        assertEquals("Home Assistant did light.turn_on; light.desk is now on", client.callService("light", "turn_on", Map.of()).join());
+
+        answer = "[]";
+        assertTrue(client.callService("light", "turn_on", Map.of()).join().contains("no changed state"));
+
+        status = 400;
+        answer = "{\"message\":\"extra keys not allowed\"}";
+        assertEquals("Home Assistant refused light.turn_on: HTTP 400, extra keys not allowed", client.callService("light", "turn_on", Map.of()).join());
+
+        server.stop(0);
+        assertTrue(client.callService("light", "turn_on", Map.of()).join().contains("could not be reached"));
     }
 }

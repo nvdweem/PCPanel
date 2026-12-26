@@ -19,10 +19,21 @@ import javax.annotation.Nullable;
 public final class LazyMap<V> extends AbstractMap<String, V> {
     private final Supplier<? extends Collection<String>> keys;
     private final Function<String, V> lookup;
+    private final boolean open;
 
     public LazyMap(Supplier<? extends Collection<String>> keys, Function<String, V> lookup) {
+        this(keys, lookup, false);
+    }
+
+    private LazyMap(Supplier<? extends Collection<String>> keys, Function<String, V> lookup, boolean open) {
         this.keys = keys;
         this.lookup = lookup;
+        this.open = open;
+    }
+
+    /** A map that looks up any key asked for, also one that isn't (yet) among {@code keys}, which are only what it lists. */
+    public static <V> LazyMap<V> open(Supplier<? extends Collection<String>> keys, Function<String, V> lookup) {
+        return new LazyMap<>(keys, lookup, true);
     }
 
     public static <V> LazyMap<V> of(Map<String, ?> source, Function<String, V> lookup) {
@@ -31,7 +42,7 @@ public final class LazyMap<V> extends AbstractMap<String, V> {
 
     @Override
     public boolean containsKey(Object key) {
-        return key instanceof String s && keys.get().contains(s);
+        return key instanceof String s && (open || keys.get().contains(s));
     }
 
     @Override

@@ -47,6 +47,7 @@ public class TemplateCatalog {
         if (segments.isEmpty()) {
             return roots(scope);
         }
+        templates.namespaces().stream().filter(n -> n.name().equals(segments.getFirst())).forEach(n -> n.prepare(segments));
         var target = resolve(segments, scope);
         if (target == null) {
             return List.of();

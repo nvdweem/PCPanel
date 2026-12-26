@@ -68,7 +68,7 @@ class ActionCatalogTest {
     /** A value of the field that differs from what an action has without it. */
     private static JsonNode sample(JsonNode field) throws Exception {
         return switch (field.path("is").asText()) {
-            case "text" -> MAPPER.readTree("\"x\"");
+            case "text", "formula" -> MAPPER.readTree("\"x\"");
             case "texts" -> MAPPER.readTree("[\"x\"]");
             case "number" -> MAPPER.readTree(String.valueOf(field.path("min").asInt(1) + 1));
             case "yesNo" -> MAPPER.readTree(String.valueOf(!field.path("default").asBoolean(false)));

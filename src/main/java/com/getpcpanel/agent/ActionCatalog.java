@@ -18,13 +18,15 @@ import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.profile.setup.ControlReferences;
+import com.getpcpanel.util.ValueInterpolator;
 
 /**
  * What an agent is told about every action and setting, from {@code agent/fields.json}, and the check of what it sends
  * against that. The UI's own descriptions are Angular code, which the backend can't read. A test holds the file to the
  * actions' real fields.
  *
- * <p>A field's {@code is} says what its value looks like: {@code text}, {@code texts}, {@code number}, {@code yesNo},
+ * <p>A field's {@code is} says what its value looks like: {@code text}, {@code texts},
+ * {@code formula} (one {@link ValueInterpolator} works out), {@code number}, {@code yesNo},
  * {@code option} (one of the keys of {@code options}), {@code color} ({@code #RRGGBB}), {@code actions} (an object of a
  * list {@code commands} and how they run), {@code positions}, {@code control} (a control's id, or -1 for the one the
  * action is on), and for the lights {@code byte}, {@code flag} and nested objects.
@@ -187,6 +189,11 @@ public class ActionCatalog {
         }
         switch (field.path("is").asText()) {
             case "text" -> text(value, where);
+            case "formula" -> {
+                text(value, where);
+                var problem = value.asText().isBlank() ? null : ValueInterpolator.problem(value.asText());
+                must(problem == null, where + " doesn't work: " + problem);
+            }
             case "texts" -> list(value, where).forEach(v -> text(v, where));
             case "number" -> number(value, field.path("min"), field.path("max"), where);
             case "yesNo", "flag" -> must(value.isBoolean(), where + " is true or false");

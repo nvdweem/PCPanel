@@ -5,8 +5,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.util.SharedHttpClient;
@@ -17,14 +21,15 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Minimal Home Assistant REST client for one configured server. The Home Assistant API is plain
  * authenticated HTTP+JSON, so this is built on the JDK's {@link HttpClient} rather than pulling in
- * a dependency — only the few calls the integration actually needs are implemented (ping, list
- * states, list services, call a service).
+ * a dependency — only the few calls the integration actually needs are implemented (ping and
+ * call a service; {@link HomeAssistantSocket} gives the states).
  *
  * @see <a href="https://developers.home-assistant.io/docs/api/rest/">Home Assistant REST API</a>
  */
 @Log4j2
 class HomeAssistantClient {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final int MAX_CHANGED = 5;
 
     @Getter private final HomeAssistantServer server;
     private final String baseUrl;
@@ -70,50 +75,58 @@ class HomeAssistantClient {
     }
 
     /**
-     * {@code POST /api/services/{domain}/{service}} with {@code data} as the JSON body. Sent
-     * asynchronously (fire-and-forget) so it never blocks the single command-handler thread — a slow or
-     * unreachable HA server must not stall volume knobs, keystrokes, etc. for every device. Mirrors
-     * {@code CommandHttpRequest}. Failures are logged, not surfaced (callers ignore the result).
+     * {@code POST /api/services/{domain}/{service}} with {@code data} as the JSON body. Sent asynchronously so it never
+     * blocks the single command-handler thread — a slow or unreachable HA server must not stall volume knobs,
+     * keystrokes, etc. for every device. The result says in words how it went and never fails; a failure is logged too.
      */
-    public boolean callService(String domain, String service, Map<String, Object> data) {
+    public CompletableFuture<String> callService(String domain, String service, Map<String, Object> data) {
+        var name = domain + "." + service;
         try {
             var body = mapper.writeValueAsString(data == null ? Map.of() : data);
-            SharedHttpClient.get().sendAsync(request("/api/services/" + domain + "/" + service)
-                            .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString())
-                    .whenComplete((resp, ex) -> {
-                        if (ex != null) {
-                            log.warn("Home Assistant service call {}.{} failed: {}", domain, service, ex.getMessage());
-                        } else if (!isSuccess(resp.statusCode())) {
-                            log.warn("Home Assistant service {}.{} returned HTTP {}: {}", domain, service, resp.statusCode(), resp.body());
-                        }
-                    });
-            return true;
+            return SharedHttpClient.get().sendAsync(request("/api/services/" + domain + "/" + service)
+                                    .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString())
+                            .handle((resp, ex) -> {
+                                if (ex != null) {
+                                    var cause = ex instanceof CompletionException && ex.getCause() != null ? ex.getCause() : ex;
+                                    log.warn("Home Assistant service call {} failed: {}", name, cause.toString());
+                                    return "Home Assistant could not be reached for " + name + " (" + cause.getClass().getSimpleName() + ")";
+                                }
+                                if (!isSuccess(resp.statusCode())) {
+                                    log.warn("Home Assistant service {} returned HTTP {}: {}", name, resp.statusCode(), resp.body());
+                                    return "Home Assistant refused " + name + ": " + reason(resp);
+                                }
+                                return "Home Assistant did " + name + changed(resp.body());
+                            });
         } catch (Exception e) {
-            log.warn("Home Assistant service call {}.{} failed: {}", domain, service, e.getMessage());
-            return false;
+            log.warn("Home Assistant service call {} failed: {}", name, e.getMessage());
+            return CompletableFuture.completedFuture("Home Assistant was not asked for " + name + ": " + e.getMessage());
         }
     }
 
-    /**
-     * {@code GET /api/states/{entity}}: the entity's state, or one of its attributes when {@code attribute} is filled
-     * in, as a number; null when it is not one or the request fails. Asynchronous, like {@link #callService}.
-     */
-    public java.util.concurrent.CompletableFuture<Double> number(String entity, String attribute) {
-        return SharedHttpClient.get().sendAsync(request("/api/states/" + java.net.URLEncoder.encode(entity, java.nio.charset.StandardCharsets.UTF_8)).GET().build(),
-                        HttpResponse.BodyHandlers.ofString())
-                .thenApply(resp -> {
-                    if (!isSuccess(resp.statusCode())) {
-                        return null;
-                    }
-                    try {
-                        var json = mapper.readTree(resp.body());
-                        var node = attribute.isBlank() ? json.get("state") : json.path("attributes").get(attribute);
-                        return node == null || node.isNull() ? null : Double.valueOf(node.asText());
-                    } catch (Exception e) {
-                        return null;
-                    }
-                })
-                .exceptionally(e -> null);
+    private String reason(HttpResponse<String> resp) {
+        try {
+            var message = mapper.readTree(resp.body()).path("message").asText();
+            return "HTTP " + resp.statusCode() + (message.isBlank() ? "" : ", " + message);
+        } catch (JsonProcessingException e) {
+            return "HTTP " + resp.statusCode();
+        }
+    }
+
+    /** What changed while the action ran, which is what Home Assistant answers. */
+    private String changed(String body) {
+        try {
+            var states = new ArrayList<String>();
+            for (var state : mapper.readTree(body)) {
+                states.add(state.path("entity_id").asText() + " is now " + state.path("state").asText());
+            }
+            if (states.isEmpty()) {
+                return ", and gave no changed state: it was so already, takes longer to change, or there is no such entity";
+            }
+            var more = states.size() - MAX_CHANGED;
+            return "; " + String.join(", ", states.subList(0, Math.min(MAX_CHANGED, states.size()))) + (more > 0 ? " and " + more + " more" : "");
+        } catch (JsonProcessingException e) {
+            return "";
+        }
     }
 
     private static boolean isSuccess(int statusCode) {
