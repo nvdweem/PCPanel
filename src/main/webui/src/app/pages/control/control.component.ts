@@ -16,7 +16,7 @@ import { OutputDefaultDto, OutputSetting, Bank, Command, Commands, ControlBanks,
 import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { safeResource } from '../../services/safe-resource';
-import { activeBankIndex } from '../../services/banks';
+import { activeBankIndex, activeBankName, missingBank } from '../../services/banks';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
@@ -216,6 +216,9 @@ export class ControlComponent {
   });
   /** The bank the control runs now, marked on its chip whichever bank the cards edit. */
   readonly activeBank = computed(() => this.hasBanks() ? activeBankIndex(this.bankData(), this.snap()?.activeBank) : null);
+  /** The profile's active bank when this control lacks it, and so runs its first one. */
+  readonly bankInstead = computed(() => this.hasBanks() ? missingBank(this.bankNames(), activeBankName(this.snap())) : null);
+  readonly bankLiveText = computed(() => this.bankInstead() ? `Runs now, while ${this.bankInstead()} is active` : 'Active now');
   /** The bank chip whose name is being typed. */
   readonly namingBank = signal<number | null>(null);
   readonly addBankOpen = signal(false);

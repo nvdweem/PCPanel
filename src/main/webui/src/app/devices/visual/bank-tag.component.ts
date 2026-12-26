@@ -10,12 +10,14 @@ import { IconComponent } from '../../ui/icon/icon.component';
   imports: [IconComponent],
   template: `
     @if (banks(); as b) {
-      <span class="tag" [style.font-size.px]="size()" [title]="text()"><pc-icon name="layers" [size]="size()"></pc-icon><span class="txt">{{ b.names[b.active] }}</span>@if (b.names.length > 1) {<span class="more">+{{ b.names.length - 1 }}</span>}</span>
+      <span class="tag" [class.instead]="!!b.insteadOf" [style.font-size.px]="size()" [title]="text()"><pc-icon name="layers" [size]="size()"></pc-icon><span class="txt">{{ b.names[b.active] }}</span>@if (b.names.length > 1) {<span class="more">+{{ b.names.length - 1 }}</span>}</span>
     }
   `,
   styles: [`
     :host { display: contents; }
     .tag { display: inline-flex; align-items: center; gap: 3px; max-width: var(--bank-tag-width, 90px); min-width: 0; font-weight: 600; color: var(--accent-text); }
+    /* It runs its first bank because it lacks the active one. */
+    .tag.instead { color: var(--text-3); font-weight: 400; }
     .more { flex: none; font-weight: 400; color: var(--text-3); }
     .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   `],
