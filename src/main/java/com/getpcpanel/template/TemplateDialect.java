@@ -22,7 +22,8 @@ import io.quarkus.qute.TemplateException;
  * {@code {{ … }}} tag becomes a Qute tag only when it is ours — it parses, it starts with a known variable,
  * namespace or literal, and every function in it is one we register. Anything else (Jinja, a typo, a
  * built-in Qute namespace such as {@code config:}) stays literal text, which is what keeps templates written
- * before this syntax existed rendering exactly as they did.
+ * before this syntax existed rendering exactly as they did. A tag that compares or combines conditions is written as
+ * an {@code #if} section ({@link TemplateConditions}).
  */
 final class TemplateDialect {
     /** Data key holding the literal segments. Not a valid user root: roots are checked against an allow-list. */
@@ -144,7 +145,7 @@ final class TemplateDialect {
         if (section.matches()) {
             return sections ? sectionTag(section.group(1), section.group(2), section.group(3).strip(), aliases) : null;
         }
-        var qute = "{" + inner + "}";
+        var qute = TemplateConditions.toQute(inner);
         return isOurs(qute, aliases) ? qute : null;
     }
 
@@ -155,6 +156,9 @@ final class TemplateDialect {
         }
         if ("/".equals(kind)) {
             return params.isEmpty() ? "{/" + name + "}" : null;
+        }
+        if ("if".equals(name) || "else".equals(name)) {
+            params = TemplateConditions.spaced(params);
         }
         var open = "{#" + name + (params.isEmpty() ? "" : " " + params) + "}";
         switch (name) {

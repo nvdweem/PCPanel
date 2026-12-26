@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.getpcpanel.util.ValueInterpolator;
@@ -216,5 +217,33 @@ class TemplateRendererTest {
         data.put("name", "\uE000anything:0\uE001 & calc");
         var segments = renderer.renderSegments("run {{ name }}", data::get);
         assertEquals(List.of(TemplateSegment.literal("run "), TemplateSegment.value("\uE000anything:0\uE001 & calc")), segments);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
+            "{{ name != 'Discord' }} ~ true",
+            "{{ percent > 40 }} ~ true",
+            "{{ percent>40&&muted }} ~ true",
+            "{{ !muted }} ~ false",
+            "{{ !(muted && percent > 50) }} ~ true",
+            "{{ name == 'Discord' || percent == 42 }} ~ true",
+            "{{ name == 'Spotify' || percent == 1 }} ~ true",
+            "{{ (name == 'Discord' || muted) && percent < 10 }} ~ false",
+            "{{ name != 'Discord' ? 'music' : 'talk' }} ~ music",
+            "{{ percent > 90 ? 'loud' : percent > 40 ? 'fine' : 'soft' }} ~ fine",
+            "{{ name == 'a > b' ? 'x' : wl.channel.music.level }} ~ 37",
+            "{{ percent.round(0) >= 42 && math:max(percent, 60) == 60 }} ~ true",
+            "{{ missing.level > 3 }} ~ {{ missing.level > 3 }}",
+            "{{ value | float > 5 }} ~ {{ value | float > 5 }}",
+            "{{#if muted||percent>90}}on{{#else if percent!=42}}no{{/if}} ~ on",
+            "{{ wl.channel.none.name or 'nothing' }} ~ nothing",
+            "{{ muted ? 'Muted' : name }} ~ Muted" })
+    void conditionsWorkInATagAsInAnIf(String source, String expected) {
+        assertEquals(expected, render(source, data()));
+    }
+
+    @Test
+    void aConditionThatCannotBeWorkedOutIsReported() {
+        assertEquals(List.of("{{ percent * 2 > 50 }}"), renderer.render("{{ percent * 2 > 50 }}", data()::get).literalTags());
     }
 }
