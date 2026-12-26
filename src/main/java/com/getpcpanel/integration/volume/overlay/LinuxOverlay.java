@@ -51,7 +51,7 @@ class LinuxOverlay implements OverlayWindow {
     });
     private final AtomicBoolean scheduled = new AtomicBoolean();
 
-    private volatile float pendingValue;
+    private volatile OverlayContent pending = OverlayContent.of(-1);
 
     // The fields below are only ever touched on the worker thread.
     private DBusConnection connection;
@@ -61,8 +61,8 @@ class LinuxOverlay implements OverlayWindow {
 
     @Override
     public void show(OverlayContent content) {
-        pendingValue = content.value();
-        // Coalesce bursts: while a send is queued/in-flight, just update pendingValue. One more flush
+        pending = content;
+        // Coalesce bursts: while a send is queued/in-flight, just update pending. One more flush
         // is scheduled so the latest value is always delivered, without a task per knob tick. Because
         // each flush sends the newest value, the OSD tracks the knob in real time.
         if (scheduled.compareAndSet(false, true)) {
@@ -75,7 +75,8 @@ class LinuxOverlay implements OverlayWindow {
         if (disabled) {
             return;
         }
-        var value = pendingValue;
+        var content = pending;
+        var value = content.value();
         try {
             if (!ensureKdeOsd()) {
                 return;
@@ -84,7 +85,7 @@ class LinuxOverlay implements OverlayWindow {
             if (percent >= 0) {
                 kdeOsd.volumeChanged(percent);
             } else {
-                kdeOsd.showText("audio-card", "PCPanel"); // non-volume (button) overlay
+                kdeOsd.showText("audio-card", content.name().isBlank() ? "PCPanel" : content.name()); // what a button did
             }
             consecutiveFailures = 0;
         } catch (Throwable t) { // NOSONAR - the overlay is cosmetic and must never take down the app
