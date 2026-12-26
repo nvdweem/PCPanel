@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 
 import javax.annotation.Nullable;
@@ -245,10 +246,19 @@ class AlertLightingTest {
         var base = rainbow();
         var device = new FakeDevice(DeviceType.PCPANEL_PRO, base);
         sut.update(device, true);
-        lightShow.play(device, (t, layout) -> com.getpcpanel.device.lightshow.SoftwareAnimation.frame(LightingConfig.createAllColor(SHOW_COLOR), layout, 0), 300);
+        var mayEnd = new CountDownLatch(1); // the show goes on until the test has looked, however slow the machine is
+        lightShow.play(device, (t, layout) -> {
+            try {
+                mayEnd.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return com.getpcpanel.device.lightshow.SoftwareAnimation.frame(LightingConfig.createAllColor(SHOW_COLOR), layout, 0);
+        }, 100);
         waitFor(() -> lightShow.isRunning(device.getSerialNumber()), "the show starts");
         sut.update(device, false);
         assertEquals(List.of(), device.sends(), "not while the show plays");
+        mayEnd.countDown();
         waitFor(() -> !device.sends().isEmpty(), "handed back after the show");
         assertEquals(List.of(base), device.sends());
         var frames = device.frames();
