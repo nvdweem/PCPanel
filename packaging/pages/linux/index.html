@@ -140,9 +140,10 @@ one is available. Whether the popup can update in place depends on how you insta
 <li><strong>Flatpak</strong> — self-updating <strong>when installed from the <code>.flatpakref</code></strong> (which adds the hosted remote). <strong>Update &amp;
   restart</strong> runs <code>flatpak update</code> on the host and relaunches; your desktop's software center (GNOME Software / KDE
   Discover) also updates it automatically in the background. An install from the one-shot <code>.flatpak</code> bundle has no
-  remote and cannot update — reinstall from the <code>.flatpakref</code> to switch. A system-wide install (made without
-  <code>--user</code>) can only be updated as root, because the PCPanel repository is not GPG-signed: run
-  <code>sudo flatpak update --system com.getpcpanel.PCPanel</code>.</li>
+  remote and cannot update — reinstall from the <code>.flatpakref</code> to switch. If a system-wide
+  install (made without <code>--user</code>) fails to update with <em>Can't pull from untrusted non-gpg verified remote</em>, it
+  doesn't have PCPanel's signing key yet: reinstall it once with <code>sudo flatpak uninstall --system com.getpcpanel.PCPanel</code>
+  and the install command <a href="#flatpak">above</a>. Your settings are kept.</li>
 <li><strong>If an update finds nothing</strong> (a bundle install, or a release that hasn't reached your channel yet), PCPanel
   says so instead of restarting, and an automatic update on startup is not tried again for the same version.</li>
 <li><strong><code>.deb</code></strong> — updated through your package manager as usual; the popup links to the download page (no in-app update).</li>

@@ -96,13 +96,14 @@ public class FlatpakUpdater implements PlatformUpdater {
         }
     }
 
-    private static String failureMessage(Install install, String appId, ProcessHelper.Result result) {
+    static String failureMessage(Install install, String appId, ProcessHelper.Result result) {
         var detail = errorLine(result);
         var message = "flatpak update failed" + (detail == null ? " (exit code " + result.exitCode() + ")." : ": " + detail + (detail.endsWith(".") ? "" : "."));
-        if (install.scope() == Scope.SYSTEM) {
-            // The PCPanel repository is not GPG-signed, and flatpak only pulls from such a remote into the
-            // system installation as root.
-            message += " A system-wide install of PCPanel can only be updated as root: run `sudo flatpak update --system " + appId + "`.";
+        if (install.scope() == Scope.SYSTEM && message.contains("non-gpg verified")) {
+            // Flatpak keeps the signing key a remote was added with, so one added without it stays unverified, and
+            // flatpak only pulls from such a remote into the system installation as root.
+            message += " This install does not have PCPanel's signing key yet. Reinstall PCPanel once (see the Updating section of "
+                    + "pcpanel.app/linux; your settings are kept), or run `sudo flatpak update --system " + install.ref(appId) + "`.";
         }
         return message;
     }

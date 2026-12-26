@@ -2,6 +2,7 @@ package com.getpcpanel.util.version;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -61,16 +62,27 @@ class FlatpakUpdaterTest {
         assertEquals(List.of(), install.branchArgs());
     }
 
-    /** The real output of a system-wide update from the unsigned PCPanel repository without root. */
-    @Test
-    void errorLinePrefersTheOperationsError() {
-        var result = new ProcessHelper.Result(false, 1,
+    /** The real output of a system-wide update without root, from a remote that was added without the signing key. */
+    private static ProcessHelper.Result unverifiedRemote() {
+        return new ProcessHelper.Result(false, 1,
                 List.of("Looking for updates…", "", "        ID                     Branch   Op Remote         Download",
                         " 1. [✗] com.getpcpanel.PCPanel snapshot u  pcpanel-origin < 38,9 MB", "",
                         "Error: Can't pull from untrusted non-gpg verified remote", "Updates complete."),
                 List.of("error: There were one or more errors"));
+    }
 
-        assertEquals("Error: Can't pull from untrusted non-gpg verified remote", FlatpakUpdater.errorLine(result));
+    @Test
+    void errorLinePrefersTheOperationsError() {
+        assertEquals("Error: Can't pull from untrusted non-gpg verified remote", FlatpakUpdater.errorLine(unverifiedRemote()));
+    }
+
+    @Test
+    void onlyASystemInstallWithoutTheKeyIsToldToReinstall() {
+        var system = new Install("7d5bf6e5a34b", "snapshot", Scope.SYSTEM);
+        var offline = new ProcessHelper.Result(false, 1, List.of(), List.of("error: Could not resolve host"));
+
+        assertTrue(FlatpakUpdater.failureMessage(system, APP, unverifiedRemote()).contains("`sudo flatpak update --system " + APP + "//snapshot`"));
+        assertEquals("flatpak update failed: error: Could not resolve host.", FlatpakUpdater.failureMessage(system, APP, offline));
     }
 
     @Test

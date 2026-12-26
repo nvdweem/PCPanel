@@ -241,6 +241,13 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
     those same commits onto `snapshot`. Only a build that owns a channel is published at all — a feature
     branch still produces its `.flatpak` bundle but must not take one of the two refs over.
 
+    **The repo is GPG-signed** (`packaging/linux/flatpak/sign-repo.sh`): without a verified remote flatpak refuses
+    to update a system-wide install for a regular user. `secrets.FLATPAK_GPG_PRIVATE_KEY` (armored, no passphrase)
+    signs every commit and the summary, and its public half goes into the published `.flatpakref` files as `GPGKey`
+    (the committed ones carry none). An install keeps the key it was made with, so the key must never change: a
+    publishing build fails without the secret, or when it isn't the key already published. The Flatpak job alone
+    publishes the `.flatpakref` files (not `pages.yml`), so a key never goes live before a repo signed with it.
+
   `UpdaterRestart` (Linux) starts a detached, self-delaying relauncher and then `Quarkus.asyncExit` — the
   sleep lets the HTTP response flush and the single-instance `FileChecker` lock release before the new
   process starts (the Flatpak relauncher is host-spawned so it survives the sandbox teardown).

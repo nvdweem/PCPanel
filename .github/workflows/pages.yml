@@ -1,11 +1,12 @@
 name: Deploy Pages site
 
 # Fast, build-free deploy of the STATIC GitHub Pages content (the site, README, icon, the README's
-# screenshots and the .flatpakref install files). None of these depend on the native application build, so they must not
+# screenshots). None of these depend on the native application build, so they must not
 # require a full Build & Release run to go live — this workflow publishes them to gh-pages in seconds.
 #
 # The Flatpak OSTree repo (the actual app payload under repo/) is NOT touched here; it is regenerated
-# only by the Build & Release "Linux Flatpak" job. We publish with keep_files: true so the existing
+# only by the Build & Release "Linux Flatpak" job, together with the .flatpakref install files, which carry the
+# public key that repo is signed with. We publish with keep_files: true so the existing
 # repo/ directory on gh-pages is preserved while these static files are added/overwritten.
 
 on:
@@ -13,7 +14,6 @@ on:
     branches:
       - main
     paths:
-      - 'packaging/linux/flatpak/*.flatpakref'
       - 'README.md'
       - 'packaging/icons/app-icon.png'
       - 'packaging/pages/**'
@@ -41,8 +41,6 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p site
-          cp packaging/linux/flatpak/com.getpcpanel.PCPanel.stable.flatpakref   site/
-          cp packaging/linux/flatpak/com.getpcpanel.PCPanel.snapshot.flatpakref site/
           cp README.md   site/README.md
           cp packaging/icons/app-icon.png site/app-icon.png
           cp -r packaging/pages/. site/

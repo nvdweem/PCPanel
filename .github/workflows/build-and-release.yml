@@ -669,6 +669,9 @@ jobs:
         id: flatpak
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the repository (see sign-repo.sh); the same condition as the publish step below.
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+          PUBLISHES: ${{ github.repository == 'nvdweem/PCPanel' && steps.chan.outputs.feedsSharedChannel == 'true' }}
         run: |
           set -euxo pipefail
           channel=snapshot
@@ -692,7 +695,12 @@ jobs:
           # "opendir(refs/remotes): No such file or directory". Recreate them before any ostree op.
           mkdir -p site/repo/refs/heads site/repo/refs/remotes site/repo/refs/mirrors site/repo/tmp
 
-          # Unsigned repo (the .flatpakref carries no GPGKey); served over HTTPS from Pages.
+          # Before the build, so a missing or wrong signing key fails right away.
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          key=$(bash packaging/linux/flatpak/sign-repo.sh import site)
+
           flatpak-builder --user --disable-rofiles-fuse --force-clean \
             --repo=site/repo --default-branch="$channel" \
             builddir flatpak-build/com.getpcpanel.PCPanel.yml
@@ -711,15 +719,14 @@ jobs:
             done
           fi
 
-          # Keep only the newest commit per ref, then regenerate the summary/metadata.
+          # Keep only the newest commit per ref, then sign them and regenerate the summary/metadata.
           ostree prune --repo=site/repo --refs-only --depth=0
-          flatpak build-update-repo --prune site/repo
+          bash packaging/linux/flatpak/sign-repo.sh sign site "$key"
 
           # Static site: the .flatpakref install files, the pages in packaging/pages with the icon, the
           # README, and .nojekyll so GitHub Pages serves the OSTree object tree verbatim (Jekyll would drop
           # files it considers special).
-          cp packaging/linux/flatpak/com.getpcpanel.PCPanel.stable.flatpakref   site/
-          cp packaging/linux/flatpak/com.getpcpanel.PCPanel.snapshot.flatpakref site/
+          bash packaging/linux/flatpak/sign-repo.sh refs site "$key"
           cp README.md site/README.md
           cp packaging/icons/app-icon.png site/app-icon.png
           rm -rf site/download site/releases site/img && cp -r packaging/pages/. site/
