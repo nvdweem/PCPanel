@@ -51,7 +51,7 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
   `,
   styles: [`
     :host { display: block; position: relative; }
-    .list { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+    .list { position: absolute; inset: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
     .row {
       display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 100%; text-align: left; cursor: pointer;
       padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; background: none; color: inherit; font: inherit;
@@ -63,9 +63,9 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
     .banks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; font-size: 11px; color: var(--text-3); }
     /* The bank that runs now, whose actions the row lists. */
     .bank.on { color: var(--accent-text); font-weight: 600; }
-    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
     .chip {
-      display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+      display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; box-sizing: border-box;
       font-family: var(--font-ui); font-size: 11px; color: var(--text-soft); background: var(--raised);
       border: 1px solid var(--raised-line); padding: 2px 8px; border-radius: var(--r-pill);
     }
@@ -73,7 +73,7 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
     .chip.base .chip-txt { font-style: italic; color: var(--text-3); }
     .chip-tag { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.03em; color: var(--accent); flex: none; }
     .chip-ico { width: 13px; height: 13px; border-radius: 3px; object-fit: contain; flex: none; }
-    .chip-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .empty { font-size: 12.5px; color: var(--text-3); padding: 8px 10px; line-height: 1.5; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
