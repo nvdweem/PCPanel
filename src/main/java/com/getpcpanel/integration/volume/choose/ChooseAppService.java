@@ -92,7 +92,7 @@ public class ChooseAppService implements InputCapture {
     /**
      * How a choose-app action chooses.
      *
-     * @param stepPercent  how far the dial turns per row
+     * @param stepPercent  how far the dial turns per row; a control that sends steps moves a row per step
      * @param pickup       whether the dial waits to reach a newly chosen target's level
      * @param integrations whether connected integrations' levels are listed besides the apps
      */
@@ -143,7 +143,9 @@ public class ChooseAppService implements InputCapture {
             }
             items.add(new PickerModel.Item(target.label(), target.detail(), mine));
         }
-        var scroll = new ChooseAppScroll(targets.size(), current, device.getKnobRotation(control), options.stepPercent() / 100f);
+        var scroll = sendsSteps(device, control)
+                ? ChooseAppScroll.stepping(targets.size(), current)
+                : new ChooseAppScroll(targets.size(), current, device.getKnobRotation(control), options.stepPercent() / 100f);
         var created = new Session(serial, button, control, options, targets, scroll);
         synchronized (this) {
             session = created;
@@ -279,7 +281,7 @@ public class ChooseAppService implements InputCapture {
     }
 
     @Override
-    public boolean captureAnalog(String serial, int index, int value) {
+    public boolean captureAnalog(String serial, int index, int value, @Nullable Integer ticks) {
         Session current;
         boolean moved;
         synchronized (this) {
@@ -287,9 +289,9 @@ public class ChooseAppService implements InputCapture {
             if (current == null || !current.serial.equals(serial) || current.control != index) {
                 return false;
             }
-            moved = current.scroll.move(value);
+            moved = ticks == null ? current.scroll.move(value) : current.scroll.step(ticks);
         }
-        PickerTrace.event("app: dial reading " + value + " -> row " + current.scroll.index() + (moved ? " (moved)" : ""));
+        PickerTrace.event("app: dial reading " + value + (ticks == null ? "" : ", steps " + ticks) + " -> row " + current.scroll.index() + (moved ? " (moved)" : ""));
         touch(current);
         if (moved) {
             current.showHighlight();
@@ -403,6 +405,12 @@ public class ChooseAppService implements InputCapture {
     @Nullable
     private static AnalogInputSpec analog(Device device, int index) {
         return device.descriptor().analogInputs().stream().filter(a -> a.index() == index).findFirst().orElse(null);
+    }
+
+    /** Whether the control turns in steps, without a position of its own (a jog wheel). */
+    private static boolean sendsSteps(Device device, int index) {
+        var layout = device.descriptor().layout();
+        return layout != null && layout.items().stream().anyMatch(item -> item.index() == index && item.steps());
     }
 
     private record ButtonKey(String serial, int button) {

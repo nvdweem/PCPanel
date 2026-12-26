@@ -35,7 +35,7 @@ public class CommandVolumeChooseApp extends Command implements DeviceAction {
     @ControlReference
     private final int control;
     private final ChooseAppMode mode;
-    /** How far (percent of the dial's range) the dial turns to move the highlight one row. */
+    /** How far (percent of the dial's range) the dial turns to move the highlight one row; a control that sends steps moves a row per step. */
     private final int step;
     /**
      * Whether the dial leaves a newly chosen app's volume alone until it reaches that app's level, whether or not

@@ -78,7 +78,7 @@ The default build (`./mvnw package`, native, CI) passes neither flag, so no dev 
 ### Test harness — synthetic input + virtual devices + effects
 | Tool / REST | What it does |
 | --- | --- |
-| `pcpanel_simulate_analog` · `POST /api/mcp/simulate/analog` | fire the same `KnobRotateEvent` the input layer fires (value in the canonical **0–255** domain). |
+| `pcpanel_simulate_analog` · `POST /api/mcp/simulate/analog` | fire the same `KnobRotateEvent` the input layer fires (value in the canonical **0–255** domain; `ticks` for the steps of a control that sends steps, such as a jog wheel). |
 | `pcpanel_simulate_button` · `POST /api/mcp/simulate/button` | fire `ButtonPressEvent` (a press also runs the configured click action). |
 | `pcpanel_simulate_deej_line` · `POST /api/mcp/simulate/deej` | run a raw Deej line (`"0\|512\|1023"`) through the real `DeejProtocol` parse + normalize, then fire per slider. |
 | `pcpanel_simulate_midi` · `POST /api/mcp/simulate/midi` | run a raw MIDI message through `MidiProtocol` decode + normalize, then fire. |

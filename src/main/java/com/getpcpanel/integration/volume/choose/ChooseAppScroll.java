@@ -11,6 +11,9 @@ package com.getpcpanel.integration.volume.choose;
  * <p>Once the highlight reaches the first or last row, that row is tied to the knob where it got there, and to every
  * position further past it the knob reaches. All other rows then lie on one side, so from then on they are spaced
  * evenly, whichever way the knob turns.
+ *
+ * <p>A control that sends steps (a jog wheel) has no position to go by: it starts on the app it already controls and
+ * every step it turns moves one row ({@link #step}), stopping at the first and last.
  */
 final class ChooseAppScroll {
     static final float EDGE = 0.10f;
@@ -45,6 +48,25 @@ final class ChooseAppScroll {
             start = current >= 0 && current < count ? current : 0;
         }
         rebase(start, raw);
+    }
+
+    private ChooseAppScroll(int count, int current) {
+        this.count = count;
+        step = MIN_STEP;
+        rebase(Math.max(0, current), 0);
+    }
+
+    /** For a control that sends steps. */
+    static ChooseAppScroll stepping(int count, int current) {
+        return new ChooseAppScroll(count, current);
+    }
+
+    /** Moves {@code steps} rows, down the list for steps up; returns whether the highlighted row changed. */
+    boolean step(int steps) {
+        var next = (int) Math.clamp((long) index + steps, 0, Math.max(0, count - 1));
+        var changed = next != index;
+        index = next;
+        return changed;
     }
 
     /** The highlighted row. */

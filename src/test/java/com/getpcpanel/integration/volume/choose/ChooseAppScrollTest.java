@@ -112,4 +112,20 @@ class ChooseAppScrollTest {
         sut.move(raw(0.39f));
         assertEquals(2, sut.index());
     }
+
+    @Test
+    void aControlThatSendsStepsMovesARowPerStepFromItsOwnApp() {
+        var sut = ChooseAppScroll.stepping(4, 2);
+        assertEquals(2, sut.index());
+        assertTrue(sut.step(1));
+        assertFalse(sut.step(3), "stays on the last row");
+        assertTrue(sut.step(-1), "and comes back from it at once");
+        assertEquals(2, sut.index());
+        sut.step(-9);
+        assertEquals(0, sut.index());
+        sut.rebase(3, 0);
+        sut.step(-1);
+        assertEquals(2, sut.index(), "goes on from a row chosen with the keyboard");
+        assertEquals(0, ChooseAppScroll.stepping(4, -1).index(), "no current app: the first row");
+    }
 }

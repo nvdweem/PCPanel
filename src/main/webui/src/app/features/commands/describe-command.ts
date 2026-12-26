@@ -168,7 +168,7 @@ const DESCRIBE: Record<string, Describe | null> = {
     const device = deviceOrDefault(data, c['device']);
     return app && device && `Send ${app} to ${c['device'] ? device : lowerFirst(device)}`;
   },
-  'volume.choose-app': c => (c['control'] ?? -1) < 0 ? "Choose this dial's app" : '',
+  'volume.choose-app': () => '',
 
   'keyboard.media': c => {
     const key = optionLabel(c, 'button');

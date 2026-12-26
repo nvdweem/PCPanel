@@ -19,6 +19,7 @@ export type LiveSource =
 
 // `showWhen` hides a field unless another field's current value matches — e.g. a process picker shown
 // only for the "specific app" mode. Intersected onto every variant so it stays optional everywhere.
+// `positionOf` hides a field while the dial chosen under that key sends steps, so has no position the field could apply to.
 // `slot` shows a field only on a control slot of that kind, for a command offered on both (a press-only option).
 export type FieldDef = (
   // template: the field is a {{ }} template, edited with variable completion and a live preview
@@ -43,7 +44,8 @@ export type FieldDef = (
   | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; defaultInput?: boolean; nameKey?: string }
   | { kind: 'mute'; key: string; label: string }
   // a dial or slider of the control's own device, stored as its index; -1 (defaultLabel) is the dial the button belongs to
-  | { kind: 'control'; key: string; label: string; defaultLabel: string }
+  // dial: it has to be a dial or slider, so a button without one gets no -1 and asks for a choice
+  | { kind: 'control'; key: string; label: string; defaultLabel: string; dial?: boolean }
   | { kind: 'keystroke' }                       // CommandKeystroke: KEY/TEXT toggle + combo/text
   | { kind: 'open-or-focus' }                   // CommandShortcut: App / Website / File or folder; for an app, don't-start-twice and minimize toggles
   | { kind: 'wavelink-target' }                 // id1 (+id2 for Mix), with the source driven by commandType
@@ -56,7 +58,7 @@ export type FieldDef = (
   | { kind: 'step-actions' }                    // CommandStepActions: step size + nested up/down actions
   | { kind: 'nested-commands'; key: string; label: string; commandKind: CommandKind }  // a Commands list of actions of one kind
   | { kind: 'group'; label: string; help?: string; cols?: number }  // a heading over the fields below it (in `cols` columns), with an optional (?)
-) & { showWhen?: { key: string; equals: string }; slot?: CommandKind; steps?: boolean };
+) & { showWhen?: { key: string; equals: string }; slot?: CommandKind; steps?: boolean; positionOf?: string };
 
 /** Where an action on a control that sends steps reads its current value, as the backend names it (mqtt:, osc:, ha:, http:). */
 export type StepReading = 'mqtt' | 'osc' | 'ha' | 'http';
@@ -204,14 +206,14 @@ const FIELD_DEFS: FieldDef_[] = [
     type: 'volume.choose-app',
     buildEmpty: () => ({ _type: 'volume.choose-app', control: -1, mode: 'replace', step: 10, pickup: false, integrations: true }),
     fields: [
-      { kind: 'control', key: 'control', label: 'Dial', defaultLabel: 'This dial' },
+      { kind: 'control', key: 'control', label: 'Dial', defaultLabel: 'This dial', dial: true },
       { kind: 'select', key: 'mode', label: 'Choosing an app', options: [
         { value: 'replace', label: "Replaces the dial's app" },
         { value: 'add', label: "Adds it to the dial's apps, or removes it" },
       ] },
-      { kind: 'number', key: 'step', label: 'Turn per row (%)', min: 1, max: 50 },
+      { kind: 'number', key: 'step', label: 'Turn per row (%)', min: 1, max: 50, positionOf: 'control' },
       { kind: 'toggle', key: 'integrations', label: 'Also list Wave Link, Sonar, Voicemeeter and OBS levels' },
-      { kind: 'toggle', key: 'pickup', label: "Wait for the dial to reach the new app's level" },
+      { kind: 'toggle', key: 'pickup', label: "Wait for the dial to reach the new app's level", positionOf: 'control' },
     ],
   },
   {

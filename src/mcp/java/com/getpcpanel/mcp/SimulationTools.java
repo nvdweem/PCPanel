@@ -55,12 +55,13 @@ public class SimulationTools {
     public Ack pcpanel_simulate_analog(
             @ToolArg(description = "Device serial / id") String serial,
             @ToolArg(description = "Analog (knob/slider) index") int index,
-            @ToolArg(description = "Value in the canonical 0-255 domain") int value0to255) {
+            @ToolArg(description = "Value in the canonical 0-255 domain") int value0to255,
+            @ToolArg(description = "Steps turned, negative downwards, on a control that sends steps (a jog wheel)", required = false) Integer ticks) {
         if (deviceHolder.getDevice(serial).isEmpty()) {
             return new Ack(false, "No connected device with serial '" + serial + "'");
         }
         var clamped = Math.max(0, Math.min(255, value0to255));
-        eventBus.fire(new KnobRotateEvent(serial, index, clamped, false));
+        eventBus.fire(new KnobRotateEvent(serial, index, clamped, false, ticks));
         return new Ack(true, "Fired KnobRotateEvent(" + serial + ", knob=" + index + ", value=" + clamped + ")");
     }
 

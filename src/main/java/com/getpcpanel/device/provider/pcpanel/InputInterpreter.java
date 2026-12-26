@@ -80,7 +80,7 @@ public final class InputInterpreter {
             if (panelTest != null && panelTest.isTesting(event.serialNum())) {
                 return; // a panel test follows the controls without acting on them
             }
-            if (!event.initial() && captured(c -> c.captureAnalog(event.serialNum(), event.knob(), value))) {
+            if (!event.initial() && captured(c -> c.captureAnalog(event.serialNum(), event.knob(), value, event.ticks()))) {
                 return;
             }
             var settings = save.getProfile(event.serialNum()).map(p -> baseLayer.effectiveKnobSetting(event.serialNum(), p, event.knob())).orElse(null);

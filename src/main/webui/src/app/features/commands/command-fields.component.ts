@@ -169,7 +169,7 @@ type Cmd = Record<string, any>;
           @case ('control') {
             <div class="field-block">
               <div class="flabel">{{ $any(f).label }}</div>
-              <pc-select [block]="true" [options]="controlOpts($any(f).defaultLabel)" [value]="val($any(f).key) ?? -1"
+              <pc-select [block]="true" [options]="controlOpts($any(f))" [value]="controlValue($any(f))" placeholder="Choose a dial"
                          (valueChange)="set($any(f).key, $event)"></pc-select>
             </div>
           }
@@ -636,8 +636,27 @@ export class CommandFieldsComponent {
     return (serial ? this.deviceState.devices()[serial]?.descriptor?.analogInputs : null) ?? [];
   });
 
-  controlOpts(defaultLabel: string): SelectOption<number>[] {
-    return [{ value: -1, label: defaultLabel }, ...this.analogInputs().map(a => ({ value: a.index, label: a.label }))];
+  /** Whether the field can mean this control itself: a field that needs a dial can't on a button without one. */
+  private canBeOwn(field: { dial?: boolean }): boolean {
+    const own = this.templateContext()?.control;
+    return !field.dial || own == null || this.analogInputs().some(a => a.index === own);
+  }
+
+  controlValue(field: { key: string; dial?: boolean }): number | null {
+    const value = this.val(field.key) ?? -1;
+    return value < 0 && !this.canBeOwn(field) ? null : value;
+  }
+
+  /** Whether the dial chosen under `key` turns in steps, without a position of its own. */
+  private dialSendsSteps(key: string): boolean {
+    const chosen = this.val(key) ?? -1;
+    const index = chosen < 0 ? this.templateContext()?.control : chosen;
+    const serial = this.templateContext()?.serial;
+    return !!serial && !!this.deviceState.devices()[serial]?.descriptor?.layout?.items.some(i => i.index === index && i.steps);
+  }
+
+  controlOpts(field: { defaultLabel: string; dial?: boolean }): SelectOption<number>[] {
+    return [...(this.canBeOwn(field) ? [{ value: -1, label: field.defaultLabel }] : []), ...this.analogInputs().map(a => ({ value: a.index, label: a.label }))];
   }
 
   readonly muteOpts: SelectOption[] = [
@@ -731,6 +750,7 @@ export class CommandFieldsComponent {
     return this.def().fields.filter(f => {
       const w = (f as any).showWhen as { key: string; equals: string } | undefined;
       return (!w || this.val(w.key) === w.equals) && (!f.slot || !slot || f.slot === slot) && (f.steps === undefined || f.steps === steps)
+        && (!f.positionOf || !this.dialSendsSteps(f.positionOf))
         && (f.kind !== 'ha-light' || this.followedByLight());
     });
   }

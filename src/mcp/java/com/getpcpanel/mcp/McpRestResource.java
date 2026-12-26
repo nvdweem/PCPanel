@@ -129,7 +129,7 @@ public class McpRestResource {
 
     @POST @Path("/simulate/analog")
     public SimulationTools.Ack simulateAnalog(AnalogRequest r) {
-        return simulation.pcpanel_simulate_analog(r.serial(), r.index(), r.value());
+        return simulation.pcpanel_simulate_analog(r.serial(), r.index(), r.value(), r.ticks());
     }
 
     @POST @Path("/simulate/button")
@@ -174,7 +174,7 @@ public class McpRestResource {
     public record Index(String about, List<String> endpoints) {
     }
 
-    public record AnalogRequest(String serial, int index, int value) {
+    public record AnalogRequest(String serial, int index, int value, Integer ticks) {
     }
 
     public record ButtonRequest(String serial, int index, boolean pressed) {
