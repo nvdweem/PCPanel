@@ -1,6 +1,7 @@
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild, WritableSignal } from '@angular/core';
 import { HistoryService } from '../../services/history.service';
+import { httpResource } from '@angular/common/http';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { MidiStatusService } from '../../features/midi-device/midi-status.service';
@@ -11,9 +12,10 @@ import { sameValue, SentValues } from '../../services/sent-values';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { OutputSetting, Bank, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
+import { OutputDefaultDto, OutputSetting, Bank, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
 import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
+import { safeResource } from '../../services/safe-resource';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
@@ -87,6 +89,8 @@ const KNOB_SLOTS: SlotView[] = [
 ];
 /** A template field for what one output of the control shows. */
 /** An output's template field; a display that shows several lines has one field per line, stored as one text with a line break between them. */
+/** What an empty output field comes down to: the sentence under it, and what it gives now. */
+interface EmptyOutput { text: string; now?: string | null; light?: boolean; }
 interface OutputField { key: 'text' | 'condition'; label: string; placeholder: string; context: TemplateContext; lines?: number; }
 /** A level output: a motor fader moves with its actions or stays put; an LED ring can also show a value of its own. */
 interface LevelField { label: string; options: SegmentOption<LevelChoice>[]; context: TemplateContext; }
@@ -1036,12 +1040,60 @@ export class ControlComponent {
         : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader', context, lines: (display.lines ?? 1) > 1 ? display.lines : undefined });
     }
     if (d.lightOutputs.some(l => l.index === idx)) {
-      fields.push({ key: 'condition', label: 'Light on when', placeholder: 'Its action is on, else while pressed — or e.g. {{ muted }}', context: this.templateContext('press') });
+      fields.push({ key: 'condition', label: 'Light on when', placeholder: 'For example {{ muted }}', context: this.templateContext('press') });
     }
     return fields;
   });
   readonly hasCondition = computed(() => this.outputFields().some(f => f.key === 'condition'));
   readonly examplesOpen = signal(false);
+
+  /** What decides this control's outputs while their fields are empty, as the device follows it; kept current while they show. */
+  private readonly outputDefaults = safeResource(httpResource<OutputDefaultDto[]>(() => {
+    const profile = this.targetProfile();
+    if (this.view() !== 'outputs' || this.isLogo() || !profile || !this.caps.descriptor()?.layout) return undefined;
+    return `/api/devices/${encodeURIComponent(this.serial())}/profiles/${encodeURIComponent(profile)}/outputs/${this.idx()}/defaults`;
+  }));
+  private readonly _outputDefaultsPoll = effect(onCleanup => {
+    if (this.view() !== 'outputs') return;
+    const timer = setInterval(() => { if (!document.hidden) this.outputDefaults.reload(); }, 1000);
+    onCleanup(() => clearInterval(timer));
+  });
+  private outputDefault(output: OutputDefaultDto['output']): OutputDefaultDto | undefined {
+    return this.outputDefaults.value()?.find(d => d.output === output);
+  }
+
+  readonly emptyLight = computed<EmptyOutput | null>(() => {
+    const d = this.outputDefault('light');
+    switch (d?.by) {
+      case 'action': return { text: `Empty: follows its action ${this.quoted(d)}${d.follows ? ` (${d.follows})` : ''}`, now: d.now ?? 'unknown', light: d.now != null };
+      case 'pressed': return { text: 'Empty: on while you press the button' };
+      case 'baseLayer': return { text: 'Empty: as set in the base layer' };
+      default: return null;
+    }
+  });
+  readonly emptyLevel = computed<EmptyOutput | null>(() => {
+    const d = this.outputDefault('level');
+    switch (d?.by) {
+      case 'action': return { text: `Follows ${this.quoted(d)}`, now: d.now ?? 'unknown' };
+      case 'baseLayer': return { text: 'As set in the base layer' };
+      case 'nothing': return { text: 'Follows an action with a level, such as a volume' };
+      default: return null;
+    }
+  });
+  readonly emptyText = computed<EmptyOutput | null>(() => {
+    const d = this.outputDefault('text');
+    const now = d?.now?.split('\n').join(' / ');
+    switch (d?.by) {
+      case 'action': return { text: `Empty: shows what ${this.quoted(d)} controls`, now };
+      case 'bank': return { text: 'Empty: shows the active bank' + (d.action ? ` and what ${this.quoted(d)} controls` : ''), now };
+      case 'name': return { text: 'Empty: shows the name of what the fader controls', now };
+      case 'time': return { text: 'Empty: shows the time' };
+      case 'nothing': return { text: 'Empty: stays blank' };
+      case 'baseLayer': return { text: 'Empty: as set in the base layer' };
+      default: return null;
+    }
+  });
+  private quoted(d: OutputDefaultDto): string { return d.action ? `“${this.labelFor(d.action as Command)}”` : ''; }
 
   /** The display text, one entry per line; a text with more lines than the display keeps the rest on its last line. */
   textLines(count: number): string[] {

@@ -10,4 +10,10 @@ public interface StateReadable {
     /** Whether the action, on control {@code control} of device {@code serial}, is on; null when that is unknown. */
     @Nullable
     Boolean readState(String serial, int control);
+
+    /** What the state comes from when that is not plain from the action, such as a Home Assistant entity; for the UI to name. */
+    @Nullable
+    default String stateSource() {
+        return null;
+    }
 }

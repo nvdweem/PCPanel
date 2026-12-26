@@ -65,9 +65,15 @@ public class CommandHomeAssistantAction extends CommandHomeAssistant implements 
     @Override
     @Nullable
     public Boolean readState(String serial, int control) {
-        var entity = StringUtils.isBlank(readEntity) ? toggles : readEntity.strip();
+        var entity = stateSource();
         var state = entity == null ? null : CdiHelper.getBean(HomeAssistantStates.class).state(server, entity);
         return state == null ? null : state.on();
+    }
+
+    @Override
+    @Nullable
+    public String stateSource() {
+        return StringUtils.isBlank(readEntity) ? toggles : readEntity.strip();
     }
 
     @Override

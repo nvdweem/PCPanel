@@ -72,6 +72,9 @@
                 <div class="output-field">
                   <span class="micro-label">{{ lf.label }}</span>
                   <pc-segmented [options]="lf.options" [value]="levelChoice()" (valueChange)="setLevel($event!)"></pc-segmented>
+                  @if (levelChoice() === 'actions') {
+                    <ng-container *ngTemplateOutlet="emptyOutput; context: { $implicit: emptyLevel() }"></ng-container>
+                  }
                   @if (levelChoice() === 'value') {
                     <pc-template-input [mono]="false" placeholder="A number from 0 to 100" [context]="lf.context"
                                        [value]="outputSetting().levelValue || ''" (valueChange)="setOutput('levelValue', $event)"></pc-template-input>
@@ -98,6 +101,9 @@
                   } @else {
                     <pc-template-input [mono]="false" [live]="true" [placeholder]="f.placeholder" [context]="f.context" [lightVerdict]="f.key === 'condition'"
                                        [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
+                  }
+                  @if (!outputSetting()[f.key]?.trim()) {
+                    <ng-container *ngTemplateOutlet="emptyOutput; context: { $implicit: f.key === 'condition' ? emptyLight() : emptyText() }"></ng-container>
                   }
                 </div>
               }
@@ -356,5 +362,18 @@
       <pc-control-notifications [serial]="serial()" [control]="np.key" [profile]="targetProfile()" [kind]="np.kind"
                                 [controlIndex]="idx()" [lines]="np.lines"></pc-control-notifications>
     }
+  }
+</ng-template>
+
+<!-- What decides an output while its own field is empty, and what that gives now. -->
+<ng-template #emptyOutput let-e>
+  @if (e) {
+    <div class="empty-output" aria-live="off">
+      <span>{{ e.text }}</span>
+      @if (e.now != null) {
+        <span class="empty-now"><span class="empty-label">Now</span>
+          @if (e.light) { <span class="empty-dot" [class.on]="e.now === 'on'"></span>light {{ e.now }} } @else { {{ e.now }} }</span>
+      }
+    </div>
   }
 </ng-template>

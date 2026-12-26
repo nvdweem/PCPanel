@@ -287,7 +287,7 @@ chosen view shows its first one and the choice stays. The logo and an output-onl
 Outputs holds a display's *Shows* (a field per line when `DeviceLayout.Item.lines` > 1, stored as one text joined by line
 breaks, which `MidiTemplateCodec.encodeText` splits over the display's text outputs; each field `live`, re-rendered every
 second under *Now*), a light's *Light on when* and a level output's source (`OutputSetting.level`: its
-actions, nothing, or `levelValue`, a 0–100 template; such a value is shown with `FeedbackOutputs.showLevel` while the
+actions, nothing, or `levelValue`, a 0–100 template; under a field left empty stands what decides it then, from `FeedbackService.defaults`; such a value is shown with `FeedbackOutputs.showLevel` while the
 actions' level only seeds an encoder through `seedLevel`). Opening a control from Home starts on Actions, or for a right-click on Color (Outputs on a
 device without colored lights); on the rail a right-click does the same, an action chip opens Actions, and a plain click
 keeps the choice. A template device's drawing marks a control with actions (its icon, else a dot, top right) and a

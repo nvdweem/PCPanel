@@ -11,6 +11,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.Commands;
+import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.integration.device.BrightnessService;
@@ -38,6 +39,7 @@ import com.getpcpanel.rest.model.dto.ControlAssignmentsUpdateDto;
 import com.getpcpanel.rest.model.dto.DeviceDto;
 import com.getpcpanel.rest.model.dto.ProfileDto;
 import com.getpcpanel.rest.model.dto.ProfileSettingsDto;
+import com.getpcpanel.rest.model.dto.OutputDefaultDto;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
@@ -65,6 +67,7 @@ public class DeviceResource {
     @Inject EventBroadcaster broadcaster;
     @Inject DeviceHolder deviceHolder;
     @Inject SaveService saveService;
+    @Inject FeedbackService feedback;
     @Inject BrightnessService brightnessService;
     @Inject Event<Object> eventBus;
 
@@ -336,6 +339,15 @@ public class DeviceResource {
         saveService.save();
         eventBus.fire(new OutputChangedEvent(serial, profileName, index, data.get(index)));
         return Response.ok().build();
+    }
+
+    /** What decides a control's outputs while their own fields are empty, and what that gives now. */
+    @GET
+    @Path("/{serial}/profiles/{profile}/outputs/{index}/defaults")
+    public List<OutputDefaultDto> outputDefaults(@PathParam("serial") String serial,
+            @PathParam("profile") String profileName,
+            @PathParam("index") int index) {
+        return feedback.defaults(serial, getProfile(serial, profileName), index);
     }
 
     @GET

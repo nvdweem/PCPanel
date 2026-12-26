@@ -121,6 +121,10 @@
 
 .output-field { display: flex; flex-direction: column; gap: 6px; }
 .output-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.empty-output { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-2); }
+.empty-now { display: inline-flex; align-items: center; gap: 6px; color: var(--text-1); }
+.empty-label { font-size: 11px; color: var(--text-3); }
+.empty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-4, var(--text-3)); &.on { background: var(--accent); } }
 .output-line { display: flex; flex-direction: column; gap: 4px; }
 .output-line + .output-line { margin-top: 6px; }
 .line-label { font-size: 12px; color: var(--text-3); }

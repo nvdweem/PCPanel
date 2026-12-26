@@ -1,6 +1,7 @@
 package com.getpcpanel.device.feedback;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +39,7 @@ import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.VisualizerConfig.LightsMode;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
+import com.getpcpanel.rest.model.dto.OutputDefaultDto;
 import com.getpcpanel.template.TemplateScope;
 
 class FeedbackServiceTest {
@@ -89,6 +91,45 @@ class FeedbackServiceTest {
         assertEquals("Hi", text.now());
         assertEquals("its default text", text.why());
         assertEquals(List.of(), service.explain(SERIAL, profile, JOG));
+    }
+
+    private OutputDefaultDto emptyOutput(OutputDefaultDto.Output output, int index) {
+        return service.defaults(SERIAL, profile, index).stream().filter(d -> d.output() == output).findFirst().orElseThrow();
+    }
+
+    @Test
+    void tellsWhatDecidesAnEmptyLight() {
+        assertEquals(OutputDefaultDto.By.pressed, emptyOutput(OutputDefaultDto.Output.light, PLAY).by());
+
+        var state = new StateCommand(true);
+        profile.setButtonData(PLAY, commands(new StateCommand(null), state));
+        var followed = emptyOutput(OutputDefaultDto.Output.light, PLAY);
+        assertEquals(OutputDefaultDto.By.action, followed.by());
+        assertEquals(state, followed.action());
+        assertEquals("on", followed.now());
+    }
+
+    @Test
+    void tellsWhatDecidesAnEmptyLevel() {
+        assertEquals(OutputDefaultDto.By.nothing, emptyOutput(OutputDefaultDto.Output.level, FADER).by());
+
+        profile.setDialData(FADER, commands(new LevelCommand(1f)));
+        assertEquals("100%", emptyOutput(OutputDefaultDto.Output.level, FADER).now());
+
+        profile.setDialData(FADER, commands(new LevelCommand(null)));
+        var unknown = emptyOutput(OutputDefaultDto.Output.level, FADER);
+        assertEquals(OutputDefaultDto.By.action, unknown.by());
+        assertNull(unknown.now());
+    }
+
+    @Test
+    void tellsWhatDecidesAnEmptyText() {
+        assertEquals(OutputDefaultDto.By.name, emptyOutput(OutputDefaultDto.Output.text, STRIP).by());
+
+        profile.setDialData(FADER, commands(new NamingCommand("Alice")));
+        var named = emptyOutput(OutputDefaultDto.Output.text, STRIP);
+        assertEquals(OutputDefaultDto.By.action, named.by());
+        assertEquals("Alice", named.now());
     }
 
     private final class TestService extends FeedbackService {

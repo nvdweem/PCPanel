@@ -1101,6 +1101,14 @@ export interface OSCConnectionInfo {
 export interface OutputCommandModule extends CommandModule {
 }
 
+export interface OutputDefaultDto {
+    action?: Command;
+    by: By;
+    follows?: string;
+    now?: string;
+    output: Output;
+}
+
 export interface OutputSetting {
     audioSource?: string;
     condition?: string;
@@ -1681,6 +1689,8 @@ export type ButtonControlMode = "ENABLE" | "DISABLE" | "TOGGLE" | "STRING";
 
 export type ButtonType = "MONO" | "MUTE" | "SOLO" | "MC" | "EQ" | "A1" | "A2" | "A3" | "A4" | "A5" | "B1" | "B2" | "B3" | "SEL" | "MIXA" | "MIXB" | "REPEAT" | "COMPOSITE";
 
+export type By = "action" | "pressed" | "bank" | "name" | "time" | "baseLayer" | "nothing";
+
 export type ChooseAppMode = "replace" | "add";
 
 export type CommandsType = "allAtOnce" | "sequential";
@@ -1722,6 +1732,8 @@ export type MuteType = "mute" | "unmute" | "toggle";
 export type ObsActionType = "START_STREAM" | "STOP_STREAM" | "TOGGLE_STREAM" | "START_RECORD" | "STOP_RECORD" | "TOGGLE_RECORD" | "TOGGLE_RECORD_PAUSE" | "PAUSE_RECORD" | "RESUME_RECORD" | "START_VIRTUAL_CAM" | "STOP_VIRTUAL_CAM" | "TOGGLE_VIRTUAL_CAM" | "START_REPLAY_BUFFER" | "STOP_REPLAY_BUFFER" | "TOGGLE_REPLAY_BUFFER" | "SAVE_REPLAY_BUFFER";
 
 export type Outcome = "allowed" | "canceled" | "failed";
+
+export type Output = "light" | "level" | "text";
 
 export type OverlayPosition = "topLeft" | "topMiddle" | "topRight" | "middleLeft" | "middleMiddle" | "middleRight" | "bottomLeft" | "bottomMiddle" | "bottomRight";
 

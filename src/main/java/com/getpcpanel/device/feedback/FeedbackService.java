@@ -1,6 +1,7 @@
 package com.getpcpanel.device.feedback;
 
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import com.getpcpanel.alerts.NotificationTemplateNamespace;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.SoftTakeover;
+import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.DisplayText;
 import com.getpcpanel.commands.command.FocusDependent;
@@ -50,6 +52,8 @@ import com.getpcpanel.profile.WindowFocusChangedEvent;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.VisualizerConfig.LightsMode;
+import com.getpcpanel.rest.model.dto.OutputDefaultDto;
+import com.getpcpanel.rest.model.dto.OutputDefaultDto.By;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
 import com.getpcpanel.template.TemplateResult;
 import com.getpcpanel.template.TemplateScope;
@@ -498,15 +502,19 @@ public class FeedbackService {
         }
         var control = attachedControl(out).orElse(output.index());
         if (StringUtils.isBlank(template)) {
-            var bank = baseLayer.activeBankName(serial, profile, control);
-            var named = namedText(serial, control, baseLayer.effectiveDial(serial, profile, control));
-            if (bank != null || named != null) {
-                return bank == null ? named : named == null ? bank : bank + "\n" + named; // a second line goes to the next display line
-            }
-            template = DEFAULT_DISPLAY;
+            return defaultText(serial, profile, control, baseLayer.effectiveDial(serial, profile, control));
         }
         var scope = new TemplateScope(serial, control, false, baseLayer.effectiveDial(serial, profile, control), null, null, null);
         return render(template, scope);
+    }
+
+    private String defaultText(String serial, Profile profile, int control, @Nullable Commands commands) {
+        var bank = baseLayer.activeBankName(serial, profile, control);
+        var named = namedText(serial, control, commands);
+        if (bank != null || named != null) {
+            return bank == null ? named : named == null ? bank : bank + "\n" + named; // a second line goes to the next display line
+        }
+        return render(DEFAULT_DISPLAY, new TemplateScope(serial, control, false, commands, null, null, null));
     }
 
     @Nullable
@@ -563,6 +571,59 @@ public class FeedbackService {
             };
             case meter -> setting != null && setting.isMeterValue() ? percent(levelValue(serial, profile, output.index(), setting.getLevelValue())) : null;
         };
+    }
+
+    /**
+     * What decides each output of a control while its own field is empty. A display is only told about while the device is
+     * connected, as what it shows depends on its other controls.
+     */
+    public List<OutputDefaultDto> defaults(String serial, Profile profile, int index) {
+        var result = new ArrayList<OutputDefaultDto>();
+        var base = profile.getOutputData().get(index) == null ? outputSetting(serial, profile, index) : null;
+        result.add(base != null && StringUtils.isNotBlank(base.getCondition())
+                ? new OutputDefaultDto(OutputDefaultDto.Output.light, By.baseLayer, null, null, null) : lightDefault(serial, profile, index));
+        result.add(base != null && base.getLevel() != null
+                ? new OutputDefaultDto(OutputDefaultDto.Output.level, By.baseLayer, null, null, null) : levelDefault(serial, profile, index));
+        outputsOf(serial).ifPresent(out -> out.outputs().stream().filter(o -> o.index() == index && o.kind() == FeedbackOutputs.Kind.text).findFirst()
+                .map(o -> base != null && StringUtils.isNotBlank(base.getText())
+                        ? new OutputDefaultDto(OutputDefaultDto.Output.text, By.baseLayer, null, null, null) : textDefault(out, serial, profile, o))
+                .ifPresent(result::add));
+        return result;
+    }
+
+    private OutputDefaultDto lightDefault(String serial, Profile profile, int index) {
+        var commands = baseLayer.effectiveButton(serial, profile, index);
+        var state = actionState(serial, index, commands);
+        var list = commands == null ? List.<Command>of() : commands.getCommands();
+        var by = state == null
+                ? list.stream().filter(c -> c instanceof StateReadable r && r.stateSource() != null).findFirst() // its state is not known yet
+                : list.stream().filter(c -> actionState(serial, index, new Commands(List.of(c), null)) != null).findFirst();
+        return by.map(c -> new OutputDefaultDto(OutputDefaultDto.Output.light, By.action, c, c instanceof StateReadable r ? r.stateSource() : null,
+                         state == null ? null : state ? "on" : "off"))
+                 .orElseGet(() -> new OutputDefaultDto(OutputDefaultDto.Output.light, By.pressed, null, null, null));
+    }
+
+    private OutputDefaultDto levelDefault(String serial, Profile profile, int index) {
+        var commands = baseLayer.effectiveDial(serial, profile, index);
+        var readable = commands == null ? List.<Command>of()
+                : commands.getCommands().stream().filter(c -> c instanceof DialAction && c instanceof LevelReadable).toList();
+        var by = readable.stream().filter(c -> ((LevelReadable) c).readLevel(serial, index) != null).findFirst().or(() -> readable.stream().findFirst());
+        return by.map(c -> new OutputDefaultDto(OutputDefaultDto.Output.level, By.action, c, null, percent(position(serial, profile, index, false))))
+                 .orElseGet(() -> new OutputDefaultDto(OutputDefaultDto.Output.level, By.nothing, null, null, null));
+    }
+
+    private OutputDefaultDto textDefault(FeedbackOutputs out, String serial, Profile profile, Output output) {
+        var kind = OutputDefaultDto.Output.text;
+        if (output.controlKind() == ControlKind.segmentDisplay) {
+            var blank = output.width() > 0 && output.width() <= SHORT_SEGMENTS;
+            return new OutputDefaultDto(kind, blank ? By.nothing : By.time, null, null, null);
+        }
+        var control = attachedControl(out).orElse(output.index());
+        var commands = baseLayer.effectiveDial(serial, profile, control);
+        var naming = commands == null ? null
+                : commands.getCommands().stream().filter(c -> c instanceof DisplayText named && named.displayText(serial, control) != null).findFirst().orElse(null);
+        var by = baseLayer.activeBankName(serial, profile, control) != null ? By.bank : naming != null ? By.action : By.name;
+        return new OutputDefaultDto(kind, by, naming, null, defaultText(serial, profile, control, commands));
     }
 
     @Nullable

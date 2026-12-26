@@ -192,6 +192,7 @@ import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
 import com.getpcpanel.rest.model.dto.StepNowDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import com.getpcpanel.rest.model.dto.OnboardingDto;
+import com.getpcpanel.rest.model.dto.OutputDefaultDto;
 import com.getpcpanel.rest.model.dto.InstalledAppDto;
 import com.getpcpanel.rest.model.dto.ProcessDto;
 import com.getpcpanel.rest.model.dto.ProfileDto;
@@ -536,6 +537,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         VisualizerResource.VisualizerStatusDto.class,
         KnobSetting.class,
         OutputSetting.class,
+        OutputDefaultDto.class,
+        OutputDefaultDto[].class,
         Bank.class,
         Bank[].class,
         ControlBanks.class,
