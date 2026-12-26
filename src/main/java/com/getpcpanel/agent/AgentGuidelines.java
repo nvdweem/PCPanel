@@ -28,7 +28,7 @@ final class AgentGuidelines {
 
     static String text() {
         try (var in = AgentGuidelines.class.getResourceAsStream(FILE)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n"); // a build on Windows holds the file with CRLF
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
