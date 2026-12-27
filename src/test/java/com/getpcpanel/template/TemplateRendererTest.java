@@ -60,6 +60,11 @@ class TemplateRendererTest {
         return data;
     }
 
+    @Test
+    void anEmptyTextRendersNothing() {
+        assertEquals("\nSpotify", render("{{ '' }}\n{{ name }}", data()));
+    }
+
     /** Stored before this syntax existed: only {{ value }} rendered, every other tag was text. */
     private String migrateLegacyValueField(String source) {
         return renderer.escapeTags(source, inner -> inner.equals("value"));

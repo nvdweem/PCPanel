@@ -28,6 +28,8 @@ import io.quarkus.qute.TemplateException;
 final class TemplateDialect {
     /** Data key holding the literal segments. Not a valid user root: roots are checked against an allow-list. */
     static final String LITERALS = "_lit";
+    /** A Qute comment: renders nothing. */
+    private static final String EMPTY = "{! empty !}";
 
     private static final Pattern TAG = Pattern.compile("\\{\\{(.*?)}}", Pattern.DOTALL);
     private static final Pattern SECTION = Pattern.compile("^([#/])\\s*([A-Za-z]+)\\b(.*)$", Pattern.DOTALL);
@@ -140,6 +142,9 @@ final class TemplateDialect {
         var inner = m.group(1).strip();
         if (inner.isEmpty()) {
             return null;
+        }
+        if ("''".equals(inner)) {
+            return EMPTY; // an empty text, which Qute has no literal for
         }
         var section = SECTION.matcher(inner);
         if (section.matches()) {
