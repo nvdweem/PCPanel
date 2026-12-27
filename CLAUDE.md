@@ -1008,6 +1008,7 @@ the agent on the login page it opens.
   for the user, as with `use_control`.
 - What an action hears back later (Home Assistant, HTTP, a step without a known value) it tells `commands/ActionReports`, which
   only keeps it while `use_control` or `run_action` listens, to answer how it went. Such a sentence never holds an address or key.
+- `AgentTemplates` answers `describe_templates` (from `TemplateReference`, which walks the types of every namespace, so what an integration offers shows without a connection) and `test_template` (what a text or condition gives now, its values and mistakes; nothing changes). `resources/agent/templates.md` says how to write one; `TemplateReferenceTest` renders its examples.
 - `get_guidelines` gives `resources/agent/guidelines.md`: its general part and the sections of the user's kinds of devices
   (heading `## Name {<setup target>}`). Keep it true when what it describes changes.
 - **What each action and setting is** stands in `src/main/resources/agent/fields.json`, read by `ActionCatalog`, which checks

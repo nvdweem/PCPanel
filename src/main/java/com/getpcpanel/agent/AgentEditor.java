@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -61,6 +62,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.log4j.Log4j2;
+import one.util.streamex.EntryStream;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -699,8 +701,17 @@ public class AgentEditor {
             banks.getBanks().add(added);
             setBanks(place, index, banks);
             return "Added bank " + name + " to " + place.label(index) + "; the actions it had are its bank " + own + ". The profile's banks: "
-                   + String.join(", ", ProfileBanks.order(places.find(device, profile).profile()));
+                   + String.join(", ", ProfileBanks.order(places.find(device, profile).profile())) + withoutBank(places.find(device, profile), name);
         });
+    }
+
+    /** Tells which controls with banks lack {@code bank}, and so do another one while it runs. */
+    private static String withoutBank(Place place, String bank) {
+        var without = EntryStream.of(new TreeMap<>(place.profile().getBanks()))
+                                 .filterValues(b -> ProfileBanks.hasBanks(b) && ProfileBanks.indexOf(b, bank) < 0)
+                                 .mapKeyValue((index, b) -> place.label(index) + " (" + ProfileBanks.name(b, 0) + ")")
+                                 .joining(", ");
+        return without.isEmpty() ? "" : ". While " + bank + " runs, these do their first bank, as they don't have it: " + without;
     }
 
     /** Removes a bank and its actions from a control. Without further banks the control is as before it had any. */

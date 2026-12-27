@@ -79,6 +79,7 @@ public class AgentTools {
     @Inject AgentChoices choices;
     @Inject AgentLighting lighting;
     @Inject AgentConditions conditions;
+    @Inject AgentTemplates templates;
     @Inject AgentMidi midi;
     @Inject AgentSimulator simulator;
     @Inject AgentRequests requests;
@@ -196,7 +197,7 @@ public class AgentTools {
     }
 
     @Tool(name = "get_state", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "How a connected device is right now, to check your work: the profile in use, where each dial and fader stands, the bank each control runs, "
+            description = "How a connected device is right now, to check your work: the profile in use and its active bank, where each dial and fader stands, the bank each control runs, "
                           + "and for a MIDI device what each light, display, ring, meter and motor fader was told to show, and why. "
                           + "settingsGive is there when its settings give something else now, as for a fader the user holds.")
     ToolResponse state(@ToolArg(description = DEVICE, required = false) String device,
@@ -206,6 +207,10 @@ public class AgentTools {
             var place = places.find(device, null);
             var connected = devices.getDevice(place.serial()).orElseThrow(() -> new AgentException("This device isn't connected"));
             var result = mapper.createObjectNode().put("device", place.serial()).put("profileInUse", place.profile().getName());
+            var activeBank = baseLayer.activeBankName(place.serial(), place.profile());
+            if (activeBank != null) {
+                result.put("activeBank", activeBank);
+            }
             var list = result.putArray("controls");
             mediaPlayback.awaitFirstRead();
             for (var index : indices(place, controls)) {
@@ -372,6 +377,31 @@ public class AgentTools {
             }
             var needsDevice = choices == AgentChoices.Source.profiles || choices == AgentChoices.Source.banks || StringUtils.isNotBlank(control);
             return this.choices.list(choices, needsDevice ? places.find(device, profile) : null, control, slot, path);
+        });
+    }
+
+    @Tool(name = "describe_templates", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "What a text with {{ }} or a condition can hold: apps and devices, mutes and volumes, playing media, who talks on Discord, OBS, Home Assistant, banks, sensors, the time and more. "
+                          + "Without about: how to write one, the groups of values and the functions. With about: every value that is about it, also of an integration that isn't connected, and what there is now.")
+    ToolResponse describeTemplates(@ToolArg(description = "A group's name, such as discord, or words, such as 'microphone muted'", required = false) String about,
+            @ToolArg(description = "The control it is for, whose own values then show too", required = false) String control,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(agent -> {
+            mediaPlayback.awaitFirstRead();
+            return templates.describe(about, StringUtils.isBlank(control) ? null : places.find(device, null), control);
+        });
+    }
+
+    @Tool(name = "test_template", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "Tries a text or condition without changing anything: what it gives now, what each value in it is, and its mistakes with what to write instead. Use it before you put one on a control.")
+    ToolResponse testTemplate(@ToolArg(description = "Such as '{{ name }} {{ percent }}%', or for a condition 'audio.defaultInput.muted'") String template,
+            @ToolArg(description = "text or condition") AgentTemplates.Kind kind,
+            @ToolArg(description = "The control it is for; needed for values about the control, such as percent, muted and audio.target", required = false) String control,
+            @ToolArg(description = "For a field of an action: the slot the action is in", required = false) Slot slot,
+            @ToolArg(description = DEVICE, required = false) String device) {
+        return answer(agent -> {
+            mediaPlayback.awaitFirstRead();
+            return templates.test(template, kind, StringUtils.isBlank(control) ? null : places.find(device, null), control, slot);
         });
     }
 
@@ -672,7 +702,8 @@ public class AgentTools {
     }
 
     @Tool(name = "add_bank", annotations = @Tool.Annotations(destructiveHint = false),
-            description = "Gives a control a further set of actions, a bank. Banks with one name on several controls switch together, by a 'Select bank' action.")
+            description = "Gives a control a further set of actions, a bank. Banks with one name on several controls switch together, by a 'Select bank' action. "
+                          + "While a bank runs that a control doesn't have, that control does its first bank; one with no banks always does the same. An empty bank does nothing. get_guidelines has more under Banks.")
     ToolResponse addBank(@ToolArg(description = CONTROL) String control, @ToolArg(description = "The bank's name") String bank,
             @ToolArg(description = "The name of the bank the control's own actions are for, when it has no banks yet; needed when the profile has banks", required = false) String firstBank,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {

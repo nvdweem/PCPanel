@@ -191,12 +191,12 @@ public class AgentChoices {
         return place;
     }
 
-    private static boolean showsText(Place place, int index) {
+    static boolean showsText(Place place, int index) {
         var layout = place.descriptor().layout();
         return layout != null && layout.items().stream().anyMatch(i -> i.index() == index && i.lines() != null);
     }
 
-    private static String slotName(@Nullable Slot slot) {
+    static String slotName(@Nullable Slot slot) {
         return switch (slot == null ? Slot.turn : slot) {
             case turn -> "rotate";
             case press -> "press";

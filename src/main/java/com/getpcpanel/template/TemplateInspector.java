@@ -259,7 +259,7 @@ public class TemplateInspector {
         return core != null ? core : templates.namespaces().stream().filter(n -> n.name().equals(root)).<Type>map(TemplateNamespace::rootType).findFirst().orElse(Object.class);
     }
 
-    private static Class<?> raw(Type type) {
+    static Class<?> raw(Type type) {
         return type instanceof Class<?> c ? c : type instanceof ParameterizedType p ? (Class<?>) p.getRawType() : Object.class;
     }
 

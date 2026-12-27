@@ -616,6 +616,9 @@ class AgentEditorTest {
 
         assertTrue(fails(() -> sut.addBank("pro", "Main", "knob1", "Music", null)).contains("Alerts, Music"));
         sut.addBank("pro", "Main", "knob1", "Music", "Alerts");
+        var added = sut.addBank("pro", "Main", "knob0", "Calls", null).result();
+        assertTrue(added.contains("While Calls runs, these do their first bank") && added.contains("(Alerts)"), added);
+        sut.removeBank("pro", "Main", "knob0", "Calls");
         assertEquals(List.of("Alerts", "Music"), ProfileBanks.order(profile("Main")));
         assertTrue(fails(() -> sut.addBank("pro", "Main", "knob1", "Calls", "Other")).contains("rename_bank"));
     }

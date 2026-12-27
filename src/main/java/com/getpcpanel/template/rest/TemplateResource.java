@@ -29,6 +29,7 @@ import com.getpcpanel.template.TemplateSearch;
 import com.getpcpanel.template.TemplateService;
 import com.getpcpanel.template.rest.dto.TemplateCatalogDto;
 import com.getpcpanel.template.rest.dto.TemplateMatchDto;
+import com.getpcpanel.template.rest.dto.TemplatePartDto;
 import com.getpcpanel.template.rest.dto.TemplatePreviewDto;
 import com.getpcpanel.template.rest.dto.TemplatePreviewRequestDto;
 import com.getpcpanel.util.ValueInterpolator;
@@ -80,6 +81,12 @@ public class TemplateResource {
         var result = forNotification(request.slot(), () -> templates.preview(StringUtils.defaultString(request.source()), scope));
         return new TemplatePreviewDto(result.output(), result.literalTags(), result.error(), null, List.of(),
                 inspector.problems(StringUtils.defaultString(request.source()), scope, isRead(request.slot())));
+    }
+
+    /** The values the text of {@code request} holds, with what they are now. */
+    public List<TemplatePartDto> parts(TemplatePreviewRequestDto request) {
+        return inspector.parts(StringUtils.defaultString(request.source()),
+                scope(request.serial(), request.control(), request.slot(), request.min(), request.max(), request.formula(), request.curve()));
     }
 
     /** Whether people read the text as it comes out, on a display or in the overlay, rather than another program. */
