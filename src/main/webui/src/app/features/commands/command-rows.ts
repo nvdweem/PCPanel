@@ -33,6 +33,17 @@ export const ROW_GROUPS: RowGroup[] = [
  * One row of the list of actions: a command, or one function of a command with that choice filled in. `def` is what
  * picking it adds.
  */
+/** A row of a list, as searching sees it. */
+export interface FindableRow {
+  key: string;
+  group: string;
+  name: string;
+  description?: string;
+  words?: string;
+  /** Only found by searching, in place of the row with this key. */
+  replaces?: string;
+}
+
 export interface CommandRow {
   key: string;
   group: RowGroupId;
@@ -280,14 +291,14 @@ const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).fi
 /** How well a row matches: the name holds what was typed as it is, holds its words, or the words are elsewhere in it. */
 enum Match { phrase, name, text }
 
-function matchOf(row: CommandRow, typed: string[]): Match | null {
+function matchOf(row: FindableRow, typed: string[]): Match | null {
   const nameWords = wordsOf(row.name);
   const name = nameWords.join(' ');
   // A row that stands in for another one is there for its own name.
   if (row.replaces && !typed.some(t => t.length > 1 && nameWords.some(w => w.startsWith(t)))) return null;
   if (name.includes(typed.join(' '))) return Match.phrase;
   if (typed.every(t => name.includes(t))) return Match.name;
-  const words = wordsOf(`${row.description ?? ''} ${ROW_GROUPS.find(g => g.id === row.group)!.label} ${row.words}`);
+  const words = wordsOf(`${row.description ?? ''} ${ROW_GROUPS.find(g => g.id === row.group)?.label ?? ''} ${row.words ?? ''}`);
   return typed.every(t => name.includes(t) || words.some(w => w.startsWith(t))) ? Match.text : null;
 }
 
@@ -295,7 +306,7 @@ function matchOf(row: CommandRow, typed: string[]): Match | null {
  * The rows that match every word typed: anywhere in the name, or at the start of a word of the explanation, the group or
  * the extra words. The group with the best match comes first, and within a group its best matches do.
  */
-export function searchRows(rows: CommandRow[], query: string): CommandRow[] {
+export function searchRows<T extends FindableRow>(rows: T[], query: string): T[] {
   const typed = wordsOf(query);
   if (!typed.length) return [];
   const found = rows.flatMap((row, at) => {

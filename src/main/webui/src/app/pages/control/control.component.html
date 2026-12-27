@@ -57,78 +57,21 @@
           }
 
           @if (view() === 'outputs') {
-            <section class="slot-card outputs-card">
-              @if (meterField(); as mf) {
-                <div class="output-field">
-                  <pc-light-target label="Shows the level of" [followLabel]="mf.follow" [extra]="meterExtra"
-                                   [value]="meterSource()" (valueChange)="setAudioSource($event)"></pc-light-target>
-                  @if (meterSource() === meterValueKey) {
-                    <pc-template-input [mono]="false" placeholder="A number from 0 to 100" [context]="mf.context"
-                                       [value]="outputSetting().levelValue || ''" (valueChange)="setOutput('levelValue', $event)"></pc-template-input>
-                  }
-                </div>
-              }
-              @if (levelField(); as lf) {
-                <div class="output-field">
-                  <span class="micro-label">{{ lf.label }}</span>
-                  <pc-segmented [options]="lf.options" [value]="levelChoice()" (valueChange)="setLevel($event!)"></pc-segmented>
-                  @if (levelChoice() === 'actions') {
-                    <ng-container *ngTemplateOutlet="emptyOutput; context: { $implicit: emptyLevel() }"></ng-container>
-                  }
-                  @if (levelChoice() === 'value') {
-                    <pc-template-input [mono]="false" placeholder="A number from 0 to 100" [context]="lf.context"
-                                       [value]="outputSetting().levelValue || ''" (valueChange)="setOutput('levelValue', $event)"></pc-template-input>
-                  }
-                </div>
-              }
-              @for (f of outputFields(); track f.key) {
-                <div class="output-field">
-                  <div class="output-head">
-                    <span class="micro-label">{{ f.label }}</span>
-                    @if (f.key === 'condition') {
-                      <button type="button" class="pc-btn ghost small" [attr.aria-expanded]="examplesOpen()" (click)="examplesOpen.set(!examplesOpen())">
-                        Examples <pc-icon [name]="examplesOpen() ? 'chevron-up' : 'chevron-down'" [size]="12"></pc-icon></button>
-                    }
-                  </div>
-                  @if (f.lines) {
-                    @for (line of textLines(f.lines); track $index) {
-                      <div class="output-line">
-                        <span class="line-label">Line {{ $index + 1 }}</span>
-                        <pc-template-input [mono]="false" [live]="true" [placeholder]="$index === 0 ? f.placeholder : ''" [context]="f.context"
-                                           [value]="line" (valueChange)="setTextLine($index, f.lines, $event)"></pc-template-input>
-                      </div>
-                    }
-                  } @else {
-                    <pc-template-input [mono]="false" [live]="true" [placeholder]="f.placeholder" [context]="f.context" [lightVerdict]="f.key === 'condition'"
-                                       [value]="outputSetting()[f.key] || ''" (valueChange)="setOutput(f.key, $event)"></pc-template-input>
-                  }
-                  @if (!outputSetting()[f.key]?.trim()) {
-                    <ng-container *ngTemplateOutlet="emptyOutput; context: { $implicit: f.key === 'condition' ? emptyLight() : emptyText() }"></ng-container>
-                  }
-                </div>
-              }
-            </section>
-            <ng-container *ngTemplateOutlet="notificationsBlock; context: { $implicit: 'outputs' }"></ng-container>
-            @if (examplesOpen() && hasCondition()) {
-              <ul class="examples">
-                @for (ex of conditionExamples(); track ex.template) {
-                  <li class="ex">
-                    <div class="ex-text"><code class="ex-code">{{ ex.template }}</code><span>{{ ex.text }}</span></div>
-                    <button type="button" class="pc-btn ghost icon small" title="Copy" [attr.aria-label]="'Copy ' + ex.template" (click)="copyExample(ex.template)">
-                      <pc-icon name="copy" [size]="14"></pc-icon></button>
-                  </li>
-                }
-              </ul>
+            @if (hasFader()) {
+              <pc-fader-output [setting]="outputSetting()" [outputDefault]="outputDefault('level')" [name]="outputName()" (settingChange)="setOutputs($event)"></pc-fader-output>
             }
+            <ng-container *ngTemplateOutlet="conditionsBlock; context: { $implicit: 'outputs' }"></ng-container>
           } @else if (view() === 'color') {
-            <section class="color-card">
-              @if (lightingMode() === 'CUSTOM' && lightingKind(); as kind) {
-                <pc-control-lighting [kind]="kind" [index]="idx()"></pc-control-lighting>
-              } @else {
-                <pc-lighting-params></pc-lighting-params>
-              }
-            </section>
-            <ng-container *ngTemplateOutlet="notificationsBlock; context: { $implicit: 'color' }"></ng-container>
+            @if (!(lightingMode() === 'CUSTOM' && conditionPlace())) {
+              <section class="color-card">
+                @if (lightingMode() === 'CUSTOM') {
+                  <ng-container *ngTemplateOutlet="colorBlock"></ng-container>
+                } @else {
+                  <pc-lighting-params></pc-lighting-params>
+                }
+              </section>
+            }
+            <ng-container *ngTemplateOutlet="conditionsBlock; context: { $implicit: 'color' }"></ng-container>
           } @else if (!controlActs()) {
             <section class="slot-card none-card"><span class="none-text">{{ noActionsText() }}</span>
               @if (templateToEdit()) { <button class="pc-btn ghost" (click)="editTemplate()">Edit template</button> }
@@ -332,7 +275,7 @@
         </span>
         <pc-icon name="pencil" [size]="13"></pc-icon>
       </button>
-      <pc-template-input class="so-name" [mono]="false" [placeholder]="placeholder" [context]="f.context"
+      <pc-template-input class="so-name" [placeholder]="placeholder" [context]="f.context"
                          [value]="knob()[f.name] || ''" (valueChange)="setKnob(f.name, $event)"></pc-template-input>
     </div>
   </div>
@@ -357,24 +300,17 @@
   </ng-template>
 </ng-template>
 
-<ng-template #notificationsBlock let-view>
-  @if (notificationPlace(); as np) {
-    @if (np.view === view) {
-      <pc-control-notifications [serial]="serial()" [control]="np.key" [profile]="targetProfile()" [kind]="np.kind"
-                                [controlIndex]="idx()" [lines]="np.lines"></pc-control-notifications>
+<ng-template #conditionsBlock let-view>
+  @if (conditionPlace(); as cp) {
+    @if (cp.view === view) {
+      <pc-control-conditions [serial]="serial()" [control]="cp.key" [profile]="targetProfile()" [kind]="cp.kind" [controlIndex]="idx()" [lines]="cp.lines"
+                             [notificationsOnly]="cp.kind === 'color' && lightingMode() !== 'CUSTOM'" [body]="colorBlock" [color]="ownColor()"
+                             [setting]="outputSetting()" [outputDefault]="outputDefault(cp.kind === 'display' ? 'text' : cp.kind === 'onoff' ? 'light' : 'level')"
+                             [nameOf]="outputName()" (settingChange)="setOutputs($event)"></pc-control-conditions>
     }
   }
 </ng-template>
 
-<!-- What decides an output while its own field is empty, and what that gives now. -->
-<ng-template #emptyOutput let-e>
-  @if (e) {
-    <div class="empty-output" aria-live="off">
-      <span>{{ e.text }}</span>
-      @if (e.now != null) {
-        <span class="empty-now"><span class="empty-label">Now</span>
-          @if (e.light) { <span class="empty-dot" [class.on]="e.now === 'on'"></span>light {{ e.now }} } @else { {{ e.now }} }</span>
-      }
-    </div>
-  }
+<ng-template #colorBlock>
+  @if (lightingKind(); as kind) { <pc-control-lighting [kind]="kind" [index]="idx()"></pc-control-lighting> }
 </ng-template>

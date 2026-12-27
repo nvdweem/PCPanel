@@ -1,0 +1,126 @@
+@let a = alert();
+<div class="head">
+  <span class="micro-label">WHEN</span>
+  @if (a.trigger === 'CONDITION') {
+    <button type="button" class="write" [class.on]="asText()" [disabled]="!choice()" [attr.aria-pressed]="asText()" aria-label="Write it yourself"
+            [attr.title]="choice() ? 'Write it yourself' : 'The list can\'t show more than one condition'" (click)="toggleWriting()">
+      <pc-icon name="split" [size]="14"></pc-icon></button>
+  }
+</div>
+@if (a.trigger === 'CONDITION') {
+  @if (asText()) {
+    <pc-template-input mode="condition" [live]="true" [context]="conditionContext()" [value]="written()" (valueChange)="change.emit({ condition: $event })"></pc-template-input>
+  } @else {
+    <pc-when-fields [choice]="choice()!" [serial]="serial()" [allRows]="rows()" (pickRow)="onWhat($event)" (choiceChange)="setChoice($event)"></pc-when-fields>
+  }
+} @else if (a.trigger === 'MUTED') {
+  <div class="grid">
+    <pc-light-target label="What" [followLabel]="mutedLabel()" followTag="DEFAULT" [states]="true" [value]="a.source" (valueChange)="change.emit({ source: $event || undefined })"></pc-light-target>
+    <div class="field"><span class="lbl">Is</span><span class="fixed">{{ a.source ? 'Muted' : mutedState() }}</span></div>
+  </div>
+} @else {
+  <div class="grid">
+    <div class="field">
+      <span class="lbl">What</span>
+      <pc-row-list variant="field" ariaLabel="What" [rows]="rows()" [firstGroup]="notificationGroup" [icon]="triggerRow()?.icon ?? 'bell'" [triggerLabel]="triggerRow()?.name ?? ''"
+                   (pick)="onWhat($event)"></pc-row-list>
+    </div>
+    <div class="field">
+      <span class="lbl">App</span>
+      <pc-select [block]="true" [options]="appOptions()" [value]="a.app ?? ''" [searchable]="true" [allowCustom]="true" placeholder="Choose an app"
+                 (openChange)="$event && refreshProcesses()" (valueChange)="change.emit({ app: $any($event) || undefined })"></pc-select>
+    </div>
+    @switch (a.trigger) {
+      @case ('NOTIFICATION') {
+        <div class="field">
+          <span class="lbl">Sender of the notification</span>
+          <pc-select [block]="true" [options]="sourceOptions()" [value]="a.source ?? ''" [searchable]="true" [allowCustom]="true" placeholder="From the app name"
+                     (openChange)="$event && refreshSources()" (valueChange)="change.emit({ source: $any($event) || undefined })"></pc-select>
+        </div>
+      }
+      @case ('WINDOW_TITLE') {
+        <div class="field">
+          <span class="lbl">Text in the window title</span>
+          <input class="pc-input" type="text" placeholder="(*) for a count like (3)" [value]="a.pattern ?? ''" (change)="change.emit({ pattern: $any($event.target).value || undefined })">
+        </div>
+      }
+      @case ('MIC_IN_USE') {
+        @if (!a.app) {
+          <div class="field wide">
+            <span class="lbl">Apps that don't count</span>
+            <div class="chips">
+              @for (app of a.exceptApps ?? []; track app) {
+                <span class="pc-chip">{{ app }}<span class="x" (click)="removeExcept(app)"><pc-icon name="x" [size]="11" [strokeWidth]="2.5"></pc-icon></span></span>
+              }
+              <button class="pc-chip dashed" cdkOverlayOrigin #aex="cdkOverlayOrigin" (click)="exceptOpen.set(true); refreshProcesses()">
+                <pc-icon name="plus" [size]="12"></pc-icon> add app
+              </button>
+              <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="aex" [cdkConnectedOverlayOpen]="exceptOpen()"
+                           [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                           [cdkConnectedOverlayWidth]="300" [cdkConnectedOverlayOffsetY]="6" (backdropClick)="exceptOpen.set(false)" (detach)="exceptOpen.set(false)">
+                <pc-app-picker [items]="processItems()" [multi]="true" [value]="a.exceptApps ?? []" (valueChange)="change.emit({ exceptApps: $event })"></pc-app-picker>
+              </ng-template>
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+}
+<div class="line"></div>
+@switch (kind()) {
+  @case ('display') {
+    <pc-shows-text title="SHOWS" [caps]="true" [side]="true" [lines]="lines()" [text]="a.text" [everyLine]="!notification()" [emptyIsDefault]="notification()"
+                   [fallback]="textFallback()" [notification]="notification()" [context]="context()" (textChange)="change.emit({ text: $event })"></pc-shows-text>
+  }
+  @case ('level') {
+    <pc-shows-level [caps]="true" [value]="{ level: a.level }" [fallback]="levelFallback" [context]="levelContext()" (valueChange)="change.emit({ level: $event.level })"></pc-shows-level>
+  }
+  @case ('meter') {
+    <pc-shows-level [caps]="true" [meter]="true" [value]="{ level: a.level, audioSource: a.audioSource }" [fallback]="levelFallback" [context]="levelContext()"
+                    (valueChange)="change.emit({ level: $event.level, audioSource: $event.audioSource })"></pc-shows-level>
+  }
+  @default {
+    <span class="micro-label">SHOWS</span>
+    <div class="grid">
+      @if (kind() === 'color') {
+        <div class="field"><span class="lbl">Color</span>
+          <pc-color-picker label="Color" [value]="a.color" (valueChange)="change.emit({ color: $event })"></pc-color-picker></div>
+      }
+      <div class="field"><span class="lbl">Light</span>
+        <pc-select [block]="true" [options]="lightOptions()" [value]="effect()" (valueChange)="setEffect($any($event))"></pc-select></div>
+      @if (kind() === 'color') {
+        @if (effect() === 'BLINK') {
+          <div class="field"><span class="lbl">Second color</span>
+            <div class="inline">
+              <pc-segmented [options]="secondOptions" [value]="!!a.blinkColor" (valueChange)="change.emit({ blinkColor: $event ? '#FFFFFF' : undefined })"></pc-segmented>
+              @if (a.blinkColor) { <pc-color-picker [value]="a.blinkColor" (valueChange)="change.emit({ blinkColor: $event })"></pc-color-picker> }
+            </div></div>
+        }
+        @if (effect() !== 'STEADY') {
+          <div class="field"><span class="lbl">Time per {{ effect() === 'PULSE' ? 'pulse' : 'blink' }} (ms)</span>
+            <input class="pc-input mono" type="number" min="200" max="10000" step="100" [value]="period()" (change)="setPeriod($any($event.target))"></div>
+        }
+        <div class="field" [class.start]="effect() === 'PULSE'"><span class="lbl">Brightness</span>
+          <div class="inline">
+            <pc-segmented [options]="brightnessOptions" [value]="a.brightness != null" (valueChange)="change.emit({ brightness: $event ? 100 : undefined })"></pc-segmented>
+            @if (a.brightness != null) {
+              <pc-slider class="grow" [value]="a.brightness" [min]="1" [max]="100" (changeEnd)="change.emit({ brightness: $event })"></pc-slider>
+              <span class="pct">{{ a.brightness }} %</span>
+            }
+          </div></div>
+      }
+    </div>
+  }
+}
+@if (a.trigger === 'NOTIFICATION' || a.trigger === 'TASKBAR_FLASH') {
+  <div class="grid">
+    <div class="field"><span class="lbl">Stop after (seconds)</span>
+      <input class="pc-input" type="number" min="0" placeholder="Until you open the app" [value]="a.stopAfterSeconds || ''" (change)="setStopAfter($any($event.target))"></div>
+  </div>
+}
+<div class="line"></div>
+<div class="foot">
+  <button type="button" class="pc-btn" [disabled]="saving() || !a.id || a.disabled" title="Show this on the control for 5 seconds" (click)="preview.emit()">
+    <pc-icon name="play" [size]="13"></pc-icon> Preview 5 s</button>
+</div>

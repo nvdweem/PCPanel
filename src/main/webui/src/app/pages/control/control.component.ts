@@ -13,8 +13,8 @@ import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { OutputDefaultDto, OutputSetting, Bank, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
-import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, TemplateInputComponent, ToastService } from '../../ui';
-import { TemplateContext } from '../../services/template.service';
+import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { TemplateContext, TemplateService } from '../../services/template.service';
 import { safeResource } from '../../services/safe-resource';
 import { activeBankIndex, activeBankName, missingBank } from '../../services/banks';
 import { SettingsService } from '../../services/settings.service';
@@ -27,10 +27,10 @@ import { commandTitle } from '../../features/commands/describe-command';
 import { MappingPreviewComponent } from '../../features/commands/mapping-preview.component';
 import { actionCurve, DialParams } from '../../features/commands/mapping-curve.util';
 import { ControlLightingComponent } from '../../features/lighting/control-lighting.component';
-import { LightTargetComponent } from '../../features/lighting/light-target.component';
 import { LightingBarComponent } from '../../features/lighting/lighting-bar.component';
 import { LightingParamsComponent } from '../../features/lighting/lighting-params.component';
-import { LightingEditor } from '../../features/lighting/lighting-editor.service';
+import { Observable } from 'rxjs';
+import { BASE, KNOB_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } from '../../features/lighting/lighting-editor.service';
 import { AppFrameComponent } from '../../features/frame/app-frame.component';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
 import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
@@ -40,8 +40,10 @@ import { clickKindOf } from '../../devices/visual/template-device.component';
 import { KINDS } from '../../features/template-builder/template-model';
 import { analogPct, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
-import { ControlNotificationsComponent, NotificationKind } from '../../features/notifications/control-notifications.component';
-import { copyText } from '../../services/copy-text';
+import { ConditionKind, ControlConditionsComponent, OtherwiseColor } from '../../features/conditions/control-conditions.component';
+import { ControlPointerService } from '../../features/conditions/control-pointer.service';
+import { FaderOutputComponent } from '../../features/conditions/fader-output.component';
+import { TemplateInputComponent } from '../../features/conditions/template-editor.component';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
 const SLOTS: readonly Slot[] = ['rotate', 'press', 'dblpress', 'hold', 'release'];
@@ -89,14 +91,6 @@ const KNOB_SLOTS: SlotView[] = [
   { slot: 'hold', title: 'Hold', glyph: '━' },
   { slot: 'release', title: 'On release', glyph: '○' },
 ];
-/** A template field for what one output of the control shows. */
-/** An output's template field; a display that shows several lines has one field per line, stored as one text with a line break between them. */
-/** What an empty output field comes down to: the sentence under it, and what it gives now. */
-interface EmptyOutput { text: string; now?: string | null; light?: boolean; }
-interface OutputField { key: 'text' | 'condition'; label: string; placeholder: string; context: TemplateContext; lines?: number; }
-/** A level output: a motor fader moves with its actions or stays put; an LED ring can also show a value of its own. */
-interface LevelField { label: string; options: SegmentOption<LevelChoice>[]; context: TemplateContext; }
-type LevelChoice = 'actions' | 'none' | 'value';
 const SLIDER_SLOTS: SlotView[] = [{ slot: 'rotate', title: 'Slide', glyph: '↕' }];
 const TURN_SLOTS: SlotView[] = [KNOB_SLOTS[0]];
 const BUTTON_SLOTS: SlotView[] = KNOB_SLOTS.slice(1);
@@ -118,12 +112,12 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
   selector: 'app-control',
   standalone: true,
   imports: [
-    ControlNotificationsComponent,
+    ControlConditionsComponent, FaderOutputComponent,
     PopupFitDirective,
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
     MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent, SegmentedComponent,
-    LightTargetComponent, FunctionSwitchComponent, AutofocusDirective,
+    FunctionSwitchComponent, AutofocusDirective,
   ],
   providers: [LightingEditor],
   templateUrl: './control.component.html',
@@ -144,6 +138,8 @@ export class ControlComponent {
   private readonly host = inject(ElementRef<HTMLElement>);
   readonly lighting = inject(LightingEditor);
   readonly views = inject(ControlViewService);
+  private readonly templates = inject(TemplateService);
+  private readonly pointer = inject(ControlPointerService);
 
   readonly serial = input.required<string>();
   /** The analog index as a string, "b<index>" for a standalone button, or "logo". */
@@ -505,13 +501,14 @@ export class ControlComponent {
     return !!d?.layout && (d.analogOutputs.length > 0 || d.lightOutputs.length > 0
       || d.layout.items.some(i => i.kind === 'display' || i.kind === 'segmentDisplay' || i.kind === 'meter'));
   });
-  readonly hasOutputs = computed(() => this.outputFields().length > 0 || !!this.levelField() || !!this.meterField());
+  readonly hasOutputs = computed(() => this.conditionPlace()?.view === 'outputs' || this.hasFader());
 
   /**
-   * Where the control's notifications are set: a control with a color under Color, a light that is only on or off and a
-   * display under Outputs; null for a control without a light or display.
+   * Where the control's conditions are set and what they are about: a control with a color under Color; a display, a light
+   * that is only on or off, an LED ring and a meter under Outputs. Null for a control that shows nothing, and for a motor
+   * fader, which moves with its action only.
    */
-  readonly notificationPlace = computed<{ view: ControlView; key: string; kind: NotificationKind; lines: number } | null>(() => {
+  readonly conditionPlace = computed<{ view: ControlView; key: string; kind: ConditionKind; lines: number } | null>(() => {
     const d = this.caps.descriptor();
     if (!d || this.isOutput() && this.lighting.hasGlobalLighting()) return null;
     if (this.lighting.hasGlobalLighting()) {
@@ -521,31 +518,38 @@ export class ControlComponent {
       return key.endsWith(':-1') ? null : { view: 'color', key, kind: 'color', lines: 1 };
     }
     if (!d.layout || this.isLogo()) return null;
-    const display = d.layout.items.find(i => i.index === this.idx() && (i.kind === 'display' || i.kind === 'segmentDisplay'));
-    if (display) return { view: 'outputs', key: `control:${this.idx()}`, kind: 'display', lines: Math.max(1, display.lines ?? 1) };
-    if (d.lightOutputs.some(l => l.index === this.idx())) return { view: 'outputs', key: `control:${this.idx()}`, kind: 'onoff', lines: 1 };
-    return null;
+    const place = (kind: ConditionKind, lines = 1) => ({ view: 'outputs' as const, key: `control:${this.idx()}`, kind, lines });
+    const items = d.layout.items.filter(i => i.index === this.idx());
+    const display = items.find(i => i.kind === 'display' || i.kind === 'segmentDisplay');
+    if (display) return place('display', Math.max(1, display.lines ?? 1));
+    if (d.lightOutputs.some(l => l.index === this.idx())) return place('onoff');
+    if (items.some(i => i.kind === 'meter')) return place('meter');
+    return !this.hasFader() && d.analogOutputs.some(o => o.index === this.idx()) ? place('level') : null;
   });
-
-  /** A meter: what it shows the level of, by default what the control it follows controls. */
-  readonly meterField = computed<{ follow: string; context: TemplateContext } | null>(() => {
+  /** The control is a motor fader. */
+  readonly hasFader = computed(() => {
     const d = this.caps.descriptor();
-    const meter = d?.layout?.items.find(i => i.index === this.idx() && i.kind === 'meter');
-    if (!meter || this.isLogo()) return null;
-    const followed = meter.follows == null ? undefined : d!.layout!.items.find(i => i.index === meter.follows);
-    return { follow: followed ? `What ${followed.label} controls (else default speakers)` : 'Default speakers', context: this.templateContext('rotate') };
+    return !this.isLogo() && !!d?.layout && d.analogOutputs.some(o => o.index === this.idx()) && d.layout.items.some(i => i.index === this.idx() && i.kind === 'fader');
   });
 
-  /** The meter's "A value" choice: a number from a template instead of how loud something plays. */
-  readonly meterValueKey = '\u0000value';
-  readonly meterExtra: SelectOption<string>[] = [{ value: this.meterValueKey, label: 'A value' }];
-  readonly meterSource = computed(() => this.outputSetting().level === 'value' ? this.meterValueKey : this.outputSetting().audioSource ?? '');
+  /** The control's color by itself, in words. */
+  readonly ownColor = computed<OtherwiseColor | null>(() => {
+    const kind = this.lightingKind();
+    if (!kind || !this.lighting.config()) return null;
+    const color = (mode: string, modes: SelectOption[], one: string | undefined, two?: string): OtherwiseColor => ({
+      title: modes.find(o => o.value === mode)?.label ?? '',
+      inherited: mode === BASE,
+      swatch: mode === 'off' || mode === BASE ? '#000' : mode === 'rainbow' ? 'linear-gradient(135deg, #f33, #fd3, #3d5, #36f)' : mode === 'sensor' ? 'linear-gradient(135deg, #0f0, #ff0, #f00)'
+        : two && (mode === 'gradient' || mode === 'static-gradient' || mode === 'level') ? `linear-gradient(135deg, ${two}, ${one})` : one ?? '#000',
+    });
+    if (kind === 'logo') return color(this.lighting.logoUiMode(), LOGO_MODES, this.lighting.logo().color);
+    if (kind === 'slider') {
+      const j = this.sliderNum();
+      return color(this.lighting.sliderUiMode(j), SLIDER_MODES, this.lighting.sliderAt(j).color1, this.lighting.sliderAt(j).color2);
+    }
+    return color(this.lighting.knobUiMode(this.idx()), KNOB_MODES, this.lighting.knobAt(this.idx()).color1, this.lighting.knobAt(this.idx()).color2);
+  });
 
-  setAudioSource(value: string): void {
-    this.setOutputs(value === this.meterValueKey
-      ? { level: 'value', audioSource: undefined }
-      : { level: undefined, levelValue: undefined, audioSource: value || undefined });
-  }
   /** The overlay icon whose picker is open. */
   readonly iconPickerOpen = signal<OverlayIconKey | null>(null);
 
@@ -575,7 +579,7 @@ export class ControlComponent {
 
   constructor() {
     effect(() => this.lighting.serial.set(this.serial()));
-    const unregister = this.history.registerPending(() => this.saveNow());
+    const unregister = this.history.registerPending(async () => (await Promise.all([this.saveNow(), this.flushOutput()])).some(Boolean));
     inject(DestroyRef).onDestroy(() => {
       unregister();
       if (this.saveTimer) {
@@ -1020,6 +1024,7 @@ export class ControlComponent {
   }
 
   pickControl(e: ControlClick): void {
+    if (this.pointer.choose(this.serial(), e.index)) return;
     this.views.pick(e, this.lighting.hasGlobalLighting());
     if (e.slot === undefined && e.profile === undefined && controlRouteIndex(e) === this.index()) return;
     const queryParams: Record<string, string> = {};
@@ -1037,26 +1042,7 @@ export class ControlComponent {
   // ── persistence ──────────────────────────────────────────────────────────
   // ── outputs (what a template device shows for this control) ───────────────
 
-  /** The display text and light condition this control has, on a device drawn from a template. */
-  readonly outputFields = computed<OutputField[]>(() => {
-    const d = this.caps.descriptor();
-    if (!d?.layout || this.isLogo()) return [];
-    const idx = this.idx();
-    const fields: OutputField[] = [];
-    const display = d.layout.items.find(i => i.index === idx && (i.kind === 'display' || i.kind === 'segmentDisplay'));
-    if (display) {
-      const context = { serial: this.serial(), control: idx, slot: 'display' }; // renders as the device does: for its fader
-      fields.push(display.kind === 'segmentDisplay'
-        ? { key: 'text', label: 'Shows', placeholder: 'The time, on a display long enough for it', context }
-        : { key: 'text', label: 'Shows', placeholder: '{{ name }} of the fader', context, lines: (display.lines ?? 1) > 1 ? display.lines : undefined });
-    }
-    if (d.lightOutputs.some(l => l.index === idx)) {
-      fields.push({ key: 'condition', label: 'Light on when', placeholder: 'For example {{ muted }}', context: this.templateContext('press') });
-    }
-    return fields;
-  });
-  readonly hasCondition = computed(() => this.outputFields().some(f => f.key === 'condition'));
-  readonly examplesOpen = signal(false);
+  readonly hasCondition = computed(() => this.conditionPlace()?.kind === 'onoff');
 
   /** What decides this control's outputs while their fields are empty, as the device follows it; kept current while they show. */
   private readonly outputDefaults = safeResource(httpResource<OutputDefaultDto[]>(() => {
@@ -1069,68 +1055,30 @@ export class ControlComponent {
     const timer = setInterval(() => { if (!document.hidden) this.outputDefaults.reload(); }, 1000);
     onCleanup(() => clearInterval(timer));
   });
-  private outputDefault(output: OutputDefaultDto['output']): OutputDefaultDto | undefined {
+  outputDefault(output: OutputDefaultDto['output']): OutputDefaultDto | undefined {
     return this.outputDefaults.value()?.find(d => d.output === output);
   }
 
-  readonly emptyLight = computed<EmptyOutput | null>(() => {
-    const d = this.outputDefault('light');
-    switch (d?.by) {
-      case 'action': return { text: `Empty: follows its action ${this.quoted(d)}${d.follows ? ` (${d.follows})` : ''}`, now: d.now ?? 'unknown', light: d.now != null };
-      case 'pressed': return { text: 'Empty: on while you press the button' };
-      case 'baseLayer': return { text: 'Empty: as set in the base layer' };
-      default: return null;
+  /** What an output is about, by name: the fader a display goes with, or what the action behind a level controls. */
+  readonly outputName = signal('');
+  private readonly _outputName = effect(onCleanup => {
+    const kind = this.conditionPlace()?.kind;
+    const items = this.caps.descriptor()?.layout?.items;
+    if (!items || this.view() !== 'outputs' || !this.hasFader() && kind !== 'level' && kind !== 'meter' && kind !== 'display') return;
+    if (kind === 'display') {
+      this.outputName.set(items.find(i => i.kind === 'fader')?.label ?? '');
+      return;
     }
-  });
-  readonly emptyLevel = computed<EmptyOutput | null>(() => {
-    const d = this.outputDefault('level');
-    switch (d?.by) {
-      case 'action': return { text: `Follows ${this.quoted(d)}`, now: d.now ?? 'unknown' };
-      case 'baseLayer': return { text: 'As set in the base layer' };
-      case 'nothing': return { text: 'Follows an action with a level, such as a volume' };
-      default: return null;
+    const control = kind === 'meter' ? items.find(i => i.index === this.idx() && i.kind === 'meter')?.follows : this.idx();
+    this.targetSnapshot();
+    if (control == null) {
+      this.outputName.set('');
+      return;
     }
+    const asked = this.templates.preview('{{ name }}', { serial: this.serial(), control, slot: 'rotate' })
+      .subscribe({ next: p => this.outputName.set((p.output ?? '').trim()), error: () => {} });
+    onCleanup(() => asked.unsubscribe());
   });
-  readonly emptyText = computed<EmptyOutput | null>(() => {
-    const d = this.outputDefault('text');
-    const now = d?.now?.split('\n').join(' / ');
-    switch (d?.by) {
-      case 'action': return { text: `Empty: shows what ${this.quoted(d)} controls`, now };
-      case 'bank': return { text: 'Empty: shows the active bank' + (d.action ? ` and what ${this.quoted(d)} controls` : ''), now };
-      case 'name': return { text: 'Empty: shows the name of what the fader controls', now };
-      case 'time': return { text: 'Empty: shows the time' };
-      case 'nothing': return { text: 'Empty: stays blank' };
-      case 'baseLayer': return { text: 'Empty: as set in the base layer' };
-      default: return null;
-    }
-  });
-  private quoted(d: OutputDefaultDto): string { return d.action ? `“${this.labelFor(d.action as Command)}”` : ''; }
-
-  /** The display text, one entry per line; a text with more lines than the display keeps the rest on its last line. */
-  textLines(count: number): string[] {
-    const parts = (this.outputSetting().text || '').split('\n');
-    return Array.from({ length: count }, (_, i) => i < count - 1 ? parts[i] ?? '' : parts.slice(i).join('\n'));
-  }
-
-  setTextLine(index: number, count: number, value: string): void {
-    const lines = this.textLines(count);
-    lines[index] = value.replace(/\n/g, ' '); // a line break in a line would push the lines below it down
-    this.setOutput('text', lines.join('\n').replace(/\n+$/, ''));
-  }
-
-  /** Puts an example on the clipboard, to paste where it is wanted; the field keeps what it holds. */
-  copyExample(template: string): void {
-    copyText(template).then(
-      () => this.toast.show('Copied'),
-      () => this.toast.show('Could not copy', { kind: 'error' }));
-  }
-  /** Light conditions to start from; every name in them is a template variable that exists. */
-  readonly conditionExamples = computed<{ template: string; text: string }[]>(() => [
-    { template: '{{ muted }}', text: 'On while what its actions control is muted' },
-    { template: '{{#if audio.defaultOutput.volume > 70}}on{{/if}}', text: 'On while the default output is above 70 %' },
-    { template: '{{#if audio.defaultInput.muted}}blink{{/if}}', text: 'Blinks while the default microphone is muted' },
-    ...(this.settings.current()?.streamDeckEnabled ? [{ template: '{{#if streamDeck.target.state == 1}}on{{/if}}', text: "On while this button's Stream Deck action is in state 1" }] : []),
-  ]);
 
   /**
    * The control turns in steps rather than to a position (a jog wheel, an encoder that sends steps): it has no value,
@@ -1138,49 +1086,27 @@ export class ControlComponent {
    */
   readonly sendsSteps = computed(() => !!this.caps.descriptor()?.layout?.items.some(i => i.index === this.idx() && i.steps));
 
-  /** The control's motor fader or LED ring, when it has one. */
-  readonly levelField = computed<LevelField | null>(() => {
-    const d = this.caps.descriptor();
-    if (!d?.layout || this.isLogo() || !d.analogOutputs.some(o => o.index === this.idx())) return null;
-    const fader = d.layout.items.some(i => i.index === this.idx() && i.kind === 'fader');
-    const context = this.templateContext('rotate');
-    return fader
-      ? { label: 'Moves with', options: [{ value: 'actions', label: 'Its actions' }, { value: 'none', label: 'Nothing' }], context }
-      : { label: 'Shows', options: [{ value: 'actions', label: "Its actions' level" }, { value: 'none', label: 'Nothing' }, { value: 'value', label: 'A value' }], context };
-  });
-  readonly levelChoice = computed<LevelChoice>(() => (this.outputSetting().level as LevelChoice | undefined) ?? 'actions');
-
-  setLevel(choice: LevelChoice): void {
-    this.setOutputs({ level: choice === 'actions' ? undefined : choice, ...(choice === 'value' ? {} : { levelValue: undefined }) });
-  }
-
   /** The edited profile's output setting for this control, as the backend last sent it, with edits not yet saved. */
   private readonly pendingOutput = signal<OutputSetting | null>(null);
   readonly outputSetting = computed<OutputSetting>(() => this.pendingOutput() ?? this.savedOutput());
   /** The output setting as the backend holds it (kept current by output_changed events). */
-  private readonly savedOutput = computed<OutputSetting>(() => {
+  private readonly savedOutput = computed<OutputSetting>(() => this.targetSnapshot()?.outputData?.[this.idx()] ?? {});
+  /** The edited profile as the backend holds it. */
+  private readonly targetSnapshot = computed(() => {
     const s = this.snap();
     const p = this.targetProfile();
-    const ps = s?.currentProfileSnapshot?.name === p ? s.currentProfileSnapshot
-      : s?.baseLayerSnapshot?.name === p ? s.baseLayerSnapshot : undefined;
-    return ps?.outputData?.[this.idx()] ?? {};
+    return s?.currentProfileSnapshot?.name === p ? s?.currentProfileSnapshot : s?.baseLayerSnapshot?.name === p ? s?.baseLayerSnapshot : undefined;
   });
   private outputTimer?: ReturnType<typeof setTimeout>;
-  private outputSave?: () => void;
+  private outputSave?: () => Observable<void>;
 
-  setOutput(key: 'text' | 'condition' | 'levelValue', value: string): void {
-    this.setOutputs({ [key]: value || undefined });
-  }
-
-  private setOutputs(change: Partial<OutputSetting>): void {
+  setOutputs(change: Partial<OutputSetting>): void {
     const next: OutputSetting = { ...this.outputSetting(), ...change };
     // the control being edited now: the save goes there even if the page has moved on by then
     const target = { serial: this.serial(), profile: this.targetProfile(), index: this.idx() };
     this.pendingOutput.set(next);
-    this.flushOutput();
-    this.outputSave = () => this.deviceService.setOutput(target.serial, target.profile, target.index, next).subscribe({
-      error: () => { this.toast.show('Could not save', { kind: 'error' }); this.pendingOutput.set(null); },
-    });
+    clearTimeout(this.outputTimer);
+    this.outputSave = () => this.deviceService.setOutput(target.serial, target.profile, target.index, next);
     this.outputTimer = setTimeout(() => this.flushOutput(), 350);
   }
 
@@ -1193,13 +1119,21 @@ export class ControlComponent {
     }
   });
 
-  /** Sends a pending output edit at once. */
-  private flushOutput(): void {
-    if (this.outputTimer) clearTimeout(this.outputTimer);
+  /** Sends a pending output edit at once; resolves whether there was one that was saved. */
+  private flushOutput(): Promise<boolean> {
+    clearTimeout(this.outputTimer);
     this.outputTimer = undefined;
     const save = this.outputSave;
     this.outputSave = undefined;
-    save?.();
+    if (!save) return Promise.resolve(false);
+    return new Promise(resolve => save().subscribe({
+      next: () => resolve(true),
+      error: () => {
+        this.toast.show('Could not save', { kind: 'error' });
+        this.pendingOutput.set(null);
+        resolve(false);
+      },
+    }));
   }
 
   /** On another control or profile: the edit made here is sent, and the page shows what the backend holds. */
@@ -1250,7 +1184,8 @@ function emptyCommands(): Commands {
 
 function normalizeOutput(o: OutputSetting): OutputSetting {
   return { text: o.text || undefined, condition: o.condition || undefined,
-    level: o.level && o.level !== 'actions' ? o.level : undefined, levelValue: o.levelValue || undefined, audioSource: o.audioSource || undefined };
+    level: o.level && o.level !== 'actions' ? o.level : undefined, levelValue: o.levelValue || undefined, audioSource: o.audioSource || undefined,
+    zeroWhenMuted: o.zeroWhenMuted || undefined };
 }
 
 function clone<T>(v: T | undefined): T | undefined {

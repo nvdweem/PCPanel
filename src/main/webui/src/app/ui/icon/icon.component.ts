@@ -26,7 +26,7 @@ export type IconName =
   | 'radio-off' | 'radio-tower' | 'record' | 'record-stop' | 'record-toggle' | 'rotate-cw' | 'route'
   | 'screen-share' | 'scroll-text' | 'send' | 'sliders-horizontal' | 'speaker' | 'speaker-off' | 'split'
   | 'stairs-arrow-up-right' | 'switch-camera' | 'terminal' | 'thermometer' | 'toggle-right' | 'user' | 'user-x'
-  | 'users' | 'video' | 'video-off' | 'waveform-off';
+  | 'users' | 'video' | 'video-off' | 'waveform-off' | 'calendar' | 'clock' | 'letters' | 'pointer' | 'quote';
 
 /** The id of a glyph's mask, made unique per drawn icon. */
 const MASK_ID = 'pc-icon-mask';
@@ -44,6 +44,11 @@ const PATHS: Record<string, string> = {
   'blend': '<circle cx="15" cy="9" r="7"/><circle cx="9" cy="15" r="7"/>',
   'blend-off': slashed('<circle cx="15" cy="9" r="7"/><circle cx="9" cy="15" r="7"/>'),
   'blinds': '<path d="M3 3h18"/><path d="M20 7H8"/><path d="M20 11H8"/><path d="M10 19h10"/><path d="M8 15h12"/><path d="M4 3v14"/><circle cx="4" cy="19" r="2"/>',
+  'calendar': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  'clock': '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  'letters': '<path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16"/><path d="M15.697 14h5.606"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>',
+  'pointer': '<path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/>',
+  'quote': '<path fill="currentColor" stroke="none" d="M10.5 5.5C6 7 3 10.6 3 15a3.8 3.8 0 1 0 3.9-3.8c.3-1.9 1.800-3.400 4-4.200zM20.500 5.500C16 7 13 10.600 13 15a3.800 3.800 0 1 0 3.900-3.800c.3-1.900 1.800-3.400 4-4.200z"/>',
   'camera': '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
   'circle-pause': '<circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/>',
   'circle-play': '<path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z"/><circle cx="12" cy="12" r="10"/>',

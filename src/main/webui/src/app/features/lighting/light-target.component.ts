@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked } from '@angular/core';
-import { SelectComponent, SelectOption } from '../../ui';
+import { IconName, SelectComponent, SelectOption } from '../../ui';
 import { SettingsService } from '../../services/settings.service';
 import { IntegrationDataService } from '../commands/integration-data.service';
 
@@ -28,7 +28,7 @@ export function voicemeeterMuteTarget(param: string): string | null {
   imports: [SelectComponent],
   template: `
     <div class="lt">
-      <span class="lt-lbl">{{ label() }}</span>
+      @if (label()) { <span class="lt-lbl">{{ label() }}</span> }
       <pc-select [options]="options()" [value]="value() ?? ''" [block]="true" [searchable]="true" [allowCustom]="true"
                  (valueChange)="valueChange.emit($any($event) ?? '')"></pc-select>
     </div>
@@ -46,6 +46,9 @@ export class LightTargetComponent {
   readonly label = input<string>('Follows');
   /** Caption of the "follow this control" choice. */
   readonly followLabel = input<string>('This control');
+  /** Shown after that choice, such as DEFAULT. */
+  readonly followTag = input<string>('');
+  readonly followIcon = input<IconName | undefined>(undefined);
   readonly value = input<string | null | undefined>('');
   /** Also offer what is only on or off: Voicemeeter's strips and buses, and Stream Deck actions (for the muted color). */
   readonly states = input(false);
@@ -54,7 +57,7 @@ export class LightTargetComponent {
   readonly valueChange = output<string>();
 
   readonly options = computed<SelectOption<string>[]>(() => [
-    { value: '', label: this.followLabel() },
+    { value: '', label: this.followLabel(), tag: this.followTag() || undefined, glyph: this.followIcon() },
     ...this.extra(),
     ...this.data.deviceItems().map(d => ({ value: d.label, label: d.label + (d.sub ? ` (${d.sub.toLowerCase()})` : '') })),
     ...this.data.processItems().map(p => ({ value: APP_TARGET_PREFIX + p.key, label: p.label + ' (app)' })),

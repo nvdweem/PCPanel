@@ -15,11 +15,12 @@ import { appRefLabel } from './app-ref';
 import { CurveDefinition, HomeAssistantEntityDto } from '../../models/generated/backend.types';
 import {
   AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, SegmentedComponent,
-  SelectComponent, SelectOption, SliderComponent, TemplateInputComponent, ToggleComponent,
+  SelectComponent, SelectOption, SliderComponent, ToggleComponent,
 } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { DeviceStateService } from '../../services/device-state.service';
 import { safeResource } from '../../services/safe-resource';
+import { TemplateInputComponent } from '../conditions/template-editor.component';
 
 type DeviceField = Extract<FieldDef, { kind: 'device' }>;
 
@@ -92,7 +93,7 @@ type Cmd = Record<string, any>;
             <div class="field-block">
               <div class="flabel">{{ $any(f).label }}</div>
               @if ($any(f).template) {
-                <pc-template-input [mono]="!!$any(f).mono" [placeholder]="$any(f).placeholder || ''" [context]="fieldTemplateContext()"
+                <pc-template-input [placeholder]="$any(f).placeholder || ''" [context]="fieldTemplateContext()"
                                    [value]="val($any(f).key) || ''" (valueChange)="set($any(f).key, $event)"></pc-template-input>
               } @else {
                 <input class="pc-input" [class.mono]="$any(f).mono" [placeholder]="$any(f).placeholder || ''"

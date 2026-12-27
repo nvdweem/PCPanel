@@ -14,11 +14,11 @@ import {
   SingleSliderLabelLightingConfig, SingleSliderLightingConfig, SINGLE_LOGO_MODE, VisualizerConfig,
 } from '../../models/generated/backend.types';
 
-const KNOB_DEFAULT: SingleKnobLightingConfig = { mode: 'STATIC', color1: '#FFB020', color2: '#000000' };
-const SLIDER_DEFAULT: SingleSliderLightingConfig = { mode: 'STATIC', color1: '#FFB020', color2: '#000000', muteOverrideColor: '', muteOverrideDeviceOrFollow: '' };
+const KNOB_DEFAULT: SingleKnobLightingConfig = { mode: 'NONE', color1: '#FFB020', color2: '#000000' };
+const SLIDER_DEFAULT: SingleSliderLightingConfig = { mode: 'NONE', color1: '#FFB020', color2: '#000000', muteOverrideColor: '', muteOverrideDeviceOrFollow: '' };
 const SLIDER_LABEL_DEFAULT: SingleSliderLabelLightingConfig = { mode: 'STATIC', color: '#FFB020', muteOverrideColor: '', muteOverrideDeviceOrFollow: '' };
 // brightness/speed/hue are signed bytes (-128..127, read unsigned). -1 = full brightness.
-const LOGO_DEFAULT: SingleLogoLightingConfig = { mode: 'STATIC', color: '#FFB020', brightness: -1, hue: 0, speed: 32 };
+const LOGO_DEFAULT: SingleLogoLightingConfig = { mode: 'NONE', color: '#FFB020', brightness: -1, hue: 0, speed: 32 };
 const BLACK = '#000000';
 export const EDIT_CURVES = '__edit-curves__';
 const isBlackHex = (c: string | undefined): boolean => !c || /^#?0{3,8}$/i.test(c.trim());
@@ -33,23 +33,25 @@ export const MODE_CHIPS: ModeChip[] = [
   { value: 'CUSTOM', label: 'Per-control / custom', swatch: 'custom', span2: true },
 ];
 
-// UI modes — "Off" maps to STATIC black (NONE leaves the LED's last color on the device); "Follow slider" mirrors the
-// slider's color into its label.
+// UI modes — "As in the base layer" is NONE, which the backend fills in from the base layer; "Off" is STATIC black, so the
+// light really is off; "Follow slider" mirrors the slider's color into its label.
+export const BASE = 'base';
+const AS_IN_BASE: SelectOption = { value: BASE, label: 'As in the base layer', tag: 'DEFAULT' };
 export const KNOB_MODES: SelectOption[] = [
-  { value: 'off', label: 'Off' }, { value: 'static', label: 'Static color' }, { value: 'gradient', label: 'Volume gradient' },
+  AS_IN_BASE, { value: 'off', label: 'Off' }, { value: 'static', label: 'Static color' }, { value: 'gradient', label: 'Volume gradient' },
   { value: 'level', label: 'Audio level' }, { value: 'sensor', label: 'Sensor' },
 ];
 export const SLIDER_MODES: SelectOption[] = [
-  { value: 'off', label: 'Off' }, { value: 'static', label: 'Static color' }, { value: 'static-gradient', label: 'Static gradient' },
+  AS_IN_BASE, { value: 'off', label: 'Off' }, { value: 'static', label: 'Static color' }, { value: 'static-gradient', label: 'Static gradient' },
   { value: 'gradient', label: 'Volume gradient' }, { value: 'level', label: 'Audio level' }, { value: 'sensor', label: 'Sensor' },
 ];
 export const LABEL_MODES: SelectOption[] = [
   { value: 'off', label: 'Off' }, { value: 'follow', label: 'Follow slider' }, { value: 'static', label: 'Static color' },
   { value: 'sensor', label: 'Sensor' },
 ];
-export const LOGO_MODES: SelectOption<SINGLE_LOGO_MODE>[] = [
-  { value: 'NONE', label: 'Off' }, { value: 'STATIC', label: 'Static color' }, { value: 'RAINBOW', label: 'Rainbow' },
-  { value: 'BREATH', label: 'Breath' }, { value: 'AUDIO_LEVEL', label: 'Audio level' }, { value: 'SENSOR', label: 'Sensor' },
+export const LOGO_MODES: SelectOption[] = [
+  AS_IN_BASE, { value: 'off', label: 'Off' }, { value: 'static', label: 'Static color' }, { value: 'rainbow', label: 'Rainbow' },
+  { value: 'breath', label: 'Breath' }, { value: 'level', label: 'Audio level' }, { value: 'sensor', label: 'Sensor' },
 ];
 
 /**
@@ -200,6 +202,15 @@ export class LightingEditor {
     this.patch({ audioLevelCurve: id === LINEAR_ID ? '' : id });
   }
 
+  /** The profile shown is the base layer: a control without a color of its own is off. */
+  readonly isBaseLayer = computed(() => {
+    const s = this.snapshot();
+    return !!s?.baseLayerSnapshot && s.baseLayerSnapshot.name === s.currentProfile;
+  });
+  /** The modes of a control in the profile shown: only another profile can leave its color to the base layer. */
+  modes(all: SelectOption[]): SelectOption[] { return this.isBaseLayer() ? all.filter(o => o.value !== BASE) : all; }
+  private readonly unset = computed(() => this.isBaseLayer() ? 'off' : BASE);
+
   // ── knobs ──────────────────────────────────────────────────────────────────────
   private padKnobs(len: number): SingleKnobLightingConfig[] {
     const arr = [...(this.config()?.knobConfigs ?? [])];
@@ -209,12 +220,14 @@ export class LightingEditor {
   knobAt(i: number): SingleKnobLightingConfig { return this.config()?.knobConfigs?.[i] ?? KNOB_DEFAULT; }
   knobUiMode(i: number): string {
     const c = this.knobAt(i);
-    if (c.mode === 'NONE' || (c.mode === 'STATIC' && isBlackHex(c.color1))) return 'off';
+    if (c.mode === 'NONE') return this.unset();
+    if (c.mode === 'STATIC' && isBlackHex(c.color1)) return 'off';
     return c.mode === 'VOLUME_GRADIENT' ? 'gradient' : c.mode === 'AUDIO_LEVEL' ? 'level' : c.mode === 'SENSOR' ? 'sensor' : 'static';
   }
   setKnobUiMode(i: number, ui: string): void {
     const arr = this.padKnobs(i + 1); const cur = arr[i];
-    if (ui === 'off') arr[i] = { ...cur, mode: 'STATIC', color1: BLACK, color2: BLACK };
+    if (ui === BASE) arr[i] = { ...cur, mode: 'NONE' };
+    else if (ui === 'off') arr[i] = { ...cur, mode: 'STATIC', color1: BLACK, color2: BLACK };
     else if (ui === 'gradient') arr[i] = { ...cur, mode: 'VOLUME_GRADIENT', color1: isBlackHex(cur.color1) ? '#FFB020' : cur.color1, color2: isBlackHex(cur.color2) ? '#3B6BFF' : cur.color2 };
     else if (ui === 'level') arr[i] = { ...cur, mode: 'AUDIO_LEVEL', color1: isBlackHex(cur.color1) ? '#FFB020' : cur.color1, color2: BLACK };
     else if (ui === 'sensor') arr[i] = { ...cur, mode: 'SENSOR', sensor: cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } };
@@ -241,14 +254,16 @@ export class LightingEditor {
   }
   sliderUiMode(j: number): string {
     const c = this.sliderAt(j);
-    if (c.mode === 'NONE' || (c.mode === 'STATIC' && isBlackHex(c.color1))) return 'off';
+    if (c.mode === 'NONE') return this.unset();
+    if (c.mode === 'STATIC' && isBlackHex(c.color1)) return 'off';
     return c.mode === 'STATIC_GRADIENT' ? 'static-gradient' : c.mode === 'VOLUME_GRADIENT' ? 'gradient' : c.mode === 'AUDIO_LEVEL' ? 'level' : c.mode === 'SENSOR' ? 'sensor' : 'static';
   }
   setSliderUiMode(j: number, ui: string): void {
     const arr = this.padSliders(j + 1); const cur = arr[j];
     const c1 = isBlackHex(cur.color1) ? '#FFB020' : cur.color1;
     const c2 = isBlackHex(cur.color2) ? '#3B6BFF' : cur.color2;
-    if (ui === 'off') arr[j] = { ...cur, mode: 'STATIC', color1: BLACK, color2: BLACK };
+    if (ui === BASE) arr[j] = { ...cur, mode: 'NONE' };
+    else if (ui === 'off') arr[j] = { ...cur, mode: 'STATIC', color1: BLACK, color2: BLACK };
     else if (ui === 'static-gradient') arr[j] = { ...cur, mode: 'STATIC_GRADIENT', color1: c1, color2: c2 };
     else if (ui === 'gradient') arr[j] = { ...cur, mode: 'VOLUME_GRADIENT', color1: c1, color2: c2 };
     else if (ui === 'level') arr[j] = { ...cur, mode: 'AUDIO_LEVEL', color1: c1, color2: BLACK };
@@ -263,14 +278,19 @@ export class LightingEditor {
     this.patch(this.withFollowingLabel({ sliderConfigs: arr }, j, old, arr[j]));
   }
 
+  /** `label` following a slider: without a color of its own while the slider has none, else a copy of what it shows. */
+  private copyOf(label: SingleSliderLabelLightingConfig, slider: SingleSliderLightingConfig): SingleSliderLabelLightingConfig {
+    return slider.mode === 'NONE' ? { ...label, mode: 'NONE', followSlider: true } : followingLabel(label, slider, this.followColor(slider));
+  }
+
   /** A persisted label that follows its slider keeps following when the slider changes. Labels with no persisted
    *  config already follow live through {@link sliderLabelAt}. */
   private withFollowingLabel(part: Partial<LightingConfig>, j: number, old: SingleSliderLightingConfig, next: SingleSliderLightingConfig): Partial<LightingConfig> {
     const labels = this.config()?.sliderLabelConfigs;
     const lbl = labels?.[j];
-    if (lbl && labelFollows(lbl, old)) {
+    if (lbl && (lbl.mode === 'NONE' || labelFollows(lbl, old))) {
       const lArr = [...labels!];
-      lArr[j] = followingLabel(lbl, next, next.color1);
+      lArr[j] = this.copyOf(lbl, next);
       part.sliderLabelConfigs = lArr;
     }
     return part;
@@ -279,12 +299,12 @@ export class LightingEditor {
   // ── slider labels ──────────────────────────────────────────────────────────────
   private padSliderLabels(len: number): SingleSliderLabelLightingConfig[] {
     const arr = [...(this.config()?.sliderLabelConfigs ?? [])];
-    // New labels default to "follow": STATIC mirroring their slider's color (black if the slider is off).
+    // New labels default to "follow": STATIC mirroring their slider's color (black if the slider is off), or NONE like it.
     while (arr.length < len) arr.push(this.followLabel({ ...SLIDER_LABEL_DEFAULT }, arr.length));
     return arr;
   }
   private followLabel(cur: SingleSliderLabelLightingConfig, j: number): SingleSliderLabelLightingConfig {
-    return followingLabel(cur, this.sliderAt(j), this.followColor(this.sliderAt(j)));
+    return this.copyOf(cur, this.sliderAt(j));
   }
   sliderLabelAt(j: number): SingleSliderLabelLightingConfig {
     const c = this.config()?.sliderLabelConfigs?.[j];
@@ -317,13 +337,21 @@ export class LightingEditor {
 
   // ── logo ──────────────────────────────────────────────────────────────────────
   readonly logo = computed<SingleLogoLightingConfig>(() => this.config()?.logoConfig ?? LOGO_DEFAULT);
-  setLogoMode(mode: SINGLE_LOGO_MODE): void {
+  logoUiMode(): string {
+    const l = this.logo();
+    if (l.mode === 'NONE') return this.unset();
+    return l.mode === 'AUDIO_LEVEL' ? 'level' : l.mode === 'STATIC' && isBlackHex(l.color) ? 'off' : l.mode.toLowerCase();
+  }
+  setLogoUiMode(ui: string): void {
     const cur = this.config()?.logoConfig ?? LOGO_DEFAULT;
+    if (ui === BASE || ui === 'off') {
+      this.patch({ logoConfig: ui === BASE ? { ...cur, mode: 'NONE' } : { ...cur, mode: 'STATIC', color: BLACK } });
+      return;
+    }
+    const mode = (ui === 'level' ? 'AUDIO_LEVEL' : ui.toUpperCase()) as SINGLE_LOGO_MODE;
     // Animated modes need a lit brightness and speed (signed byte -1 = full).
-    const next: SingleLogoLightingConfig = mode === 'NONE'
-      ? { ...cur, mode }
-      : { ...cur, mode, color: cur.color || '#FFB020', brightness: cur.brightness || -1, speed: cur.speed || 32,
-          sensor: mode === 'SENSOR' ? cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } : cur.sensor };
+    const next: SingleLogoLightingConfig = { ...cur, mode, color: isBlackHex(cur.color) ? '#FFB020' : cur.color, brightness: cur.brightness || -1,
+      speed: cur.speed || 32, sensor: mode === 'SENSOR' ? cur.sensor ?? { ...SENSOR_LIGHT_DEFAULT } : cur.sensor };
     this.patch({ logoConfig: next });
   }
   setLogo<K extends keyof SingleLogoLightingConfig>(key: K, value: SingleLogoLightingConfig[K]): void {
@@ -365,7 +393,8 @@ export class LightingEditor {
 
   /**
    * Slider labels default to following their slider: an unset or NONE label (Pro, CUSTOM mode) is persisted as STATIC
-   * in its slider's color, so the panel follows too, not just the editor.
+   * in its slider's color, so the panel follows too, not just the editor. While the slider has no color of its own both
+   * come from the base layer.
    */
   private withDefaultFollowingLabels(cfg: LightingConfig): LightingConfig {
     if (!this.isPro() || cfg.lightingMode !== 'CUSTOM') return cfg;
@@ -373,8 +402,8 @@ export class LightingEditor {
     const labels = [...(cfg.sliderLabelConfigs ?? [])];
     let changed = false;
     for (let i = 0; i < this.caps.sliderCount(); i++) {
-      if (!labels[i] || labels[i].mode === 'NONE') {
-        labels[i] = { ...SLIDER_LABEL_DEFAULT, mode: 'STATIC', color: this.followColor(sliders[i]), followSlider: true };
+      if ((!labels[i] || labels[i].mode === 'NONE') && sliders[i] && sliders[i].mode !== 'NONE') {
+        labels[i] = followingLabel({ ...SLIDER_LABEL_DEFAULT }, sliders[i], this.followColor(sliders[i]));
         changed = true;
       }
     }

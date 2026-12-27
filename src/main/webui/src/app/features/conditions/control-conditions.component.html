@@ -1,0 +1,153 @@
+@if (simple()) {
+  <section class="block plain">
+    <ng-container [ngTemplateOutlet]="otherwiseTpl" [ngTemplateOutletContext]="{ $implicit: true }"></ng-container>
+    @if (kind() === 'color' && muted() && !color()?.inherited) {
+      @let m = muted()!;
+      <div class="muted-row">
+        <span class="muted-text">Change color when {{ followed().subject }} is muted</span><span class="pc-tag">DEFAULT</span>
+        <span class="grow"></span>
+        <pc-color-picker [value]="m.color" [swatchSize]="18" [disabled]="m.disabled" title="Color" (valueChange)="patch(m, { color: $event })"></pc-color-picker>
+        <pc-toggle [value]="!m.disabled" title="On / off" (valueChange)="patch(m, { disabled: !$event })"></pc-toggle>
+      </div>
+    }
+  </section>
+  <div class="adds">
+    <pc-row-list variant="chip" triggerLabel="add condition" note="only this profile" [rows]="rows()" [firstGroup]="notificationGroup" (pick)="add('own', $event)"></pc-row-list>
+    <pc-row-list variant="chip" triggerLabel="add notification" note="every profile" [rows]="rows()" [firstGroup]="notificationGroup" (pick)="add('every', $event)"></pc-row-list>
+  </div>
+} @else {
+  <div class="nh">
+    <div class="micro-label">{{ heading() }}</div>
+    <button class="pc-icon-btn" [class.accent]="showChanged()" [class.open]="showOpen()" title="How more than one shows" aria-label="How more than one shows"
+            cdkOverlayOrigin #gear="cdkOverlayOrigin" (click)="showOpen.set(!showOpen())">
+      <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon></button>
+    @if (dotShown()) { <span #dot class="dot"></span> }
+    <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="gear" [cdkConnectedOverlayOpen]="showOpen()"
+                 [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+                 [cdkConnectedOverlayWidth]="340" [cdkConnectedOverlayOffsetY]="6" (backdropClick)="showOpen.set(false)" (detach)="showOpen.set(false)">
+      <div class="pc-popup show-popup" [pcPopupFit]="gear">
+        <div class="micro-label">SHOW</div>
+        <pc-segmented [options]="showOptions" [value]="show().allInTurn" (valueChange)="setShow({ allInTurn: !!$event })"></pc-segmented>
+        <div class="field" [class.off]="!show().allInTurn">
+          <span class="lbl">Time per turn (seconds)</span>
+          <input class="pc-input mono seconds" type="number" min="1" max="60" [disabled]="!show().allInTurn" [value]="show().turnSeconds ?? 2" (change)="setTurnSeconds($any($event.target))">
+        </div>
+        @if (kind() === 'color') {
+          <div class="field" [class.off]="!show().allInTurn">
+            <span class="lbl">From one to the next</span>
+            <pc-segmented [options]="stepOptions" [value]="show().atOnce" [disabled]="!show().allInTurn" (valueChange)="setShow({ atOnce: !!$event })"></pc-segmented>
+          </div>
+        }
+      </div>
+    </ng-template>
+  </div>
+
+  @if (notificationsNote(); as note) {
+    <div class="pc-hint">{{ note }}</div>
+  } @else if (linuxWindows()) {
+    <div class="pc-hint">On Linux a taskbar flash is a window asking for attention, and window titles are read from the same windows. That works on X11, and on Wayland for apps that run
+      through XWayland (Electron apps such as Discord usually do).</div>
+  }
+
+  <div class="blocks" cdkDropListGroup>
+    @for (block of blocks; track block) {
+      @let list = shown(block);
+      <section class="block" [class.empty]="!list.length && (block === 'every' || notificationsOnly())">
+        <div class="block-head">
+          <span class="block-icon"><pc-icon [name]="block === 'own' ? 'profile-bell' : 'bell'" [size]="block === 'own' ? 18 : 15"></pc-icon></span>
+          <span class="block-title">
+            <span class="block-name">{{ block === 'own' ? 'Only this profile' : 'Every profile' }}</span>
+            <span class="block-count">{{ count(block) }}</span>
+          </span>
+          <span class="grow"></span>
+          <pc-row-list variant="chip" side="end" [triggerLabel]="block === 'own' && !notificationsOnly() ? 'add condition' : 'add notification'"
+                       [rows]="rows()" [firstGroup]="notificationGroup" (pick)="add(block, $event)"></pc-row-list>
+        </div>
+
+        <div class="cards" cdkDropList [cdkDropListData]="block" [cdkDropListEnterPredicate]="takes" (cdkDropListDropped)="drop($event)">
+          @for (alert of list; track alert.id ?? $index) {
+            @let st = statusOf(alert);
+            @let open = expanded() === alert.id;
+            @let default = isDefaultMuted(alert);
+            <div class="card" cdkDrag [cdkDragData]="alert" [class.disabled]="alert.disabled" [class.open]="open">
+              <div class="card-head" (click)="toggle(alert.id)">
+                <span class="grip" cdkDragHandle (click)="$event.stopPropagation()"
+                      [title]="alert.trigger === 'MUTED' ? 'Drag to change the order' : 'Drag to change the order, or to ' + (block === 'own' ? 'Every profile' : 'Only this profile')">
+                  <pc-icon name="grip" [size]="14"></pc-icon></span>
+                <span class="tile"><pc-icon [name]="cardIcon(alert)" [size]="14"></pc-icon></span>
+                @if (kind() === 'color') { <span class="swatch" [style.background]="alert.color"></span> }
+                @if (kind() === 'onoff') { <span class="light" [class]="'light ' + light(alert)"></span> }
+                <span class="card-title">{{ title(alert) }}</span>
+                @if (default) { <span class="pc-tag">DEFAULT</span> }
+                <span class="grow"></span>
+                @if (st) { <ng-container [ngTemplateOutlet]="statusTpl" [ngTemplateOutletContext]="{ $implicit: st }"></ng-container> }
+                <pc-toggle [value]="!alert.disabled" title="On / off" (click)="$event.stopPropagation()" (valueChange)="patch(alert, { disabled: !$event })"></pc-toggle>
+                <pc-icon class="chev" [name]="open ? 'chevron-up' : 'chevron-down'" [size]="14"></pc-icon>
+                @if (default) { <span class="no-del"></span> } @else {
+                  <button class="del" title="Remove" aria-label="Remove" (click)="$event.stopPropagation(); remove(alert)"><pc-icon name="trash" [size]="14"></pc-icon></button>
+                }
+              </div>
+              @if (open) {
+                <div class="card-body">
+                  <pc-condition-card [alert]="alert" [kind]="kind()" [serial]="serial()" [controlIndex]="controlIndex()" [lines]="lines()" [rows]="rows()"
+                                     [mutedLabel]="followedLabel()" [mutedState]="followed().state" [startWriting]="startWriting() === alert.id" [saving]="!!pending()"
+                                     (change)="patch(alert, $event)" (pickWhat)="setWhat(alert, $event)" (preview)="preview(alert)"></pc-condition-card>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (block === 'own' && !notificationsOnly()) {
+          @let open = expanded() === otherwise;
+          <div class="card last" [class.open]="open">
+            <div class="card-head" (click)="toggle(otherwise)">
+              <span class="no-grip"></span>
+              <span class="tile"><pc-icon [name]="otherwiseIcon()" [size]="14"></pc-icon></span>
+              @if (kind() === 'color' && !color()?.inherited) { <span class="swatch" [style.background]="color()?.swatch"></span> }
+              @if (kind() === 'onoff') { <span class="light" [class]="'light ' + otherwiseLight()"></span> }
+              <span class="card-title">Otherwise — {{ otherwiseTitle() }}</span>
+              @if (otherwiseDefault()) { <span class="pc-tag">DEFAULT</span> }
+              <span class="grow"></span>
+              @if (otherwiseStatus(); as st) { <ng-container [ngTemplateOutlet]="statusTpl" [ngTemplateOutletContext]="{ $implicit: st }"></ng-container> }
+              <pc-icon class="chev" [name]="open ? 'chevron-up' : 'chevron-down'" [size]="14"></pc-icon>
+              <span class="no-del"></span>
+            </div>
+            @if (open) {
+              <div class="card-body"><ng-container [ngTemplateOutlet]="otherwiseTpl" [ngTemplateOutletContext]="{ $implicit: false }"></ng-container></div>
+            }
+          </div>
+        }
+      </section>
+    }
+  </div>
+}
+
+<ng-template #statusTpl let-st>
+  <span class="status" [class.showing]="st === 'showing'">
+    @if (st === 'showing') { <pc-status-dot kind="ok" [size]="7"></pc-status-dot> }{{ st === 'showing' ? 'Showing now' : 'Waiting' }}</span>
+</ng-template>
+
+<!-- What the control shows when none of its conditions is so; on its own (alone) it is all there is. -->
+<ng-template #otherwiseTpl let-alone>
+  @switch (kind()) {
+    @case ('color') { <ng-container [ngTemplateOutlet]="body()"></ng-container> }
+    @case ('onoff') {
+      <div class="field">
+        <div class="field-head"><span class="lbl">Light</span>
+          @if (alone) {
+            <button type="button" class="write" title="Write it yourself" aria-label="Write it yourself" (click)="write()"><pc-icon name="split" [size]="14"></pc-icon></button>
+          }
+        </div>
+        <pc-select [block]="true" [options]="lightOptions()" [value]="lightValue()" (valueChange)="setLight($any($event))"></pc-select>
+      </div>
+    }
+    @case ('display') {
+      <pc-shows-text title="Text" [lines]="lines()" [text]="setting().text" [emptyIsDefault]="true" [fallback]="fallback()" [context]="displayContext()"
+                     (textChange)="settingChange.emit({ text: $event })"></pc-shows-text>
+    }
+    @default {
+      <pc-shows-level [meter]="kind() === 'meter'" [value]="shownLevel()" [fallback]="fallback()" [context]="levelContext()" (valueChange)="setLevel($event)"></pc-shows-level>
+    }
+  }
+</ng-template>

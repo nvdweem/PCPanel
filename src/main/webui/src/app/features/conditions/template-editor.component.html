@@ -1,0 +1,115 @@
+<div class="editor" [class.on]="focused()" [class.compact]="compact()">
+  <div class="writing">
+    @if (!compact()) {
+      <span class="front" [class.word]="mode() !== 'text'" aria-hidden="true">{{ mode() === 'text' ? '“' : mode() === 'condition' ? 'if' : '=' }}</span>
+    }
+    <div class="page" [class.names]="gutter() === 'names'" [class.numbers]="gutter() === 'numbers'">
+      <div #back class="back" aria-hidden="true">
+        @for (line of shownLines(); track $index) {
+          <div class="line">
+            @if (gutter(); as g) { <span class="no">{{ g === 'names' ? 'Line ' + ($index + 1) : $index + 1 }}</span> }
+            <!-- the text as it is, with nothing between its parts -->
+            <span class="txt">@for (s of line.segments; track $index) {<span [class]="s.kind" [class.wrong]="s.wrong">{{ s.text }}</span>}{{ line.segments.length ? '' : '\u200b' }}</span>
+          </div>
+        }
+        <span class="anchor" cdkOverlayOrigin #at="cdkOverlayOrigin" [style.left.px]="anchor().left" [style.top.px]="anchor().top" [style.height.px]="anchor().height"></span>
+      </div>
+      <textarea #area rows="1" spellcheck="false" autocomplete="off" [placeholder]="placeholder()" [value]="draft()"
+                role="combobox" aria-autocomplete="list" aria-haspopup="listbox" [attr.aria-expanded]="matches().length > 0 || browsing()" [attr.aria-controls]="listId"
+                [attr.aria-activedescendant]="matches().length ? listId + '-' + active() : null"
+                (input)="onInput($event)" (keydown)="onKey($event)" (keyup)="onCaret()" (click)="onCaret()"></textarea>
+    </div>
+  </div>
+  @if (!compact()) {
+    <div class="bar">
+      @if (mode() === 'condition') {
+        <pc-row-list variant="tool" icon="split" triggerLabel="Insert condition" [rows]="conditionRows()" (opened)="conditionListOpened()" (closed)="conditionListClosed()"
+                     (pick)="pickCondition($event)"></pc-row-list>
+      }
+      <button type="button" class="tool" [class.open]="browsing()" (mousedown)="$event.preventDefault()" (click)="toggleBrowse()">
+        <pc-icon name="sliders-horizontal" [size]="13"></pc-icon> Insert value</button>
+    </div>
+  }
+</div>
+
+@if (error(); as e) {
+  <div class="below err" role="status"><span>{{ e.message }}</span>
+    @if (e.problem?.fix != null && e.problem?.fixLabel) { <button type="button" class="fix" (click)="fix(e.problem!)">{{ e.problem!.fixLabel }}</button> }</div>
+} @else if (verdict() !== null && showPreview()) {
+  <div class="below"><span class="now">NOW</span>
+    <span class="yes" [class.isnt]="!verdict()"><pc-status-dot [kind]="verdict() ? 'ok' : 'idle'" [size]="7"></pc-status-dot>{{ verdict() ? 'Yes' : 'No' }}</span>
+    @for (p of preview()!.parts; track p.expression) { <span class="part">{{ p.label }} <b>{{ inWords(p.value) }}</b></span> }</div>
+} @else if (mode() !== 'condition' && outcome() !== null) {
+  <div class="below"><span class="now">NOW</span>
+    <span [class]="onDisplay() ? 'display' : 'result'">{{ outcome() }}@if (mode() === 'level' && outcome()) { %}</span></div>
+}
+@if (hint(); as h) {
+  <div class="below"><span>{{ h.message }}</span>
+    @if (h.fix != null && h.fixLabel) { <button type="button" class="fix" (click)="fix(h)">{{ h.fixLabel }}</button> }</div>
+}
+
+<!-- what fits the word being typed -->
+<ng-template cdkConnectedOverlay #matchOverlay="cdkConnectedOverlay" [cdkConnectedOverlayOrigin]="at" [cdkConnectedOverlayOpen]="matches().length > 0" [cdkConnectedOverlayPositions]="positions"
+             [cdkConnectedOverlayViewportMargin]="8" [cdkConnectedOverlayPush]="true" (detach)="matches.set([])">
+  <div class="panel found" role="listbox" [id]="listId" aria-label="Values" (mousedown)="$event.preventDefault()">
+    @for (m of matches(); track m.value.key; let i = $index) {
+      <button type="button" class="opt" role="option" tabindex="-1" [id]="listId + '-' + i" [class.active]="i === active()" [attr.aria-selected]="i === active()"
+              (mousemove)="active.set(i)" (click)="take(m.value)">
+        <span class="tile"><pc-icon [name]="m.value.icon" [size]="14"></pc-icon></span>
+        <span class="main"><span class="name">{{ m.value.title }}@if (m.value.property) {<span class="prop"> — {{ m.value.property }}</span>}</span><span class="code">{{ code(m.value) }}</span></span>
+        @if (m.live) { <span class="val">{{ m.live }}</span> }
+      </button>
+    }
+  </div>
+</ng-template>
+
+<!-- every value, by group -->
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="at" [cdkConnectedOverlayOpen]="browsing()" [cdkConnectedOverlayPositions]="browsePositions"
+             [cdkConnectedOverlayViewportMargin]="8" [cdkConnectedOverlayPush]="true" (detach)="browsing.set(false)">
+  <div class="browse" (mousedown)="$event.preventDefault()">
+    <div class="panel groups" role="listbox" aria-label="Groups">
+      @for (g of groups(); track g.id; let i = $index) {
+        <button type="button" class="grp" role="option" tabindex="-1" [id]="listId + '-g' + i" [class.active]="i === group()" [attr.aria-selected]="i === group()"
+                (mouseenter)="showGroup(i)" (click)="showGroup(i)">
+          <span class="tile"><pc-icon [name]="g.icon" [size]="14"></pc-icon></span><span class="grp-name">{{ g.label }}</span><span class="count">{{ g.values.length }}</span><pc-icon name="chevron-right" [size]="12"></pc-icon>
+        </button>
+      }
+    </div>
+    <div class="panel values" role="listbox" aria-label="Values">
+      @for (v of values(); track v.key; let i = $index) {
+        <button type="button" class="opt" role="option" tabindex="-1" [id]="listId + '-v' + i" [class.active]="i === item()" [attr.aria-selected]="i === item()"
+                (mousemove)="item.set(i)" (click)="pickValue(v)">
+          <span class="tile"><pc-icon [name]="v.icon" [size]="14"></pc-icon></span>
+          <span class="main"><span class="name">{{ v.title }}@if (v.property) {<span class="prop"> — {{ v.property }}</span>}</span><span class="code">{{ v.code }}</span></span>
+          @if (nowOf(v); as now) { <span class="val">{{ now }}</span> }
+        </button>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- a choice that needs more: the same fields as on a card -->
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="at" [cdkConnectedOverlayOpen]="!!asking()" [cdkConnectedOverlayPositions]="browsePositions" [cdkConnectedOverlayPush]="true"
+             [cdkConnectedOverlayViewportMargin]="8" [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+             (backdropClick)="closeAsking()" (detach)="closeAsking()">
+  @if (asking(); as a) {
+    <div class="panel ask" role="dialog" [attr.aria-label]="askingName()">
+      <div class="ask-head">
+        <button type="button" class="back-btn" aria-label="Back" title="Back" (click)="backToList()"><pc-icon name="chevron-left" [size]="14"></pc-icon></button>
+        <span class="tile"><pc-icon [name]="askingRow()!.icon" [size]="14"></pc-icon></span>
+        <span class="name">{{ askingName() }}</span><span class="ask-group">{{ askingGroup() }}</span>
+      </div>
+      @if (a.kind === 'condition') {
+        <pc-when-fields [choice]="a.choice" [serial]="context()?.serial ?? ''" (choiceChange)="setChoice($event)"></pc-when-fields>
+      } @else {
+        <div class="args">
+          @for (spec of a.value.row!.args; track spec.id) {
+            <pc-arg-field [label]="spec.label" [spec]="spec" [specs]="a.value.row!.args" [args]="a.args" [serial]="context()?.serial ?? ''" (pick)="setArg(spec, $event)"></pc-arg-field>
+          }
+        </div>
+      }
+      <div class="ask-foot"><span class="code">{{ askingCode() }}</span>
+        <button type="button" class="pc-btn primary" [disabled]="!askingReady()" (click)="insertAsked()">Insert</button></div>
+    </div>
+  }
+</ng-template>

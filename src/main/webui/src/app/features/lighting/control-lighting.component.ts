@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { ColorPickerComponent, SelectComponent } from '../../ui';
 import { LightTargetComponent } from './light-target.component';
-import { MuteOverrideFieldComponent } from './mute-override-field.component';
 import { SensorLightFieldComponent } from './sensor-light-field.component';
 import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } from './lighting-editor.service';
 
@@ -13,7 +12,7 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
 @Component({
   selector: 'pc-control-lighting',
   standalone: true,
-  imports: [SelectComponent, ColorPickerComponent, MuteOverrideFieldComponent, LightTargetComponent, SensorLightFieldComponent],
+  imports: [SelectComponent, ColorPickerComponent, LightTargetComponent, SensorLightFieldComponent],
   template: `
     @if (editor.config()) {
       <div class="cl" [class.cols]="kind() === 'slider' && editor.isPro()">
@@ -21,13 +20,13 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
           @case ('dial') {
             @let i = index();
             @let ui = editor.knobUiMode(i);
-            <pc-select class="mode" [options]="knobModes" [value]="ui" (valueChange)="editor.setKnobUiMode(i, $any($event))"></pc-select>
+            <pc-select class="mode" [options]="editor.modes(knobModes)" [value]="ui" (valueChange)="editor.setKnobUiMode(i, $any($event))"></pc-select>
             @if (ui === 'sensor') {
               <pc-sensor-light-field [value]="editor.knobAt(i).sensor" (valueChange)="editor.setKnob(i, 'sensor', $event)"></pc-sensor-light-field>
-            } @else if (ui !== 'off') {
+            } @else if (ui !== 'off' && ui !== 'base') {
               <pc-color-picker label="Color" [value]="editor.knobAt(i).color1" (valueChange)="editor.setKnob(i, 'color1', $event)"></pc-color-picker>
             }
-            @if (ui !== 'off') {
+            @if (ui !== 'off' && ui !== 'base') {
               @if (ui === 'gradient' || ui === 'level') {
                 <pc-color-picker [label]="ui === 'level' ? 'Quiet color' : 'Color 2'" [value]="editor.knobAt(i).color2" (valueChange)="editor.setKnob(i, 'color2', $event)"></pc-color-picker>
               }
@@ -35,8 +34,6 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
                 <pc-light-target label="Level of" followLabel="What this control controls (else default speakers)"
                                  [value]="editor.knobAt(i).audioLevelSource" (valueChange)="editor.setKnob(i, 'audioLevelSource', $event)"></pc-light-target>
               }
-              <pc-mute-override-field [color]="editor.knobAt(i).muteOverrideColor" (colorChange)="editor.setKnob(i, 'muteOverrideColor', $event)"
-                                      [target]="editor.knobAt(i).muteOverrideDeviceOrFollow" (targetChange)="editor.setKnob(i, 'muteOverrideDeviceOrFollow', $event)"></pc-mute-override-field>
             }
           }
           @case ('slider') {
@@ -45,13 +42,13 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
             @let lui = editor.sliderLabelUiMode(j);
             <div class="grp">
             <div class="grp-label">SLIDER</div>
-            <pc-select class="mode" [options]="sliderModes" [value]="ui" (valueChange)="editor.setSliderUiMode(j, $any($event))"></pc-select>
+            <pc-select class="mode" [options]="editor.modes(sliderModes)" [value]="ui" (valueChange)="editor.setSliderUiMode(j, $any($event))"></pc-select>
             @if (ui === 'sensor') {
               <pc-sensor-light-field [value]="editor.sliderAt(j).sensor" (valueChange)="editor.setSlider(j, 'sensor', $event)"></pc-sensor-light-field>
-            } @else if (ui !== 'off') {
+            } @else if (ui !== 'off' && ui !== 'base') {
               <pc-color-picker label="Color" [value]="editor.sliderAt(j).color1" (valueChange)="editor.setSlider(j, 'color1', $event)"></pc-color-picker>
             }
-            @if (ui !== 'off') {
+            @if (ui !== 'off' && ui !== 'base') {
               @if (ui === 'static-gradient' || ui === 'gradient' || ui === 'level') {
                 <pc-color-picker [label]="ui === 'level' ? 'Quiet color' : 'Color 2'" [value]="editor.sliderAt(j).color2" (valueChange)="editor.setSlider(j, 'color2', $event)"></pc-color-picker>
               }
@@ -59,8 +56,6 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
                 <pc-light-target label="Level of" followLabel="What this control controls (else default speakers)"
                                  [value]="editor.sliderAt(j).audioLevelSource" (valueChange)="editor.setSlider(j, 'audioLevelSource', $event)"></pc-light-target>
               }
-              <pc-mute-override-field [color]="editor.sliderAt(j).muteOverrideColor" (colorChange)="editor.setSlider(j, 'muteOverrideColor', $event)"
-                                      [target]="editor.sliderAt(j).muteOverrideDeviceOrFollow" (targetChange)="editor.setSlider(j, 'muteOverrideDeviceOrFollow', $event)"></pc-mute-override-field>
             }
             </div>
             @if (editor.isPro()) {
@@ -73,23 +68,21 @@ import { KNOB_MODES, LABEL_MODES, LightingEditor, LOGO_MODES, SLIDER_MODES } fro
               @if (lui === 'sensor') {
                 <pc-sensor-light-field [value]="editor.sliderLabelAt(j).sensor" (valueChange)="editor.setSliderLabel(j, 'sensor', $event)"></pc-sensor-light-field>
               }
-              @if (lui !== 'off') {
-                <pc-mute-override-field [color]="editor.sliderLabelAt(j).muteOverrideColor" (colorChange)="editor.setSliderLabel(j, 'muteOverrideColor', $event)"
-                                        [target]="editor.sliderLabelAt(j).muteOverrideDeviceOrFollow" (targetChange)="editor.setSliderLabel(j, 'muteOverrideDeviceOrFollow', $event)"></pc-mute-override-field>
-              }
+                @if (lui === 'static' || lui === 'sensor') { <div class="pc-hint">A label with a color of its own does not change with a condition.</div> }
               </div>
             }
           }
           @case ('logo') {
             @let logo = editor.logo();
-            <pc-select class="mode" [options]="logoModes" [value]="logo.mode" (valueChange)="editor.setLogoMode($any($event))"></pc-select>
-            @if (logo.mode === 'STATIC' || logo.mode === 'AUDIO_LEVEL') {
+            @let lm = editor.logoUiMode();
+            <pc-select class="mode" [options]="editor.modes(logoModes)" [value]="lm" (valueChange)="editor.setLogoUiMode($any($event))"></pc-select>
+            @if (lm === 'static' || lm === 'level') {
               <pc-color-picker label="Color" [value]="logo.color" (valueChange)="editor.setLogo('color', $event)"></pc-color-picker>
             }
-            @if (logo.mode === 'SENSOR') {
+            @if (lm === 'sensor') {
               <pc-sensor-light-field [value]="logo.sensor" (valueChange)="editor.setLogo('sensor', $event)"></pc-sensor-light-field>
             }
-            @if (logo.mode === 'AUDIO_LEVEL') {
+            @if (lm === 'level') {
               <pc-light-target label="Level of" followLabel="Default speakers"
                                [value]="logo.audioLevelSource" (valueChange)="editor.setLogo('audioLevelSource', $event)"></pc-light-target>
             }

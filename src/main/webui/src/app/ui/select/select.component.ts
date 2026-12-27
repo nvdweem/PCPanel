@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject, Injector, input, model, output, signal } from '@angular/core';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { A11yModule, ActiveDescendantKeyManager, Highlightable } from '@angular/cdk/a11y';
-import { IconComponent } from '../icon/icon.component';
+import { IconComponent, IconName } from '../icon/icon.component';
 import { StatusDotComponent, StatusKind } from '../status-dot/status-dot.component';
 
 export interface SelectOption<T = string> {
@@ -13,6 +13,9 @@ export interface SelectOption<T = string> {
   disabled?: boolean;
   font?: string;        // render this option's label in the given font-family (e.g. a font picker)
   icon?: string | null; // data-URI image shown before the label (e.g. an app's icon)
+  glyph?: IconName;     // icon of the app's own shown before the label
+  light?: 'on' | 'off' | 'blink'; // a small light before the label
+  tag?: string;         // e.g. "DEFAULT": where the value comes from, in an outline after the label
   group?: string;       // heading shown above the first option of a run of options with this group
 }
 
@@ -43,7 +46,10 @@ class ManagedOption<T> implements Highlightable {
       @if (microLabel()) { <span class="micro-label">{{ microLabel() }}</span> }
       <ng-content select="[selectPrefix]"></ng-content>
       @if (triggerIcon() && selectedIcon(); as icon) { <img class="ico" [src]="icon" alt=""> }
+      @if (selected()?.glyph; as glyph) { <pc-icon class="glyph" [name]="glyph" [size]="14"></pc-icon> }
+      @if (selected()?.light; as light) { <span class="light" [class.on]="light !== 'off'" [class.blink]="light === 'blink'"></span> }
       <span class="val" [style.font-family]="selectedFont()">{{ selectedLabel() }}</span>
+      @if (selected()?.tag; as tag) { <span class="pc-tag">{{ tag }}</span> }
       <pc-icon name="chevron-down" [size]="13" [strokeWidth]="2.5"></pc-icon>
     </button>
 
@@ -70,8 +76,11 @@ class ManagedOption<T> implements Highlightable {
                     (click)="pick(item.opt)" (mouseenter)="setActive(i)">
               @if (item.opt.status) { <pc-status-dot [kind]="item.opt.status" [size]="7"></pc-status-dot> }
               @if (item.opt.icon) { <img class="ico" [class.drawing]="iconSize() > 18" [src]="item.opt.icon" alt="" [style.width.px]="iconSize()" [style.height.px]="iconSize()"> }
+              @if (item.opt.glyph) { <pc-icon class="glyph" [name]="item.opt.glyph" [size]="14"></pc-icon> }
+              @if (item.opt.light) { <span class="light" [class.on]="item.opt.light !== 'off'" [class.blink]="item.opt.light === 'blink'"></span> }
               <span class="opt-label" [style.font-family]="item.opt.font">{{ item.opt.label }}</span>
               @if (item.opt.hint) { <span class="hint">{{ item.opt.hint }}</span> }
+              @if (item.opt.tag) { <span class="pc-tag">{{ item.opt.tag }}</span> }
               @if (item.opt.badge) { <span class="badge">{{ item.opt.badge }}</span> }
             </button>
           }
@@ -107,6 +116,10 @@ class ManagedOption<T> implements Highlightable {
     .ico.drawing ~ .opt-label { text-box: trim-both cap alphabetic; }
     .group { padding: 8px 11px 4px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--text-3); text-transform: uppercase; }
     pc-icon { color: var(--text-2); }
+    pc-icon.glyph { color: var(--accent); flex: none; }
+    .light { flex: none; width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.22); }
+    .light.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .light.blink { animation: pcp-blink 1s steps(1) infinite; }
     .panel {
       background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg);
       padding: 6px; box-shadow: var(--sh-pop); min-width: 160px; display: flex; flex-direction: column;
@@ -222,6 +235,7 @@ export class SelectComponent<T = string> {
   protected readonly keyManager = new ActiveDescendantKeyManager<ManagedOption<T>>(this.items, this.injector)
     .withWrap().withHomeAndEnd().skipPredicate(i => i.disabled);
 
+  readonly selected = computed(() => this.options().find(o => o.value === this.value()));
   readonly selectedLabel = computed(() => {
     const v = this.value();
     const match = this.options().find(o => o.value === v);

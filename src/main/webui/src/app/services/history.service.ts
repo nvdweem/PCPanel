@@ -29,6 +29,8 @@ export class HistoryService {
   private fallback?: ReturnType<typeof setTimeout>;
   /** Edits pages have not saved yet (their saves are debounced); each resolves true when it saved something. */
   private readonly pending = new Set<() => Promise<boolean>>();
+  /** Fields that hold back what is typed until a pause; each hands it to its page now. */
+  private readonly drafts = new Set<() => void>();
 
   private readonly state = inject(DeviceStateService);
 
@@ -58,6 +60,23 @@ export class HistoryService {
   registerPending(saveNow: () => Promise<boolean>): () => void {
     this.pending.add(saveNow);
     return () => this.pending.delete(saveNow);
+  }
+
+  /** A field that hands over what is typed after a pause registers how to do so now. Returns the unregister function. */
+  registerDraft(handOver: () => void): () => void {
+    this.drafts.add(handOver);
+    return () => this.drafts.delete(handOver);
+  }
+
+  private async savePending(): Promise<boolean> {
+    this.drafts.forEach(handOver => handOver());
+    return (await Promise.all([...this.pending].map(f => f().catch(() => false)))).some(Boolean);
+  }
+
+  /** An edit is finished: it is saved, and what comes next is an undo step of its own. */
+  async endEdit(): Promise<void> {
+    await this.savePending();
+    this.checkpoint();
   }
 
   /** The user moved away from what they were editing: the next change becomes a new undo step. */
@@ -94,7 +113,7 @@ export class HistoryService {
   redo(): void { this.step('redo', 'Redone', 'Nothing to redo'); }
 
   private async step(kind: 'undo' | 'redo', done: string, nothing: string): Promise<void> {
-    const saved = (await Promise.all([...this.pending].map(f => f().catch(() => false)))).some(Boolean);
+    const saved = await this.savePending();
     // A just-saved edit is something to undo, and leaves nothing to redo, before the history has been re-read.
     const possible = saved ? kind === 'undo' : kind === 'undo' ? this.canUndo() : this.canRedo();
     if (!possible) {
