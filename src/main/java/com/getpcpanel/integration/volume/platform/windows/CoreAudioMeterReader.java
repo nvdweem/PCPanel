@@ -12,6 +12,7 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.integration.volume.platform.AudioLevelMeter.Levels;
 import com.getpcpanel.integration.volume.platform.AudioLevelMeter.Snapshot;
+import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.sun.jna.WString;
 import com.sun.jna.platform.win32.Guid.GUID;
 import com.sun.jna.platform.win32.Guid.IID;
@@ -159,11 +160,35 @@ final class CoreAudioMeterReader {
                     byDevice.put(id, peak);
                 }
             }
-            return new Snapshot(byPid, byDevice, Math.max(0, devicePeak("")));
+            return new WithInputs(new Snapshot(byPid, byDevice, Math.max(0, devicePeak(""))));
         } catch (Throwable t) {
             log.warn("Audio level metering failed; audio-level lights show their loud color from now on", t);
             failed = true;
             return Levels.NONE;
+        }
+    }
+
+    /** The outputs' peaks, and an input's read once something asks for it, on the thread that sampled. */
+    private final class WithInputs implements Levels {
+        private final Snapshot outputs;
+
+        WithInputs(Snapshot outputs) {
+            this.outputs = outputs;
+        }
+
+        @Override
+        public float session(AudioSession session) {
+            return outputs.session(session);
+        }
+
+        @Override
+        public float device(String deviceId) {
+            return outputs.byDevice().containsKey(deviceId) ? outputs.device(deviceId) : Math.max(0, endpointPeak(deviceId, true));
+        }
+
+        @Override
+        public float defaultOutput() {
+            return outputs.defaultOutput();
         }
     }
 

@@ -22,7 +22,7 @@ import one.util.streamex.StreamEx;
 
 /**
  * How loud something plays, for the audio-level lights and the meters. A source is an audio-device name, {@code app:<exe>},
- * or blank to follow what dial actions drive (the apps of an App-volume action, the device of a Device-volume action, the
+ * {@code defaultOutput} or {@code defaultInput} for the default speakers or microphone, or blank to follow what dial actions drive (the apps of an App-volume action, the device of a Device-volume action, the
  * focused app of a focus dial), else the default output.
  */
 @ApplicationScoped
@@ -31,6 +31,8 @@ public class AudioLevelSources {
     static final float FLOOR_DB = 60;
     /** A source naming an app rather than an audio device. */
     static final String APP_PREFIX = "app:";
+    /** The default output, whatever the control drives; the default microphone is {@link ISndCtrl#DEFAULT_INPUT}. */
+    static final String DEFAULT_OUTPUT = "defaultOutput";
 
     @Inject ISndCtrl sndCtrl;
 
@@ -40,6 +42,13 @@ public class AudioLevelSources {
         if (named.startsWith(APP_PREFIX)) {
             var app = named.substring(APP_PREFIX.length());
             return sessionPeak(levels, sessions, s -> s.matches(app));
+        }
+        if (DEFAULT_OUTPUT.equals(named)) {
+            return levels.defaultOutput();
+        }
+        if (ISndCtrl.DEFAULT_INPUT.equals(named)) {
+            var input = sndCtrl.defaultDeviceOnEmpty(ISndCtrl.DEFAULT_INPUT);
+            return StringUtils.isBlank(input) ? 0f : levels.device(input);
         }
         if (!named.isEmpty()) {
             // An exact name wins: Wave Link names virtual devices after what they carry, so names contain each other.
