@@ -75,6 +75,9 @@ public class AgentChoices {
         displays, brightnessDisplays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels
     }
 
+    /** What of a choice is about this moment rather than what there is to choose. */
+    private static final Map<Source, String> LIVE = Map.of(Source.apps, "focused", Source.sensors, "value", Source.streamDeck, "state", Source.discordMembers, "inVoice");
+
     /** What the library Linux desktops play their notification and event sounds with calls itself. */
     private static final String DESKTOP_SOUNDS = "libcanberra";
 
@@ -103,6 +106,7 @@ public class AgentChoices {
     @Inject DisplayResource displays;
     @Inject SensorResource sensors;
     @Inject TemplateResource templates;
+    @Inject AgentDoor door;
 
     /** {@code place} is only for what belongs to a device, {@code control}, {@code slot} and {@code path} for template variables. */
     public JsonNode list(Source source, @Nullable Place place, @Nullable String control, @Nullable Slot slot, @Nullable String path) {
@@ -132,6 +136,9 @@ public class AgentChoices {
             case discordChannels -> discord.voiceChannels().toCompletableFuture().completeOnTimeout(List.of(), DISCORD_SECONDS, TimeUnit.SECONDS).join();
         });
         dropPictures(result);
+        if (!door.readsValues()) {
+            dropLive(source, result);
+        }
         return hasNothing(result) ? mapper.createObjectNode().<ObjectNode>set("choices", mapper.createArrayNode()).put("why", whyNothing(source)) : result;
     }
 
@@ -302,6 +309,17 @@ public class AgentChoices {
         result.put("plays", device.isOutput());
         result.put("default", device.id().equals(sndCtrl.defaultPlayer()) || device.id().equals(sndCtrl.defaultRecorder()));
         return result;
+    }
+
+    static void dropLive(Source source, JsonNode choices) {
+        var list = source == Source.streamDeck ? choices.path("actions") : choices;
+        if (LIVE.containsKey(source)) {
+            list.forEach(choice -> {
+                if (choice instanceof ObjectNode object) {
+                    object.remove(LIVE.get(source));
+                }
+            });
+        }
     }
 
     private static void dropPictures(JsonNode node) {

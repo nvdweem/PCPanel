@@ -3,6 +3,7 @@ import { AgentRequestDto } from '../../models/generated/backend.types';
 import { AgentService } from '../../services/agent.service';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { ModalComponent } from '../../ui/modal/modal.component';
+import { ToggleComponent } from '../../ui/toggle/toggle.component';
 
 /** How long a question shows before its buttons work: a click meant for what was there before doesn't answer it. */
 const READ_MS = 800;
@@ -13,7 +14,7 @@ const READ_MS = 800;
  */
 @Component({
   selector: 'app-agent-requests',
-  imports: [ModalComponent, AutofocusDirective],
+  imports: [ModalComponent, AutofocusDirective, ToggleComponent],
   template: `
     @if (request(); as r) {
       <pc-modal [open]="true" [heading]="r.kind === 'connect' ? 'Let this agent in?' : r.kind === 'run' ? 'Run this now?' : 'Allow this change?'" [width]="480">
@@ -21,8 +22,10 @@ const READ_MS = 800;
           @if (r.kind === 'connect') {
             <p><strong class="name">{{ r.agent }}</strong> wants to configure PCPanel: read your setup, and change actions, profiles, lights and MIDI templates.</p>
             <p class="small">Only allow it if you just connected it yourself. What runs something on this PC is asked separately.</p>
-            <label class="also"><input type="checkbox" [checked]="runActions()" (change)="runActions.set($any($event.target).checked)">
-              <span>Let it run actions right away too, such as setting a volume or switching a scene</span></label>
+            <label class="also"><span>Let it run actions right away too, such as setting a volume or switching a scene</span>
+              <pc-toggle [value]="runActions()" (valueChange)="runActions.set($event)"></pc-toggle></label>
+            <label class="also"><span>Let it see what is going on too, such as what plays, which app you use and who is on Discord</span>
+              <pc-toggle [value]="readValues()" (valueChange)="readValues.set($event)"></pc-toggle></label>
           } @else {
             <p><strong class="name">{{ r.agent }}</strong> wants to: {{ r.summary }}</p>
             <p class="small">{{ r.kind === 'run' ? 'This does the following on this PC:' : 'This control then does the following on this PC:' }}</p>
@@ -30,8 +33,8 @@ const READ_MS = 800;
               @for (detail of r.details; track $index) { <li>{{ detail }}</li> }
             </ul>
             @if (r.kind === 'run') {
-              <label class="also"><input type="checkbox" [checked]="again()" (change)="again.set($any($event.target).checked)">
-                <span>Don't ask again for exactly this until PCPanel closes</span></label>
+              <label class="also"><span>Don't ask again for exactly this until PCPanel closes</span>
+                <pc-toggle [value]="again()" (valueChange)="again.set($event)"></pc-toggle></label>
             }
           }
         </div>
@@ -55,8 +58,7 @@ const READ_MS = 800;
     }
     .details li { white-space: pre-wrap; overflow-wrap: anywhere; }
     .details li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--raised-line); }
-    .also { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 13px; line-height: 1.4; color: var(--text-soft); cursor: pointer; }
-    .also input { margin: 2px 0 0; accent-color: var(--accent); }
+    .also { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 13px; line-height: 1.4; color: var(--text-soft); cursor: pointer; }
     .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
     .more { margin-right: auto; font-size: 12px; color: var(--text-3); }
   `],
@@ -69,6 +71,7 @@ export class AgentRequestsComponent {
   readonly busy = signal(false);
   readonly ready = signal(false);
   readonly runActions = signal(false);
+  readonly readValues = signal(false);
   readonly again = signal(false);
   private readonly showing = computed(() => this.request()?.id);
 
@@ -77,6 +80,7 @@ export class AgentRequestsComponent {
       this.showing();
       this.ready.set(false);
       this.runActions.set(false);
+      this.readValues.set(false);
       this.again.set(false);
       const timer = setTimeout(() => this.ready.set(true), READ_MS);
       onCleanup(() => clearTimeout(timer));
@@ -86,7 +90,7 @@ export class AgentRequestsComponent {
   async answer(request: AgentRequestDto, allow: boolean): Promise<void> {
     this.busy.set(true);
     try {
-      await this.agents.answer(request, allow, this.runActions(), this.again());
+      await this.agents.answer(request, allow, this.runActions(), this.readValues(), this.again());
     } finally {
       this.busy.set(false);
     }

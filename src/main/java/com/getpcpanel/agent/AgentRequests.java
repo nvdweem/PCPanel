@@ -44,11 +44,11 @@ public class AgentRequests {
     }
 
     /**
-     * The user's answer; {@code runActions} goes with letting an agent in, for one that may run actions right away, and
-     * {@code again} with running something: the agent may then do exactly this again until PCPanel closes.
+     * The user's answer; {@code runActions} and {@code readValues} go with letting an agent in, for what it may do besides
+     * changing the setup, and {@code again} with running something: the agent may then do exactly this again until PCPanel closes.
      */
-    public record Answer(boolean allow, boolean runActions, boolean again) {
-        static final Answer NO = new Answer(false, false, false);
+    public record Answer(boolean allow, boolean runActions, boolean readValues, boolean again) {
+        static final Answer NO = new Answer(false, false, false, false);
     }
 
     /** What the user lets an agent do again without asking: the same thing, running the same. */

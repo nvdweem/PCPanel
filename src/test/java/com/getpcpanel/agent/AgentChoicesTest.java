@@ -43,4 +43,16 @@ class AgentChoicesTest {
         when(other.displays.list()).thenReturn(List.of(new DisplayDto("1", "LG")));
         assertNull(other.note("display.off"));
     }
+
+    @Test
+    void whatIsGoingOnNowCanBeLeftOutOfAChoice() {
+        var mapper = com.getpcpanel.AppLikeMapper.build();
+        var sensors = mapper.readTree("[{\"id\": \"cpu\", \"value\": 12}]");
+        AgentChoices.dropLive(AgentChoices.Source.sensors, sensors);
+        assertEquals("[{\"id\":\"cpu\"}]", sensors.toString());
+
+        var deck = mapper.readTree("{\"state\": \"ready\", \"actions\": [{\"id\": \"a\", \"states\": [\"on\"], \"state\": 0}]}");
+        AgentChoices.dropLive(AgentChoices.Source.streamDeck, deck);
+        assertEquals("{\"state\":\"ready\",\"actions\":[{\"id\":\"a\",\"states\":[\"on\"]}]}", deck.toString());
+    }
 }

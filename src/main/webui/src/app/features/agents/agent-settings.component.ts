@@ -58,7 +58,9 @@ import { copyText } from '../../services/copy-text';
               <div class="sub">Allowed {{ agent.since | date: 'medium' }}@if (agent.lastUsed) {, last used {{ agent.lastUsed | date: 'medium' }}}</div>
             </div>
             <label class="runs">Run actions <pc-toggle size="sm" title="Let it run actions right away, such as setting a volume" [attr.aria-label]="'Let ' + agent.name + ' run actions'"
-              [value]="agent.runActions" (valueChange)="agents.setRunActions(agent.id, $event)"></pc-toggle></label>
+              [value]="agent.runActions" (valueChange)="agents.setPermissions(agent.id, { runActions: $event, readValues: agent.readValues })"></pc-toggle></label>
+            <label class="runs">See live values <pc-toggle size="sm" title="Let it see what is going on, such as what plays, which app you use and who is on Discord" [attr.aria-label]="'Let ' + agent.name + ' see live values'"
+              [value]="agent.readValues" (valueChange)="agents.setPermissions(agent.id, { runActions: agent.runActions, readValues: $event })"></pc-toggle></label>
             <button class="pc-btn ghost danger-text" (click)="agents.remove(agent.id)">Remove</button>
           </div>
         } @empty {

@@ -661,6 +661,9 @@ public class FeedbackService {
     public record Explained(FeedbackOutputs.Kind kind, @Nullable String now, @Nullable String shown, String why) {
     }
 
+    /** Why a motor fader is at 0. */
+    public static final String MUTED_TO_ZERO = "what its dial actions control is muted";
+
     /** What the outputs of a control show with the settings of {@code profile}; empty for a control or device without outputs. */
     public List<Explained> explain(String serial, Profile profile, int index) {
         var out = outputsOf(serial).orElse(null);
@@ -786,7 +789,7 @@ public class FeedbackService {
                     : "its text gives " + rendered(setting.getText(), textScope(serial, profile, displayControl(serial, index)));
             case level -> switch (levelSource(setting)) {
                 case actions -> position(serial, profile, index, false) == null ? "its dial actions give no level"
-                        : output.controlKind() == ControlKind.fader && atZero(serial, profile, index) ? "what its dial actions control is muted" : "the level of its dial actions";
+                        : output.controlKind() == ControlKind.fader && atZero(serial, profile, index) ? MUTED_TO_ZERO : "the level of its dial actions";
                 case none -> "it is set to show nothing";
                 case value -> valueWhy(serial, profile, index, setting);
             };

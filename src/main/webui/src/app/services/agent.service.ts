@@ -31,9 +31,9 @@ export class AgentService {
     this.edit.set(null);
   }
 
-  async setRunActions(id: string, runActions: boolean): Promise<void> {
+  async setPermissions(id: string, permissions: Pick<AgentStateDto['agents'][number], 'runActions' | 'readValues'>): Promise<void> {
     try {
-      this.state.set(await firstValueFrom(this.http.put<AgentStateDto>(`/api/agents/connected/${encodeURIComponent(id)}`, { runActions })));
+      this.state.set(await firstValueFrom(this.http.put<AgentStateDto>(`/api/agents/connected/${encodeURIComponent(id)}`, permissions)));
     } catch {
       this.toast.show('Could not change this', { kind: 'error' });
       this.state.reload();
@@ -68,9 +68,9 @@ export class AgentService {
     this.apps.reload();
   }
 
-  async answer(request: AgentRequestDto, allow: boolean, runActions = false, again = false): Promise<void> {
+  async answer(request: AgentRequestDto, allow: boolean, runActions = false, readValues = false, again = false): Promise<void> {
     try {
-      const result = await firstValueFrom(this.http.post<Result>(`/api/agents/requests/${request.id}`, { allow, runActions, again }));
+      const result = await firstValueFrom(this.http.post<Result>(`/api/agents/requests/${request.id}`, { allow, runActions, readValues, again }));
       if (result.state === 'failed') this.toast.show(request.kind === 'run' ? 'This did not run' : 'Nothing was changed', { sub: result.message, kind: 'warn', timeout: 8000 });
     } catch (e: any) {
       if (e?.status !== 404) { // answered in another window already

@@ -40,6 +40,7 @@ import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.Bank;
 import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.CurveDefinition;
+import com.getpcpanel.device.feedback.FeedbackOutputs;
 import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.media.MediaPlayback;
@@ -103,6 +104,7 @@ public class AgentEditor {
     @Inject ObjectMapper mapper;
     @Inject @All List<CommandModule> modules;
     @Inject AgentPlaces places;
+    @Inject AgentDoor door;
     @Inject AgentRequests requests;
     @Inject AgentLighting lighting;
     @Inject AgentConditions conditions;
@@ -552,7 +554,12 @@ public class AgentEditor {
             return places.isConnected(place.serial()) ? "This control has nothing that can show it" : "The device isn't connected, so there is nothing to see yet";
         }
         return (place.isCurrent() ? "Now: " : "With this profile in use: ")
-               + String.join("; ", outputs.stream().map(o -> o.kind() + (o.now() == null ? "" : " " + o.now().replace("\n", " / ")) + " (" + o.why() + ")").toList());
+               + String.join("; ", outputs.stream().map(o -> !door.readsValues() && o.kind() != FeedbackOutputs.Kind.light ? o.kind() + " (" + withoutValue(o.why()) + ")" : o.kind() + (o.now() == null ? "" : " " + o.now().replace("\n", " / ")) + " (" + o.why() + ")").toList());
+    }
+
+    /** Why an output shows what it does, for an agent that doesn't get to see values. */
+    static String withoutValue(String why) {
+        return why.equals(FeedbackService.MUTED_TO_ZERO) ? "the level of its dial actions" : StringUtils.substringBefore(why, " gives ");
     }
 
     /** Checks the curves actions name for themselves, nested ones included. */

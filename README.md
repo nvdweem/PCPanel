@@ -207,7 +207,7 @@ computers in these cases:
   and Discord are reached on your own computer; Discord's sign-in goes to `discord.com`; Home Assistant, MQTT, OSC and the
   *HTTP request* action go to the addresses you enter.
 - **AI agents:** an agent you allow reads your setup, without passwords and tokens, and may send it to the company
-  behind it.
+  behind it. If you let it see live values, that goes for what plays, which app you use and who is on Discord too.
 - **Report a problem** only opens a GitHub issue page in your browser with the details filled in; nothing
   is sent until you post it yourself.
 

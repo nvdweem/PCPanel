@@ -112,6 +112,15 @@ public class TemplateService {
         }
     }
 
+    /** The tags that stay text and any error, as {@link #preview} gives them, without asking for any value. */
+    public TemplateResult check(String source) {
+        try {
+            return renderer.check(source);
+        } catch (RuntimeException e) {
+            return new TemplateResult("", List.of(), String.valueOf(e.getMessage()));
+        }
+    }
+
     /**
      * Carries a template saved before this syntax existed over unchanged: every tag that would now render becomes
      * literal text, except the ones {@code keep} accepts (the {@code {{ value }}} of a field that already had it).

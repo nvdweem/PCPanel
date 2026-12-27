@@ -35,7 +35,7 @@ class AgentAccessTest {
 
     @Test
     void knowsAnAgentByItsTokenOnlyWhileSwitchedOn() {
-        var token = access.letIn("Claude Code", "client", false);
+        var token = access.letIn("Claude Code", "client", false, false);
         assertNull(access.authenticate("Bearer " + token));
         access.setEnabled(true);
         assertEquals("Claude Code", access.authenticate("Bearer " + token).name());
@@ -49,8 +49,8 @@ class AgentAccessTest {
     @Test
     void removingAnAgentLeavesTheOthers() {
         access.setEnabled(true);
-        var first = access.letIn("Claude Code", "client", false);
-        var second = access.letIn("Codex", "other", false);
+        var first = access.letIn("Claude Code", "client", false, false);
+        var second = access.letIn("Codex", "other", false, false);
         access.remove(access.authenticate("Bearer " + first).id());
         assertNull(access.authenticate("Bearer " + first));
         assertEquals("Codex", access.authenticate("Bearer " + second).name());
@@ -60,7 +60,7 @@ class AgentAccessTest {
     @Test
     void survivesARestartWithoutStoringTheTokenItself() throws IOException {
         access.setEnabled(true);
-        var token = access.letIn("Claude Code", "client", false);
+        var token = access.letIn("Claude Code", "client", false, false);
         assertFalse(Files.readString(file).contains(token));
         var again = new AgentAccess(file);
         assertEquals(access.agents(), again.agents());
@@ -69,12 +69,22 @@ class AgentAccessTest {
     }
 
     @Test
+    void readingValuesIsAskedOfNewAgentsAndStaysWithTheOnesLetInBefore() throws IOException {
+        access.setEnabled(true);
+        var token = access.letIn("Claude Code", "client", false, false);
+        assertFalse(new AgentAccess(file).agentOf(token).readValues());
+
+        Files.writeString(file, Files.readString(file).replaceAll("(?m)^agent\\.0\\.readValues=.*$", ""));
+        assertTrue(new AgentAccess(file).agentOf(token).readValues());
+    }
+
+    @Test
     void runningActionsIsOffUntilTheUserSwitchesItOnAndIsKept() {
         access.setEnabled(true);
-        var token = access.letIn("Claude Code", "client", false);
+        var token = access.letIn("Claude Code", "client", false, false);
         assertFalse(access.agentOf(token).runActions());
 
-        access.setRunActions(access.agents().getFirst().id(), true);
+        access.setPermissions(access.agents().getFirst().id(), true, false);
 
         assertTrue(access.agentOf(token).runActions());
         assertTrue(new AgentAccess(file).agents().getFirst().runActions(), "also after a restart");

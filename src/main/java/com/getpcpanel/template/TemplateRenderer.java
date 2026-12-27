@@ -112,6 +112,12 @@ final class TemplateRenderer {
         }
     }
 
+    /** What {@link #render} says about {@code source} apart from its output, without asking for any value. */
+    TemplateResult check(String source) {
+        var parsed = cache.computeIfAbsent(source, this::parse);
+        return new TemplateResult("", parsed.literalTags(), parsed.error());
+    }
+
     private Parsed parse(String source) {
         var translation = dialect.translate(source);
         return new Parsed(engine.parse(translation.qute()), translation.literals(), translation.literalTags(), translation.error());

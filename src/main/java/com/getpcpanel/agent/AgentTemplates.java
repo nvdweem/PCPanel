@@ -10,6 +10,7 @@ import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.template.TemplateReference;
 import com.getpcpanel.template.rest.TemplateResource;
 import com.getpcpanel.template.rest.dto.TemplatePartDto;
+import com.getpcpanel.template.rest.dto.TemplatePreviewDto;
 import com.getpcpanel.template.rest.dto.TemplatePreviewRequestDto;
 import com.getpcpanel.template.rest.dto.TemplateProblemDto;
 
@@ -35,6 +36,7 @@ public class AgentTemplates {
     @Inject ObjectMapper mapper;
     @Inject TemplateReference reference;
     @Inject TemplateResource templates;
+    @Inject AgentDoor door;
 
     /** How to write templates and which groups of values there are; with {@code about} the values it is about, and what there is of them now. */
     ObjectNode describe(@Nullable String about, @Nullable Place place, @Nullable String control) {
@@ -56,6 +58,9 @@ public class AgentTemplates {
         if (found.isEmpty()) {
             result.put("why", "No value is about this; without about you get the groups there are");
         }
+        if (!door.readsValues()) {
+            return result;
+        }
         var now = result.putArray("now");
         templates.search(about, serial(place, control), index(place, control), slot(place, control, null), MAX_NOW)
                  .forEach(m -> now.addObject().put("write", m.insert()).put("is", StringUtils.defaultIfBlank(m.title() + " " + m.property(), null)).put("value", m.value()));
@@ -65,6 +70,9 @@ public class AgentTemplates {
     /** What {@code template} gives now, with what its values are and its mistakes. */
     ObjectNode test(String template, Kind kind, @Nullable Place place, @Nullable String control, @Nullable Slot slot) {
         var condition = kind == Kind.condition;
+        if (!door.readsValues()) {
+            return mistakes(mapper.createObjectNode().put("gives", AgentDoor.NO_VALUES + ". Its mistakes are below"), templates.check(template, condition));
+        }
         var request = new TemplatePreviewRequestDto(template, serial(place, control), index(place, control), condition ? "condition" : slot(place, control, slot), null, null, null, null, condition);
         var given = templates.preview(request);
         var result = mapper.createObjectNode();
@@ -74,6 +82,10 @@ public class AgentTemplates {
             result.put("gives", given.output());
         }
         parts(result.putArray("values"), condition ? given.parts() : templates.parts(request));
+        return mistakes(result, given);
+    }
+
+    private static ObjectNode mistakes(ObjectNode result, TemplatePreviewDto given) {
         if (given.error() != null) {
             result.put("error", given.error());
         }

@@ -84,6 +84,8 @@ class AgentEditorTest {
     private final SetupService setups = mock(SetupService.class);
     private AgentEditor sut;
 
+    private AgentDoor door;
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() throws Exception {
@@ -137,6 +139,9 @@ class AgentEditorTest {
         sut.mapper = MAPPER;
         sut.modules = modules();
         sut.places = places;
+        door = mock(AgentDoor.class);
+        when(door.readsValues()).thenReturn(true);
+        sut.door = door;
         sut.requests = requests;
         sut.dispatcher = dispatcher;
         sut.setups = setups;
@@ -147,6 +152,7 @@ class AgentEditorTest {
         set(alerts, "broadcaster", mock(EventBroadcaster.class));
         sut.conditions = new AgentConditions();
         sut.conditions.mapper = MAPPER;
+        sut.conditions.door = door;
         sut.conditions.alerts = alerts;
         sut.conditions.states = mock(ConditionStates.class);
         sut.conditions.inspector = mock(TemplateInspector.class);
@@ -249,7 +255,7 @@ class AgentEditorTest {
         assertEquals("waiting", requests.outcome(AGENT, change.request()).state());
         assertTrue(requests.waiting().getFirst().details().getFirst().contains("runs calc"));
 
-        requests.answer(change.request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
         assertEquals("done", requests.outcome(AGENT, change.request()).state());
         assertEquals("calc", seen("knob0", Slot.press).path(0).path("command").asString(""));
     }
@@ -258,7 +264,7 @@ class AgentEditorTest {
     void aRefusedChangeIsntMade() {
         var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
 
-        requests.answer(change.request(), new AgentRequests.Answer(false, false, false));
+        requests.answer(change.request(), new AgentRequests.Answer(false, false, false, false));
 
         assertEquals("refused", requests.outcome(AGENT, change.request()).state());
         assertEquals(0, seen("knob0", Slot.press).size());
@@ -269,7 +275,7 @@ class AgentEditorTest {
         var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
         sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'webui.open'}"), null);
 
-        requests.answer(change.request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
 
         assertEquals("failed", requests.outcome(AGENT, change.request()).state());
         assertEquals(1, seen("knob0", Slot.press).size());
@@ -277,7 +283,7 @@ class AgentEditorTest {
 
     @Test
     void anythingThatRunsMoreOrElsewhereWaitsToo() {
-        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), new AgentRequests.Answer(true, false, false, false));
 
         assertTrue(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "program.run", json("{'command':'rm'}")).request() != null, "another command");
         assertTrue(sut.moveAction(AGENT, at("knob0", Slot.press), 0, "program.run", at("knob1", Slot.press), null).request() != null, "another control");
@@ -292,7 +298,7 @@ class AgentEditorTest {
     @Test
     void secretsAreLeftOutAndStay() {
         var http = json("{'_type':'output.http-request','url':'https://u:pw@host/a?token=abc&x=1','method':'GET','headers':'Authorization: Bearer abc','readUrl':'http://h?key=zzz'}");
-        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), http, null).request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), http, null).request(), new AgentRequests.Answer(true, false, false, false));
 
         var shown = seen("knob0", Slot.press).path(0);
         var text = shown.toString();
@@ -300,7 +306,7 @@ class AgentEditorTest {
         assertTrue(shown.path("hidden").toString().contains("url"));
 
         assertTrue(fails(() -> sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'url':'http://other'}"))).contains("url"));
-        requests.answer(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'method':'POST'}")).request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'method':'POST'}")).request(), new AgentRequests.Answer(true, false, false, false));
         var stored = sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0);
         assertEquals("POST", stored.path("method").asString(""));
         assertTrue(stored.path("headers").asString("").contains("Bearer abc"), "kept as it was");
@@ -369,7 +375,7 @@ class AgentEditorTest {
 
     @Test
     void typedTextIsntShown() {
-        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'keyboard.keystroke','type':'TEXT','text':'hunter2'}"), null).request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'keyboard.keystroke','type':'TEXT','text':'hunter2'}"), null).request(), new AgentRequests.Answer(true, false, false, false));
 
         assertFalse(seen("knob0", Slot.press).toString().contains("hunter2"));
         assertTrue(seen("knob0", Slot.press).path(0).path("hidden").toString().contains("text"));
@@ -534,10 +540,10 @@ class AgentEditorTest {
             var change = sut.run(AGENT, AGENT, "pro", null, json(RUN), null);
             assertEquals(time - 1, ran.size());
             assertTrue(requests.waiting().getFirst().details().getFirst().contains("calc"));
-            requests.answer(change.request(), new AgentRequests.Answer(true, false, false));
+            requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
             assertEquals(time, ran.size());
         }
-        requests.answer(sut.run(AGENT, AGENT, "pro", null, json(RUN), null).request(), new AgentRequests.Answer(false, false, false));
+        requests.answer(sut.run(AGENT, AGENT, "pro", null, json(RUN), null).request(), new AgentRequests.Answer(false, false, false, false));
         assertEquals(2, ran.size());
     }
 
@@ -583,7 +589,7 @@ class AgentEditorTest {
         assertEquals(1, requests.waiting().size());
         assertEquals(2, requests.waiting().getFirst().details().size());
 
-        requests.answer(change.request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
         assertEquals(1, seen("knob0", Slot.press).size());
         assertEquals(1, seen("knob1", Slot.press).size());
     }
@@ -599,7 +605,7 @@ class AgentEditorTest {
 
         org.mockito.Mockito.verify(setups, org.mockito.Mockito.never()).apply(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
         assertTrue(requests.waiting().getFirst().details().getFirst().contains(command), "in full");
-        requests.answer(change.request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
         org.mockito.Mockito.verify(setups).apply("pro", setup.toString(), true);
     }
 
@@ -684,25 +690,25 @@ class AgentEditorTest {
     @Test
     void usingAControlThatRunsThingsIsAskedEveryTimeAndOnlyDoneWhileItIsTheSame() {
         var change = sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null);
-        requests.answer(change.request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
         var simulator = simulator();
         used.clear();
 
         var asked = simulator.use(AGENT, AGENT, "pro", "knob0", AgentSimulator.Use.press, null, null);
         assertEquals(0, used.size());
         assertEquals(1, requests.waiting().getFirst().details().size());
-        requests.answer(asked.request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(asked.request(), new AgentRequests.Answer(true, false, false, false));
         assertEquals(2, used.size());
 
         var again = simulator.use(AGENT, AGENT, "pro", "knob0", AgentSimulator.Use.press, null, null);
         sut.removeAction(AGENT, at("knob0", Slot.press), 0, "program.run");
-        requests.answer(again.request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(again.request(), new AgentRequests.Answer(true, false, false, false));
         assertEquals(2, used.size(), "what the user agreed to is no longer there");
     }
 
     @Test
     void aControlIsUsedInTheBankItWasInWhenTheAgentAsked() {
-        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), new AgentRequests.Answer(true, false, false));
+        requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), new AgentRequests.Answer(true, false, false, false));
         sut.addBank("pro", "Main", "knob0", "Music", "Alerts");
         var simulator = simulator();
         simulator.baseLayer.banks = simulator.banks;
@@ -712,7 +718,7 @@ class AgentEditorTest {
         var asked = simulator.use(AGENT, AGENT, "pro", "knob0", AgentSimulator.Use.press, null, null);
         assertTrue(requests.waiting().getFirst().summary().contains("in bank Alerts"));
         simulator.banks.setActive("pro", "Main", "Music");
-        var outcome = requests.answer(asked.request(), new AgentRequests.Answer(true, false, false));
+        var outcome = requests.answer(asked.request(), new AgentRequests.Answer(true, false, false, false));
 
         assertEquals("done", outcome.state(), outcome.message());
         assertEquals(List.of("Alerts", "Alerts"), during);
@@ -728,5 +734,12 @@ class AgentEditorTest {
             return true;
         });
         assertTrue(simulator.use(AGENT, AGENT, "pro", "knob0", AgentSimulator.Use.turn, 40, null).result().endsWith("Home Assistant did light.turn_on"));
+    }
+
+    @Test
+    void whyAnOutputShowsWhatItDoesCanBeToldWithoutTheValue() {
+        assertEquals("its text", AgentEditor.withoutValue("its text gives 'Song', with an error: x"));
+        assertEquals("its levelValue is empty", AgentEditor.withoutValue("its levelValue is empty"));
+        assertEquals("the level of its dial actions", AgentEditor.withoutValue(FeedbackService.MUTED_TO_ZERO));
     }
 }

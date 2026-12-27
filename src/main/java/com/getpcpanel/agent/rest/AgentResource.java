@@ -43,8 +43,8 @@ public class AgentResource {
     public record Switch(boolean enabled) {
     }
 
-    /** Whether an agent may run actions right away. */
-    public record Permissions(boolean runActions) {
+    /** Whether an agent may run actions right away, and see what values are now. */
+    public record Permissions(boolean runActions, boolean readValues) {
     }
 
     /** How something the user asked for went: {@code done}, {@code refused}, or {@code failed} with a message. */
@@ -54,7 +54,7 @@ public class AgentResource {
     @GET
     public AgentStateDto state() {
         return new AgentStateDto(access.enabled(), address.mcp(),
-                access.agents().stream().map(a -> new AgentDto(a.id(), a.name(), a.since(), a.runActions(), access.lastUsed(a.id()))).toList());
+                access.agents().stream().map(a -> new AgentDto(a.id(), a.name(), a.since(), a.runActions(), a.readValues(), access.lastUsed(a.id()))).toList());
     }
 
     @PUT
@@ -71,7 +71,7 @@ public class AgentResource {
     @PUT
     @Path("/connected/{id}")
     public AgentStateDto setPermissions(@PathParam("id") String id, Permissions permissions) {
-        access.setRunActions(id, permissions.runActions());
+        access.setPermissions(id, permissions.runActions(), permissions.readValues());
         requests.askAgain(id);
         return state();
     }

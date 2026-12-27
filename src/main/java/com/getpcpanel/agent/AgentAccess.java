@@ -43,8 +43,11 @@ public class AgentAccess {
     private static final String SCHEME = "Bearer ";
     private static final int SECRET_BYTES = 32;
 
-    /** An agent the user let in; {@code runActions} when it may also run actions right away, without a control. */
-    public record Agent(String id, String name, Instant since, boolean runActions) {
+    /**
+     * An agent the user let in; {@code runActions} when it may also run actions right away, without a control, and
+     * {@code readValues} when it gets to see what values are now, such as what plays and who is on Discord.
+     */
+    public record Agent(String id, String name, Instant since, boolean runActions, boolean readValues) {
     }
 
     /** {@code clientHash} is of the registration the agent logged in with. */
@@ -104,25 +107,25 @@ public class AgentAccess {
      * Lets an agent in, and answers its access token. It takes the place of the one that logged in with the same
      * registration before: an agent logging in again, while another profile of it has a registration of its own.
      */
-    synchronized String letIn(String name, String clientId, boolean runActions) {
+    synchronized String letIn(String name, String clientId, boolean runActions, boolean readValues) {
         var client = hash(clientId);
         agents.values().removeIf(granted -> granted.clientHash().equals(client));
         var token = secret();
-        var agent = new Agent(UUID.randomUUID().toString(), name, Instant.now(), runActions);
+        var agent = new Agent(UUID.randomUUID().toString(), name, Instant.now(), runActions, readValues);
         agents.put(agent.id(), new Granted(agent, client, hash(token)));
         write();
-        log.info("Agent '{}' may configure PCPanel{}", name, runActions ? " and run actions" : "");
+        log.info("Agent '{}' may configure PCPanel{}{}", name, runActions ? ", run actions" : "", readValues ? ", read values" : "");
         return token;
     }
 
-    /** Whether agent {@code id} may run actions right away; does nothing when there is none of that id. */
-    public synchronized void setRunActions(String id, boolean runActions) {
+    /** What agent {@code id} may do besides changing the setup; does nothing when there is none of that id. */
+    public synchronized void setPermissions(String id, boolean runActions, boolean readValues) {
         var granted = agents.get(id);
         if (granted != null) {
             var agent = granted.agent();
-            agents.put(id, new Granted(new Agent(id, agent.name(), agent.since(), runActions), granted.clientHash(), granted.tokenHash()));
+            agents.put(id, new Granted(new Agent(id, agent.name(), agent.since(), runActions, readValues), granted.clientHash(), granted.tokenHash()));
             write();
-            log.info("Agent '{}' may {} run actions", agent.name(), runActions ? "now" : "no longer");
+            log.info("Agent '{}' may now {}run actions and {}read values", agent.name(), runActions ? "" : "not ", readValues ? "" : "not ");
         }
     }
 
@@ -190,7 +193,8 @@ public class AgentAccess {
             for (var i = 0; stored.getProperty(AGENT + i + ".id") != null; i++) {
                 var prefix = AGENT + i + ".";
                 var agent = new Agent(stored.getProperty(prefix + "id"), stored.getProperty(prefix + "name", ""), Instant.parse(stored.getProperty(prefix + "since", "")),
-                        Boolean.parseBoolean(stored.getProperty(prefix + "runActions")));
+                        Boolean.parseBoolean(stored.getProperty(prefix + "runActions")),
+                        Boolean.parseBoolean(stored.getProperty(prefix + "readValues", "true"))); // one let in before this was asked could read them
                 agents.put(agent.id(), new Granted(agent, stored.getProperty(prefix + "client", ""), stored.getProperty(prefix + "token", "")));
             }
         } catch (IOException | RuntimeException e) {
@@ -210,6 +214,7 @@ public class AgentAccess {
             stored.setProperty(prefix + "name", granted.agent().name());
             stored.setProperty(prefix + "since", granted.agent().since().toString());
             stored.setProperty(prefix + "runActions", Boolean.toString(granted.agent().runActions()));
+            stored.setProperty(prefix + "readValues", Boolean.toString(granted.agent().readValues()));
             stored.setProperty(prefix + "client", granted.clientHash());
             stored.setProperty(prefix + "token", granted.tokenHash());
         }

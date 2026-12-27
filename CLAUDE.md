@@ -1006,6 +1006,10 @@ the agent on the login page it opens.
   with *Run actions* on: `AgentAccess.Agent.runActions`, off unless the user ticks it when letting the agent in or switches it
   on in Settings → Agents. A dial action takes a level and runs inside `CommandSetDialValue`. One in `RunsThings` still waits
   for the user, as with `use_control`.
+- **Live values** (what plays, texts and levels as they are now, a dial's position, who is in the voice channel, the app in use) reach only
+  an agent with *See live values* on: `AgentAccess.Agent.readValues`, off for a new agent unless ticked, on for one stored without it. Anything that
+  tells an agent a value as it is now checks `AgentDoor.readsValues()`; without it `describe_templates` tells what there is and `test_template` only
+  the mistakes, both without rendering. Whether a light is on, and the profile and bank in use, stay visible.
 - What an action hears back later (Home Assistant, HTTP, a step without a known value) it tells `commands/ActionReports`, which
   only keeps it while `use_control` or `run_action` listens, to answer how it went. Such a sentence never holds an address or key.
 - `AgentTemplates` answers `describe_templates` (from `TemplateReference`, which walks the types of every namespace, so what an integration offers shows without a connection) and `test_template` (what a text or condition gives now, its values and mistakes; nothing changes). `resources/agent/templates.md` says how to write one; `TemplateReferenceTest` renders its examples.

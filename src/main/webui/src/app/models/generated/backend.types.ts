@@ -30,6 +30,7 @@ export interface AgentDto {
     id: string;
     lastUsed?: Date;
     name: string;
+    readValues: boolean;
     runActions: boolean;
     since: Date;
 }

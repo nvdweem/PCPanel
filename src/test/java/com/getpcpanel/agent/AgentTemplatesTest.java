@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -32,6 +34,8 @@ class AgentTemplatesTest {
         sut.mapper = AppLikeMapper.build();
         sut.reference = mock(TemplateReference.class);
         sut.templates = mock(TemplateResource.class);
+        sut.door = mock(AgentDoor.class);
+        when(sut.door.readsValues()).thenReturn(true);
     }
 
     @Test
@@ -57,6 +61,24 @@ class AgentTemplatesTest {
         assertFalse(told.path("why").asString("").isEmpty());
         assertEquals("discord.user.alice.muted", told.path("now").path(0).path("write").asString(""));
         assertEquals("true", told.path("now").path(0).path("value").asString(""));
+    }
+
+    @Test
+    void withoutLeaveToReadValuesItGivesOnlyWhatThereIsAndTheMistakes() {
+        when(sut.door.readsValues()).thenReturn(false);
+        when(sut.reference.find("name")).thenReturn(List.of(new TemplateReference.Value("name", "text", "The control's name")));
+        when(sut.templates.check("{{ nme }}", false)).thenReturn(new TemplatePreviewDto("", List.of(), null, null, List.of(),
+                List.of(new TemplateProblemDto("unknown", "nme", 3, 6, "nme doesn't exist.", "name", "Change to name"))));
+
+        var told = sut.describe("name", null, null);
+        assertEquals("name", told.path("values").path(0).path("write").asString(""));
+        assertTrue(told.path("now").isMissingNode());
+
+        var tested = sut.test("{{ nme }}", AgentTemplates.Kind.text, null, null, null);
+        assertEquals("name", tested.path("mistakes").path(0).path("instead").asString(""));
+        assertTrue(tested.path("values").isMissingNode());
+        verify(sut.templates, never()).preview(any());
+        verify(sut.templates, never()).search(any(), any(), anyInt(), any(), anyInt());
     }
 
     @Test

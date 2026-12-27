@@ -50,6 +50,7 @@ public class AgentConditions {
     @Inject ConditionStates states;
     @Inject TemplateInspector inspector;
     @Inject TemplateService templates;
+    @Inject AgentDoor door;
 
     /** The name {@code control}'s list is kept under. */
     private static String key(Place place, String control) {
@@ -189,9 +190,11 @@ public class AgentConditions {
             var line = lines.get(i);
             var problems = new ArrayList<TemplateProblemDto>();
             if (line.trigger() == AlertTrigger.CONDITION) {
-                var given = templates.preview(ConditionText.template(line.condition()), scope);
-                result.append(" Line ").append(i).append(" (").append(line.condition()).append(") is ")
-                      .append(ConditionText.verdict(given.output()) == null ? "not so now" : "so now").append(line.disabled() ? ", but switched off." : ".");
+                if (door.readsValues()) {
+                    var given = templates.preview(ConditionText.template(line.condition()), scope);
+                    result.append(" Line ").append(i).append(" (").append(line.condition()).append(") is ")
+                          .append(ConditionText.verdict(given.output()) == null ? "not so now" : "so now").append(line.disabled() ? ", but switched off." : ".");
+                }
                 problems.addAll(inspector.conditionProblems(line.condition(), scope));
             }
             if (line.text() != null) {

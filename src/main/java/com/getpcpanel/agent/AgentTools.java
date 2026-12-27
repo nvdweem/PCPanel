@@ -23,6 +23,7 @@ import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.agent.rest.AgentAddress;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.FeedbackOutputs;
 import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.integration.media.MediaPlayback;
 import com.getpcpanel.profile.BaseLayerService;
@@ -211,6 +212,10 @@ public class AgentTools {
             if (activeBank != null) {
                 result.put("activeBank", activeBank);
             }
+            var values = door.readsValues();
+            if (!values) {
+                result.put("note", AgentDoor.NO_VALUES);
+            }
             var list = result.putArray("controls");
             mediaPlayback.awaitFirstRead();
             for (var index : indices(place, controls)) {
@@ -218,7 +223,7 @@ public class AgentTools {
                     continue;
                 }
                 var node = mapper.createObjectNode();
-                if (connected.hasKnobRotation(index) && !connected.sendsSteps(index)) {
+                if (values && connected.hasKnobRotation(index) && !connected.sendsSteps(index)) {
                     node.put("position", Math.round(connected.getKnobRotation(index) * 100 / 255f) + "%");
                 }
                 var bank = baseLayer.activeBankName(place.serial(), place.profile(), index);
@@ -226,6 +231,10 @@ public class AgentTools {
                     node.put("bank", bank);
                 }
                 for (var output : feedback.explain(place.serial(), place.profile(), index)) {
+                    if (!values && output.kind() != FeedbackOutputs.Kind.light) {
+                        node.putObject(output.kind().name()).put("why", AgentEditor.withoutValue(output.why()));
+                        continue;
+                    }
                     var shown = node.putObject(output.kind().name()).put("shows", output.shown());
                     if (output.now() != null && !output.now().equals(output.shown())) {
                         shown.put("settingsGive", output.now());
@@ -373,6 +382,7 @@ public class AgentTools {
             @ToolArg(description = "For templateVariables: what to look inside, such as audio; without it the first level", required = false) String path) {
         return answer(agent -> {
             if (choices == AgentChoices.Source.templateVariables) {
+                door.mustReadValues("describe_templates tells what a text can hold");
                 mediaPlayback.awaitFirstRead();
             }
             var needsDevice = choices == AgentChoices.Source.profiles || choices == AgentChoices.Source.banks || StringUtils.isNotBlank(control);

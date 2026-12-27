@@ -83,6 +83,13 @@ public class TemplateResource {
                 inspector.problems(StringUtils.defaultString(request.source()), scope, isRead(request.slot())));
     }
 
+    /** The mistakes in a text or condition, without what it or anything in it is now. */
+    public TemplatePreviewDto check(String source, boolean condition) {
+        var problems = condition ? inspector.conditionProblems(source, TemplateScope.EMPTY) : inspector.problems(source, TemplateScope.EMPTY, false);
+        var result = templates.check(condition ? ConditionText.template(source) : source);
+        return new TemplatePreviewDto("", result.literalTags(), result.error(), null, List.of(), problems);
+    }
+
     /** The values the text of {@code request} holds, with what they are now. */
     public List<TemplatePartDto> parts(TemplatePreviewRequestDto request) {
         return inspector.parts(StringUtils.defaultString(request.source()),
