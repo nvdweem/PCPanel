@@ -502,14 +502,23 @@ or MPRIS report, read every second on its own thread from the first ask; none on
 refuses MPRIS calls from the Flatpak sandbox through AppArmor, so `HostMpris` makes those with the host's `dbus-send`;
 the Flatpak has an X display on Wayland too (`--socket=x11`, for XTEST keystrokes and XWayland window titles), yet its
 media keys except mute go over MPRIS there, `LinuxKeyboard.usesMpris`), and a display its text template (`Profile.outputData`, `OutputSetting`; default `{{ name }}` of the
-device's fader, a timecode display the time). It refreshes on a 100 ms tick, started only once such a device connects (and stopped after 5 s without one),
-and on input, profile, save and dark events; the timer reads only what integrations already hold. The device sends only
+device's fader, a timecode display the time). It refreshes on `IntegrationStateChanged` (the one event for
+"something an integration knows changed", naming its `source()`; every integration whose state templates, lights or levels read
+fires it or an event of its own that implements it, once the new state is readable; `StateChangedEvent` only when it differs), on a turned
+control, and on input, profile, bank, focus, save, notification and dark events. Changes go through a throttle on the feedback
+thread, never a debounce: the first shows at once, a stream of them every 50 ms, and the last always lands. A second refresh
+follows 350 ms after a control was last moved, since the device leaves it alone for 300 ms. One tick a second, set anew each time for
+just after the second changes, is the clock of a timecode display and catches what no event told; it also keeps what is asked for
+followed (Home Assistant and Stream Deck stop after 60 s without a question, VoiceMeeter's 100 ms check after 5 s). It starts
+only once such a device connects and stops after 5 s without one. A meter showing a value above 0 is told it again every 100 ms, without
+rendering. Every refresh reads only what integrations already hold. The device sends only
 what changed, holds its fader while the template's touch control is held (without one, for 300 ms after the fader
 moves), drops its own position reported back within 300 ms, and seeds an encoder's ticks from the written level. Dark
 panels and exit (`@Priority(1)`) blank lights and displays. Levels are read from the volume, Discord, Wave Link, Home Assistant value (with a `readEntity`) and
 Sonar actions; Voicemeeter and OBS levels are not (a DLL read and an uncached value). Event observers only queue work
 for the feedback thread, and a template device fires its input events after releasing its lock, so input never waits on
-a refresh. Controls with a `FocusDependent` action are refreshed on focus changes, not on the tick.
+a refresh. Controls with a `FocusDependent` action are refreshed on focus
+changes and events about their own device, not on the tick or on `IntegrationStateChanged`.
 
 **Banks (`profile/ProfileBanks`, `BankService`, `BankSwitcher`):** a bank is a name; banks with the same name on the
 controls of a profile are the same bank. Every control with actions can have banks (`Profile.banks`, `ControlBanks`: the

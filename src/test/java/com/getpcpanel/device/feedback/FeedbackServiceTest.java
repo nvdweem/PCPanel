@@ -208,34 +208,6 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void aBurstOfDiscordUpdatesQueuesOneRefresh() {
-        var queued = new ArrayList<Runnable>();
-        service.runner = queued::add;
-
-        for (var i = 0; i < 5; i++) {
-            service.onDiscordChanged(null);
-        }
-        assertEquals(1, queued.size());
-
-        queued.removeFirst().run();
-        service.onDiscordChanged(null);
-        assertEquals(1, queued.size(), "an update after the refresh ran queues the next one");
-    }
-
-    @Test
-    void noDiscordRefreshIsQueuedWhileNoDeviceShowsAnything() {
-        var queued = new ArrayList<Runnable>();
-        service.runner = queued::add;
-        service.present = List.of();
-
-        service.onDiscordChanged(null);
-        service.present = null;
-        service.onDiscordChanged(null);
-
-        assertEquals(1, queued.size(), "only once a device shows something");
-    }
-
-    @Test
     void tickingStopsOnceNoDeviceShowsAnything() {
         service.startTicking();
         assertTrue(service.isTicking());

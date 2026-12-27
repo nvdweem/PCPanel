@@ -1,7 +1,10 @@
 package com.getpcpanel.device.feedback;
 
+import java.time.Instant;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -11,12 +14,13 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 import javax.annotation.Nullable;
 
@@ -43,8 +47,8 @@ import com.getpcpanel.device.provider.midi.MidiProvider;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
-import com.getpcpanel.integration.discord.DiscordChangedEvent;
-import com.getpcpanel.integration.discord.DiscordSpeakingEvent;
+import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent;
+import com.getpcpanel.integration.IntegrationStateChanged;
 import com.getpcpanel.integration.discord.DiscordSelectionChangedEvent;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocusMute;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
@@ -64,6 +68,7 @@ import com.getpcpanel.sleepdetection.PanelsDarkEvent;
 import com.getpcpanel.template.TemplateResult;
 import com.getpcpanel.template.TemplateScope;
 import com.getpcpanel.template.TemplateService;
+import com.getpcpanel.util.concurrent.AppThreads;
 
 import io.quarkus.arc.All;
 import io.quarkus.runtime.ShutdownEvent;
@@ -73,19 +78,29 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import jakarta.interceptor.Interceptor;
 import lombok.extern.log4j.Log4j2;
 
 /**
  * Shows each control's state on devices that can: a motor fader follows the level of its dial actions, a button's light
  * its action's state, a display a text template. While a line of the control's list counts ({@link AlertService#showingOn}),
- * its light, display, ring or meter shows what that line says instead. Most levels change without an event, so every device is refreshed on a
- * short tick as well as on the events that change what it shows; each device sends only what changed. Reads only what
- * the integrations already hold, so a tick costs little. While the panels are dark the devices show nothing.
+ * its light, display, ring or meter shows what that line says instead. Every device is refreshed on
+ * the events that change what it shows, first of all {@link IntegrationStateChanged}, and once a second, right after the
+ * second changes: for the clock, and to catch anything no event told. Each device sends only what changed. Reads only
+ * what the integrations already hold, so a refresh costs little. While the panels are dark the devices show nothing.
  */
 @Log4j2
 @ApplicationScoped
 public class FeedbackService {
-    static final long TICK_MILLIS = 100;
+    static final long TICK_MILLIS = 1_000;
+    /** How long after the second changes the tick comes, so a timer that is slightly early still finds the new second. */
+    static final long TICK_MARGIN_MILLIS = 5;
+    /** The least time between two refreshes that changes ask for. */
+    static final long THROTTLE_MILLIS = 50;
+    /** Longer than a device leaves a control alone after it moved (300 ms). */
+    static final long SETTLE_MILLIS = 350;
+    /** How often a meter is told its level again. */
+    static final long METER_MILLIS = 100;
     /** The default of a timecode display: the time of day, as the hours, minutes and seconds of a Mackie timecode. */
     static final String TIME_FORMAT = " %02d%02d%02d   ";
     /** A segment display this short is blank by default, a longer one shows the time. */
@@ -109,7 +124,17 @@ public class FeedbackService {
     Consumer<FollowingOutputsChangedEvent> followingChanged = e -> followingEvent.fire(e);
     /** Per device, the outputs last reported to follow something. */
     private final Map<String, Set<Integer>> following = new ConcurrentHashMap<>();
-    private final AtomicBoolean discordRefreshQueued = new AtomicBoolean();
+    LongSupplier nanoTime = System::nanoTime;
+    /** The time of day, in milliseconds since the epoch. */
+    LongSupplier wallClock = System::currentTimeMillis;
+    private final AtomicBoolean refreshPending = new AtomicBoolean();
+    private volatile long lastRefreshNanos;
+    private volatile boolean refreshed;
+    private final AtomicBoolean settlePending = new AtomicBoolean();
+    private volatile long settledAtNanos;
+    /** The levels above 0 of the meters that show a value; only the feedback thread touches these two. */
+    private final Map<MeterKey, Integer> meters = new HashMap<>();
+    private boolean metersPending;
     /** Held buttons, as {@code serial:index}. */
     private final Set<String> pressed = ConcurrentHashMap.newKeySet();
     /** Motor faders to stand at 0 as what they control is muted, as {@code serial:index}. */
@@ -120,7 +145,7 @@ public class FeedbackService {
     @Nullable private ScheduledExecutorService ticker;
     /** Ticks without a device that shows anything; the ticker stops after {@link #IDLE_TICKS}. */
     private int idleTicks;
-    static final int IDLE_TICKS = 50;
+    static final int IDLE_TICKS = 5;
 
     void onConnected(@Observes DeviceHolder.DeviceFullyConnectedEvent event) {
         if (!outputDevices().isEmpty()) {
@@ -144,6 +169,9 @@ public class FeedbackService {
             pressed.remove(key);
         }
         runner.execute(() -> refresh(event.serialNum(), false));
+        if (outputDevices().stream().anyMatch(o -> o.serial().equals(event.serialNum()))) {
+            refreshOnceSettled(); // a touch sensor let go: the fader follows its level again
+        }
     }
 
     void onProfileSwitched(@Observes ProfileSwitchedEvent event) {
@@ -162,25 +190,16 @@ public class FeedbackService {
         runner.execute(() -> refresh(event.serial(), false));
     }
 
-    /** Discord's state changes without a level the tick would see change soon enough: a member joining or muting. */
-    /** Discord sends a burst of voice updates at a time; one refresh waits for all of them. */
-    void onDiscordChanged(@Observes @Nullable DiscordChangedEvent event) {
-        refreshForDiscord();
+    /** Something an integration knows changed; which outputs read it is not known, so all of them are looked at again. */
+    void onStateChanged(@Observes IntegrationStateChanged event) {
+        requestRefresh();
     }
 
-    void onDiscordSpeaking(@Observes DiscordSpeakingEvent event) {
-        refreshForDiscord();
-    }
-
-    private void refreshForDiscord() {
-        if (outputDevices().isEmpty()) {
-            return;
-        }
-        if (discordRefreshQueued.compareAndSet(false, true)) {
-            runner.execute(() -> {
-                discordRefreshQueued.set(false);
-                refresh();
-            });
+    /** What reads the control's position follows it. After {@code InputInterpreter}, which stores that position. */
+    void onKnobRotate(@Observes @Priority(Interceptor.Priority.APPLICATION + 600) KnobRotateEvent event) {
+        if (outputDevices().stream().anyMatch(o -> o.serial().equals(event.serialNum()))) {
+            requestRefresh();
+            refreshOnceSettled();
         }
     }
 
@@ -245,14 +264,33 @@ public class FeedbackService {
         if (ticker != null || stopped) {
             return;
         }
-        ticker = Executors.newSingleThreadScheduledExecutor(r -> {
-            var thread = new Thread(r, "feedback");
-            thread.setDaemon(true);
-            return thread;
-        });
+        ticker = newTicker();
         idleTicks = 0;
-        discordRefreshQueued.set(false); // one queued on a ticker that stopped never ran
-        ticker.scheduleWithFixedDelay(this::tick, TICK_MILLIS, TICK_MILLIS, TimeUnit.MILLISECONDS);
+        refreshPending.set(false); // what was queued on a ticker that stopped never ran
+        settlePending.set(false);
+        ticker.execute(() -> {
+            metersPending = false;
+            meters.clear();
+        });
+        scheduleTick(ticker);
+    }
+
+    /** The feedback thread. Once shut down it still runs the work that waits, but nothing that was for later. */
+    protected ScheduledExecutorService newTicker() {
+        var executor = new ScheduledThreadPoolExecutor(1, AppThreads.factory("feedback", true));
+        executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
+
+    private void scheduleTick(ScheduledExecutorService on) {
+        schedule(on, () -> {
+            try {
+                tick();
+            } finally {
+                scheduleTick(on); // refused once it stopped
+            }
+        }, TICK_MILLIS - Math.floorMod(wallClock.getAsLong(), TICK_MILLIS) + TICK_MARGIN_MILLIS);
     }
 
     boolean isTicking() {
@@ -277,12 +315,113 @@ public class FeedbackService {
         }
     }
 
+    /**
+     * Asks for a refresh of what changes on its own. The first request is answered at once, further ones at most every
+     * {@link #THROTTLE_MILLIS}, and the last one always is: a stream of changes keeps showing, however long it lasts.
+     * Only queues work, so any thread may call it.
+     */
+    void requestRefresh() {
+        if (stopped || outputDevices().isEmpty() || !refreshPending.compareAndSet(false, true)) {
+            return;
+        }
+        var sinceLast = TimeUnit.NANOSECONDS.toMillis(nanoTime.getAsLong() - lastRefreshNanos);
+        var delay = refreshed ? Math.clamp(THROTTLE_MILLIS - sinceLast, 0, THROTTLE_MILLIS) : 0;
+        if (!later(this::refreshRequested, delay)) {
+            refreshPending.set(false); // no ticker yet: the device that starts it is refreshed as it connects
+        }
+    }
+
+    private void refreshRequested() {
+        lastRefreshNanos = nanoTime.getAsLong();
+        refreshed = true;
+        refreshPending.set(false); // before reading, so a change from here on asks for the next refresh
+        refreshAll(true);
+    }
+
+    /**
+     * A device leaves a control alone while it is moved and just after, so it is brought up to date once it has been left
+     * alone for {@link #SETTLE_MILLIS}.
+     */
+    private void refreshOnceSettled() {
+        settledAtNanos = nanoTime.getAsLong() + TimeUnit.MILLISECONDS.toNanos(SETTLE_MILLIS);
+        if (settlePending.compareAndSet(false, true) && !later(this::settle, SETTLE_MILLIS)) {
+            settlePending.set(false);
+        }
+    }
+
+    private void settle() {
+        settlePending.set(false);
+        var left = settledAtNanos - nanoTime.getAsLong();
+        if (left <= 0) {
+            requestRefresh();
+        } else if (settlePending.compareAndSet(false, true)
+                   && !later(this::settle, TimeUnit.NANOSECONDS.toMillis(left) + 1)) { // moved again meanwhile
+            settlePending.set(false);
+        }
+    }
+
+    /** Runs work on the feedback thread after a while; false when there is no such thread, as no device shows anything. */
+    private boolean later(Runnable work, long millis) {
+        ScheduledExecutorService running;
+        synchronized (tickerLock) {
+            running = ticker;
+        }
+        return running != null && schedule(running, work, millis);
+    }
+
+    private static boolean schedule(ScheduledExecutorService on, Runnable work, long millis) {
+        try {
+            on.schedule(work, millis, TimeUnit.MILLISECONDS);
+            return true;
+        } catch (RejectedExecutionException e) {
+            return false; // it stopped meanwhile
+        }
+    }
+
+    /** Shows a value on a meter, and keeps showing it while it is above 0: a meter may fall by itself. */
+    private void showMeter(FeedbackOutputs out, int index, int value) {
+        out.showMeter(index, value);
+        var key = new MeterKey(out.serial(), index);
+        if (value <= 0) {
+            meters.remove(key);
+            return;
+        }
+        meters.put(key, value);
+        if (!metersPending && later(this::keepMeters, METER_MILLIS)) {
+            metersPending = true;
+        }
+    }
+
+    private void keepMeters() {
+        metersPending = false;
+        if (dark || stopped) {
+            meters.clear();
+            return;
+        }
+        var shown = Map.copyOf(meters);
+        meters.clear(); // a device that is gone leaves its meters behind
+        for (var out : outputDevices()) {
+            shown.forEach((key, value) -> {
+                if (key.serial().equals(out.serial())) {
+                    try {
+                        showMeter(out, key.index(), value);
+                    } catch (RuntimeException e) {
+                        log.debug("Keeping meter {} of {} up failed", key.index(), key.serial(), e);
+                    }
+                }
+            });
+        }
+    }
+
+    private record MeterKey(String serial, int index) {
+    }
+
     /** Brings every device up to date. */
     public void refresh() {
         refreshAll(false);
     }
 
-    /** The periodic refresh: leaves what follows the focused application to the focus events. */
+    /** The refresh of every second: leaves what follows the focused application to the focus events. */
     void tick() {
         if (stopWhenIdle()) {
             return;
@@ -331,7 +470,9 @@ public class FeedbackService {
                     case meter -> {
                         var value = meterValue(serial, profile, output.index());
                         if (value.isPresent()) { // the audio-level thread shows the others
-                            out.showMeter(output.index(), value.getAsInt());
+                            showMeter(out, output.index(), value.getAsInt());
+                        } else {
+                            meters.remove(new MeterKey(serial, output.index()));
                         }
                     }
                 }
@@ -613,7 +754,7 @@ public class FeedbackService {
                 return "";
             }
             if (output.controlKind() == ControlKind.segmentDisplay) {
-                var now = LocalTime.now();
+                var now = LocalTime.ofInstant(Instant.ofEpochMilli(wallClock.getAsLong()), ZoneId.systemDefault());
                 return TIME_FORMAT.formatted(now.getHour(), now.getMinute(), now.getSecond());
             }
         }

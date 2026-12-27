@@ -26,7 +26,7 @@ up to date when you add or remove an event or an observer.
 | `TakeoverPendingEvent` | `InputInterpreter` (via `SoftTakeover`) | `Overlay` ("move to N% to take over") |
 | `ButtonFeedbackEvent` | button actions, from inside the press's `TemplateContext`: the mute actions, *Set default device*, *Cycle default device*, *Send app to audio device*, *Switch profile*, *Run dial actions at a level*, *Select bank*, *Stream Deck action* (once Stream Deck answered) | `Overlay` (shows what the button did, unless the button's actions carry a typed overlay text) |
 | `ButtonClickEvent` | `InputInterpreter` | `InputInterpreter` (self, click resolution), `MqttDeviceService` |
-| `DeviceCommunicationHandler.KnobRotateEvent` | `DeviceHolder` (re-fires from the HID handler) | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `MovedControls` (`{{ panel.….moved }}`, `{{ panel.last }}`) |
+| `DeviceCommunicationHandler.KnobRotateEvent` | `DeviceHolder` (re-fires from the HID handler), `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `MovedControls` (`{{ panel.….moved }}`, `{{ panel.last }}`), `FeedbackService` (after `InputInterpreter`: what reads the control's position) |
 | `DeviceCommunicationHandler.ButtonPressEvent` | `DeviceCommunicationHandler`, `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `FeedbackService` (lit while held) |
 
 ## Device lifecycle
@@ -45,7 +45,7 @@ up to date when you add or remove an event or an observer.
 | `ProfileSwitchedEvent` | `Device`, `DeviceResource` | `EventBroadcaster` (→ UI), `MuteColorService`, `FeedbackService`, `AlertService` (its lists of conditions) |
 | `BankChangedEvent` | `BankSwitcher` (*Select bank*) | `FeedbackService` (moves the fader, names the bank on the display), `MuteColorService`, `AnalogBandColorService`, `EventBroadcaster` (→ UI) |
 | `SaveService.SaveEvent` (offline devices) | `SaveService` | `EventBroadcaster.onSave` (shows saved devices that are not connected, `device_removed` for one that left the save) |
-| `FeedbackRefreshEvent` | `MidiProvider.testOutput` (an output test ended) | `FeedbackService` (shows the device's whole state again, focus-dependent controls included) |
+| `FeedbackRefreshEvent` | `MidiProvider.testOutput` (an output test ended), `AlertService` (a control shows another notification, or that one's count, title or text changed) | `FeedbackService` (shows the device's whole state again, focus-dependent controls included) |
 | `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen, or the focused app put, into a running bank) | `EventBroadcaster` (→ UI) |
 | `EventBroadcaster.OutputChangedEvent` | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `OutputLevelsChangedEvent` | `MidiProvider.MidiDevice` (a level output sent a new value) | `EventBroadcaster` (→ UI, and the snapshot) |
@@ -65,27 +65,36 @@ up to date when you add or remove an event or an observer.
 
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
-| `AudioDeviceEvent` | `AudioDevice` / `OsxAudioDevice` | `MuteColorService` |
-| `AudioSessionEvent` | `AudioSession` / `WindowsAudioDevice` | `MuteColorService`, `NewSessionVolumeService`, `MutedAtZero` (unmutes an app raised from 0 while it was silent) |
+| `AudioDeviceEvent` | `AudioDevice` / `OsxAudioDevice` | `MuteColorService`; as `IntegrationStateChanged` |
+| `AudioSessionEvent` | `AudioSession` / `WindowsAudioDevice` | `MuteColorService`, `NewSessionVolumeService`, `MutedAtZero` (unmutes an app raised from 0 while it was silent); as `IntegrationStateChanged` |
 | `AudioReadyEvent` | `SndCtrlWindows` (once the DLL has listed devices and sessions) | `AudioReadyVolumeService` |
 | `LinuxDeviceChangedEvent` | `PulseAudioEventListener` | `SndCtrlPulseAudio` |
 | `LinuxSessionChangedEvent` | `PulseAudioEventListener` | `SndCtrlPulseAudio` |
 
 ## Integrations
 
+`IntegrationStateChanged` is the one type to observe for "something an integration knows changed", whichever it is: an
+interface whose `source()` names the integration (`audio`, `discord`, `homeAssistant`, `media`, `mqtt`, `obs`, `sonar`,
+`streamDeck`, `voicemeeter`, `waveLink`). The events below marked *as `IntegrationStateChanged`* implement it, and
+`StateChangedEvent` is its plain form for every other change. It is fired once the new state can be read (a
+`StateChangedEvent` only when it differs), on the source's own thread and often in bursts, so an observer queues its work and returns. A new
+integration whose state templates, lights or levels read must fire it.
+
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
-| `OBSConnectEvent` | `OBS` | `MuteColorService`, `ObsConnectedVolumeService` |
-| `OBSMuteEvent` | `OBS` (from the websocket client callback) | `MuteColorService` |
+| `IntegrationStateChanged` (interface) | every source below, `AudioDevice`/`AudioSession` | `FeedbackService` (refreshes MIDI devices, at most every 50 ms) |
+| `StateChangedEvent` | `HomeAssistantStates` (a followed entity changed, or the connection was lost), `PolledMediaPlayback` (the players differ), `OBS` (an output started or stopped, or a connection closed from here), `MqttService` (connected or not), `VoiceMeeterMuteService` (after a `VoiceMeeterDirtyEvent`, once the mute states are read), `Voicemeeter` (connection lost), `SonarService` (a level written here), `StreamDeckStates` (the deck differs), `SndCtrlWindows`/`SndCtrlPulseAudio`/`SndCtrlOsx` (another default device; on Linux also the device list, a stream volume written here and other stream changes) | as `IntegrationStateChanged` |
+| `OBSConnectEvent` | `OBS` | `MuteColorService`, `ObsConnectedVolumeService`; as `IntegrationStateChanged` |
+| `OBSMuteEvent` | `OBS` (from the websocket client callback) | `MuteColorService`; as `IntegrationStateChanged` |
 | `IntegrationStatusChangedEvent` | `IntegrationStatusService` (an integration connected or lost its connection) | `EventBroadcaster` (→ UI `integration_status`, replayed to clients that connect later) |
-| `VoiceMeeterConnectedEvent` | `Voicemeeter` | `VoiceMeeterConnectedVolumeService` |
-| `VoiceMeeterDirtyEvent` | `Voicemeeter` | `VoiceMeeterMuteService` |
+| `VoiceMeeterConnectedEvent` | `Voicemeeter` | `VoiceMeeterConnectedVolumeService`; as `IntegrationStateChanged` |
+| `VoiceMeeterDirtyEvent` | `Voicemeeter` (looks once a second, and every 100 ms while something shows its state) | `VoiceMeeterMuteService` |
 | `VoiceMeeterMuteEvent` | `VoiceMeeterMuteService` | `VoiceMeeterMuteResolver` (mute-color) |
-| `WaveLinkChangedEvent` | `WaveLinkService` (Wave Link state incl. mute changed) | `MuteColorService` |
-| `DiscordChangedEvent` | `DiscordService` (Discord voice/mute/deafen state changed) | `MuteColorService`, `FeedbackService` |
+| `WaveLinkChangedEvent` | `WaveLinkService` (Wave Link state incl. mute changed, its focused app changed, or it became ready) | `MuteColorService`; as `IntegrationStateChanged` |
+| `DiscordChangedEvent` | `DiscordService` (Discord voice/mute/deafen state changed) | `MuteColorService`; as `IntegrationStateChanged` |
 | `MuteOverridesDirtyEvent` | mute-color resolvers (e.g. `VoiceMeeterMuteResolver` after caching a mute change), `StreamDeckStates` (an action changed state, or to see whether a light still follows one) | `MuteColorService` |
 | `MqttStatusEvent` | `MqttService` | `MqttDeviceService`, `MqttTopics` (forgets the messages of the previous broker) |
-| `SonarChangedEvent` | `SonarService` (a local write changed a mute; a poll picked up a state change; the mode went away or Sonar was switched off) | `MuteColorService` |
+| `SonarChangedEvent` | `SonarService` (a local write changed a mute; a poll picked up a state change; the mode went away or Sonar was switched off) | `MuteColorService`; as `IntegrationStateChanged` |
 
 ## System & UI
 
