@@ -1,0 +1,68 @@
+package com.getpcpanel.platform.process;
+
+import java.io.File;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+
+import org.apache.commons.lang3.StringUtils;
+
+import com.getpcpanel.platform.IProcessHelper;
+import com.getpcpanel.platform.IProcessHelper.RunningProgram;
+import com.getpcpanel.util.concurrent.AskedReader;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+/** The names of the programs that run, lower case and without {@code .exe}, read every few seconds while something asks. */
+@ApplicationScoped
+public class RunningApps {
+    private static final long EVERY_MS = 3_000;
+    /** A process's own name is cut off at this length on Linux. */
+    private static final int SHORT_NAME = 15;
+
+    @Inject Instance<IProcessHelper> processes;
+    private final AskedReader<Set<String>> names = new AskedReader<>("running-apps", EVERY_MS, Set.of(), this::read);
+
+    public Set<String> names() {
+        return names.get();
+    }
+
+    public boolean isRunning(String app) {
+        return names.get().contains(key(app));
+    }
+
+    public boolean awaitFirst(long millis) {
+        return names.awaitFirst(millis);
+    }
+
+    static String key(String app) {
+        return StringUtils.removeEnd(StringUtils.trimToEmpty(app).toLowerCase(Locale.ROOT), ".exe");
+    }
+
+    private Set<String> read() {
+        var programs = processes.isResolvable() ? processes.get().programs() : List.<RunningProgram>of();
+        return programs.isEmpty() ? names(ProcessHandle.allProcesses().map(p -> p.info().command().orElse(null)).filter(Objects::nonNull)) : ofPrograms(programs);
+    }
+
+    /** By the command each was started with, and by a name of its own (an app that set one). */
+    static Set<String> ofPrograms(Collection<RunningProgram> programs) {
+        return names(programs.stream().flatMap(p -> {
+            var command = StringUtils.substringBefore(p.command(), ' ');
+            var file = new File(command).getName();
+            var cut = p.name().length() >= SHORT_NAME && file.startsWith(p.name());
+            return cut ? Stream.of(command) : Stream.of(command, p.name());
+        }));
+    }
+
+    private static Set<String> names(Stream<String> commands) {
+        var result = new TreeSet<String>();
+        commands.map(c -> key(StringUtils.substringAfterLast("/" + c.replace('\\', '/'), "/"))).filter(StringUtils::isNotBlank).forEach(result::add);
+        return result;
+    }
+}

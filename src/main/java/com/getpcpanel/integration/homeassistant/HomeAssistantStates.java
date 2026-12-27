@@ -259,7 +259,10 @@ public class HomeAssistantStates {
                 Thread.currentThread().interrupt();
             }
             var feed = feed(serverId);
-            result = feed == null ? Map.of() : feed.names;
+            if (feed == null) {
+                return Map.of();
+            }
+            result = feed.names;
         }
         return result;
     }

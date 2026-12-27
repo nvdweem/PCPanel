@@ -72,6 +72,12 @@ public class CoreTemplateVariables {
         };
     }
 
+    /** Where a control stands, 0–100, while it isn't being turned. */
+    @Nullable
+    public Long level(TemplateScope scope) {
+        return standing(scope);
+    }
+
     /** Where the control stands, 0–100, also while it isn't turned: for a control that sends steps, the level its steps set, not a position. */
     @Nullable
     private Long percent(TemplateScope scope) {
@@ -112,8 +118,9 @@ public class CoreTemplateVariables {
         return scope.serial() == null ? Optional.empty() : devices.getDevice(scope.serial());
     }
 
+    /** Whether what a control's actions control is muted; null when none of them has a mute. */
     @Nullable
-    private Boolean muted(TemplateScope scope) {
+    public Boolean muted(TemplateScope scope) {
         if (scope.commands() == null) {
             return null;
         }

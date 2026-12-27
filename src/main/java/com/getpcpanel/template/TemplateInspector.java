@@ -297,6 +297,10 @@ public class TemplateInspector {
                 }
                 var value = templates.resolve(TemplateCatalog.split(written.toString()), scope);
                 var key = segment.text().replaceAll("^get\\('?(.*?)'?\\)$", "$1");
+                if ("running".equals(container.getLast())) {
+                    words.add(key + " running");
+                    continue;
+                }
                 words.add(value == null || TemplateCatalog.isScalar(value.getClass()) ? key : StringUtils.defaultIfBlank(String.valueOf(value), key));
             } else if (!segment.call()) {
                 words.add(TemplateNames.words(segment.text()));

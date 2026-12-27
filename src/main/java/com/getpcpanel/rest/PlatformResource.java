@@ -63,7 +63,13 @@ public class PlatformResource {
     /** Short HEAD commit of a local build, so the running build is identifiable in the UI; null for releases. */
     @Nullable private String commit;
 
-    public record PlatformInfo(String os, boolean voicemeeter, boolean waveLink, boolean sonar, boolean streamDeck, boolean flatpak, boolean autoUpdate, String version, @Nullable String branch, @Nullable String commit) {
+    /**
+     * @param sensors    whether hardware sensors can be read ({@code {{ sensor.… }}})
+     * @param appPlaying whether an app that plays sound can be told apart ({@code {{ audio.app.….playing }}})
+     * @param media      whether the media players tell their state, title and artist ({@code {{ media.… }}})
+     */
+    public record PlatformInfo(String os, boolean voicemeeter, boolean waveLink, boolean sonar, boolean streamDeck, boolean flatpak, boolean autoUpdate, String version, @Nullable String branch, @Nullable String commit,
+                               boolean sensors, boolean appPlaying, boolean media) {
     }
 
     @PostConstruct
@@ -83,7 +89,9 @@ public class PlatformResource {
         // Running inside the Flatpak sandbox: the UI uses this to warn that Discord's IPC socket is only
         // visible if Discord was already running when PCPanel (and so the sandbox) started.
         var flatpak = StringUtils.isNotBlank(System.getenv("FLATPAK_ID"));
-        return new PlatformInfo(os, SystemUtils.IS_OS_WINDOWS, SystemUtils.IS_OS_WINDOWS || SystemUtils.IS_OS_MAC, SystemUtils.IS_OS_WINDOWS, SystemUtils.IS_OS_WINDOWS, flatpak, autoUpdate.isSupported(), version, branch, commit);
+        var readsApps = SystemUtils.IS_OS_WINDOWS || SystemUtils.IS_OS_LINUX;
+        return new PlatformInfo(os, SystemUtils.IS_OS_WINDOWS, SystemUtils.IS_OS_WINDOWS || SystemUtils.IS_OS_MAC, SystemUtils.IS_OS_WINDOWS, SystemUtils.IS_OS_WINDOWS, flatpak, autoUpdate.isSupported(), version, branch, commit,
+                readsApps, readsApps, readsApps);
     }
 
     /**

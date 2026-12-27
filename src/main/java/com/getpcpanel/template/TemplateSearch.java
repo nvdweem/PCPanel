@@ -29,8 +29,12 @@ public class TemplateSearch {
     private static final int MAX_ENTRIES = 3_000;
     private static final int MAX_DEPTH = 6;
 
+    /** A server that is off would hold up every letter typed, so lists are waited for once in a while only. */
+    private static final long WAIT_AGAIN_NS = 30_000_000_000L;
+
     @Inject
     TemplateService templates;
+    @Nullable private volatile Long waitedAt;
 
     private record Candidate(String group, String title, String property, String insert, @Nullable String description, int depth, Supplier<Object> value) {
     }
@@ -49,10 +53,15 @@ public class TemplateSearch {
                 found.walk(read(name, scope), TemplateNames.CORE, title, name, 1);
             }
         }
+        var now = System.nanoTime();
+        var wait = waitedAt == null || now - waitedAt > WAIT_AGAIN_NS;
+        if (wait) {
+            waitedAt = now;
+        }
         for (var namespace : templates.namespaces()) {
             if (namespace.listed(scope)) {
-                if ("ha".equals(namespace.name())) {
-                    namespace.prepare(List.of("ha", "entity"));
+                if (wait) {
+                    namespace.prepare("ha".equals(namespace.name()) ? List.of("ha", "entity") : List.of(namespace.name()));
                 }
                 found.walk(read(namespace.name(), scope), namespace.name(), TemplateNames.group(namespace.name()), namespace.name(), 1);
             }

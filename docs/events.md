@@ -25,7 +25,7 @@ up to date when you add or remove an event or an observer.
 | `TakeoverPendingEvent` | `InputInterpreter` (via `SoftTakeover`) | `Overlay` ("move to N% to take over") |
 | `ButtonFeedbackEvent` | button actions, from inside the press's `TemplateContext`: the mute actions, *Set default device*, *Cycle default device*, *Send app to audio device*, *Switch profile*, *Run dial actions at a level*, *Select bank*, *Stream Deck action* (once Stream Deck answered) | `Overlay` (shows what the button did, unless the button's actions carry a typed overlay text) |
 | `ButtonClickEvent` | `InputInterpreter` | `InputInterpreter` (self, click resolution), `MqttDeviceService` |
-| `DeviceCommunicationHandler.KnobRotateEvent` | `DeviceHolder` (re-fires from the HID handler) | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService` |
+| `DeviceCommunicationHandler.KnobRotateEvent` | `DeviceHolder` (re-fires from the HID handler) | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `MovedControls` (`{{ panel.….moved }}`, `{{ panel.last }}`) |
 | `DeviceCommunicationHandler.ButtonPressEvent` | `DeviceCommunicationHandler`, `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `FeedbackService` (lit while held) |
 
 ## Device lifecycle
@@ -82,7 +82,7 @@ up to date when you add or remove an event or an observer.
 | `WaveLinkChangedEvent` | `WaveLinkService` (Wave Link state incl. mute changed) | `MuteColorService` |
 | `DiscordChangedEvent` | `DiscordService` (Discord voice/mute/deafen state changed) | `MuteColorService`, `FeedbackService` |
 | `MuteOverridesDirtyEvent` | mute-color resolvers (e.g. `VoiceMeeterMuteResolver` after caching a mute change), `StreamDeckStates` (an action changed state, or to see whether a light still follows one) | `MuteColorService` |
-| `MqttStatusEvent` | `MqttService` | `MqttDeviceService` |
+| `MqttStatusEvent` | `MqttService` | `MqttDeviceService`, `MqttTopics` (forgets the messages of the previous broker) |
 | `SonarChangedEvent` | `SonarService` (a local write changed a mute; a poll picked up a state change; the mode went away or Sonar was switched off) | `MuteColorService` |
 
 ## System & UI

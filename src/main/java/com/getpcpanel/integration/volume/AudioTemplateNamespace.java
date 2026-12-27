@@ -31,8 +31,12 @@ import jakarta.inject.Inject;
 /** {@code {{ audio.… }}}: the operating system's audio devices and application volumes. Volumes are percentages. */
 @ApplicationScoped
 public class AudioTemplateNamespace implements TemplateNamespace {
+    private static final long FIRST_MS = 1_500;
+
     @Inject
     Instance<ISndCtrl> sndCtrl;
+    @Inject
+    PlayingApps playing;
 
     @Override
     public String name() {
@@ -47,7 +51,12 @@ public class AudioTemplateNamespace implements TemplateNamespace {
     @Override
     @Nullable
     public Object root(TemplateScope scope) {
-        return sndCtrl.isResolvable() ? new Root(sndCtrl.get(), scope) : null;
+        return sndCtrl.isResolvable() ? new Root(sndCtrl.get(), playing, scope) : null;
+    }
+
+    @Override
+    public boolean awaitAsked() {
+        return playing.awaitFirst(FIRST_MS);
     }
 
     static long percent(float volume) {
@@ -65,10 +74,12 @@ public class AudioTemplateNamespace implements TemplateNamespace {
     @TemplateDoc("Operating system audio: devices and application volumes")
     public static final class Root {
         private final ISndCtrl snd;
+        private final PlayingApps playing;
         private final TemplateScope scope;
 
-        Root(ISndCtrl snd, TemplateScope scope) {
+        Root(ISndCtrl snd, PlayingApps playing, TemplateScope scope) {
             this.snd = snd;
+            this.playing = playing;
             this.scope = scope;
         }
 
@@ -94,7 +105,7 @@ public class AudioTemplateNamespace implements TemplateNamespace {
         public LazyMap<AppView> getApp() {
             var apps = new LinkedHashMap<String, AppView>();
             for (var session : snd.getAllSessions()) {
-                apps.computeIfAbsent(appKey(session), k -> new AppView(session));
+                apps.computeIfAbsent(appKey(session), k -> new AppView(session, playing));
             }
             return LazyMap.of(apps, apps::get);
         }
@@ -137,7 +148,7 @@ public class AudioTemplateNamespace implements TemplateNamespace {
             }
             for (var session : snd.getAllSessions()) {
                 if (names.stream().anyMatch(n -> session.matches(n) || StringUtils.equalsIgnoreCase(new java.io.File(StringUtils.defaultString(n)).getName(), session.executable() == null ? null : session.executable().getName()))) {
-                    return new AppView(session);
+                    return new AppView(session, playing);
                 }
             }
             return null;
@@ -209,9 +220,11 @@ public class AudioTemplateNamespace implements TemplateNamespace {
     @RegisterForReflection
     public static final class AppView {
         private final AudioSession session;
+        private final PlayingApps playing;
 
-        AppView(AudioSession session) {
+        AppView(AudioSession session, PlayingApps playing) {
             this.session = session;
+            this.playing = playing;
         }
 
         @TemplateDoc("Name")
@@ -227,6 +240,11 @@ public class AudioTemplateNamespace implements TemplateNamespace {
         @TemplateDoc("Muted")
         public boolean isMuted() {
             return session.muted();
+        }
+
+        @TemplateDoc("Whether it plays sound")
+        public boolean isPlaying() {
+            return playing.isPlaying(appKey(session));
         }
 
         @Override

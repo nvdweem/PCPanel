@@ -43,7 +43,7 @@ class AudioTemplateNamespaceTest {
 
     private static String render(String source, Command... commands) {
         var scope = new TemplateScope(null, 0, false, new Commands(List.of(commands), CommandsType.allAtOnce), null, null, null);
-        return TestTemplates.render(source, Map.of("audio", new AudioTemplateNamespace.Root(snd(), scope)));
+        return TestTemplates.render(source, Map.of("audio", new AudioTemplateNamespace.Root(snd(), new PlayingApps(), scope)));
     }
 
     @Test

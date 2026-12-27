@@ -13,7 +13,7 @@ import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.PlaybackGate;
 import com.getpcpanel.platform.WindowsBuild;
 
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
@@ -25,7 +25,7 @@ import one.util.streamex.StreamEx;
  */
 @Log4j2
 @WindowsBuild
-@ApplicationScoped
+@Dependent
 class WindowsPlaybackGate implements PlaybackGate {
     /** Peaks below this are silence (about -50 dBFS). */
     static final float AUDIBLE = 0.003f;

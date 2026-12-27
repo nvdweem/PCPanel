@@ -495,6 +495,11 @@ public class FeedbackService {
         return ControlConditions.followsAction(profile, baseLayer.baseLayer(serial).orElse(null), index);
     }
 
+    /** Whether the button of control {@code index} is held down. */
+    public boolean isHeld(String serial, int index) {
+        return pressed.contains(serial + ":" + index);
+    }
+
     /** Whether what the press action of control {@code index} controls is on or muted; null when the action has no such state. */
     @Nullable
     public Boolean actionState(String serial, Profile profile, int index) {
