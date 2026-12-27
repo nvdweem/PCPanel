@@ -36,7 +36,7 @@ public class SoftTakeover {
 
     /**
      * Motor faders put at 0 while their target is muted ({@code OutputSetting.zeroWhenMuted}), which leave it alone until they
-     * reach its level; true until the first reading after it was put there.
+     * reach its level or unmute it; true until the first reading after it was put there.
      */
     private final Map<ControlKey, Boolean> zeroed = new ConcurrentHashMap<>();
 
@@ -87,6 +87,13 @@ public class SoftTakeover {
                 required.remove(control, cmd);
                 continue;
             }
+            if (atZero && target > Pickup.WINDOW && readable.unmutesOnChange()) { // up from 0 it unmutes, as quiet as the fader stands
+                pickup.set(target, now);
+                allowed.add(cmd);
+                required.remove(control, cmd);
+                reached = true;
+                continue;
+            }
             var current = readable.readLevel(serial, knob);
             if (pickup.allow(target, current, now, readable.levelTarget(serial, knob))) {
                 allowed.add(cmd);
@@ -116,7 +123,8 @@ public class SoftTakeover {
 
     /**
      * The device holds this control's motor fader at 0 while its target is muted: pushed up, it leaves the target alone
-     * until it reaches the target's level, whether or not "No volume jumps" is on for the control.
+     * until it reaches the target's level, whether or not "No volume jumps" is on for the control. An action that unmutes
+     * when its level changes ({@link LevelReadable#unmutesOnChange}) takes over as soon as the fader leaves 0.
      */
     public void putAtZero(String serial, int knob) {
         zeroed.put(new ControlKey(serial, knob), true);

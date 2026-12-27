@@ -8,6 +8,11 @@ public interface LevelReadable {
     @Nullable
     Float readLevel();
 
+    /** Whether setting the level also unmutes the target. */
+    default boolean unmutesOnChange() {
+        return false;
+    }
+
     /**
      * What {@link #readLevel()} reads now, when that can change while the control stays put (the focused app); null
      * for a fixed target. Another value is another target, which "no volume jumps" treats as changed elsewhere.

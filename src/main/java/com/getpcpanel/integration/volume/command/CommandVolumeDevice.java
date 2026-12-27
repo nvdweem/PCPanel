@@ -65,4 +65,9 @@ public class CommandVolumeDevice extends CommandVolume implements DialAction, Le
         var at = text.endsWith(")") ? text.indexOf(" (") : -1;
         return at > 0 ? text.substring(0, at).strip() : text;
     }
+
+    @Override
+    public boolean unmutesOnChange() {
+        return unMuteOnVolumeChange;
+    }
 }

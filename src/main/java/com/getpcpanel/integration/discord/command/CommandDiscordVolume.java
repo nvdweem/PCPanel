@@ -108,4 +108,9 @@ public final class CommandDiscordVolume extends CommandDiscord implements DialAc
             service.applyUserVolume(target, fraction, clearMuteOnChange);
         }
     }
+
+    @Override
+    public boolean unmutesOnChange() {
+        return clearMuteOnChange;
+    }
 }

@@ -82,4 +82,9 @@ public final class CommandDiscordSelectedUserVolume extends CommandDiscord imple
     public String buildLabel() {
         return "Selected member";
     }
+
+    @Override
+    public boolean unmutesOnChange() {
+        return clearMuteOnChange;
+    }
 }

@@ -72,8 +72,26 @@ class SoftTakeoverAtZeroTest {
         assertTrue(runs(20) > 0);
     }
 
+    @Test
+    void anActionThatUnmutesTakesOverAsSoonAsTheFaderLeaves0() {
+        spotify.unmutes = true;
+        takeover.putAtZero("S", FADER);
+        assertEquals(0, runs(1), "still at 0");
+        assertEquals(2, runs(10));
+        assertEquals(2, runs(30), "from there it sets the volume");
+        takeover.putAtZero("S", FADER);
+        assertEquals(0, runs(0), "muted again");
+        assertEquals(2, runs(10));
+    }
+
     private static final class Level extends Command implements DialAction, LevelReadable {
         private float level;
+        private boolean unmutes;
+
+        @Override
+        public boolean unmutesOnChange() {
+            return unmutes;
+        }
 
         Level(float level) {
             this.level = level;

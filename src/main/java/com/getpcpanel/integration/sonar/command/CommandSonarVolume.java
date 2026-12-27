@@ -82,4 +82,9 @@ public final class CommandSonarVolume extends CommandSonar implements DialAction
             }
         }
     }
+
+    @Override
+    public boolean unmutesOnChange() {
+        return unMuteOnVolumeChange;
+    }
 }
