@@ -260,6 +260,18 @@ class SndCtrlPulseAudio implements ISndCtrl {
     }
 
     @Override
+    public void restoreSessionVolume(AudioSession session, String fileName, @Nullable String device, float volume) {
+        if (session instanceof PulseAudioAudioSession pulse) {
+            setSessionVolume(pulse, volume);
+        }
+    }
+
+    @Override
+    public boolean restoresOneSession() {
+        return true;
+    }
+
+    @Override
     public void setFocusVolume(float volume) {
         var window = processHelper.getActiveWindow().orElse(null);
         if (window == null) {

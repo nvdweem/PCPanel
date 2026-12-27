@@ -20,6 +20,8 @@ class PulseAudioEventListenerTest {
             "Event 'remove' on source #148; device",
             "Event 'new' on sink #47; device",
             "Event 'remove' on sink #47; device",
+            "Event 'new' on sink-input #12; session",
+            "Event 'remove' on sink-input #12; session",
             "Event 'change' on sink-input #12; session",
             "Event 'new' on source-output #90; none",         // an app started recording: no device changed
             "Event 'remove' on source-output #90; none",

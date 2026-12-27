@@ -292,7 +292,7 @@ class NewSessionVolumeServiceTest {
             }
         };
         sut.sndCtrl = mock(ISndCtrl.class);
-        doAnswer(i -> set.add(i.getArgument(0) + "@" + i.getArgument(2))).when(sut.sndCtrl).setProcessVolume(any(), any(), anyFloat());
+        doAnswer(i -> set.add(i.getArgument(1) + "@" + i.getArgument(3))).when(sut.sndCtrl).restoreSessionVolume(any(), any(), any(), anyFloat());
         sut.devices = new DeviceHolder() {
             @Override
             public <T extends Command> boolean hasCommandsOf(Class<T> clazz, Predicate<T> filter) {
@@ -398,5 +398,10 @@ class NewSessionVolumeServiceTest {
         sut.onNewAudioSession(new AudioSessionEvent(new Stream(1, 1f), EventType.ADDED));
 
         assertEquals(List.of("firefox@0.2", "firefox|audio@0.9"), set);
+
+        set.clear();
+        when(sut.sndCtrl.restoresOneSession()).thenReturn(true);
+        sut.onNewAudioSession(new AudioSessionEvent(new Stream(2, 1f), EventType.ADDED));
+        assertEquals(List.of("firefox@0.2"), set, "nothing else was touched");
     }
 }

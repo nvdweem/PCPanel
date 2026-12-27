@@ -36,6 +36,19 @@ public interface ISndCtrl {
         fileNames.forEach(name -> setProcessVolume(name, device, volume));
     }
 
+    /**
+     * Gives one session of the app {@code fileName} its level back. The default sets all the app's sessions; a backend that can
+     * reach just this one is faster, which keeps short what is heard of a volume the app set itself.
+     */
+    default void restoreSessionVolume(AudioSession session, String fileName, String device, float volume) {
+        setProcessVolume(fileName, device, volume);
+    }
+
+    /** Whether {@link #restoreSessionVolume} leaves the app's other sessions alone. */
+    default boolean restoresOneSession() {
+        return false;
+    }
+
     /** Whether the session's volume is one PCPanel set a moment ago, rather than the app or the mixer. */
     default boolean isOwnVolume(AudioSession session) {
         return false;

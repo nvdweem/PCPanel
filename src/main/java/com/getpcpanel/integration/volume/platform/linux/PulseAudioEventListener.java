@@ -202,11 +202,11 @@ class PulseAudioEventListener {
             var m = numberPattern.matcher(line);
             eventBus.fire(new LinuxSessionChangedEvent(m.find() ? NumberUtils.toInt(m.group(1)) : null));
         }
-        // A source is matched with its '#' so recording streams ("source-output") don't count as devices. The server
+        // Matched with their '#', so streams ("sink-input", "source-output") don't count as devices. The server
         // reports a change when its default sink or source changes.
         if (StringUtils.containsAnyIgnoreCase(line
-                , "Event 'new' on sink"
-                , "Event 'remove' on sink"
+                , "Event 'new' on sink #"
+                , "Event 'remove' on sink #"
                 , "Event 'new' on source #"
                 , "Event 'remove' on source #"
                 , "Event 'change' on server")) {

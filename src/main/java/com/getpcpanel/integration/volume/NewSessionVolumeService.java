@@ -86,7 +86,8 @@ class NewSessionVolumeService implements IFocusRedirector {
         var atLevel = hasAppVolumeAtLevel(event);
         var restoring = levels.restoring(session, l -> l.focus() || direct || atLevel);
         if (!restoring.isEmpty()) {
-            restoring.forEach(l -> sndCtrl.setProcessVolume(l.app(), l.device(), l.volume()));
+            StreamEx.of(restoring).limit(sndCtrl.restoresOneSession() ? 1 : restoring.size())
+                    .forEach(l -> sndCtrl.restoreSessionVolume(session, l.app(), l.device(), l.volume()));
             // Linux does not report PCPanel's own write back: record it here, so the app going to the volume it had before
             // counts as a change. On Windows, which does report it, that report is then no change.
             lastVolumes.put(session.key(), restoring.get(0).volume());
