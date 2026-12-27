@@ -65,8 +65,11 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
     private static final long REQUEST_TIMEOUT_MS = 10_000;
     /** AUTHORIZE blocks on the user clicking the consent popup inside Discord, so it gets a long window. */
     private static final long AUTHORIZE_TIMEOUT_MS = 120_000;
-    /** If Discord never answers the handshake with READY, fail fast rather than hang the connect future. */
-    private static final long HANDSHAKE_TIMEOUT_MS = 15_000;
+    /**
+     * How long to wait for READY. Discord takes two connections per minute from an app and holds the others back until
+     * their turn, so a connection made soon after others is answered half a minute or more later.
+     */
+    private static final long HANDSHAKE_TIMEOUT_MS = 70_000;
     private static final String SPEAKING_START = "SPEAKING_START";
     private static final String SPEAKING_STOP = "SPEAKING_STOP";
     /** What Discord reports per voice channel, once subscribed to for that channel. */
@@ -81,6 +84,8 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
 
     protected volatile String clientId;
     @Nullable private volatile Channel channel;
+    /** Whether Discord has answered the handshake of {@link #channel}; a command sent before that is never answered. */
+    private volatile boolean ready;
     private volatile boolean authenticated;
     @Nullable private volatile DiscordUser selfUser;
     @Nullable private volatile String currentChannelId;
@@ -111,7 +116,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
             return CompletableFuture.failedFuture(new IllegalStateException("No Discord client id configured"));
         }
         disconnect();
-        var conn = DiscordIpcConnections.open();
+        var conn = openConnection();
         if (conn == null) {
             return CompletableFuture.failedFuture(new IOException("No Discord IPC endpoint found (is Discord running?)"));
         }
@@ -124,11 +129,10 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
         channel = ch;
         var future = new CompletableFuture<DiscordUser>();
         readyFuture = future;
-        // Fail fast (and drop the dead connection) if Discord never sends READY, so the authorize/connect
-        // chain can't hang waiting on a handshake that was silently dropped.
+        // Drop this connection if Discord never sends READY, so the authorize/connect chain can't hang on it.
         future.orTimeout(HANDSHAKE_TIMEOUT_MS, TimeUnit.MILLISECONDS).whenComplete((u, e) -> {
             if (e != null) {
-                disconnect();
+                disconnect(ch);
             }
         });
         try {
@@ -150,15 +154,29 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
         return future;
     }
 
+    @Nullable
+    DiscordIpcConnection openConnection() {
+        return DiscordIpcConnections.open();
+    }
+
+    /** Drops {@code ch}, unless another connection has taken its place. */
+    private synchronized void disconnect(Channel ch) {
+        if (channel == ch) {
+            disconnect();
+        }
+    }
+
     public synchronized void disconnect() {
         var ch = channel;
         channel = null;
+        ready = false;
         authenticated = false;
         voiceUsers.clear();
         speaking.clear();
         currentChannelId = null;
         if (ch != null) {
             closeDetached(ch); // never block the caller: on Windows close() stalls until a pending read returns
+            failPending();
         }
     }
 
@@ -183,6 +201,11 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
     public boolean isConnected() {
         var ch = channel;
         return ch != null && ch.conn().isOpen();
+    }
+
+    /** Whether Discord has answered the handshake, so that it takes commands. */
+    public boolean isReady() {
+        return ready && isConnected();
     }
 
     @Override
@@ -213,7 +236,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
                     done.complete(null);
                 } catch (IOException e) {
                     done.completeExceptionally(e);
-                    disconnect(); // a failed write means the pipe is gone — drop it so the next check reconnects
+                    disconnect(ch); // a failed write means the pipe is gone — drop it so the next check reconnects
                 }
             });
         } catch (RejectedExecutionException e) {
@@ -226,7 +249,11 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
         var conn = ch.conn();
         try {
             while (conn.isOpen()) {
-                dispatch(conn, conn.readFrame());
+                var frame = conn.readFrame();
+                if (channel != ch) {
+                    break; // a replaced connection can still be answered, which says nothing about the one in its place
+                }
+                dispatch(conn, frame);
             }
         } catch (IOException e) {
             log.debug("Discord IPC read ended: {}", e.getMessage());
@@ -242,6 +269,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
         ch.conn().close(); // the read has already ended here, so this close does not block
         if (channel == ch) { // only react if this thread still owns the live connection
             channel = null;
+            ready = false;
             authenticated = false;
             voiceUsers.clear();
             speaking.clear();
@@ -366,6 +394,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
 
     private void onReady(@Nullable JsonNode data) {
         selfUser = parseUser(data == null ? null : data.get("user"));
+        ready = true;
         var rf = readyFuture;
         if (rf != null) {
             rf.complete(selfUser);

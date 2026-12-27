@@ -34,6 +34,13 @@ final class DiscordOAuth {
     record TokenResponse(String accessToken, @Nullable String refreshToken, long expiresInSeconds, @Nullable String scope) {
     }
 
+    /** Discord refuses the code or refresh token itself, so asking again with it is of no use. */
+    static final class GrantRefusedException extends IllegalStateException {
+        GrantRefusedException(String message) {
+            super(message);
+        }
+    }
+
     static CompletableFuture<TokenResponse> exchangeCode(String clientId, String clientSecret, String redirectUri, String code) {
         return post(Map.of(
                 "grant_type", "authorization_code",
@@ -72,7 +79,8 @@ final class DiscordOAuth {
         }
         if (response.statusCode() / 100 != 2 || !node.hasNonNull("access_token")) {
             var error = node.path("error_description").asString(node.path("error").asString("HTTP " + response.statusCode()));
-            throw new IllegalStateException("Discord token request failed: " + error);
+            var message = "Discord token request failed: " + error;
+            throw "invalid_grant".equals(node.path("error").asString("")) ? new GrantRefusedException(message) : new IllegalStateException(message);
         }
         return new TokenResponse(
                 node.get("access_token").asString(""),

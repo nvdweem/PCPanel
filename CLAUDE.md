@@ -494,6 +494,11 @@ free `<id>-<n>` when the library has a different curve of that id. Applying adds
 `setups/**` in both native resource lists), and a template's own setups are offered as `<template id>:<setup id>`; `StarterSetupsTest` applies each on its device kind. Sharing opens a prefilled
 GitHub Discussions post (`DiscussionLinks`, category `templates-and-setups`; a file too large for the URL is attached by hand).
 
+**Connecting to Discord:** Discord takes two connections per minute from an app and holds the others back until their turn (every 30 s), so READY
+can take over half a minute and every needless connection delays the next one. `DiscordRpcClientImpl` therefore waits 70 s for it, a timeout only drops
+its own connection, and nothing is sent before `isReady()`, as Discord never answers a command sent earlier. An authorization Discord refuses
+(`invalid_grant`) is forgotten instead of tried again.
+
 **Live Discord member selection (`integration/discord/DiscordSelection`):** each device control can select a member of
 your Discord voice channel, in memory only. Members are ordered by display name with you left out (the RPC client keeps
 them in a hash map, so Discord's own order is not available); a control starts on the first, moves on to the next by name

@@ -611,7 +611,7 @@ export class SettingsComponent {
     });
   }
 
-  /** Poll status (~every 1.5s, up to ~2 min) until authenticated, while the user approves the Discord popup. */
+  /** Poll status (~every 1.5s, up to ~4 min) until authenticated, while the user approves the Discord popup. */
   private pollDiscordAuth(attempt: number): void {
     this.http.get<DiscordStatusDto>('/api/discord/status').subscribe({
       next: st => {
@@ -620,7 +620,7 @@ export class SettingsComponent {
           this.discordAuthorizing.set(false);
           this.integrations.discordUsers.reload();
           this.toast.show('Discord connected', { kind: 'success' });
-        } else if (attempt >= 80) {
+        } else if (attempt >= 160) {
           this.discordAuthorizing.set(false);
           this.toast.show('Discord not authorized yet — approve the popup in Discord, then try again', { kind: 'warn' });
         } else {
@@ -628,7 +628,7 @@ export class SettingsComponent {
         }
       },
       error: () => {
-        if (attempt >= 80) this.discordAuthorizing.set(false);
+        if (attempt >= 160) this.discordAuthorizing.set(false);
         else setTimeout(() => this.pollDiscordAuth(attempt + 1), 1500);
       },
     });

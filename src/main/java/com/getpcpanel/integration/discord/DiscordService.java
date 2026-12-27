@@ -174,10 +174,10 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
             backoff.onSuccess();
             if (isAuthenticated()) {
                 ping();
-            } else {
+            } else if (isReady()) {
                 authenticateWithStoredToken(); // connected but not yet authenticated (e.g. token just stored)
             }
-        } else if (backoff.ready(System.currentTimeMillis())) {
+        } else if (!authInProgress.get() && backoff.ready(System.currentTimeMillis())) { // authorizing makes its own connection
             // First attempt of an outage at INFO; the frequent retries after it at DEBUG so logs don't fill up.
             if (backoff.failures() == 0) {
                 log.info("Discord not connected; retrying until it's available.");
@@ -305,8 +305,10 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
                 .whenComplete((v, e) -> {
                     authInProgress.set(false);
                     if (e != null) {
-                        clearAuthIfRejected(e);
-                        if (isConnected() && !isAuthenticated()) {
+                        if (clearAuthIfRejected(e)) {
+                            lastAuthError = "Discord no longer accepts the stored authorization. Click Connect & Authorize.";
+                            log.warn("Discord no longer accepts the stored authorization; waiting for a new one: {}", rootMessage(e));
+                        } else if (isReady() && !isAuthenticated()) {
                             // The connection accepted the AUTHENTICATE write but Discord never answered — a
                             // half-dead pipe (it stops servicing the socket after an AUTHORIZE/redirect). Drop it
                             // so the next health-check reconnects fresh and re-authenticates on a live socket,
@@ -348,12 +350,14 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     }
 
     /** Clears the stored token only when Discord actually rejected it (so a transient network error doesn't force re-auth). */
-    private void clearAuthIfRejected(Throwable e) {
+    private boolean clearAuthIfRejected(Throwable e) {
         var cause = e instanceof CompletionException ce ? ce.getCause() : e;
-        if (cause instanceof DiscordRpcException && saveService != null) {
-            saveService.get().setDiscordAuth(null);
-            saveService.save();
+        if (saveService == null || !(cause instanceof DiscordRpcException || cause instanceof DiscordOAuth.GrantRefusedException)) {
+            return false;
         }
+        saveService.get().setDiscordAuth(null);
+        saveService.save();
+        return true;
     }
 
     // ── listener callbacks (IPC read thread) ─────────────────────────────────────

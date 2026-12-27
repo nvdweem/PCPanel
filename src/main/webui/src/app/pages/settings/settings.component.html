@@ -581,7 +581,7 @@
 
               @if (discordStatusValue(); as st) {
                 @if (st.enabled && st.authorized && !st.authenticated) {
-                  <div class="pc-hint">Start Discord to connect as {{ st.user }}.</div>
+                  <div class="pc-hint">{{ st.connected ? 'Connecting to Discord' : 'Start Discord to connect' }} as {{ st.user }}{{ st.connected ? '…' : '.' }}</div>
                 }
                 @if (st.lastError && !st.authenticated) {
                   <div class="pc-hint err">{{ st.lastError }}</div>
@@ -642,7 +642,7 @@
               }
 
               @if (discordAuthorizing()) {
-                <div class="pc-hint">Approve the <strong>“PCPanel”</strong> popup in Discord (scroll down in it to reach Authorize).</div>
+                <div class="pc-hint">Approve the <strong>“PCPanel”</strong> popup in Discord (scroll down in it to reach Authorize). Discord can take a minute to show it, and another to connect.</div>
               }
             </div>
 
