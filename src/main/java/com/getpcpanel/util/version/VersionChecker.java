@@ -8,11 +8,16 @@ import com.getpcpanel.util.SharedHttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.Optional;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.profile.SaveService;
@@ -70,6 +75,9 @@ public class VersionChecker extends Thread {
             if (versionIsNewer(correctVersion)) {
                 onNewVersion(correctVersion);
             }
+        } catch (AutoUpdateService.UpdateException | IOException e) {
+            // GitHub refusing or being unreachable (no internet yet, right after signing in) is nothing PCPanel can fix.
+            log.warn("Unable to get latest version from GitHub: {}", StringUtils.defaultIfBlank(e.getMessage(), e.toString()));
         } catch (Exception e) {
             log.error("Unable to get latest version from GitHub", e);
         }
@@ -92,8 +100,26 @@ public class VersionChecker extends Thread {
         var client = SharedHttpClient.get();
         var request = HttpRequest.newBuilder(URI.create(url)).build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        var headers = response.headers();
+        var refusal = refusal(response.statusCode(), headers.firstValue("x-ratelimit-remaining").orElse(null), headers.firstValue("x-ratelimit-reset").orElse(null), ZoneId.systemDefault());
+        if (refusal != null) {
+            throw new AutoUpdateService.UpdateException(refusal);
+        }
         var versions = objectMapper.readValue(response.body(), Version[].class);
         return getVersionOfCorrectType(versions);
+    }
+
+    /** Why GitHub gave no releases, or null when it did. It answers a limited number of requests an hour per internet address. */
+    static @Nullable String refusal(int status, @Nullable String remaining, @Nullable String resetEpochSeconds, ZoneId zone) {
+        if (status / 100 == 2) {
+            return null;
+        }
+        if (status == 429 || status == 403 && "0".equals(remaining)) {
+            var reset = NumberUtils.toLong(resetEpochSeconds);
+            return "GitHub's hourly request limit for this internet connection is reached"
+                    + (reset > 0 ? "; it is lifted at " + Instant.ofEpochSecond(reset).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) : "") + ".";
+        }
+        return "GitHub returned HTTP " + status + ".";
     }
 
     /**
