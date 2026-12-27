@@ -4,7 +4,7 @@
 
 - A volume sounds most even on the logarithmic curve (curve in set_control_settings); a control without one is straight.
 - When a control's actions or banks need different curves, give an action its own with curve in its dialParams (linear for a straight one); it goes in place of the control's. An action that sends a value can also shape it with formula, where x comes after the curve.
-- zeroWhenMuted in set_output puts a motor fader at 0 while its volume is muted, so a mute shows on the fader itself.
+- zeroWhenMuted in set_output puts a motor fader at 0 while its volume is muted, so a mute shows on the fader itself. With *unmute when the volume changes* on in its action, pushing it up unmutes at once; without it, once it passes the volume.
 - A motor fader on the volume of the focused app moves at every switch of window. An encoder, or a slider without a motor, doesn't.
 - For one fader with several uses, give banks of the same names to the fader and what belongs to it, such as its mute and the jog wheel: they switch together.
 - A knob or slider sets its position as soon as it is touched: at 0% it silences the app or switches the lamp off.
@@ -12,11 +12,13 @@
 
 ## Lights and texts
 
-- A light has a list of conditions; the first that is so decides it, and without one a button's light follows its press action, for an action with a state (lights in describe_action). For another action it depends on the device; get_state says why a light is on or off.
-- The light of a Home Assistant action follows its readEntity, which also differs per bank; a toggle of one entity follows that entity by itself. For anything else use a condition, such as {{ ha.entity.get('light.desk').percent > 50 }}: .on is whether it is on, .state is the entity's state, .percent its brightness, volume or position, .attribute.<name> an attribute, .name its name.
-- A color light of a PCPanel has a condition of its own, *Is muted*, whose color is muteOverrideColor in set_lighting. Other conditions on color lights, and those that count on every profile, are the user's to add on the control page.
-- A condition can also use banks, mutes, playing media, the focused app, running apps, sensors, the time and more: list_choices templateVariables. A value that isn't there reads as no. {{ a || b }}, {{ a == 'x' ? 'true' : 'blink' }} and {{#if a && b}}true{{#else}}blink{{/if}} all work.
-- A text left standing as {{ ... }} holds something PCPanel doesn't know; the answer of set_output names it.
+- A light, display, ring and meter has a list of conditions and notifications (set_conditions); the top one that is so shows, else its own text, color or level. Give each case a line of its own with a simple text: a display with {{ bank.name }} as its text and a line audio.target.muted showing Muted. One text with every case in it by ?: or {{#if}} is hard for the user to read and change.
+- Without a condition that is so, a button's light follows its press action, for an action with a state (lights in describe_action). For another action it depends on the device; get_state says why a light is on or off.
+- The light of a Home Assistant action follows its readEntity, which also differs per bank; a toggle of one entity follows that entity by itself. For anything else use a condition, such as ha.entity.get('light.desk').percent > 50: .on is whether it is on, .state is the entity's state, .percent its brightness, volume or position, .attribute.<name> an attribute, .name its name.
+- A color light of a PCPanel has a condition of its own, *Is muted*, whose color is muteOverrideColor in set_lighting; it is the MUTED line in its list. Its conditions only show while lightingMode is CUSTOM, its notifications always.
+- set_conditions with everyProfile gives lines that count on every profile, which suits notifications.
+- A condition can also use banks, mutes, playing media, the focused app, running apps, sensors, the time and more: list_choices templateVariables. A value that isn't there reads as no. a || b, a == 'x' && !b and a > 50 all work.
+- A text left standing as {{ ... }} holds something PCPanel doesn't know; the answer of set_output names it, and that of set_conditions a mistake in a condition.
 
 ## Testing
 

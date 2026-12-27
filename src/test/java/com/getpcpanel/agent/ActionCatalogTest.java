@@ -25,6 +25,8 @@ import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.SensorLightConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
@@ -153,6 +155,10 @@ class ActionCatalogTest {
         output.setAudioSource("a");
         output.setZeroWhenMuted(true);
         assertDescribed("output", output, Set.of());
+        var line = new NotificationAlert(NotificationAlert.AlertTrigger.NOTIFICATION, "a", "", "#000000", false, 1, true, List.of("a"), NotificationAlert.AlertEffect.BLINK, 1000, "p", "s",
+                "#000000", 1, "i", "t", "c", "1", "x");
+        assertDescribed("condition", line, Set.of("id", "target", "blink"));
+        assertDescribed("conditionsShow", new NotificationShow(true, 3, true), Set.of());
         assertDescribed("lighting", LightingConfig.createAllColor("#000000"),
                 Set.of("volumeBrightnessTrackingEnabled", "knobConfigs", "sliderConfigs", "sliderLabelConfigs", "logoConfig"));
         assertDescribed("light.knob", new SingleKnobLightingConfig(), Set.of());
@@ -222,7 +228,7 @@ class ActionCatalogTest {
     void everyChoiceSourceExists() {
         var sources = new TreeSet<String>();
         collect(MAPPER.valueToTree(Map.of("a", CATALOG.actions().keySet().stream().map(CATALOG::fieldsOf).toList(),
-                "b", List.of(CATALOG.group("settings"), CATALOG.group("lighting"), CATALOG.group("sensor")))), sources);
+                "b", List.of(CATALOG.group("settings"), CATALOG.group("lighting"), CATALOG.group("sensor"), CATALOG.group("condition")))), sources);
         for (var source : sources) {
             AgentChoices.Source.valueOf(source);
         }

@@ -53,6 +53,21 @@ public class AgentLighting {
         return List.copyOf(lights(place).keySet());
     }
 
+    /** The name a colored light's list of conditions is kept under, by the light's name; the labels have none. */
+    static Map<String, String> conditionKeys(Place place) {
+        var result = new LinkedHashMap<String, String>();
+        lights(place).forEach((name, light) -> {
+            switch (light.field()) {
+                case "knobConfigs" -> result.put(name, "knob:" + light.index());
+                case "sliderConfigs" -> result.put(name, "slider:" + light.index());
+                case "logoConfig" -> result.put(name, LOGO);
+                default -> {
+                }
+            }
+        });
+        return result;
+    }
+
     private static Map<String, Light> lights(Place place) {
         var result = new LinkedHashMap<String, Light>();
         if (place.descriptor().globalLighting() == null || !place.descriptor().globalLighting().supportedModes().contains(LightingMode.CUSTOM.name())) {

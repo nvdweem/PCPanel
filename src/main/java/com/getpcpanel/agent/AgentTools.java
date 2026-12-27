@@ -21,7 +21,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentEditor.SlotRef;
 import com.getpcpanel.agent.AgentPlaces.Place;
-import com.getpcpanel.alerts.AlertService;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.Command;
@@ -79,6 +78,7 @@ public class AgentTools {
     @Inject AgentPlaces places;
     @Inject AgentChoices choices;
     @Inject AgentLighting lighting;
+    @Inject AgentConditions conditions;
     @Inject AgentMidi midi;
     @Inject AgentSimulator simulator;
     @Inject AgentRequests requests;
@@ -168,7 +168,7 @@ public class AgentTools {
     }
 
     @Tool(name = "get_profile", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "What the controls of a profile do: per slot its actions in order, each control's banks, settings and what it shows. "
+            description = "What the controls of a profile do: per slot its actions in order, each control's banks, settings, what it shows, and its conditions and notifications, top line first. "
                           + "An action's 'hidden' names fields holding a password or key, which you don't get. A control with nothing runs the base layer profile's.")
     ToolResponse profile(@ToolArg(description = DEVICE, required = false) String device,
             @ToolArg(description = PROFILE, required = false) String profile,
@@ -184,6 +184,13 @@ public class AgentTools {
                     list.add(mapper.createObjectNode().put("control", place.ids().idOf(index)).put("name", place.label(index)).setAll(node));
                 }
             });
+            if (place.descriptor().layout() == null && !isNamed(controls)) {
+                var logo = mapper.createObjectNode();
+                conditions.show(editor.catalog(), place, "logo", logo);
+                if (!logo.isEmpty()) {
+                    result.set("logo", logo);
+                }
+            }
             return result;
         });
     }
@@ -245,7 +252,7 @@ public class AgentTools {
                 }
             }
         }
-        var settings = changed(mapper.valueToTree(place.profile().getKnobSettings(index)), mapper.valueToTree(new KnobSetting()));
+        var settings = changed(mapper.valueToTree(place.profile().getKnobSettings().getOrDefault(index, new KnobSetting())), mapper.valueToTree(new KnobSetting()));
         settings.remove("logarithmic");
         if (!settings.isEmpty()) {
             node.set("settings", settings);
@@ -254,11 +261,7 @@ public class AgentTools {
         if (output != null) {
             node.set("output", changed(mapper.valueToTree(output), mapper.createObjectNode()));
         }
-        var conditions = place.profile().notificationsOf(AlertService.TEMPLATE_CONTROL + index).stream().filter(a -> !a.isNotification()).toList();
-        if (!conditions.isEmpty()) {
-            var list = node.putArray("conditions"); // top first
-            conditions.forEach(c -> list.add(changed(mapper.valueToTree(c.withId(null)), mapper.createObjectNode())));
-        }
+        conditions.show(editor.catalog(), place, place.ids().idOf(index), node);
         return node;
     }
 
@@ -327,17 +330,19 @@ public class AgentTools {
 
     /** The groups of settings that aren't an action's. */
     public enum Settings {
-        controlSettings, output, lighting
+        controlSettings, output, conditions, lighting
     }
 
     @Tool(name = "describe_settings", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "The fields for set_control_settings (controlSettings), set_output (output) or set_lighting (lighting).")
-    ToolResponse describeSettings(@ToolArg(description = "controlSettings, output or lighting") Settings of) {
+            description = "The fields for set_control_settings (controlSettings), set_output (output), set_conditions (conditions) or set_lighting (lighting).")
+    ToolResponse describeSettings(@ToolArg(description = "controlSettings, output, conditions or lighting") Settings of) {
         return answer(agent -> {
             var catalog = editor.catalog();
             return switch (of) {
                 case controlSettings -> catalog.group("settings");
                 case output -> catalog.group("output");
+                case conditions -> mapper.createObjectNode().<ObjectNode>set("each line", mapper.valueToTree(catalog.group("condition")))
+                                         .set("show", mapper.valueToTree(catalog.group("conditionsShow")));
                 case lighting -> {
                     var result = mapper.createObjectNode();
                     result.set("lighting", mapper.valueToTree(catalog.group("lighting")));
@@ -453,24 +458,25 @@ public class AgentTools {
     }
 
     /** What {@link #changeMany} can do, by the tool that does it on its own, with that tool's arguments. */
-    private static final Map<String, List<String>> TOGETHER = Map.of(
-            "add_action", List.of("slot", "action", "position", "bank"),
-            "change_action", List.of("slot", "position", "type", "fields", "bank"),
-            "remove_action", List.of("slot", "position", "type", "bank"),
-            "set_slot_order", List.of("slot", "inSequence", "bank"),
-            "set_control_settings", List.of("settings"),
-            "set_output", List.of("output"),
-            "add_bank", List.of("bank", "firstBank"),
-            "remove_bank", List.of("bank"),
-            "rename_bank", List.of("bank", "name"),
-            "set_lighting", List.of("lighting"));
+    private static final Map<String, List<String>> TOGETHER = Map.ofEntries(
+            Map.entry("add_action", List.of("slot", "action", "position", "bank")),
+            Map.entry("change_action", List.of("slot", "position", "type", "fields", "bank")),
+            Map.entry("remove_action", List.of("slot", "position", "type", "bank")),
+            Map.entry("set_slot_order", List.of("slot", "inSequence", "bank")),
+            Map.entry("set_control_settings", List.of("settings")),
+            Map.entry("set_output", List.of("output")),
+            Map.entry("set_conditions", List.of("lines", "everyProfile", "show")),
+            Map.entry("add_bank", List.of("bank", "firstBank")),
+            Map.entry("remove_bank", List.of("bank")),
+            Map.entry("rename_bank", List.of("bank", "name")),
+            Map.entry("set_lighting", List.of("lighting")));
     /** Those of {@link #TOGETHER} that are about the whole profile. */
     private static final Set<String> WITHOUT_CONTROL = Set.of("rename_bank", "set_lighting");
 
     @Tool(name = "change_many", description = "Makes many changes to a profile at once: all of them, or none when one is refused, and undone as one. "
                                              + "Changes that run things on the PC are asked of the user together.")
     ToolResponse changeMany(@ToolArg(description = "The changes in order, each as {\"tool\": \"add_action\", \"control\": \"knob0\", ...} with the arguments of that tool. "
-                                                   + "Tools: add_action, change_action, remove_action, set_slot_order, set_control_settings, set_output, add_bank, remove_bank, rename_bank, set_lighting") List<Map<String, Object>> changes,
+                                                   + "Tools: add_action, change_action, remove_action, set_slot_order, set_control_settings, set_output, set_conditions, add_bank, remove_bank, rename_bank, set_lighting") List<Map<String, Object>> changes,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
         return answer(agent -> {
             if (changes.isEmpty() || changes.size() > MAX_TOGETHER) {
@@ -501,6 +507,8 @@ public class AgentTools {
             case "set_slot_order" -> editor.setOrder(agent, where.get(), needed(change, "inSequence").asBoolean() ? CommandsType.sequential : CommandsType.allAtOnce);
             case "set_control_settings" -> editor.setControlSettings(device, profile, control, fields(change, "settings"));
             case "set_output" -> editor.setOutput(device, profile, control, fields(change, "output"));
+            case "set_conditions" -> editor.setConditions(device, profile, control, lines(change), change.path("everyProfile").asBoolean(),
+                    change.hasNonNull("show") ? fields(change, "show") : null);
             case "remove_bank" -> editor.removeBank(device, profile, control, bank);
             case "rename_bank" -> editor.renameBank(device, profile, needed(change, "bank").asText(), needed(change, "name").asText());
             case "set_lighting" -> editor.setLighting(device, profile, fields(change, "lighting"));
@@ -520,6 +528,21 @@ public class AgentTools {
             return object;
         }
         throw new AgentException(name + " is an object");
+    }
+
+    private static List<ObjectNode> lines(ObjectNode change) {
+        var result = new ArrayList<ObjectNode>();
+        var lines = needed(change, "lines");
+        if (!lines.isArray()) {
+            throw new AgentException("lines is a list");
+        }
+        lines.forEach(line -> {
+            if (!(line instanceof ObjectNode object)) {
+                throw new AgentException("Each of lines is an object");
+            }
+            result.add(object);
+        });
+        return result;
     }
 
     private static int number(ObjectNode change, String name) {
@@ -556,6 +579,17 @@ public class AgentTools {
             @ToolArg(description = "The settings to change") Map<String, Object> output,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
         return answer(agent -> editor.setOutput(device, profile, control, object(output)));
+    }
+
+    @Tool(name = "set_conditions", description = "Changes what a light, display, ring or meter shows when: a list of lines, of which the top one that is so shows, else what set_output or set_lighting gives. "
+                                                + "This is the way to show something else while muted, in a bank, while an app is in front, on a notification, ...: a line for each case, with a simple text or color. "
+                                                + "The lines take the place of the whole list, so give those of get_profile again to keep them. Answers how each condition stands now (describe_settings conditions).")
+    ToolResponse setConditions(@ToolArg(description = "The control's id from get_overview, or on a PCPanel a light's name such as knob0 or logo") String control,
+            @ToolArg(description = "The lines, top one first, such as {\"trigger\": \"CONDITION\", \"condition\": \"audio.target.muted\", \"text\": \"Muted\"}; an empty list removes them all") List<Map<String, Object>> lines,
+            @ToolArg(description = "Whether these are the lines that count on every profile of the device; without it those of the profile. They come before the profile's own", required = false) Boolean everyProfile,
+            @ToolArg(description = "How a colored light shows several lines that are so", required = false) Map<String, Object> show,
+            @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
+        return answer(agent -> editor.setConditions(device, profile, control, lines.stream().map(this::object).toList(), Boolean.TRUE.equals(everyProfile), show == null ? null : object(show)));
     }
 
     @Tool(name = "get_lighting", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),

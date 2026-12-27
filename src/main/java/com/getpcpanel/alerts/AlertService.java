@@ -267,7 +267,7 @@ public class AlertService implements IOverrideColorProviderProvider {
     }
 
     /** The index of {@code control:<index>}, or -1. */
-    static int templateIndex(String control) {
+    public static int templateIndex(String control) {
         if (!control.startsWith(TEMPLATE_CONTROL)) {
             return -1;
         }

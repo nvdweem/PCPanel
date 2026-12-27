@@ -23,6 +23,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.commands.curve.Curves;
@@ -71,7 +72,7 @@ public class AgentChoices {
     /** What there is to list; a field's {@code choices} names one. */
     public enum Source {
         apps, audioDevices, outputDevices, inputDevices, profiles, banks, curves, templateVariables, homeAssistantServers, waveLink, streamDeck,
-        displays, sensors, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels
+        displays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels
     }
 
     /** What the library Linux desktops play their notification and event sounds with calls itself. */
@@ -92,6 +93,7 @@ public class AgentChoices {
     @Inject WaveLinkService waveLinkService;
     @Inject DiscordService discordService;
     @Inject CurveService curves;
+    @Inject AlertResource alerts;
     @Inject ObsResource obs;
     @Inject WaveLinkResource waveLink;
     @Inject VoiceMeeterResource voicemeeter;
@@ -120,6 +122,7 @@ public class AgentChoices {
             case streamDeck -> streamDeck.deck();
             case displays -> displays.list();
             case sensors -> sensors.list();
+            case notificationSenders -> alerts.notificationSources();
             case obsSources -> obs.listSources();
             case obsScenes -> obs.listScenes();
             case voicemeeterDials -> voicemeeter.getAdvancedParams();
@@ -146,6 +149,7 @@ public class AgentChoices {
             case streamDeck -> why("Stream Deck", save.isStreamDeckEnabled(), false);
             case homeAssistantServers -> "No Home Assistant server is set up in PCPanel's settings";
             case displays -> NO_SINGLE_DISPLAYS;
+            case notificationSenders -> "PCPanel saw no notification yet; one that comes in from now on is listed";
             case banks -> "This profile has no banks; add_bank makes one";
             default -> "There are none on this PC now";
         };

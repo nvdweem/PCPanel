@@ -11,10 +11,12 @@ import org.apache.commons.lang3.StringUtils;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.device.lightshow.LightShow.Layout;
 import com.getpcpanel.integration.volume.mutecolor.MuteStates;
 import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
@@ -80,15 +82,17 @@ public class ConditionStates {
 
     /** What a condition or text of {@code control} is about: a light's press, else the control's dial (or press without one). */
     public TemplateScope scope(Device device, String control) {
-        var serial = device.getSerialNumber();
-        var index = index(device, control);
+        return scope(device.getSerialNumber(), device.currentProfile(), device.descriptor(), index(device, control));
+    }
+
+    /** What a condition or text of control {@code index} (-1 for the logo) on {@code profile} is about. */
+    public TemplateScope scope(String serial, Profile profile, DeviceDescriptor descriptor, int index) {
         if (index < 0) {
             return new TemplateScope(serial, -1, false, null, null, null, null);
         }
-        var profile = device.currentProfile();
         var dial = baseLayer.effectiveDial(serial, profile, index);
         var press = baseLayer.effectiveButton(serial, profile, index);
-        var turns = device.descriptor().analogInputs().stream().anyMatch(a -> a.index() == index);
+        var turns = descriptor.analogInputs().stream().anyMatch(a -> a.index() == index);
         return turns ? new TemplateScope(serial, index, false, Commands.hasCommands(dial) ? dial : press, null, null, null)
                 : new TemplateScope(serial, index, true, press, null, null, null);
     }

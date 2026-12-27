@@ -23,7 +23,7 @@ import com.getpcpanel.profile.dto.SingleSliderLightingConfig.SINGLE_SLIDER_MODE;
  */
 public final class ControlConditions {
     /** What a control shows its lines with. */
-    enum Place {
+    public enum Place {
         /** A colored light of a PCPanel. */
         COLOR,
         /** The logo, which no action belongs to. */
@@ -138,7 +138,7 @@ public final class ControlConditions {
         return array == null ? 0 : array.length;
     }
 
-    static Place place(DeviceSave device, String control) {
+    public static Place place(DeviceSave device, String control) {
         if ("logo".equals(control)) {
             return Place.LOGO;
         }

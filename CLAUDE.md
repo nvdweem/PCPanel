@@ -293,7 +293,7 @@ otherwise is a display's text (a field per line when `DeviceLayout.Item.lines` >
 breaks, which `MidiTemplateCodec.encodeText` splits over the display's text outputs), a light's state, and a level output's
 source (`OutputSetting.level`: its actions, nothing, or `levelValue`, a 0–100 template); what a field gives by itself comes from
 `FeedbackService.defaults`. A motor fader has no list, only what it moves with and *Go to 0 while … is muted* (`OutputSetting.zeroWhenMuted`,
-`SoftTakeover.putAtZero`/`backAtLevel`: pushed up from 0 it leaves the target alone until it passes the target's level). A `levelValue` is shown with `FeedbackOutputs.showLevel` while the
+`SoftTakeover.putAtZero`/`backAtLevel`: pushed up from 0 it leaves the target alone until it passes the target's level, except an action that unmutes when its level changes, `LevelReadable.unmutesOnChange`, which takes over at once). A `levelValue` is shown with `FeedbackOutputs.showLevel` while the
 actions' level only seeds an encoder through `seedLevel`). Opening a control from Home starts on Actions, or for a right-click on Color (Outputs on a
 device without colored lights); on the rail a right-click does the same, an action chip opens Actions, and a plain click
 keeps the choice. A template device's drawing marks a control with actions (its icon, else a dot, top right) and a
@@ -958,6 +958,7 @@ the agent on the login page it opens.
   `SaveService.checkpoint`, made with `DeviceResource`'s methods so open pages follow), `AgentPlaces`, `AgentLighting` and
   `AgentChoices` (what a field can be set to now, from the UI's own resources). *Undo* takes back only the agent's own last
   step, by its identity (`SaveService.undo(Object)`). A tool that changes things must go through `AgentEditor`.
+- `AgentConditions` reads and changes a control's list of conditions and notifications (`set_conditions`, *Conditions and notifications per control*); what a line may hold per kind of output is checked there, and described under `condition` in `fields.json`. The descriptions steer agents to a line per case rather than one text with every case in it; keep them so.
 - `AgentMidi` holds the MIDI template tools: reading, making and changing the user's templates (a merge patch, controls by
   id; the ones that come with the app are only copied), putting a device on one, learning and testing outputs. A template is a
   file outside the save, so its undo step is an `AgentEditor.Outside`. `resources/agent/midi-template.md` tells agents what a

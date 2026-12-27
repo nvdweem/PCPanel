@@ -29,6 +29,10 @@ import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.Json;
 import com.getpcpanel.StubBeans;
 import com.getpcpanel.agent.AgentEditor.SlotRef;
+import com.getpcpanel.alerts.AlertResource;
+import com.getpcpanel.alerts.ConditionStates;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
+import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.commands.CommandDispatcher;
 import com.getpcpanel.commands.CommandModule;
 import com.getpcpanel.commands.PCPanelControlEvent;
@@ -47,7 +51,10 @@ import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.template.TemplateInspector;
+import com.getpcpanel.template.TemplateResult;
 import com.getpcpanel.template.TemplateSaveMigration;
+import com.getpcpanel.template.TemplateService;
 import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.CurveMode;
 import com.getpcpanel.profile.dto.LightingConfig;
@@ -135,6 +142,16 @@ class AgentEditorTest {
         sut.setups = setups;
         sut.feedback = mock(FeedbackService.class);
         sut.lighting = lighting;
+        var alerts = new AlertResource();
+        set(alerts, "saveService", saves);
+        set(alerts, "broadcaster", mock(EventBroadcaster.class));
+        sut.conditions = new AgentConditions();
+        sut.conditions.mapper = MAPPER;
+        sut.conditions.alerts = alerts;
+        sut.conditions.states = mock(ConditionStates.class);
+        sut.conditions.inspector = mock(TemplateInspector.class);
+        sut.conditions.templates = mock(TemplateService.class);
+        when(sut.conditions.templates.preview(any(), any())).thenReturn(new TemplateResult("true", List.of(), null));
         sut.mediaPlayback = List::of;
         sut.silence = new AgentSilence();
         sut.silence.saveService = saves;
@@ -287,6 +304,67 @@ class AgentEditorTest {
         var stored = sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0);
         assertEquals("POST", stored.path("method").asText());
         assertTrue(stored.path("headers").asText().contains("Bearer abc"), "kept as it was");
+    }
+
+    private String conditions(String control, boolean every, String... lines) {
+        return sut.setConditions(control.startsWith("x:") ? "x" : "pro", null, control.replace("x:", ""), java.util.stream.Stream.of(lines).map(AgentEditorTest::json).toList(), every, null).result();
+    }
+
+    private ObjectNode listsOf(String device, String control) {
+        var node = MAPPER.createObjectNode();
+        sut.conditions.show(sut.catalog(), places.find(device, null), control, node);
+        return node;
+    }
+
+    @Test
+    void aLightHasConditionsAndNotifications() {
+        var told = conditions("slider1", false, "{'trigger':'CONDITION','condition':'{{ obs.streaming }}','color':'#00FF00'}", "{'trigger':'MUTED','disabled':true}");
+        assertTrue(told.contains("Line 0 (obs.streaming) is so now"), told);
+        conditions("logo", true, "{'trigger':'NOTIFICATION','app':'whatsie','color':'#8A5CFF','effect':'BLINK'}");
+
+        var own = profile("Main").notificationsOf("slider:1");
+        assertEquals("obs.streaming", own.getFirst().condition());
+        assertTrue(own.get(1).disabled());
+        assertEquals("whatsie", device().notificationsOf("logo").getFirst().app());
+        assertEquals("obs.streaming", listsOf("pro", "slider1").path("conditions").path(0).path("condition").asText());
+        assertEquals("BLINK", listsOf("pro", "logo").path("conditionsOnEveryProfile").path(0).path("effect").asText());
+
+        var id = own.getFirst().id();
+        conditions("slider1", false, "{'trigger':'CONDITION','condition':'muted','color':'#0000FF'}", "{'trigger':'CONDITION','condition':'obs.streaming','color':'#00FF00'}");
+        assertEquals(id, profile("Main").notificationsOf("slider:1").get(1).id(), "a line that stays keeps showing what it shows");
+        sut.undo();
+        assertEquals(id, profile("Main").notificationsOf("slider:1").getFirst().id());
+    }
+
+    @Test
+    void aDisplayShowsATextPerCondition() {
+        var template = new MidiTemplateRegistry("midi-templates", tmp.resolve("templates")).find("behringer-x-touch-one-mc").orElseThrow();
+        var descriptor = TemplateDescriptorFactory.build("midi", "X", template, new java.util.LinkedHashMap<>());
+        saves.get().createSaveForNewDevice("x", descriptor);
+        saves.get().getDeviceSave("x").setCapabilities(descriptor);
+        var kinds = descriptor.layout().items();
+        var display = "x:" + kinds.stream().filter(i -> "display".equals(i.kind())).findFirst().orElseThrow().controlId();
+        var fader = "x:" + kinds.stream().filter(i -> "fader".equals(i.kind())).findFirst().orElseThrow().controlId();
+        var button = "x:" + kinds.stream().filter(i -> "button".equals(i.kind())).findFirst().orElseThrow().controlId();
+
+        conditions(display, false, "{'trigger':'CONDITION','condition':'audio.target.muted','text':'Muted'}");
+        assertEquals("Muted", listsOf("x", display.substring(2)).path("conditions").path(0).path("text").asText());
+
+        assertTrue(fails(() -> conditions(display, false, "{'trigger':'CONDITION','condition':'muted'}")).contains("text"));
+        assertTrue(fails(() -> conditions(display, false, "{'trigger':'MUTED','text':'x'}")).contains("audio.target.muted"));
+        assertTrue(fails(() -> conditions(fader, false, "{'trigger':'CONDITION','condition':'muted'}")).contains("zeroWhenMuted"));
+        assertTrue(fails(() -> conditions(button, false, "{'trigger':'CONDITION','condition':'muted','color':'#FF0000'}")).contains("colored"));
+        conditions(button, false, "{'trigger':'CONDITION','condition':'muted','effect':'BLINK'}");
+    }
+
+    @Test
+    void conditionsThatCantWorkAreRefused() {
+        assertTrue(fails(() -> conditions("slider1", false, "{'trigger':'CONDITION','color':'#00FF00'}")).contains("needs a condition"));
+        assertTrue(fails(() -> conditions("slider1", false, "{'trigger':'CONDITION','condition':'muted'}")).contains("needs a color"));
+        assertTrue(fails(() -> conditions("slider1", true, "{'trigger':'MUTED'}")).contains("profile's own list"));
+        assertTrue(fails(() -> conditions("slider1", false, "{'trigger':'NOTIFICATION','color':'#00FF00'}")).contains("app"));
+        assertTrue(fails(() -> conditions("slider1-label", false)).contains("slider1"));
+        assertTrue(profile("Main").getNotifications().isEmpty());
     }
 
     @Test

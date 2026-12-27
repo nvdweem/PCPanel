@@ -103,6 +103,7 @@ public class AgentEditor {
     @Inject AgentPlaces places;
     @Inject AgentRequests requests;
     @Inject AgentLighting lighting;
+    @Inject AgentConditions conditions;
     @Inject AgentSilence silence;
     @Inject MediaPlayback mediaPlayback;
     @Inject CommandDispatcher dispatcher;
@@ -530,6 +531,14 @@ public class AgentEditor {
                 broadcaster.resend(place.serial());
             }
             return "Changed what " + place.label(index) + " shows. " + shows(place, index);
+        });
+    }
+
+    /** Gives a control another list of conditions and notifications: the profile's own, or the one of every profile. */
+    public Change setConditions(String device, @Nullable String profile, String control, List<ObjectNode> lines, boolean every, @Nullable ObjectNode show) {
+        return changing(() -> {
+            mediaPlayback.awaitFirstRead(); // or the first condition asking for it would say that nothing plays
+            return conditions.set(catalog, places.find(device, profile), control, lines, every, show);
         });
     }
 
