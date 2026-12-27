@@ -30,7 +30,7 @@ The toolchain is the Maven wrapper (`./mvnw` / `mvnw.cmd`). Java 25 is required 
 native builds; the `JAVAFX_HOME` instructions in CONTRIBUTING.md are stale — JavaFX is gone).
 
 JDKs live under `~/.jdks` (IntelliJ's default). If `JAVA_HOME` is unset, point it at the GraalVM 25
-install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
+install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.5.1`
 (`~/.jdks/liberica-full-21.x` is also present but too old — Java 25 is required). A native image needs GraalVM 25.0.4 or
 newer (Quarkus 4 refuses older ones); tests and dev mode run on any 25. CI takes GraalVM CE's newest 25, and Liberica NIK
 on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
