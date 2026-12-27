@@ -30,6 +30,7 @@ public class Main implements QuarkusApplication {
     private static final String SKIP_FILE_CHECK_PROPERTY = "pcpanel.skip-file-check";
     private static final String POST_INSTALL_PROPERTY = "pcpanel.postinstall";
     private static final String UPDATED_PROPERTY = "pcpanel.updated";
+    private static final String LOG_PATH_PROPERTY = "quarkus.log.file.path";
 
     static void main(String... args) {
         if (args.length > 0 && AppWindowMain.ARG.equals(args[0])) {
@@ -125,7 +126,9 @@ public class Main implements QuarkusApplication {
         }
         var root = PcPanelRoot.resolve();
         System.setProperty("pcpanel.root", root.toString());
-        System.setProperty("quarkus.log.file.path", root.resolve("logs").resolve("logging.log").toString());
+        if (System.getProperty(LOG_PATH_PROPERTY) == null) { // Quarkus' tests of the executable pass a log file of their own and read it
+            System.setProperty(LOG_PATH_PROPERTY, root.resolve("logs").resolve("logging.log").toString());
+        }
         System.setProperty("quarkus.log.handler.file.\"lighting-trace\".path", root.resolve("logs").resolve("lighting-trace.log").toString());
     }
 
