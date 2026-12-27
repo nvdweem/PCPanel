@@ -1199,6 +1199,8 @@ Key constraints baked into those args, change with care:
   `${native.platform.resources}`, a per-OS list of the directory names those jars use (the Linux default and
   the `os-windows`/`os-mac` profiles in `pom.xml`). A dependency that loads a library from a directory not in
   that list finds nothing in the native image while working on the JVM, so add its directory there.
+  Write it as `**/<directory>/*`: `**` only counts as a whole path segment, and `**<directory>/*` matches nothing,
+  without a warning. A CI build can hide that, since the tracing agent records the libraries the tests load.
   `packaging/strip-class-resources.sh` keeps class files out: the tracing agent records about 800 of them (the mocking
   library reads the class bytes of what it mocks) and CI merges what it saw into the metadata before each build, so every
   build job runs the script in between (`StripClassResourcesScriptTest`). To see

@@ -52,12 +52,13 @@
         <quarkus.native.add-all-charsets>true</quarkus.native.add-all-charsets>
         <!-- The native libraries embedded in the image: only the ones of the OS being built. The jars of
              JNA, hid4java, jSerialComm and brotli4j carry a copy per platform, each in a directory named
-             after it, so a platform is selected by those directory names. A leading ** matches any prefix,
-             the empty one included, so one pattern covers a directory at the root of a jar (hid4java's
-             win32-x86-64/) and a nested one (JNA's com/sun/jna/win32-x86-64/). This default is the Linux
+             after it, so a platform is selected by those directory names. A leading **/ matches any directories,
+             none included, so one pattern covers a directory at the root of a jar (hid4java's
+             win32-x86-64/) and a nested one (JNA's com/sun/jna/win32-x86-64/). The slash matters: ** only
+             counts as a whole path segment, and **win32-x86-64/* matches nothing. This default is the Linux
              build; the os-windows and os-mac profiles override it.
              KEEP IN SYNC with application.properties, which reads the same property. -->
-        <native.platform.resources>**linux-x86-64/*,**linux-amd64/*,**linux-aarch64/*,**linux-x86_64/*,**Linux/x86_64/*,**Linux/armv8_64/*</native.platform.resources>
+        <native.platform.resources>**/linux-x86-64/*,**/linux-amd64/*,**/linux-aarch64/*,**/linux-x86_64/*,**/Linux/x86_64/*,**/Linux/armv8_64/*</native.platform.resources>
         <quarkus.native.resources.includes>${native.platform.resources},assets/**,midi-templates/**,setups/**,agent/**,gnome-extension/**,kwin/**,org/eclipse/paho/**/*.properties,META-INF/services/org.eclipse.paho.mqttv5.client.spi.NetworkModuleFactory</quarkus.native.resources.includes>
         <!-- The classes that initialize at run time (JNA, hid4java, AWT, ...) are listed in
              META-INF/native-image/com.getpcpanel/pcpanel/native-image.properties: cmd.exe takes at most 8191
@@ -536,7 +537,7 @@
                 </os>
             </activation>
             <properties>
-                <native.platform.resources>SndCtrl.dll,**win32-x86-64/*,**Windows/x86_64/*,**windows-x86_64/*</native.platform.resources>
+                <native.platform.resources>SndCtrl.dll,**/win32-x86-64/*,**/Windows/x86_64/*,**/windows-x86_64/*</native.platform.resources>
                 <native.platform.linker.args>,-H:+UnlockExperimentalVMOptions,-H:NativeLinkerOption=/SUBSYSTEM:WINDOWS,-H:NativeLinkerOption=/ENTRY:mainCRTStartup,-H:-UnlockExperimentalVMOptions</native.platform.linker.args>
             </properties>
             <build>
@@ -584,7 +585,7 @@
                 </os>
             </activation>
             <properties>
-                <native.platform.resources>**darwin-x86-64/*,**darwin-aarch64/*,**osx-x86_64/*,**osx-aarch64/*,**OSX/x86_64/*,**OSX/aarch64/*</native.platform.resources>
+                <native.platform.resources>**/darwin-x86-64/*,**/darwin-aarch64/*,**/osx-x86_64/*,**/osx-aarch64/*,**/OSX/x86_64/*,**/OSX/aarch64/*</native.platform.resources>
                 <!-- The oldest macOS the app runs on. The linker records it in the binary, and macOS refuses
                      to start a binary whose recorded minimum is newer than itself. Without the flag the
                      linker records the build machine's own version. The .app declares what the binary

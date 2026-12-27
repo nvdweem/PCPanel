@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -69,6 +70,21 @@ class NativeBuildArgsParityTest {
                 "List run-time initialized classes in " + NATIVE_IMAGE_PROPERTIES + " instead: " + args);
         assertTrue(read(root.resolve(NATIVE_IMAGE_PROPERTIES)).contains("--initialize-at-run-time=com.sun.jna"),
                 NATIVE_IMAGE_PROPERTIES + " lists the run-time initialized classes");
+    }
+
+    @Test
+    @DisplayName("** is a whole path segment in every resource pattern, as native-image takes it for nothing else")
+    void resourcePatternsMatchWholeSegments() {
+        var root = projectRoot();
+        var pom = read(root.resolve("pom.xml"));
+        var patterns = Pattern.compile("<(native\\.platform\\.resources|quarkus\\.native\\.resources\\.includes)>(.*?)</").matcher(pom).results()
+                              .flatMap(match -> Arrays.stream(match.group(2).split(",")))
+                              .toList();
+
+        assertTrue(patterns.contains("**/win32-x86-64/*"), "Patterns not parsed from pom.xml: " + patterns);
+        assertEquals(List.of(), patterns.stream()
+                                        .filter(pattern -> Arrays.stream(pattern.split("/")).anyMatch(part -> part.contains("**") && !"**".equals(part)))
+                                        .toList());
     }
 
     private static Set<String> parse(String raw) {
