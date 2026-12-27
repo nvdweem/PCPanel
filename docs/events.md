@@ -21,7 +21,8 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `PCPanelControlEvent` | `InputInterpreter` | `CommandDispatcher` (runs the configured commands), `Overlay` |
-| `TaskbarFlashEvent` | `WindowsShellHookMonitor` | `AlertService` (notification lights) |
+| `TaskbarFlashEvent` | `WindowsShellHookMonitor`, `LinuxAttentionMonitor` | `AlertService` (notification lights) |
+| `TaskbarFlashEndedEvent` | `LinuxAttentionMonitor` (no window of the app asks any more) | `AlertService` (notification lights) |
 | `TakeoverPendingEvent` | `InputInterpreter` (via `SoftTakeover`) | `Overlay` ("move to N% to take over") |
 | `ButtonFeedbackEvent` | button actions, from inside the press's `TemplateContext`: the mute actions, *Set default device*, *Cycle default device*, *Send app to audio device*, *Switch profile*, *Run dial actions at a level*, *Select bank*, *Stream Deck action* (once Stream Deck answered) | `Overlay` (shows what the button did, unless the button's actions carry a typed overlay text) |
 | `ButtonClickEvent` | `InputInterpreter` | `InputInterpreter` (self, click resolution), `MqttDeviceService` |

@@ -206,6 +206,10 @@ final class AlertState {
         light(AlertTrigger.TASKBAR_FLASH, a -> sameApp(a.app(), exe), now);
     }
 
+    synchronized void onFlashEnded(String exe) {
+        litBy(AlertTrigger.TASKBAR_FLASH).keySet().removeIf(i -> sameApp(alerts.get(i).app(), exe));
+    }
+
     /** The user switched to {@code app}: its alerts that wait for that have done their job. */
     synchronized void onFocus(@Nullable String app) {
         if (StringUtils.isBlank(app)) {

@@ -191,6 +191,11 @@ public class AlertService implements IOverrideColorProviderProvider {
         wake(thread);
     }
 
+    void onFlashEnded(@Observes TaskbarFlashEndedEvent event) {
+        state.onFlashEnded(event.exe());
+        wake(thread);
+    }
+
     void onFocus(@Observes WindowFocusChangedEvent event) {
         state.onFocus(event.application());
         wake(thread);

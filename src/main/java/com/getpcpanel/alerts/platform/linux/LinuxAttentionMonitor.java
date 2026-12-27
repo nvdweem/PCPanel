@@ -1,16 +1,15 @@
 package com.getpcpanel.alerts.platform.linux;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.alerts.TaskbarFlashEndedEvent;
 import com.getpcpanel.alerts.TaskbarFlashEvent;
 import com.getpcpanel.platform.LinuxBuild;
 import com.getpcpanel.platform.process.DesktopWindows;
@@ -28,7 +27,8 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * The Linux counterpart of the taskbar flash: a window that asks for attention, marked "demands attention" or "urgent"
- * (how chat apps flag a new message), reported as a {@link TaskbarFlashEvent} with its program's file name. Looks once a
+ * (how chat apps flag a new message), reported as a {@link TaskbarFlashEvent} with its program's file name, and as a
+ * {@link TaskbarFlashEndedEvent} once none of its windows does. Looks once a
  * second, only while a taskbar-flash notification light is switched on. The desktop itself tells which windows ask
  * ({@link DesktopWindows}); when it does not, they are the X11 windows, which on Wayland are those of apps that run
  * through XWayland.
@@ -115,10 +115,7 @@ public class LinuxAttentionMonitor {
             if (now == null) {
                 break;
             }
-            for (var program : moreOften(before, now)) {
-                log.debug("{} asks for attention", program);
-                eventBus.fire(new TaskbarFlashEvent(program));
-            }
+            tell(before, now);
             before = now;
         }
         return true;
@@ -135,6 +132,22 @@ public class LinuxAttentionMonitor {
         }
         programs.keepOnly(windows);
         return result;
+    }
+
+    /**
+     * Programs of which another window asks, and those of which none does any more. The window itself tells when it was
+     * opened, as the program in front can go by another name than its executable (a Flatpak's id, a name cut short).
+     */
+    void tell(Map<String, Integer> before, Map<String, Integer> now) {
+        for (var program : moreOften(before, now)) {
+            log.debug("{} asks for attention", program);
+            eventBus.fire(new TaskbarFlashEvent(program));
+        }
+        for (var program : before.keySet()) {
+            if (!now.containsKey(program)) {
+                eventBus.fire(new TaskbarFlashEndedEvent(program));
+            }
+        }
     }
 
     static List<String> moreOften(Map<String, Integer> before, Map<String, Integer> now) {
@@ -159,7 +172,7 @@ public class LinuxAttentionMonitor {
                     (int) x.XInternAtom(display, "_NET_WM_STATE_DEMANDS_ATTENTION", false), (int) x.XInternAtom(display, "WM_HINTS", false),
                     (int) x.XInternAtom(display, "_NET_WM_PID", false), (int) x.XInternAtom(display, "WM_CLASS", false));
             log.info("Watching X11 windows for attention requests (taskbar-flash notification lights)");
-            Set<Integer> before = new HashSet<>();
+            Map<String, Integer> before = Map.of();
             for (var polls = 1; running && wanted(); polls++) {
                 if (polls % DESKTOP_AGAIN == 0 && desktop.list().isPresent()) {
                     return true;
@@ -168,18 +181,13 @@ public class LinuxAttentionMonitor {
                     log.debug("Attention monitor: the X connection broke");
                     return false;
                 }
-                var now = new HashSet<Integer>();
+                var now = new HashMap<String, Integer>();
                 for (var window : LinuxXcb.property32(connection, root, atoms.clientList())) {
                     if (wantsAttention(connection, window, atoms)) {
-                        now.add(window);
-                        if (!before.contains(window)) {
-                            LinuxXcb.program(connection, window, atoms.pid(), atoms.wmClass()).ifPresent(exe -> {
-                                log.debug("{} asks for attention", exe);
-                                eventBus.fire(new TaskbarFlashEvent(exe));
-                            });
-                        }
+                        LinuxXcb.program(connection, window, atoms.pid(), atoms.wmClass()).ifPresent(exe -> now.merge(exe, 1, Integer::sum));
                     }
                 }
+                tell(before, now);
                 before = now;
                 if (!sleep(POLL_MS)) {
                     break;
