@@ -23,6 +23,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 
+import com.getpcpanel.alerts.AlertService;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
@@ -384,7 +385,10 @@ public class MidiProvider implements DeviceProvider {
             renumber(profile.getOscBinding(), alone);
             renumber(profile.getOutputData(), alone);
             renumber(profile.getBanks(), alone);
+            profile.setNotifications(renumberControls(profile.getNotifications(), alone));
         }
+        ds.setNotifications(renumberControls(ds.getNotifications(), alone));
+        ds.setNotificationShow(renumberControls(ds.getNotificationShow(), alone));
         var saved = templates.saveUser(template);
         log.info("MIDI device {} runs template {}, made of the {} controls it learned", name, saved.id(), indices.size());
         store(deviceId, saved, c -> {
@@ -419,6 +423,16 @@ public class MidiProvider implements DeviceProvider {
             }
         });
         map.putAll(taken);
+    }
+
+    /** {@link #renumber} for what is kept by a control's name ({@code control:<index>}): its conditions and notifications. */
+    @Nullable
+    private static <V> Map<String, V> renumberControls(@Nullable Map<String, V> map, Map<Integer, Integer> moves) {
+        if (map == null || moves.isEmpty()) {
+            return map;
+        }
+        var names = EntryStream.of(moves).mapKeys(i -> AlertService.TEMPLATE_CONTROL + i).mapValues(i -> AlertService.TEMPLATE_CONTROL + i).toMap();
+        return EntryStream.of(map).mapKeys(control -> names.getOrDefault(control, control)).toCustomMap(LinkedHashMap::new);
     }
 
     /**

@@ -10,6 +10,9 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import org.apache.commons.lang3.Strings;
+
+import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.device.Device;
@@ -323,14 +326,23 @@ public class DeviceResource {
         return Response.ok().build();
     }
 
-    /** What a control's outputs show in the profile; an empty setting shows the defaults. */
+    /**
+     * What a control's outputs show in the profile; an empty setting shows the defaults. A {@code condition} that is a
+     * template becomes the light's list of conditions, in place of those it had.
+     */
     @PUT
     @Path("/{serial}/profiles/{profile}/outputs/{index}")
     public Response setOutput(@PathParam("serial") String serial,
             @PathParam("profile") String profileName,
             @PathParam("index") int index,
             OutputSetting setting) {
-        var data = getProfile(serial, profileName).getOutputData();
+        var profile = getProfile(serial, profileName);
+        var data = profile.getOutputData();
+        var templated = setting != null && Strings.CS.contains(setting.getCondition(), "{{");
+        if (templated) {
+            data.put(index, setting);
+            ConditionMigration.setLight(profile, index, setting.getCondition());
+        }
         if (setting == null || setting.isEmpty()) {
             data.remove(index);
         } else {
@@ -338,6 +350,9 @@ public class DeviceResource {
         }
         saveService.save();
         eventBus.fire(new OutputChangedEvent(serial, profileName, index, data.get(index)));
+        if (templated) {
+            broadcaster.resend(serial); // the conditions are no part of the output
+        }
         return Response.ok().build();
     }
 

@@ -1084,6 +1084,9 @@ class MidiProviderTest {
         profile.getHoldButtonData().put(2, hold37);
         profile.getBanks().put(0, sharedBanks);
         profile.getBanks().put(2, noteBanks);
+        var line = com.getpcpanel.profile.dto.NotificationAlert.muted("#ff0000", null, false, "a");
+        profile.setNotifications(java.util.Map.of("control:0", List.of(line), "control:2", List.of(line)));
+        ds.setNotifications(java.util.Map.of("control:2", List.of(line)));
 
         transport.addInput("nanoKONTROL", "Korg");
         provider.start();
@@ -1107,6 +1110,8 @@ class MidiProviderTest {
         assertSame(sharedBanks, profile.getBanks().get(0), "banks shared with a CC stay with it");
         assertSame(noteBanks, profile.getBanks().get(3), "a note's own banks move along");
         assertNull(profile.getBanks().get(2));
+        assertEquals(java.util.Set.of("control:0", "control:3"), profile.getNotifications().keySet(), "conditions move with their control");
+        assertEquals(java.util.Set.of("control:3"), ds.getNotifications().keySet());
 
         events.clear();
         transport.feed(0xB0, 7, 127);

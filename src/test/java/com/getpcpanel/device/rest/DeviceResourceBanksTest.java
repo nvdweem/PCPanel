@@ -17,6 +17,7 @@ import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.integration.profile.command.CommandProfile;
 import com.getpcpanel.integration.profile.command.CommandSelectBank;
+import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.BankService;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
@@ -59,6 +60,19 @@ class DeviceResourceBanksTest {
 
     private ControlAssignmentsUpdateDto banks(ControlBanks banks) {
         return new ControlAssignmentsUpdateDto(null, null, null, null, null, null, banks);
+    }
+
+    @Test
+    void aTemplatedConditionBecomesTheLightsList() {
+        sut.setOutput("s", profile.getName(), 4, new OutputSetting(null, "{{#if muted}}true{{#else}}off{{/if}}"));
+
+        var lines = profile.notificationsOf("control:4");
+        assertEquals("muted", lines.getFirst().condition());
+        assertFalse(String.valueOf(profile.getOutputData().get(4)).contains("{{"));
+        verify(sut.broadcaster).resend("s");
+
+        sut.setOutput("s", profile.getName(), 4, new OutputSetting("text", null));
+        assertEquals(lines, profile.notificationsOf("control:4"), "another field leaves the conditions alone");
     }
 
     @Test
