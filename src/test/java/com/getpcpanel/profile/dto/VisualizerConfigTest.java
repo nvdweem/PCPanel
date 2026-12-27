@@ -6,8 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 class VisualizerConfigTest {
     private final ObjectMapper mapper = AppLikeMapper.build();

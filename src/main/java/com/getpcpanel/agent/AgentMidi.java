@@ -17,14 +17,6 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentEditor.Change;
 import com.getpcpanel.device.provider.DeviceProviderRegistry;
 import com.getpcpanel.device.provider.midi.MidiLearnService;
@@ -43,6 +35,15 @@ import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * MIDI devices and their templates for an agent: reading, making and changing templates through the UI's own methods,
@@ -62,9 +63,10 @@ public class AgentMidi {
     private static final long POLL_MILLIS = 250;
 
     /** Refuses a field that doesn't exist, so a misspelled one is told rather than lost. */
-    private static final ObjectMapper STRICT = new ObjectMapper()
+    private static final ObjectMapper STRICT = JsonMapper.builderWithJackson2Defaults()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+            .changeDefaultPropertyInclusion(i -> i.withValueInclusion(JsonInclude.Include.NON_NULL).withContentInclusion(JsonInclude.Include.NON_NULL))
+            .build();
 
     @Inject AgentEditor editor;
     @Inject MidiResource resource;
@@ -162,7 +164,7 @@ public class AgentMidi {
         tree.remove("formatVersion");
         for (var decoration : tree.path("layout").path("decorations")) {
             if (decoration.has("image")) {
-                ((ObjectNode) decoration).put("image", pictureName(template.id(), decoration.path("image").asText()));
+                ((ObjectNode) decoration).put("image", pictureName(template.id(), decoration.path("image").asString("")));
             }
         }
         return tree;
@@ -291,13 +293,13 @@ public class AgentMidi {
         }
         var tree = (ObjectNode) STRICT.valueToTree(template);
         var ids = new ArrayList<String>();
-        tree.path(CONTROLS).forEach(c -> ids.add(c.path("id").asText()));
+        tree.path(CONTROLS).forEach(c -> ids.add(c.path("id").asString("")));
         rename(tree, ids, renames);
         remove.forEach(id -> must(ids.contains(renames.getOrDefault(id, id)), "There is no control '" + id + "' to remove"));
         var gone = remove.stream().map(id -> renames.getOrDefault(id, id)).toList();
         var controls = tree.withArray(CONTROLS);
         for (var i = controls.size() - 1; i >= 0; i--) {
-            if (gone.contains(controls.get(i).path("id").asText())) {
+            if (gone.contains(controls.get(i).path("id").asString(""))) {
                 controls.remove(i);
             }
         }
@@ -310,7 +312,7 @@ public class AgentMidi {
         }
         must(controls.size() <= MAX_CONTROLS, "A template has at most " + MAX_CONTROLS + " controls");
         for (var decoration : tree.path("layout").path("decorations")) {
-            var image = decoration.path("image").asText();
+            var image = decoration.path("image").asString("");
             if (image.startsWith(PICTURE)) {
                 ((ObjectNode) decoration).put("image", picture(image));
             }
@@ -330,7 +332,7 @@ public class AgentMidi {
         must(new HashSet<>(renames.values()).size() == renames.size(), "Two controls can't get one id");
         for (var control : tree.path(CONTROLS)) {
             for (var field : List.of("id", "follows", "switchesTo", "worksIn")) {
-                var now = control.path(field).asText(null);
+                var now = control.path(field).asString(null);
                 if (now != null && renames.containsKey(now)) {
                     ((ObjectNode) control).put(field, renames.get(now));
                 }
@@ -342,11 +344,11 @@ public class AgentMidi {
 
     /** Changes the control of the same id, or adds a new one. */
     private static void put(ArrayNode controls, JsonNode sent) {
-        var id = sent.path("id").asText("");
+        var id = sent.path("id").asString("");
         must(CONTROL_ID.matcher(id).matches(), "Each control needs an id of letters, digits, '.', '_' and '-'");
         ObjectNode control = null;
         for (var there : controls) {
-            if (id.equals(there.path("id").asText())) {
+            if (id.equals(there.path("id").asString(""))) {
                 control = (ObjectNode) there;
             }
         }
@@ -357,7 +359,7 @@ public class AgentMidi {
         for (var message : List.of("input", "push")) {
             var binding = control.path(message);
             if (binding.isObject()) {
-                must(binding.hasNonNull("type") && (binding.hasNonNull("number") || "pitchBend".equals(binding.path("type").asText())),
+                must(binding.hasNonNull("type") && (binding.hasNonNull("number") || "pitchBend".equals(binding.path("type").asString(""))),
                         "The " + message + " of '" + id + "' needs a type and a number");
             }
         }
@@ -394,16 +396,16 @@ public class AgentMidi {
             return STRICT.treeToValue(tree, MidiTemplate.class);
         } catch (UnrecognizedPropertyException e) {
             throw new AgentException("There is no field " + path(e) + "; there are " + e.getKnownPropertyIds().stream().map(String::valueOf).sorted().toList());
-        } catch (JsonMappingException e) {
+        } catch (DatabindException e) {
             throw new AgentException(path(e) + " isn't right: " + StringUtils.substringBefore(e.getOriginalMessage(), "\n"));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new AgentException("PCPanel can't read this: " + e.getOriginalMessage());
         }
     }
 
-    private static String path(JsonMappingException e) {
+    private static String path(DatabindException e) {
         var result = new StringBuilder();
-        e.getPath().forEach(p -> result.append(p.getFieldName() == null ? "[" + p.getIndex() + "]" : (result.isEmpty() ? "" : ".") + p.getFieldName()));
+        e.getPath().forEach(p -> result.append(p.getPropertyName() == null ? "[" + p.getIndex() + "]" : (result.isEmpty() ? "" : ".") + p.getPropertyName()));
         return result.toString();
     }
 

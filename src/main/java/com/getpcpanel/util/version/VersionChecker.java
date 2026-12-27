@@ -15,7 +15,6 @@ import javax.annotation.Nullable;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.util.io.FileUtil;
 import com.getpcpanel.util.version.Version.SemVer;
@@ -27,6 +26,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.databind.ObjectMapper;
 
 // @Singleton (not @ApplicationScoped) on purpose: this bean extends Thread, and a normal-scoped
 // bean needs an Arc client proxy that subclasses the bean type. Thread's many final methods can't

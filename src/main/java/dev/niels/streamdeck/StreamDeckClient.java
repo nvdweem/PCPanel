@@ -19,12 +19,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dev.niels.streamdeck.StreamDeckException.Reason;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Lists and presses the actions on the MCP Deck of the Stream Deck app (8.0 and newer), over the stdin and stdout of
@@ -41,7 +42,7 @@ public class StreamDeckClient implements AutoCloseable {
 
     private static final String PRESS = "action_execute";
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
     private final OutputStream requests;
     private final Duration timeout;
     private final AtomicInteger lastId = new AtomicInteger();
@@ -70,7 +71,7 @@ public class StreamDeckClient implements AutoCloseable {
         hello.putObject("clientInfo").put("name", "pcpanel").put("version", "1");
         request("initialize", hello);
         send(message("notifications/initialized"));
-        session = callTool("generation_start", mapper.createObjectNode().put("task_description", TASK)).path("generation_id").asText("");
+        session = callTool("generation_start", mapper.createObjectNode().put("task_description", TASK)).path("generation_id").asString("");
     }
 
     public boolean isOpen() {
@@ -81,9 +82,9 @@ public class StreamDeckClient implements AutoCloseable {
         var actions = new ArrayList<StreamDeckAction>();
         for (var action : callTool("action_list_executable", inSession()).path("actions")) {
             // Only keys can be pressed; Stream Deck refuses dials.
-            if ("Keypad".equals(action.path("controller").asText())) {
-                actions.add(new StreamDeckAction(action.path("id").asText(), action.path("title").asText(""), action.path("type_name").asText(""),
-                        action.path("description").asText(""), action.path("row").asInt(), action.path("col").asInt(), action.path("current_state").asInt(), states(action)));
+            if ("Keypad".equals(action.path("controller").asString(""))) {
+                actions.add(new StreamDeckAction(action.path("id").asString(""), action.path("title").asString(""), action.path("type_name").asString(""),
+                        action.path("description").asString(""), action.path("row").asInt(0), action.path("col").asInt(0), action.path("current_state").asInt(0), states(action)));
             }
         }
         if (actions.isEmpty() && !deckOn()) {
@@ -98,7 +99,7 @@ public class StreamDeckClient implements AutoCloseable {
      */
     private boolean deckOn() throws StreamDeckException {
         for (var tool : request("tools/list", mapper.createObjectNode()).path("tools")) {
-            if (PRESS.equals(tool.path("name").asText())) {
+            if (PRESS.equals(tool.path("name").asString(""))) {
                 return true;
             }
         }
@@ -110,7 +111,7 @@ public class StreamDeckClient implements AutoCloseable {
         for (var state : action.path("states")) {
             var index = state.path("index").asInt(-1);
             if (index >= 0 && index < names.size()) {
-                names.set(index, state.path("name").asText(""));
+                names.set(index, state.path("name").asString(""));
             }
         }
         return List.copyOf(names);
@@ -119,8 +120,8 @@ public class StreamDeckClient implements AutoCloseable {
     /** The picture of the action's kind as a {@code data:} URI; empty without one. It is the same whatever state the action is in or icon the user gave its key. */
     public Optional<String> picture(String actionId) throws StreamDeckException {
         for (var resource : request("resources/list", mapper.createObjectNode()).path("resources")) {
-            if (("executable-actions://" + actionId).equals(resource.path("uri").asText())) {
-                return Optional.of(resource.path("icons").path(0).path("src").asText("")).filter(src -> !src.isEmpty());
+            if (("executable-actions://" + actionId).equals(resource.path("uri").asString(""))) {
+                return Optional.of(resource.path("icons").path(0).path("src").asString("")).filter(src -> !src.isEmpty());
             }
         }
         return Optional.empty();
@@ -138,8 +139,8 @@ public class StreamDeckClient implements AutoCloseable {
         var params = mapper.createObjectNode().put("name", name);
         params.set("arguments", arguments);
         var result = request("tools/call", params);
-        if (result.path("isError").asBoolean()) {
-            var text = result.path("content").path(0).path("text").asText("unknown error");
+        if (result.path("isError").asBoolean(false)) {
+            var text = result.path("content").path(0).path("text").asString("unknown error");
             throw new StreamDeckException(reasonOf(text), text);
         }
         return result.path("structuredContent");
@@ -170,7 +171,7 @@ public class StreamDeckClient implements AutoCloseable {
             send(message);
             var response = answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
             if (response.has("error")) {
-                throw new StreamDeckException(Reason.failed, response.path("error").path("message").asText("unknown error"));
+                throw new StreamDeckException(Reason.failed, response.path("error").path("message").asString("unknown error"));
             }
             return response.path("result");
         } catch (TimeoutException e) {
@@ -196,7 +197,7 @@ public class StreamDeckClient implements AutoCloseable {
                 requests.write(line);
                 requests.flush();
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new StreamDeckException(Reason.failed, "Could not send: " + e.getMessage());
         }
     }
@@ -218,11 +219,11 @@ public class StreamDeckClient implements AutoCloseable {
         try {
             var message = mapper.readTree(line);
             // Notifications have no id; only answers matter here.
-            var answer = message.has("id") && !message.has("method") ? pending.get(message.path("id").asInt()) : null;
+            var answer = message.has("id") && !message.has("method") ? pending.get(message.path("id").asInt(0)) : null;
             if (answer != null) {
                 answer.complete(message);
             }
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             log.debug("Skipping a line from Stream Deck that is no JSON: {}", e.getMessage());
         }
     }

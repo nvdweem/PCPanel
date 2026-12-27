@@ -5,7 +5,6 @@ import java.util.concurrent.CopyOnWriteArraySet;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.agent.AgentRequests;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.profile.SaveService;
@@ -21,6 +20,7 @@ import io.quarkus.websockets.next.WebSocket;
 import io.quarkus.websockets.next.WebSocketConnection;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.ObjectMapper;
 
 @Log4j2
 @WebSocket(path = "/ws/events")

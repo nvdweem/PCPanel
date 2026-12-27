@@ -13,10 +13,12 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class HomeAssistantServiceTest {
     private static HomeAssistantServer server(String id, boolean enabled) {
@@ -28,7 +30,7 @@ class HomeAssistantServiceTest {
         save.setHomeAssistantServers(List.of(servers));
         var service = new HomeAssistantService();
         service.saveService = mock(SaveService.class);
-        service.objectMapper = new ObjectMapper();
+        service.objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         when(service.saveService.get()).thenReturn(save);
         return service;
     }
@@ -65,7 +67,7 @@ class HomeAssistantServiceTest {
     @Test
     @DisplayName("a saved server that does not say whether it is on, is on; off is kept")
     void savedServers() throws Exception {
-        var mapper = new ObjectMapper();
+        var mapper = JsonMapper.builderWithJackson2Defaults().build();
 
         assertTrue(mapper.readValue("{\"id\":\"a\",\"name\":\"A\",\"url\":\"u\",\"token\":\"t\"}", HomeAssistantServer.class).enabled());
         assertEquals(server("a", false), mapper.readValue(mapper.writeValueAsString(server("a", false)), HomeAssistantServer.class));

@@ -1,9 +1,8 @@
 package dev.niels.wavelink.impl.rpc;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import lombok.Getter;
 import lombok.Setter;
+import tools.jackson.databind.JsonNode;
 
 @Getter
 @Setter

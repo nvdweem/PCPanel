@@ -19,8 +19,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Every Java method {@code SndCtrl.dll} calls back is registered for JNI access. The DLL looks each one up by name and
@@ -108,15 +109,15 @@ class SndCtrlJniCallbackCoverageTest {
     private static Set<String> jniRegisteredMethods() throws Exception {
         var result = new HashSet<String>();
         try (InputStream in = SndCtrlJniCallbackCoverageTest.class.getResourceAsStream(REACHABILITY_METADATA)) {
-            for (JsonNode entry : new ObjectMapper().readTree(in).path("reflection")) {
-                if (!entry.path("jniAccessible").asBoolean()) {
+            for (JsonNode entry : JsonMapper.builderWithJackson2Defaults().build().readTree(in).path("reflection")) {
+                if (!entry.path("jniAccessible").asBoolean(false)) {
                     continue;
                 }
-                var type = entry.path("type").asText();
+                var type = entry.path("type").asString("");
                 for (JsonNode method : entry.path("methods")) {
                     var params = new ArrayList<String>();
-                    method.path("parameterTypes").forEach(p -> params.add(p.asText()));
-                    result.add(type + "#" + method.path("name").asText() + "(" + String.join(",", params) + ")");
+                    method.path("parameterTypes").forEach(p -> params.add(p.asString("")));
+                    result.add(type + "#" + method.path("name").asString("") + "(" + String.join(",", params) + ")");
                 }
             }
         }

@@ -1,10 +1,12 @@
 package com.getpcpanel.integration.volume.platform;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Reserve;
 
 /** The meter where none is implemented: audio-level lights show their loud color. */
-@DefaultBean
+@Reserve
+@Priority(0)
 @ApplicationScoped
 class NoAudioLevelMeter implements AudioLevelMeter {
     @Override

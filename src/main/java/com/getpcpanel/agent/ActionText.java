@@ -7,17 +7,18 @@ import java.util.Map;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.profile.setup.CommandSecrets;
 import com.getpcpanel.profile.setup.ControlIds;
 import com.getpcpanel.profile.setup.ControlReferences;
 import com.getpcpanel.profile.setup.RunsThings;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Turns a slot's actions into what an agent reads and back. As stored they are an object of {@code commands} and
@@ -47,7 +48,7 @@ public class ActionText {
     public Commands read(JsonNode stored) {
         try {
             return mapper.treeToValue(stored, Commands.class);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new AgentException("PCPanel can't read these actions: " + e.getMessage());
         }
     }
@@ -77,11 +78,11 @@ public class ActionText {
         tidy(shown);
         var result = new ArrayList<String>();
         shown.path(HIDDEN).forEach(name -> {
-            if (shown.has(name.asText())) {
-                result.add(name.asText());
+            if (shown.has(name.asString(""))) {
+                result.add(name.asString(""));
             }
         });
-        shown.fields().forEachRemaining(e -> {
+        shown.properties().forEach(e -> {
             if (!HIDDEN.equals(e.getKey()) && e.getValue().findValue(HIDDEN) != null) {
                 result.add(e.getKey());
             }
@@ -123,7 +124,7 @@ public class ActionText {
             if (what != null) {
                 result.add(Map.entry(inside + object, what));
             }
-            here = inside + object.path(TYPE).asText() + ">";
+            here = inside + object.path(TYPE).asString("") + ">";
         }
         if (node instanceof ArrayNode) {
             for (var child : node) {

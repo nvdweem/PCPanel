@@ -9,8 +9,6 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantAction;
 import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantValue;
@@ -23,6 +21,8 @@ import com.getpcpanel.util.ValueInterpolator;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Carries a save written before {@code {{ }}} templates over without changing what any field produces. Until then
@@ -100,7 +100,7 @@ public class TemplateSaveMigration {
     private boolean walk(JsonNode node, int from) {
         var changed = false;
         if (node instanceof ObjectNode object) {
-            var types = object.has("_type") ? fieldsByType.getOrDefault(object.path("_type").asText(), List.of()) : List.<Fields>of();
+            var types = object.has("_type") ? fieldsByType.getOrDefault(object.path("_type").asString(""), List.of()) : List.<Fields>of();
             for (var fields : types) {
                 if (fields.version() <= from) {
                     continue;
@@ -112,7 +112,7 @@ public class TemplateSaveMigration {
                     changed |= rewrite(object, field, false);
                 }
             }
-            if (from < 1 && object.path(OVERLAY_NAME).isTextual()) {
+            if (from < 1 && object.path(OVERLAY_NAME).isString()) {
                 changed |= rewrite(object, OVERLAY_NAME, false);
             }
             for (var child : object) {
@@ -127,7 +127,7 @@ public class TemplateSaveMigration {
     }
 
     private boolean rewrite(ObjectNode object, String field, boolean valueField) {
-        var original = object.path(field).isTextual() ? object.path(field).asText() : null;
+        var original = object.path(field).isString() ? object.path(field).asString("") : null;
         if (!TemplateService.hasTags(original)) {
             return false;
         }

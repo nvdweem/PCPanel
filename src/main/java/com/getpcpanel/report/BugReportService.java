@@ -17,7 +17,6 @@ import java.util.zip.ZipOutputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.pcpanel.LightingTrace;
 import com.getpcpanel.profile.SaveService;
@@ -29,6 +28,7 @@ import com.getpcpanel.util.io.FileUtil;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Assembles the diagnostics bundle that a reporter attaches to their issue. It is written to

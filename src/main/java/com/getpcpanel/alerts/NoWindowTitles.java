@@ -3,10 +3,12 @@ package com.getpcpanel.alerts;
 import java.util.List;
 import java.util.Map;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Reserve;
 
-@DefaultBean
+@Reserve
+@Priority(0)
 @ApplicationScoped
 class NoWindowTitles implements WindowTitles {
     @Override

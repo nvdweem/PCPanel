@@ -19,11 +19,6 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.commands.ActionReports;
@@ -66,6 +61,11 @@ import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The changes an agent makes. Each is one undo step, goes through the same methods as the UI's changes, and is checked
@@ -171,7 +171,7 @@ public class AgentEditor {
             var actions = actions(slot);
             var action = at(actions, position, type);
             var hidden = text.partlyHidden(action);
-            fields.fieldNames().forEachRemaining(name -> {
+            fields.propertyNames().forEach(name -> {
                 must(!hidden.contains(name), "You don't see all of " + name + ": it holds a password or key. Ask the user to change it in PCPanel");
                 must(!Command.TYPE_PROPERTY.equals(name), "An action keeps its _type; remove it and add another one instead");
             });
@@ -180,7 +180,7 @@ public class AgentEditor {
             catalog.complete(checked, where.slot().kind());
             actionCurves(checked);
             text.resolveControls(checked, place(where).ids());
-            fields.fieldNames().forEachRemaining(name -> action.set(name, merged(action.path(name), checked.get(name), fields.get(name))));
+            fields.propertyNames().forEach(name -> action.set(name, merged(action.path(name), checked.get(name), fields.get(name))));
         }));
     }
 
@@ -190,7 +190,7 @@ public class AgentEditor {
             return checked;
         }
         var result = old.deepCopy();
-        sent.fieldNames().forEachRemaining(name -> result.set(name, checked.get(name)));
+        sent.propertyNames().forEach(name -> result.set(name, checked.get(name)));
         return result;
     }
 
@@ -252,7 +252,7 @@ public class AgentEditor {
             throw new AgentException("There is no action " + position + "; the slot has " + actions.size() + " (counting from 0)");
         }
         var action = (ObjectNode) actions.get(position);
-        var there = action.path(Command.TYPE_PROPERTY).asText();
+        var there = action.path(Command.TYPE_PROPERTY).asString("");
         must(there.equals(type) || there.equals(catalog.currentId(type)), "The action at " + position + " is " + there + ", not " + type + "; read the control again");
         return action;
     }
@@ -434,7 +434,7 @@ public class AgentEditor {
     }
 
     String label(ObjectNode action) {
-        return label(action.path(Command.TYPE_PROPERTY).asText());
+        return label(action.path(Command.TYPE_PROPERTY).asString(""));
     }
 
     private String label(String type) {
@@ -450,7 +450,7 @@ public class AgentEditor {
      */
     public Change run(String agent, String agentId, @Nullable String device, @Nullable String control, ObjectNode action, @Nullable Integer level) {
         must(level == null || level >= 0 && level <= 100, "level is from 0 to 100");
-        var type = catalog.currentId(action.path(Command.TYPE_PROPERTY).asText(null));
+        var type = catalog.currentId(action.path(Command.TYPE_PROPERTY).asString(null));
         var place = places.find(StringUtils.isBlank(device) && StringUtils.isBlank(control) && !isAboutDevice(type) ? places.any() : device, null);
         var index = StringUtils.isBlank(control) ? -1 : place.control(control);
         must(!action.has(ActionText.HIDDEN), "This action holds a value you can't see");
@@ -503,7 +503,7 @@ public class AgentEditor {
             var place = places.find(device, profile);
             var index = place.control(control);
             if (patch.hasNonNull("curve")) {
-                curve(patch.get("curve").asText());
+                curve(patch.get("curve").asString(""));
             }
             var merged = patched(place.profile().getKnobSettings(index), patch, KnobSetting.class);
             must(merged.getMinTrim() < merged.getMaxTrim(), "minTrim is lower than maxTrim");
@@ -555,7 +555,7 @@ public class AgentEditor {
 
     /** Checks the curves actions name for themselves, nested ones included. */
     private void actionCurves(JsonNode action) {
-        action.findValues("dialParams").forEach(params -> curve(params.path("curve").asText("")));
+        action.findValues("dialParams").forEach(params -> curve(params.path("curve").asString("")));
     }
 
     private void curve(String id) {
@@ -566,7 +566,7 @@ public class AgentEditor {
     private <T> T patched(T object, ObjectNode patch, Class<T> type) {
         ObjectNode tree = mapper.valueToTree(object);
         tree.remove("logarithmic"); // only repeats which curve it is, in an older spelling
-        patch.fields().forEachRemaining(e -> {
+        patch.properties().forEach(e -> {
             if (e.getValue().isNull()) {
                 tree.remove(e.getKey());
             } else {
@@ -579,7 +579,7 @@ public class AgentEditor {
     private <T> T convert(JsonNode tree, Class<T> type) {
         try {
             return mapper.treeToValue(tree, type);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new AgentException("PCPanel can't read this: " + e.getMessage());
         }
     }

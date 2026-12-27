@@ -11,10 +11,6 @@ import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.niels.wavelink.impl.model.WaveLinkGain;
 import dev.niels.wavelink.impl.model.WaveLinkInput;
 import dev.niels.wavelink.impl.model.WaveLinkInputDevice;
@@ -22,6 +18,10 @@ import dev.niels.wavelink.impl.rpc.JsonRpcMessage;
 import dev.niels.wavelink.impl.rpc.WaveLinkInputDeviceChangedCommand;
 import dev.niels.wavelink.impl.rpc.WaveLinkJsonRpcCommand;
 import dev.niels.wavelink.impl.rpc.WaveLinkSetInputDeviceCommand;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Guards the Wave Link input-device protocol against the wire format captured live from Wave Link 3.1.1:
@@ -30,7 +30,7 @@ import dev.niels.wavelink.impl.rpc.WaveLinkSetInputDeviceCommand;
  */
 class WaveLinkInputProtocolTest {
     private static final String DEV = "{0.0.1.00000000}.{yeti}";
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     /** A client that captures outgoing commands instead of sending them over a (non-existent) socket. */
     private static final class CapturingClient extends WaveLinkClientImpl {
@@ -54,7 +54,7 @@ class WaveLinkInputProtocolTest {
 
     private JsonNode firstSentParams(CapturingClient client) throws Exception {
         var node = mapper.readTree(mapper.writeValueAsString(client.sent.get(0)));
-        assertEquals("setInputDevice", node.get("method").asText());
+        assertEquals("setInputDevice", node.get("method").asString(""));
         return node.get("params");
     }
 
@@ -66,14 +66,14 @@ class WaveLinkInputProtocolTest {
         assertInstanceOf(WaveLinkSetInputDeviceCommand.class, client.sent.get(0));
         var params = firstSentParams(client);
         // Bare device (not wrapped in {inputDevice:...}); blank() drops name/deviceType so we never echo them back.
-        assertEquals(DEV, params.get("id").asText());
+        assertEquals(DEV, params.get("id").asString(""));
         assertFalse(params.has("name"));
         assertFalse(params.has("deviceType"));
         var input = params.get("inputs").get(0);
-        assertEquals(DEV, input.get("id").asText());
-        assertEquals(0.3, input.get("gain").get("value").asDouble());
+        assertEquals(DEV, input.get("id").asString(""));
+        assertEquals(0.3, input.get("gain").get("value").asDouble(0));
         assertFalse(input.get("gain").has("min"), "of() must omit server-owned min/max/lookUpTable");
-        assertTrue(input.get("isMuted").asBoolean());
+        assertTrue(input.get("isMuted").asBoolean(false));
     }
 
     @Test
@@ -82,7 +82,7 @@ class WaveLinkInputProtocolTest {
         client.setInput(cachedDevice(1.0, false), 0.5, null);
 
         var input = firstSentParams(client).get("inputs").get(0);
-        assertEquals(0.5, input.get("gain").get("value").asDouble());
+        assertEquals(0.5, input.get("gain").get("value").asDouble(0));
         assertFalse(input.has("isMuted"), "a level-only set must not carry mute");
     }
 
@@ -92,13 +92,13 @@ class WaveLinkInputProtocolTest {
         client.setInput(cachedDevice(1.0, false), null, true);
 
         var input = firstSentParams(client).get("inputs").get(0);
-        assertTrue(input.get("isMuted").asBoolean());
+        assertTrue(input.get("isMuted").asBoolean(false));
         assertFalse(input.has("gain"), "a mute-only set must not carry gain");
     }
 
     @Test
     void parsesPolymorphicInputMessages() throws Exception {
-        var parser = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        var parser = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
         var changed = parser.readValue(
                 "{\"jsonrpc\":\"2.0\",\"method\":\"inputDeviceChanged\",\"params\":{\"id\":\"" + DEV

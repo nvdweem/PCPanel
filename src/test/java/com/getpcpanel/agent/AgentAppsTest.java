@@ -13,9 +13,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.agent.dto.AgentAppDto;
 import com.getpcpanel.util.os.ProcessHelper;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class AgentAppsTest {
     private static final String ADDRESS = "http://localhost:7654/mcp";
@@ -66,9 +68,9 @@ class AgentAppsTest {
                 }""";
         Files.writeString(file, before);
         apps.connect("claudeCode", ADDRESS);
-        var after = new ObjectMapper().readTree(file.toFile());
-        assertEquals(ADDRESS, after.at("/mcpServers/pcpanel/url").asText());
-        assertEquals("http", after.at("/mcpServers/pcpanel/type").asText());
+        var after = JsonMapper.builderWithJackson2Defaults().build().readTree(file.toFile());
+        assertEquals(ADDRESS, after.at("/mcpServers/pcpanel/url").asString(""));
+        assertEquals("http", after.at("/mcpServers/pcpanel/type").asString(""));
         assertTrue(app("claudeCode").connected());
         apps.disconnect("claudeCode");
         assertEquals(before, Files.readString(file));
@@ -92,9 +94,9 @@ class AgentAppsTest {
         Files.createDirectory(home.resolve(".copilot"));
         apps.connect("gemini", ADDRESS);
         apps.connect("copilot", ADDRESS);
-        var json = new ObjectMapper();
-        assertEquals(ADDRESS, json.readTree(home.resolve(".gemini/settings.json").toFile()).at("/mcpServers/pcpanel/httpUrl").asText());
-        assertEquals("*", json.readTree(home.resolve(".copilot/mcp-config.json").toFile()).at("/mcpServers/pcpanel/tools/0").asText());
+        var json = JsonMapper.builderWithJackson2Defaults().build();
+        assertEquals(ADDRESS, json.readTree(home.resolve(".gemini/settings.json").toFile()).at("/mcpServers/pcpanel/httpUrl").asString(""));
+        assertEquals("*", json.readTree(home.resolve(".copilot/mcp-config.json").toFile()).at("/mcpServers/pcpanel/tools/0").asString(""));
         assertTrue(app("gemini").connected());
         assertTrue(app("copilot").connected());
     }

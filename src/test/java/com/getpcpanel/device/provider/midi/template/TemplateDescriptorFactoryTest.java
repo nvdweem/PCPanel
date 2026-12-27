@@ -68,7 +68,7 @@ class TemplateDescriptorFactoryTest {
         assertEquals("#FF5A5A", layout.items().get(1).lightColor());
         assertEquals(8, layout.items().get(2).segments());
         assertEquals(layout.items().getFirst().index(), layout.items().get(2).follows(), "a meter knows the control whose level it shows");
-        assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(layout).contains("base64"), "a device's saved layout holds no picture");
+        assertFalse(new tools.jackson.databind.ObjectMapper().writeValueAsString(layout).contains("base64"), "a device's saved layout holds no picture");
     }
 
     @Test

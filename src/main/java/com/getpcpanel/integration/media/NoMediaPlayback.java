@@ -2,11 +2,13 @@ package com.getpcpanel.integration.media;
 
 import java.util.List;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Reserve;
 
 /** Where players can't be read (macOS): no sessions, so media buttons light while held only. */
-@DefaultBean
+@Reserve
+@Priority(0)
 @ApplicationScoped
 class NoMediaPlayback implements MediaPlayback {
     @Override

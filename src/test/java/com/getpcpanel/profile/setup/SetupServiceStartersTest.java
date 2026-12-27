@@ -8,22 +8,24 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class SetupServiceStartersTest {
     @Test
     void aTemplatesSetupNeverShadowsABuiltInOne() throws Exception {
         var service = new SetupService();
-        service.mapper = new ObjectMapper();
+        service.mapper = JsonMapper.builderWithJackson2Defaults().build();
         service.templates = mock(MidiTemplateRegistry.class);
         when(service.templates.all()).thenReturn(List.of(MidiTemplate.read("""
                 {"formatVersion": 1, "id": "box", "name": "Box", "layout": {"width": 10, "height": 10}, "controls": [],
                  "setups": [{"formatVersion": 1, "id": "everyday-mixer-pro", "name": "Mine", "target": "midi-template:box", "controls": {}}]}""")));
 
-        assertEquals("Everyday mixer", service.mapper.readTree(service.starter("everyday-mixer-pro").orElseThrow()).path("name").asText());
-        assertEquals("Mine", service.mapper.readTree(service.starter("box:everyday-mixer-pro").orElseThrow()).path("name").asText());
+        assertEquals("Everyday mixer", service.mapper.readTree(service.starter("everyday-mixer-pro").orElseThrow()).path("name").asString(""));
+        assertEquals("Mine", service.mapper.readTree(service.starter("box:everyday-mixer-pro").orElseThrow()).path("name").asString(""));
     }
 
     @Test

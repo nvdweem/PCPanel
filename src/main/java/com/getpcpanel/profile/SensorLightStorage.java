@@ -1,7 +1,7 @@
 package com.getpcpanel.profile;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * How a {@code SENSOR} light is spelled in the save file: as a {@code STATIC} light whose {@code sensor} object carries
@@ -42,7 +42,7 @@ final class SensorLightStorage {
         if (!(light.get(SENSOR) instanceof ObjectNode sensor)) {
             return;
         }
-        var mode = light.path(MODE).asText("");
+        var mode = light.path(MODE).asString("");
         if (toFile) {
             if ("SENSOR".equals(mode)) {
                 light.put(MODE, "STATIC");

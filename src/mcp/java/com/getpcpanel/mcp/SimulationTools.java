@@ -7,7 +7,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.provider.deej.DeejProtocol;
 import com.getpcpanel.device.provider.midi.MidiProtocol;
@@ -27,6 +26,7 @@ import io.quarkiverse.mcp.server.McpServer;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The hardware-free test harness: inject synthetic device input onto the same CDI event bus the real

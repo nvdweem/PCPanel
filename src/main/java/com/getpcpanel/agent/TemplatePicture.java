@@ -10,8 +10,6 @@ import java.util.Map;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.Decoration;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.DecorationKind;
@@ -23,6 +21,11 @@ import com.getpcpanel.util.image.Painter;
 import com.getpcpanel.util.image.Painter.Box;
 import com.getpcpanel.util.image.PngDecoder;
 import com.getpcpanel.util.image.PngEncoder;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A picture of a MIDI template, for an agent to see what it lays out: the same places, sizes, colors, texts and icons as
@@ -54,9 +57,9 @@ final class TemplatePicture {
             try (InputStream png = TemplatePicture.class.getResourceAsStream(FOLDER + "glyphs.png");
                     InputStream json = TemplatePicture.class.getResourceAsStream(FOLDER + "glyphs.json")) {
                 sheet = PngDecoder.decode(png.readAllBytes());
-                index = new ObjectMapper().readTree(json);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
+                index = JsonMapper.builderWithJackson2Defaults().build().readTree(json);
+            } catch (IOException | JacksonException e) {
+                throw new IllegalStateException(e);
             }
         }
     }
@@ -243,7 +246,7 @@ final class TemplatePicture {
         }
         var room = box.width() - width(font, line, size, spacing);
         var x = -box.width() / 2 + ("start".equals(align) ? 0 : "end".equals(align) ? room : room / 2);
-        var cell = glyphs.index.path("cell").asDouble() / glyphs.index.path("size").asDouble() * size;
+        var cell = glyphs.index.path("cell").asDouble(0) / glyphs.index.path("size").asDouble(0) * size;
         for (var ch : line.codePoints().mapToObj(Character::toString).toList()) {
             // a letter stands 4 pixels into its cell of 40, on a line 32 below the top; capitals are about 22 high
             glyph(font, ch, box.inside(x + cell * 0.4, -cell * 0.025, cell, cell), color);
@@ -259,7 +262,7 @@ final class TemplatePicture {
             }
             return;
         }
-        var cell = glyphs.index.path("cell").asInt();
+        var cell = glyphs.index.path("cell").asInt(0);
         var columns = glyphs.sheet.width() / cell;
         painter.picture(box, glyphs.sheet, at % columns * cell, at / columns * cell, cell, cell, color);
     }

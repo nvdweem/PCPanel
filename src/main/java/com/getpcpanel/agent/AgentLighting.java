@@ -8,11 +8,6 @@ import java.util.function.Consumer;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
@@ -24,6 +19,11 @@ import com.getpcpanel.profile.dto.VisualizerConfig;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A profile's lights as an agent reads and changes them: bytes from 0 to 255, on/off as true and false, and each light by
@@ -139,9 +139,9 @@ public class AgentLighting {
             if (value.isMissingNode() || value.isNull()) {
                 return;
             }
-            switch (field.path("is").asText()) {
-                case "byte" -> target.put(name, value.asInt() & 0xFF);
-                case "flag" -> target.put(name, value.asInt() != 0);
+            switch (field.path("is").asString("")) {
+                case "byte" -> target.put(name, value.asInt(0) & 0xFF);
+                case "flag" -> target.put(name, value.asInt(0) != 0);
                 default -> target.set(name, value);
             }
         });
@@ -162,10 +162,10 @@ public class AgentLighting {
         var lightsPatch = top.remove(LIGHTS);
         catalog.check(top, known, "lighting");
         if (top.hasNonNull("lightingMode")) {
-            must(modes(place).contains(top.get("lightingMode").asText()), "This device's lightingMode is one of " + String.join(", ", modes(place)));
+            must(modes(place).contains(top.get("lightingMode").asString("")), "This device's lightingMode is one of " + String.join(", ", modes(place)));
         }
         if (top.hasNonNull("audioLevelCurve")) {
-            checkCurve.accept(top.get("audioLevelCurve").asText());
+            checkCurve.accept(top.get("audioLevelCurve").asString(""));
         }
 
         var next = stored(place);
@@ -174,17 +174,17 @@ public class AgentLighting {
             var lights = lights(place);
             must(!lights.isEmpty(), "This device's lights can't be set one by one");
             must(lightsPatch.isObject(), "lights is an object with a light's name for each");
-            must(!top.hasNonNull("lightingMode") || LightingMode.CUSTOM.name().equals(top.get("lightingMode").asText()), "lights are for lightingMode CUSTOM");
+            must(!top.hasNonNull("lightingMode") || LightingMode.CUSTOM.name().equals(top.get("lightingMode").asString("")), "lights are for lightingMode CUSTOM");
             makeRoom(next, lights.values());
             withMuted(place, next);
             var following = following(next);
-            lightsPatch.fields().forEachRemaining(e -> {
+            lightsPatch.properties().forEach(e -> {
                 var light = lights.get(e.getKey());
                 must(light != null, "There is no light '" + e.getKey() + "'; the lights are " + String.join(", ", lights.keySet()));
                 catalog.check(e.getValue(), catalog.group(light.group()), "lights." + e.getKey());
                 var target = (ObjectNode) at(next, light);
                 apply(target, (ObjectNode) e.getValue(), catalog.group(light.group()));
-                must(!"SENSOR".equals(target.path(MODE).asText()) || StringUtils.isNotBlank(target.path(SENSOR).path(SENSOR).asText()),
+                must(!"SENSOR".equals(target.path(MODE).asString("")) || StringUtils.isNotBlank(target.path(SENSOR).path(SENSOR).asString("")),
                         "lights." + e.getKey() + " needs a sensor; list_choices sensors gives them");
                 if (e.getKey().endsWith(LABEL)) {
                     target.put("followSlider", false);
@@ -197,13 +197,13 @@ public class AgentLighting {
         }
         try {
             return mapper.treeToValue(next, LightingConfig.class);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new AgentException("PCPanel can't read these lights: " + e.getMessage());
         }
     }
 
     private void apply(ObjectNode target, ObjectNode patch, Map<String, JsonNode> fields) {
-        patch.fields().forEachRemaining(e -> {
+        patch.properties().forEach(e -> {
             var name = e.getKey();
             var value = e.getValue();
             if (value.isNull()) {
@@ -211,9 +211,9 @@ public class AgentLighting {
                 target.remove(name);
                 return;
             }
-            switch (fields.get(name).path("is").asText()) {
-                case "byte" -> target.put(name, value.asInt() > 127 ? value.asInt() - 256 : value.asInt());
-                case "flag" -> target.put(name, value.asBoolean() ? 1 : 0);
+            switch (fields.get(name).path("is").asString("")) {
+                case "byte" -> target.put(name, value.asInt(0) > 127 ? value.asInt(0) - 256 : value.asInt(0));
+                case "flag" -> target.put(name, value.asBoolean(false) ? 1 : 0);
                 case SENSOR -> target.set(name, over(target.path(name), mapper.valueToTree(new SensorLightConfig()), (ObjectNode) value));
                 case VISUALIZER -> target.set(name, over(target.path(name), mapper.valueToTree(VisualizerConfig.create()), (ObjectNode) value));
                 default -> target.set(name, value);
@@ -224,7 +224,7 @@ public class AgentLighting {
     /** {@code patch} over what is there, or over {@code fresh} when there is nothing yet. */
     private static ObjectNode over(JsonNode now, ObjectNode fresh, ObjectNode patch) {
         var result = now instanceof ObjectNode there ? there.deepCopy() : fresh;
-        patch.fields().forEachRemaining(e -> {
+        patch.properties().forEach(e -> {
             if (e.getValue().isNull()) {
                 result.remove(e.getKey());
             } else {
@@ -261,10 +261,10 @@ public class AgentLighting {
             var label = labels.path(i);
             var slider = lighting.path("sliderConfigs").path(i);
             // a label saved without the choice follows when it shows what its slider does, as in the UI's editor
-            var same = "SENSOR".equals(slider.path(MODE).asText())
-                    ? "SENSOR".equals(label.path(MODE).asText()) && label.path(SENSOR).equals(slider.path(SENSOR))
-                    : "STATIC".equals(label.path(MODE).asText()) && label.path("color").equals(slider.path("color1"));
-            if (label.path("followSlider").isBoolean() ? label.path("followSlider").asBoolean() : same) {
+            var same = "SENSOR".equals(slider.path(MODE).asString(""))
+                    ? "SENSOR".equals(label.path(MODE).asString("")) && label.path(SENSOR).equals(slider.path(SENSOR))
+                    : "STATIC".equals(label.path(MODE).asString("")) && label.path("color").equals(slider.path("color1"));
+            if (label.path("followSlider").isBoolean() ? label.path("followSlider").asBoolean(false) : same) {
                 result.add(i);
             }
         }
@@ -275,10 +275,10 @@ public class AgentLighting {
     private static void follow(ObjectNode lighting, int index) {
         var slider = lighting.path("sliderConfigs").path(index);
         var label = (ObjectNode) lighting.path("sliderLabelConfigs").path(index);
-        if ("SENSOR".equals(slider.path(MODE).asText())) {
+        if ("SENSOR".equals(slider.path(MODE).asString(""))) {
             label.put(MODE, "SENSOR");
             label.set(SENSOR, slider.path(SENSOR).deepCopy());
-        } else if (slider.path("color1").isTextual()) {
+        } else if (slider.path("color1").isString()) {
             label.put(MODE, "STATIC");
             label.set("color", slider.get("color1"));
         }
@@ -286,11 +286,11 @@ public class AgentLighting {
 
     /** An animated logo without a brightness or speed stays dark. */
     private static void visibleLogo(JsonNode logo) {
-        if (logo instanceof ObjectNode object && List.of("RAINBOW", "BREATH").contains(object.path(MODE).asText())) {
-            if (object.path("brightness").asInt() == 0) {
+        if (logo instanceof ObjectNode object && List.of("RAINBOW", "BREATH").contains(object.path(MODE).asString(""))) {
+            if (object.path("brightness").asInt(0) == 0) {
                 object.put("brightness", -1);
             }
-            if (object.path("speed").asInt() == 0) {
+            if (object.path("speed").asInt(0) == 0) {
                 object.put("speed", 32);
             }
         }

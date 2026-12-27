@@ -19,9 +19,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.CommandModule;
+
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Guards the <b>decentralized</b> command type registry. There is intentionally no central
@@ -40,7 +42,7 @@ import com.getpcpanel.commands.CommandModule;
  */
 @DisplayName("Decentralized Command type registry")
 class CommandSubtypeRegistryTest {
-    private final ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private final JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
     @Test
     @DisplayName("every concrete command has a unique @JsonTypeName")
@@ -76,7 +78,7 @@ class CommandSubtypeRegistryTest {
     @DisplayName("every command id deserializes back to its class once registered")
     void idsResolveAfterRegistration() throws Exception {
         var concrete = findConcreteCommandSubtypes();
-        concrete.forEach(mapper::registerSubtypes);
+        var mapper = this.mapper.rebuild().registerSubtypes(concrete.toArray(Class[]::new)).build();
         for (var c : concrete) {
             var name = c.getAnnotation(JsonTypeName.class).value();
             try {

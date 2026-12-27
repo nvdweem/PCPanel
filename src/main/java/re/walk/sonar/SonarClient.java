@@ -19,9 +19,6 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import re.walk.sonar.model.SonarChannel;
 import re.walk.sonar.model.SonarLevel;
 import re.walk.sonar.model.SonarMix;
@@ -29,6 +26,9 @@ import re.walk.sonar.model.SonarMode;
 import re.walk.sonar.model.SonarRoute;
 import re.walk.sonar.model.SonarState;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Talks to SteelSeries Sonar's local HTTP API. Stateless apart from the cached base URL, and owns the
@@ -52,7 +52,7 @@ public class SonarClient implements ISonarClient {
             "SteelSeries", "SteelSeries Engine 3", "coreProps.json");
 
     private final Path corePropsPath;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
     private final HttpClient http;
     private final HttpClient discoveryHttp;
     @Nullable private volatile String baseUrl;
@@ -91,7 +91,7 @@ public class SonarClient implements ISonarClient {
                 .flatMap(base -> get(base + "/mode"))
                 .flatMap(body -> {
                     try {
-                        var raw = mapper.readTree(body).asText("");
+                        var raw = mapper.readTree(body).asString("");
                         return "classic".equals(raw) ? Optional.of(SonarMode.classic)
                                 : "stream".equals(raw) ? Optional.of(SonarMode.stream)
                                 : Optional.<SonarMode>empty();
@@ -144,7 +144,7 @@ public class SonarClient implements ISonarClient {
         if (node.isMissingNode() || !node.hasNonNull("volume")) {
             return Optional.empty();
         }
-        return Optional.of(new SonarLevel(node.path("volume").asDouble(), node.path("muted").asBoolean(false)));
+        return Optional.of(new SonarLevel(node.path("volume").asDouble(0), node.path("muted").asBoolean(false)));
     }
 
     private Optional<String> resolve() {
@@ -153,7 +153,7 @@ public class SonarClient implements ISonarClient {
                 log.debug("Sonar: no coreProps.json at {}", corePropsPath);
                 return Optional.empty();
             }
-            var gg = mapper.readTree(Files.readString(corePropsPath)).path("ggEncryptedAddress").asText("");
+            var gg = mapper.readTree(Files.readString(corePropsPath)).path("ggEncryptedAddress").asString("");
             if (gg.isBlank()) {
                 return Optional.empty();
             }
@@ -168,7 +168,7 @@ public class SonarClient implements ISonarClient {
                 return Optional.empty();
             }
             var address = mapper.readTree(body).path("subApps").path("sonar")
-                                .path("metadata").path("webServerAddress").asText("");
+                                .path("metadata").path("webServerAddress").asString("");
             if (address.isBlank()) {
                 return Optional.empty();
             }

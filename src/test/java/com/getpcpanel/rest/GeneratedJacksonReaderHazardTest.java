@@ -13,8 +13,10 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * quarkus-rest-jackson can generate a build-time reader per DTO instead of going through reflection.
@@ -59,15 +61,14 @@ class GeneratedJacksonReaderHazardTest {
     }
 
     private static TreeSet<String> fieldlessWritableProperties() {
-        var mapper = new ObjectMapper();
-        var config = mapper.getDeserializationConfig();
+        var mapper = JsonMapper.builderWithJackson2Defaults().build();
         var found = new TreeSet<String>();
         for (var clazz : AppLikeMapper.scanProjectClasses()) {
             if (!isContractDto(clazz)) {
                 continue;
             }
             try {
-                for (var property : config.introspect(config.constructType(clazz)).findProperties()) {
+                for (var property : AppLikeMapper.deserialized(mapper, clazz).findProperties()) {
                     if (property.hasSetter() && !property.hasField()) {
                         found.add(clazz.getSimpleName() + "." + property.getName());
                     }

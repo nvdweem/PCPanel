@@ -16,15 +16,15 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.util.SharedHttpClient;
 
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * One websocket connection to a Home Assistant server, over which it tells the state of the entities asked for, and
@@ -176,7 +176,7 @@ class HomeAssistantSocket implements WebSocket.Listener {
             text.setLength(0);
             try {
                 handle(mapper.readTree(message));
-            } catch (JsonProcessingException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 log.warn("Unable to read what Home Assistant sent: {}", e.getMessage());
             }
         }
@@ -208,11 +208,11 @@ class HomeAssistantSocket implements WebSocket.Listener {
     }
 
     private void handle(JsonNode message) {
-        switch (message.path("type").asText()) {
+        switch (message.path("type").asString("")) {
             case "auth_required" -> write(mapper.createObjectNode().put("type", "auth").put("access_token", StringUtils.trimToEmpty(server.token())));
             case "auth_ok" -> listener.ready();
             case "auth_invalid" -> end(true);
-            case "event" -> event(message.path("id").asInt(), message.path("event"));
+            case "event" -> event(message.path("id").asInt(0), message.path("event"));
             case "result" -> result(message);
             default -> { }
         }
@@ -221,17 +221,17 @@ class HomeAssistantSocket implements WebSocket.Listener {
     private void result(JsonNode message) {
         boolean list;
         synchronized (this) {
-            list = lists.remove(message.path("id").asInt());
+            list = lists.remove(message.path("id").asInt(0));
         }
-        if (list && message.path("success").asBoolean()) {
+        if (list && message.path("success").asBoolean(false)) {
             var names = new LinkedHashMap<String, String>();
             message.path("result").forEach(e -> {
-                var id = e.path("entity_id").asText();
-                names.put(id, e.path("attributes").path("friendly_name").asText(id));
+                var id = e.path("entity_id").asString("");
+                names.put(id, e.path("attributes").path("friendly_name").asString(id));
             });
             listener.entities(names);
         } else if (!message.path("success").asBoolean(true)) {
-            log.warn("Home Assistant '{}' refused a question: {}", server.name(), message.path("error").path("message").asText());
+            log.warn("Home Assistant '{}' refused a question: {}", server.name(), message.path("error").path("message").asString(""));
         }
     }
 
@@ -244,20 +244,20 @@ class HomeAssistantSocket implements WebSocket.Listener {
         if (asked != null && event.has("a") && !event.path("a").has(asked)) {
             tell(asked, null); // the first answer leaves out an entity that doesn't exist
         }
-        event.path("a").fields().forEachRemaining(e -> tell(e.getKey(), new HaState(e.getValue().path("s").asText(), attributes(e.getValue().path("a")))));
-        event.path("c").fields().forEachRemaining(e -> {
+        event.path("a").properties().forEach(e -> tell(e.getKey(), new HaState(e.getValue().path("s").asString(""), attributes(e.getValue().path("a")))));
+        event.path("c").properties().forEach(e -> {
             HaState before;
             synchronized (this) {
                 before = states.get(e.getKey());
             }
             if (before != null) {
                 var attributes = new HashMap<>(before.attributes());
-                e.getValue().path("-").path("a").forEach(gone -> attributes.remove(gone.asText()));
+                e.getValue().path("-").path("a").forEach(gone -> attributes.remove(gone.asString("")));
                 attributes.putAll(attributes(e.getValue().path("+").path("a")));
-                tell(e.getKey(), new HaState(e.getValue().path("+").path("s").asText(before.state()), attributes));
+                tell(e.getKey(), new HaState(e.getValue().path("+").path("s").asString(before.state()), attributes));
             }
         });
-        event.path("r").forEach(gone -> tell(gone.asText(), null));
+        event.path("r").forEach(gone -> tell(gone.asString(""), null));
     }
 
     private void tell(String entity, @Nullable HaState state) {

@@ -8,9 +8,11 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.util.ValueInterpolator;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class TemplateSaveMigrationTest {
     private static TemplateNamespace namespace(String name) {
@@ -82,7 +84,7 @@ class TemplateSaveMigrationTest {
             """;
 
     private ObjectNode document() throws Exception {
-        return (ObjectNode) new ObjectMapper().readTree(SAVE);
+        return (ObjectNode) JsonMapper.builderWithJackson2Defaults().build().readTree(SAVE);
     }
 
     private String render(String template, double value) {
@@ -96,17 +98,17 @@ class TemplateSaveMigrationTest {
         var profile = doc.at("/devices/serial/profiles/0");
 
         var http = profile.at("/dialData/0/commands/0");
-        assertEquals("http://host/{{ value }}?who={{ '{' }}{ name }}", http.path("url").asText());
-        assertEquals("X-Level: {{value}}", http.path("headers").asText());
+        assertEquals("http://host/{{ value }}?who={{ '{' }}{ name }}", http.path("url").asString(""));
+        assertEquals("X-Level: {{value}}", http.path("headers").asString(""));
         var mqtt = profile.at("/dialData/1/commands/0");
-        assertEquals("home/{{ '{' }}{ value }}/set", mqtt.path("topic").asText());
-        assertEquals("{{ value }} {{ '{' }}{ device.name }}", mqtt.path("payload").asText());
-        assertEquals("/{{ '{' }}{ control }}", profile.at("/dialData/2/commands/0/bands/0/commands/commands/0/address").asText());
-        assertEquals("data: {{ states('x') }} {{ '{' }}{ profile }}", profile.at("/buttonData/0/commands/0/action").asText());
-        assertEquals("tool --level={{ '{' }}{ percent }}", profile.at("/buttonData/1/commands/0/command").asText());
-        assertEquals("{{ '{' }}{ name }} plain", profile.at("/knobSettings/0/overlayName").asText());
-        assertEquals("Music", profile.at("/knobSettings/1/overlayName").asText());
-        assertEquals(TemplateSaveMigration.CURRENT_VERSION, doc.path(TemplateSaveMigration.VERSION_FIELD).asInt());
+        assertEquals("home/{{ '{' }}{ value }}/set", mqtt.path("topic").asString(""));
+        assertEquals("{{ value }} {{ '{' }}{ device.name }}", mqtt.path("payload").asString(""));
+        assertEquals("/{{ '{' }}{ control }}", profile.at("/dialData/2/commands/0/bands/0/commands/commands/0/address").asString(""));
+        assertEquals("data: {{ states('x') }} {{ '{' }}{ profile }}", profile.at("/buttonData/0/commands/0/action").asString(""));
+        assertEquals("tool --level={{ '{' }}{ percent }}", profile.at("/buttonData/1/commands/0/command").asString(""));
+        assertEquals("{{ '{' }}{ name }} plain", profile.at("/knobSettings/0/overlayName").asString(""));
+        assertEquals("Music", profile.at("/knobSettings/1/overlayName").asString(""));
+        assertEquals(TemplateSaveMigration.CURRENT_VERSION, doc.path(TemplateSaveMigration.VERSION_FIELD).asInt(0));
     }
 
     @Test
@@ -118,10 +120,10 @@ class TemplateSaveMigrationTest {
         var after = doc.at("/devices/serial/profiles/0");
         for (var value : new double[] { 0, 12.5, 100 }) {
             for (var path : List.of("/dialData/0/commands/0/url", "/dialData/0/commands/0/body", "/dialData/1/commands/0/payload")) {
-                assertEquals(ValueInterpolator.interpolate(before.at(path).asText(), value), render(after.at(path).asText(), value), path);
+                assertEquals(ValueInterpolator.interpolate(before.at(path).asString(""), value), render(after.at(path).asString(""), value), path);
             }
             for (var path : List.of("/dialData/1/commands/0/topic", "/buttonData/0/commands/0/action", "/buttonData/1/commands/0/command", "/knobSettings/0/overlayName")) {
-                assertEquals(before.at(path).asText(), render(after.at(path).asText(), value), path);
+                assertEquals(before.at(path).asString(""), render(after.at(path).asString(""), value), path);
             }
         }
     }
@@ -133,7 +135,7 @@ class TemplateSaveMigrationTest {
         var once = doc.toString();
         doc.withObject("/devices/serial/profiles/0/knobSettings/1").put("overlayName", "{{ name }} written after the upgrade");
         assertFalse(migration.migrate(doc));
-        assertEquals("{{ name }} written after the upgrade", doc.at("/devices/serial/profiles/0/knobSettings/1/overlayName").asText());
+        assertEquals("{{ name }} written after the upgrade", doc.at("/devices/serial/profiles/0/knobSettings/1/overlayName").asString(""));
         assertTrue(once.contains("templateVersion"));
     }
 
@@ -143,9 +145,9 @@ class TemplateSaveMigrationTest {
         doc.put(TemplateSaveMigration.VERSION_FIELD, 1);
         assertTrue(migration.migrate(doc));
         var profile = doc.at("/devices/serial/profiles/0");
-        assertEquals("tool --level={{ '{' }}{ percent }}", profile.at("/buttonData/1/commands/0/command").asText());
-        assertEquals("home/{{ value }}/set", profile.at("/dialData/1/commands/0/topic").asText(), "written for version 1, so already a template");
-        assertEquals("{{ name }} plain", profile.at("/knobSettings/0/overlayName").asText());
-        assertEquals(TemplateSaveMigration.CURRENT_VERSION, doc.path(TemplateSaveMigration.VERSION_FIELD).asInt());
+        assertEquals("tool --level={{ '{' }}{ percent }}", profile.at("/buttonData/1/commands/0/command").asString(""));
+        assertEquals("home/{{ value }}/set", profile.at("/dialData/1/commands/0/topic").asString(""), "written for version 1, so already a template");
+        assertEquals("{{ name }} plain", profile.at("/knobSettings/0/overlayName").asString(""));
+        assertEquals(TemplateSaveMigration.CURRENT_VERSION, doc.path(TemplateSaveMigration.VERSION_FIELD).asInt(0));
     }
 }

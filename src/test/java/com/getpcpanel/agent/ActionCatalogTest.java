@@ -15,9 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.StubBeans;
 import com.getpcpanel.commands.command.Command;
@@ -35,6 +32,10 @@ import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig;
 import com.getpcpanel.profile.dto.SingleSliderLightingConfig;
 import com.getpcpanel.profile.dto.VisualizerConfig;
 import com.getpcpanel.profile.setup.ControlReferences;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @ResourceLock("cdi")
 class ActionCatalogTest {
@@ -69,7 +70,7 @@ class ActionCatalogTest {
 
     /** A value of the field that differs from what an action has without it. */
     private static JsonNode sample(JsonNode field) throws Exception {
-        return switch (field.path("is").asText()) {
+        return switch (field.path("is").asString("")) {
             case "text", "formula" -> MAPPER.readTree("\"x\"");
             case "texts" -> MAPPER.readTree("[\"x\"]");
             case "number" -> MAPPER.readTree(String.valueOf(field.path("min").asInt(1) + 1));
@@ -84,7 +85,7 @@ class ActionCatalogTest {
 
     private static List<String> names(JsonNode node) {
         var names = new ArrayList<String>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 
@@ -122,7 +123,7 @@ class ActionCatalogTest {
                 var action = MAPPER.createObjectNode().put("_type", type);
                 action.set(field.getKey(), value);
                 var kept = MAPPER.valueToTree(MAPPER.treeToValue(action, Command.class)).path(field.getKey());
-                if (kept.isNumber() ? kept.asDouble() != value.asDouble() : !names(kept).containsAll(names(value)) || !kept.isObject() && !kept.equals(value)) {
+                if (kept.isNumber() ? kept.asDouble(0) != value.asDouble(0) : !names(kept).containsAll(names(value)) || !kept.isObject() && !kept.equals(value)) {
                     wrong.add(type + "." + field.getKey() + ": " + value + " became " + kept);
                 }
             }
@@ -134,11 +135,11 @@ class ActionCatalogTest {
     void theOptionsAreTheOnesTheActionHas() throws Exception {
         for (var type : types()) {
             var id = type.getAnnotation(com.fasterxml.jackson.annotation.JsonTypeName.class).value();
-            for (var property : MAPPER.getSerializationConfig().introspect(MAPPER.constructType(type)).findProperties()) {
+            for (var property : AppLikeMapper.serialized(MAPPER, type).findProperties()) {
                 if (property.getRawPrimaryType().isEnum()) {
                     var options = new TreeSet<String>();
                     for (var constant : property.getRawPrimaryType().getEnumConstants()) {
-                        options.add(MAPPER.valueToTree(constant).asText());
+                        options.add(MAPPER.valueToTree(constant).asString(""));
                     }
                     assertEquals(options, new TreeSet<>(names(CATALOG.fieldsOf(id).get(property.getName()).path("options"))), id + "." + property.getName());
                 }
@@ -186,7 +187,7 @@ class ActionCatalogTest {
         }
         var volume = json("{'_type':'volume.process','processName':['a.exe'],'dialParams':{'invert':true}}");
         CATALOG.complete(volume, CommandKind.dial);
-        assertEquals("", volume.path("device").asText("?"));
+        assertEquals("", volume.path("device").asString("?"));
         assertEquals(0, volume.path("dialParams").path("moveEnd").asInt(-1));
         assertFalse(volume.path("unMuteOnVolumeChange").asBoolean(true));
     }
@@ -195,7 +196,7 @@ class ActionCatalogTest {
     void anOlderIdBecomesTheCurrentOne() throws Exception {
         var action = json("{'_type':'com.getpcpanel.commands.command.CommandRun','command':'x'}");
         CATALOG.complete(action, CommandKind.button);
-        assertEquals("program.run", action.path("_type").asText());
+        assertEquals("program.run", action.path("_type").asString(""));
     }
 
     @Test
@@ -236,8 +237,8 @@ class ActionCatalogTest {
     }
 
     private static void collect(JsonNode node, Set<String> sources) {
-        if (node.path("choices").isTextual()) {
-            sources.add(node.path("choices").asText());
+        if (node.path("choices").isString()) {
+            sources.add(node.path("choices").asString(""));
         }
         node.forEach(child -> collect(child, sources));
     }

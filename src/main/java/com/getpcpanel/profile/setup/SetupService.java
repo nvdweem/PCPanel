@@ -12,9 +12,6 @@ import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.commands.curve.Curves;
 import com.getpcpanel.commands.CommandModule;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
@@ -36,6 +33,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Exports a device's profile as a setup, imports one as a new profile, and lists the setups that ship with the app. */
 @Log4j2
@@ -150,12 +151,12 @@ public class SetupService {
         for (var text : starterTexts()) {
             try {
                 var tree = mapper.readTree(text);
-                var starter = new StarterSetupDto(tree.path("id").asText("setup"), tree.path("name").asText("Setup"), tree.path("description").asText(null),
-                        tree.path("target").asText(""));
+                var starter = new StarterSetupDto(tree.path("id").asString("setup"), tree.path("name").asString("Setup"), tree.path("description").asString(null),
+                        tree.path("target").asString(""));
                 if (target == null || target.equals(starter.target())) {
                     result.add(starter);
                 }
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 log.warn("Unable to read a starter setup", e);
             }
         }
@@ -173,7 +174,7 @@ public class SetupService {
             template.setups().forEach(setup -> {
                 if (setup instanceof ObjectNode object) {
                     var copy = object.deepCopy();
-                    copy.put("id", template.id() + ":" + object.path("id").asText("setup"));
+                    copy.put("id", template.id() + ":" + object.path("id").asString("setup"));
                     texts.add(copy.toString());
                 }
             });
@@ -184,8 +185,8 @@ public class SetupService {
     public Optional<String> starter(String id) {
         return starterTexts().stream().filter(text -> {
             try {
-                return id.equals(mapper.readTree(text).path("id").asText());
-            } catch (IOException e) {
+                return id.equals(mapper.readTree(text).path("id").asString(""));
+            } catch (JacksonException e) {
                 return false;
             }
         }).findFirst();
@@ -196,7 +197,7 @@ public class SetupService {
             try {
                 return mapper.readValue(text, new TypeReference<List<String>>() {
                 });
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 log.warn("Unable to read the starter setup index", e);
                 return List.<String>of();
             }

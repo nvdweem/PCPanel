@@ -17,14 +17,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.util.Util;
 
 import javax.annotation.Nullable;
 
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * OBS WebSocket protocol 5 client built on java.net.http.WebSocket.
@@ -161,7 +161,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
             }
             case OP_EVENT -> handleEvent(d);
             case OP_REQUEST_RESPONSE -> {
-                var id = d.path("requestId").asText(null);
+                var id = d.path("requestId").asString(null);
                 var future = id != null ? pending.remove(id) : null;
                 if (future != null) {
                     // A rejected request still gets a response, flagged by requestStatus.result=false.
@@ -170,8 +170,8 @@ class ObsWebSocketClient implements WebSocket.Listener {
                         future.complete(d.path("responseData"));
                     } else {
                         future.completeExceptionally(new IllegalStateException(
-                                "OBS rejected " + d.path("requestType").asText() + " (" + status.path("code").asInt()
-                                        + "): " + status.path("comment").asText()));
+                                "OBS rejected " + d.path("requestType").asString("") + " (" + status.path("code").asInt(0)
+                                        + "): " + status.path("comment").asString("")));
                     }
                 }
             }
@@ -188,8 +188,8 @@ class ObsWebSocketClient implements WebSocket.Listener {
         var authNode = hello.path("authentication");
         if (!authNode.isMissingNode() && !authNode.isNull() && password != null && !password.isBlank()) {
             data.put("authentication", computeAuth(password,
-                    authNode.path("salt").asText(),
-                    authNode.path("challenge").asText()));
+                    authNode.path("salt").asString(""),
+                    authNode.path("challenge").asString("")));
         }
         send(msg);
     }
@@ -211,7 +211,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
     }
 
     private void handleEvent(JsonNode d) {
-        var type = d.path("eventType").asText();
+        var type = d.path("eventType").asString("");
         var output = switch (type) {
             case "RecordStateChanged" -> ObsOutput.record;
             case "StreamStateChanged" -> ObsOutput.stream;
@@ -222,15 +222,15 @@ class ObsWebSocketClient implements WebSocket.Listener {
         if (output != null) {
             var data = d.path("eventData");
             // OBS pushes a paused recording as inactive, while GetRecordStatus calls it active: a paused one still runs
-            var paused = OUTPUT_PAUSED.equals(data.path("outputState").asText());
-            onOutputChange.accept(output, new ObsOutput.State(paused || data.path("outputActive").asBoolean(), paused));
+            var paused = OUTPUT_PAUSED.equals(data.path("outputState").asString(""));
+            onOutputChange.accept(output, new ObsOutput.State(paused || data.path("outputActive").asBoolean(false), paused));
             return;
         }
         var data = d.path("eventData");
         switch (type) {
-            case "InputMuteStateChanged" -> onMuteChange.accept(new OBSMuteEvent(data.path("inputName").asText(), data.path("inputMuted").asBoolean()));
-            case "InputVolumeChanged" -> onVolumeChange.accept(data.path("inputName").asText(), volume(data));
-            case "CurrentProgramSceneChanged" -> onSceneChange.accept(data.path("sceneName").asText());
+            case "InputMuteStateChanged" -> onMuteChange.accept(new OBSMuteEvent(data.path("inputName").asString(""), data.path("inputMuted").asBoolean(false)));
+            case "InputVolumeChanged" -> onVolumeChange.accept(data.path("inputName").asString(""), volume(data));
+            case "CurrentProgramSceneChanged" -> onSceneChange.accept(data.path("sceneName").asString(""));
             case "SceneListChanged", "SceneNameChanged" -> onSceneListChange.run();
             default -> log.trace("OBS: event {} not followed", type);
         }
@@ -329,7 +329,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
         try {
             var resp = request("GetInputList", null);
             var list = new ArrayList<String>();
-            resp.path("inputs").forEach(n -> list.add(n.path("inputName").asText()));
+            resp.path("inputs").forEach(n -> list.add(n.path("inputName").asString("")));
             return list;
         } catch (Exception e) {
             log.warn("OBS: GetInputList failed: {}", e.getMessage());
@@ -343,7 +343,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
             try {
                 var fields = mapper.createObjectNode().put("inputName", source);
                 var resp = request("GetInputMute", fields);
-                map.put(source, resp.path("inputMuted").asBoolean());
+                map.put(source, resp.path("inputMuted").asBoolean(false));
             } catch (Exception e) {
                 log.trace("OBS: GetInputMute failed for {}: {}", source, e.getMessage());
             }
@@ -359,7 +359,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
         requests.forEach((output, request) -> {
             try {
                 var resp = request(request, null);
-                states.put(output, new ObsOutput.State(resp.path("outputActive").asBoolean(), resp.path("outputPaused").asBoolean()));
+                states.put(output, new ObsOutput.State(resp.path("outputActive").asBoolean(false), resp.path("outputPaused").asBoolean(false)));
             } catch (Exception e) {
                 log.trace("OBS: {} failed: {}", request, e.getMessage());
             }
@@ -376,8 +376,8 @@ class ObsWebSocketClient implements WebSocket.Listener {
         try {
             var resp = request("GetSceneList", null);
             var list = new ArrayList<String>();
-            resp.path("scenes").forEach(n -> list.add(n.path("sceneName").asText()));
-            return new Scenes(resp.path("currentProgramSceneName").asText(null), list);
+            resp.path("scenes").forEach(n -> list.add(n.path("sceneName").asString("")));
+            return new Scenes(resp.path("currentProgramSceneName").asString(null), list);
         } catch (Exception e) {
             log.debug("OBS: GetSceneList failed: {}", e.getMessage());
             return null;
@@ -407,7 +407,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
     public long getDuration(ObsOutput output) {
         try {
             var resp = request(output == ObsOutput.record ? "GetRecordStatus" : "GetStreamStatus", null);
-            return resp.path("outputActive").asBoolean() ? resp.path("outputDuration").asLong() : -1;
+            return resp.path("outputActive").asBoolean(false) ? resp.path("outputDuration").asLong(0) : -1;
         } catch (Exception e) {
             log.debug("OBS: no duration of {}: {}", output, e.getMessage());
             return -1;
@@ -418,7 +418,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
         try {
             var resp = request("GetSceneList", null);
             var list = new ArrayList<String>();
-            resp.path("scenes").forEach(n -> list.add(n.path("sceneName").asText()));
+            resp.path("scenes").forEach(n -> list.add(n.path("sceneName").asString("")));
             return list;
         } catch (Exception e) {
             log.warn("OBS: GetSceneList failed: {}", e.getMessage());

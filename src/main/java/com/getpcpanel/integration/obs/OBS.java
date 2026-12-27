@@ -7,7 +7,6 @@ import java.util.concurrent.CompletableFuture;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.IntegrationConnection;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.obs.command.CommandObs;
@@ -23,6 +22,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * OBS integration via a custom OBS WebSocket 5 client.

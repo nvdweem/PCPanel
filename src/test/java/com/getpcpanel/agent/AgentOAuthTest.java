@@ -19,11 +19,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.agent.AgentOAuth.Login;
 import com.getpcpanel.agent.AgentOAuth.OAuthException;
 
 import jakarta.enterprise.event.Event;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class AgentOAuthTest {
     private static final String REDIRECT = "http://localhost:3118/callback";
@@ -42,7 +43,7 @@ class AgentOAuthTest {
         access = new AgentAccess(file);
         access.setEnabled(true);
         requests = new AgentRequests(mock(Event.class));
-        oauth = new AgentOAuth(access, requests, new ObjectMapper());
+        oauth = new AgentOAuth(access, requests, JsonMapper.builderWithJackson2Defaults().build());
         client = oauth.register("Claude Code", List.of(REDIRECT));
     }
 
@@ -151,7 +152,7 @@ class AgentOAuthTest {
         assertNull(oauth.client("x." + client));
         assertNull(oauth.client(null));
         assertThrows(OAuthException.class, () -> oauth.begin("made-up", REDIRECT, "code", "c", "S256", null));
-        var restarted = new AgentOAuth(new AgentAccess(dir.resolve(AgentAccess.FILE)), requests, new ObjectMapper());
+        var restarted = new AgentOAuth(new AgentAccess(dir.resolve(AgentAccess.FILE)), requests, JsonMapper.builderWithJackson2Defaults().build());
         assertEquals("Claude Code", restarted.client(client).name());
     }
 

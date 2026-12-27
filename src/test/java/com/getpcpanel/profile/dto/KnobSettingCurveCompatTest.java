@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.curve.Curves;
+
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Named curves replace the {@code logarithmic} boolean on a control. Every profiles.json written before
@@ -17,8 +19,7 @@ import com.getpcpanel.commands.curve.Curves;
  * written back so a downgraded app still reads a sensible value out of a new save file.
  */
 class KnobSettingCurveCompatTest {
-    private final ObjectMapper mapper = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
     private KnobSetting read(String json) throws Exception {
         return mapper.readValue(json, KnobSetting.class);
@@ -94,11 +95,11 @@ class KnobSettingCurveCompatTest {
     void aDowngradedAppStillSeesTheLogarithmicFlag() throws Exception {
         var logarithmic = new KnobSetting();
         logarithmic.setCurve(Curves.LOGARITHMIC_ID);
-        assertTrue(mapper.readTree(mapper.writeValueAsString(logarithmic)).get("logarithmic").asBoolean());
+        assertTrue(mapper.readTree(mapper.writeValueAsString(logarithmic)).get("logarithmic").asBoolean(false));
 
         var custom = new KnobSetting();
         custom.setCurve("my-taper");
-        assertFalse(mapper.readTree(mapper.writeValueAsString(custom)).get("logarithmic").asBoolean());
+        assertFalse(mapper.readTree(mapper.writeValueAsString(custom)).get("logarithmic").asBoolean(false));
     }
 
     @Test

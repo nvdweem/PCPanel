@@ -616,6 +616,13 @@ the non-CDI `FileChecker`/`HidDebug` call it directly. See the Linux guide (`pac
 its backups hold integration credentials in plain text, so that folder permission is what keeps other local
 accounts out of them.
 
+**JSON is Jackson 3 (`tools.jackson`), reading and writing as Jackson 2 did.** `profile/SaveFileJson` sets that for the app's
+mapper, after Quarkus's own defaults: a `null` for a number or boolean is its default, enums go by name (never their
+`toString`), properties keep their declared order and `/` isn't escaped. A mapper made elsewhere starts from
+`JsonMapper.builderWithJackson2Defaults()`, and `AppLikeMapper` builds the app's for tests. Two things differ from Jackson 2:
+`JsonNode.asString()`, `asInt()` and the like throw on a value of another kind, so always pass the default (`asInt(0)`,
+`asString("")`); and `JacksonException` is unchecked and no `IOException`, so a `catch` for unreadable JSON names it.
+
 **A persisted JSON property needs a backing field, or the save file loses it.**
 `quarkus.rest.jackson.optimization.enable-reflection-free-serializers=false` in
 `application.properties` is load-bearing, not a tuning knob. With it on, quarkus-rest-jackson
@@ -1197,14 +1204,9 @@ Key constraints baked into those args, change with care:
   Don't rely on tracing for this: register them explicitly on the response DTO with
   `@RegisterForReflection(targets = { Foo.class, Foo[].class, ... })`, listing every nested element
   record and its `[].class` form (see `rest/wavelink/dto/WaveLinkResponseDto`).
-- A serialized field of a JDK type Jackson handles via a **built-in `StdSerializer`** needs that
-  serializer class registered too — e.g. a `java.io.File` field uses
-  `com.fasterxml.jackson.databind.ser.std.FileSerializer`, whose no-arg ctor must be reflectively
-  instantiable or the endpoint 500s with "FileSerializer has no default constructor" once the value is
-  non-null (`/api/audio/applications` → `ISndCtrl.RunningApplication.file`; works in JVM/dev). Register
-  the serializer by name in `NativeImageConfig.classNames`. The coverage tests don't catch this (it is
-  Jackson-internal, not a project type), so the reliable check is to **run the native binary and curl the
-  list/DTO REST endpoints** — JVM/dev mode never reproduces it.
+- The coverage tests see project types only, not what Jackson itself or a framework reaches reflectively, and JVM/dev mode
+  has reflection for everything. So **run the native binary and curl the list/DTO REST endpoints** after a change there
+  (`packaging/smoke-test.sh`), with lists that are not empty.
 - **Template views** (anything a `{{ }}` template can reach) need `@TemplateData` + `@RegisterForReflection`;
   `TemplateDataCoverageTest` walks every `TemplateNamespace` root and fails on a gap (see *Templates* above).
 - **Discovery guards catch the above automatically — keep them green.** `ReflectionRegistrationCoverageTest`

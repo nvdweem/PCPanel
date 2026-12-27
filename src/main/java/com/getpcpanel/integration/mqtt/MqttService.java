@@ -27,7 +27,6 @@ import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.MqttSubscription;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.profile.SaveService.SaveEvent;
 import com.getpcpanel.integration.mqtt.dto.MqttSettings;
 import com.getpcpanel.util.concurrent.Debouncer;
@@ -39,6 +38,8 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * MQTT integration backed by the Eclipse Paho mqttv5 client.
@@ -252,7 +253,7 @@ public class MqttService {
         subscribe(topic, bytes -> {
             try {
                 return objectMapper.readValue(bytes, clazz);
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 throw new RuntimeException(e);
             }
         }, consumer);

@@ -7,12 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.CommandMapperTestFactory;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.integration.obs.command.CommandObsAction.ObsActionType;
 import com.getpcpanel.integration.volume.platform.MuteType;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The OBS command family: every subtype registered by {@link ObsCommandModule} survives a JSON

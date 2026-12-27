@@ -28,7 +28,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
@@ -36,6 +35,8 @@ import com.getpcpanel.template.TestTemplates;
 
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonObject;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link HomeAssistantStates} against a server that speaks Home Assistant's websocket API. The server answers within the
@@ -84,7 +85,7 @@ class HomeAssistantStatesTest {
         when(saveService.get()).thenReturn(save);
         var service = new HomeAssistantService();
         service.saveService = saveService;
-        service.objectMapper = new ObjectMapper();
+        service.objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         target.saveService = saveService;
         target.objectMapper = service.objectMapper;
         target.service = service;

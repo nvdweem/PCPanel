@@ -12,7 +12,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.profile.BankChangedEvent;
 import com.getpcpanel.profile.BankService;
@@ -27,6 +26,8 @@ import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.LightingConfig;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The UI lists saved devices that aren't connected; the broadcaster keeps that list in step with the save. */
 class EventBroadcasterOfflineTest {
@@ -40,7 +41,7 @@ class EventBroadcasterOfflineTest {
         save = new Save();
         save.getDevices().put("desk", device("Desk"));
         sut = new EventBroadcaster();
-        sut.objectMapper = new ObjectMapper();
+        sut.objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         sut.saveService = mock(SaveService.class);
         when(sut.saveService.get()).thenAnswer(i -> save);
         sut.deviceHolder = mock(DeviceHolder.class);

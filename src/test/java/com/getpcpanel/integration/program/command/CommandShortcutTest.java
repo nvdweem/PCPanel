@@ -13,13 +13,13 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.template.TemplateSegment;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.program.IPlatformCommand;
 import com.getpcpanel.integration.program.WindowFocuser;
 import com.getpcpanel.integration.program.WindowFocuser.Result;
+import tools.jackson.databind.ObjectMapper;
 
 class CommandShortcutTest {
     private ObjectMapper mapper;

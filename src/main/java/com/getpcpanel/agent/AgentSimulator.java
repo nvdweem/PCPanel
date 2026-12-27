@@ -9,8 +9,6 @@ import java.util.stream.StreamSupport;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentEditor.Change;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.commands.ActionReports;
@@ -30,6 +28,8 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Uses a control for an agent as if the user did, through the same events as the device's own, and tells what it started. */
 @Log4j2
@@ -238,6 +238,6 @@ public class AgentSimulator {
     }
 
     private static boolean inSequence(JsonNode stored) {
-        return "sequential".equals(stored.path("type").asText()) && stored.path("commands").size() > 1;
+        return "sequential".equals(stored.path("type").asString("")) && stored.path("commands").size() > 1;
     }
 }

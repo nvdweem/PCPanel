@@ -1,10 +1,12 @@
 package com.getpcpanel.integration.volume.platform;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Reserve;
 
 /** Where capture isn't implemented (macOS): the visualizer is unavailable. */
-@DefaultBean
+@Reserve
+@Priority(0)
 @ApplicationScoped
 class NoLoopbackCapture implements LoopbackCapture {
     @Override

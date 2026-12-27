@@ -15,8 +15,6 @@ import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.integration.device.BrightnessService;
 import com.getpcpanel.integration.device.BrightnessService.BrightnessOwnerChangedEvent;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.agent.AgentChangedSettingsEvent;
 import com.getpcpanel.agent.AgentRequestsChangedEvent;
 import com.getpcpanel.alerts.AlertsLitEvent;
@@ -71,6 +69,8 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Log4j2
 @ApplicationScoped
@@ -112,7 +112,7 @@ public class EventBroadcaster {
             return;
         try {
             broadcastQueue.enqueue(objectMapper.writeValueAsString(event));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("Failed to serialize event", e);
         }
     }

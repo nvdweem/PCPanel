@@ -4,12 +4,11 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import io.quarkus.arc.All;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** The current values that actions on a control that sends steps read, from every {@link StepReadingSource}. */
 @ApplicationScoped
@@ -43,7 +42,7 @@ public class StepReadings {
             for (var part : property.strip().split("\\.")) {
                 node = node == null ? null : node.get(part);
             }
-            return node == null || !node.isNumber() && !node.isTextual() ? null : Double.valueOf(node.asText());
+            return node == null || !node.isNumber() && !node.isString() ? null : Double.valueOf(node.asString(""));
         } catch (Exception e) {
             return null;
         }

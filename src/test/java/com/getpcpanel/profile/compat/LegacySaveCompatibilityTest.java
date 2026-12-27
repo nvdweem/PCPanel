@@ -22,13 +22,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.StubBeans;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.keyboard.command.CommandKeystroke;
 import com.getpcpanel.profile.Save;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Guards that a {@code profiles.json} written by an older release still loads, so upgrading does not
@@ -210,8 +210,8 @@ class LegacySaveCompatibilityTest {
     private static void collectTypeIds(JsonNode node, Set<String> into) {
         if (node.isObject()) {
             var type = node.get("_type");
-            if (type != null && type.isTextual()) {
-                into.add(type.asText());
+            if (type != null && type.isString()) {
+                into.add(type.asString(""));
             }
         }
         node.forEach(child -> collectTypeIds(child, into));

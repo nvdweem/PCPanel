@@ -8,8 +8,6 @@ import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDeviceAdvanced;
@@ -18,6 +16,8 @@ import com.getpcpanel.integration.volume.platform.DataFlow;
 
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Pins the device fields of {@link CommandVolumeDefaultDeviceAdvanced} that hold a device name to the endpoint id of the
@@ -98,6 +98,6 @@ final class AdvancedDefaultDeviceNames {
 
     private static String text(ObjectNode object, String field) {
         var value = object.path(field);
-        return value.isTextual() ? value.asText() : "";
+        return value.isString() ? value.asString("") : "";
     }
 }

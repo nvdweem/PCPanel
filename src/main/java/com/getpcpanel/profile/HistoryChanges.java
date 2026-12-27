@@ -9,8 +9,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.MissingNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.MissingNode;
 
 /**
  * Says in a few words what an undo or redo changed ({@code K3 actions · Gaming}, {@code Lighting · Gaming},
@@ -30,8 +30,8 @@ final class HistoryChanges {
     static List<String> describe(JsonNode before, JsonNode after) {
         var changes = new LinkedHashSet<String>();
         var serials = new LinkedHashSet<String>();
-        before.path("devices").fieldNames().forEachRemaining(serials::add);
-        after.path("devices").fieldNames().forEachRemaining(serials::add);
+        before.path("devices").propertyNames().forEach(serials::add);
+        after.path("devices").propertyNames().forEach(serials::add);
         for (var serial : serials) {
             device(before.path("devices").path(serial), after.path("devices").path(serial), changes);
         }
@@ -48,7 +48,7 @@ final class HistoryChanges {
     }
 
     private static void device(JsonNode before, JsonNode after, Set<String> changes) {
-        var name = (after.isMissingNode() ? before : after).path("displayName").asText("a device");
+        var name = (after.isMissingNode() ? before : after).path("displayName").asString("a device");
         if (before.isMissingNode() || after.isMissingNode()) {
             changes.add("Device " + name);
             return;
@@ -92,8 +92,8 @@ final class HistoryChanges {
     /** Control indexes (the keys of a per-control map) whose value differs; a missing map counts as empty. */
     private static Set<Integer> changedIndexes(JsonNode before, JsonNode after) {
         var keys = new TreeSet<String>();
-        before.fieldNames().forEachRemaining(keys::add);
-        after.fieldNames().forEachRemaining(keys::add);
+        before.propertyNames().forEach(keys::add);
+        after.propertyNames().forEach(keys::add);
         var result = new TreeSet<Integer>();
         for (var key : keys) {
             if (!Objects.equals(before.path(key), after.path(key))) {
@@ -111,24 +111,24 @@ final class HistoryChanges {
     private static String label(JsonNode capabilities, int index) {
         for (var list : new String[] { "analogInputs", "digitalInputs" }) {
             for (var spec : capabilities.path(list)) {
-                if (spec.path("index").asInt(-1) == index && !spec.path("label").asText("").isBlank()) {
-                    return spec.path("label").asText();
+                if (spec.path("index").asInt(-1) == index && !spec.path("label").asString("").isBlank()) {
+                    return spec.path("label").asString("");
                 }
             }
         }
         for (var item : capabilities.path("layout").path("items")) {
-            if (item.path("index").asInt(-1) == index && !item.path("label").asText("").isBlank()) {
-                return item.path("label").asText();
+            if (item.path("index").asInt(-1) == index && !item.path("label").asString("").isBlank()) {
+                return item.path("label").asString("");
             }
         }
         var byPosition = capabilities.path("analogInputs").path(index);
-        var label = byPosition.has("index") ? "" : byPosition.path("label").asText("");
+        var label = byPosition.has("index") ? "" : byPosition.path("label").asString("");
         return label.isBlank() ? "Control " + (index + 1) : label;
     }
 
     private static Map<String, JsonNode> byName(JsonNode profiles) {
         var result = new LinkedHashMap<String, JsonNode>();
-        profiles.forEach(p -> result.put(p.path("name").asText(""), p));
+        profiles.forEach(p -> result.put(p.path("name").asString(""), p));
         return result;
     }
 
@@ -137,7 +137,7 @@ final class HistoryChanges {
             return MissingNode.getInstance();
         }
         var copy = node.deepCopy();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) copy).remove(fields);
+        ((tools.jackson.databind.node.ObjectNode) copy).remove(fields);
         return copy;
     }
 }

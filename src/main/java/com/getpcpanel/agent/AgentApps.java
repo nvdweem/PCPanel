@@ -8,20 +8,21 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.util.DefaultIndenter;
-import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
-import com.fasterxml.jackson.core.util.Separators;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.dto.AgentAppDto;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.util.DefaultIndenter;
+import tools.jackson.core.util.DefaultPrettyPrinter;
+import tools.jackson.core.util.Separators;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.JsonNodeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Known agents whose own configuration can be given PCPanel's address, so connecting one takes a click. Only the entry
@@ -84,10 +85,11 @@ public class AgentApps {
 
     private final HomeFiles files;
     /** Keeps numbers as they are written: these files hold more than ours. */
-    private final ObjectMapper json = new ObjectMapper()
+    private final ObjectMapper json = JsonMapper.builderWithJackson2Defaults()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
+            .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+            .build();
 
     @Inject
     public AgentApps(HomeFiles files) {
@@ -167,9 +169,9 @@ public class AgentApps {
             (servers == null ? root.putObject(SERVERS) : (ObjectNode) servers).set(NAME, entry);
         }
         try {
-            var text = json.writer(printer()).writeValueAsString(root);
+            var text = json.writer().with(printer()).writeValueAsString(root);
             return before != null && before.endsWith("\n") ? text + "\n" : text;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -179,7 +181,7 @@ public class AgentApps {
             if (json.readTree(text) instanceof ObjectNode root) {
                 return root;
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.debug("Unexpected configuration of {}", app.label, e);
         }
         throw unexpected(app);
@@ -194,15 +196,15 @@ public class AgentApps {
     private String jsonUrl(String text) {
         try {
             JsonNode entry = json.readTree(text).path(SERVERS).path(NAME);
-            return entry.path("url").asText(entry.path("httpUrl").asText(null));
-        } catch (JsonProcessingException e) {
+            return entry.path("url").asString(entry.path("httpUrl").asString(null));
+        } catch (JacksonException e) {
             return null;
         }
     }
 
     /** As {@code JSON.stringify(value, null, 2)}, which the agents write their files with. */
     private static DefaultPrettyPrinter printer() {
-        var separators = Separators.createDefaultInstance().withObjectFieldValueSpacing(Separators.Spacing.AFTER)
+        var separators = Separators.createDefaultInstance().withObjectNameValueSpacing(Separators.Spacing.AFTER)
                                    .withObjectEmptySeparator("").withArrayEmptySeparator("");
         var indenter = new DefaultIndenter("  ", "\n");
         var printer = new DefaultPrettyPrinter(separators);

@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.report.ProfileRedactor;
+
+import tools.jackson.databind.node.ObjectNode;
 
 /** Leaves out the passwords and keys an action's own fields may hold. */
 public final class CommandSecrets {
@@ -18,11 +19,11 @@ public final class CommandSecrets {
 
     /** Leaves the secrets out of an HTTP request action's fields. */
     static void cleanRequest(ObjectNode command) {
-        command.put("headers", SetupExporter.cleanHeaders(command.path("headers").asText("")));
-        command.put("url", SetupExporter.cleanUrl(command.path("url").asText("")));
-        command.put("body", SetupExporter.cleanBody(command.path("body").asText("")));
-        if (command.path("readUrl").isTextual()) {
-            command.put("readUrl", SetupExporter.cleanUrl(command.path("readUrl").asText()));
+        command.put("headers", SetupExporter.cleanHeaders(command.path("headers").asString("")));
+        command.put("url", SetupExporter.cleanUrl(command.path("url").asString("")));
+        command.put("body", SetupExporter.cleanBody(command.path("body").asString("")));
+        if (command.path("readUrl").isString()) {
+            command.put("readUrl", SetupExporter.cleanUrl(command.path("readUrl").asString("")));
         }
     }
 
@@ -32,10 +33,10 @@ public final class CommandSecrets {
      */
     public static List<String> hide(ObjectNode command) {
         var before = command.deepCopy();
-        switch (command.path("_type").asText("")) {
+        switch (command.path("_type").asString("")) {
             case "output.http-request" -> cleanRequest(command);
             case "keyboard.keystroke", "clipboard.set" -> {
-                if (!command.path("text").asText("").isEmpty()) {
+                if (!command.path("text").asString("").isEmpty()) {
                     command.remove("text");
                 }
             }
@@ -43,22 +44,22 @@ public final class CommandSecrets {
             }
         }
         var names = new ArrayList<String>();
-        command.fieldNames().forEachRemaining(names::add);
+        command.propertyNames().forEach(names::add);
         for (var name : names) {
             var value = command.get(name);
-            if (!value.isTextual() || "_type".equals(name)) {
+            if (!value.isString() || "_type".equals(name)) {
                 continue;
             }
             if (ProfileRedactor.SECRET_FIELD.matcher(name).matches()) {
                 command.remove(name);
             } else {
-                command.put(name, cleanText(value.asText()));
+                command.put(name, cleanText(value.asString("")));
             }
         }
         var hidden = new ArrayList<String>();
-        before.fields().forEachRemaining(e -> {
+        before.properties().forEach(e -> {
             var now = command.path(e.getKey());
-            var blank = e.getValue().isNull() || e.getValue().isTextual() && e.getValue().asText().isEmpty();
+            var blank = e.getValue().isNull() || e.getValue().isString() && e.getValue().asString("").isEmpty();
             if (!blank && !e.getValue().equals(now)) {
                 hidden.add(e.getKey());
             }

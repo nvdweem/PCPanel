@@ -25,12 +25,11 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The OAuth 2.1 login agents go through, as the MCP specification has it: the agent registers itself, opens
@@ -154,9 +153,9 @@ public class AgentOAuth {
         try {
             var node = mapper.readTree(Base64.getUrlDecoder().decode(parts[0]));
             var redirects = new ArrayList<String>();
-            node.path("r").forEach(r -> redirects.add(r.asText()));
-            return new Client(node.path("n").asText(), redirects);
-        } catch (IOException | IllegalArgumentException e) {
+            node.path("r").forEach(r -> redirects.add(r.asString("")));
+            return new Client(node.path("n").asString(""), redirects);
+        } catch (JacksonException | IllegalArgumentException e) {
             return null;
         }
     }
@@ -341,7 +340,7 @@ public class AgentOAuth {
     private String json(ObjectNode node) {
         try {
             return mapper.writeValueAsString(node);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

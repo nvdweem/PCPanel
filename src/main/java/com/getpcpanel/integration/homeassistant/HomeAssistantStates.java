@@ -18,7 +18,6 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantValue;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.profile.Profile;
@@ -34,6 +33,7 @@ import jakarta.inject.Inject;
 import jakarta.interceptor.Interceptor;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The states of the Home Assistant entities that lights, faders, texts and steps use. Asking never waits: it gives what

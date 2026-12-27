@@ -36,7 +36,7 @@ class InstalledAppScannersTest {
 
     @Test
     void storeAppsOpenByTheirAppId() throws Exception {
-        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+        var json = new tools.jackson.databind.ObjectMapper().readTree("""
                 [{"name":"Terminal","id":"Microsoft.WindowsTerminal_8wekyb3d8bbwe!App","exe":"C:\\\\Program Files\\\\WindowsApps\\\\Microsoft.WindowsTerminal_1.24_x64__8wekyb3d8bbwe\\\\WindowsTerminal.exe"},
                  {"name":"No program","id":"Some.App_123!App","exe":null},
                  {"name":"Uninstall Thing","id":"Thing_1!App","exe":"C:\\\\x\\\\thing.exe"}]

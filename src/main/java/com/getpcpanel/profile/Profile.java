@@ -10,7 +10,6 @@ import java.util.function.Supplier;
 import javax.annotation.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.integration.osc.dto.OSCBinding;
@@ -22,6 +21,7 @@ import com.getpcpanel.profile.dto.OutputSetting;
 
 import one.util.streamex.StreamEx;
 import lombok.Data;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 @Data
 public class Profile {

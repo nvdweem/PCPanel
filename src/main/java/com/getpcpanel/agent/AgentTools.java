@@ -15,10 +15,6 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentEditor.SlotRef;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.commands.Commands;
@@ -49,6 +45,10 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The tools of the MCP server at {@code /mcp}, with which an agent the user let in configures PCPanel. Each checks again
@@ -275,7 +275,7 @@ public class AgentTools {
     /** The values that aren't as they are without setting anything. */
     private static ObjectNode changed(ObjectNode now, ObjectNode fresh) {
         var result = now.deepCopy();
-        now.fields().forEachRemaining(e -> {
+        now.properties().forEach(e -> {
             if (e.getValue().isNull() || e.getValue().equals(fresh.get(e.getKey()))) {
                 result.remove(e.getKey());
             }
@@ -321,7 +321,7 @@ public class AgentTools {
             if (List.of(catalog.actions().get(id).kinds()).contains(CommandKind.dial)) {
                 result.set("dialParams when turning", mapper.valueToTree(catalog.group("turning")));
             }
-            if (catalog.fieldsOf(id).values().stream().anyMatch(f -> "positions".equals(f.path("is").asText()))) {
+            if (catalog.fieldsOf(id).values().stream().anyMatch(f -> "positions".equals(f.path("is").asString("")))) {
                 result.set("each position", mapper.valueToTree(catalog.group("position")));
             }
             return result;
@@ -487,32 +487,32 @@ public class AgentTools {
     }
 
     private AgentEditor.Change one(String agent, @Nullable String device, @Nullable String profile, ObjectNode change) {
-        var tool = change.path("tool").asText();
+        var tool = change.path("tool").asString("");
         var arguments = TOGETHER.get(tool);
         if (arguments == null) {
             throw new AgentException("There is no tool '" + tool + "' here; use one of " + String.join(", ", new TreeSet<>(TOGETHER.keySet())));
         }
-        change.fieldNames().forEachRemaining(name -> {
+        change.propertyNames().forEach(name -> {
             if (!"tool".equals(name) && !("control".equals(name) && !WITHOUT_CONTROL.contains(tool)) && !arguments.contains(name)) {
                 throw new AgentException(tool + " has no argument " + name + "; it has " + (WITHOUT_CONTROL.contains(tool) ? "" : "control, ") + String.join(", ", arguments));
             }
         });
-        var control = WITHOUT_CONTROL.contains(tool) ? "" : needed(change, "control").asText();
-        var bank = change.path("bank").asText(null);
+        var control = WITHOUT_CONTROL.contains(tool) ? "" : needed(change, "control").asString("");
+        var bank = change.path("bank").asString(null);
         Supplier<SlotRef> where = () -> slot(device, profile, control, slotOf(change), bank);
         return switch (tool) {
             case "add_action" -> editor.addAction(agent, where.get(), fields(change, "action"), change.hasNonNull("position") ? number(change, "position") : null);
-            case "change_action" -> editor.changeAction(agent, where.get(), number(change, "position"), needed(change, "type").asText(), fields(change, "fields"));
-            case "remove_action" -> editor.removeAction(agent, where.get(), number(change, "position"), needed(change, "type").asText());
-            case "set_slot_order" -> editor.setOrder(agent, where.get(), needed(change, "inSequence").asBoolean() ? CommandsType.sequential : CommandsType.allAtOnce);
+            case "change_action" -> editor.changeAction(agent, where.get(), number(change, "position"), needed(change, "type").asString(""), fields(change, "fields"));
+            case "remove_action" -> editor.removeAction(agent, where.get(), number(change, "position"), needed(change, "type").asString(""));
+            case "set_slot_order" -> editor.setOrder(agent, where.get(), needed(change, "inSequence").asBoolean(false) ? CommandsType.sequential : CommandsType.allAtOnce);
             case "set_control_settings" -> editor.setControlSettings(device, profile, control, fields(change, "settings"));
             case "set_output" -> editor.setOutput(device, profile, control, fields(change, "output"));
-            case "set_conditions" -> editor.setConditions(device, profile, control, lines(change), change.path("everyProfile").asBoolean(),
+            case "set_conditions" -> editor.setConditions(device, profile, control, lines(change), change.path("everyProfile").asBoolean(false),
                     change.hasNonNull("show") ? fields(change, "show") : null);
             case "remove_bank" -> editor.removeBank(device, profile, control, bank);
-            case "rename_bank" -> editor.renameBank(device, profile, needed(change, "bank").asText(), needed(change, "name").asText());
+            case "rename_bank" -> editor.renameBank(device, profile, needed(change, "bank").asString(""), needed(change, "name").asString(""));
             case "set_lighting" -> editor.setLighting(device, profile, fields(change, "lighting"));
-            default -> editor.addBank(device, profile, control, bank, change.path("firstBank").asText(null));
+            default -> editor.addBank(device, profile, control, bank, change.path("firstBank").asString(null));
         };
     }
 
@@ -549,11 +549,11 @@ public class AgentTools {
         if (!needed(change, name).isInt()) {
             throw new AgentException(name + " is a whole number");
         }
-        return change.get(name).asInt();
+        return change.get(name).asInt(0);
     }
 
     private static Slot slotOf(ObjectNode change) {
-        var name = needed(change, "slot").asText();
+        var name = needed(change, "slot").asString("");
         return Stream.of(Slot.values()).filter(s -> s.name().equals(name)).findFirst().orElseThrow(() -> new AgentException("slot is " + SLOT));
     }
 
@@ -619,7 +619,7 @@ public class AgentTools {
             curve.set("points", mapper.valueToTree(points));
             try {
                 return editor.saveCurve(mapper.treeToValue(curve, CurveDefinition.class));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new AgentException("A point is {\"x\": 0.5, \"y\": 0.5}");
             }
         });
@@ -710,7 +710,7 @@ public class AgentTools {
                 result.set("setup", mapper.readTree(export.json()));
                 result.set("review", mapper.valueToTree(export.review()));
                 return result;
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new IllegalStateException(e);
             }
         });
@@ -830,7 +830,7 @@ public class AgentTools {
         } catch (WebApplicationException e) {
             log.warn("A change an agent asked for was refused", e);
             return ToolResponse.error("PCPanel refused this: " + e.getMessage());
-        } catch (JsonProcessingException | RuntimeException e) {
+        } catch (RuntimeException e) {
             log.error("A tool of an agent failed", e);
             return ToolResponse.error("Something went wrong in PCPanel");
         }

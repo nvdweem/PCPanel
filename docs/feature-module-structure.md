@@ -85,7 +85,7 @@ their separate namespace.
 own stable `@JsonTypeName` id (a nice id like `voicemeeter.advanced`) *in its own file* and carries
 `@CommandMeta(label, category, kinds, integration, icon, legacyIds)`. Each feature owns an
 `@ApplicationScoped CommandModule` bean listing only its own commands. `CommandSubtypeRegistrar`
-(an `ObjectMapperCustomizer`) collects every module via CDI `@All` and registers them with Jackson.
+(a `JsonMapperBuilderCustomizer`) collects every module via CDI `@All` and registers them with Jackson.
 **Adding a command or a whole feature touches nothing outside its package.**
 
 Backwards compatibility: `@CommandMeta.legacyIds` records the previous `_type` (the old FQCN); a

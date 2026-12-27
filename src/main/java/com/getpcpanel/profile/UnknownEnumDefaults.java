@@ -1,10 +1,9 @@
 package com.getpcpanel.profile;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import io.quarkus.jackson.ObjectMapperCustomizer;
+import io.quarkus.jackson.JsonMapperBuilderCustomizer;
 import jakarta.inject.Singleton;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads an enum value this version does not know as the enum's {@code @JsonEnumDefaultValue}, so a save written by a
@@ -12,9 +11,9 @@ import jakarta.inject.Singleton;
  * value still fails as before.
  */
 @Singleton
-public class UnknownEnumDefaults implements ObjectMapperCustomizer {
+public class UnknownEnumDefaults implements JsonMapperBuilderCustomizer {
     @Override
-    public void customize(ObjectMapper mapper) {
-        mapper.enable(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE);
+    public void customize(JsonMapper.Builder mapper) {
+        mapper.enable(EnumFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE);
     }
 }

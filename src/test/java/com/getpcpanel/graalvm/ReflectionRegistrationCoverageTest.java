@@ -23,12 +23,14 @@ import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.command.Command;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Discovery guard: finds missing native-image <em>reflection</em> registrations <em>without being told
@@ -85,7 +87,7 @@ class ReflectionRegistrationCoverageTest {
         assertTrue(roots.size() >= 10,
                 "sanity: expected to discover the concrete Command subtypes on the classpath, found " + roots.size());
 
-        var mapper = new ObjectMapper();
+        var mapper = JsonMapper.builderWithJackson2Defaults().build();
         var missing = new TreeSet<String>();
         Deque<Class<?>> queue = new ArrayDeque<>(roots);
 
@@ -131,7 +133,7 @@ class ReflectionRegistrationCoverageTest {
     @DisplayName("every project type returned by a REST resource is registered for reflection")
     void everySerialisedRestResponseTypeIsRegistered() throws Exception {
         var registered = readRegisteredReflectionTypeNames();
-        var mapper = new ObjectMapper();
+        var mapper = JsonMapper.builderWithJackson2Defaults().build();
         var missing = new TreeSet<String>();
         Deque<Class<?>> queue = new ArrayDeque<>();
 
@@ -171,7 +173,7 @@ class ReflectionRegistrationCoverageTest {
             if (!visited.add(clazz)) {
                 continue;
             }
-            for (var prop : mapper.getSerializationConfig().introspect(mapper.constructType(clazz)).findProperties()) {
+            for (var prop : AppLikeMapper.serialized(mapper, clazz).findProperties()) {
                 inspectType(prop.getPrimaryType(), registered, missing, queue);
             }
         }
@@ -301,12 +303,12 @@ class ReflectionRegistrationCoverageTest {
             }
         }
 
-        var mapper = new ObjectMapper();
+        var mapper = JsonMapper.builderWithJackson2Defaults().build();
         try (InputStream in = ReflectionRegistrationCoverageTest.class.getResourceAsStream(REACHABILITY_METADATA)) {
             if (in != null) {
                 for (JsonNode entry : mapper.readTree(in).path("reflection")) {
                     var type = entry.path("type");
-                    result.add(type.isTextual() ? type.asText() : type.path("name").asText());
+                    result.add(type.isString() ? type.asString("") : type.path("name").asString(""));
                 }
             }
         }

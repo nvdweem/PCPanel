@@ -20,11 +20,6 @@ import org.apache.commons.lang3.StringUtils;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dev.niels.discord.DiscordRpcException;
 import dev.niels.discord.IDiscordRpcClient;
 import dev.niels.discord.IDiscordRpcListener;
@@ -33,6 +28,12 @@ import dev.niels.discord.model.DiscordVoiceChannel;
 import dev.niels.discord.model.DiscordVoiceSettings;
 import dev.niels.discord.model.DiscordVoiceUser;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Pure-Java Discord local IPC (RPC) client. Owns the transport (a Windows pipe or Unix socket), a single
@@ -67,7 +68,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
     private static final long HANDSHAKE_TIMEOUT_MS = 15_000;
     private static final String[] VOICE_STATE_EVENTS = { "VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE" };
 
-    private final ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     private final List<IDiscordRpcListener> listeners = new CopyOnWriteArrayList<>();
     private final ConcurrentHashMap<String, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, DiscordVoiceUser> voiceUsers = new ConcurrentHashMap<>();
@@ -131,7 +132,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
             // shares one file pointer across read and write), which Discord answers with a "Handshake
             // timeout" close. Every later write goes through the connection's writer thread instead.
             conn.writeFrame(OP_HANDSHAKE, mapper.writeValueAsBytes(mapper.createObjectNode().put("v", 1).put("client_id", clientId)));
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             channel = null;
             closeDetached(ch);
             future.completeExceptionally(e);
@@ -289,7 +290,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
         byte[] bytes;
         try {
             bytes = mapper.writeValueAsBytes(node);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             future.completeExceptionally(e);
             return future;
         }
@@ -684,7 +685,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
     @Nullable
     private static Integer volumeOf(JsonNode node) {
         var vol = node.path("volume");
-        return vol.isMissingNode() || vol.isNull() ? null : (int) vol.asDouble();
+        return vol.isMissingNode() || vol.isNull() ? null : (int) vol.asDouble(0);
     }
 
     @Nullable
@@ -693,7 +694,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
             return null;
         }
         var v = n.get(field);
-        return v == null || v.isNull() ? null : v.asText();
+        return v == null || v.isNull() ? null : v.asString("");
     }
 
     private static float clamp(float v, float min, float max) {

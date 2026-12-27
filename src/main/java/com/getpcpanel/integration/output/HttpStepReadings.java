@@ -11,7 +11,6 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.StepReadingSource;
 import com.getpcpanel.commands.StepReadings;
 import com.getpcpanel.util.SharedHttpClient;
@@ -19,6 +18,7 @@ import com.getpcpanel.util.SharedHttpClient;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Reads URLs for HTTP actions on a control that sends steps: {@code url\nproperty}, where the property (dots for nested

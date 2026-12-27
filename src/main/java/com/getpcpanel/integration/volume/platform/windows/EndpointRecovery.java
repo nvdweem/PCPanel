@@ -10,8 +10,6 @@ import java.util.function.LongSupplier;
 
 import org.apache.commons.io.FileUtils;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.Json;
 import com.getpcpanel.integration.volume.platform.AudioDeviceEvent;
 import com.getpcpanel.integration.volume.platform.AudioReadyEvent;
@@ -26,6 +24,9 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.EntryStream;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Keeps actions pointing at an audio device after Windows gives it a new endpoint id (see
@@ -115,7 +116,7 @@ public class EndpointRecovery {
         }
         try {
             return new HashMap<>(mapper.readValue(file, KNOWN_TYPE));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             log.warn("Unable to read {}, starting over", file, e);
             return new HashMap<>();
         }
@@ -124,7 +125,7 @@ public class EndpointRecovery {
     private void write(Map<String, KnownEndpoint> known) {
         try {
             FileUtils.writeStringToFile(file(), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(EntryStream.of(known).toSortedMap()), StandardCharsets.UTF_8);
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.warn("Unable to write {}", file(), e);
         }
     }

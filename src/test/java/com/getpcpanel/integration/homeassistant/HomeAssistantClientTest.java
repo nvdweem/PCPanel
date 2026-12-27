@@ -18,9 +18,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.sun.net.httpserver.HttpServer;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Exercises {@link HomeAssistantClient} against a stub HTTP server (a JDK {@code HttpServer} on a
@@ -34,7 +36,7 @@ import com.sun.net.httpserver.HttpServer;
  */
 @DisplayName("HomeAssistantClient HTTP behavior")
 class HomeAssistantClientTest {
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
     private final ConcurrentLinkedQueue<CapturedRequest> requests = new ConcurrentLinkedQueue<>();
     private HttpServer server;
     private volatile int status;

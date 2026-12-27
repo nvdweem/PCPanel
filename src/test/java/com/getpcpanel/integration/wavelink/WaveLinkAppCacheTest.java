@@ -12,17 +12,18 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.util.io.FileUtil;
 
 import dev.niels.wavelink.impl.model.WaveLinkApp;
 import dev.niels.wavelink.impl.model.WaveLinkChannel;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class WaveLinkAppCacheTest {
 
     private WaveLinkAppCache cacheIn(Path dir) {
         var cache = new WaveLinkAppCache();
-        cache.mapper = new ObjectMapper();
+        cache.mapper = JsonMapper.builderWithJackson2Defaults().build();
         cache.fileUtil = new FileUtil() {
             @Override
             public File getFile(String file) {

@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.integration.keyboard.command.CommandKeystroke;
 import com.getpcpanel.integration.keyboard.command.CommandKeystroke.KeystrokeType;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Functional tests for {@link CommandKeystroke}'s two modes and its JSON contract. The execute()
@@ -19,11 +21,7 @@ import com.getpcpanel.integration.keyboard.command.CommandKeystroke.KeystrokeTyp
 class CommandKeystrokeTest {
     // Command polymorphism is registered per-class (@JsonTypeName) + via the CommandModule SPI at
     // runtime, so a bare mapper must be told about the subtype it deserializes.
-    private final ObjectMapper mapper = new ObjectMapper();
-
-    {
-        mapper.registerSubtypes(CommandKeystroke.class);
-    }
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().registerSubtypes(CommandKeystroke.class).build();
 
     @Test
     @DisplayName("legacy JSON without a 'type' field deserializes as a KEY keystroke")

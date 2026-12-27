@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.CommandMapperTestFactory;
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.command.Command;
@@ -23,6 +22,7 @@ import com.getpcpanel.commands.command.DialAction.DialCommandParams;
 import com.getpcpanel.integration.osc.OSCService;
 import com.getpcpanel.integration.testutil.FakeCdi;
 import com.getpcpanel.commands.curve.Curve;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link CommandOscSend}: JSON round-trip through the polymorphic mapper, and the value pipeline —

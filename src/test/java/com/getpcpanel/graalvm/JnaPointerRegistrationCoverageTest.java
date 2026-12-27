@@ -16,12 +16,13 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.jna.Library;
 import com.sun.jna.ptr.ByReference;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Discovery guard for the bug behind <b>#105</b>: a {@code com.sun.jna.ptr.*ByReference} type used in a
@@ -150,12 +151,12 @@ class JnaPointerRegistrationCoverageTest {
             }
         }
 
-        var mapper = new ObjectMapper();
+        var mapper = JsonMapper.builderWithJackson2Defaults().build();
         try (InputStream in = JnaPointerRegistrationCoverageTest.class.getResourceAsStream(REACHABILITY_METADATA)) {
             if (in != null) {
                 for (JsonNode entry : mapper.readTree(in).path("reflection")) {
                     var type = entry.path("type");
-                    result.add(type.isTextual() ? type.asText() : type.path("name").asText());
+                    result.add(type.isString() ? type.asString("") : type.path("name").asString(""));
                 }
             }
         }

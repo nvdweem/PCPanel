@@ -11,9 +11,6 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentAccess;
 import com.getpcpanel.agent.AgentOAuth;
 import com.getpcpanel.agent.AgentOAuth.OAuthException;
@@ -35,6 +32,10 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The addresses of the login agents go through ({@link AgentOAuth}). None needs the UI's session, since an agent and the
@@ -92,14 +93,14 @@ public class AgentOAuthResource {
             JsonNode given;
             try {
                 given = StringUtils.length(body) > MAX_BODY ? null : mapper.readTree(StringUtils.defaultString(body));
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 given = null;
             }
             if (given == null || !given.isObject()) {
                 return error("invalid_client_metadata", "Send the registration as JSON");
             }
-            var redirects = given.path("redirect_uris").valueStream().map(JsonNode::asText).toList();
-            var name = given.path("client_name").asText(null);
+            var redirects = given.path("redirect_uris").valueStream().map(n -> n.asString("")).toList();
+            var name = given.path("client_name").asString(null);
             var node = mapper.createObjectNode().put("client_id", oauth.register(name, redirects));
             if (name != null) {
                 node.put("client_name", name);

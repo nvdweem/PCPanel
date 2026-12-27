@@ -10,7 +10,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
@@ -21,6 +20,8 @@ import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
+
+import tools.jackson.databind.ObjectMapper;
 
 class SetupImporterTest {
     private static final ObjectMapper MAPPER = AppLikeMapper.build();
@@ -46,7 +47,7 @@ class SetupImporterTest {
         var profile = apply(PRO, text, false);
 
         assertEquals("Mixer", profile.getName());
-        assertEquals("keyboard.media", MAPPER.valueToTree(profile.getButtonData().get(1)).at("/commands/0/_type").asText());
+        assertEquals("keyboard.media", MAPPER.valueToTree(profile.getButtonData().get(1)).at("/commands/0/_type").asString(""));
         assertTrue(Commands.hasCommands(profile.getDialData().get(5)));
     }
 
@@ -136,7 +137,7 @@ class SetupImporterTest {
         var profile = new SetupImporter(MAPPER, REFS, Map.of("Speakers", "{0.0.0.00000000}.{id}")::get)
                 .apply(PRO, text, "Mixer", false, () -> LightingConfig.createAllColor("#000000"));
 
-        assertEquals("{0.0.0.00000000}.{id}", MAPPER.valueToTree(profile.getDialData().get(0)).at("/commands/0/deviceId").asText());
+        assertEquals("{0.0.0.00000000}.{id}", MAPPER.valueToTree(profile.getDialData().get(0)).at("/commands/0/deviceId").asString(""));
     }
 
     @Test
@@ -156,7 +157,7 @@ class SetupImporterTest {
 
         var profile = apply(device, text, false);
 
-        assertEquals(8, MAPPER.valueToTree(profile.getButtonData().get(3)).at("/commands/0/control").asInt());
+        assertEquals(8, MAPPER.valueToTree(profile.getButtonData().get(3)).at("/commands/0/control").asInt(0));
     }
 
     @Test
@@ -167,7 +168,7 @@ class SetupImporterTest {
 
         var profile = apply(PRO, export.json(), false);
 
-        assertEquals("stop", MAPPER.valueToTree(profile.getButtonData().get(2)).at("/commands/0/button").asText());
+        assertEquals("stop", MAPPER.valueToTree(profile.getButtonData().get(2)).at("/commands/0/button").asString(""));
     }
 
     @Test
@@ -203,8 +204,8 @@ class SetupImporterTest {
 
         var profile = IMPORTER.apply(PRO, export.json(), "Mixer", false, () -> LightingConfig.createAllColor("#000000"), c -> c.id() + "-2");
 
-        assertEquals("soft-2", MAPPER.valueToTree(profile.getDialData().get(1)).at("/commands/0/dialParams/curve").asText());
-        assertEquals("soft-2", MAPPER.valueToTree(profile.getBanks().get(1)).at("/banks/0/dialData/commands/0/dialParams/curve").asText());
+        assertEquals("soft-2", MAPPER.valueToTree(profile.getDialData().get(1)).at("/commands/0/dialParams/curve").asString(""));
+        assertEquals("soft-2", MAPPER.valueToTree(profile.getBanks().get(1)).at("/banks/0/dialData/commands/0/dialParams/curve").asString(""));
     }
 
     private static NotificationAlert alert(AlertTrigger trigger, String app, String id) {

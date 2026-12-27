@@ -18,19 +18,19 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.ServerWebSocket;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Drives {@link ObsWebSocketClient} against an in-process fake OBS WebSocket 5 server that validates
  * requests the way obs-websocket does.
  */
 class ObsWebSocketClientTest {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
     private static final String PASSWORD = "secret";
     private static final String SALT = "c2FsdA==";
     private static final String CHALLENGE = "Y2hhbGxlbmdl";
@@ -77,9 +77,9 @@ class ObsWebSocketClientTest {
         client.setSourceVolume("Desktop Audio", 0);
 
         var sets = awaitRequests("SetInputVolume", 3);
-        assertEquals(0.0, sets.get(0).path("inputVolumeDb").asDouble(), 1e-6);
-        assertEquals(-48.5, sets.get(1).path("inputVolumeDb").asDouble(), 1e-6);
-        assertEquals(-97.0, sets.get(2).path("inputVolumeDb").asDouble(), 1e-6);
+        assertEquals(0.0, sets.get(0).path("inputVolumeDb").asDouble(0), 1e-6);
+        assertEquals(-48.5, sets.get(1).path("inputVolumeDb").asDouble(0), 1e-6);
+        assertEquals(-97.0, sets.get(2).path("inputVolumeDb").asDouble(0), 1e-6);
     }
 
     @Test
@@ -155,7 +155,7 @@ class ObsWebSocketClientTest {
 
         assertEquals(new ObsOutput.State(true, false), changes.get(ObsOutput.stream), "a pushed state change");
         assertEquals(new ObsOutput.State(true, true), changes.get(ObsOutput.record), "a paused recording still runs, though OBS pushes it as inactive");
-        assertTrue((identified.getFirst().path("eventSubscriptions").asInt() & (1 << 6)) != 0, "subscribed to outputs");
+        assertTrue((identified.getFirst().path("eventSubscriptions").asInt(0) & (1 << 6)) != 0, "subscribed to outputs");
         var states = c.getOutputStates();
         assertEquals(new ObsOutput.State(true, true), states.get(ObsOutput.record));
         assertFalse(states.containsKey(ObsOutput.replayBuffer), "an output OBS refuses to report is left out");
@@ -177,7 +177,7 @@ class ObsWebSocketClientTest {
 
         assertEquals("Game", scene.get());
         assertEquals(50, volumes.get("Mic/Aux"), "0-100, as a dial sets it");
-        assertTrue((identified.getFirst().path("eventSubscriptions").asInt() & (1 << 2)) != 0, "subscribed to scenes");
+        assertTrue((identified.getFirst().path("eventSubscriptions").asInt(0) & (1 << 2)) != 0, "subscribed to scenes");
         assertEquals(new ObsWebSocketClient.Scenes("Game", List.of("Pause", "Game")), c.getSceneState());
         assertEquals(java.util.Map.of("Desktop Audio", 100, "Mic/Aux", 0), c.getSourceVolumes());
         assertEquals(3_723_000, c.getDuration(ObsOutput.record));
@@ -216,7 +216,7 @@ class ObsWebSocketClientTest {
         List<JsonNode> matching = List.of();
         for (var i = 0; i < 250; i++) {
             synchronized (requests) {
-                matching = requests.stream().filter(r -> type.equals(r.path("requestType").asText())).map(r -> r.path("requestData")).toList();
+                matching = requests.stream().filter(r -> type.equals(r.path("requestType").asString(""))).map(r -> r.path("requestData")).toList();
             }
             if (matching.size() >= count) {
                 return matching;
@@ -244,9 +244,9 @@ class ObsWebSocketClientTest {
         ws.textMessageHandler(text -> {
             try {
                 var msg = MAPPER.readTree(text);
-                switch (msg.path("op").asInt()) {
+                switch (msg.path("op").asInt(0)) {
                     case 1 -> {
-                        if (authRequired && !expectedAuth().equals(msg.path("d").path("authentication").asText())) {
+                        if (authRequired && !expectedAuth().equals(msg.path("d").path("authentication").asString(""))) {
                             ws.close((short) 4009, "Authentication failed.");
                             return;
                         }
@@ -271,10 +271,10 @@ class ObsWebSocketClientTest {
 
     private void respond(ServerWebSocket ws, JsonNode req) {
         requests.add(req);
-        var type = req.path("requestType").asText();
+        var type = req.path("requestType").asString("");
         var data = req.path("requestData");
         var resp = MAPPER.createObjectNode().put("op", 7);
-        var d = resp.putObject("d").put("requestType", type).put("requestId", req.path("requestId").asText());
+        var d = resp.putObject("d").put("requestType", type).put("requestId", req.path("requestId").asString(""));
         var status = d.putObject("requestStatus");
         switch (type) {
             case "GetInputList" -> {
@@ -295,7 +295,7 @@ class ObsWebSocketClientTest {
             }
             case "GetInputVolume" -> {
                 status.put("result", true).put("code", 100);
-                d.putObject("responseData").put("inputVolumeDb", data.path("inputName").asText().startsWith("Mic") ? -100 : 0);
+                d.putObject("responseData").put("inputVolumeDb", data.path("inputName").asString("").startsWith("Mic") ? -100 : 0);
             }
             case "GetReplayBufferStatus" -> status.put("result", false).put("code", 604).put("comment", "Replay buffer is not enabled.");
             case "SetInputVolume" -> {

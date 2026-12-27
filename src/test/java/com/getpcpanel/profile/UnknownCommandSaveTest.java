@@ -5,11 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.command.CommandUnknown;
 import com.getpcpanel.integration.program.command.CommandRun;
+
+import tools.jackson.databind.ObjectMapper;
 
 /** Actions written by a newer build, holding a command this build does not know, load and keep that command. */
 class UnknownCommandSaveTest {
@@ -30,7 +31,7 @@ class UnknownCommandSaveTest {
 
         var rewritten = mapper.readTree(mapper.writeValueAsString(read));
         assertEquals(mapper.readTree(NEWER_COMMAND), rewritten.at("/commands/0"));
-        assertEquals("program.run", rewritten.at("/commands/1/_type").asText());
+        assertEquals("program.run", rewritten.at("/commands/1/_type").asString(""));
     }
 
     @Test

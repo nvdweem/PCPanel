@@ -21,11 +21,12 @@ import com.getpcpanel.util.io.PcPanelRoot;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The MIDI templates the app knows: built-in ones shipped as resources (listed in {@code index.json}, since a native
@@ -109,9 +110,9 @@ public class MidiTemplateRegistry {
             return List.of();
         }
         try {
-            return new ObjectMapper().readValue(index, new TypeReference<List<String>>() {
+            return JsonMapper.builderWithJackson2Defaults().build().readValue(index, new TypeReference<List<String>>() {
             });
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             log.warn("Cannot read the built-in MIDI template index: {}", e.toString());
             return List.of();
         }

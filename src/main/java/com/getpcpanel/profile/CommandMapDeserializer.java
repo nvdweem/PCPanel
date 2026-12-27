@@ -1,20 +1,11 @@
 package com.getpcpanel.profile;
 
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import javax.annotation.Nonnull;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.ValueNode;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.Command;
@@ -24,14 +15,25 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.EntryStream;
 import one.util.streamex.IntStreamEx;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ValueNode;
 
 @Log4j2
 @RequiredArgsConstructor
-public class CommandMapDeserializer extends JsonDeserializer<Map<Integer, Commands>> {
-    private final ObjectMapper mapper = new ObjectMapper();
+public class CommandMapDeserializer extends ValueDeserializer<Map<Integer, Commands>> {
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Override
-    public Map<Integer, Commands> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+    public Map<Integer, Commands> deserialize(JsonParser p, DeserializationContext ctxt) {
         if (p.currentToken() == JsonToken.START_ARRAY) {
             return readOldFormat(p);
         }
@@ -49,7 +51,7 @@ public class CommandMapDeserializer extends JsonDeserializer<Map<Integer, Comman
                 var result = ctxt.<Map<Integer, Command>>readTreeAsValue(tree, mapper.constructType(oldType));
                 SaveService.encounterOldVersion("1.6");
                 return convertMapToMapWithCommands(result);
-            } catch (IOException ex) {
+            } catch (JacksonException ex) {
                 log.error("Unable to read old format", ex);
                 log.error("And unable to read new format", e);
             }
@@ -63,12 +65,12 @@ public class CommandMapDeserializer extends JsonDeserializer<Map<Integer, Comman
     }
 
     @Nonnull
-    private Map<Integer, Commands> readOldFormat(@Nonnull JsonParser p) throws IOException {
+    private Map<Integer, Commands> readOldFormat(@Nonnull JsonParser p) {
         var result = new HashMap<Integer, Commands>();
-        var arr = p.getCodec().readTree(p);
+        var arr = p.<JsonNode>readValueAsTree();
         IntStreamEx.range(arr.size())
                    .mapToEntry(t -> t, arr::get)
-                   .mapValues(tn -> IntStreamEx.range(tn.size()).mapToObj(tn::get).select(ValueNode.class).map(ValueNode::asText).toArray(String[]::new))
+                   .mapValues(tn -> IntStreamEx.range(tn.size()).mapToObj(tn::get).select(ValueNode.class).map(n -> n.asString("")).toArray(String[]::new))
                    .mapValues(CommandConverter::convert)
                    .nonNullValues()
                    .mapValues(cmd -> new Commands(List.of(cmd), CommandsType.allAtOnce))

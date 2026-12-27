@@ -1,10 +1,12 @@
 package com.getpcpanel.integration.volume.platform;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Reserve;
 
 /** Where playback can't be seen: nothing plays. */
-@DefaultBean
+@Reserve
+@Priority(0)
 @ApplicationScoped
 class NoPlaybackGate implements PlaybackGate {
     @Override

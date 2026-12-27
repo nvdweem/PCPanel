@@ -11,12 +11,13 @@ import java.util.function.Function;
 import java.util.function.IntFunction;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.commands.meta.ControlReference;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Translates the {@link ControlReference} fields of serialized commands between this install's indices and control ids. */
 public final class ControlReferences {
@@ -63,8 +64,8 @@ public final class ControlReferences {
         var removed = new int[1];
         walk(tree, (command, field) -> {
             var value = command.get(field);
-            if (value != null && value.isInt() && value.asInt() >= 0) {
-                var id = idOf.apply(value.asInt());
+            if (value != null && value.isInt() && value.asInt(0) >= 0) {
+                var id = idOf.apply(value.asInt(0));
                 if (id == null) {
                     removed[0]++;
                     return false;
@@ -84,12 +85,12 @@ public final class ControlReferences {
         var unresolved = new ArrayList<String>();
         walk(tree, (command, field) -> {
             var value = command.get(field);
-            if (value == null || !value.isTextual()) {
+            if (value == null || !value.isString()) {
                 return true;
             }
-            var index = indexOf.apply(value.asText());
+            var index = indexOf.apply(value.asString(""));
             if (index == null) {
-                unresolved.add(value.asText());
+                unresolved.add(value.asString(""));
                 return false;
             }
             command.put(field, index.intValue());
@@ -106,7 +107,7 @@ public final class ControlReferences {
     private boolean walk(JsonNode node, FieldVisitor visitor) {
         var keep = true;
         if (node instanceof ObjectNode object) {
-            var type = object.path("_type").asText(null);
+            var type = object.path("_type").asString(null);
             var command = type == null ? null : typeById.get(type);
             var fields = command == null ? null : fieldsByType.get(command);
             if (fields != null) {
@@ -115,7 +116,7 @@ public final class ControlReferences {
                 }
             }
             var names = new ArrayList<String>();
-            object.fieldNames().forEachRemaining(names::add);
+            object.propertyNames().forEach(names::add);
             for (var name : names) {
                 walk(object.get(name), visitor);
             }

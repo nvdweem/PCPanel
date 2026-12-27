@@ -42,12 +42,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.opentest4j.TestAbortedException;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.CommandModule;
 import com.getpcpanel.commands.CommandSubtypeRegistrar;
 
 import jakarta.ws.rs.core.Response;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * REST serialization smoke: catches "compiles but 500s at serialization" wiring breaks across the

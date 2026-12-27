@@ -14,11 +14,11 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 
 import io.quarkus.arc.properties.IfBuildProperty;
 import lombok.SneakyThrows;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Plain-REST mirror of every MCP tool, under {@code /api/mcp/*} on the existing localhost server

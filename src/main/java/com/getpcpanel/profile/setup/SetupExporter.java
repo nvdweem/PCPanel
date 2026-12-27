@@ -16,11 +16,6 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileBanks;
@@ -30,6 +25,11 @@ import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
 import com.getpcpanel.profile.setup.dto.SetupExport;
 import com.getpcpanel.report.ProfileRedactor;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 /**
  * Writes a profile as a setup others can import. What is personal stays home: credentials (secret-named fields, secret
@@ -93,7 +93,7 @@ public class SetupExporter {
             review.add("left out " + unnamed + (unnamed == 1 ? " action" : " actions") + " naming a control this device has no name for");
         }
         var discordNames = new TreeSet<String>();
-        controls.fields().forEachRemaining(control -> clean(control.getKey(), control.getValue(), options.keepDiscord(), endpointName, review, discordNames));
+        controls.properties().forEach(control -> clean(control.getKey(), control.getValue(), options.keepDiscord(), endpointName, review, discordNames));
 
         var setup = mapper.createObjectNode();
         setup.put("formatVersion", FORMAT_VERSION);
@@ -109,7 +109,7 @@ public class SetupExporter {
         setup.set("controls", controls);
         var used = Stream.concat(
                 profile.getKnobSettings().values().stream().filter(Objects::nonNull).map(KnobSetting::getCurve).filter(Objects::nonNull),
-                controls.findValues(DIAL_PARAMS).stream().map(params -> params.path("curve")).filter(JsonNode::isTextual).map(JsonNode::asText)).collect(Collectors.toSet());
+                controls.findValues(DIAL_PARAMS).stream().map(params -> params.path("curve")).filter(JsonNode::isString).map(JsonNode::stringValue)).collect(Collectors.toSet());
         var curves = options.curves().stream().filter(c -> c != null && used.contains(c.id())).toList();
         if (!curves.isEmpty()) {
             setup.set("curves", mapper.valueToTree(curves));
@@ -151,7 +151,7 @@ public class SetupExporter {
                 }
                 ObjectNode node = mapper.valueToTree(alert.withId(null).withTarget(null));
                 var empty = new ArrayList<String>();
-                node.fields().forEachRemaining(field -> {
+                node.properties().forEach(field -> {
                     if (field.getValue().isNull()) {
                         empty.add(field.getKey());
                     }
@@ -205,8 +205,8 @@ public class SetupExporter {
         if (node instanceof ArrayNode array) {
             for (var i = array.size() - 1; i >= 0; i--) {
                 var element = array.get(i);
-                if (element.isTextual() && ENDPOINT_ID.matcher(element.asText()).find()) {
-                    array.set(i, TextNode.valueOf(nameEndpoints(control, element.asText(), endpointName, review)));
+                if (element.isString() && ENDPOINT_ID.matcher(element.asString("")).find()) {
+                    array.set(i, StringNode.valueOf(nameEndpoints(control, element.asString(""), endpointName, review)));
                 } else if (element instanceof ObjectNode command && !keepDiscord && namesDiscordMember(command)) {
                     review.add(control + ": left out a Discord action naming a member or channel");
                     array.remove(i);
@@ -219,14 +219,14 @@ public class SetupExporter {
         if (!(node instanceof ObjectNode object)) {
             return;
         }
-        var type = object.path("_type").asText("");
+        var type = object.path("_type").asString("");
         if ("output.http-request".equals(type)) {
             CommandSecrets.cleanRequest(object);
         }
         reviewCommand(control, type, object, review);
         if (type.toLowerCase(Locale.ROOT).contains("discord")) {
             DISCORD_PERSONAL.forEach(f -> {
-                var value = object.path(f).asText("");
+                var value = object.path(f).asString("");
                 if (!DISCORD_SENTINELS.contains(value)) {
                     discordNames.add(value);
                 }
@@ -236,28 +236,28 @@ public class SetupExporter {
             object.remove("server");
         }
         var names = new ArrayList<String>();
-        object.fieldNames().forEachRemaining(names::add);
+        object.propertyNames().forEach(names::add);
         var audio = isAudioCommand(type);
         for (var name : names) {
             var value = object.get(name);
             if (audio && !name.endsWith("Name")) { // a device id of another platform (a PulseAudio sink) as its device's name
-                if (value.isTextual() && !ENDPOINT_ID.matcher(value.asText()).find() && endpointName.apply(value.asText()) != null) {
-                    object.put(name, endpointName.apply(value.asText()));
+                if (value.isString() && !ENDPOINT_ID.matcher(value.asString("")).find() && endpointName.apply(value.asString("")) != null) {
+                    object.put(name, endpointName.apply(value.asString("")));
                     continue;
                 }
                 if (value instanceof ArrayNode list) {
                     for (var i = 0; i < list.size(); i++) {
                         var element = list.get(i);
-                        if (element.isTextual() && !ENDPOINT_ID.matcher(element.asText()).find() && endpointName.apply(element.asText()) != null) {
-                            list.set(i, TextNode.valueOf(endpointName.apply(element.asText())));
+                        if (element.isString() && !ENDPOINT_ID.matcher(element.asString("")).find() && endpointName.apply(element.asString("")) != null) {
+                            list.set(i, StringNode.valueOf(endpointName.apply(element.asString(""))));
                         }
                     }
                 }
             }
-            if (value.isTextual() && ProfileRedactor.SECRET_FIELD.matcher(name).matches()) {
+            if (value.isString() && ProfileRedactor.SECRET_FIELD.matcher(name).matches()) {
                 object.remove(name);
-            } else if (value.isTextual() && ENDPOINT_ID.matcher(value.asText()).find()) {
-                object.set(name, TextNode.valueOf(nameEndpoints(control, value.asText(), endpointName, review)));
+            } else if (value.isString() && ENDPOINT_ID.matcher(value.asString("")).find()) {
+                object.set(name, StringNode.valueOf(nameEndpoints(control, value.asString(""), endpointName, review)));
             } else {
                 clean(control, value, keepDiscord, endpointName, review, discordNames);
             }
@@ -283,22 +283,22 @@ public class SetupExporter {
     }
 
     private static boolean namesDiscordMember(ObjectNode command) {
-        if (!command.path("_type").asText("").toLowerCase(Locale.ROOT).contains("discord")) {
+        if (!command.path("_type").asString("").toLowerCase(Locale.ROOT).contains("discord")) {
             return false;
         }
-        return DISCORD_PERSONAL.stream().anyMatch(f -> !DISCORD_SENTINELS.contains(command.path(f).asText("")));
+        return DISCORD_PERSONAL.stream().anyMatch(f -> !DISCORD_SENTINELS.contains(command.path(f).asString("")));
     }
 
     private static void reviewCommand(String control, String type, ObjectNode command, List<String> review) {
         switch (type) {
-            case "program.run" -> review.add(control + ": runs " + command.path("command").asText(""));
-            case "program.shortcut" -> review.add(control + ": opens " + command.path("shortcut").asText(""));
-            case "output.http-request" -> review.add(control + ": sends " + command.path("method").asText("") + " " + command.path("url").asText("")
-                                                     + excerpt(command.path("body").asText("")));
-            case "mqtt.publish" -> review.add(control + ": publishes" + excerpt(command.path("payload").asText("")) + " to MQTT topic " + command.path("topic").asText(""));
-            case "homeassistant.action", "homeassistant.value" -> review.add(control + ": runs Home Assistant" + excerpt(command.path("action").asText("")));
-            case "keyboard.keystroke" -> review.add(control + ": types" + excerpt(command.path("keystroke").asText("") + " " + command.path("text").asText("")));
-            case "osc.send" -> review.add(control + ": sends OSC " + command.path("address").asText(""));
+            case "program.run" -> review.add(control + ": runs " + command.path("command").asString(""));
+            case "program.shortcut" -> review.add(control + ": opens " + command.path("shortcut").asString(""));
+            case "output.http-request" -> review.add(control + ": sends " + command.path("method").asString("") + " " + command.path("url").asString("")
+                                                     + excerpt(command.path("body").asString("")));
+            case "mqtt.publish" -> review.add(control + ": publishes" + excerpt(command.path("payload").asString("")) + " to MQTT topic " + command.path("topic").asString(""));
+            case "homeassistant.action", "homeassistant.value" -> review.add(control + ": runs Home Assistant" + excerpt(command.path("action").asString("")));
+            case "keyboard.keystroke" -> review.add(control + ": types" + excerpt(command.path("keystroke").asString("") + " " + command.path("text").asString("")));
+            case "osc.send" -> review.add(control + ": sends OSC " + command.path("address").asString(""));
             default -> {
             }
         }

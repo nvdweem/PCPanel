@@ -9,13 +9,15 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.device.command.CommandBrightness;
 import com.getpcpanel.integration.device.command.DeviceCommandModule;
 import com.getpcpanel.integration.voicemeeter.command.CommandVoiceMeeterAdvanced;
 import com.getpcpanel.integration.voicemeeter.command.VoiceMeeterCommandModule;
+
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Validates {@link CommandSubtypeRegistrar}: it turns the {@link CommandModule} contributions into
@@ -25,12 +27,14 @@ import com.getpcpanel.integration.voicemeeter.command.VoiceMeeterCommandModule;
  */
 @DisplayName("CommandSubtypeRegistrar wiring + backwards compatibility")
 class CommandSubtypeRegistrarTest {
-    private final ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private final ObjectMapper mapper;
 
     {
         var registrar = new CommandSubtypeRegistrar();
         registrar.modules = List.of(new DeviceCommandModule(), new VoiceMeeterCommandModule());
-        registrar.customize(mapper);
+        var builder = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        registrar.customize(builder);
+        mapper = builder.build();
     }
 
     @Test

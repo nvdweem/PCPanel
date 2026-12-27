@@ -22,9 +22,6 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.Json;
 import com.getpcpanel.StubBeans;
@@ -66,6 +63,9 @@ import com.getpcpanel.profile.setup.SetupService;
 import com.getpcpanel.profile.setup.dto.SetupPreview;
 
 import jakarta.enterprise.event.Event;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @ResourceLock("cdi")
 class AgentEditorTest {
@@ -214,17 +214,17 @@ class AgentEditorTest {
     void addsChangesMovesAndRemovesActions() {
         assertNull(sut.addAction(AGENT, at("knob0", Slot.turn), json(VOLUME), null).request());
         sut.addAction(AGENT, at("knob0", Slot.turn), json("{'_type':'volume.focus'}"), 0);
-        assertEquals("volume.focus", seen("knob0", Slot.turn).path(0).path("_type").asText());
-        assertEquals("spotify.exe", seen("knob0", Slot.turn).path(1).path("processName").path(0).asText());
+        assertEquals("volume.focus", seen("knob0", Slot.turn).path(0).path("_type").asString(""));
+        assertEquals("spotify.exe", seen("knob0", Slot.turn).path(1).path("processName").path(0).asString(""));
 
         sut.changeAction(AGENT, at("knob0", Slot.turn), 1, "volume.process", json("{'dialParams':{'moveEnd':10}}"));
         sut.changeAction(AGENT, at("knob0", Slot.turn), 1, "volume.process", json("{'dialParams':{'moveStart':5}}"));
-        assertEquals(10, seen("knob0", Slot.turn).path(1).path("dialParams").path("moveEnd").asInt(), "what isn't named stays");
-        assertEquals(5, seen("knob0", Slot.turn).path(1).path("dialParams").path("moveStart").asInt());
+        assertEquals(10, seen("knob0", Slot.turn).path(1).path("dialParams").path("moveEnd").asInt(0), "what isn't named stays");
+        assertEquals(5, seen("knob0", Slot.turn).path(1).path("dialParams").path("moveStart").asInt(0));
 
         sut.moveAction(AGENT, at("knob0", Slot.turn), 1, "volume.process", at("slider2", Slot.turn), null);
         assertEquals(1, seen("knob0", Slot.turn).size());
-        assertEquals("spotify.exe", seen("slider2", Slot.turn).path(0).path("processName").path(0).asText());
+        assertEquals("spotify.exe", seen("slider2", Slot.turn).path(0).path("processName").path(0).asString(""));
 
         sut.removeAction(AGENT, at("knob0", Slot.turn), 0, "volume.focus");
         assertEquals(0, seen("knob0", Slot.turn).size());
@@ -251,7 +251,7 @@ class AgentEditorTest {
 
         requests.answer(change.request(), new AgentRequests.Answer(true, false, false));
         assertEquals("done", requests.outcome(AGENT, change.request()).state());
-        assertEquals("calc", seen("knob0", Slot.press).path(0).path("command").asText());
+        assertEquals("calc", seen("knob0", Slot.press).path(0).path("command").asString(""));
     }
 
     @Test
@@ -302,8 +302,8 @@ class AgentEditorTest {
         assertTrue(fails(() -> sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'url':'http://other'}"))).contains("url"));
         requests.answer(sut.changeAction(AGENT, at("knob0", Slot.press), 0, "output.http-request", json("{'method':'POST'}")).request(), new AgentRequests.Answer(true, false, false));
         var stored = sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0);
-        assertEquals("POST", stored.path("method").asText());
-        assertTrue(stored.path("headers").asText().contains("Bearer abc"), "kept as it was");
+        assertEquals("POST", stored.path("method").asString(""));
+        assertTrue(stored.path("headers").asString("").contains("Bearer abc"), "kept as it was");
     }
 
     private String conditions(String control, boolean every, String... lines) {
@@ -326,8 +326,8 @@ class AgentEditorTest {
         assertEquals("obs.streaming", own.getFirst().condition());
         assertTrue(own.get(1).disabled());
         assertEquals("whatsie", device().notificationsOf("logo").getFirst().app());
-        assertEquals("obs.streaming", listsOf("pro", "slider1").path("conditions").path(0).path("condition").asText());
-        assertEquals("BLINK", listsOf("pro", "logo").path("conditionsOnEveryProfile").path(0).path("effect").asText());
+        assertEquals("obs.streaming", listsOf("pro", "slider1").path("conditions").path(0).path("condition").asString(""));
+        assertEquals("BLINK", listsOf("pro", "logo").path("conditionsOnEveryProfile").path(0).path("effect").asString(""));
 
         var id = own.getFirst().id();
         conditions("slider1", false, "{'trigger':'CONDITION','condition':'muted','color':'#0000FF'}", "{'trigger':'CONDITION','condition':'obs.streaming','color':'#00FF00'}");
@@ -348,7 +348,7 @@ class AgentEditorTest {
         var button = "x:" + kinds.stream().filter(i -> "button".equals(i.kind())).findFirst().orElseThrow().controlId();
 
         conditions(display, false, "{'trigger':'CONDITION','condition':'audio.target.muted','text':'Muted'}");
-        assertEquals("Muted", listsOf("x", display.substring(2)).path("conditions").path(0).path("text").asText());
+        assertEquals("Muted", listsOf("x", display.substring(2)).path("conditions").path(0).path("text").asString(""));
 
         assertTrue(fails(() -> conditions(display, false, "{'trigger':'CONDITION','condition':'muted'}")).contains("text"));
         assertTrue(fails(() -> conditions(display, false, "{'trigger':'MUTED','text':'x'}")).contains("audio.target.muted"));
@@ -379,8 +379,8 @@ class AgentEditorTest {
     void controlsAreNamedByTheirId() {
         sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'volume.choose-app','control':'slider1'}"), null);
 
-        assertEquals("slider1", seen("knob0", Slot.press).path(0).path("control").asText());
-        assertEquals(6, sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0).path("control").asInt());
+        assertEquals("slider1", seen("knob0", Slot.press).path(0).path("control").asString(""));
+        assertEquals(6, sut.text().stored(Slot.press.of(profile("Main"), 0)).path("commands").path(0).path("control").asInt(0));
         assertTrue(fails(() -> sut.addAction(AGENT, at("knob0", Slot.press), json("{'_type':'volume.choose-app','control':'nope'}"), null)).contains("nope"));
     }
 
@@ -394,7 +394,7 @@ class AgentEditorTest {
         var banks = profile("Main").getBanks().get(0);
         assertEquals("Music", banks.getBanks().getFirst().getName());
         assertEquals(1, banks.getBanks().getFirst().getDialData().getCommands().size());
-        assertEquals("volume.process", seen("knob0", Slot.turn).path(0).path("_type").asText());
+        assertEquals("volume.process", seen("knob0", Slot.turn).path(0).path("_type").asString(""));
 
         sut.renameBank("pro", "Main", "Music", "Tunes");
         assertEquals("Tunes", profile("Main").getBanks().get(0).getBanks().getFirst().getName());
@@ -439,11 +439,11 @@ class AgentEditorTest {
     @Test
     void anActionTakesACurveOfItsOwn() {
         sut.addAction(AGENT, at("knob0", Slot.turn), json("{'_type':'volume.focus','dialParams':{'curve':'logarithmic'}}"), 0);
-        assertEquals("logarithmic", seen("knob0", Slot.turn).path(0).path("dialParams").path("curve").asText());
+        assertEquals("logarithmic", seen("knob0", Slot.turn).path(0).path("dialParams").path("curve").asString(""));
 
         assertTrue(fails(() -> sut.changeAction(AGENT, at("knob0", Slot.turn), 0, "volume.focus", json("{'dialParams':{'curve':'nope'}}"))).contains("nope"));
         sut.changeAction(AGENT, at("knob0", Slot.turn), 0, "volume.focus", json("{'dialParams':{'curve':''}}"));
-        assertTrue(seen("knob0", Slot.turn).path(0).path("dialParams").path("curve").asText("").isEmpty());
+        assertTrue(seen("knob0", Slot.turn).path(0).path("dialParams").path("curve").asString("").isEmpty());
     }
 
     @Test
@@ -468,9 +468,9 @@ class AgentEditorTest {
         assertEquals(70, lights.getGlobalBrightness());
         assertEquals("#FF0000", lights.knobConfigs()[1].getColor1());
         var shown = lighting.show(sut.catalog(), places.find("pro", "Main"));
-        assertEquals(200, shown.path("lights").path("logo").path("hue").asInt());
-        assertEquals(255, shown.path("lights").path("logo").path("brightness").asInt(), "an animated logo isn't dark");
-        assertEquals(125, shown.path("rainbowPhaseShift").asInt());
+        assertEquals(200, shown.path("lights").path("logo").path("hue").asInt(0));
+        assertEquals(255, shown.path("lights").path("logo").path("brightness").asInt(0), "an animated logo isn't dark");
+        assertEquals(125, shown.path("rainbowPhaseShift").asInt(0));
 
         sut.setLighting("pro", "Game", json("{'lightingMode':'ALL_COLOR','allColor':'#00FF00'}"));
         assertEquals("#00FF00", profile("Game").lightingConfig().allColor());

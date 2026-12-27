@@ -14,7 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Guards the one-write-at-a-time rule of {@link WebSocket}: {@code sendText} rejects a message issued
@@ -28,7 +29,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * dial is turned, where a dropped write is a movement Wave Link never hears about.
  */
 class WaveLinkSendQueueTest {
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     /** The listener only needs a client for the liveness hooks and the listener fan-out. */
     private static final class TestClient extends WaveLinkClientImpl {
@@ -170,7 +171,7 @@ class WaveLinkSendQueueTest {
 
     private String methodOf(String sent) {
         try {
-            return mapper.readTree(sent).get("method").asText();
+            return mapper.readTree(sent).get("method").asString("");
         } catch (Exception e) {
             throw new IllegalStateException("not a JSON-RPC message: " + sent, e);
         }
@@ -179,7 +180,7 @@ class WaveLinkSendQueueTest {
     /** The reply Wave Link would send for a request, keyed on its method. */
     private String responseTo(String sent) throws Exception {
         var node = mapper.readTree(sent);
-        var result = switch (node.get("method").asText()) {
+        var result = switch (node.get("method").asString("")) {
             case "getApplicationInfo" -> """
                     {"appID":"EWL","operatingSystem":"windows","name":"Elgato Wave Link","version":"3.2.8.3928","build":"3928","interfaceRevision":"2"}""";
             case "getInputDevices" -> "{\"inputDevices\":[]}";
@@ -189,6 +190,6 @@ class WaveLinkSendQueueTest {
             case "setSubscription" -> "{\"focusedAppChanged\":{\"isEnabled\":true}}";
             default -> "{}";
         };
-        return "{\"jsonrpc\":\"2.0\",\"id\":" + node.get("id").asLong() + ",\"result\":" + result + "}";
+        return "{\"jsonrpc\":\"2.0\",\"id\":" + node.get("id").asLong(0) + ",\"result\":" + result + "}";
     }
 }

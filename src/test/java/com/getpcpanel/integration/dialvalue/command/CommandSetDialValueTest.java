@@ -13,7 +13,6 @@ import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
@@ -28,6 +27,7 @@ import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.template.TemplateScope;
+import tools.jackson.databind.ObjectMapper;
 
 class CommandSetDialValueTest {
     private ObjectMapper mapper;

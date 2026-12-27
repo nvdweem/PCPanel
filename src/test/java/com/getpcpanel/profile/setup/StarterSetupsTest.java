@@ -14,8 +14,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.provider.deej.DeejSerialProvider;
@@ -26,6 +24,9 @@ import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.profile.dto.LightingConfig;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /** Every setup that ships applies on its kind of device, with every control and action it names. */
 class StarterSetupsTest {
@@ -64,7 +65,7 @@ class StarterSetupsTest {
     void appliesOnItsDevice(String file) throws IOException {
         var text = resource(file);
         var tree = MAPPER.readTree(text);
-        var device = deviceFor(tree.path("target").asText());
+        var device = deviceFor(tree.path("target").asString(""));
 
         var preview = IMPORTER.preview(device, text);
         var profile = IMPORTER.apply(device, text, "Starter", true, () -> LightingConfig.createAllColor("#000000"));

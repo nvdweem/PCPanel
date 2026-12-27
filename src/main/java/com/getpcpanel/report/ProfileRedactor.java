@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.profile.Save;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Renders the user's configuration as JSON with every credential blanked, so a profile attached to a
@@ -50,7 +50,7 @@ public class ProfileRedactor {
         if (node instanceof ObjectNode object) {
             // Snapshot the names: the loop replaces values on the node it is walking.
             var names = new ArrayList<String>();
-            object.fieldNames().forEachRemaining(names::add);
+            object.propertyNames().forEach(names::add);
             for (var name : names) {
                 var value = object.get(name);
                 if (isSecret(name) && isSet(value)) {
@@ -70,6 +70,6 @@ public class ProfileRedactor {
 
     /** A null or empty value carries nothing to hide, and its absence is itself diagnostic. */
     private static boolean isSet(JsonNode value) {
-        return value != null && !value.isNull() && !(value.isTextual() && value.asText().isEmpty());
+        return value != null && !value.isNull() && !(value.isString() && value.asString("").isEmpty());
     }
 }

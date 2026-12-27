@@ -19,14 +19,14 @@ import javax.annotation.Nullable;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.platform.WindowsBuild;
 import com.getpcpanel.util.os.ProcessHelper;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The Start menu's shortcuts, the user's and all users', that start a program, and the Microsoft Store apps. A Store
@@ -102,9 +102,9 @@ public class WindowsInstalledApps implements InstalledAppScanner {
             return apps;
         }
         for (var node : json) {
-            var name = node.path("name").asText("");
-            var id = node.path("id").asText("");
-            var exe = node.path("exe").asText("");
+            var name = node.path("name").asString("");
+            var id = node.path("id").asString("");
+            var exe = node.path("exe").asString("");
             if (name.isBlank() || id.isBlank() || exe.isBlank() || StringUtils.containsIgnoreCase(name, "uninstall")) {
                 continue;
             }

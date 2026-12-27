@@ -8,9 +8,10 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.command.Command;
+
+import tools.jackson.databind.ObjectMapper;
 
 class CommandDisplaysOffTest {
     private ObjectMapper mapper;

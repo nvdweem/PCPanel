@@ -23,7 +23,7 @@
         <start-class>com.getpcpanel.Main</start-class>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
-        <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
+        <quarkus.platform.version>4.0.2.1</quarkus.platform.version>
 
         <maven.build.timestamp.format>yy.ww.WWkkmm</maven.build.timestamp.format>
         <app.version>${project.baseversion}.${github.build}</app.version>
@@ -36,7 +36,7 @@
         <dbus-java.version>5.2.2</dbus-java.version>
         <lombok.version>1.18.48</lombok.version>
         <typescript-generator.version>4.2.1</typescript-generator.version>
-        <mcp-server.version>1.13.1</mcp-server.version>
+        <mcp-server.version>3.0.0.Beta1</mcp-server.version>
         <archunit.version>1.5.1</archunit.version>
 
         <!-- -DskipUnitTests skips the surefire unit tests but keeps the failsafe native integration tests;
@@ -172,12 +172,12 @@
         <dependency>
             <groupId>io.quarkiverse.quinoa</groupId>
             <artifactId>quarkus-quinoa</artifactId>
-            <version>2.9.3</version>
+            <version>4.0.1</version>
         </dependency>
 
         <!-- Jackson -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
@@ -332,7 +332,7 @@
         <!-- Test -->
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-junit5</artifactId>
+            <artifactId>quarkus-junit</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -403,6 +403,7 @@
                 </executions>
                 <configuration>
                     <outputKind>module</outputKind>
+                    <!-- Not jackson3: that takes the toString of an enum, while the app writes its name (SaveFileJson). -->
                     <jsonLibrary>jackson2</jsonLibrary>
                     <outputFileType>implementationFile</outputFileType>
                     <mapEnum>asUnion</mapEnum>

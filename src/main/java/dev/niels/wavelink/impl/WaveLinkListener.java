@@ -13,10 +13,6 @@ import java.util.concurrent.TimeoutException;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.niels.wavelink.IWaveLinkClientEventListener;
 import dev.niels.wavelink.impl.rpc.JsonRpcMessage;
 import dev.niels.wavelink.impl.rpc.JsonRpcResponse;
@@ -31,12 +27,16 @@ import dev.niels.wavelink.impl.rpc.WaveLinkSetSubscription;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Log4j2
 @RequiredArgsConstructor
 public class WaveLinkListener implements Listener {
     private static final long REQUEST_TIMEOUT_MS = 10_000;
-    private final ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     private final Map<Long, PendingRequest> pendingRequests = new ConcurrentHashMap<>();
     private final WaveLinkClientImpl client;
     @Nullable private WebSocket socket;
@@ -104,7 +104,7 @@ public class WaveLinkListener implements Listener {
             log.debug("Received message: {}", fullMessage);
             try {
                 handleMessage(mapper.readValue(fullMessage, JsonRpcMessage.class));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 log.error("Failed to parse JSON-RPC message: {}", fullMessage, e);
             }
         }
@@ -148,7 +148,7 @@ public class WaveLinkListener implements Listener {
             var value = mapper.treeToValue(response.getResult(), pending.resultClass);
             ((CompletableFuture<Object>) pending.future).complete(value);
             log.debug("Successfully handled result for request ID {}", id);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to parse result for request ID {} as {}", id, pending.resultClass.getSimpleName(), e);
             pending.future.completeExceptionally(new RuntimeException("Failed to parse JSON-RPC result", e));
         }

@@ -8,12 +8,12 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.StepReadingSource;
 import com.getpcpanel.commands.StepReadings;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Reads MQTT topics for actions on a control that sends steps: {@code topic\nproperty}, where the property (dots for

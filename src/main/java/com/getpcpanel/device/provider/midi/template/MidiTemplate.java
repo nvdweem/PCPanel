@@ -5,11 +5,13 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A MIDI device template: how to recognize a controller, its controls with the MIDI messages they send and accept,
@@ -23,10 +25,11 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
         Layout layout, @Nullable List<JsonNode> setups, @Nullable Integer mackieStrip) {
     public static final int FORMAT_VERSION = 1;
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .enable(SerializationFeature.INDENT_OUTPUT)
-            .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+            .changeDefaultPropertyInclusion(i -> i.withValueInclusion(JsonInclude.Include.NON_NULL).withContentInclusion(JsonInclude.Include.NON_NULL))
+            .build();
 
     public MidiTemplate {
         controls = controls == null ? List.of() : List.copyOf(controls);
@@ -185,7 +188,7 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
     public static MidiTemplate read(String json) {
         try {
             return MAPPER.readValue(json, MidiTemplate.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Not a MIDI template: " + e.getOriginalMessage(), e);
         }
     }
@@ -193,7 +196,7 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
     public String write() {
         try {
             return MAPPER.writeValueAsString(this);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

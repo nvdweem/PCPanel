@@ -661,11 +661,6 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 }, classNames = {
         // dbus-java looks up the class of a bus error by name; HostMpris recognizes a refused call by it.
         "org.freedesktop.dbus.errors.AccessDenied",
-        // Jackson selects FileSerializer at runtime to serialize a java.io.File field (e.g.
-        // ISndCtrl.RunningApplication.file, returned by GET /api/audio/applications). Its no-arg
-        // constructor must be reflectively instantiable, or the endpoint 500s in the native image with
-        // "FileSerializer has no default constructor" the moment the list is non-empty (works in JVM/dev).
-        "com.fasterxml.jackson.databind.ser.std.FileSerializer",
 
         // Eclipse Paho instantiates its logger reflectively in LoggerFactory.getLogger().
         "org.eclipse.paho.mqttv5.client.logging.JSR47Logger",

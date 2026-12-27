@@ -11,10 +11,6 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.Json;
 import com.getpcpanel.device.DeviceHolder;
@@ -26,6 +22,12 @@ import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig;
 import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig.SINGLE_SLIDER_LABEL_MODE;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.util.io.FileUtil;
+
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.json.JsonMapper;
 
 /** A save holding a Sensor light opens in a version from before the Sensor mode, and reloads as a Sensor light here. */
 class SaveServiceSensorLightTest {
@@ -50,9 +52,9 @@ class SaveServiceSensorLightTest {
         sut.save();
 
         var light = fileKnob();
-        assertEquals("STATIC", light.path("mode").asText());
-        assertTrue(light.at("/sensor/active").asBoolean());
-        assertEquals("hwinfo:1:0:2", light.at("/sensor/sensor").asText());
+        assertEquals("STATIC", light.path("mode").asString(""));
+        assertTrue(light.at("/sensor/active").asBoolean(false));
+        assertEquals("hwinfo:1:0:2", light.at("/sensor/sensor").asString(""));
     }
 
     @Test
@@ -63,7 +65,7 @@ class SaveServiceSensorLightTest {
         knob(sut).set(sensorLight());
         sut.save();
 
-        var old = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        var old = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
         var read = old.treeToValue(fileKnob(), OldKnob.class);
         assertEquals(OldKnob.OldMode.STATIC, read.mode);
         assertEquals("#123456", read.color1);
@@ -96,10 +98,10 @@ class SaveServiceSensorLightTest {
                                                             .setSensor(new SensorLightConfig().setSensor("cpu")));
         sut.save();
 
-        var file = new ObjectMapper().readTree(Files.readString(tmp.resolve("profiles.json")));
+        var file = JsonMapper.builderWithJackson2Defaults().build().readTree(Files.readString(tmp.resolve("profiles.json")));
         var stored = file.at("/devices/dev/profiles/0/lightingConfig/sliderLabelConfigs/0");
-        assertEquals("STATIC", stored.path("mode").asText());
-        assertTrue(stored.at("/sensor/active").asBoolean());
+        assertEquals("STATIC", stored.path("mode").asString(""));
+        assertTrue(stored.at("/sensor/active").asBoolean(false));
 
         var reloaded = saveService();
         reloaded.load();
@@ -115,7 +117,7 @@ class SaveServiceSensorLightTest {
         knob(sut).set(sensorLight().setMode(SINGLE_KNOB_MODE.STATIC));
         sut.save();
 
-        assertFalse(fileKnob().at("/sensor/active").asBoolean());
+        assertFalse(fileKnob().at("/sensor/active").asBoolean(false));
         var reloaded = saveService();
         reloaded.load();
         assertEquals(SINGLE_KNOB_MODE.STATIC, knob(reloaded).getMode());
@@ -141,7 +143,7 @@ class SaveServiceSensorLightTest {
     }
 
     private JsonNode fileKnob() throws Exception {
-        var file = new ObjectMapper().readTree(Files.readString(tmp.resolve("profiles.json")));
+        var file = JsonMapper.builderWithJackson2Defaults().build().readTree(Files.readString(tmp.resolve("profiles.json")));
         return file.at("/devices/dev/profiles/0/lightingConfig/knobConfigs/0");
     }
 

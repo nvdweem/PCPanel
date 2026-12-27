@@ -11,14 +11,16 @@ import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.profile.setup.ControlReferences;
 import com.getpcpanel.util.ValueInterpolator;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * What an agent is told about every action and setting, from {@code agent/fields.json}, and the check of what it sends
@@ -49,7 +51,7 @@ public class ActionCatalog {
         this.references = references;
         try (var in = Thread.currentThread().getContextClassLoader().getResourceAsStream(FILE)) {
             fields = mapper.readTree(in);
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new IllegalStateException("Unable to read " + FILE, e);
         }
         for (var type : types) {
@@ -67,12 +69,12 @@ public class ActionCatalog {
 
     /** One line about action {@code id}. */
     public String about(String id) {
-        return fields.path("actions").path(id).path("about").asText("");
+        return fields.path("actions").path(id).path("about").asString("");
     }
 
     /** When a light following action {@code id} is on; empty for an action without a state, whose light is on while held. */
     public String lights(String id) {
-        return fields.path("actions").path(id).path("lights").asText("");
+        return fields.path("actions").path(id).path("lights").asString("");
     }
 
     /** The fields of action {@code id}, without its {@code _type}. */
@@ -91,7 +93,7 @@ public class ActionCatalog {
 
     private static Map<String, JsonNode> fieldMap(JsonNode node) {
         var result = new LinkedHashMap<String, JsonNode>();
-        node.fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue()));
+        node.properties().forEach(e -> result.put(e.getKey(), e.getValue()));
         return result;
     }
 
@@ -118,9 +120,9 @@ public class ActionCatalog {
         if (!(node instanceof ObjectNode action)) {
             throw new AgentException("An action is an object with a _type and its fields");
         }
-        var id = currentId(action.path(TYPE).asText(null));
+        var id = currentId(action.path(TYPE).asString(null));
         if (id == null) {
-            throw new AgentException("There is no action '" + action.path(TYPE).asText("") + "'; list_actions gives them");
+            throw new AgentException("There is no action '" + action.path(TYPE).asString("") + "'; list_actions gives them");
         }
         if (depth > MAX_DEPTH) {
             throw new AgentException("Actions are nested too deep");
@@ -141,7 +143,7 @@ public class ActionCatalog {
             }
         }
         var names = new ArrayList<String>();
-        action.fieldNames().forEachRemaining(names::add);
+        action.propertyNames().forEach(names::add);
         names.remove(TYPE);
         if (kind == CommandKind.dial) {
             names.remove(TURNING);
@@ -173,7 +175,7 @@ public class ActionCatalog {
         if (!object.isObject()) {
             throw new AgentException(where + " is an object");
         }
-        object.fields().forEachRemaining(e -> {
+        object.properties().forEach(e -> {
             var field = known.get(e.getKey());
             if (field == null) {
                 throw new AgentException(where + " has no field '" + e.getKey() + "'; it has " + String.join(", ", known.keySet()));
@@ -187,30 +189,30 @@ public class ActionCatalog {
         if (value.isNull()) {
             return;
         }
-        switch (field.path("is").asText()) {
+        switch (field.path("is").asString("")) {
             case "text" -> text(value, where);
             case "formula" -> {
                 text(value, where);
-                var problem = value.asText().isBlank() ? null : ValueInterpolator.problem(value.asText());
+                var problem = value.asString("").isBlank() ? null : ValueInterpolator.problem(value.asString(""));
                 must(problem == null, where + " doesn't work: " + problem);
             }
             case "texts" -> list(value, where).forEach(v -> text(v, where));
             case "number" -> number(value, field.path("min"), field.path("max"), where);
             case "yesNo", "flag" -> must(value.isBoolean(), where + " is true or false");
-            case "option" -> must(value.isTextual() && field.path("options").has(value.asText()),
+            case "option" -> must(value.isString() && field.path("options").has(value.asString("")),
                     where + " is one of " + String.join(", ", fieldMap(field.path("options")).keySet()));
             case "color" -> color(value, where);
             case "colors" -> list(value, where).forEach(v -> color(v, where));
-            case "byte" -> must(value.isInt() && value.asInt() >= 0 && value.asInt() <= 255, where + " is a whole number from 0 to 255");
-            case "control" -> must(value.isTextual() || value.isInt() && value.asInt() == -1, where + " is a control's id, or -1 for the control the action is on");
-            case "actions" -> actions(value, "turn".equals(field.path("slot").asText()) ? CommandKind.dial : CommandKind.button, where, depth);
+            case "byte" -> must(value.isInt() && value.asInt(0) >= 0 && value.asInt(0) <= 255, where + " is a whole number from 0 to 255");
+            case "control" -> must(value.isString() || value.isInt() && value.asInt(0) == -1, where + " is a control's id, or -1 for the control the action is on");
+            case "actions" -> actions(value, "turn".equals(field.path("slot").asString("")) ? CommandKind.dial : CommandKind.button, where, depth);
             case "positions" -> list(value, where).forEach(v -> {
                 check(v, group("position"), where, depth);
-                must(v.hasNonNull("start") && v.hasNonNull("end") && v.get("start").asDouble() < v.get("end").asDouble(), where + ": a position starts before it ends");
+                must(v.hasNonNull("start") && v.hasNonNull("end") && v.get("start").asDouble(0) < v.get("end").asDouble(0), where + ": a position starts before it ends");
             });
             case "sensor" -> check(value, group("sensor"), where, depth);
             case "visualizer" -> check(value, group("visualizer"), where, depth);
-            case "sources" -> list(value, where).forEach(v -> must(v.isObject() && List.of("OUTPUT", "INPUT", "APP", "ANY_APP").contains(v.path("kind").asText()),
+            case "sources" -> list(value, where).forEach(v -> must(v.isObject() && List.of("OUTPUT", "INPUT", "APP", "ANY_APP").contains(v.path("kind").asString("")),
                     where + ": kind is OUTPUT, INPUT, APP or ANY_APP"));
             default -> throw new IllegalStateException("Unknown kind of field at " + where);
         }
@@ -221,9 +223,9 @@ public class ActionCatalog {
         if (!(value instanceof ObjectNode object)) {
             throw new AgentException(where + " is an object with commands (a list of actions) and type (allAtOnce or sequential)");
         }
-        object.fieldNames().forEachRemaining(name -> must(List.of("commands", "type").contains(name), where + " has commands and type only"));
+        object.propertyNames().forEach(name -> must(List.of("commands", "type").contains(name), where + " has commands and type only"));
         list(object.path("commands"), where + ".commands").forEach(action -> complete(action, kind, depth + 1));
-        must(!object.hasNonNull("type") || List.of("allAtOnce", "sequential").contains(object.get("type").asText()), where + ".type is allAtOnce or sequential");
+        must(!object.hasNonNull("type") || List.of("allAtOnce", "sequential").contains(object.get("type").asString("")), where + ".type is allAtOnce or sequential");
         if (!object.hasNonNull("type")) {
             object.put("type", "allAtOnce");
         }
@@ -236,17 +238,17 @@ public class ActionCatalog {
     }
 
     private static void text(JsonNode value, String where) {
-        must(value.isTextual(), where + " is text");
-        must(value.asText().length() <= MAX_TEXT, where + " is too long");
+        must(value.isString(), where + " is text");
+        must(value.asString("").length() <= MAX_TEXT, where + " is too long");
     }
 
     private static void color(JsonNode value, String where) {
-        must(value.isTextual() && (value.asText().isEmpty() || COLOR.matcher(value.asText()).matches()), where + " is a color such as #FF8800");
+        must(value.isString() && (value.asString("").isEmpty() || COLOR.matcher(value.asString("")).matches()), where + " is a color such as #FF8800");
     }
 
     private static void number(JsonNode value, JsonNode min, JsonNode max, String where) {
-        var fits = value.isNumber() && (!min.isNumber() || value.asDouble() >= min.asDouble()) && (!max.isNumber() || value.asDouble() <= max.asDouble());
-        must(fits, where + " is a number" + (min.isNumber() && max.isNumber() ? " from " + min.asText() + " to " + max.asText() : ""));
+        var fits = value.isNumber() && (!min.isNumber() || value.asDouble(0) >= min.asDouble(0)) && (!max.isNumber() || value.asDouble(0) <= max.asDouble(0));
+        must(fits, where + " is a number" + (min.isNumber() && max.isNumber() ? " from " + min.asString("") + " to " + max.asString("") : ""));
     }
 
     private static void must(boolean right, String otherwise) {

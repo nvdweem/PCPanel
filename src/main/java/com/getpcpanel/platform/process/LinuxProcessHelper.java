@@ -21,9 +21,6 @@ import org.eclipse.microprofile.config.ConfigProvider;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.platform.IProcessHelper;
 import com.getpcpanel.platform.LinuxBuild;
 import com.getpcpanel.util.os.FlatpakHost;
@@ -36,6 +33,10 @@ import jakarta.inject.Inject;
 import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Log4j2
 @ApplicationScoped
@@ -230,7 +231,7 @@ public class LinuxProcessHelper implements IProcessHelper {
                 window.windowClass(), window.title()));
     }
 
-    private static final ObjectMapper HYPRCTL_JSON = new ObjectMapper();
+    private static final ObjectMapper HYPRCTL_JSON = JsonMapper.builderWithJackson2Defaults().build();
 
     /**
      * What {@code hyprctl -j activewindow} said, which is three-valued. {@code {}} (or an absent pid) is
@@ -246,7 +247,7 @@ public class LinuxProcessHelper implements IProcessHelper {
         JsonNode root;
         try {
             root = HYPRCTL_JSON.readTree(json);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.debug("Could not parse hyprctl activewindow output", e);
             return HyprlandAnswer.UNREADABLE;
         }
@@ -254,8 +255,8 @@ public class LinuxProcessHelper implements IProcessHelper {
         if (pid <= 0) {
             return HyprlandAnswer.NOTHING_FOCUSED;
         }
-        return HyprlandAnswer.of(new HyprlandWindow(pid, StringUtils.trimToNull(root.path("class").asText(null)),
-                StringUtils.trimToNull(root.path("title").asText(null))));
+        return HyprlandAnswer.of(new HyprlandWindow(pid, StringUtils.trimToNull(root.path("class").asString(null)),
+                StringUtils.trimToNull(root.path("title").asString(null))));
     }
 
     /** A focused {@code window}, or - when there is none - whether hyprctl said so or could not be read. */

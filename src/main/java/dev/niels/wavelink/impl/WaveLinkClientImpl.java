@@ -26,8 +26,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.niels.wavelink.IWaveLinkClient;
 import dev.niels.wavelink.IWaveLinkClientEventListener;
 import dev.niels.wavelink.impl.model.WaveLinkApp;
@@ -57,6 +55,8 @@ import dev.niels.wavelink.impl.rpc.WaveLinkSetOutputDeviceCommand;
 import dev.niels.wavelink.impl.rpc.WaveLinkSetOutputDeviceCommand.WaveLinkSetOutputDeviceParams;
 import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Log4j2
 public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseable {
@@ -516,7 +516,7 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
         }
         try {
             var content = Files.readString(wsInfoPath);
-            var mapper = new ObjectMapper();
+            var mapper = JsonMapper.builderWithJackson2Defaults().build();
             var wsInfo = mapper.readValue(content, Map.class);
             var port = NumberUtils.toInt(Objects.toString(wsInfo.get("port")), DEFAULT_WAVELINK_PORT);
             return new WaveLinkEndpoint(port, Files.getLastModifiedTime(wsInfoPath).toMillis());

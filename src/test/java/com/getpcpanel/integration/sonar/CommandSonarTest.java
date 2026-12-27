@@ -9,13 +9,13 @@ import re.walk.sonar.model.SonarChannel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.CommandMapperTestFactory;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.sonar.command.CommandSonarMute;
 import com.getpcpanel.integration.sonar.command.CommandSonarVolume;
 import com.getpcpanel.integration.sonar.command.SonarCommandModule;
 import com.getpcpanel.integration.volume.platform.MuteType;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The Sonar command family: both subtypes registered by {@link SonarCommandModule} survive a JSON

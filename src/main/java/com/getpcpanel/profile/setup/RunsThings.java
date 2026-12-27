@@ -9,7 +9,7 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Which actions run things on this PC or beyond it, so someone else's (a setup's, an agent's) are confirmed first. */
 public final class RunsThings {
@@ -35,7 +35,7 @@ public final class RunsThings {
     /** The current id of {@code command} when it runs things, recognized under an older id too; null when it doesn't. */
     @Nullable
     private String idOf(ObjectNode command) {
-        var type = references.typeOf(command.path("_type").asText(""));
+        var type = references.typeOf(command.path("_type").asString(""));
         return type == null ? null : byType.get(type);
     }
 
@@ -57,12 +57,12 @@ public final class RunsThings {
         if (id == null) {
             return null;
         }
-        UnaryOperator<String> field = name -> shorten.apply(command.path(name).asText("").strip());
+        UnaryOperator<String> field = name -> shorten.apply(command.path(name).asString("").strip());
         return switch (id) {
             case "program.run" -> "runs " + field.apply("command");
             case "program.shortcut" -> "opens " + field.apply("shortcut");
-            case "program.end-program" -> "ends " + (command.path("specific").asBoolean() ? field.apply("name") : "the app you are working in");
-            case "keyboard.keystroke" -> "TEXT".equals(command.path("type").asText()) ? "types " + field.apply("text") : "presses " + field.apply("keystroke");
+            case "program.end-program" -> "ends " + (command.path("specific").asBoolean(false) ? field.apply("name") : "the app you are working in");
+            case "keyboard.keystroke" -> "TEXT".equals(command.path("type").asString("")) ? "types " + field.apply("text") : "presses " + field.apply("keystroke");
             case "output.http-request" -> "sends " + field.apply("method") + " " + field.apply("url") + " " + field.apply("body")
                                           + part(" with headers ", field.apply("headers")) + part(" and reads ", field.apply("readUrl"));
             case "mqtt.publish" -> "publishes " + field.apply("payload") + " to MQTT " + field.apply("topic");

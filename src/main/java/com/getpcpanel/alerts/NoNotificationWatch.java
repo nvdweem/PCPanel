@@ -2,10 +2,12 @@ package com.getpcpanel.alerts;
 
 import java.util.Set;
 
-import io.quarkus.arc.DefaultBean;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Reserve;
 
-@DefaultBean
+@Reserve
+@Priority(0)
 @ApplicationScoped
 class NoNotificationWatch implements NotificationWatch {
     @Override

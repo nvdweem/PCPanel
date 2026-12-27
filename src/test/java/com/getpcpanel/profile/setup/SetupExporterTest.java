@@ -9,8 +9,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
@@ -18,6 +16,9 @@ import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.setup.dto.SetupExport;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 class SetupExporterTest {
     private static final ObjectMapper MAPPER = AppLikeMapper.build();
@@ -52,7 +53,7 @@ class SetupExporterTest {
         var export = EXPORTER.export(DescriptorFactory.forType(DeviceType.PCPANEL_PRO), profile,
                 new SetupExporter.Options("Mixer", null, null, false), Map.of(sink, "Built-in Audio")::get);
 
-        assertEquals("Built-in Audio", tree(export).at("/controls/knob0/dial/commands/0/deviceId").asText());
+        assertEquals("Built-in Audio", tree(export).at("/controls/knob0/dial/commands/0/deviceId").asString(""));
     }
 
     @Test
@@ -61,10 +62,10 @@ class SetupExporterTest {
 
         var json = tree(export(false));
 
-        assertEquals(1, json.get("formatVersion").asInt());
-        assertEquals("pcpanel:PCPANEL_PRO", json.get("target").asText());
-        assertEquals("Mixer", json.get("name").asText());
-        assertEquals("keyboard.media", json.at("/controls/knob0/press/commands/0/_type").asText());
+        assertEquals(1, json.get("formatVersion").asInt(0));
+        assertEquals("pcpanel:PCPANEL_PRO", json.get("target").asString(""));
+        assertEquals("Mixer", json.get("name").asString(""));
+        assertEquals("keyboard.media", json.at("/controls/knob0/press/commands/0/_type").asString(""));
     }
 
     @Test
@@ -101,9 +102,9 @@ class SetupExporterTest {
 
         var export = export(false);
 
-        assertEquals(other, tree(export).at("/controls/knob0/dial/commands/0/deviceId").asText());
+        assertEquals(other, tree(export).at("/controls/knob0/dial/commands/0/deviceId").asString(""));
         assertTrue(export.review().stream().anyMatch(r -> r.contains("audio device")), export.review().toString());
-        assertEquals("Speakers", tree(export).at("/controls/knob1/press/commands/0/apps/0").asText(), "ids inside lists too");
+        assertEquals("Speakers", tree(export).at("/controls/knob1/press/commands/0/apps/0").asString(""), "ids inside lists too");
     }
 
     @Test
@@ -122,7 +123,7 @@ class SetupExporterTest {
         var export = export(false);
 
         assertFalse(export.json().contains("11111111-2222"));
-        assertEquals("Speakers", tree(export).at("/controls/knob0/dial/commands/0/deviceId").asText());
+        assertEquals("Speakers", tree(export).at("/controls/knob0/dial/commands/0/deviceId").asString(""));
     }
 
     @Test
@@ -154,6 +155,6 @@ class SetupExporterTest {
     void controlReferencesAreIds() throws Exception {
         profile.getButtonData().put(0, commands("{\"_type\":\"volume.choose-app\",\"control\":5}"));
 
-        assertEquals("slider0", tree(export(false)).at("/controls/knob0/press/commands/0/control").asText());
+        assertEquals("slider0", tree(export(false)).at("/controls/knob0/press/commands/0/control").asString(""));
     }
 }

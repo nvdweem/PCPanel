@@ -12,7 +12,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.util.io.FileUtil;
 
 import dev.niels.wavelink.impl.model.WaveLinkApp;
@@ -22,6 +21,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Remembers which applications Wave Link controls, so the focused-app volume dial can defer to Wave

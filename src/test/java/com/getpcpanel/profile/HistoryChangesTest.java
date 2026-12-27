@@ -6,11 +6,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class HistoryChangesTest {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     private static JsonNode save(String profile) throws Exception {
         return MAPPER.readTree("""
@@ -45,7 +46,7 @@ class HistoryChangesTest {
     void lightingAndSettings() throws Exception {
         var before = save("""
                 {"name": "A", "lightingConfig": {"mode": 1}}""");
-        var after = (com.fasterxml.jackson.databind.node.ObjectNode) save("""
+        var after = (tools.jackson.databind.node.ObjectNode) save("""
                 {"name": "A", "lightingConfig": {"mode": 2}}""");
         after.put("dblClickInterval", 300);
         assertEquals(List.of("Lighting · A", "Settings"), HistoryChanges.describe(before, after));

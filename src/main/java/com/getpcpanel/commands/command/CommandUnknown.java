@@ -1,18 +1,17 @@
 package com.getpcpanel.commands.command;
 
-import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.JsonSerializable;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
 
 import lombok.ToString;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.JacksonSerializable;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.jsontype.TypeSerializer;
 
 /**
  * A saved command whose {@code _type} this build does not know, such as one added by a newer version. It does
@@ -22,7 +21,7 @@ import lombok.ToString;
  */
 @ToString(callSuper = true)
 @JsonIgnoreProperties(value = {}, allowGetters = false) // replaces Command's: this keeps its _type
-public final class CommandUnknown extends Command implements ButtonAction, DialAction, JsonSerializable {
+public final class CommandUnknown extends Command implements ButtonAction, DialAction, JacksonSerializable {
     private final Map<String, JsonNode> properties = new LinkedHashMap<>();
 
     @JsonAnySetter
@@ -33,22 +32,22 @@ public final class CommandUnknown extends Command implements ButtonAction, DialA
     /** The {@code _type} it was saved with. */
     public String type() {
         var type = properties.get(TYPE_PROPERTY);
-        return type == null ? "" : type.asText();
+        return type == null ? "" : type.asString("");
     }
 
     @Override
-    public void serialize(JsonGenerator gen, SerializerProvider serializers) throws IOException {
+    public void serialize(JsonGenerator gen, SerializationContext serializers) {
         gen.writeStartObject();
         for (var property : properties.entrySet()) {
-            gen.writeFieldName(property.getKey());
-            gen.writeTree(property.getValue());
+            gen.writeName(property.getKey());
+            gen.writePOJO(property.getValue());
         }
         gen.writeEndObject();
     }
 
     /** Written as read: the saved {@code _type} is one of its properties, so no type id is added. */
     @Override
-    public void serializeWithType(JsonGenerator gen, SerializerProvider serializers, TypeSerializer typeSer) throws IOException {
+    public void serializeWithType(JsonGenerator gen, SerializationContext serializers, TypeSerializer typeSer) {
         serialize(gen, serializers);
     }
 

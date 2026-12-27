@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.StubBeans;
 import com.getpcpanel.commands.Commands;
@@ -28,6 +27,8 @@ import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.Save;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Produces the newest link in the fixture chain {@code LegacySaveCompatibilityTest} loads, currently

@@ -10,13 +10,13 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.util.SharedHttpClient;
 
 import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Minimal Home Assistant REST client for one configured server. The Home Assistant API is plain
@@ -105,9 +105,9 @@ class HomeAssistantClient {
 
     private String reason(HttpResponse<String> resp) {
         try {
-            var message = mapper.readTree(resp.body()).path("message").asText();
+            var message = mapper.readTree(resp.body()).path("message").asString("");
             return "HTTP " + resp.statusCode() + (message.isBlank() ? "" : ", " + message);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return "HTTP " + resp.statusCode();
         }
     }
@@ -117,14 +117,14 @@ class HomeAssistantClient {
         try {
             var states = new ArrayList<String>();
             for (var state : mapper.readTree(body)) {
-                states.add(state.path("entity_id").asText() + " is now " + state.path("state").asText());
+                states.add(state.path("entity_id").asString("") + " is now " + state.path("state").asString(""));
             }
             if (states.isEmpty()) {
                 return ", and gave no changed state: it was so already, takes longer to change, or there is no such entity";
             }
             var more = states.size() - MAX_CHANGED;
             return "; " + String.join(", ", states.subList(0, Math.min(MAX_CHANGED, states.size()))) + (more > 0 ? " and " + more + " more" : "");
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return "";
         }
     }

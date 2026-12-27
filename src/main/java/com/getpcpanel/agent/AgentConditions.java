@@ -8,10 +8,6 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.alerts.AlertResource.ControlNotificationsDto;
@@ -31,6 +27,10 @@ import com.getpcpanel.template.rest.dto.TemplateProblemDto;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A control's list of conditions and notifications as an agent reads and changes it: one line for each thing to show, the
@@ -89,7 +89,7 @@ public class AgentConditions {
         var result = mapper.createObjectNode();
         catalog.group(LINE).keySet().forEach(name -> {
             var value = all.path(name);
-            if (!("effect".equals(name) && AlertEffect.STEADY.name().equals(value.asText())) && !value.isMissingNode() && !value.isNull() && !value.equals(mapper.getNodeFactory().booleanNode(false))) {
+            if (!("effect".equals(name) && AlertEffect.STEADY.name().equals(value.asString(""))) && !value.isMissingNode() && !value.isNull() && !value.equals(mapper.getNodeFactory().booleanNode(false))) {
                 result.set(name, value);
             }
         });
@@ -216,7 +216,7 @@ public class AgentConditions {
     private <T> T read(JsonNode tree, Class<T> type) {
         try {
             return mapper.treeToValue(tree, type);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new AgentException("PCPanel can't read this: " + e.getMessage());
         }
     }

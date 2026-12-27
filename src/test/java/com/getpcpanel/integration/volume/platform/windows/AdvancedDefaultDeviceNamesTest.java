@@ -9,14 +9,16 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDeviceAdvanced;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
 import com.getpcpanel.integration.volume.platform.DataFlow;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class AdvancedDefaultDeviceNamesTest {
     private static final String TYPE = "volume.default-device-advanced";
@@ -25,7 +27,7 @@ class AdvancedDefaultDeviceNamesTest {
     private static final String TWIN_B = "{0.0.0.00000000}.{22222222-0000-0000-0000-000000000000}";
     private static final String YETI_ID = "{0.0.1.00000000}.{bbbbbbbb-0000-0000-0000-000000000000}";
     private static final String HEADSET_MIC_ID = "{0.0.1.00000000}.{cccccccc-0000-0000-0000-000000000000}";
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     private final List<AudioDevice> present = new ArrayList<>(List.of(
             device("Headset (USB Audio)", HEADSET_ID, DataFlow.dfRender),
@@ -40,8 +42,8 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertTrue(pin(command));
 
-        assertEquals(HEADSET_ID, command.path("mediaPb").asText());
-        assertEquals("headset (usb audio)", command.path("mediaPbName").asText());
+        assertEquals(HEADSET_ID, command.path("mediaPb").asString(""));
+        assertEquals("headset (usb audio)", command.path("mediaPbName").asString(""));
     }
 
     @Test
@@ -50,8 +52,8 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertTrue(pin(command));
 
-        assertEquals(YETI_ID, command.path("mediaRec").asText());
-        assertEquals("Yeti", command.path("mediaRecName").asText());
+        assertEquals(YETI_ID, command.path("mediaRec").asString(""));
+        assertEquals("Yeti", command.path("mediaRecName").asString(""));
     }
 
     @Test
@@ -60,7 +62,7 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertFalse(pin(command));
 
-        assertEquals("Monitor (NVIDIA High Definition Audio)", command.path("mediaPb").asText());
+        assertEquals("Monitor (NVIDIA High Definition Audio)", command.path("mediaPb").asString(""));
         assertTrue(command.path("mediaPbName").isMissingNode());
     }
 
@@ -70,7 +72,7 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertFalse(pin(command));
 
-        assertEquals("Audio", command.path("mediaPb").asText());
+        assertEquals("Audio", command.path("mediaPb").asString(""));
     }
 
     @Test
@@ -81,7 +83,7 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertTrue(pin(command));
 
-        assertEquals("{0.0.0.00000000}.{dddddddd-0000-0000-0000-000000000000}", command.path("mediaPb").asText());
+        assertEquals("{0.0.0.00000000}.{dddddddd-0000-0000-0000-000000000000}", command.path("mediaPb").asString(""));
     }
 
     @Test
@@ -92,8 +94,8 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertTrue(pin(command));
 
-        assertEquals(HEADSET_ID, command.path("communicationPb").asText());
-        assertEquals(HEADSET_MIC_ID, command.path("communicationRec").asText());
+        assertEquals(HEADSET_ID, command.path("communicationPb").asString(""));
+        assertEquals(HEADSET_MIC_ID, command.path("communicationRec").asString(""));
     }
 
     @Test
@@ -103,7 +105,7 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertFalse(pin(command));
 
-        assertEquals("{0.0.0.00000000}.{99999999-0000-0000-0000-000000000000}", command.path("mediaPb").asText());
+        assertEquals("{0.0.0.00000000}.{99999999-0000-0000-0000-000000000000}", command.path("mediaPb").asString(""));
     }
 
     @Test
@@ -112,8 +114,8 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertTrue(pin(command));
 
-        assertEquals(TWIN_B, command.path("mediaPb").asText());
-        assertEquals("Monitor (NVIDIA High Definition Audio)", command.path("mediaPbName").asText());
+        assertEquals(TWIN_B, command.path("mediaPb").asString(""));
+        assertEquals("Monitor (NVIDIA High Definition Audio)", command.path("mediaPbName").asString(""));
     }
 
     @Test
@@ -149,7 +151,7 @@ class AdvancedDefaultDeviceNamesTest {
 
         assertTrue(AdvancedDefaultDeviceNames.pin(save, present));
 
-        assertEquals(YETI_ID, nested.get(0).path("mediaRec").asText());
+        assertEquals(YETI_ID, nested.get(0).path("mediaRec").asString(""));
     }
 
     @Test

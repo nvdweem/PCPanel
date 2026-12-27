@@ -20,9 +20,6 @@ import javax.annotation.Nullable;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.commands.curve.CurveService;
@@ -57,6 +54,9 @@ import com.sun.jna.Platform;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** What a field can be set to on this PC right now: apps, audio devices, OBS scenes and so on, as the UI's pickers list them. */
 @ApplicationScoped
@@ -135,7 +135,7 @@ public class AgentChoices {
     }
 
     private static boolean hasNothing(JsonNode node) {
-        return node.isNull() || node.isBoolean() || node.isContainerNode() && StreamSupport.stream(node.spliterator(), false).allMatch(AgentChoices::hasNothing);
+        return node.isNull() || node.isBoolean() || node.isContainer() && StreamSupport.stream(node.spliterator(), false).allMatch(AgentChoices::hasNothing);
     }
 
     private String whyNothing(Source source) {

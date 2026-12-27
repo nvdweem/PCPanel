@@ -16,8 +16,6 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.SystemUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.util.SharedHttpClient;
 import com.getpcpanel.util.os.ProcessHelper;
 import com.getpcpanel.util.version.Version.SemVer;
@@ -26,6 +24,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Windows self-update: downloads a GitHub release's Inno Setup installer and runs it silently, so the
@@ -149,13 +149,13 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     /** The {@code browser_download_url} of the setup asset in the release with the given id, or null. */
     private String findInstallerAsset(JsonNode releasesRoot, int releaseId) {
         for (var release : releasesRoot) {
-            if (release.path("id").asInt() != releaseId) {
+            if (release.path("id").asInt(0) != releaseId) {
                 continue;
             }
             for (var asset : release.path("assets")) {
-                var name = asset.path("name").asText("");
+                var name = asset.path("name").asString("");
                 if (SETUP_ASSET.matcher(name).matches()) {
-                    return asset.path("browser_download_url").asText(null);
+                    return asset.path("browser_download_url").asString(null);
                 }
             }
         }

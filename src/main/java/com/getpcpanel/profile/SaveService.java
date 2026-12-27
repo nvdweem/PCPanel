@@ -23,8 +23,6 @@ import javax.annotation.Nullable;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.Json;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
@@ -54,6 +52,9 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Log4j2
 @ApplicationScoped
@@ -229,7 +230,7 @@ public class SaveService {
             groupOpen = false;
             try {
                 apply(read(next));
-            } catch (IOException e) {
+            } catch (IOException | JacksonException e) {
                 log.error("Unable to write the configuration", e);
             }
         }
@@ -258,7 +259,7 @@ public class SaveService {
             groupOpen = false;
             try {
                 apply(read(json.writePretty(document)));
-            } catch (IOException e) {
+            } catch (IOException | JacksonException e) {
                 log.error("Unable to write the configuration", e);
             }
         }

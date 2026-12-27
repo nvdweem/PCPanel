@@ -23,8 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.device.provider.DeviceProviderRegistry;
 import com.getpcpanel.device.provider.midi.MidiLearnService;
 import com.getpcpanel.device.provider.midi.MidiProvider;
@@ -35,9 +33,12 @@ import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.util.image.PngDecoder;
 
 import jakarta.enterprise.event.Event;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class AgentMidiTest {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
     private static final String BUILT_IN = "behringer-x-touch-one-mc";
     private static final String PIXEL =
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
@@ -171,7 +172,7 @@ class AgentMidiTest {
 
         var shown = sut.show(id);
         var decorations = shown.path("layout").path("decorations");
-        assertTrue(decorations.path(0).path("image").asText().startsWith("picture:" + id));
+        assertTrue(decorations.path(0).path("image").asString("").startsWith("picture:" + id));
 
         ((ObjectNode) decorations.get(0)).withObject("rect").put("x", 70);
         sut.change(id, MAPPER.createObjectNode().set("layout", shown.path("layout")), null, null);

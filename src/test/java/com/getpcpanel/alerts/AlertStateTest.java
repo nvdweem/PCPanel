@@ -10,10 +10,12 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class AlertStateTest {
     private static final NotificationAlert DISCORD = new NotificationAlert(AlertTrigger.TASKBAR_FLASH, "Discord.exe", "knob:1", "#8000FF", false, null);
@@ -115,7 +117,7 @@ class AlertStateTest {
 
     @Test
     void legacyBlinkReadsAsTheBlinkEffect() throws Exception {
-        var alert = new ObjectMapper().readValue("""
+        var alert = JsonMapper.builderWithJackson2Defaults().build().readValue("""
                 {"trigger":"TASKBAR_FLASH","app":"Discord.exe","target":"knob:1","color":"#8000FF","blink":true}""", NotificationAlert.class);
         assertEquals(AlertEffect.BLINK, alert.effectOrDefault());
         assertEquals(1_000, alert.periodOrDefault(), "an older save keeps its half-second blink");

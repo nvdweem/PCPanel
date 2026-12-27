@@ -12,8 +12,9 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Answers like {@code streamdeck-mcp.exe} does (replies recorded from Stream Deck 8.0), over in-memory pipes. */
 public class FakeStreamDeck {
@@ -37,7 +38,7 @@ public class FakeStreamDeck {
     private final PipedInputStream responses = new PipedInputStream(1 << 16);
     private final OutputStream toServer;
     private final OutputStream toClient;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     /** {@code tool} gives the JSON result for a tool call, or null to leave it unanswered. */
     public FakeStreamDeck(Function<String, String> tool) throws IOException {
@@ -79,24 +80,24 @@ public class FakeStreamDeck {
     }
 
     private String answer(JsonNode message, Function<String, String> tool) {
-        if ("initialize".equals(message.path("method").asText())) {
+        if ("initialize".equals(message.path("method").asString(""))) {
             return "{}";
         }
-        if ("resources/list".equals(message.path("method").asText())) {
+        if ("resources/list".equals(message.path("method").asString(""))) {
             return PICTURES;
         }
-        if ("tools/list".equals(message.path("method").asText())) {
+        if ("tools/list".equals(message.path("method").asString(""))) {
             return "{\"tools\":[{\"name\":\"action_list_executable\"}" + (deckOn ? ",{\"name\":\"action_execute\"}" : "") + "]}";
         }
-        var name = message.path("params").path("name").asText();
+        var name = message.path("params").path("name").asString("");
         if ("generation_start".equals(name)) {
             return "{\"structuredContent\":{\"generation_id\":\"g1\"}}";
         }
         var arguments = message.path("params").path("arguments");
-        if (!"g1".equals(arguments.path("generation_id").asText())) {
+        if (!"g1".equals(arguments.path("generation_id").asString(""))) {
             return error("error: unknown_generation_id");
         }
-        calls.add(arguments.has("id") ? name + ":" + arguments.path("id").asText() : name);
+        calls.add(arguments.has("id") ? name + ":" + arguments.path("id").asString("") : name);
         return tool.apply(name);
     }
 

@@ -16,9 +16,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.jna.Library;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Discovery guard: finds missing native-image proxy registrations <em>without being told which to
@@ -84,14 +86,14 @@ class ProxyRegistrationCoverageTest {
 
     /** Union of proxy interface names from proxy-config.json (legacy) and reachability-metadata.json (unified). */
     private static Set<String> readRegisteredProxies() throws IOException {
-        var mapper = new ObjectMapper();
+        var mapper = JsonMapper.builderWithJackson2Defaults().build();
         var result = new HashSet<String>();
 
         // Legacy proxy-config.json: [ {"interfaces": ["a.b.C"]}, ... ]
         try (InputStream in = resource(PROXY_CONFIG)) {
             for (JsonNode entry : mapper.readTree(in)) {
                 for (JsonNode iface : entry.path("interfaces")) {
-                    result.add(iface.asText());
+                    result.add(iface.asString(""));
                 }
             }
         }
@@ -100,7 +102,7 @@ class ProxyRegistrationCoverageTest {
         try (InputStream in = resource(REACHABILITY_METADATA)) {
             for (JsonNode entry : mapper.readTree(in).path("reflection")) {
                 for (JsonNode iface : entry.path("type").path("proxy")) {
-                    result.add(iface.asText());
+                    result.add(iface.asString(""));
                 }
             }
         }

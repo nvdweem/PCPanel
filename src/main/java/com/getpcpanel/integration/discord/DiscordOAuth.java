@@ -12,10 +12,12 @@ import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.util.SharedHttpClient;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The OAuth2 token half of the Discord authorization, kept out of the {@code dev.niels.discord} library
@@ -24,7 +26,7 @@ import com.getpcpanel.util.SharedHttpClient;
  */
 final class DiscordOAuth {
     private static final String TOKEN_URL = "https://discord.com/api/oauth2/token";
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     private DiscordOAuth() {
     }
@@ -65,18 +67,18 @@ final class DiscordOAuth {
         JsonNode node;
         try {
             node = MAPPER.readTree(response.body());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Unable to parse Discord token response", e);
         }
         if (response.statusCode() / 100 != 2 || !node.hasNonNull("access_token")) {
-            var error = node.path("error_description").asText(node.path("error").asText("HTTP " + response.statusCode()));
+            var error = node.path("error_description").asString(node.path("error").asString("HTTP " + response.statusCode()));
             throw new IllegalStateException("Discord token request failed: " + error);
         }
         return new TokenResponse(
-                node.get("access_token").asText(),
-                node.path("refresh_token").asText(null),
+                node.get("access_token").asString(""),
+                node.path("refresh_token").asString(null),
                 node.path("expires_in").asLong(0),
-                node.path("scope").asText(null));
+                node.path("scope").asString(null));
     }
 
     private static String enc(String s) {

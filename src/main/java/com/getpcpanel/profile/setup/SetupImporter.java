@@ -16,12 +16,6 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
@@ -34,6 +28,13 @@ import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.setup.dto.SetupPreview;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.InvalidTypeIdException;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Reads a setup someone shared, which may be anything: it must be small, of this format, for this kind of device, and
@@ -99,8 +100,8 @@ public class SetupImporter {
             curveIds.put(curve.id(), addCurve.apply(curve));
         }
         for (var params : parsed.controls().findValues(SetupExporter.DIAL_PARAMS)) {
-            if (params instanceof ObjectNode own && curveIds.containsKey(own.path("curve").asText(""))) {
-                own.put("curve", curveIds.get(own.get("curve").asText()));
+            if (params instanceof ObjectNode own && curveIds.containsKey(own.path("curve").asString(""))) {
+                own.put("curve", curveIds.get(own.get("curve").asString("")));
             }
         }
         var profile = new Profile(name, lighting);
@@ -112,7 +113,7 @@ public class SetupImporter {
 
     /** Puts a setup's actions, settings and notifications in {@code profile}. */
     private void fill(Profile profile, Parsed parsed) {
-        parsed.controls().fields().forEachRemaining(entry -> {
+        parsed.controls().properties().forEach(entry -> {
             var index = parsed.ids().indexOf(entry.getKey());
             if (index == null) {
                 return;
@@ -146,8 +147,8 @@ public class SetupImporter {
         }
         var order = new ArrayList<String>();
         node.forEach(n -> {
-            if (n.isTextual() && StringUtils.isNotBlank(n.asText()) && order.size() < MAX_BANKS) {
-                order.add(StringUtils.left(n.asText().strip(), 64));
+            if (n.isString() && StringUtils.isNotBlank(n.asString("")) && order.size() < MAX_BANKS) {
+                order.add(StringUtils.left(n.asString("").strip(), 64));
             }
         });
         return order;
@@ -160,13 +161,13 @@ public class SetupImporter {
         JsonNode setup;
         try {
             setup = mapper.readTree(text);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new SetupException("This isn't a setup: " + e.getOriginalMessage());
         }
         if (!(setup instanceof ObjectNode) || setup.path("formatVersion").asInt(-1) != SetupExporter.FORMAT_VERSION) {
             throw new SetupException("This isn't a setup this version can read");
         }
-        var target = setup.path("target").asText("");
+        var target = setup.path("target").asString("");
         var expected = SetupTarget.of(descriptor);
         if (!expected.equals(target)) {
             throw new SetupException("This setup is for " + target + ", not " + expected);
@@ -178,7 +179,7 @@ public class SetupImporter {
         var skipped = new ArrayList<String>();
         var applied = 0;
         var names = new ArrayList<String>();
-        controls.fieldNames().forEachRemaining(names::add);
+        controls.propertyNames().forEach(names::add);
         for (var id : names) {
             if (ids.indexOf(id) == null) {
                 skipped.add(id);
@@ -189,11 +190,11 @@ public class SetupImporter {
         }
         references.toIndices(controls, ids::indexOf).forEach(id -> skipped.add("an action naming " + id));
         checkTypes(controls);
-        controls.fields().forEachRemaining(entry -> checkReadable(entry.getValue()));
+        controls.properties().forEach(entry -> checkReadable(entry.getValue()));
         var runs = new ArrayList<String>();
-        controls.fields().forEachRemaining(entry -> collectRuns(entry.getKey(), entry.getValue(), runs));
+        controls.properties().forEach(entry -> collectRuns(entry.getKey(), entry.getValue(), runs));
         var notifications = notifications(descriptor, ids, setup.path("notifications"), skipped);
-        var preview = new SetupPreview(tidyName(setup.path("name").asText("")), text(setup, "author"), text(setup, "description"),
+        var preview = new SetupPreview(tidyName(setup.path("name").asString("")), text(setup, "author"), text(setup, "description"),
                 applied, List.copyOf(skipped), List.copyOf(runs), (int) notifications.values().stream().flatMap(List::stream).filter(NotificationAlert::isNotification).count());
         return new Parsed(preview, controls, ids, curves(setup.path("curves")), notifications, bankOrder(setup.path("bankOrder")));
     }
@@ -208,7 +209,7 @@ public class SetupImporter {
         if (!(node instanceof ObjectNode byControl)) {
             return result;
         }
-        byControl.fields().forEachRemaining(entry -> {
+        byControl.properties().forEach(entry -> {
             var key = entry.getKey();
             String control;
             if (key.startsWith(SetupExporter.NOTIFICATION_CONTROL)) {
@@ -234,7 +235,7 @@ public class SetupImporter {
                     if (alert != null && alert.trigger() != null) {
                         alerts.add(alert.withId(null).withTarget(null));
                     }
-                } catch (JsonProcessingException | IllegalArgumentException e) {
+                } catch (JacksonException | IllegalArgumentException e) {
                     throw new SetupException("This setup's notifications can't be read: " + e.getMessage());
                 }
             }
@@ -261,7 +262,7 @@ public class SetupImporter {
                         && (curve.points() == null || curve.points().size() <= MAX_CURVE_POINTS)) {
                     result.add(curve);
                 }
-            } catch (JsonProcessingException | IllegalArgumentException e) {
+            } catch (JacksonException | IllegalArgumentException e) {
                 // not a curve: its controls run straight through
             }
         }
@@ -269,14 +270,14 @@ public class SetupImporter {
     }
 
     private void checkTypes(JsonNode node) {
-        if (node instanceof ObjectNode object && object.has("_type") && !references.isKnownType(object.path("_type").asText(""))) {
-            throw new SetupException("This setup uses an action this version doesn't know: " + object.path("_type").asText(""));
+        if (node instanceof ObjectNode object && object.has("_type") && !references.isKnownType(object.path("_type").asString(""))) {
+            throw new SetupException("This setup uses an action this version doesn't know: " + object.path("_type").asString(""));
         }
         node.forEach(this::checkTypes);
     }
 
     private static String text(JsonNode node, String field) {
-        var value = node.path(field).asText("");
+        var value = node.path(field).asString("");
         return value.isBlank() ? null : value;
     }
 
@@ -298,7 +299,7 @@ public class SetupImporter {
             return Optional.ofNullable(mapper.treeToValue(node, type));
         } catch (InvalidTypeIdException e) {
             throw new SetupException("This setup uses an action this version doesn't know: " + e.getTypeId());
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new SetupException("This setup can't be read: " + e.getMessage());
         }
     }
@@ -329,22 +330,22 @@ public class SetupImporter {
                 resolveAudioDevices(array.get(i));
             }
         } else if (node instanceof ObjectNode object) {
-            var type = references.typeOf(object.path("_type").asText(""));
+            var type = references.typeOf(object.path("_type").asString(""));
             var names = new ArrayList<String>();
-            object.fieldNames().forEachRemaining(names::add);
+            object.propertyNames().forEach(names::add);
             for (var name : names) {
                 var value = object.get(name);
                 if (type != null && type.getName().contains(".volume.") && !name.endsWith("Name")) {
-                    if (value.isTextual()) {
-                        var id = endpointIdForName.apply(value.asText());
+                    if (value.isString()) {
+                        var id = endpointIdForName.apply(value.asString(""));
                         if (id != null) {
                             object.put(name, id);
                         }
                     } else if (value instanceof ArrayNode list) {
                         for (var i = 0; i < list.size(); i++) {
-                            var id = list.get(i).isTextual() ? endpointIdForName.apply(list.get(i).asText()) : null;
+                            var id = list.get(i).isString() ? endpointIdForName.apply(list.get(i).asString("")) : null;
                             if (id != null) {
-                                list.set(i, com.fasterxml.jackson.databind.node.TextNode.valueOf(id));
+                                list.set(i, tools.jackson.databind.node.StringNode.valueOf(id));
                             }
                         }
                     }

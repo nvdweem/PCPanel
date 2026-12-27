@@ -3,20 +3,20 @@ package com.getpcpanel.commands;
 import java.util.HashMap;
 import java.util.List;
 
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
-import com.fasterxml.jackson.databind.jsontype.TypeIdResolver;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.command.CommandUnknown;
 import com.getpcpanel.commands.meta.CommandMeta;
 
 import io.quarkus.arc.All;
-import io.quarkus.jackson.ObjectMapperCustomizer;
+import io.quarkus.jackson.JsonMapperBuilderCustomizer;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.deser.DeserializationProblemHandler;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.TypeIdResolver;
 
 /**
  * Registers every feature module's command classes as Jackson polymorphic subtypes of
@@ -35,13 +35,13 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 @Singleton
-public class CommandSubtypeRegistrar implements ObjectMapperCustomizer {
+public class CommandSubtypeRegistrar implements JsonMapperBuilderCustomizer {
     @Inject
     @All
     List<CommandModule> modules;
 
     @Override
-    public void customize(ObjectMapper mapper) {
+    public void customize(JsonMapper.Builder mapper) {
         var classes = modules.stream().flatMap(m -> m.commandTypes().stream()).distinct().toList();
         var legacy = new HashMap<String, Class<?>>();
         for (var clazz : classes) {
