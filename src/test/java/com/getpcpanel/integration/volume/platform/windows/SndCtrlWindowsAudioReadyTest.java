@@ -7,10 +7,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import jakarta.enterprise.inject.Vetoed;
-
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.volume.platform.AudioReadyEvent;
 import com.getpcpanel.integration.volume.platform.DataFlow;
+
+import jakarta.enterprise.inject.Vetoed;
 
 /**
  * The DLL lists the audio devices and their sessions on a thread of its own, after the bean is up, and says when it
@@ -33,6 +35,18 @@ class SndCtrlWindowsAudioReadyTest {
         snd.setDefaultDevice("speakers", DataFlow.dfRender.ordinal(), 0);
 
         assertEquals(0, snd.events.stream().filter(AudioReadyEvent.class::isInstance).count());
+    }
+
+    @Test
+    void anotherDefaultDeviceIsToldOnce() {
+        var snd = new RecordingSndCtrl();
+        var changed = new StateChangedEvent(Source.audio);
+        snd.setDefaultDevice("speakers", DataFlow.dfRender.ordinal(), 0);
+        snd.setDefaultDevice("speakers", DataFlow.dfRender.ordinal(), 0);
+        assertEquals(List.of(changed), snd.events);
+
+        snd.setDefaultDevice("headset", DataFlow.dfRender.ordinal(), 0);
+        assertEquals(List.of(changed, changed), snd.events);
     }
 
     @Vetoed

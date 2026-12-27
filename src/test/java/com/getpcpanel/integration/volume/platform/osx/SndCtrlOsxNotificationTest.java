@@ -18,6 +18,9 @@ import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
+import com.getpcpanel.integration.volume.platform.osx.CoreAudioWrapper.CoreAudioDevice;
 import com.getpcpanel.platform.process.OsxProcessHelper;
 
 import jakarta.enterprise.event.Event;
@@ -27,13 +30,31 @@ import jakarta.enterprise.inject.Vetoed;
 class SndCtrlOsxNotificationTest {
     private ListeningCoreAudio coreAudio;
     private OsxProcessTapService tapService;
+    private Event<Object> events;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
         coreAudio = new ListeningCoreAudio();
         tapService = mock(OsxProcessTapService.class);
-        new SndCtrlOsx(coreAudio, mock(OsxProcessHelper.class), tapService, mock(Event.class)).init();
+        events = mock(Event.class);
+        coreAudio.devices = List.of(device(1, true), device(2, false));
+        new SndCtrlOsx(coreAudio, mock(OsxProcessHelper.class), tapService, events).init();
+    }
+
+    private static CoreAudioDevice device(int id, boolean isDefault) {
+        return new CoreAudioDevice(id, "uid" + id, "Device " + id, true, 0.5f, false, isDefault);
+    }
+
+    @Test
+    void anotherDefaultDeviceIsToldOnce() {
+        coreAudio.fire(PROP_DEFAULT_OUTPUT_DEVICE);
+        verify(events, never()).fire(new StateChangedEvent(Source.audio));
+
+        coreAudio.devices = List.of(device(1, false), device(2, true));
+        coreAudio.fire(PROP_DEFAULT_OUTPUT_DEVICE);
+        coreAudio.fire(PROP_DEFAULT_OUTPUT_DEVICE);
+        verify(events).fire(new StateChangedEvent(Source.audio));
     }
 
     @Test
@@ -58,6 +79,7 @@ class SndCtrlOsxNotificationTest {
     @Vetoed
     private static final class ListeningCoreAudio extends CoreAudioWrapper {
         private final Map<Integer, Runnable> systemListeners = new ConcurrentHashMap<>();
+        private List<CoreAudioDevice> devices = List.of();
         final AtomicInteger deviceReads = new AtomicInteger();
 
         @Override
@@ -75,7 +97,7 @@ class SndCtrlOsxNotificationTest {
         @Override
         public List<CoreAudioDevice> getDevices() {
             deviceReads.incrementAndGet();
-            return List.of();
+            return devices;
         }
 
         void fire(int selector) {

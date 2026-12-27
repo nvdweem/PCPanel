@@ -18,6 +18,8 @@ import javax.annotation.Nullable;
 import com.getpcpanel.commands.IntegrationConnection;
 import com.getpcpanel.commands.NestedCommands;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.sonar.command.CommandSonar;
 import com.getpcpanel.integration.sonar.dto.SonarSettings;
 import com.getpcpanel.profile.Profile;
@@ -90,6 +92,7 @@ public class SonarService implements IntegrationConnection {
     private final ReconnectOnUse reconnectOnUse = new ReconnectOnUse("sonar", ReconnectOnUse.DEFAULT_COOLDOWN_MS,
             () -> isEnabled() && !isReady(), discoveryBackoff::reset);
     @Nullable private final Event<SonarChangedEvent> changed;
+    @Inject @Nullable Event<StateChangedEvent> levelChanged;
     private final AtomicReference<SonarState> state = new AtomicReference<>(SonarState.UNKNOWN);
     private final AtomicBoolean inUse = new AtomicBoolean();
     private final Object stateLock = new Object();
@@ -293,8 +296,9 @@ public class SonarService implements IntegrationConnection {
     }
 
     /**
-     * Fires only when the route's mute flag changed: the one observer, the mute-color layer, recomputes
-     * every control under a lock, which a dial sweep must not trigger on every tick of the command thread.
+     * Fires {@link SonarChangedEvent} only when the route's mute flag changed: the mute-color layer recomputes
+     * every control under a lock on it, which a dial sweep must not trigger on every tick of the command thread.
+     * Any other change fires a plain {@link StateChangedEvent}, whose observers only queue work.
      *
      * <p>A route with no cached level (Sonar found, levels not read yet) still gets its HTTP write, but
      * the cache is left alone: filling in the half the write does not carry would invent a mute state,
@@ -302,6 +306,7 @@ public class SonarService implements IntegrationConnection {
      */
     private void write(SonarChannel channel, SonarMix mix, @Nullable Double volume, @Nullable Boolean muted, long now) {
         var muteChanged = false;
+        var volumeChanged = false;
         synchronized (stateLock) {
             var current = state.get();
             if (current.mode() == null) {
@@ -313,6 +318,7 @@ public class SonarService implements IntegrationConnection {
                 var updated = new SonarLevel(volume != null ? volume : existing.volume(),
                                              muted != null ? muted : existing.muted());
                 muteChanged = existing.muted() != updated.muted();
+                volumeChanged = existing.volume() != updated.volume();
                 if (!existing.equals(updated)) {
                     var levels = new HashMap<>(current.levels());
                     levels.put(route, updated);
@@ -328,6 +334,8 @@ public class SonarService implements IntegrationConnection {
         startFlushing();
         if (muteChanged) {
             fireChanged();
+        } else if (volumeChanged && levelChanged != null) {
+            levelChanged.fire(new StateChangedEvent(Source.sonar));
         }
     }
 

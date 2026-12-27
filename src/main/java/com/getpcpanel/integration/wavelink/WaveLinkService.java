@@ -177,6 +177,9 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
             // instant — deferring it would let focus drift and corrupt the identity pairing.
             learnFocusIdentity(app, sndCtrl.get().getFocusApplication());
         }
+        if (changedEvent != null) {
+            changedEvent.fire(new WaveLinkChangedEvent()); // its focused app is part of what templates read
+        }
         // Debounce the enforce off the Wave Link websocket callback thread (matching fireChanged): on
         // Linux it spawns external processes to resolve the focused window, which must not block the
         // listener thread that gates further Wave Link message delivery.
@@ -423,6 +426,12 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
         var previous = lastSeenEndpoint;
         lastSeenEndpoint = current;
         return previous != null && !previous.equals(current);
+    }
+
+    /** Only ready from here on, after the first lists came in. */
+    @Override
+    public void initialized() {
+        fireChanged();
     }
 
     @Override

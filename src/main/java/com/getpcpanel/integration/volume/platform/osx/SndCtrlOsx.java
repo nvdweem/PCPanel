@@ -28,6 +28,8 @@ import javax.annotation.concurrent.GuardedBy;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.AudioDeviceEvent;
@@ -92,6 +94,7 @@ class SndCtrlOsx implements ISndCtrl {
 
     private void initDevices() {
         var events = new ArrayList<AudioDeviceEvent>();
+        boolean defaultChanged;
         synchronized (devices) {
             var prev = new HashMap<>(devices);
             devices.clear();
@@ -113,8 +116,12 @@ class SndCtrlOsx implements ISndCtrl {
                     events.add(new AudioDeviceEvent(current, EventType.CHANGED));
                 }
             });
+            defaultChanged = StreamEx.ofValues(devices).anyMatch(d -> prev.containsKey(d.id()) && prev.get(d.id()).isDefault() != d.isDefault());
         }
         events.forEach(eventBus::fire);
+        if (defaultChanged) {
+            eventBus.fire(new StateChangedEvent(Source.audio));
+        }
         log.trace("Devices initialized: {}", devices());
     }
 

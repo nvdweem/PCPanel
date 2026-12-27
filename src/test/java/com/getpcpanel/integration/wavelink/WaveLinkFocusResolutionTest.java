@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -14,10 +18,12 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.getpcpanel.util.concurrent.Debouncer;
 import com.getpcpanel.util.io.FileUtil;
 
 import dev.niels.wavelink.impl.model.WaveLinkApp;
 import dev.niels.wavelink.impl.model.WaveLinkChannel;
+import jakarta.enterprise.event.Event;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -122,5 +128,20 @@ class WaveLinkFocusResolutionTest {
         // No learned identity, but the exe basename equals the Wave Link app name.
         assertTrue(wl.controlsFocusApp("C:\\Program Files\\Mozilla Firefox\\firefox.exe"));
         assertFalse(wl.controlsFocusApp("C:\\Windows\\System32\\notepad.exe"));
+    }
+
+    @Test
+    void aNewFocusedAppAndBeingReadyAreTold() {
+        var wl = connectedWith(Map.of());
+        @SuppressWarnings("unchecked")
+        Event<WaveLinkChangedEvent> changed = mock(Event.class);
+        wl.changedEvent = changed;
+        wl.debouncer = mock(Debouncer.class);
+
+        wl.focusedAppChanged(new WaveLinkApp("spotify", "Spotify"));
+        verify(changed, times(1)).fire(any());
+
+        wl.initialized();
+        verify(changed, times(2)).fire(any());
     }
 }

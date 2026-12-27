@@ -20,6 +20,8 @@ import javax.annotation.concurrent.GuardedBy;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
 import com.getpcpanel.integration.volume.platform.AudioDeviceEvent;
@@ -430,10 +432,14 @@ public class SndCtrlWindows implements ISndCtrl {
     }
 
     public void setDefaultDevice(String id, int dataFlow, int role) {
+        String before;
         synchronized (defaults) {
-            defaults.put(DefaultFor.of(dataFlow, role), id);
+            before = defaults.put(DefaultFor.of(dataFlow, role), id);
         }
         log.trace("Default changed: {}: {}", DefaultFor.of(dataFlow, role), id);
+        if (!StringUtils.equals(before, id)) {
+            fireEvent(new StateChangedEvent(Source.audio));
+        }
     }
 
     public void focusChanged(String to) {

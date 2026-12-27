@@ -18,6 +18,8 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantValue;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.profile.Profile;
@@ -28,6 +30,7 @@ import com.getpcpanel.util.concurrent.ReconnectBackoff;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.interceptor.Interceptor;
@@ -56,6 +59,7 @@ public class HomeAssistantStates {
     @Inject SaveService saveService;
     @Inject ObjectMapper objectMapper;
     @Inject HomeAssistantService service;
+    @Inject Event<StateChangedEvent> changed;
     HomeAssistantSocket.Connector connector = HomeAssistantSocket::open;
     LongSupplier clock = System::currentTimeMillis;
 
@@ -167,8 +171,12 @@ public class HomeAssistantStates {
         public void state(String entity, @Nullable HaState state) {
             var watch = watches.get(entity);
             if (watch != null) {
+                var before = watch.state;
                 watch.state = state;
                 watch.told.countDown();
+                if (!Objects.equals(before, state)) {
+                    changed.fire(new StateChangedEvent(Source.homeAssistant));
+                }
             }
         }
 
@@ -191,10 +199,14 @@ public class HomeAssistantStates {
                 ready = false;
                 namesAt = 0;
                 backoff.onFailure(clock.getAsLong());
+                var known = watches.values().stream().anyMatch(w -> w.state != null);
                 watches.values().forEach(w -> {
                     w.subscription = null;
                     w.state = null; // unknown until it is connected again
                 });
+                if (known) {
+                    changed.fire(new StateChangedEvent(Source.homeAssistant));
+                }
             });
         }
     }

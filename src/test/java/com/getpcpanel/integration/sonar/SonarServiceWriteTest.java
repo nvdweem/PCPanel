@@ -3,16 +3,21 @@ package com.getpcpanel.integration.sonar;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.sonar.dto.SonarSettings;
 import com.getpcpanel.profile.Save;
 
@@ -24,6 +29,7 @@ import re.walk.sonar.model.SonarMode;
 import re.walk.sonar.model.SonarRoute;
 import re.walk.sonar.model.SonarState;
 import org.junit.jupiter.api.Test;
+import jakarta.enterprise.event.Event;
 
 class SonarServiceWriteTest {
     /** 83 ms per route (round(1000 / 12)): the timing tests below are written against this interval. */
@@ -553,5 +559,24 @@ class SonarServiceWriteTest {
         assertEquals(1, client.writes.size(), () -> "writes: " + client.writes);
         service.flushDue(1_267);
         assertEquals(2, client.writes.size(), () -> "writes: " + client.writes);
+    }
+
+    @Test
+    void aLevelWrittenHereIsToldWithoutRecomputingTheMuteColors() {
+        var muteEvents = new SonarServiceFixtures.RecordingEvent();
+        var service = SonarServiceFixtures.service(new RecordingClient(), true, muteEvents);
+        service.replaceState(streamWithGameLevel());
+        var told = new AtomicInteger();
+        @SuppressWarnings("unchecked")
+        Event<StateChangedEvent> levels = mock(Event.class);
+        doAnswer(i -> told.incrementAndGet()).when(levels).fire(new StateChangedEvent(Source.sonar));
+        service.levelChanged = levels;
+        var before = muteEvents.fired.get();
+
+        service.setVolume(SonarChannel.Game, SonarMix.monitoring, 0.42);
+        service.setVolume(SonarChannel.Game, SonarMix.monitoring, 0.42);
+
+        assertEquals(1, told.get());
+        assertEquals(before, muteEvents.fired.get());
     }
 }

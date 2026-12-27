@@ -28,6 +28,8 @@ import org.apache.commons.lang3.math.NumberUtils;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
 import com.getpcpanel.integration.volume.platform.AudioDeviceEvent;
@@ -53,6 +55,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
+import one.util.streamex.EntryStream;
 import one.util.streamex.StreamEx;
 
 @Log4j2
@@ -88,6 +91,7 @@ class SndCtrlPulseAudio implements ISndCtrl {
 
     public void initDevices(@Observes @Nullable LinuxDeviceChangedEvent event) {
         List<AudioDeviceEvent> changed;
+        boolean listChanged;
         synchronized (devices) {
             var found = getDevicesFromCmd();
             if (found.isEmpty()) {
@@ -100,9 +104,18 @@ class SndCtrlPulseAudio implements ISndCtrl {
                               .filter(d -> before.containsKey(d.id()) && stateDiffers(before.get(d.id()), d))
                               .map(d -> new AudioDeviceEvent(d, EventType.CHANGED))
                               .toList();
+            listChanged = !before.isEmpty() && !listed(before).equals(listed(devices));
         }
         // Fired outside the lock, like the session events below; the mute colors and "no volume jumps" read these.
         changed.forEach(e -> eventBus.fire(e));
+        if (listChanged) {
+            eventBus.fire(new StateChangedEvent(Source.audio));
+        }
+    }
+
+    /** Which devices there are, what they are called and which are the defaults. */
+    private static Map<String, List<Object>> listed(Map<String, PulseAudioAudioDevice> devices) {
+        return EntryStream.of(devices).mapValues(d -> List.<Object>of(StringUtils.defaultString(d.name()), d.isDefault())).toMap();
     }
 
     private static boolean stateDiffers(AudioDevice a, AudioDevice b) {
@@ -131,6 +144,7 @@ class SndCtrlPulseAudio implements ISndCtrl {
 
     public void initSessions(@Observes @Nullable LinuxSessionChangedEvent event) {
         List<AudioSessionEvent> events;
+        boolean differs;
         synchronized (sessions) {
             var found = getSessionsFromCmd();
             if (found.isEmpty()) {
@@ -149,6 +163,7 @@ class SndCtrlPulseAudio implements ISndCtrl {
                           .append(removed.map(sess -> new AudioSessionEvent(sess, EventType.REMOVED)))
                           .append(changed.map(sess -> new AudioSessionEvent(sess, EventType.CHANGED)))
                           .toList();
+            differs = events.isEmpty() && !shown(prevByIndex).equals(shown(currByIndex));
         }
         // Fired after the lock is released, like the initial-state notification above. An observer is
         // foreign code: MuteColorService takes its own monitor and then calls back into getAllSessions,
@@ -156,6 +171,14 @@ class SndCtrlPulseAudio implements ISndCtrl {
         // already holds MuteColorService. That is reachable from the focus poller, which only fires when
         // the focused app changes -- so it stayed hidden wherever the focused window never resolved.
         events.forEach(e -> eventBus.fire(e));
+        if (differs) { // a change no event of its own tells, such as one we wrote ourselves or a new title
+            eventBus.fire(new StateChangedEvent(Source.audio));
+        }
+    }
+
+    /** What templates and lights read of each stream. */
+    private static Map<Integer, List<Object>> shown(Map<Integer, PulseAudioAudioSession> sessions) {
+        return EntryStream.of(sessions).mapValues(s -> List.<Object>of(volumeFtoI(s.volume()), s.muted(), StringUtils.defaultString(s.title()))).toMap();
     }
 
     /**
@@ -324,9 +347,13 @@ class SndCtrlPulseAudio implements ISndCtrl {
     }
 
     private void setSessionVolume(PulseAudioAudioSession session, float volume) {
+        var differs = volumeFtoI(session.volume()) != volumeFtoI(volume);
         session.setVolumeNoTrigger(volume); // Prevent sending the volume when 'force volume' is enabled
         selfWrites.record(session.index(), volumeFtoI(volume), System.nanoTime());
         cmd.setSessionVolume(session.index(), volume);
+        if (differs) {
+            eventBus.fire(new StateChangedEvent(Source.audio));
+        }
     }
 
     /**

@@ -7,8 +7,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.util.concurrent.AskedReader;
 
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -28,6 +32,7 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
     private volatile long songsWantedAt = Long.MIN_VALUE;
     /** Whether {@link #sessions} was read with what the players play. */
     private boolean songsRead;
+    @Inject @Nullable protected Event<StateChangedEvent> changed;
 
     /**
      * Reads the players; throws or returns null when they can't be read now, after which it is called again later, so an
@@ -101,7 +106,7 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
                 if (read == null) {
                     throw new IllegalStateException("the players are not available");
                 }
-                sessions = read;
+                show(read);
                 synchronized (songsLock) {
                     songsRead = withSongs;
                     songsLock.notifyAll();
@@ -109,7 +114,7 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
                 failures = 0;
             } catch (LinkageError e) { // the system has no such library: trying again changes nothing
                 log.info("Media playback status can't be read: {}", e.toString());
-                sessions = List.of();
+                show(List.of());
                 firstRead.countDown();
                 return;
             } catch (Exception e) { // NOSONAR - reading players is optional, it must never take the app down
@@ -117,7 +122,7 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
                     log.info("Media playback status can't be read, trying again: {}", e.toString());
                 }
                 log.debug("Media playback read failed", e);
-                sessions = List.of();
+                show(List.of());
             }
             firstRead.countDown();
             try {
@@ -126,6 +131,20 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
                 Thread.currentThread().interrupt();
                 return;
             }
+        }
+    }
+
+    private void show(List<Session> now) {
+        var before = sessions;
+        sessions = now;
+        if (!now.equals(before)) {
+            fireChanged();
+        }
+    }
+
+    void fireChanged() {
+        if (changed != null) {
+            changed.fire(new StateChangedEvent(Source.media));
         }
     }
 

@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.platform.process.LinuxProcessHelper.ActiveWindow;
 import com.getpcpanel.integration.volume.platform.AudioSessionEvent;
 import com.getpcpanel.integration.volume.platform.EventType;
@@ -30,6 +32,7 @@ import jakarta.enterprise.util.TypeLiteral;
 import jakarta.enterprise.inject.Vetoed;
 
 class SndCtrlPulseAudioTest {
+    private static final StateChangedEvent AUDIO_CHANGED = new StateChangedEvent(Source.audio);
 
     @CsvSource(value = {
             "0;front-left: 0 /   0% / -inf dB,   front-right: 0 /   0% / -inf dB",
@@ -284,6 +287,68 @@ class SndCtrlPulseAudioTest {
         assertEquals("headset", sut.defaultPlayer());
     }
 
+    /** A new default and a device that came or went have no event of their own, yet templates name them. */
+    @Test
+    void aChangedDefaultOrDeviceListIsTold() {
+        var fired = new ArrayList<Object>();
+        var cmd = new StubWrapper();
+        cmd.devices = List.of(device(1, InOutput.output, "speakers", true), device(2, InOutput.output, "headset", false));
+        var sut = new SndCtrlPulseAudio();
+        sut.cmd = cmd;
+        sut.eventBus = new RecordingEventBus(fired);
+        sut.initDevices(null);
+        sut.initDevices(null);
+        assertEquals(List.of(), fired, "nothing changed since the first read");
+
+        cmd.setDefaultDevice(true, 2);
+        sut.initDevices(null);
+        assertEquals(List.of(AUDIO_CHANGED), fired);
+
+        cmd.devices = List.of(device(2, InOutput.output, "headset", true));
+        sut.initDevices(null);
+        assertEquals(List.of(AUDIO_CHANGED, AUDIO_CHANGED), fired);
+    }
+
+    @Test
+    void aVolumeWeWriteOurselvesIsToldOnce() {
+        var fired = new ArrayList<Object>();
+        var cmd = new StubWrapper();
+        cmd.sessions = List.of(stream("0"));
+        var sut = new SndCtrlPulseAudio();
+        sut.cmd = cmd;
+        sut.eventBus = new RecordingEventBus(fired);
+        sut.initSessions(null);
+        fired.clear();
+
+        sut.setProcessVolume("Firefox", null, 0.5f);
+        sut.setProcessVolume("Firefox", null, 0.5f);
+
+        assertEquals(List.of(AUDIO_CHANGED), fired);
+    }
+
+    @Test
+    void aStreamThatReadsDifferentlyIsToldWithoutASessionEvent() {
+        var fired = new ArrayList<Object>();
+        var cmd = new StubWrapper();
+        cmd.sessions = List.of(stream("0"));
+        var sut = new SndCtrlPulseAudio();
+        sut.cmd = cmd;
+        sut.eventBus = new RecordingEventBus(fired);
+        sut.initSessions(null);
+        fired.clear();
+        sut.initSessions(null);
+        assertEquals(List.of(), fired);
+
+        cmd.sessions = List.of(stream("65536"));
+        sut.initSessions(null);
+        assertEquals(List.of(AUDIO_CHANGED), fired);
+    }
+
+    private static PulseAudioTarget stream(String volume) {
+        return PulseAudioTarget.builder().index(7).type(InOutput.session).properties(Map.of("application.name", "Firefox"))
+                               .metas(Map.of("Volume", "mono: " + volume + " / 0% / 0 dB", "Mute", "no")).build();
+    }
+
     private static SndCtrlPulseAudio withDevices(PulseAudioTarget... devices) {
         var cmd = new StubWrapper();
         cmd.devices = List.of(devices);
@@ -304,6 +369,10 @@ class SndCtrlPulseAudioTest {
         private List<PulseAudioTarget> sessions = List.of();
         private List<PulseAudioTarget> devices = List.of();
         private boolean timeOut;
+
+        @Override
+        public void setSessionVolume(int index, float volume) {
+        }
 
         /** Like the server: the chosen device of that kind becomes the default. */
         @Override

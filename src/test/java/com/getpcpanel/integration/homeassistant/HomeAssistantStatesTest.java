@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import java.net.URI;
 import java.net.http.WebSocket;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
@@ -35,6 +38,7 @@ import com.getpcpanel.template.TestTemplates;
 
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonObject;
+import jakarta.enterprise.event.Event;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -57,6 +61,7 @@ class HomeAssistantStatesTest {
     /** The worker leaves its work until {@link #work()}. */
     private boolean busy;
     private Runnable tick;
+    private List<StateChangedEvent> told;
 
     @BeforeEach
     void setUp() {
@@ -89,6 +94,11 @@ class HomeAssistantStatesTest {
         target.saveService = saveService;
         target.objectMapper = service.objectMapper;
         target.service = service;
+        told = new ArrayList<>();
+        @SuppressWarnings("unchecked")
+        Event<StateChangedEvent> changed = mock(Event.class);
+        doAnswer(call -> told.add(call.getArgument(0))).when(changed).fire(any());
+        target.changed = changed;
     }
 
     private void use(String url, String token) {
@@ -292,5 +302,31 @@ class HomeAssistantStatesTest {
             overNetwork.stop();
             vertx.close().toCompletionStage().toCompletableFuture().get();
         }
+    }
+
+    @Test
+    void onlyAStateThatDiffersIsTold() {
+        var changed = new StateChangedEvent(Source.homeAssistant);
+        states.state(null, "light.desk");
+        assertEquals(List.of(changed), told, "the first answer");
+
+        tell("light.desk", "{\"c\":{\"light.desk\":{\"+\":{\"a\":{\"brightness\":255}}}}}");
+        assertEquals(2, told.size());
+        tell("light.desk", "{\"c\":{\"light.desk\":{\"+\":{\"a\":{\"brightness\":255}}}}}");
+        assertEquals(2, told.size(), "the same again");
+    }
+
+    @Test
+    void aLostConnectionIsToldWhenAStateWasKnown() {
+        states.state(null, "light.desk");
+        told.clear();
+        connection.onClose(socket, WebSocket.NORMAL_CLOSURE, "");
+        assertEquals(1, told.size());
+
+        states = null;
+        setUp();
+        states.state(null, "light.none");
+        connection.onClose(socket, WebSocket.NORMAL_CLOSURE, "");
+        assertEquals(List.of(), told, "an entity without a state reads the same");
     }
 }

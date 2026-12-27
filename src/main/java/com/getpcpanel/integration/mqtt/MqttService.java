@@ -27,6 +27,8 @@ import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.MqttSubscription;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.profile.SaveService.SaveEvent;
 import com.getpcpanel.integration.mqtt.dto.MqttSettings;
 import com.getpcpanel.util.concurrent.Debouncer;
@@ -242,11 +244,16 @@ public class MqttService {
         try {
             if (client.isConnected()) {
                 client.disconnect();
+                fireStateChanged();
             }
             client.close();
         } catch (MqttException e) {
             log.debug("Error while disconnecting MQTT client", e);
         }
+    }
+
+    private void fireStateChanged() {
+        eventBus.fire(new StateChangedEvent(Source.mqtt));
     }
 
     public <T> void subscribe(String topic, Class<T> clazz, Consumer<T> consumer) {
@@ -350,10 +357,11 @@ public class MqttService {
         }
     }
 
-    private final class Callback implements MqttCallback {
+    final class Callback implements MqttCallback {
         @Override
         public void connectComplete(boolean reconnect, String serverURI) {
             log.info("Connected to MQTT server{}", reconnect ? " (reconnect)" : "");
+            fireStateChanged();
             send(availabilityTopic, "online", true);
             var topics = new HashSet<>(subscriptions.keySet());
             topics.addAll(watches.keySet());
@@ -363,6 +371,7 @@ public class MqttService {
         @Override
         public void disconnected(MqttDisconnectResponse disconnectResponse) {
             log.debug("MQTT disconnected: {}", disconnectResponse.getReasonString());
+            fireStateChanged();
         }
 
         @Override

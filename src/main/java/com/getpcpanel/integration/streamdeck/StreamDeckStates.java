@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.streamdeck.StreamDeckService.Deck;
 import com.getpcpanel.integration.volume.mutecolor.MuteOverridesDirtyEvent;
 import com.getpcpanel.util.concurrent.AppThreads;
@@ -44,6 +46,7 @@ public class StreamDeckStates {
 
     private final StreamDeckService streamDeck;
     private final Event<MuteOverridesDirtyEvent> changed;
+    private final Event<StateChangedEvent> stateChanged;
     private final LongSupplier clock;
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(AppThreads.factory("stream-deck-states", true));
     private final AtomicBoolean reading = new AtomicBoolean();
@@ -54,13 +57,14 @@ public class StreamDeckStates {
     private boolean renewed;
 
     @Inject
-    public StreamDeckStates(StreamDeckService streamDeck, Event<MuteOverridesDirtyEvent> changed) {
-        this(streamDeck, changed, () -> System.nanoTime() / 1_000_000);
+    public StreamDeckStates(StreamDeckService streamDeck, Event<MuteOverridesDirtyEvent> changed, Event<StateChangedEvent> stateChanged) {
+        this(streamDeck, changed, stateChanged, () -> System.nanoTime() / 1_000_000);
     }
 
-    StreamDeckStates(StreamDeckService streamDeck, Event<MuteOverridesDirtyEvent> changed, LongSupplier clock) {
+    StreamDeckStates(StreamDeckService streamDeck, Event<MuteOverridesDirtyEvent> changed, Event<StateChangedEvent> stateChanged, LongSupplier clock) {
         this.streamDeck = streamDeck;
         this.changed = changed;
+        this.stateChanged = stateChanged;
         this.clock = clock;
     }
 
@@ -144,11 +148,15 @@ public class StreamDeckStates {
 
     /** Returns whether the deck could be read. */
     private boolean read() {
+        var before = deck;
         deck = streamDeck.deck();
         var now = StreamEx.of(deck.actions()).filter(action -> action.states().size() > 1).toMap(StreamDeckAction::id, StreamDeckAction::state);
         if (!now.equals(states)) {
             states = Map.copyOf(now);
             changed.fire(new MuteOverridesDirtyEvent());
+        }
+        if (!deck.equals(before)) {
+            stateChanged.fire(new StateChangedEvent(Source.streamDeck));
         }
         return deck.state() == StreamDeckState.ready;
     }

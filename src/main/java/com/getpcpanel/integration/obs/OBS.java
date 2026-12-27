@@ -9,6 +9,8 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.IntegrationConnection;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.obs.command.CommandObs;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.SaveService.SaveEvent;
@@ -29,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Connects automatically when {@code obsEnabled=true} in the user's settings.
  * Reconnects within 30 s if the connection is lost, and at once when OBS comes to the front or a control uses it.
- * Fires {@link OBSConnectEvent} and {@link OBSMuteEvent} CDI events.
+ * Fires {@link OBSConnectEvent} and {@link OBSMuteEvent} CDI events, and {@link StateChangedEvent} when an output starts or stops.
  */
 @Log4j2
 @ApplicationScoped
@@ -46,6 +48,7 @@ public final class OBS implements IntegrationConnection {
     @Inject SaveService save;
     @Inject Event<OBSConnectEvent> connectEvent;
     @Inject Event<OBSMuteEvent> muteEvent;
+    @Inject Event<StateChangedEvent> stateEvent;
     @Inject ObjectMapper objectMapper;
 
     private ObsWebSocketClient client;
@@ -84,8 +87,12 @@ public final class OBS implements IntegrationConnection {
         }
         appliedConfig = config;
         if (client != null) {
+            var wasConnected = client.isConnected();
             client.disconnect();
             client = null;
+            if (wasConnected) { // closed from here, OBS' client reports no lost connection
+                stateEvent.fire(new StateChangedEvent(Source.obs));
+            }
         }
         backoff.onSuccess(); // clear the gate so the new settings connect immediately
         reconnectIfNeeded();
@@ -155,7 +162,7 @@ public final class OBS implements IntegrationConnection {
                     });
             var c = client;
             c.onOutputChange((output, state) -> {
-                outputs.put(output, state);
+                outputsTold(Map.of(output, state));
                 CompletableFuture.runAsync(() -> readRunTime(c, output));
             });
             c.onSceneChange(name -> scene = name, () -> CompletableFuture.runAsync(() -> readScenes(c)));
@@ -178,7 +185,7 @@ public final class OBS implements IntegrationConnection {
                 // audio-event thread when it used to run there (the bug this whole cache fixes).
                 java.util.concurrent.CompletableFuture.runAsync(() -> primeMuteCache(c));
                 java.util.concurrent.CompletableFuture.runAsync(() -> {
-                    outputs.putAll(c.getOutputStates());
+                    outputsTold(c.getOutputStates());
                     readRunTime(c, ObsOutput.record);
                     readRunTime(c, ObsOutput.stream);
                 });
@@ -212,6 +219,18 @@ public final class OBS implements IntegrationConnection {
             runTimes.remove(output);
         } else {
             runTimes.put(output, new ObsRunTime(millis, System.currentTimeMillis(), !output(output).paused()));
+        }
+    }
+
+    /** Takes in what OBS told of its outputs. */
+    void outputsTold(Map<ObsOutput, ObsOutput.State> told) {
+        var changed = false;
+        for (var entry : told.entrySet()) {
+            var before = outputs.put(entry.getKey(), entry.getValue());
+            changed |= !entry.getValue().equals(before == null ? ObsOutput.State.OFF : before);
+        }
+        if (changed) {
+            stateEvent.fire(new StateChangedEvent(Source.obs));
         }
     }
 
