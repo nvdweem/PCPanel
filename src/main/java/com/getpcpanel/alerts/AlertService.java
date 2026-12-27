@@ -134,6 +134,8 @@ public class AlertService implements IOverrideColorProviderProvider {
     private volatile List<NotificationAlert> placedAlerts = List.of();
     /** Per {@code serial|control:<index>} of a template device, the position of the notification it shows. */
     private volatile Map<String, Integer> templateShown = Map.of();
+    /** What each of those notifications gives a display's text; only the thread that ticks touches it. */
+    private Map<String, NotificationVars> templateVars = Map.of();
     /** Per device serial, when the UI was last told its colors changed. */
     private final Map<String, Long> uiNotifiedAt = new HashMap<>();
 
@@ -535,14 +537,18 @@ public class AlertService implements IOverrideColorProviderProvider {
                 next.put(target, i);
             }
         }
+        var vars = new HashMap<String, NotificationVars>();
+        next.forEach((target, i) -> vars.put(target, state.vars(i)));
         var previous = templateShown;
-        if (next.equals(previous)) {
+        var previousVars = templateVars;
+        if (next.equals(previous) && vars.equals(previousVars)) {
             return;
         }
         templateShown = Map.copyOf(next);
+        templateVars = vars;
         var changed = new HashSet<String>();
         next.forEach((target, i) -> {
-            if (!i.equals(previous.get(target))) {
+            if (!i.equals(previous.get(target)) || !Objects.equals(vars.get(target), previousVars.get(target))) {
                 changed.add(StringUtils.substringBefore(target, "|"));
             }
         });

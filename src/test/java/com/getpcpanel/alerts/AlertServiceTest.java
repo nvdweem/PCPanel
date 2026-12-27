@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.integration.discord.DiscordSpeakingEvent;
@@ -332,5 +334,26 @@ class AlertServiceTest {
         sut.onSpeaking(new DiscordSpeakingEvent());
         sut.tick(10_020);
         verify(sut.conditionStates, times(2)).lit(any(), eq(AlertTrigger.CONDITION));
+    }
+
+    /** A display shows the count, title and text of the notification, so those changing is a change of what it shows. */
+    @Test
+    void anotherTextOfTheNotificationADisplayShowsRefreshesIt() {
+        place(save, List.of(new NotificationAlert(AlertTrigger.NOTIFICATION, "discord", "control:3", "#ff0000", true, null, false, null,
+                AlertEffect.STEADY, PERIOD, null, null)));
+        var info = new HashMap<String, NotificationWatch.Info>();
+        when(sut.notificationWatch.notifications()).thenAnswer(i -> Map.copyOf(info));
+        info.put("discord", new NotificationWatch.Info(1, 1, "Alice", "Hi"));
+        sut.tick(100_000);
+        info.put("discord", new NotificationWatch.Info(2, 2, "Bob", "Hello"));
+        sut.tick(110_000);
+        verify(sut.feedbackRefresh, times(1)).fire(new FeedbackRefreshEvent("pro"));
+
+        sut.tick(120_000);
+        verify(sut.feedbackRefresh, times(1)).fire(any());
+
+        info.put("discord", new NotificationWatch.Info(2, 3, "Bob", "Hello"));
+        sut.tick(130_000);
+        verify(sut.feedbackRefresh, times(2)).fire(any());
     }
 }
