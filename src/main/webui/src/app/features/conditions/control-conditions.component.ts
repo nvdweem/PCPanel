@@ -20,12 +20,12 @@ import { commandTitle } from '../commands/describe-command';
 import { IntegrationDataService } from '../commands/integration-data.service';
 import { ListRow, RowListComponent } from '../commands/row-list.component';
 import { ConditionCardComponent, ConditionKind, effectOf, NOTIFICATION_GROUP } from './condition-card.component';
-import { describeCondition, describeWritten } from './describe-value';
+import { describeCondition, describeLevel, describeText, OWN_MUTED } from './describe-value';
 import { followed } from './followed-state';
 import { levelDefault } from './level-default';
 import { ShownLevel, ShowsLevelComponent } from './shows-level.component';
 import { ShowsTextComponent, TextFallback } from './shows-text.component';
-import { conditionOf, readCondition, startOf, WHEN_ROWS, WhenRow } from './value-rows';
+import { conditionOf, readCondition, startOf, WHEN_ROWS, WhenRow, withoutSigns } from './value-rows';
 import { ValueOptionsService } from './value-options.service';
 
 export type { ConditionKind } from './condition-card.component';
@@ -190,14 +190,24 @@ export class ControlConditionsComponent {
 
   title(a: NotificationAlert): string {
     if (isMuted(a)) return a.source ? `${this.sourceLabel(a.source)} — Is muted` : `${this.followedLabel()} — Is ${this.followed().state}`;
-    if (a.trigger === 'CONDITION') return describeCondition(a.condition, this.names, this.serial());
+    if (a.trigger === 'CONDITION') return describeCondition(a.condition, this.names, this.serial(), this.nameOf() || undefined);
     const needsApp = a.trigger === 'NOTIFICATION' || a.trigger === 'TASKBAR_FLASH';
     if (!a.app && needsApp) return WHEN_ROWS.find(r => r.trigger === a.trigger)?.name ?? '';
     return `${a.app ? this.appLabel(a.app) : 'Any app'} — ${TRIGGER_WORDS[a.trigger]}`;
   }
+  /** What a display, ring or meter shows for a line, under its title. */
+  shows(a: NotificationAlert): string {
+    if (this.kind() === 'display') return a.text?.trim() ? describeText(a.text, this.names, this.serial()) : isNotification(a) ? 'Notification app' : 'As otherwise';
+    if (this.kind() !== 'level' && this.kind() !== 'meter') return '';
+    if (a.audioSource) return this.soundOf(a.audioSource);
+    return a.level?.trim() ? describeLevel(a.level, this.names, this.serial()) ?? withoutSigns(a.level) : 'As otherwise';
+  }
+  private soundOf(source: string): string {
+    return `${this.sourceLabel(source === 'defaultInput' ? 'Default microphone' : source === 'defaultOutput' ? 'Default output' : source)}, sound`;
+  }
   cardIcon(a: NotificationAlert): IconName {
     if (isMuted(a)) return a.source || this.followed().state === 'muted' ? 'volume-x' : 'lightbulb';
-    if (a.trigger === 'CONDITION') return readCondition(a.condition ?? '')?.row.icon ?? 'split';
+    if (a.trigger === 'CONDITION') return readCondition(a.condition ?? '')?.row.icon ?? (OWN_MUTED.test(a.condition?.trim() ?? '') ? 'volume-x' : 'split');
     return WHEN_ROWS.find(r => r.trigger === a.trigger)?.icon ?? 'bell';
   }
   light(a: NotificationAlert): 'on' | 'blink' | 'off' {
@@ -282,12 +292,12 @@ export class ControlConditionsComponent {
     switch (this.kind()) {
       case 'color': return this.color()?.title ?? '';
       case 'onoff': return this.lightOptions().find(o => o.value === this.lightValue())?.label ?? 'Own condition';
-      case 'display': return s.text?.trim() ? describeWritten(s.text.split('\n')[0], false, this.names, this.serial()) ?? 'Own text' : fallback;
+      case 'display': return s.text?.trim() ? describeText(s.text, this.names, this.serial()) : fallback;
       default: {
         const { level, audioSource } = this.shownLevel();
         if (level === '0') return 'Nothing';
-        if (level != null) return describeWritten(level, true, this.names, this.serial()) ?? 'Own value';
-        return audioSource ? `${this.sourceLabel(audioSource === 'defaultInput' ? 'Default microphone' : audioSource === 'defaultOutput' ? 'Default output' : audioSource)}, sound` : fallback;
+        if (level != null) return describeLevel(level, this.names, this.serial()) ?? withoutSigns(level);
+        return audioSource ? this.soundOf(audioSource) : fallback;
       }
     }
   });

@@ -293,6 +293,9 @@ export const SHOW_ROWS: ShowRow[] = [
   show('streamdeck', 'state', 'Action state', 'A key you choose', 'grid', 'Action', 'State', 'streamDeck.action.get({action}).stateName', [deckAction]),
 ];
 
+/** An app on its own, as a condition: whether it has a volume to set now. No list offers it, but a written condition can hold it. */
+export const APP_ITSELF: ShowRow = show('audio', 'app', 'App', '', 'window', 'App', '', 'audio.app.get({app})', [app]);
+
 /** The sensor a level shows: its number rather than its text with the unit. */
 const LEVEL_SENSOR: ShowRow = { ...SHOW_ROWS.find(r => r.key === 'apps.sensor')!, key: 'apps.sensor-level', expr: 'sensor.reading.get({sensor}).value', level: true };
 export const LEVEL_ROWS: ShowRow[] = [...SHOW_ROWS.filter(r => r.level), LEVEL_SENSOR];

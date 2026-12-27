@@ -77,7 +77,10 @@
                 <span class="tile"><pc-icon [name]="cardIcon(alert)" [size]="14"></pc-icon></span>
                 @if (kind() === 'color') { <span class="swatch" [style.background]="alert.color"></span> }
                 @if (kind() === 'onoff') { <span class="light" [class]="'light ' + light(alert)"></span> }
-                <span class="card-title">{{ title(alert) }}</span>
+                <span class="card-text" [title]="alert.trigger === 'CONDITION' ? alert.condition ?? '' : ''">
+                  <span class="card-title">{{ title(alert) }}</span>
+                  @if (shows(alert); as what) { <span class="card-shows">{{ what }}</span> }
+                </span>
                 @if (default) { <span class="pc-tag">DEFAULT</span> }
                 <span class="grow"></span>
                 @if (st) { <ng-container [ngTemplateOutlet]="statusTpl" [ngTemplateOutletContext]="{ $implicit: st }"></ng-container> }
