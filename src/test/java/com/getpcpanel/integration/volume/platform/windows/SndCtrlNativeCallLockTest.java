@@ -9,6 +9,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.integration.volume.platform.DataFlow;
 import com.getpcpanel.integration.volume.platform.MuteType;
 import com.getpcpanel.integration.volume.platform.Role;
@@ -72,6 +74,7 @@ class SndCtrlNativeCallLockTest {
     }
 
     /** Records, at each point the real class would enter the DLL, whether {@code devices} was free. */
+    @Vetoed
     private static final class LockProbingSndCtrl extends SndCtrlWindows {
         private int nativeCalls;
         private boolean lockWasFreeOnEveryNativeCall = true;

@@ -5,6 +5,8 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.integration.sonar.SonarMixSelection;
 import com.getpcpanel.integration.sonar.SonarService;
 
@@ -17,6 +19,7 @@ import re.walk.sonar.model.SonarMix;
  * resolves it via {@code CdiHelper.getBean}, so a command's real {@code execute} path runs with no
  * container.
  */
+@Vetoed
 final class FakeSonarService extends SonarService {
     record VolumeCall(SonarChannel channel, SonarMixSelection mix, double value) {
     }

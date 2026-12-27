@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import com.getpcpanel.platform.process.OsxProcessHelper;
 
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Vetoed;
 
 /** The CoreAudio notifications {@link SndCtrlOsx} listens to, and what each one sets off. */
 class SndCtrlOsxNotificationTest {
@@ -54,6 +55,7 @@ class SndCtrlOsxNotificationTest {
     }
 
     /** CoreAudio without devices that keeps the system-object listeners so a test can fire them. */
+    @Vetoed
     private static final class ListeningCoreAudio extends CoreAudioWrapper {
         private final Map<Integer, Runnable> systemListeners = new ConcurrentHashMap<>();
         final AtomicInteger deviceReads = new AtomicInteger();

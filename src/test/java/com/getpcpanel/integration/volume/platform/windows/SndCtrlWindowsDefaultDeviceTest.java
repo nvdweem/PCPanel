@@ -7,6 +7,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.integration.volume.platform.DataFlow;
 import com.getpcpanel.integration.volume.platform.Role;
 
@@ -146,6 +148,7 @@ class SndCtrlWindowsDefaultDeviceTest {
     }
 
     /** Records the endpoints the real class would hand to the DLL, so no native library is needed. */
+    @Vetoed
     private static final class RecordingSndCtrl extends SndCtrlWindows {
         private final List<String> switchedTo = new ArrayList<>();
 

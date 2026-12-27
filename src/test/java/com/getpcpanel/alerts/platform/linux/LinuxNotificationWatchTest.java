@@ -20,6 +20,8 @@ import com.getpcpanel.util.os.ProcessHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 class LinuxNotificationWatchTest {
     private static final String NOTIFY = """
             method call time=1.0 sender=:1.50 -> destination=org.freedesktop.Notifications serial=7 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify
@@ -167,6 +169,7 @@ class LinuxNotificationWatchTest {
         }
     }
 
+    @Vetoed
     private static final class FakeProcessHelper extends ProcessHelper {
         final List<FakeProcess> started = new ArrayList<>();
         final List<List<String>> commands = new ArrayList<>();

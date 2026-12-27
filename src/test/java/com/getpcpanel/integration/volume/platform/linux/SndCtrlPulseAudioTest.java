@@ -27,6 +27,7 @@ import com.getpcpanel.integration.volume.platform.linux.PulseAudioWrapper.PulseA
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.NotificationOptions;
 import jakarta.enterprise.util.TypeLiteral;
+import jakarta.enterprise.inject.Vetoed;
 
 class SndCtrlPulseAudioTest {
 
@@ -298,6 +299,7 @@ class SndCtrlPulseAudioTest {
                                .properties(Map.of()).metas(Map.of("Name", name, "Description", name)).build();
     }
 
+    @Vetoed
     private static final class StubWrapper extends PulseAudioWrapper {
         private List<PulseAudioTarget> sessions = List.of();
         private List<PulseAudioTarget> devices = List.of();

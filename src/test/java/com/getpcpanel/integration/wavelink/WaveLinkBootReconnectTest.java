@@ -9,6 +9,8 @@ import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import dev.niels.wavelink.impl.WaveLinkClientImpl.WaveLinkEndpoint;
 
 /**
@@ -28,6 +30,7 @@ class WaveLinkBootReconnectTest {
     private static final long SETTLED = 1_000_000L;
 
     /** A WaveLinkService that is permanently down, with a test-controlled advertised endpoint. */
+    @Vetoed
     private static class TestService extends WaveLinkService {
         int reconnects;
         boolean healthy;

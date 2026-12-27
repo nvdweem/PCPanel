@@ -13,12 +13,15 @@ import java.util.Queue;
 
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import dev.niels.streamdeck.FakeStreamDeck;
 
 class StreamDeckServiceTest {
     private static final Optional<Path> SERVER = Optional.of(Path.of("streamdeck-mcp.exe"));
 
     /** Hands out the given servers, one per connection. */
+    @Vetoed
     private static final class FakeApp extends StreamDeckApp {
         private final Found found;
         private final Queue<FakeStreamDeck> servers;

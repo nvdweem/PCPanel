@@ -23,6 +23,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.integration.volume.platform.MuteType;
 
 /**
@@ -472,6 +474,7 @@ class OsxProcessTapServiceTest {
     }
 
     /** CoreAudio with a settable default output; every process plays audio, process object = pid + 1000. */
+    @Vetoed
     private static final class FakeCoreAudio extends CoreAudioWrapper {
         volatile int defaultOutput = SPEAKERS;
         final Set<Integer> withoutUid = ConcurrentHashMap.newKeySet();

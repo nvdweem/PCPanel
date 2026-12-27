@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.integration.volume.platform.DataFlow;
 import com.getpcpanel.integration.volume.platform.MuteType;
 
@@ -220,6 +222,7 @@ class SndCtrlWindowsProcessVolumeTest {
     }
 
     /** Records the sessions the real class would hand to the DLL, so no native library is needed. */
+    @Vetoed
     private static final class RecordingSndCtrl extends SndCtrlWindows {
         private final List<String> set = new ArrayList<>();
         private final List<String> muted = new ArrayList<>();

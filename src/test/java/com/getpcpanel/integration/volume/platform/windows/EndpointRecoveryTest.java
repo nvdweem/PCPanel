@@ -38,6 +38,7 @@ import com.getpcpanel.util.io.FileUtil;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.NotificationOptions;
 import jakarta.enterprise.util.TypeLiteral;
+import jakarta.enterprise.inject.Vetoed;
 
 /** The recovery end to end: a configuration keyed to a replaced endpoint id ends up keyed to its replacement. */
 @ResourceLock("cdi")
@@ -169,6 +170,7 @@ class EndpointRecoveryTest {
         assertTrue(saveText().contains("\"mediaPb\" : \"Schiit\""), "undo reaches the state before pinning, so the second check added no step");
     }
 
+    @Vetoed
     private static final class FakeSndCtrl extends SndCtrlWindows {
         private final Map<String, WindowsAudioDevice> present = new HashMap<>();
         final Map<String, KnownEndpoint> described = new HashMap<>();

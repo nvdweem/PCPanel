@@ -8,6 +8,8 @@ import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 /**
  * The connection-liveness logic that decides whether an open Wave Link socket is actually usable. A
  * socket that reports open is not proof of a live connection: a half-open socket (no close ever
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
  */
 class WaveLinkConnectionHealthTest {
     /** A WaveLinkService whose connected/enabled state and reconnect calls the test controls. */
+    @Vetoed
     private static class TestService extends WaveLinkService {
         boolean connected = true;
         boolean enabled = true;

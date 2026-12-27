@@ -7,6 +7,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.integration.volume.platform.AudioReadyEvent;
 import com.getpcpanel.integration.volume.platform.DataFlow;
 
@@ -33,6 +35,7 @@ class SndCtrlWindowsAudioReadyTest {
         assertEquals(0, snd.events.stream().filter(AudioReadyEvent.class::isInstance).count());
     }
 
+    @Vetoed
     private static final class RecordingSndCtrl extends SndCtrlWindows {
         private final List<Object> events = new ArrayList<>();
 

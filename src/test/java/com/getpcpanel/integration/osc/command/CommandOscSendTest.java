@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.commands.CommandMapperTestFactory;
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.command.Command;
@@ -49,6 +51,7 @@ class CommandOscSendTest {
         FakeCdi.clear();
     }
 
+    @Vetoed
     private static final class RecordingOscService extends OSCService {
         private final List<String> addresses = new ArrayList<>();
         private final List<Float> values = new ArrayList<>();

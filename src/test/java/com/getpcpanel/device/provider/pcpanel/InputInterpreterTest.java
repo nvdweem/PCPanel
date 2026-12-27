@@ -29,6 +29,7 @@ import com.getpcpanel.util.concurrent.Debouncer;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.NotificationOptions;
 import jakarta.enterprise.util.TypeLiteral;
+import jakarta.enterprise.inject.Vetoed;
 
 class InputInterpreterTest {
     private static final String SERIAL = "serial";
@@ -185,6 +186,7 @@ class InputInterpreterTest {
     }
 
     /** Minimal SaveService that always serves a single fixed profile and the default settings. */
+    @Vetoed
     private static final class FixedSaveService extends SaveService {
         private final Profile profile;
         private final Save save = new Save();

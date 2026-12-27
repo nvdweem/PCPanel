@@ -18,6 +18,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import jakarta.enterprise.inject.Vetoed;
+
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.lightshow.LightShow;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
@@ -383,6 +385,7 @@ class AlertLightingTest {
         }
     }
 
+    @Vetoed
     private static final class FakeShow extends LightShow {
         volatile boolean running;
 
