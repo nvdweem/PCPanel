@@ -21,9 +21,13 @@ pids=()
 for release in "$@"; do docker build -q --build-arg FEDORA="$release" -t "pcpanel-gnome:$release" src/test/gnome > "$work/build" 2>&1 || { cat "$work/build"; exit 1; }; done
 for release in "$@"; do (check "$release" > "$work/$release.log" 2>&1) & pids+=($!); done
 for release in "$@"; do
-    wait "${pids[0]}" || { status=1; echo "Fedora $release failed"; }
-    pids=("${pids[@]:1}")
     echo "== Fedora $release"
-    grep -E '^(ok|FAILED|GNOME)|rror' "$work/$release.log" | grep -v 'dbus-daemon' || true
+    if wait "${pids[0]}"; then
+        grep -E '^(ok|GNOME|kwin)' "$work/$release.log"
+    else
+        status=1
+        cat "$work/$release.log"
+    fi
+    pids=("${pids[@]:1}")
 done
 exit $status

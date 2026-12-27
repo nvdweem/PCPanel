@@ -12,7 +12,13 @@ cd ~
 export XDG_RUNTIME_DIR=/tmp/run XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-test
 export GDK_BACKEND=wayland GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 GTK_A11Y=none
 mkdir -p -m 700 $XDG_RUNTIME_DIR
+# GNOME Shell does not start without logind, and 45 and 47 crash without localed.
 python3 -m dbusmock --system --template logind > /tmp/logind.log 2>&1 &
+python3 -m dbusmock --system org.freedesktop.locale1 /org/freedesktop/locale1 org.freedesktop.locale1 > /tmp/localed.log 2>&1 &
+gdbus wait --system --timeout 30 org.freedesktop.login1
+gdbus wait --system --timeout 30 org.freedesktop.locale1
+gdbus call --system -d org.freedesktop.locale1 -o /org/freedesktop/locale1 -m org.freedesktop.DBus.Mock.AddProperties \
+    org.freedesktop.locale1 "{'Locale': <['LANG=en_US.UTF-8']>, 'X11Layout': <'us'>, 'X11Model': <''>, 'X11Variant': <''>, 'X11Options': <''>, 'VConsoleKeymap': <'us'>}" > /dev/null
 
 failed=0
 expect() { # <what> <pattern> <text>
