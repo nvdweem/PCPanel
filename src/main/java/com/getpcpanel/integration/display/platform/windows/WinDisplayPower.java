@@ -234,15 +234,15 @@ class WinDisplayPower implements DisplayPower {
         return index < devicePaths.size() && StringUtils.isNotBlank(devicePaths.get(index)) ? devicePaths.get(index) : outputName + "#" + index;
     }
 
-    private interface MonitorsCall<T> {
+    interface MonitorsCall<T> {
         T apply(List<PhysicalMonitor> monitors);
     }
 
-    private record PhysicalMonitor(String id, String name, @Nullable Pointer handle) {
+    record PhysicalMonitor(String id, String name, @Nullable Pointer handle) {
     }
 
     /** Opens every physical monitor on the desktop, runs {@code call} on them and destroys their handles again. */
-    private static <T> T withMonitors(MonitorsCall<T> call) {
+    static <T> T withMonitors(MonitorsCall<T> call) {
         var arrays = new ArrayList<Memory>();
         var counts = new ArrayList<Integer>();
         try {

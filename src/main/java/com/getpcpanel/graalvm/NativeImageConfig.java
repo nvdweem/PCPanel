@@ -22,6 +22,7 @@ import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.program.command.CommandEndProgram;
 import com.getpcpanel.integration.output.command.CommandHttpRequest;
 import com.getpcpanel.integration.clipboard.command.CommandSetClipboard;
+import com.getpcpanel.integration.display.command.CommandDisplayBrightness;
 import com.getpcpanel.integration.display.command.CommandDisplaysOff;
 import com.getpcpanel.integration.display.rest.dto.DisplayDto;
 import com.getpcpanel.integration.webui.command.CommandOpenWebUi;
@@ -318,6 +319,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandMedia.class,
         VolumeButton.class,
         CommandSetClipboard.class,
+        CommandDisplayBrightness.class,
         CommandDisplaysOff.class,
         CommandOpenWebUi.class,
         CommandNoOp.class,

@@ -77,6 +77,8 @@ an empty start page even though the device was detected. Set the access up yours
   <code>dbus-bin</code> on Debian/Ubuntu). Most desktops have it installed already.</li>
 <li>WebKitGTK (<code>libwebkitgtk-6.0-4</code> or <code>libwebkit2gtk-4.1-0</code>) — for <em>Open PCPanel in its own window</em>. Without it the
   UI opens in your browser. The <code>.deb</code> recommends it and the Flatpak includes it.</li>
+<li><em>Monitor brightness</em> goes through KDE Plasma's own brightness service, which also has laptop screens. On other desktops it uses
+  <code>ddcutil</code>, which needs to be installed and to have access to <code>/dev/i2c-*</code> (the <code>i2c</code> group).</li>
 <li><em>Turn displays off</em> uses <code>kscreen-doctor</code> on KDE Plasma (or <code>xset</code> on X11) to turn off all displays. Turning off
   single monitors uses <code>ddcutil</code> over DDC/CI: install it and give your user read/write access to <code>/dev/i2c-*</code>
   (usually by adding it to the <code>i2c</code> group). Without it the monitor list stays empty.</li>

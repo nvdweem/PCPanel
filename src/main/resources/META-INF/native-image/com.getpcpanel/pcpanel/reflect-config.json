@@ -51,6 +51,10 @@
     "allDeclaredMethods": true
   },
   {
+    "name": "com.getpcpanel.integration.display.platform.linux.KdeScreenBrightness",
+    "allDeclaredMethods": true
+  },
+  {
     "name": "com.getpcpanel.integration.volume.overlay.KdeOsdService",
     "allDeclaredMethods": true
   },

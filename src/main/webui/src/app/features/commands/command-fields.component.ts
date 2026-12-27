@@ -242,14 +242,16 @@ type Cmd = Record<string, any>;
                 <pc-toggle [value]="asArray($any(f).key).length === 0" [disabled]="asArray($any(f).key).length === 0"
                            (valueChange)="$event && set($any(f).key, [])"></pc-toggle>
               </div>
-              @for (d of displayOptions(asArray($any(f).key)); track d.id) {
+              @for (d of displayOptions(asArray($any(f).key), $any(f).use); track d.id) {
                 <div class="row-between">
                   <span class="rlabel">{{ d.name }}</span>
                   <pc-toggle [value]="asArray($any(f).key).includes(d.id)" (valueChange)="toggleInArray($any(f).key, d.id, $event)"></pc-toggle>
                 </div>
               }
+              @if ($any(f).use === 'power') {
               <div class="bands-hint">All displays: the PC puts every screen to sleep, as after a while unused; moving the mouse or a key wakes them.</div>
               <div class="bands-hint">Chosen displays: a press turns them off, the next one back on, through the monitor cable (DDC/CI, on in the monitor's menu). It depends on the monitor: some switch fully off and only come back with their power button, some ignore it. Laptop screens only turn off with All displays.</div>
+              }
             </div>
           }
           @case ('streamdeck-action') {
@@ -843,8 +845,8 @@ export class CommandFieldsComponent {
   }
 
   /** The connected monitors, then any chosen one that is not connected now (by its stored id), so it can be unchosen. */
-  displayOptions(chosen: string[]): { id: string; name: string }[] {
-    const connected = this.data.displays.value() ?? [];
+  displayOptions(chosen: string[], use: 'power' | 'brightness'): { id: string; name: string }[] {
+    const connected = (use === 'power' ? this.data.displays : this.data.brightnessDisplays).value() ?? [];
     const missing = chosen.filter(id => !connected.some(d => d.id === id)).map(id => ({ id, name: id }));
     return [...connected, ...missing];
   }

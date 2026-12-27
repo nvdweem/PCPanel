@@ -44,10 +44,6 @@ import lombok.extern.log4j.Log4j2;
 @ApplicationScoped
 class LinuxDisplayPower implements DisplayPower {
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
-    /** {@code detect} probes every I2C bus and {@code capabilities} reads a long reply, waiting out DDC/CI's delays. */
-    private static final Duration DDC_SLOW_TIMEOUT = Duration.ofSeconds(15);
-    /** One VCP read or write, on the command thread. */
-    private static final Duration DDC_TIMEOUT = Duration.ofSeconds(4);
     private static final Pattern BUS = Pattern.compile("/dev/i2c-(\\d+)");
     private static final Pattern CURRENT_VALUE = Pattern.compile("sl=0x([0-9a-fA-F]{2})");
 
@@ -84,7 +80,7 @@ class LinuxDisplayPower implements DisplayPower {
 
     @Override
     public List<DisplayInfo> list() {
-        var result = ddcutil(DDC_SLOW_TIMEOUT, "detect", "--brief");
+        var result = ddcutil(Ddcutil.SLOW_TIMEOUT, "detect", "--brief");
         var displays = result == null ? List.<DisplayInfo>of() : parseDetect(result.stdout());
         var cold = displays.stream().map(DisplayInfo::id).filter(bus -> !offCodes.containsKey(bus) && !unreadable.contains(bus)).toList();
         if (!cold.isEmpty() && warming.compareAndSet(false, true)) {
@@ -118,7 +114,7 @@ class LinuxDisplayPower implements DisplayPower {
         var plan = toggle.plan(modes);
         for (var bus : plan.ids()) {
             var code = plan.turnOff() ? offCode(bus) : DdcOffCode.ON;
-            if (ddcutil(DDC_TIMEOUT, "setvcp", "d6", Integer.toString(code), "--bus", bus) == null) {
+            if (ddcutil(Ddcutil.TIMEOUT, "setvcp", "d6", Integer.toString(code), "--bus", bus) == null) {
                 log.warn("Unable to turn display on I2C bus {} {}", bus, plan.turnOff() ? "off" : "on");
             } else {
                 toggle.switched(bus, !plan.turnOff());
@@ -169,7 +165,7 @@ class LinuxDisplayPower implements DisplayPower {
 
     /** The power mode the display on {@code bus} reports; null when it does not answer. */
     private @Nullable Integer powerMode(String bus) {
-        var result = ddcutil(DDC_TIMEOUT, "getvcp", "d6", "--bus", bus);
+        var result = ddcutil(Ddcutil.TIMEOUT, "getvcp", "d6", "--bus", bus);
         if (result == null) {
             log.info("Display on I2C bus {} does not answer over DDC/CI: is it connected, with DDC/CI on in its menu?", bus);
             return null;
@@ -188,7 +184,7 @@ class LinuxDisplayPower implements DisplayPower {
         if (known != null) {
             return known;
         }
-        var result = ddcutil(DDC_SLOW_TIMEOUT, "capabilities", "--bus", bus, "--verbose");
+        var result = ddcutil(Ddcutil.SLOW_TIMEOUT, "capabilities", "--bus", bus, "--verbose");
         if (result == null) {
             unreadable.add(bus);
             return DdcOffCode.choose(null);
@@ -199,28 +195,8 @@ class LinuxDisplayPower implements DisplayPower {
         return code;
     }
 
-    /** Runs ddcutil; null when it failed, after logging why. */
     private @Nullable ProcessHelper.Result ddcutil(Duration timeout, String... args) {
-        var command = new String[args.length + 1];
-        command[0] = "ddcutil";
-        System.arraycopy(args, 0, command, 1, args.length);
-        try {
-            var result = processes.run(timeout, ProcessHelper.PARSEABLE_OUTPUT, command);
-            if (result.succeeded()) {
-                return result;
-            }
-            var output = String.join("\n", result.stderr()) + "\n" + String.join("\n", result.stdout());
-            if (StringUtils.containsAnyIgnoreCase(output, "permission denied", "EACCES", "not readable", "not writable")) {
-                log.warn("ddcutil cannot open /dev/i2c-*: add your user to the i2c group (sudo usermod -aG i2c $USER) and log in again");
-            } else {
-                log.debug("ddcutil {} failed ({}): {}", args[0], result.timedOut() ? "timed out" : "exit " + result.exitCode(), output.strip());
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (Exception e) {
-            log.debug("ddcutil {} failed: {}", args[0], e.toString());
-        }
-        return null;
+        return new Ddcutil(processes).run(timeout, args);
     }
 
     private static boolean wayland(Map<String, String> env) {

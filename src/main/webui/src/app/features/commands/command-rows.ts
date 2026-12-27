@@ -224,6 +224,7 @@ const DIAL_ROWS: CommandRow[] = [
   row('pcpanel', 'analogbands.steps', 'Runs actions for every step up or down', 'tick scroll'),
   row('pcpanel', 'analogbands.change', 'Runs actions whenever it moves'),
   row('pcpanel', 'dial.set-value', SET_LEVEL, SET_LEVEL_WORDS),
+  row('apps', 'display.brightness', 'Brightness of all your monitors, or the ones you choose', 'screen display backlight dim'),
   row('pcpanel', 'device.brightness', 'Brightness of the lights on your PCPanel', 'dim led lights'),
 
   row('network', 'output.http-request', 'Sends the value to a web address', HTTP_WORDS),

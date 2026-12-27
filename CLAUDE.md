@@ -577,6 +577,8 @@ time from `os.detected.name`), so **a given build only contains one platform's b
 optional platform beans with `Instance<T>` injection, and use `CdiHelper` to fetch beans from
 non-CDI code. On Linux many native calls degrade to a no-op `ISndCtrl`.
 
+**Monitor brightness (`integration/display/`):** `DisplayBrightness` is one build-OS bean per platform (`@DefaultBean` with no monitors on macOS). A monitor takes a tenth of a second or more per write, so `QueuedDisplayBrightness` writes on its own thread, newest level only, and keeps the levels it read for `level()`, which never waits (feedback and *no volume jumps* read it). Linux uses `org.kde.ScreenBrightness` (session bus) when Plasma is there, with the monitor's label as id because its bus names change between logins, else `ddcutil` VCP `10`; Windows uses dxva2. The ids differ from those of *Turn displays off*, so each has its own list (`/api/displays/brightness`, `/api/displays`).
+
 **Default devices in an action:** a blank device id is the default output, `ISndCtrl.DEFAULT_INPUT` (`defaultInput`) the default
 microphone (*Device volume* and *Device mute*); `defaultDeviceOnEmpty` gives the device either stands for now.
 

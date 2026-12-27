@@ -35,6 +35,7 @@ export const GENERATED_COMMANDS: GeneratedCommand[] = [
   { type: 'discord.self-deafen', label: 'Discord — deafen self', category: 'integration', kinds: ['button'], integration: 'discord', icon: 'headphone-off', legacy: 'com.getpcpanel.discord.command.CommandDiscordSelfDeafen' },
   { type: 'discord.toggle-video', label: 'Discord — toggle camera', category: 'integration', kinds: ['button'], integration: 'discord', icon: 'camera', legacy: 'com.getpcpanel.discord.command.CommandDiscordToggleVideo' },
   { type: 'discord.volume', label: 'Discord — volume', category: 'integration', kinds: ['dial'], integration: 'discord', icon: 'headphones', legacy: 'com.getpcpanel.discord.command.CommandDiscordVolume', levelReadable: true },
+  { type: 'display.brightness', label: 'Monitor brightness', category: 'system', kinds: ['dial'], icon: 'sun', levelReadable: true },
   { type: 'display.off', label: 'Turn displays off', category: 'system', kinds: ['button'], icon: 'monitor-off' },
   { type: 'homeassistant.action', label: 'Home Assistant — perform action', category: 'integration', kinds: ['button'], integration: 'homeassistant', icon: 'house', legacy: 'com.getpcpanel.homeassistant.command.CommandHomeAssistantAction' },
   { type: 'homeassistant.value', label: 'Home Assistant — perform action with a value', category: 'integration', kinds: ['dial'], integration: 'homeassistant', icon: 'house', legacy: 'com.getpcpanel.homeassistant.command.CommandHomeAssistantValue', levelReadable: true },

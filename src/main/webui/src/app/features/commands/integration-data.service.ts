@@ -70,6 +70,8 @@ export class IntegrationDataService {
 
   // Monitors Turn displays off can switch on their own (DDC/CI)
   readonly displays = safeResource(httpResource<DisplayDto[]>(() => '/api/displays'));
+  // Monitors Monitor brightness can set
+  readonly brightnessDisplays = safeResource(httpResource<DisplayDto[]>(() => '/api/displays/brightness'));
 
   // OBS
   readonly obsScenes = safeResource(httpResource<string[]>(() => '/api/obs/scenes'));
@@ -272,6 +274,7 @@ export class IntegrationDataService {
     this.sessionRoles.reload();
     this.installedApps.reload();
     this.displays.reload();
+    this.brightnessDisplays.reload();
     this.obsScenes.reload();
     this.obsSources.reload();
     this.vmBasic.reload();

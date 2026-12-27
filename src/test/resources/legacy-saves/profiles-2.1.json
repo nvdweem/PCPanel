@@ -1823,6 +1823,21 @@
           },
           "23" : {
             "commands" : [ {
+              "_type" : "display.brightness",
+              "displays" : [ "arg0-1600", "arg0-1601" ],
+              "dialParams" : {
+                "invert" : true,
+                "moveStart" : 1602,
+                "moveEnd" : 1603,
+                "step" : 1604,
+                "curve" : "curve-1605"
+              },
+              "invert" : true
+            } ],
+            "type" : "allAtOnce"
+          },
+          "24" : {
+            "commands" : [ {
               "_type" : "sonar.volume",
               "channel" : "Aux",
               "mix" : "both",

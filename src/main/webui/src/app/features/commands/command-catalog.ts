@@ -52,7 +52,7 @@ export type FieldDef = (
   | { kind: 'wavelink-target' }                 // id1 (+id2 for Mix), with the source driven by commandType
   | { kind: 'ha-help'; withValue?: boolean }    // links to HA's action builder + server config (+ {{ value }} hint)
   | { kind: 'devices-list'; key: string; label: string }  // cycle list of device ids
-  | { kind: 'displays'; key: string }          // CommandDisplaysOff: "All displays" (empty list) or monitor ids from /api/displays
+  | { kind: 'displays'; key: string; use: 'power' | 'brightness' } // "All displays" (empty list) or ids of the monitors that can be switched, or whose brightness can be set
   | { kind: 'ha-light'; key: string }           // the entity a button's light follows; only where the control has such a light
   | { kind: 'streamdeck-action' }               // CommandStreamDeckAction: an action on Stream Deck's MCP Deck, by id plus its name
   | { kind: 'analog-bands' }                    // CommandAnalogBands: ordered ranges, each with a color + nested action
@@ -621,7 +621,12 @@ const FIELD_DEFS: FieldDef_[] = [
   {
     type: 'display.off',
     buildEmpty: () => ({ _type: 'display.off', displays: [] }),
-    fields: [{ kind: 'displays', key: 'displays' }],
+    fields: [{ kind: 'displays', key: 'displays', use: 'power' }],
+  },
+  {
+    type: 'display.brightness',
+    buildEmpty: () => ({ _type: 'display.brightness', displays: [], dialParams: dialParams(), invert: false }),
+    fields: [{ kind: 'displays', key: 'displays', use: 'brightness' }],
   },
   {
     type: 'webui.open',
