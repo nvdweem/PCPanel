@@ -16,8 +16,27 @@ public interface MediaPlayback {
         playing, paused, stopped
     }
 
-    /** One player: its app (an executable name or app id on Windows, the MPRIS bus name's last part on Linux). */
-    record Session(String app, Status status) {
+    /**
+     * One player: its app (an executable name or app id on Windows, the MPRIS bus name's last part on Linux), and what it
+     * plays, known while {@link #wantSongs} is called.
+     */
+    record Session(String app, Status status, @Nullable Song song) {
+        public Session(String app, Status status) {
+            this(app, status, null);
+        }
+    }
+
+    /** What a player plays; either is null when it doesn't tell. */
+    record Song(@Nullable String title, @Nullable String artist) {
+    }
+
+    /** Has what the players play read along for the next minute. */
+    default void wantSongs() {
+    }
+
+    /** For a preview: waits at most a moment for the first read of what the players play; whether it waited for one. */
+    default boolean awaitSongs() {
+        return false;
     }
 
     List<Session> sessions();
@@ -33,13 +52,19 @@ public interface MediaPlayback {
      */
     @Nullable
     static Status status(List<Session> sessions, List<String> apps) {
-        for (var app : apps) {
-            var own = sessions.stream().filter(s -> matches(s.app(), app)).toList();
-            if (!own.isEmpty()) {
-                return best(own);
-            }
-        }
-        return sessions.isEmpty() ? null : best(sessions);
+        var relevant = relevant(sessions, apps);
+        return relevant.isEmpty() ? null : best(relevant);
+    }
+
+    /** What is played by the player that {@link #status} goes by. */
+    @Nullable
+    static Song song(List<Session> sessions, List<String> apps) {
+        var current = current(relevant(sessions, apps));
+        return current == null ? null : current.song();
+    }
+
+    private static List<Session> relevant(List<Session> sessions, List<String> apps) {
+        return apps.stream().map(app -> sessions.stream().filter(s -> matches(s.app(), app)).toList()).filter(own -> !own.isEmpty()).findFirst().orElse(sessions);
     }
 
     /** The session {@link #status} goes by when no app is asked for: the first that plays, else the first. */

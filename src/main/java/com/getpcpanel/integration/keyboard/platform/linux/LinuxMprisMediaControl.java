@@ -5,21 +5,26 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.lang3.StringUtils;
 import org.freedesktop.dbus.connections.impl.DBusConnection;
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder;
 import org.freedesktop.dbus.exceptions.DBusExecutionException;
 import org.freedesktop.dbus.interfaces.DBus;
 import org.freedesktop.dbus.interfaces.Properties;
+import org.freedesktop.dbus.types.Variant;
 
 import com.getpcpanel.integration.keyboard.command.CommandMedia.VolumeButton;
+import com.getpcpanel.integration.media.MediaPlayback.Song;
 import com.getpcpanel.util.os.ProcessHelper;
 
 import lombok.extern.log4j.Log4j2;
@@ -41,6 +46,8 @@ final class LinuxMprisMediaControl {
     static final String MPRIS_PREFIX = "org.mpris.MediaPlayer2.";
     static final String MPRIS_PATH = "/org/mpris/MediaPlayer2";
     static final String PLAYER_IFACE = "org.mpris.MediaPlayer2.Player";
+    static final String TITLE = "xesam:title";
+    static final String ARTIST = "xesam:artist";
     private static final AtomicBoolean muteWarned = new AtomicBoolean();
     /** Bus name of the player the last key went to: play/pause resumes the one it paused. */
     @Nullable private static volatile String lastPlayer;
@@ -137,6 +144,50 @@ final class LinuxMprisMediaControl {
             }
         }
         return statuses;
+    }
+
+    /** What each player plays; one that hides it is left out. */
+    static Map<String, Song> readSongs(DBusConnection connection, List<String> players, HostMpris host) throws InterruptedException {
+        var songs = new HashMap<String, Song>();
+        var refused = new ArrayList<String>();
+        for (var name : players) {
+            try {
+                Object metadata = connection.getRemoteObject(name, MPRIS_PATH, Properties.class).Get(PLAYER_IFACE, "Metadata");
+                if (metadata instanceof Map<?, ?> values) {
+                    songs.put(name, song(plain(values.get(TITLE)), plain(values.get(ARTIST))));
+                }
+            } catch (Exception e) { // NOSONAR - a player that hides its metadata has no song
+                if (HostMpris.canRetry(e)) {
+                    refused.add(name);
+                } else {
+                    log.debug("Could not read Metadata from {}", name, e);
+                }
+            }
+        }
+        if (!refused.isEmpty()) {
+            try {
+                songs.putAll(host.songs(refused));
+            } catch (IOException e) {
+                log.debug("Could not read Metadata of {} from the host", refused, e);
+            }
+        }
+        return songs;
+    }
+
+    @Nullable
+    private static Object plain(@Nullable Object value) {
+        return value instanceof Variant<?> variant ? variant.getValue() : value;
+    }
+
+    /** {@code artist} is one name or several. */
+    static Song song(@Nullable Object title, @Nullable Object artist) {
+        var by = switch (artist) {
+            case null -> null;
+            case Collection<?> names -> names.stream().map(String::valueOf).filter(StringUtils::isNotBlank).collect(Collectors.joining(", "));
+            case Object[] names -> Arrays.stream(names).map(String::valueOf).filter(StringUtils::isNotBlank).collect(Collectors.joining(", "));
+            default -> artist.toString();
+        };
+        return new Song(title == null ? null : StringUtils.trimToNull(title.toString()), StringUtils.trimToNull(by));
     }
 
     /** Picks the player a key goes to: one that plays, else the {@code last} one used, else a paused one, else the first. */

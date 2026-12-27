@@ -45,4 +45,14 @@ class MediaPlaybackTest {
         assertNull(MediaPlayback.status(List.of(), List.of("Spotify.exe")));
         assertNull(MediaPlayback.current(List.of()));
     }
+
+    @Test
+    void theSongIsThatOfThePlayerThatCounts() {
+        var paused = new Session("Spotify.exe", Status.paused, new MediaPlayback.Song("Paused song", "A"));
+        var playing = new Session("firefox", Status.playing, new MediaPlayback.Song("Video", null));
+
+        assertEquals("Video", MediaPlayback.song(List.of(paused, playing), List.of()).title());
+        assertEquals("Paused song", MediaPlayback.song(List.of(paused, playing), List.of("spotify")).title());
+        assertEquals(null, MediaPlayback.song(List.of(), List.of()));
+    }
 }

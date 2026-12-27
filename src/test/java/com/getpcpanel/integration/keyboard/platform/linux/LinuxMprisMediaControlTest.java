@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.freedesktop.dbus.errors.AccessDenied;
+import com.getpcpanel.integration.media.MediaPlayback.Song;
+
 import org.junit.jupiter.api.Test;
 
 class LinuxMprisMediaControlTest {
@@ -30,6 +32,44 @@ class LinuxMprisMediaControlTest {
                 SPOTIFY + "    variant       Playing",
                 FIREFOX + "    variant       Paused",
                 "org.mpris.MediaPlayer2.gone ")));
+    }
+
+    @Test
+    void readsTheSongsDbusSendPrints() {
+        var printed = """
+                @org.mpris.MediaPlayer2.spotify
+                method return time=1766836800.1 sender=:1.99 -> destination=:1.100 serial=5 reply_serial=2
+                   variant       array [
+                         dict entry(
+                            string "mpris:trackid"
+                            variant                string "/com/spotify/track/1"
+                         )
+                         dict entry(
+                            string "mpris:length"
+                            variant                uint64 210000000
+                         )
+                         dict entry(
+                            string "xesam:artist"
+                            variant                array [
+                                  string "One"
+                                  string "Two"
+                               ]
+                         )
+                         dict entry(
+                            string "xesam:title"
+                            variant                string "A "quoted" song"
+                         )
+                      ]
+                @org.mpris.MediaPlayer2.firefox.instance_1_156
+                """;
+        assertEquals(Map.of(SPOTIFY, new Song("A \"quoted\" song", "One, Two"), FIREFOX, new Song(null, null)), HostMpris.parseSongs(printed.lines().toList()));
+    }
+
+    @Test
+    void anArtistIsOneNameOrSeveral() {
+        assertEquals(new Song("T", "A, B"), LinuxMprisMediaControl.song("T", List.of("A", "", "B")));
+        assertEquals(new Song("T", "A"), LinuxMprisMediaControl.song("T", new String[] { "A" }));
+        assertEquals(new Song(null, null), LinuxMprisMediaControl.song(" ", null));
     }
 
     /** HostMpris recognizes a refusal by the class dbus-java makes of the bus error, which it looks up by name. */

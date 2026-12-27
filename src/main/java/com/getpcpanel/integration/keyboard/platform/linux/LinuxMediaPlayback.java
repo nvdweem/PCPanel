@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.keyboard.platform.linux;
 
 import java.util.List;
+import java.util.Map;
 
 import javax.annotation.Nullable;
 
@@ -16,7 +17,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 /**
- * The MPRIS players on the session D-Bus and their {@code PlaybackStatus}, through one connection kept open by the
+ * The MPRIS players on the session D-Bus and their {@code PlaybackStatus} (and what they play, while asked for), through one connection kept open by the
  * polling thread. A player's app is the last part of its bus name ({@code org.mpris.MediaPlayer2.spotify} → {@code spotify}).
  */
 @LinuxBuild
@@ -47,13 +48,14 @@ class LinuxMediaPlayback extends PolledMediaPlayback {
             throw e;
         }
         var statuses = LinuxMprisMediaControl.readStatuses(connection, players, new HostMpris(processes));
+        var songs = songsWanted() ? LinuxMprisMediaControl.readSongs(connection, players, new HostMpris(processes)) : Map.<String, Song>of();
         return players.stream().filter(statuses::containsKey).map(name -> {
             var app = StringUtils.substringBefore(StringUtils.removeStart(name, LinuxMprisMediaControl.MPRIS_PREFIX), ".instance");
             return new Session(app, switch (statuses.get(name)) {
                 case "Playing" -> Status.playing;
                 case "Paused" -> Status.paused;
                 default -> Status.stopped;
-            });
+            }, songs.get(name));
         }).toList();
     }
 }

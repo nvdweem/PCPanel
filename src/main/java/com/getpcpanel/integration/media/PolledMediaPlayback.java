@@ -7,6 +7,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.util.concurrent.AskedReader;
+
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -20,7 +22,12 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
     private final AtomicBoolean started = new AtomicBoolean();
     private static final long FIRST_READ_MILLIS = 3_000;
     private final CountDownLatch firstRead = new CountDownLatch(1);
+    private static final long SONGS_MILLIS = 1_500;
     private volatile List<Session> sessions = List.of();
+    private final Object songsLock = new Object();
+    private volatile long songsWantedAt = Long.MIN_VALUE;
+    /** Whether {@link #sessions} was read with what the players play. */
+    private boolean songsRead;
 
     /**
      * Reads the players; throws or returns null when they can't be read now, after which it is called again later, so an
@@ -28,6 +35,42 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
      */
     @Nullable
     protected abstract List<Session> read() throws Exception;
+
+    /** Whether what the players play is asked for, so {@link #read()} is to tell it. */
+    protected boolean songsWanted() {
+        return songsWantedAt != Long.MIN_VALUE && System.currentTimeMillis() - songsWantedAt <= AskedReader.KEEP_MS;
+    }
+
+    @Override
+    public void wantSongs() {
+        songsWantedAt = System.currentTimeMillis();
+    }
+
+    @Override
+    public boolean awaitSongs() {
+        if (!songsWanted()) {
+            return false;
+        }
+        sessions();
+        var until = System.nanoTime() + SONGS_MILLIS * 1_000_000;
+        synchronized (songsLock) {
+            var waited = false;
+            while (!songsRead) {
+                var left = (until - System.nanoTime()) / 1_000_000;
+                if (left <= 0) {
+                    return waited;
+                }
+                waited = true;
+                try {
+                    songsLock.wait(left);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+            return waited;
+        }
+    }
 
     @Override
     public List<Session> sessions() {
@@ -53,11 +96,16 @@ public abstract class PolledMediaPlayback implements MediaPlayback {
         var failures = 0;
         while (true) {
             try {
+                var withSongs = songsWanted();
                 var read = read();
                 if (read == null) {
                     throw new IllegalStateException("the players are not available");
                 }
                 sessions = read;
+                synchronized (songsLock) {
+                    songsRead = withSongs;
+                    songsLock.notifyAll();
+                }
                 failures = 0;
             } catch (LinkageError e) { // the system has no such library: trying again changes nothing
                 log.info("Media playback status can't be read: {}", e.toString());

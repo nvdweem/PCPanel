@@ -1,8 +1,11 @@
 package com.getpcpanel.integration.media;
 
+import java.util.List;
+
 import javax.annotation.Nullable;
 
 import com.getpcpanel.integration.keyboard.command.CommandMedia;
+import com.getpcpanel.integration.media.MediaPlayback.Song;
 import com.getpcpanel.integration.media.MediaPlayback.Status;
 import com.getpcpanel.template.TemplateDoc;
 import com.getpcpanel.template.TemplateNamespace;
@@ -37,9 +40,14 @@ public class MediaTemplateNamespace implements TemplateNamespace {
         return new Root(playback, scope);
     }
 
+    @Override
+    public boolean awaitAsked() {
+        return playback.awaitSongs();
+    }
+
     @TemplateData
     @RegisterForReflection
-    @TemplateDoc("Media players: whether something plays")
+    @TemplateDoc("Media players: whether something plays, and what")
     public static final class Root {
         private final MediaPlayback playback;
         private final TemplateScope scope;
@@ -66,12 +74,34 @@ public class MediaTemplateNamespace implements TemplateNamespace {
             return current == null ? null : current.app();
         }
 
+        @TemplateDoc("The title of the song or video")
+        @Nullable
+        public String getTitle() {
+            var song = song();
+            return song == null ? null : song.title();
+        }
+
+        @TemplateDoc("The artist of the song or video")
+        @Nullable
+        public String getArtist() {
+            var song = song();
+            return song == null ? null : song.artist();
+        }
+
+        @Nullable
+        private Song song() {
+            playback.wantSongs();
+            return MediaPlayback.song(playback.sessions(), apps());
+        }
+
         @Nullable
         private Status status() {
+            return MediaPlayback.status(playback.sessions(), apps());
+        }
+
+        private List<String> apps() {
             var commands = scope.commands();
-            var apps = commands == null ? java.util.List.<String>of()
-                    : commands.getCommand(CommandMedia.class).map(CommandMedia::getApps).orElse(java.util.List.of());
-            return MediaPlayback.status(playback.sessions(), apps);
+            return commands == null ? List.of() : commands.getCommand(CommandMedia.class).map(CommandMedia::getApps).orElse(List.of());
         }
     }
 }

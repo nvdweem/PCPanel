@@ -5,6 +5,8 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.getpcpanel.integration.media.PolledMediaPlayback;
 import com.getpcpanel.platform.WindowsBuild;
 import com.sun.jna.Pointer;
@@ -27,6 +29,8 @@ class WindowsMediaPlayback extends PolledMediaPlayback {
     private static final int ASYNC_STARTED = 0;
     private static final int ASYNC_COMPLETED = 1;
     private static final long ASYNC_TIMEOUT_MS = 5_000;
+    /** What a player plays is worth no long wait: it is asked again a second later. */
+    private static final long SONG_TIMEOUT_MS = 500;
     // Playback status: Closed 0, Opened 1, Changing 2, Stopped 3, Playing 4, Paused 5.
     private static final int STATUS_CLOSED = 0;
     private static final int STATUS_PLAYING = 4;
@@ -69,7 +73,7 @@ class WindowsMediaPlayback extends PolledMediaPlayback {
                 try {
                     var status = status(session);
                     if (status != null) {
-                        sessions.add(new Session(appId(session), status));
+                        sessions.add(new Session(appId(session), status, songsWanted() ? song(session) : null));
                     }
                 } finally {
                     session.Release();
@@ -112,7 +116,7 @@ class WindowsMediaPlayback extends PolledMediaPlayback {
         }
         var async = new ComPtr(operation.getValue());
         try {
-            if (!completed(async)) {
+            if (!completed(async, ASYNC_TIMEOUT_MS)) {
                 return null;
             }
             var result = new PointerByReference();
@@ -123,14 +127,14 @@ class WindowsMediaPlayback extends PolledMediaPlayback {
     }
 
     /** Waits for the operation through its {@code IAsyncInfo}; false when it failed or took too long. */
-    private boolean completed(ComPtr async) throws InterruptedException {
+    private boolean completed(ComPtr async, long timeoutMs) throws InterruptedException {
         var infoPtr = new PointerByReference();
         if (async.call(0, iidAsyncInfo, infoPtr) < 0) { // QueryInterface
             return false;
         }
         var info = new ComPtr(infoPtr.getValue());
         try {
-            var deadline = System.currentTimeMillis() + ASYNC_TIMEOUT_MS;
+            var deadline = System.currentTimeMillis() + timeoutMs;
             var status = new IntByReference();
             while (true) {
                 if (info.call(7, status) < 0) { // IAsyncInfo::get_Status
@@ -146,6 +150,29 @@ class WindowsMediaPlayback extends PolledMediaPlayback {
             }
         } finally {
             info.Release();
+        }
+    }
+
+    @Nullable
+    private Song song(ComPtr session) throws InterruptedException {
+        var operation = new PointerByReference();
+        if (session.call(7, operation) < 0 || operation.getValue() == null) { // TryGetMediaPropertiesAsync
+            return null;
+        }
+        var async = new ComPtr(operation.getValue());
+        try {
+            var result = new PointerByReference();
+            if (!completed(async, SONG_TIMEOUT_MS) || async.call(8, result) < 0 || result.getValue() == null) { // IAsyncOperation::GetResults
+                return null;
+            }
+            var properties = new ComPtr(result.getValue());
+            try {
+                return new Song(StringUtils.trimToNull(text(properties, 6)), StringUtils.trimToNull(text(properties, 9))); // get_Title, get_Artist
+            } finally {
+                properties.Release();
+            }
+        } finally {
+            async.Release();
         }
     }
 
@@ -174,8 +201,13 @@ class WindowsMediaPlayback extends PolledMediaPlayback {
 
     /** The session's app: an executable name such as {@code Spotify.exe}, or a store app's id. */
     private static String appId(ComPtr session) {
+        return text(session, 6); // get_SourceAppUserModelId
+    }
+
+    /** A property that is text, read through its getter at {@code index} of the vtable; "" without one. */
+    private static String text(ComPtr object, int index) {
         var hstring = new PointerByReference();
-        if (session.call(6, hstring) < 0 || hstring.getValue() == null) { // get_SourceAppUserModelId
+        if (object.call(index, hstring) < 0 || hstring.getValue() == null) {
             return "";
         }
         try {
