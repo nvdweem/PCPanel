@@ -88,6 +88,11 @@ jobs:
       - name: Generate native-image metadata
         run: mvn -Pnative-config-gen test -Dquarkus.native.enabled=false --file pom.xml
 
+      # The agent also saw the class files the mocking library reads; none belongs in the image.
+      - name: Strip class files from the metadata
+        shell: bash
+        run: bash packaging/strip-class-resources.sh
+
       - name: Build native image (macOS)
         run: mvn -B package -Pnative -Dquarkus.application.version=${{ steps.ver.outputs.version }} -DskipUnitTests=true ${{ steps.ver.outputs.mvnVersionArgs }} --file pom.xml
 

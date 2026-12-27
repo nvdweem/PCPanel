@@ -141,6 +141,11 @@ jobs:
         # sees ".native.enabled=false" as a bogus lifecycle phase. (Bash on Linux/macOS needs no quotes.)
         run: mvn -Pnative-config-gen test "-Dquarkus.native.enabled=false" --file pom.xml
 
+      # The agent also saw the class files the mocking library reads; none belongs in the image.
+      - name: Strip class files from the metadata
+        shell: bash
+        run: bash packaging/strip-class-resources.sh
+
       - name: Warn if metadata generation failed
         if: steps.gen.outcome == 'failure'
         shell: pwsh
@@ -441,6 +446,11 @@ jobs:
         # the build falls back to committed metadata and the failure is surfaced as a warning.
         continue-on-error: true
         run: xvfb-run -a mvn -Pnative-config-gen test -Dquarkus.native.enabled=false --file pom.xml
+
+      # The agent also saw the class files the mocking library reads; none belongs in the image.
+      - name: Strip class files from the metadata
+        shell: bash
+        run: bash packaging/strip-class-resources.sh
 
       - name: Warn if metadata generation failed
         if: steps.gen.outcome == 'failure'
@@ -814,6 +824,11 @@ jobs:
         id: gen
         continue-on-error: true
         run: mvn -Pnative-config-gen test -Dquarkus.native.enabled=false --file pom.xml
+
+      # The agent also saw the class files the mocking library reads; none belongs in the image.
+      - name: Strip class files from the metadata
+        shell: bash
+        run: bash packaging/strip-class-resources.sh
 
       - name: Warn if metadata generation failed
         if: steps.gen.outcome == 'failure'
