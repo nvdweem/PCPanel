@@ -13,6 +13,7 @@ export interface VoiceMeeterParams { name: string; params: string[]; }
 
 /** The name the backend matches for the Windows System Sounds audio session (AudioSession.SYSTEM). */
 const SYSTEM_SOUNDS = 'System Sounds';
+const programKey = (name: string): string => name.toLowerCase().replace(/\.exe$/, '');
 const UNCONTROLLED_APPS = 'All apps without their own control';
 const ALL_APPS = 'All apps';
 const ALL_BUT_FOCUSED = 'All apps except the focused one';
@@ -156,6 +157,32 @@ export class IntegrationDataService {
     out.unshift({ key: SYSTEM_SOUNDS, label: SYSTEM_SOUNDS, icon: sysIcon });
     return out;
   });
+
+  /**
+   * Every app a condition or notification can be about, by its program: the ones that run, then the installed ones. An app
+   * that is silent is in no list of running apps on Linux, while its notifications count all the same.
+   */
+  readonly knownApps = computed<PickerItem[]>(() => {
+    const byProgram = new Map<string, PickerItem>();
+    for (const p of this.processItems()) if (p.key !== SYSTEM_SOUNDS) byProgram.set(programKey(p.key), p);
+    // of apps that run one program (Steam and its games), the one named after it gives the name
+    const named = (a: InstalledAppDto) => a.name.toLowerCase().includes(programKey(a.program)) ? 0 : 1;
+    const taken = new Set<string>();
+    for (const a of [...this.installedApps.value() ?? []].sort((x, y) => named(x) - named(y))) {
+      const program = programKey(a.program);
+      if (!program || taken.has(program)) continue;
+      taken.add(program);
+      const running = byProgram.get(program);
+      byProgram.set(program, { key: running?.key ?? a.program, label: a.name, icon: running?.icon ?? a.icon ?? null });
+    }
+    return [...byProgram.values()].sort((a, b) => a.label.localeCompare(b.label));
+  });
+
+  /** Reads {@link knownApps} again, for a list that is about to show. */
+  refreshKnownApps(): void {
+    this.refreshProcesses();
+    this.loadInstalledApps();
+  }
 
   /** App targets for App volume / App mute: the app groups (must match EverythingElse.TOKEN, FOCUS_TOKEN and ALL_TOKEN) and the running apps. */
   readonly volumeTargetItems = computed<PickerItem[]>(() =>

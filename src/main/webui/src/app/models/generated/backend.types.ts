@@ -909,6 +909,7 @@ export interface InstalledAppDto {
     exe: string;
     icon?: string;
     name: string;
+    program: string;
     target: string;
 }
 

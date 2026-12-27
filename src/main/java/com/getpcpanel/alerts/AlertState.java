@@ -352,7 +352,8 @@ final class AlertState {
     /**
      * Whether notifications from {@code app} (lower-case) are for {@code alert}: its source when set, ignoring case,
      * else when {@code app} contains the alert app's exe name ({@code Discord.exe} matches
-     * {@code com.squirrel.discord.discord}).
+     * {@code com.squirrel.discord.discord}), a program's {@code -} also standing for a space ({@code intellij-idea}
+     * matches {@code intellij idea}).
      */
     private static boolean notifies(NotificationAlert alert, String app) {
         if (StringUtils.isNotBlank(alert.source())) {
@@ -362,7 +363,7 @@ final class AlertState {
             return false;
         }
         var name = ExeNames.stem(alert.app()).toLowerCase(Locale.ROOT);
-        return !name.isEmpty() && app.contains(name);
+        return !name.isEmpty() && (app.contains(name) || app.contains(name.replace('-', ' ')));
     }
 
     /** Lights the switched-on alerts of {@code trigger} that {@code matches}, on top of those already lit. */

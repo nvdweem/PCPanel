@@ -34,12 +34,12 @@ export class ValueOptionsService {
   private readonly sensorsWanted = signal(false);
   private readonly sensorList = safeResource(httpResource<Sensor[]>(() => this.sensorsWanted() ? '/api/sensors' : undefined));
 
-  /** The apps that run, by the name a template has for them. */
+  /** The apps that run or are installed, by the name a template has for them. */
   private readonly apps = computed(() => {
     const seen = new Map<string, SelectOption<string>>();
-    for (const p of this.data.processItems()) {
+    for (const p of this.data.knownApps()) {
       const key = appKey(p.key);
-      if (p.key !== 'System Sounds' && !seen.has(key)) seen.set(key, { value: key, label: p.label.replace(/\.exe$/i, ''), icon: p.icon });
+      if (!seen.has(key)) seen.set(key, { value: key, label: p.label.replace(/\.exe$/i, ''), icon: p.icon });
     }
     return [...seen.values()];
   });
@@ -47,7 +47,7 @@ export class ValueOptionsService {
   /** A list is about to show: what may have changed is read again. */
   refresh(spec: ArgSpec | OneOf, args: Args, specs: ArgSpec[], serial: string): void {
     const from = typeof spec === 'string' ? spec : spec.from;
-    if (from === 'apps' || from === 'players') this.data.refreshProcesses();
+    if (from === 'apps' || from === 'players') this.data.refreshKnownApps();
     if (from === 'sensors') this.sensorsWanted() ? this.sensorList.reload() : this.sensorsWanted.set(true);
     if (typeof from === 'object') {
       const level = this.level(fill(from.catalog, args, specs), serial);
@@ -118,7 +118,7 @@ export class ValueOptionsService {
       case 'banks': return plain(device?.currentProfileSnapshot?.bankOrder ?? []);
       case 'devices-out': return plain((this.data.outputDevices.value() ?? []).map(d => d.name));
       case 'devices-in': return plain((this.data.inputDevices.value() ?? []).map(d => d.name));
-      case 'apps': return this.apps().map(a => ({ ...a, value: a.label }));
+      case 'apps': return this.data.knownApps().map(a => ({ value: a.key.replace(/\.exe$/i, ''), label: a.label.replace(/\.exe$/i, ''), icon: a.icon }));
       case 'players': return this.apps().map(a => ({ ...a, value: a.label }));
       case 'scenes': return plain(this.data.obsScenes.value() ?? []);
       case 'members': return plain((this.data.discordUsers.value() ?? []).map(u => u.displayName));

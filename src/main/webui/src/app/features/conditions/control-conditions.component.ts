@@ -145,6 +145,11 @@ export class ControlConditionsComponent {
   /** Whether a line is what the control's action gives it, which isn't saved. */
   isDefaultMuted(a: NotificationAlert): boolean { return isMuted(a) && !a.source; }
 
+  /** The lines name their apps as the desktop does. */
+  private readonly _apps = effect(() => {
+    if ([...this.value().own, ...this.value().every].some(a => !isMuted(a) || a.source)) this.integrations.wantInstalledApps();
+  });
+
   /** The rows of both "add" buttons and of a card's What. */
   readonly rows = computed<ListRow[]>(() => {
     const mac = this.platform.os() === 'mac';
@@ -205,7 +210,7 @@ export class ControlConditionsComponent {
   }
   /** An app by its name, without .exe and the like; a store app by the name before its publisher id. */
   private appLabel(app: string): string {
-    const item = this.integrations.processItems().find(p => p.key.toLowerCase() === app.toLowerCase());
+    const item = this.integrations.knownApps().find(p => p.key.toLowerCase() === app.toLowerCase());
     const name = item?.label ?? app;
     const file = name.split(/[\\/]/).pop() ?? name;
     if (file.includes('_')) return file.split('_')[0].split('.').pop() || file;

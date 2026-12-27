@@ -87,12 +87,12 @@ export class ConditionCardComponent {
 
   readonly appOptions = computed<SelectOption<string>[]>(() => {
     const alert = this.alert();
-    const apps = this.integrations.processItems().map(p => ({ value: p.key, label: p.label, icon: p.icon }));
+    const apps = this.integrations.knownApps().map(p => ({ value: p.key, label: p.label, icon: p.icon }));
     if (alert.app && !apps.some(a => a.value.toLowerCase() === alert.app!.toLowerCase())) apps.unshift({ value: alert.app, label: alert.app, icon: undefined });
     return alert.trigger === 'NOTIFICATION' || alert.trigger === 'TASKBAR_FLASH' ? apps : [{ value: '', label: 'Any app' }, ...apps];
   });
-  readonly processItems = computed(() => this.integrations.processItems());
-  refreshProcesses(): void { this.integrations.refreshProcesses(); }
+  readonly processItems = this.integrations.knownApps;
+  refreshProcesses(): void { this.integrations.refreshKnownApps(); }
   readonly exceptOpen = signal(false);
   removeExcept(app: string): void { this.change.emit({ exceptApps: (this.alert().exceptApps ?? []).filter(a => a !== app) }); }
 

@@ -304,6 +304,15 @@ class AlertStateTest {
     }
 
     @Test
+    void aSenderMatchesAProgramWrittenWithADash() {
+        var sut = new AlertState();
+        sut.configure(List.of(notification("intellij-idea", null, null)));
+        sut.onNotifications(Set.of(), 0);
+        sut.onNotifications(Set.of("intellij idea"), 2_000);
+        assertEquals(1, sut.lit(2_000).size());
+    }
+
+    @Test
     void aHandlerIdMatchesByTheExeName() {
         var sut = new AlertState();
         sut.configure(List.of(notification("C:\\Apps\\Discord.exe", null, null)));

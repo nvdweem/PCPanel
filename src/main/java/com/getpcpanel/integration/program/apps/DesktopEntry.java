@@ -3,6 +3,7 @@ package com.getpcpanel.integration.program.apps;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
@@ -10,6 +11,8 @@ import org.apache.commons.lang3.StringUtils;
 
 /** Reads a freedesktop {@code .desktop} file as an {@link InstalledApp}. */
 public final class DesktopEntry {
+    private static final Pattern APP_ID = Pattern.compile("[a-z][\\w-]*(?:\\.[\\w-]+){2,}");
+
     private static final String MAIN_GROUP = "[Desktop Entry]";
 
     private DesktopEntry() {
@@ -47,7 +50,12 @@ public final class DesktopEntry {
         var command = windowClass(exec);
         // a launch script (Zen's launch-script.sh) says nothing about the program it starts, the window class does
         var started = StringUtils.endsWith(command, ".sh") ? windowClass : command;
-        return StringUtils.isBlank(windowClass) ? null : new InstalledApp(name, path, windowClass, path, StringUtils.firstNonBlank(program, started, windowClass));
+        return StringUtils.isBlank(windowClass) ? null : new InstalledApp(name, path, windowClass, path, withoutAppId(StringUtils.firstNonBlank(program, started, windowClass)));
+    }
+
+    /** A Flatpak started by its app id runs a program named like the id's last part: {@code com.slack.Slack} runs {@code Slack}. */
+    private static String withoutAppId(String program) {
+        return APP_ID.matcher(program).matches() ? StringUtils.substringAfterLast(program, ".") : program;
     }
 
     /**

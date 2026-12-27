@@ -6,6 +6,8 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.io.FilenameUtils;
+
 import com.getpcpanel.iconextract.IIconService;
 import com.getpcpanel.integration.program.apps.InstalledApp;
 import com.getpcpanel.integration.program.apps.InstalledAppScanner;
@@ -52,7 +54,7 @@ public class InstalledAppResource {
     }
 
     private InstalledAppDto toDto(InstalledApp app) {
-        return new InstalledAppDto(app.name(), app.target(), app.exe(), icon(app));
+        return new InstalledAppDto(app.name(), app.target(), app.exe(), FilenameUtils.getName(app.program()), icon(app));
     }
 
     /** Like the running-app list, one app whose icon cannot be read gets none rather than failing the list. */

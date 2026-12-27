@@ -31,8 +31,8 @@ class InstalledAppResourceTest {
     @Test
     void listsInstalledAppsSortedWithoutDuplicates() {
         assertEquals(List.of(
-                new InstalledAppDto("Audacity", "C:\\user\\Audacity.lnk", "audacity.exe", null),
-                new InstalledAppDto("Zoom", "C:\\all\\Zoom.lnk", "Zoom.exe", null)),
+                new InstalledAppDto("Audacity", "C:\\user\\Audacity.lnk", "audacity.exe", "audacity.exe", null),
+                new InstalledAppDto("Zoom", "C:\\all\\Zoom.lnk", "Zoom.exe", "Zoom.exe", null)),
                 resource.listInstalled());
     }
 

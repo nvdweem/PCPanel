@@ -45,6 +45,13 @@ class DesktopEntryTest {
     }
 
     @Test
+    void aFlatpakStartedByItsIdRunsAProgramNamedAfterIt() {
+        var app = DesktopEntry.parse(PATH, List.of("[Desktop Entry]", "Name=Slack", "Exec=/usr/bin/flatpak run --branch=stable com.slack.Slack %U"));
+
+        assertEquals("Slack", app.program());
+    }
+
+    @Test
     void readsOnlyTheMainGroup() {
         var app = DesktopEntry.parse(PATH, List.of(
                 "# comment",
