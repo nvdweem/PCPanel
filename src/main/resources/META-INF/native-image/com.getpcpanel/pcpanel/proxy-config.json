@@ -42,7 +42,6 @@
   {"interfaces": ["com.getpcpanel.integration.display.platform.linux.KdeScreenBrightness"]},
   {"interfaces": ["com.getpcpanel.platform.process.GnomeFocusedWindow"]},
   {"interfaces": ["com.getpcpanel.platform.process.KwinScripting"]},
-  {"interfaces": ["com.getpcpanel.platform.process.KwinScript"]},
   {"interfaces": ["org.freedesktop.dbus.interfaces.DBus"]},
   {"interfaces": ["org.freedesktop.dbus.interfaces.Properties"]},
 

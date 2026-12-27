@@ -132,16 +132,10 @@ class KwinFeed {
     private void load(DBusConnection bus, Path file) throws Exception {
         var scripting = scripting(bus);
         scripting.unloadScript(scriptName());
-        var number = scripting.loadScript(file.toString(), scriptName());
-        if (number < 0) {
+        if (scripting.loadScript(file.toString(), scriptName()) < 0) {
             throw new IOException("KWin did not load the script");
         }
-        try {
-            bus.getRemoteObject(KwinScripting.BUS_NAME, KwinScripting.PATH + "/Script" + number, KwinScript.class).run();
-        } catch (Exception e) {
-            log.debug("No script {} below /Scripting", number, e);
-            bus.getRemoteObject(KwinScripting.BUS_NAME, "/" + number, KwinScript.class).run();
-        }
+        scripting.start();
     }
 
     private static KwinScripting scripting(DBusConnection bus) throws Exception {

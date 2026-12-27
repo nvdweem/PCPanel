@@ -27,7 +27,7 @@ seen() { uniq /tmp/watch.log | paste -sd' '; }
 
 kwin
 kwin_wayland --version 2> /dev/null
-/jdk/bin/java -Dpcpanel.root=/tmp/pcpanel -cp "$CP" com.getpcpanel.platform.process.KwinFocusCheck 48 2>&1 | grep --line-buffered '^> ' > /tmp/watch.log &
+/jdk/bin/java -Dpcpanel.root=/tmp/pcpanel -cp "$CP" com.getpcpanel.platform.process.KwinFocusCheck 54 2>&1 | grep --line-buffered '^> ' > /tmp/watch.log &
 watch=$!
 sleep 4
 expect "without a window it says so" "^> first none \(no window is focused\)" "$(cat /tmp/watch.log)"
@@ -49,6 +49,8 @@ windows() { /jdk/bin/java -Dpcpanel.root=/tmp/windows -cp "$CP" com.getpcpanel.p
 (sleep 3; kill -USR2 $first) &
 expect "windows asking for attention are told, without titles" "^> focus true > \[first-app=null, third-app=null] > \[first-app=null!, third-app=null]" "$(windows no-titles 7)"
 expect "titles are told when allowed" "^> focus true > \[first-app=One!?, third-app=Three]" "$(windows titles 2)"
+titles='\[first-app=One!?, third-app=Three]'; none='\[first-app=null!?, third-app=null]'
+expect "switching titles on and off works right away" "^> focus true > $titles > $none > $titles > $none\$" "$(windows switch 4)"
 kill $third
 kill $first $kwin
 wait $kwin 2> /dev/null

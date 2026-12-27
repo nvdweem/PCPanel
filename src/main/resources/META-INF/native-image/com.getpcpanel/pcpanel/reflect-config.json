@@ -63,10 +63,6 @@
     "allDeclaredMethods": true
   },
   {
-    "name": "com.getpcpanel.platform.process.KwinScript",
-    "allDeclaredMethods": true
-  },
-  {
     "name": "com.getpcpanel.platform.process.KwinListener",
     "allDeclaredMethods": true
   },

@@ -106,7 +106,7 @@
                 <div class="row-text">
                   <div class="row-label">Titles of all windows</div>
                   <div class="row-sub">Lets <em>A window title contains</em> look at every window. PCPanel then reads the titles of all your windows, which name the pages, documents and chats you have open. They stay on this PC.</div>
-                  @if (s.windowTitles && gnomeFocus.problem()) { <div class="row-sub limit-note">This needs <em>Focused app on GNOME</em> as well.</div> }
+                  @if (s.windowTitles && gnomeFocus.supported() && !gnomeFocus.installed()) { <div class="row-sub limit-note">This needs <em>Focused app on GNOME</em> as well.</div> }
                 </div>
                 <pc-toggle [value]="s.windowTitles" (valueChange)="patch('windowTitles', $event)"></pc-toggle>
               </div>

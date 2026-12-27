@@ -29,6 +29,7 @@ public class DesktopWindows {
     @Inject GnomeFocus gnome;
 
     private volatile boolean feedTitles;
+    private boolean closed;
     private final KwinFeed feed = new KwinFeed("windows", script -> script.replace("@TITLES@", String.valueOf(feedTitles)), told -> {
     });
 
@@ -50,11 +51,16 @@ public class DesktopWindows {
         if (GnomeFocus.isSession()) {
             return gnome.windows().map(DesktopWindows::readGnome);
         }
-        if (KwinFocus.isSession()) {
-            followSetting();
-            return Optional.ofNullable(readKwin(feed.ask()));
+        return KwinFocus.isSession() ? askKwin() : Optional.empty();
+    }
+
+    /** One at a time with taking the script out, which would otherwise take out the one just loaded. */
+    private synchronized Optional<List<DesktopWindow>> askKwin() {
+        if (closed) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        followSetting();
+        return Optional.ofNullable(readKwin(feed.ask()));
     }
 
     static List<DesktopWindow> readGnome(List<String> texts) {
@@ -96,7 +102,8 @@ public class DesktopWindows {
         }
     }
 
-    void stop(@Observes ShutdownEvent event) {
+    synchronized void stop(@Observes ShutdownEvent event) {
+        closed = true;
         feed.stop();
     }
 }
