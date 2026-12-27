@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,6 +77,31 @@ class AgentAccessTest {
 
         Files.writeString(file, Files.readString(file).replaceAll("(?m)^agent\\.0\\.readValues=.*$", ""));
         assertTrue(new AgentAccess(file).agentOf(token).readValues());
+    }
+
+    @Test
+    void anAgentIsConnectedWhileItListensOrDidSomethingAMomentAgo() {
+        access.setEnabled(true);
+        var token = access.letIn("Claude Code", "client", false, false);
+        assertFalse(access.connected());
+        var agent = access.authenticate("Bearer " + token);
+        var later = Instant.now().plus(AgentAccess.STILL_THERE).plusSeconds(1);
+        assertTrue(access.connected());
+        assertFalse(access.connected(later));
+
+        access.opened(agent);
+        access.opened(agent);
+        access.closed(agent);
+        assertTrue(access.connected(later));
+        access.closed(agent);
+        assertFalse(access.connected(later));
+
+        access.opened(agent);
+        access.setEnabled(false);
+        assertFalse(access.connected());
+        access.setEnabled(true);
+        access.remove(agent.id());
+        assertFalse(access.connected());
     }
 
     @Test

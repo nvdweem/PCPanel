@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
 import { SettingsService } from '../../services/settings.service';
+import { AgentService } from '../../services/agent.service';
 import { PlatformService } from '../../services/platform.service';
 import { IntegrationDataService } from '../commands/integration-data.service';
 import { IconComponent, StatusDotComponent } from '../../ui';
@@ -217,6 +218,7 @@ export class DeviceSidebarComponent implements OnDestroy {
   private readonly settings = inject(SettingsService);
   private readonly integrations = inject(IntegrationDataService);
   private readonly platform = inject(PlatformService);
+  private readonly agents = inject(AgentService);
   readonly layout = inject(SidebarLayoutService);
   private readonly router = inject(Router);
 
@@ -289,6 +291,7 @@ export class DeviceSidebarComponent implements OnDestroy {
     if (this.streamDeckOn()) {
       rows.push(row('Stream Deck', 'streamdeck', this.integrations.streamDeckConnected(), this.integrations.streamDeck.status() === 'loading'));
     }
+    if (this.agents.state.value()?.enabled) rows.push(row('Agents (MCP)', 'agents', this.integrations.agentConnected(), this.waiting()));
     return rows;
   });
 

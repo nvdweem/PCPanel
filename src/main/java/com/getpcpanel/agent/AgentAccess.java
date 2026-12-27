@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -57,11 +58,15 @@ public class AgentAccess {
     @Inject FileUtil fileUtil;
 
     private Path file;
+    /** How long after its last request an agent still counts as connected. */
+    static final Duration STILL_THERE = Duration.ofMinutes(2);
     private boolean enabled;
     /** Signs the client ids {@link AgentOAuth} hands out. */
     private String clientSecret = secret();
     private final Map<String, Granted> agents = new LinkedHashMap<>();
     private final Map<String, Instant> lastUsed = new ConcurrentHashMap<>();
+    /** How many requests of each agent are open now, a stream it listens to included. */
+    private final Map<String, Integer> open = new ConcurrentHashMap<>();
 
     AgentAccess() {
     }
@@ -95,6 +100,25 @@ public class AgentAccess {
     /** The agents that were let in, oldest first. */
     public synchronized List<Agent> agents() {
         return agents.values().stream().map(Granted::agent).toList();
+    }
+
+    /** Whether an agent is there: it has a request open, or had one a moment ago, as not every agent keeps a stream open. */
+    public boolean connected() {
+        return connected(Instant.now());
+    }
+
+    boolean connected(Instant now) {
+        return enabled() && agents().stream().map(Agent::id)
+                                   .anyMatch(id -> open.containsKey(id) || lastUsed.containsKey(id) && lastUsed.get(id).isAfter(now.minus(STILL_THERE)));
+    }
+
+    /** Counts a request of {@code agent} as open until {@link #closed}. */
+    public void opened(Agent agent) {
+        open.merge(agent.id(), 1, Integer::sum);
+    }
+
+    public void closed(Agent agent) {
+        open.computeIfPresent(agent.id(), (id, count) -> count > 1 ? count - 1 : null);
     }
 
     /** When the agent last did something since the app started; null when it did nothing. */

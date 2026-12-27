@@ -74,6 +74,8 @@ public class SessionAuthFilter {
         var agent = agents.authenticate(ctx.request().getHeader(HttpHeaders.AUTHORIZATION));
         if (agent != null) {
             AgentDoor.passed(ctx, agent);
+            agents.opened(agent);
+            ctx.addEndHandler(ended -> agents.closed(agent));
             ctx.next();
             return;
         }

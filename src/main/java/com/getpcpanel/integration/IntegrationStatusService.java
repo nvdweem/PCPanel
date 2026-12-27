@@ -3,6 +3,7 @@ package com.getpcpanel.integration;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
+import com.getpcpanel.agent.AgentAccess;
 import com.getpcpanel.integration.discord.DiscordService;
 import com.getpcpanel.integration.mqtt.MqttService;
 import com.getpcpanel.integration.obs.OBS;
@@ -19,7 +20,7 @@ import one.util.streamex.EntryStream;
 
 /**
  * Announces when an integration connects or loses its connection, for the UI. It only compares what each integration
- * already knows about its own connection, so looking every second contacts no app. Home Assistant and Stream Deck hold no
+ * already knows about its own connection (for agents: whether one is there), so looking every second contacts no app. Home Assistant and Stream Deck hold no
  * connection: telling whether they answer means asking them, which the UI does while it shows them.
  */
 @ApplicationScoped
@@ -31,9 +32,9 @@ public class IntegrationStatusService {
     @Inject
     @SuppressWarnings("java:S107")
     public IntegrationStatusService(OBS obs, Voicemeeter voicemeeter, WaveLinkService waveLink, DiscordService discord, OSCService osc, MqttService mqtt,
-            SonarService sonar, Event<IntegrationStatusChangedEvent> changed) {
+            SonarService sonar, AgentAccess agents, Event<IntegrationStatusChangedEvent> changed) {
         this(Map.of("obs", obs::isConnected, "voicemeeter", voicemeeter::isConnected, "wavelink", waveLink::isConnected, "discord", discord::isAuthenticated,
-                "osc", osc::isListening, "mqtt", mqtt::isConnected, "sonar", sonar::isReady), changed);
+                "osc", osc::isListening, "mqtt", mqtt::isConnected, "sonar", sonar::isReady, "agents", agents::connected), changed);
     }
 
     IntegrationStatusService(Map<String, BooleanSupplier> integrations, Event<IntegrationStatusChangedEvent> changed) {

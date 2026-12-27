@@ -409,6 +409,7 @@ export class SettingsComponent {
       case 'homeassistant': return this.haTabStatus();
       case 'sonar': return this.platform.sonarSupported() ? this.sonarTabStatus() : 'disabled';
       case 'streamdeck': return this.platform.streamDeckSupported() ? this.streamDeckTabStatus() : 'disabled';
+      case 'agents': return this.integrations.agentConnected() ? 'ok' : 'idle';
       default: return null;
     }
   }

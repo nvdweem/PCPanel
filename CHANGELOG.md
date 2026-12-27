@@ -55,7 +55,7 @@
 - Actions say what they do, on Home and on a control's page: *Run backup.sh*, *Press Ctrl+Shift+M*, *Open Firefox*, *Next track* or *Turn on desk lamp* instead of *Run command*, *Keystroke* or *Media*. Home also shows how many more actions a press or turn runs, with all of them in the tooltip.
 - **Shorter names by themselves**: the overlay, a display and `{{ name }}` now all give a dial the same short name, that of what it controls: *Spotify* instead of `[Spotify.exe]`, *Headphones* instead of *Specific*, *Music* instead of *Music — Wave Link*, *Desk lamp* instead of *HA: action: light.turn_on*. A text of your own with `{{ name }}` in it changes along.
 - An integration connects within seconds of its app coming to the front (OBS, Wave Link, Discord, SteelSeries Sonar), and the sidebar, the settings and the list of actions follow each connection as it comes and goes.
-- The sidebar's *Integrations* list also shows Discord, Home Assistant, SteelSeries Sonar and Stream Deck while they are switched on.
+- The sidebar's *Integrations* list also shows Discord, Home Assistant, SteelSeries Sonar and Stream Deck while they are switched on, and *Agents (MCP)*, with whether an agent is connected.
 - The overlay shows just what a button did, without a bar at 0%, when the button set no level.
 - The start page keeps the device you picked when the page reloads.
 - What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.

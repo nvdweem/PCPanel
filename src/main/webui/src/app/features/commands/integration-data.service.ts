@@ -142,6 +142,7 @@ export class IntegrationDataService {
   readonly oscListening = computed(() => this.isConnected('osc'));
   /** MQTT broker connection state (Paho client). */
   readonly mqttConnected = computed(() => this.isConnected('mqtt'));
+  readonly agentConnected = computed(() => this.isConnected('agents'));
 
   /** Process list as picker items (deduped, with real icons when present). System Sounds is an audio
    *  session rather than a process, so /api/processes never lists it — it is pinned on top explicitly
