@@ -40,6 +40,9 @@ public interface IDiscordRpcClient {
     /** Members of the voice channel you are currently in (empty when not in a voice channel). */
     Collection<DiscordVoiceUser> getVoiceUsers();
 
+    /** Whether this user talks now in the voice channel you are in; also for yourself. */
+    boolean isSpeaking(String userId);
+
     DiscordVoiceSettings getVoiceSettings();
 
     DiscordUser getSelfUser();

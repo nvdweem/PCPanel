@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.discord;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 
 import javax.annotation.Nullable;
 
@@ -63,7 +64,11 @@ public class DiscordTemplateNamespace implements TemplateNamespace {
             if (scope.serial() == null || !discord.isAuthenticated()) {
                 return null;
             }
-            return selection.selected(scope.serial(), scope.control()).map(UserView::of).orElse(null);
+            return selection.selected(scope.serial(), scope.control()).map(this::view).orElse(null);
+        }
+
+        private UserView view(DiscordVoiceUser user) {
+            return UserView.of(user, discord.isSpeaking(user.id()));
         }
 
         @TemplateDoc("Whether it is connected")
@@ -81,6 +86,31 @@ public class DiscordTemplateNamespace implements TemplateNamespace {
         @Nullable
         public Boolean getDeafened() {
             return discord.isAuthenticated() ? discord.getVoiceSettings().deaf() : null;
+        }
+
+        @TemplateDoc("Whether you are talking")
+        @Nullable
+        public Boolean getSelfSpeaking() {
+            return discord.isAuthenticated() ? selfSpeaking() : null;
+        }
+
+        private boolean selfSpeaking() {
+            var self = discord.getSelfUser();
+            return self != null && discord.isSpeaking(self.id());
+        }
+
+        @TemplateDoc("Whether someone else in your voice channel is talking")
+        @Nullable
+        public Boolean getSomeoneSpeaking() {
+            return discord.isAuthenticated() ? !getSpeakers().isEmpty() : null;
+        }
+
+        @TemplateDoc("The names of the others who are talking, by name")
+        public List<String> getSpeakers() {
+            var self = discord.getSelfUser();
+            return !discord.isAuthenticated() ? List.of()
+                    : discord.getVoiceUsers().stream().filter(u -> discord.isSpeaking(u.id()) && (self == null || !self.id().equals(u.id())))
+                             .map(DiscordVoiceUser::displayName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
         }
 
         @TemplateDoc("Your input volume, 0–100")
@@ -101,7 +131,7 @@ public class DiscordTemplateNamespace implements TemplateNamespace {
             if (discord.isAuthenticated()) {
                 discord.getVoiceUsers().forEach(u -> users.put(u.username(), u));
             }
-            return LazyMap.of(users, name -> UserView.of(users.get(name)));
+            return LazyMap.of(users, name -> view(users.get(name)));
         }
 
         /** The member this control's Discord action acts on; your own state for a self mute. */
@@ -121,17 +151,18 @@ public class DiscordTemplateNamespace implements TemplateNamespace {
             var self = discord.getSelfUser();
             if (StringUtils.isBlank(username) || CommandDiscordMute.SELF.equals(username) || self != null && username.equals(self.username())) {
                 var settings = discord.getVoiceSettings();
-                return new UserView(self == null ? "" : self.displayName(), settings.inputVolume(), settings.mute());
+                return new UserView(self == null ? "" : self.displayName(), settings.inputVolume(), settings.mute(), selfSpeaking());
             }
-            return discord.getVoiceUsers().stream().filter(u -> username.equals(u.username())).findFirst().map(UserView::of).orElse(null);
+            return discord.getVoiceUsers().stream().filter(u -> username.equals(u.username())).findFirst().map(this::view).orElse(null);
         }
     }
 
     @TemplateData
     @RegisterForReflection
-    public record UserView(@TemplateDoc("Display name") String displayName, @TemplateDoc("Volume, 0–200") @Nullable Integer volume, @TemplateDoc("Muted") boolean muted) {
-        static UserView of(DiscordVoiceUser user) {
-            return new UserView(user.displayName(), user.volume(), user.mute());
+    public record UserView(@TemplateDoc("Display name") String displayName, @TemplateDoc("Volume, 0–200") @Nullable Integer volume, @TemplateDoc("Muted") boolean muted,
+                           @TemplateDoc("Whether they are talking") boolean speaking) {
+        static UserView of(DiscordVoiceUser user, boolean speaking) {
+            return new UserView(user.displayName(), user.volume(), user.mute(), speaking);
         }
 
         @TemplateDoc("Name, as Discord shows it")

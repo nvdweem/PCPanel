@@ -34,4 +34,8 @@ public interface IDiscordRpcListener {
     /** The membership or per-user voice state of the current voice channel changed. */
     default void voiceUsersChanged(List<DiscordVoiceUser> users) {
     }
+
+    /** Someone in the current voice channel, maybe yourself, starts or stops talking. */
+    default void speakingChanged(String userId, boolean speaking) {
+    }
 }

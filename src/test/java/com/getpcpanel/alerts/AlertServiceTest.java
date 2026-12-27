@@ -12,6 +12,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +29,7 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.integration.discord.DiscordSpeakingEvent;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
@@ -317,5 +319,18 @@ class AlertServiceTest {
             Thread.sleep(20);
         }
         return condition.getAsBoolean();
+    }
+
+    @Test
+    void someoneTalkingIsLookedAtBeforeTheNextPoll() {
+        place(save, List.of(new NotificationAlert(AlertTrigger.CONDITION, null, "knob:0", "#ff0000", false, null, false, null, null, null, null, null)
+                .toBuilder().condition("discord.selfSpeaking").build()));
+        when(sut.conditionStates.lit(any(), eq(AlertTrigger.CONDITION))).thenReturn(Map.of());
+        sut.tick(10_000);
+        sut.tick(10_010);
+        verify(sut.conditionStates, times(1)).lit(any(), eq(AlertTrigger.CONDITION));
+        sut.onSpeaking(new DiscordSpeakingEvent());
+        sut.tick(10_020);
+        verify(sut.conditionStates, times(2)).lit(any(), eq(AlertTrigger.CONDITION));
     }
 }

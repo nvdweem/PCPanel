@@ -81,6 +81,7 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     private volatile List<DiscordSeenUser> friends = List.of();
 
     @Inject Event<DiscordChangedEvent> changedEvent;
+    @Inject Event<DiscordSpeakingEvent> speakingEvent;
     @Inject Debouncer debouncer;
 
     DiscordService() {
@@ -386,6 +387,13 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     @Override
     public void voiceUsersChanged(List<DiscordVoiceUser> users) {
         fireChanged();
+    }
+
+    @Override
+    public void speakingChanged(String userId, boolean speaking) {
+        if (speakingEvent != null) {
+            speakingEvent.fire(new DiscordSpeakingEvent());
+        }
     }
 
     @Override

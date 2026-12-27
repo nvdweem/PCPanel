@@ -35,6 +35,7 @@ import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationShow;
 import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig;
 import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig.SINGLE_SLIDER_LABEL_MODE;
+import com.getpcpanel.integration.discord.DiscordSpeakingEvent;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
@@ -315,6 +316,13 @@ public class AlertService implements IOverrideColorProviderProvider {
     public void statesChanged() {
         statesDirty = true;
         wake(thread);
+    }
+
+    /** A light for someone talking comes on at once rather than at the next look at the conditions. */
+    void onSpeaking(@Observes DiscordSpeakingEvent event) {
+        if (state.hasTrigger(AlertTrigger.CONDITION)) {
+            statesChanged();
+        }
     }
 
     /** A line a control shows, with what it can show in a display's text and how a light shows it. */

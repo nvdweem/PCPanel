@@ -500,7 +500,7 @@ them in a hash map, so Discord's own order is not available); a control starts o
 when its member leaves, and stays put when someone joins. *Select a member* steps it, *selected member's volume*
 (level readable through `LevelReadable.readLevel(serial, control)`, the per-control read SoftTakeover and feedback use)
 and *mute the selected member* (state readable) act on it, `{{ discord.selected }}` names it, and the display of a control
-with the volume action shows it by default (`DisplayText`; "—" when nobody is there). A device is described by a data
+with the volume action shows it by default (`DisplayText`; "—" when nobody is there). Who talks (`{{ discord.selfSpeaking }}`, `someoneSpeaking`, `speakers`, a member's `speaking`) comes from Discord's `SPEAKING_START`/`SPEAKING_STOP`, subscribed to per voice channel; it fires `DiscordSpeakingEvent`, never `DiscordChangedEvent`, which recomputes every mute color. A device is described by a data
 `DeviceDescriptor` (analog/digital inputs with source ranges, light/analog outputs, capabilities)
 rather than the `DeviceType` enum, which is now PCPanel-provider-internal. Each provider normalizes
 its raw analog values to the canonical **0–255** internal domain at its edge (PCPanel RGB and Maple 0–100,

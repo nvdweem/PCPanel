@@ -2,7 +2,6 @@ package com.getpcpanel.integration.discord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -36,9 +35,10 @@ class DiscordSelectionTest {
 
     @Test
     void aMemberIsNamedAsDiscordShowsThem() {
-        var view = DiscordTemplateNamespace.UserView.of(new DiscordVoiceUser("1", "alice", "Alice", null, 100, false));
+        var view = DiscordTemplateNamespace.UserView.of(new DiscordVoiceUser("1", "alice", "Alice", null, 100, false), true);
 
         assertEquals("Alice", view.name());
+        assertTrue(view.speaking());
     }
 
     @Test

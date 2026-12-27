@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,12 +67,17 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
     private static final long AUTHORIZE_TIMEOUT_MS = 120_000;
     /** If Discord never answers the handshake with READY, fail fast rather than hang the connect future. */
     private static final long HANDSHAKE_TIMEOUT_MS = 15_000;
-    private static final String[] VOICE_STATE_EVENTS = { "VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE" };
+    private static final String SPEAKING_START = "SPEAKING_START";
+    private static final String SPEAKING_STOP = "SPEAKING_STOP";
+    /** What Discord reports per voice channel, once subscribed to for that channel. */
+    private static final String[] VOICE_CHANNEL_EVENTS = { "VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE", SPEAKING_START, SPEAKING_STOP };
 
     private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     private final List<IDiscordRpcListener> listeners = new CopyOnWriteArrayList<>();
     private final ConcurrentHashMap<String, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, DiscordVoiceUser> voiceUsers = new ConcurrentHashMap<>();
+    /** Ids of the users talking now in the current voice channel. */
+    private final Set<String> speaking = ConcurrentHashMap.newKeySet();
 
     protected volatile String clientId;
     @Nullable private volatile Channel channel;
@@ -149,6 +155,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
         channel = null;
         authenticated = false;
         voiceUsers.clear();
+        speaking.clear();
         currentChannelId = null;
         if (ch != null) {
             closeDetached(ch); // never block the caller: on Windows close() stalls until a pending read returns
@@ -237,6 +244,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
             channel = null;
             authenticated = false;
             voiceUsers.clear();
+            speaking.clear();
             currentChannelId = null;
             failPending();
             var rf = readyFuture;
@@ -337,7 +345,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
         handleEvent(evt, data);
     }
 
-    private void handleEvent(@Nullable String evt, @Nullable JsonNode data) {
+    void handleEvent(@Nullable String evt, @Nullable JsonNode data) {
         if (evt == null) {
             return;
         }
@@ -346,6 +354,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
             case "VOICE_SETTINGS_UPDATE" -> setVoiceSettings(parseVoiceSettings(data));
             case "VOICE_STATE_CREATE", "VOICE_STATE_UPDATE" -> upsertVoiceUser(parseVoiceState(data));
             case "VOICE_STATE_DELETE" -> removeVoiceUser(data);
+            case SPEAKING_START, SPEAKING_STOP -> onSpeaking(SPEAKING_START.equals(evt), data);
             case "VOICE_CHANNEL_SELECT" -> onVoiceChannelSelect(data);
             case "ERROR" -> {
                 log.warn("Discord RPC error event: {}", data);
@@ -533,11 +542,14 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
                 });
     }
 
-    private void onSelectedVoiceChannel(@Nullable JsonNode data) {
+    void onSelectedVoiceChannel(@Nullable JsonNode data) {
         var newChannel = text(data, "id");
         var old = currentChannelId;
         if (old != null && !old.equals(newChannel)) {
             unsubscribeChannel(old);
+        }
+        if (old == null || !old.equals(newChannel)) {
+            speaking.clear();
         }
         voiceUsers.clear();
         if (data != null && data.has("voice_states")) {
@@ -548,6 +560,7 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
                 }
             }
         }
+        speaking.retainAll(voiceUsers.keySet());
         currentChannelId = newChannel;
         if (newChannel != null) {
             subscribeChannel(newChannel);
@@ -562,13 +575,13 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
     }
 
     private void subscribeChannel(String channelId) {
-        for (var evt : VOICE_STATE_EVENTS) {
+        for (var evt : VOICE_CHANNEL_EVENTS) {
             subscribe(evt, mapper.createObjectNode().put("channel_id", channelId));
         }
     }
 
     private void unsubscribeChannel(String channelId) {
-        for (var evt : VOICE_STATE_EVENTS) {
+        for (var evt : VOICE_CHANNEL_EVENTS) {
             unsubscribe(evt, mapper.createObjectNode().put("channel_id", channelId));
         }
     }
@@ -583,8 +596,24 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
 
     private void removeVoiceUser(@Nullable JsonNode data) {
         var id = text(data == null ? null : data.get("user"), "id");
-        if (id != null && voiceUsers.remove(id) != null) {
-            fireVoiceUsers();
+        if (id != null) {
+            speaking.remove(id);
+            if (voiceUsers.remove(id) != null) {
+                fireVoiceUsers();
+            }
+        }
+    }
+
+    /** Someone starts or stops talking; one of a channel you just left no longer counts. */
+    private void onSpeaking(boolean started, @Nullable JsonNode data) {
+        log.debug("Discord {}: {}", started ? SPEAKING_START : SPEAKING_STOP, data);
+        var id = text(data, "user_id");
+        var channelId = text(data, "channel_id");
+        if (id == null || currentChannelId == null || channelId != null && !channelId.equals(currentChannelId)) {
+            return;
+        }
+        if (started ? speaking.add(id) : speaking.remove(id)) {
+            trigger(l -> l.speakingChanged(id, started));
         }
     }
 
@@ -618,6 +647,11 @@ public abstract class DiscordRpcClientImpl implements IDiscordRpcClient {
     @Override
     public Collection<DiscordVoiceUser> getVoiceUsers() {
         return voiceUsers.values();
+    }
+
+    @Override
+    public boolean isSpeaking(@Nullable String userId) {
+        return userId != null && speaking.contains(userId);
     }
 
     @Override

@@ -44,6 +44,7 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.integration.discord.DiscordChangedEvent;
+import com.getpcpanel.integration.discord.DiscordSpeakingEvent;
 import com.getpcpanel.integration.discord.DiscordSelectionChangedEvent;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocusMute;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
@@ -164,6 +165,14 @@ public class FeedbackService {
     /** Discord's state changes without a level the tick would see change soon enough: a member joining or muting. */
     /** Discord sends a burst of voice updates at a time; one refresh waits for all of them. */
     void onDiscordChanged(@Observes @Nullable DiscordChangedEvent event) {
+        refreshForDiscord();
+    }
+
+    void onDiscordSpeaking(@Observes DiscordSpeakingEvent event) {
+        refreshForDiscord();
+    }
+
+    private void refreshForDiscord() {
         if (outputDevices().isEmpty()) {
             return;
         }
