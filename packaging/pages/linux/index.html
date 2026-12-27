@@ -77,7 +77,8 @@ an empty start page even though the device was detected. Set the access up yours
   <code>dbus-bin</code> on Debian/Ubuntu). Most desktops have it installed already.</li>
 <li>WebKitGTK (<code>libwebkitgtk-6.0-4</code> or <code>libwebkit2gtk-4.1-0</code>) — for <em>Open PCPanel in its own window</em>. Without it the
   UI opens in your browser. The <code>.deb</code> recommends it and the Flatpak includes it.</li>
-<li><em>Monitor brightness</em> goes through KDE Plasma's own brightness service, which also has laptop screens. On other desktops it uses
+<li><em>Monitor brightness</em> goes through KDE Plasma's own brightness service, which also has laptop screens. Plasma sets
+  the monitor itself over DDC/CI when it can open <code>/dev/i2c-*</code>, and otherwise makes the picture darker. On other desktops it uses
   <code>ddcutil</code>, which needs to be installed and to have access to <code>/dev/i2c-*</code> (the <code>i2c</code> group).</li>
 <li><em>Turn displays off</em> uses <code>kscreen-doctor</code> on KDE Plasma (or <code>xset</code> on X11) to turn off all displays. Turning off
   single monitors uses <code>ddcutil</code> over DDC/CI: install it and give your user read/write access to <code>/dev/i2c-*</code>
@@ -314,7 +315,7 @@ still offers one.</p>
 wlroots compositor still has nothing to read unless it exposes something similar.</p>
 <h3 id="gnome">GNOME</h3>
 <p>GNOME keeps the focused window to itself, so PCPanel comes with a small GNOME Shell extension that passes it on. Switch on
-<strong>Settings → General → Focused app on GNOME</strong> and log out and in again. It works with GNOME 45 to 50, on Wayland and X11.</p>
+<strong>Settings → General → Focused app on GNOME</strong> and log out and in again. It works with GNOME 45 to 51, on Wayland and X11.</p>
 <ul>
 <li>It answers only the program that holds PCPanel's name on your session's D-Bus, so while PCPanel runs no other program gets an answer.</li>
 <li>It gives the app's process and window class, and leaves out the window title. Steam games are the exception: their title is the only name

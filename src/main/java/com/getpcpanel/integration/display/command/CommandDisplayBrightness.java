@@ -21,7 +21,7 @@ import com.getpcpanel.util.CdiHelper;
 import lombok.Getter;
 import lombok.ToString;
 
-/** Dial action for the brightness of the monitors themselves, as their own buttons set it. */
+/** Dial action for the brightness of the monitors, unlike the panel's own lights ({@code device.brightness}). */
 @Getter
 @ToString(callSuper = true)
 @JsonTypeName("display.brightness")

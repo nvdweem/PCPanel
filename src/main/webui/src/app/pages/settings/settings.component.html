@@ -357,6 +357,7 @@
         <!-- ── FOCUS OVERRIDE ──────────────────────────────────────────────── -->
         @case ('focusoverride') {
           <h2 class="page-title">Focus Volume Override</h2>
+          @if (gnomeFocus.problem(); as problem) { <p class="page-sub limit-note">{{ problem }}</p> }
           <p class="page-sub">Redirect the <strong>Focused-app volume</strong> dial for specific apps. When a
             source app has focus, the dial controls the targets you choose instead. Useful for apps whose
             audio actually plays through a helper process (e.g. Steam → SteamWebHelper), or to control

@@ -1,0 +1,51 @@
+# Checks PCPanel's GNOME Shell extension (src/main/resources/gnome-extension) in a real, screenless GNOME session of each
+# version it supports: src/test/gnome/run.sh in a Fedora container per version. Fedora's rawhide gets the next GNOME
+# weeks before its release, so the monthly run fails once there is a version to add to metadata.json and
+# GnomeExtension.NEWEST (and then a Fedora release here and in run.sh).
+name: GNOME extension
+env:
+  GRAALVM_VERSION: '25i-latest'
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 3 * *'
+  push:
+    branches: [main]
+    paths: &paths
+      - 'src/main/resources/gnome-extension/**'
+      - 'src/main/java/com/getpcpanel/platform/process/Gnome*'
+      - 'src/main/java/com/getpcpanel/platform/process/LinuxProcessHelper.java'
+      - 'src/main/java/com/getpcpanel/util/dbus/**'
+      - 'src/test/gnome/**'
+      - '.github/workflows/gnome-extension.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  extension:
+    name: Fedora ${{ matrix.fedora }}
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['39', '40', '41', '42', '43', '44', '45', 'rawhide']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up GraalVM CE
+        uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1.6.8
+        with:
+          version: ${{ env.GRAALVM_VERSION }}
+          distribution: 'graalvm-community'
+          cache: 'maven'
+
+      - name: Compile
+        run: ./mvnw -B -q test-compile -Dquarkus.native.enabled=false
+
+      - name: Check in GNOME
+        run: src/test/gnome/run.sh ${{ matrix.fedora }}

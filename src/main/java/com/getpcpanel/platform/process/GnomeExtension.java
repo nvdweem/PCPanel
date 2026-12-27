@@ -35,7 +35,7 @@ public class GnomeExtension {
     static final String UUID = "focused-window@pcpanel.app";
     /** The GNOME versions in the extension's {@code metadata.json}. */
     static final int OLDEST = 45;
-    static final int NEWEST = 50;
+    static final int NEWEST = 51;
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
     private static final String FOLDER = "d=\"${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/" + UUID + "\"\n";
     static final String INSTALL = "set -e\n" + FOLDER + """

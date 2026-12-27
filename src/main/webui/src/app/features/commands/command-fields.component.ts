@@ -10,6 +10,7 @@ import { commandIcon } from './command-rows';
 import { commandTitle } from './describe-command';
 import { actionCurve, mappingCurve, TrimRange } from './mapping-curve.util';
 import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
+import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
 import { appRefLabel } from './app-ref';
 import { CurveDefinition, HomeAssistantEntityDto } from '../../models/generated/backend.types';
@@ -42,6 +43,9 @@ type Cmd = Record<string, any>;
         <div class="fields"><ng-container [ngTemplateOutlet]="mappingTpl" [ngTemplateOutletContext]="{ only: true }"></ng-container></div>
       }
     } @else {
+      @if (gnomeFocus.problemFor(command()._type); as problem) {
+        <div class="bands-hint warn gnome-hint">{{ problem }} <a class="ha-link" routerLink="/settings/general">Open settings</a></div>
+      }
     <div class="fields">
       @for (g of fieldGroups(); track $index) {
         @if (g.head; as h) {
@@ -563,6 +567,7 @@ type Cmd = Record<string, any>;
     .no-fields { font-size: 12.5px; color: var(--text-3); }
     .bands { display: flex; flex-direction: column; gap: 12px; }
     .bands-hint { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
+    .gnome-hint { margin-bottom: 10px; }
     .bands-hint.warn { color: var(--warn-text); }
     .band { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--line-hair); border-radius: 10px; background: var(--surface-1, #15171C); }
     .band-head { display: flex; align-items: center; gap: 10px; }
@@ -595,6 +600,7 @@ type Cmd = Record<string, any>;
 })
 export class CommandFieldsComponent {
   readonly data = inject(IntegrationDataService);
+  readonly gnomeFocus = inject(GnomeFocusService);
 
   readonly def = input.required<CommandDef>();
   readonly command = model.required<Cmd>();

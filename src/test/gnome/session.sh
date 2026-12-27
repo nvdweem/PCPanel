@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Runs in the container (run.sh starts it): installs the extension as PCPanel does, logs in again, and checks what
+# PCPanel and another program get to see.
+set -u
+if [ "$(id -u)" = 0 ]; then
+    mkdir -p /run/dbus
+    dbus-daemon --config-file=/gnome/bus.conf --fork
+    chmod 666 /run/dbus/system_bus_socket
+    exec setpriv --reuid=1000 --regid=1000 --clear-groups env HOME=/home/tester dbus-run-session -- bash "$0"
+fi
+cd ~
+export XDG_RUNTIME_DIR=/tmp/run XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-test
+export GDK_BACKEND=wayland GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 GTK_A11Y=none
+mkdir -p -m 700 $XDG_RUNTIME_DIR
+python3 -m dbusmock --system --template logind > /tmp/logind.log 2>&1 &
+
+failed=0
+expect() { # <what> <pattern> <text>
+    if grep -qE -- "$2" <<< "$3"; then echo "ok      $1"; else echo "FAILED  $1: expected /$2/, got: $3"; failed=1; fi
+}
+pcpanel() { /jdk/bin/java -cp "$CP" com.getpcpanel.platform.process.GnomeFocusCheck "$@" 2>&1 | grep '^> '; }
+property() { gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Properties."$@" 2>&1; }
+login() {
+    gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 --wayland-display $WAYLAND_DISPLAY > /tmp/shell.log 2>&1 &
+    shell=$!
+    for _ in $(seq 60); do
+        kill -0 $shell 2> /dev/null || { echo "GNOME Shell stopped:"; tail -20 /tmp/shell.log; exit 1; }
+        property Get org.gnome.Shell ShellVersion > /dev/null && break
+        sleep 0.5
+    done
+    sleep 3
+    property Set org.gnome.Shell OverviewActive "<false>" > /dev/null # a window gets no focus while it is open
+    sleep 1
+}
+logout() { kill $shell; wait $shell 2> /dev/null; }
+
+gsettings set org.gnome.shell enabled-extensions "['other@example.org']"
+login
+gnome-shell --version
+expect "not installed at first" "installed=false, running=false, unavailable=null" "$(pcpanel state)"
+expect "installing works" "installed=true, running=false" "$(pcpanel install)"
+expect "the other extensions stay" "^\['other@example.org', 'focused-window@pcpanel.app'\]$" "$(gsettings get org.gnome.shell enabled-extensions)"
+logout
+login
+expect "it runs after the next login" "installed=true, running=true" "$(pcpanel state)"
+expect "without a window it says so" "^> none" "$(pcpanel watch 1)"
+
+pcpanel watch 30 > /tmp/watch.log &
+watch=$!
+sleep 3
+python3 /gnome/window.py first-app "Private title" 2> /dev/null & first=$!
+sleep 3
+python3 /gnome/window.py steam_app_1234 "Some game" 2> /dev/null & game=$!
+sleep 3
+stranger=$(python3 /gnome/stranger.py)
+expect "another program can't take PCPanel's name" "^name refused" "$stranger"
+expect "another program gets no answer" "Only PCPanel can ask this" "$stranger"
+kill $game
+wait $watch
+seen=$(uniq /tmp/watch.log | paste -sd' ')
+expect "the window in front is followed" "none.*windowClass=first-app.*windowClass=steam_app_1234.*windowClass=first-app" "$seen"
+expect "a game's title is given" "steam_app_1234, windowName=Some game" "$seen"
+expect "another title is not" "^0$" "$(grep -c 'Private title' /tmp/watch.log)"
+kill $first
+expect "removing works" "installed=false" "$(pcpanel remove)"
+expect "and leaves the other extensions" "^\['other@example.org'\]$" "$(gsettings get org.gnome.shell enabled-extensions)"
+expect "GNOME reported no error in it" "^0$" "$(grep -c 'focused-window@pcpanel.app' /tmp/shell.log)"
+kill $shell
+exit $failed

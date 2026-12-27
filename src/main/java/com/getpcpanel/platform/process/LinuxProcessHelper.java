@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.platform.IProcessHelper;
 import com.getpcpanel.platform.LinuxBuild;
+import com.getpcpanel.rest.model.dto.GnomeFocusDto;
 import com.getpcpanel.util.os.FlatpakHost;
 import com.getpcpanel.util.os.ProcessHelper;
 
@@ -46,6 +47,8 @@ public class LinuxProcessHelper implements IProcessHelper {
     ProcessHelper processHelper;
     @Inject
     GnomeFocus gnome;
+    @Inject
+    GnomeExtension gnomeExtension;
 
     @Override
     public OptionalInt foregroundPid() {
@@ -521,8 +524,23 @@ public class LinuxProcessHelper implements IProcessHelper {
     }
 
     private String unavailableReason() {
+        if (GnomeFocus.isSession()) {
+            return gnomeReason(gnomeExtension.state(), gnomeDetail());
+        }
         return focusUnavailableReason(env("XDG_CURRENT_DESKTOP"), System.getenv("DISPLAY"),
                 toolDetail(Tool.KDoTool), toolDetail(Tool.XDoTool), toolDetail(Tool.HyprCtl));
+    }
+
+    /** The step that is left before the extension can answer. */
+    static String gnomeReason(GnomeFocusDto state, String detail) {
+        if (state.running()) {
+            return "PCPanel's GNOME extension did not say which app is in front (" + detail + ").";
+        }
+        if (state.installed()) {
+            return "PCPanel's GNOME extension is installed. Log out and in again to start it.";
+        }
+        return state.unavailable() != null ? state.unavailable()
+                : "PCPanel does not know which app is in front yet. Switch on Focused app on GNOME in Settings > General, then log out and in again.";
     }
 
     static String focusUnavailableReason(String desktop, @Nullable String x11Display, String kdotoolDetail,
@@ -532,10 +550,6 @@ public class LinuxProcessHelper implements IProcessHelper {
         }
         if (StringUtils.containsIgnoreCase(desktop, "Hyprland")) {
             return "hyprctl could not read the focused window from Hyprland (" + hyprctlDetail + ").";
-        }
-        if (StringUtils.containsIgnoreCase(desktop, "GNOME")) {
-            return "PCPanel's GNOME extension tells which app is in front. Switch it on in Settings > General under "
-                    + "Focused app on GNOME, then log out and in again.";
         }
         if (StringUtils.isNotBlank(x11Display)) {
             return "xdotool could not read the focused window on this X11 session (" + xdotoolDetail

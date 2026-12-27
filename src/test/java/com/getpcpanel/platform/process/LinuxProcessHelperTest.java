@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.platform.process.LinuxProcessHelper.ActiveWindow;
 import com.getpcpanel.platform.process.LinuxProcessHelper.CommandOutput;
+import com.getpcpanel.rest.model.dto.GnomeFocusDto;
 import com.getpcpanel.util.os.CannedProcessHelper;
 import com.getpcpanel.util.os.FakeProcess;
 import com.getpcpanel.util.os.ProcessHelper;
@@ -130,12 +131,17 @@ class LinuxProcessHelperTest {
         assertTrue(LinuxProcessHelper.focusUnavailableReason("Hyprland", null, "not tried", "not tried", "hyprctl: exit 1 - no socket")
                                      .contains("no socket"), "on Hyprland, quote what hyprctl said");
 
-        assertTrue(LinuxProcessHelper.focusUnavailableReason("ubuntu:GNOME", ":0", "not tried", "not tried", "not tried")
-                                     .contains("Focused app on GNOME"), "on GNOME, name the setting, also with XWayland's display");
-
         var wayland = LinuxProcessHelper.focusUnavailableReason("sway", null, "not tried", "not tried", "not tried");
         assertTrue(wayland.contains("sway"), wayland);
         assertTrue(wayland.contains("cannot work here"), "say it is unsupported rather than implying misconfiguration: " + wayland);
+    }
+
+    @Test
+    void onGnomeTheReasonNamesTheStepThatIsLeft() {
+        assertTrue(LinuxProcessHelper.gnomeReason(new GnomeFocusDto(true, false, false, null), "").contains("Switch on Focused app on GNOME"));
+        assertTrue(LinuxProcessHelper.gnomeReason(new GnomeFocusDto(true, true, false, null), "").contains("Log out and in again"));
+        assertEquals("too old", LinuxProcessHelper.gnomeReason(new GnomeFocusDto(true, false, false, "too old"), ""));
+        assertTrue(LinuxProcessHelper.gnomeReason(new GnomeFocusDto(true, true, true, null), "timed out").contains("timed out"));
     }
 
     /**
