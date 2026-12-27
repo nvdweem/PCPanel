@@ -79,7 +79,7 @@ public class ConditionStates {
     }
 
     /** What a condition or text of {@code control} is about: a light's press, else the control's dial (or press without one). */
-    TemplateScope scope(Device device, String control) {
+    public TemplateScope scope(Device device, String control) {
         var serial = device.getSerialNumber();
         var index = index(device, control);
         if (index < 0) {

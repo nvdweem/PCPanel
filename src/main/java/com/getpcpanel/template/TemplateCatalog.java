@@ -28,7 +28,7 @@ public class TemplateCatalog {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
     private static final Pattern GET_SEGMENT = Pattern.compile("get\\('(.*)'\\)|get\\((\\d+)\\)");
     private static final Set<String> IGNORED = Set.of("toString", "hashCode", "getClass");
-    private static final Map<String, String> CORE_DOCS = Map.of(
+    static final Map<String, String> CORE_DOCS = Map.of(
             "value", "The value this field works with: the mapped value of the action, or the percentage in the overlay",
             "percent", "The control's level, 0–100",
             "raw", "The control's hardware position, 0–255",
@@ -72,7 +72,13 @@ public class TemplateCatalog {
 
     @Nullable
     private Object resolve(List<String> segments, TemplateScope scope) {
-        Object current = root(segments.getFirst(), scope);
+        return walk(root(segments.getFirst(), scope), segments);
+    }
+
+    /** What the segments after the first lead to from {@code root}. */
+    @Nullable
+    static Object walk(@Nullable Object root, List<String> segments) {
+        var current = root;
         for (var segment : segments.subList(1, segments.size())) {
             if (current == null) {
                 return null;
@@ -80,6 +86,15 @@ public class TemplateCatalog {
             current = property(current, segment);
         }
         return current;
+    }
+
+    /** How a map's key is written after a dot. */
+    static String keyInsert(String key) {
+        return IDENTIFIER.matcher(key).matches() ? key : "get('" + key.replace("'", "\\'") + "')";
+    }
+
+    static boolean isScalar(Class<?> type) {
+        return type.isPrimitive() || type == String.class || type == Boolean.class || type == Object.class || Number.class.isAssignableFrom(type);
     }
 
     /** A root's current value; a variable that cannot be read shows without a value rather than failing the list. */
@@ -118,14 +133,13 @@ public class TemplateCatalog {
         if (target instanceof Map<?, ?> map) {
             for (var entry : map.entrySet()) {
                 var key = String.valueOf(entry.getKey());
-                var insert = IDENTIFIER.matcher(key).matches() ? key : "get('" + key.replace("'", "\\'") + "')";
-                result.add(entry(key, insert, labelOf(entry.getValue()), null, entry.getValue()));
+                result.add(entry(key, keyInsert(key), labelOf(entry.getValue()), null, entry.getValue()));
             }
             return result;
         }
         if (target instanceof List<?> list) {
             for (var i = 0; i < list.size(); i++) {
-                result.add(entry(String.valueOf(i), "get(" + i + ")", labelOf(list.get(i)), null, list.get(i)));
+                result.add(entry(String.valueOf(i), "get(" + i + ")", String.valueOf(list.get(i)), null, list.get(i)));
             }
             return result;
         }
@@ -149,7 +163,7 @@ public class TemplateCatalog {
         return new TemplateVariableDto(name, insert, kindOf(value), label, description, displayValue(value));
     }
 
-    private static String kindOf(@Nullable Object value) {
+    static String kindOf(@Nullable Object value) {
         if (value instanceof Map) {
             return "map";
         }
@@ -163,7 +177,7 @@ public class TemplateCatalog {
     }
 
     @Nullable
-    private static String displayValue(@Nullable Object value) {
+    static String displayValue(@Nullable Object value) {
         if (value == null || value instanceof Map || value instanceof Collection) {
             return null;
         }
@@ -175,7 +189,7 @@ public class TemplateCatalog {
         return value == null || value instanceof String || value instanceof Number || value instanceof Boolean ? null : String.valueOf(value);
     }
 
-    private static List<Method> properties(Class<?> type) {
+    static List<Method> properties(Class<?> type) {
         return java.util.Arrays.stream(type.getMethods())
                                .filter(m -> m.getParameterCount() == 0 && !Modifier.isStatic(m.getModifiers()) && m.getDeclaringClass() != Object.class
                                        && !IGNORED.contains(m.getName()) && m.getReturnType() != void.class)
@@ -184,11 +198,11 @@ public class TemplateCatalog {
     }
 
     @Nullable
-    private static Method getter(Class<?> type, String property) {
+    static Method getter(Class<?> type, String property) {
         return properties(type).stream().filter(m -> propertyName(m).equals(property)).findFirst().orElse(null);
     }
 
-    private static String propertyName(Method method) {
+    static String propertyName(Method method) {
         var name = method.getName();
         if (name.startsWith("get") && name.length() > 3) {
             return decapitalize(name.substring(3));
@@ -204,7 +218,7 @@ public class TemplateCatalog {
     }
 
     @Nullable
-    private static Object invoke(Method method, Object target) {
+    static Object invoke(Method method, Object target) {
         try {
             return method.invoke(target);
         } catch (ReflectiveOperationException | RuntimeException e) {

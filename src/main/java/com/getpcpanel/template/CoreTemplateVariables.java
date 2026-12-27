@@ -4,6 +4,7 @@ import com.getpcpanel.commands.ControlName;
 import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -36,7 +37,10 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ApplicationScoped
 public class CoreTemplateVariables {
-    public static final Set<String> NAMES = Set.of("value", "percent", "raw", "name", "muted", "device", "profile", "control", "focusApp");
+    /** The variables with what each holds; {@code value} depends on where the template is. */
+    static final Map<String, Class<?>> TYPES = Map.of("value", Object.class, "percent", Long.class, "raw", Integer.class, "name", String.class, "muted", Boolean.class,
+            "device", DeviceView.class, "profile", String.class, "control", ControlView.class, "focusApp", FocusAppView.class);
+    public static final Set<String> NAMES = TYPES.keySet();
 
     @Inject
     DeviceHolder devices;

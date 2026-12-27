@@ -1429,13 +1429,33 @@ export interface TemplateCatalogDto {
     path: string;
 }
 
+export interface TemplateMatchDto {
+    description?: string;
+    group: string;
+    insert: string;
+    kind: string;
+    property: string;
+    title: string;
+    value?: string;
+}
+
+export interface TemplatePartDto {
+    expression: string;
+    label: string;
+    value?: string;
+}
+
 export interface TemplatePreviewDto {
     error?: string;
     literalTags: string[];
     output: string;
+    parts: TemplatePartDto[];
+    problems: TemplateProblemDto[];
+    verdict?: string;
 }
 
 export interface TemplatePreviewRequestDto {
+    condition?: boolean;
     control: number;
     curve?: string;
     formula?: string;
@@ -1444,6 +1464,16 @@ export interface TemplatePreviewRequestDto {
     serial?: string;
     slot?: string;
     source: string;
+}
+
+export interface TemplateProblemDto {
+    end: number;
+    fix?: string;
+    fixLabel?: string;
+    kind: string;
+    message: string;
+    start: number;
+    text: string;
 }
 
 export interface TemplateVariableDto {

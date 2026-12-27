@@ -1,5 +1,6 @@
 package com.getpcpanel.template.rest;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -7,21 +8,27 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.alerts.ConditionStates;
+import com.getpcpanel.alerts.ConditionText;
 import com.getpcpanel.alerts.NotificationTemplateNamespace;
 import com.getpcpanel.alerts.NotificationVars;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.FeedbackService;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
 import com.getpcpanel.template.TemplateCatalog;
 import com.getpcpanel.template.TemplateFunctions;
+import com.getpcpanel.template.TemplateInspector;
 import com.getpcpanel.template.TemplateScope;
-import com.getpcpanel.device.feedback.FeedbackService;
+import com.getpcpanel.template.TemplateSearch;
 import com.getpcpanel.template.TemplateService;
 import com.getpcpanel.template.rest.dto.TemplateCatalogDto;
+import com.getpcpanel.template.rest.dto.TemplateMatchDto;
 import com.getpcpanel.template.rest.dto.TemplatePreviewDto;
 import com.getpcpanel.template.rest.dto.TemplatePreviewRequestDto;
 import com.getpcpanel.util.ValueInterpolator;
@@ -29,6 +36,7 @@ import com.getpcpanel.util.ValueInterpolator;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -50,6 +58,9 @@ public class TemplateResource {
     @Inject CurveService curves;
     @Inject FeedbackService feedback;
     @Inject AlertService alerts;
+    @Inject ConditionStates conditions;
+    @Inject TemplateInspector inspector;
+    @Inject TemplateSearch search;
 
     @GET
     @Path("/catalog")
@@ -63,8 +74,36 @@ public class TemplateResource {
     @Path("/preview")
     public TemplatePreviewDto preview(TemplatePreviewRequestDto request) {
         var scope = scope(request.serial(), request.control(), request.slot(), request.min(), request.max(), request.formula(), request.curve());
+        if (Boolean.TRUE.equals(request.condition())) {
+            return condition(StringUtils.defaultString(request.source()), scope);
+        }
         var result = forNotification(request.slot(), () -> templates.preview(StringUtils.defaultString(request.source()), scope));
-        return new TemplatePreviewDto(result.output(), result.literalTags(), result.error());
+        return new TemplatePreviewDto(result.output(), result.literalTags(), result.error(), null, List.of(),
+                inspector.problems(StringUtils.defaultString(request.source()), scope, isRead(request.slot())));
+    }
+
+    /** Whether people read the text as it comes out, on a display or in the overlay, rather than another program. */
+    private static boolean isRead(@Nullable String slot) {
+        return slot != null && (slot.equals("display") || slot.equals("overlay") || slot.startsWith(NOTIFICATION_SLOT));
+    }
+
+    private TemplatePreviewDto condition(String source, TemplateScope scope) {
+        var problems = inspector.conditionProblems(source, scope);
+        if (source.isBlank()) {
+            return new TemplatePreviewDto("", List.of(), null, "off", List.of(), problems);
+        }
+        var result = templates.preview(ConditionText.template(source), scope);
+        var verdict = ConditionText.verdict(result.output());
+        return new TemplatePreviewDto(result.output(), result.literalTags(), result.error(),
+                verdict == null ? "off" : verdict == AlertEffect.BLINK ? "blink" : "on", inspector.parts(source, scope), problems);
+    }
+
+    /** Values anywhere in the variable tree whose name, path or description has every word of {@code q}, the best first. */
+    @GET
+    @Path("/search")
+    public List<TemplateMatchDto> search(@QueryParam("q") @Nullable String q, @QueryParam("serial") @Nullable String serial, @QueryParam("control") int control,
+            @QueryParam("slot") @Nullable String slot, @QueryParam("limit") @DefaultValue("40") int limit) {
+        return forNotification(slot, () -> search.search(q, scope(serial, control, slot, null, null, null, null), Math.min(limit, 200)));
     }
 
     /**
@@ -95,6 +134,9 @@ public class TemplateResource {
             @Nullable String curve) {
         if (StringUtils.isBlank(serial)) {
             return TemplateScope.EMPTY;
+        }
+        if ("condition".equals(slot)) {
+            return devices.getDevice(serial).map(d -> conditions.scope(d, index < 0 ? "logo" : "control:" + index)).orElse(TemplateScope.EMPTY);
         }
         // a display's text, the notification's too, renders for the control it belongs with, as a dial
         var display = "display".equals(slot) || slot != null && slot.startsWith(NOTIFICATION_SLOT);

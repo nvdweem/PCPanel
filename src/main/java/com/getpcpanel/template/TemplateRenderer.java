@@ -49,6 +49,11 @@ final class TemplateRenderer {
         return hasTags(source) ? dialect.escapeTags(source, keep) : source;
     }
 
+    boolean isExpression(String expression) {
+        var translation = dialect.translate("{{ " + expression + " }}");
+        return translation.error() == null && translation.literalTags().isEmpty();
+    }
+
     /** Whether {@code source} can contain a tag at all; lets consumers skip templating entirely for plain text. */
     static boolean hasTags(@Nullable String source) {
         return source != null && source.contains(TAG_START);

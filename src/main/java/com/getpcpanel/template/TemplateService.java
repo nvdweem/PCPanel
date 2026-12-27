@@ -120,6 +120,17 @@ public class TemplateService {
         return renderer.escapeTags(source, keep);
     }
 
+    /** Whether {@code expression} is one a tag can hold. */
+    boolean isExpression(String expression) {
+        return renderer.isExpression(expression);
+    }
+
+    /** What a path leads to now, such as {@code [audio, defaultOutput]}. */
+    @Nullable
+    Object resolve(List<String> segments, TemplateScope scope) {
+        return TemplateCatalog.walk(root(segments.getFirst(), scope), segments);
+    }
+
     @Nullable
     Object root(String name, TemplateScope scope) {
         if (CoreTemplateVariables.NAMES.contains(name)) {
