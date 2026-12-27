@@ -1129,6 +1129,7 @@ export interface OutputSetting {
     level?: LevelSource;
     levelValue?: string;
     text?: string;
+    zeroWhenMuted?: boolean;
 }
 
 export interface PanelAccessDto {

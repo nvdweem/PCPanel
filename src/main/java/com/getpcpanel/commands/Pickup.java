@@ -34,6 +34,14 @@ final class Pickup {
         armed = true;
     }
 
+    /** What the control gives where it was put, away from the target's level: it waits from there until it reaches the level. */
+    @Nullable private Float from;
+
+    /** Makes the control wait for the target's level, coming from where it was put, which gives {@code value}. */
+    synchronized void armFrom(float value) {
+        from = value;
+    }
+
     /** Records a level the control set without being gated (the startup sync). */
     synchronized void set(float target, long now) {
         lastSet = target;
@@ -57,7 +65,12 @@ final class Pickup {
                 side = Float.compare(target, current);
             }
         }
-        if (armed) {
+        if (from != null && current != null) {
+            waiting = true;
+            side = Float.compare(from, current);
+            from = null;
+            armed = false;
+        } else if (armed) {
             armed = false;
             if (current != null && Math.abs(target - current) > WINDOW) {
                 waiting = true;

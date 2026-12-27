@@ -151,6 +151,7 @@ class ActionCatalogTest {
         output.setLevel(OutputSetting.LevelSource.value);
         output.setLevelValue("1");
         output.setAudioSource("a");
+        output.setZeroWhenMuted(true);
         assertDescribed("output", output, Set.of());
         assertDescribed("lighting", LightingConfig.createAllColor("#000000"),
                 Set.of("volumeBrightnessTrackingEnabled", "knobConfigs", "sliderConfigs", "sliderLabelConfigs", "logoConfig"));

@@ -21,6 +21,7 @@ import com.getpcpanel.alerts.NotificationVars;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
+import com.getpcpanel.commands.SoftTakeover;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.ButtonAction;
@@ -64,6 +65,7 @@ class FeedbackServiceTest {
     private final List<MuteStateResolver> resolvers = new ArrayList<>();
     private final List<FollowingOutputsChangedEvent> followingEvents = new ArrayList<>();
     private AlertService lists;
+    private SoftTakeover takeover;
 
     @BeforeEach
     void setUp() {
@@ -71,6 +73,7 @@ class FeedbackServiceTest {
         profile = new Profile("p", () -> LightingConfig.createAllColor("#000000"));
         resolvers.clear();
         followingEvents.clear();
+        takeover = Mockito.mock(SoftTakeover.class);
         service = new TestService();
         lists = Mockito.mock(AlertService.class);
         @SuppressWarnings("unchecked") jakarta.enterprise.inject.Instance<AlertService> instance = Mockito.mock(jakarta.enterprise.inject.Instance.class);
@@ -165,6 +168,7 @@ class FeedbackServiceTest {
                 }
             };
             muteResolvers = resolvers;
+            takeover = FeedbackServiceTest.this.takeover;
             runner = Runnable::run;
             followingChanged = followingEvents::add;
         }
@@ -241,6 +245,40 @@ class FeedbackServiceTest {
         service.refresh();
 
         assertEquals(127, outputs.levels.get(FADER), "half way on a linear control (127.5, the nearer position below)");
+    }
+
+    @Test
+    void aFaderSetToGoesTo0WhileMutedAndBackToTheLevel() {
+        profile.setDialData(FADER, commands(new LevelCommand(1f)));
+        var muted = new boolean[] { true };
+        resolvers.add((cmds, target) -> Optional.of(muted[0]));
+        service.refresh();
+        assertEquals(255, outputs.levels.get(FADER), "without the switch a mute changes nothing");
+        outputs.levels.clear();
+
+        var setting = new OutputSetting();
+        setting.setZeroWhenMuted(true);
+        profile.getOutputData().put(FADER, setting);
+        service.refresh();
+        assertEquals(0, outputs.shownLevels.get(FADER));
+        assertTrue(outputs.levels.isEmpty());
+        Mockito.verify(takeover).putAtZero(SERIAL, FADER);
+        assertEquals("0%", service.explain(SERIAL, profile, FADER).getFirst().now());
+
+        outputs.heldAt = 90;
+        service.refresh();
+        Mockito.verify(takeover).putAtZero(SERIAL, FADER); // a hand is on its way up: it goes on from where it was
+
+        muted[0] = false;
+        Mockito.clearInvocations(takeover);
+        service.refresh();
+        assertEquals(255, outputs.levels.get(FADER));
+        Mockito.verify(takeover, Mockito.never()).backAtLevel(SERIAL, FADER); // the hand still holds it below
+
+        outputs.heldAt = null;
+        outputs.shownLevels.clear();
+        service.refresh();
+        Mockito.verify(takeover).backAtLevel(SERIAL, FADER);
     }
 
     @Test
@@ -631,6 +669,9 @@ class FeedbackServiceTest {
         }
 
         @Override public void writeLevel(int index, int value) { levels.put(index, value); }
+        /** Where a hand holds the fader, which then takes nothing. */
+        @Nullable Integer heldAt;
+        @Override public Object shown(int index, Kind kind) { return heldAt != null ? heldAt : shownLevels.getOrDefault(index, levels.get(index)); }
         final Map<Integer, Integer> shownLevels = new java.util.HashMap<>();
         @Override public void showLevel(int index, int value) { shownLevels.put(index, value); }
         final Map<Integer, Integer> meters = new java.util.HashMap<>();

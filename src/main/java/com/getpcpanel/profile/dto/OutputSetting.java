@@ -15,7 +15,8 @@ import lombok.NoArgsConstructor;
  * What one output of a control shows, per profile. {@code text} is a {@code {{ … }}} template for a display; blank shows the
  * default. {@code condition} is a template for a light that renders to true (on), blink, or anything else (off); blank
  * lights it from its button's action. {@code level} says what a motor fader or LED ring shows: its actions' level (blank),
- * nothing, or {@code levelValue}, a template rendering a number from 0 to 100. A meter shows how loud {@code audioSource}
+ * nothing, or {@code levelValue}, a template rendering a number from 0 to 100. With {@code zeroWhenMuted} a motor fader that
+ * shows its actions' level stands at 0 while what they control is muted. A meter shows how loud {@code audioSource}
  * plays (an audio-device name, {@code app:<exe>}, or blank for what the control it follows drives), or with {@code level}
  * {@link LevelSource#value} the number {@code levelValue} renders to.
  */
@@ -28,6 +29,7 @@ public class OutputSetting {
     @Nullable private LevelSource level;
     @Nullable private String levelValue;
     @Nullable private String audioSource;
+    @Nullable private Boolean zeroWhenMuted;
 
     public OutputSetting(@Nullable String text, @Nullable String condition) {
         this.text = text;
@@ -50,10 +52,16 @@ public class OutputSetting {
         return level == LevelSource.value;
     }
 
+    /** Whether a motor fader goes to 0 while what its actions control is muted. */
+    @JsonIgnore
+    public boolean isAtZeroWhenMuted() {
+        return Boolean.TRUE.equals(zeroWhenMuted);
+    }
+
     /** Whether nothing differs from the defaults. */
     @JsonIgnore
     public boolean isEmpty() {
         return StringUtils.isBlank(text) && StringUtils.isBlank(condition) && (level == null || level == LevelSource.actions)
-                && StringUtils.isBlank(audioSource);
+                && StringUtils.isBlank(audioSource) && !isAtZeroWhenMuted();
     }
 }

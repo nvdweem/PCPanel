@@ -99,6 +99,7 @@ public class FeedbackService {
     @Inject @All List<MuteStateResolver> muteResolvers;
     @Inject Event<FollowingOutputsChangedEvent> followingEvent;
     @Inject Instance<AlertService> alerts;
+    @Inject SoftTakeover takeover;
 
     /** Where feedback work runs: the feedback thread, so no event thread ever waits on a device. */
     Executor runner = this::onFeedbackThread;
@@ -108,6 +109,8 @@ public class FeedbackService {
     private final AtomicBoolean discordRefreshQueued = new AtomicBoolean();
     /** Held buttons, as {@code serial:index}. */
     private final Set<String> pressed = ConcurrentHashMap.newKeySet();
+    /** Motor faders to stand at 0 as what they control is muted, as {@code serial:index}. */
+    private final Set<String> mutedFaders = ConcurrentHashMap.newKeySet();
     private volatile boolean dark;
     private volatile boolean stopped;
     private final Object tickerLock = new Object();
@@ -378,10 +381,16 @@ public class FeedbackService {
             }
             return;
         }
+        if (output.controlKind() == ControlKind.fader && showsMuted(out, serial, profile, output, position, tick)) {
+            return;
+        }
         switch (source) {
             case actions -> {
                 if (position != null) {
                     out.writeLevel(output.index(), position);
+                    if (position.equals(out.shown(output.index(), FeedbackOutputs.Kind.level))) { // not while a hand holds it elsewhere
+                        takeover.backAtLevel(serial, output.index());
+                    }
                 }
             }
             case none -> {
@@ -402,6 +411,37 @@ public class FeedbackService {
                 }
             }
         }
+    }
+
+    /**
+     * Has a motor fader at 0 while what it controls is muted ({@link OutputSetting#getZeroWhenMuted}), and tells the pickup so:
+     * pushed up from there it does nothing until it passes the level, and let go it returns to 0.
+     */
+    private boolean showsMuted(FeedbackOutputs out, String serial, Profile profile, Output output, @Nullable Integer position, boolean tick) {
+        var index = output.index();
+        var key = serial + ":" + index;
+        if (!tick || !followsFocus(baseLayer.effectiveDial(serial, profile, index))) { // focus events look at the rest
+            if (position != null && atZero(serial, profile, index)) {
+                mutedFaders.add(key);
+            } else {
+                mutedFaders.remove(key);
+            }
+        }
+        if (mutedFaders.contains(key)) {
+            out.showLevel(index, 0);
+            if (Integer.valueOf(0).equals(out.shown(index, FeedbackOutputs.Kind.level))) { // not while a hand holds it higher
+                takeover.putAtZero(serial, index);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Whether a motor fader is to stand at 0 now, as what its actions control is muted. */
+    private boolean atZero(String serial, Profile profile, int index) {
+        var setting = outputSetting(serial, profile, index);
+        return setting != null && setting.isAtZeroWhenMuted() && levelSource(setting) == OutputSetting.LevelSource.actions
+                && Boolean.TRUE.equals(muteState(baseLayer.effectiveDial(serial, profile, index)));
     }
 
     /** What a meter shows instead of a sound: the level of the line it shows, else its own; empty while it shows a sound. */
@@ -519,6 +559,15 @@ public class FeedbackService {
                 }
             }
         }
+        return muteState(commands);
+    }
+
+    /** Whether what the actions are about is muted; null when they are about nothing that can be. */
+    @Nullable
+    private Boolean muteState(@Nullable Commands commands) {
+        if (!Commands.hasCommands(commands)) {
+            return null;
+        }
         for (var resolver : muteResolvers) {
             try {
                 var muted = resolver.resolve(commands, MuteStateResolver.FOLLOW);
@@ -623,7 +672,8 @@ public class FeedbackService {
             case text -> text(out, serial, profile, output);
             case level -> notification(serial, output.index()).map(s -> s.alert().level()).isPresent()
                     ? percent(levelValue(serial, profile, output.index(), notification(serial, output.index()).get().alert().level())) : switch (levelSource(setting)) {
-                case actions -> percent(position(serial, profile, output.index(), false));
+                case actions -> output.controlKind() == ControlKind.fader && position(serial, profile, output.index(), false) != null && atZero(serial, profile, output.index())
+                        ? percent(0) : percent(position(serial, profile, output.index(), false));
                 case none -> null;
                 case value -> percent(levelValue(serial, profile, output.index(), setting.getLevelValue()));
             };
@@ -718,7 +768,8 @@ public class FeedbackService {
             case text -> setting == null || StringUtils.isBlank(setting.getText()) ? "its default text"
                     : "its text gives " + rendered(setting.getText(), textScope(serial, profile, displayControl(serial, index)));
             case level -> switch (levelSource(setting)) {
-                case actions -> position(serial, profile, index, false) == null ? "its dial actions give no level" : "the level of its dial actions";
+                case actions -> position(serial, profile, index, false) == null ? "its dial actions give no level"
+                        : output.controlKind() == ControlKind.fader && atZero(serial, profile, index) ? "what its dial actions control is muted" : "the level of its dial actions";
                 case none -> "it is set to show nothing";
                 case value -> valueWhy(serial, profile, index, setting);
             };

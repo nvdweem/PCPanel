@@ -1,6 +1,7 @@
 package com.getpcpanel.commands;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -33,6 +34,12 @@ public class SoftTakeover {
     /** Actions put on a control that wait for it to reach their target's level, whether or not the setting is on. */
     private final Map<ControlKey, Command> required = new ConcurrentHashMap<>();
 
+    /**
+     * Motor faders put at 0 while their target is muted ({@code OutputSetting.zeroWhenMuted}), which leave it alone until they
+     * reach its level; true until the first reading after it was put there.
+     */
+    private final Map<ControlKey, Boolean> zeroed = new ConcurrentHashMap<>();
+
     /** What a control may run now, and the level it has to reach first when an action is held back. */
     public record Result(Commands allowed, @Nullable Waiting waiting) {
     }
@@ -52,22 +59,28 @@ public class SoftTakeover {
         var control = new ControlKey(serial, knob);
         var forced = required.get(control);
         var enabled = enabledFor(serial, knob);
-        if (!enabled && forced == null) {
+        var fromZero = zeroed.replace(control, false);
+        var atZero = fromZero != null;
+        if (!enabled && forced == null && !atZero) {
             return new Result(commands, null);
         }
         var now = System.currentTimeMillis();
         var allowed = new ArrayList<Command>();
         Waiting waiting = null;
+        var reached = false;
         var list = commands.getCommands();
         for (var i = 0; i < list.size(); i++) {
             var cmd = list.get(i);
             var isForced = cmd == forced;
-            if (!(cmd instanceof LevelReadable readable) || !(cmd instanceof DialAction) || (!enabled && !isForced)) {
+            if (!(cmd instanceof LevelReadable readable) || !(cmd instanceof DialAction) || (!enabled && !isForced && !atZero)) {
                 allowed.add(cmd);
                 continue;
             }
             var target = dial.getValue(cmd, 0, 1);
             var pickup = pickups.compute(new Key(serial, knob, i), (k, slot) -> slot != null && slot.owner() == cmd ? slot : new Slot(cmd, newPickup(isForced))).pickup();
+            if (Boolean.TRUE.equals(fromZero)) {
+                pickup.armFrom(dial.settings().calcValue(cmd, 0, 0, 1));
+            }
             if (initial) {
                 pickup.set(target, now);
                 allowed.add(cmd);
@@ -78,9 +91,13 @@ public class SoftTakeover {
             if (pickup.allow(target, current, now, readable.levelTarget(serial, knob))) {
                 allowed.add(cmd);
                 required.remove(control, cmd); // picked up: from here on the setting decides again
+                reached = true;
             } else if (waiting == null && current != null) {
                 waiting = new Waiting(current, target, positionFor(dial, cmd, current));
             }
+        }
+        if (atZero && waiting != null && !reached) {
+            return new Result(new Commands(List.of(), commands.getType()), waiting); // on its way up from 0 the fader does nothing at all
         }
         if (allowed.size() == list.size()) {
             return new Result(commands, waiting);
@@ -95,6 +112,19 @@ public class SoftTakeover {
      */
     public void requirePickup(String serial, int knob, Command cmd) {
         required.put(new ControlKey(serial, knob), cmd);
+    }
+
+    /**
+     * The device holds this control's motor fader at 0 while its target is muted: pushed up, it leaves the target alone
+     * until it reaches the target's level, whether or not "No volume jumps" is on for the control.
+     */
+    public void putAtZero(String serial, int knob) {
+        zeroed.put(new ControlKey(serial, knob), true);
+    }
+
+    /** The fader stands for its target's level again. */
+    public void backAtLevel(String serial, int knob) {
+        zeroed.remove(new ControlKey(serial, knob));
     }
 
     private static Pickup newPickup(boolean armed) {
