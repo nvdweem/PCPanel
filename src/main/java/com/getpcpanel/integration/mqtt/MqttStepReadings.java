@@ -36,7 +36,7 @@ public class MqttStepReadings implements StepReadingSource {
     public Double latest(String what) {
         var topic = StringUtils.substringBefore(what, '\n');
         var property = StringUtils.substringAfter(what, '\n');
-        mqtt.watch(topic, payload -> received.put(topic, payload));
+        mqtt.watch(this, topic, payload -> received.put(topic, payload));
         var payload = received.get(topic);
         return payload == null ? null : number(payload, property);
     }

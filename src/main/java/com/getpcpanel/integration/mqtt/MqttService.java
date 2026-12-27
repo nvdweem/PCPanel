@@ -3,6 +3,7 @@ package com.getpcpanel.integration.mqtt;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -67,8 +68,8 @@ public class MqttService {
     private String availabilityTopic = "";
     // Topic filter -> listener, remembered so subscriptions can be re-applied on (re)connect.
     private final Map<String, IMqttMessageListener> subscriptions = new ConcurrentHashMap<>();
-    /** Topics read without being answered (what a control that sends steps reads), kept across reconnects. */
-    private final Map<String, IMqttMessageListener> watches = new ConcurrentHashMap<>();
+    /** Topics read without being answered, each with who reads it, kept across reconnects. */
+    private final Map<String, Map<Object, Consumer<byte[]>>> watches = new ConcurrentHashMap<>();
 
     public boolean isConnected() {
         return mqttClient != null && mqttClient.isConnected();
@@ -280,25 +281,58 @@ public class MqttService {
         };
         subscriptions.put(topic, listener);
         if (isConnected()) {
-            doSubscribe(topic, listener);
+            doSubscribe(topic);
         }
     }
 
-    /** Hands every message on {@code topic} to {@code consumer}, retained ones included, and leaves the topic as it is. */
-    public void watch(String topic, Consumer<byte[]> consumer) {
-        IMqttMessageListener listener = (t, message) -> {
+    /**
+     * Hands every message on {@code topic} to {@code consumer}, retained ones included, and leaves the topic as it is, until
+     * {@link #unwatch}. A second call for the same {@code owner} and topic changes nothing.
+     */
+    public void watch(Object owner, String topic, Consumer<byte[]> consumer) {
+        var added = new boolean[1];
+        watches.compute(topic, (t, before) -> {
+            var watching = before == null ? new ConcurrentHashMap<Object, Consumer<byte[]>>() : before;
+            added[0] = watching.putIfAbsent(owner, consumer) == null;
+            return watching;
+        });
+        if (added[0] && isConnected()) {
+            doSubscribe(topic); // also when followed already: subscribing again brings the retained message
+        }
+    }
+
+    public void unwatch(Object owner, String topic) {
+        watches.computeIfPresent(topic, (t, watching) -> {
+            watching.remove(owner);
+            return watching.isEmpty() ? null : watching;
+        });
+        var client = mqttClient;
+        if (client == null || !client.isConnected() || watches.containsKey(topic) || subscriptions.containsKey(topic)) {
+            return;
+        }
+        try {
+            client.unsubscribe(topic);
+        } catch (MqttException | IllegalArgumentException e) {
+            log.debug("Failed to unsubscribe from {}", topic, e);
+        }
+    }
+
+    /** Hands a message that came in for topic filter {@code topic} to everything that listens to it. */
+    void deliver(String topic, String on, MqttMessage message) throws Exception {
+        watches.getOrDefault(topic, Map.of()).values().forEach(consumer -> {
             try {
                 consumer.accept(message.getPayload());
             } catch (Exception e) {
-                log.debug("Failed to read MQTT message on {}", t, e);
+                log.debug("Failed to read MQTT message on {}", on, e);
             }
-        };
-        if (watches.putIfAbsent(topic, listener) == null && isConnected()) {
-            doSubscribe(topic, listener);
+        });
+        var listener = subscriptions.get(topic);
+        if (listener != null) {
+            listener.messageArrived(on, message);
         }
     }
 
-    private void doSubscribe(String topic, IMqttMessageListener listener) {
+    private void doSubscribe(String topic) {
         var client = mqttClient;
         if (client == null) {
             return;
@@ -307,9 +341,11 @@ public class MqttService {
             // Use the array-listener overload: the single-listener overload in Paho 1.2.5 crashes
             // with IndexOutOfBoundsException because it reads getSubscriptionIdentifiers().get(0) on an empty list.
             client.subscribe(new MqttSubscription[] { new MqttSubscription(topic, QOS) }, null, null,
-                    new IMqttMessageListener[] { listener }, new MqttProperties());
+                    new IMqttMessageListener[] { (on, message) -> deliver(topic, on, message) }, new MqttProperties());
         } catch (MqttException e) {
             log.error("Failed to subscribe to {}", topic, e);
+        } catch (IllegalArgumentException e) { // a topic still being typed, such as a/#b
+            log.debug("Not a topic: {}", topic, e);
         }
     }
 
@@ -318,12 +354,9 @@ public class MqttService {
         public void connectComplete(boolean reconnect, String serverURI) {
             log.info("Connected to MQTT server{}", reconnect ? " (reconnect)" : "");
             send(availabilityTopic, "online", true);
-            subscriptions.forEach(MqttService.this::doSubscribe);
-            watches.forEach((topic, listener) -> {
-                if (!subscriptions.containsKey(topic)) {
-                    doSubscribe(topic, listener);
-                }
-            });
+            var topics = new HashSet<>(subscriptions.keySet());
+            topics.addAll(watches.keySet());
+            topics.forEach(MqttService.this::doSubscribe);
         }
 
         @Override
