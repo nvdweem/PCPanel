@@ -62,6 +62,8 @@ final class AlertState {
     private Set<String> micUsers = Set.of();
     /** How each target shows more than one lit alert; absent is the top one. */
     private Map<String, NotificationShow> shows = Map.of();
+    /** The lit conditions whose text gives blink rather than yes. */
+    private Set<Integer> blinking = Set.of();
     /** Per target showing its alerts in turn, the turn now. */
     private final Map<String, Turn> turns = new HashMap<>();
 
@@ -117,6 +119,7 @@ final class AlertState {
         });
         turns.values().removeIf(Objects::isNull);
         alerts = List.copyOf(next);
+        blinking = Set.of(); // told again with the next look at the conditions
         return true;
     }
 
@@ -152,7 +155,7 @@ final class AlertState {
     }
 
     private static boolean sameSource(NotificationAlert a, NotificationAlert b) {
-        return a.trigger() == b.trigger() && StringUtils.equalsIgnoreCase(StringUtils.strip(a.app()), StringUtils.strip(b.app()))
+        return a.trigger() == b.trigger() && Objects.equals(a.condition(), b.condition()) && StringUtils.equalsIgnoreCase(StringUtils.strip(a.app()), StringUtils.strip(b.app()))
                 && StringUtils.equalsIgnoreCase(StringUtils.stripToNull(a.source()), StringUtils.stripToNull(b.source()));
     }
 
@@ -168,9 +171,31 @@ final class AlertState {
         return result;
     }
 
-    /** Whether any alert is switched on, so something could light it. */
+    /** Whether any alert is switched on that has to be looked after; a changed mute is told instead. */
     synchronized boolean anyEnabled() {
-        return alerts.stream().anyMatch(a -> !a.disabled());
+        return alerts.stream().anyMatch(a -> !a.disabled() && a.trigger() != AlertTrigger.MUTED);
+    }
+
+    /** Whether what shows at {@code now} stays as it is until something changes. */
+    synchronized boolean still(Frame frame, long now) {
+        return previews.isEmpty() && turns.isEmpty()
+                && frame.showing().stream().allMatch(i -> alerts.get(i).trigger() == AlertTrigger.MUTED && effect(i) == AlertEffect.STEADY);
+    }
+
+    /** What the conditions (and muted lines) that are so show, by position, as {@code trigger}'s only lit ones. */
+    synchronized void onStates(AlertTrigger trigger, Map<Integer, AlertEffect> effects, long now) {
+        var lit = litBy(trigger);
+        lit.keySet().retainAll(effects.keySet());
+        effects.keySet().stream().filter(i -> i < alerts.size() && alerts.get(i).trigger() == trigger && !alerts.get(i).disabled())
+               .forEach(i -> lit.putIfAbsent(i, now));
+        if (trigger == AlertTrigger.CONDITION) {
+            blinking = effects.entrySet().stream().filter(e -> e.getValue() == AlertEffect.BLINK).map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet());
+        }
+    }
+
+    /** How alert {@code index} shows: its own effect, or a blink its condition itself asks for. */
+    synchronized AlertEffect effect(int index) {
+        return blinking.contains(index) ? AlertEffect.BLINK : alerts.get(index).effectOrDefault();
     }
 
     synchronized boolean hasTrigger(AlertTrigger trigger) {
@@ -298,6 +323,7 @@ final class AlertState {
                         : micUsers.stream().filter(u -> alert.exceptAppsOrEmpty().stream().noneMatch(e -> sameMicApp(e, u))).sorted().findFirst().orElse(null);
                 yield new NotificationVars(trigger(alert), appName(app), null, null, null);
             }
+            case CONDITION, MUTED -> NotificationVars.NONE;
             case TASKBAR_FLASH -> new NotificationVars(trigger(alert), appName(alert.app()), null, null, null);
         };
     }
@@ -437,7 +463,7 @@ final class AlertState {
     private long turnLength(int index, String target) {
         var length = showOf(target).turnMs();
         var alert = alerts.get(index);
-        if (alert.effectOrDefault() == AlertEffect.STEADY) {
+        if (alert.effectOrDefault() == AlertEffect.STEADY || alert.effectOrDefault() == AlertEffect.OFF) {
             return length;
         }
         var period = alert.periodOrDefault();
@@ -524,9 +550,14 @@ final class AlertState {
     static String color(NotificationAlert alert, long now) {
         var effect = alert.effectOrDefault();
         if (effect == AlertEffect.BLINK) {
-            return firstHalf(now, alert.periodOrDefault()) ? alert.color() : alert.blinkColorOrOff();
+            return firstHalf(now, alert.periodOrDefault()) ? colorOf(alert) : alert.blinkColorOrOff();
         }
-        return scale(alert.color(), intensity(effect, now, alert.periodOrDefault()));
+        return scale(colorOf(alert), intensity(effect, now, alert.periodOrDefault()));
+    }
+
+    /** A line for a light that is only on or off has no color. */
+    private static String colorOf(NotificationAlert alert) {
+        return StringUtils.defaultIfBlank(alert.color(), "#FFFFFF");
     }
 
     private static boolean firstHalf(long now, int periodMs) {
@@ -549,7 +580,7 @@ final class AlertState {
             var turn = turns.get(a.target());
             var time = turn != null && turn.index() == i ? now - turn.start() : now;
             next = switch (a.effectOrDefault()) {
-                case STEADY -> next;
+                case STEADY, OFF -> next;
                 case PULSE -> Math.min(next, PULSE_TICK_MS);
                 case BLINK -> Math.min(next, toNextBlinkEdge(time, a.periodOrDefault()));
             };
@@ -575,6 +606,7 @@ final class AlertState {
         var phase = (double) Math.floorMod(now, periodMs) / periodMs;
         return switch (effect) {
             case STEADY -> 1;
+            case OFF -> 0;
             case BLINK -> phase < 0.5 ? 1 : 0;
             case PULSE -> 0.12 + 0.88 * (0.5 - 0.5 * Math.cos(2 * Math.PI * phase));
         };

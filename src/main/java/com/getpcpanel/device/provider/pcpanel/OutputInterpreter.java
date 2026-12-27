@@ -340,7 +340,7 @@ public final class OutputInterpreter {
         var sliderLabelData = new ByteWriter(brightness).append(PREFIX_PRO, CUSTOM_SLIDER_LABEL);
 
         for (var sliderLabelConfig : sliderLabelConfigs) {
-            sliderLabelData.mark();
+            sliderLabelData.light(sliderLabelConfig.getOverrideBrightness()).mark();
             var ignored = switch (sliderLabelConfig.getMode()) {
                 case NONE, SENSOR -> sliderLabelData.append(COLOR_STATIC)
                                             .appendHex(OFF);

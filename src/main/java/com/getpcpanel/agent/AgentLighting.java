@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentPlaces.Place;
+import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.profile.dto.LightingConfig;
@@ -78,7 +79,7 @@ public class AgentLighting {
 
     /** The lights of a profile, as an agent sees and sends them. */
     public ObjectNode show(ActionCatalog catalog, Place place) {
-        ObjectNode stored = mapper.valueToTree(place.profile().getLightingConfig());
+        var stored = stored(place);
         var result = mapper.createObjectNode();
         if (place.descriptor().globalLighting() == null) {
             copyKnown(stored, only(catalog.group("lighting"), VISUALIZER), result);
@@ -91,6 +92,26 @@ public class AgentLighting {
             lights.forEach((name, light) -> copyKnown(at(stored, light), catalog.group(light.group()), shown.putObject(name)));
         }
         return result;
+    }
+
+    /** The lighting as it is stored, with the color of each control's "Is muted" line, which is kept in its list. */
+    private ObjectNode stored(Place place) {
+        ObjectNode result = mapper.valueToTree(place.profile().getLightingConfig());
+        withMuted(place, result);
+        return result;
+    }
+
+    private static void withMuted(Place place, ObjectNode lighting) {
+        for (var kind : Map.of("knobConfigs", "knob:", "sliderConfigs", "slider:").entrySet()) {
+            var list = lighting.path(kind.getKey());
+            for (var i = 0; i < list.size(); i++) {
+                if (list.get(i) instanceof ObjectNode light) {
+                    var line = ConditionMigration.mutedLine(place.profile(), kind.getValue() + i);
+                    light.put("muteOverrideColor", line.disabled() ? null : line.color());
+                    light.put("muteOverrideDeviceOrFollow", line.source());
+                }
+            }
+        }
     }
 
     private static Map<String, JsonNode> only(Map<String, JsonNode> fields, String name) {
@@ -132,7 +153,7 @@ public class AgentLighting {
             checkCurve.accept(top.get("audioLevelCurve").asText());
         }
 
-        ObjectNode next = mapper.valueToTree(place.profile().getLightingConfig());
+        var next = stored(place);
         apply(next, top, known);
         if (lightsPatch != null && !lightsPatch.isNull()) {
             var lights = lights(place);
@@ -140,6 +161,7 @@ public class AgentLighting {
             must(lightsPatch.isObject(), "lights is an object with a light's name for each");
             must(!top.hasNonNull("lightingMode") || LightingMode.CUSTOM.name().equals(top.get("lightingMode").asText()), "lights are for lightingMode CUSTOM");
             makeRoom(next, lights.values());
+            withMuted(place, next);
             var following = following(next);
             lightsPatch.fields().forEachRemaining(e -> {
                 var light = lights.get(e.getKey());

@@ -29,7 +29,14 @@ import com.getpcpanel.profile.SaveService.SaveEvent;
 import com.getpcpanel.profile.WindowFocusChangedEvent;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
+import com.getpcpanel.profile.dto.LightingConfig;
+import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationShow;
+import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig;
+import com.getpcpanel.profile.dto.SingleSliderLabelLightingConfig.SINGLE_SLIDER_LABEL_MODE;
+import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
 import com.getpcpanel.profile.dto.SingleLogoLightingConfig;
@@ -81,6 +88,8 @@ public class AlertService implements IOverrideColorProviderProvider {
     private static final long MIC_POLL_MS = 1_000;
     private static final long NOTIFICATION_POLL_MS = 2_000;
     private static final long TITLE_POLL_MS = 1_000;
+    /** How often the conditions are worked out while there are any. */
+    private static final long CONDITION_POLL_MS = 250;
     /** What {@link #tick} returns when nothing can light up until a save, preview or flash wakes the thread. */
     static final long UNTIL_WOKEN = -1;
 
@@ -91,6 +100,9 @@ public class AlertService implements IOverrideColorProviderProvider {
     @Inject WindowTitles windowTitles;
     @Inject AlertLighting alertLighting;
     @Inject SleepDetector sleep;
+    @Inject BaseLayerService baseLayer;
+    @Inject ConditionStates conditionStates;
+    @Inject ConditionLights conditionLights;
     @Inject Event<VisualColorsChangedEvent> visualColorsChanged;
     @Inject Event<AlertsLitEvent> alertsLit;
     @Inject Event<FeedbackRefreshEvent> feedbackRefresh;
@@ -110,6 +122,9 @@ public class AlertService implements IOverrideColorProviderProvider {
     @Nullable String titleFailure;
     private long micPolledAt;
     private long notificationsPolledAt;
+    private long conditionsPolledAt;
+    /** What is muted, or the list, may have changed since the conditions were last worked out. */
+    private volatile boolean statesDirty = true;
     private Map<String, String> shown = Map.of();
     private Map<String, Integer> shownBrightness = Map.of();
     private Set<Integer> shownIndexes = Set.of();
@@ -202,6 +217,7 @@ public class AlertService implements IOverrideColorProviderProvider {
         state.configureShows(placed.shows());
         placedAlerts = placed.alerts();
         if (state.configure(placed.alerts())) {
+            statesDirty = true;
             wake(titleThread);
         }
     }
@@ -211,37 +227,35 @@ public class AlertService implements IOverrideColorProviderProvider {
     }
 
     /**
-     * The notifications of each device's controls, each with {@code target} = {@code <serial>|<control>}: per control those of
-     * the device's current profile, then those for every profile. A light that is only on or off shows the top one; a
-     * display goes from one to the next at once.
+     * The lines of each device's controls ({@link ControlConditions}), each with {@code target} =
+     * {@code <serial>|<control>}. Anything but a colored light goes from one to the next at once.
      */
     static Placed placed(Save save) {
         var alerts = new ArrayList<NotificationAlert>();
         var shows = new HashMap<String, NotificationShow>();
         save.getDevices().forEach((serial, deviceSave) -> {
             var profile = deviceSave.getProfile(deviceSave.getCurrentProfileName()).or(() -> deviceSave.getProfiles().stream().findFirst()).orElse(null);
+            var base = deviceSave.getProfiles().stream().filter(Profile::isBaseLayer).findFirst().orElse(null);
             var controls = new LinkedHashSet<String>();
-            if (profile != null) {
-                controls.addAll(profile.getNotifications().keySet());
-            }
             if (deviceSave.getNotifications() != null) {
                 controls.addAll(deviceSave.getNotifications().keySet());
             }
+            for (var p : new Profile[] { profile, base }) {
+                if (p != null) {
+                    controls.addAll(p.getNotifications().keySet());
+                }
+            }
+            if (profile != null) {
+                controls.addAll(ControlConditions.coloredControls(profile));
+            }
             for (var control : controls) {
                 var target = target(serial, control);
-                var own = profile == null ? List.<NotificationAlert>of() : profile.notificationsOf(control);
-                for (var alert : own) {
-                    alerts.add(alert.withTarget(target));
-                }
-                for (var alert : deviceSave.notificationsOf(control)) {
-                    alerts.add(alert.withTarget(target));
-                }
+                var lines = ControlConditions.of(serial, deviceSave, profile, base, control);
+                lines.forEach(alert -> alerts.add(alert.withTarget(target)));
                 var show = deviceSave.notificationShowOf(control);
-                shows.put(target, switch (templateKind(deviceSave, control)) {
-                    case LIGHT -> NotificationShow.DEFAULT;
-                    case DISPLAY -> new NotificationShow(show.allInTurn(), show.turnSeconds(), true);
-                    case NONE -> show;
-                });
+                if (!lines.isEmpty()) {
+                    shows.put(target, templateIndex(control) < 0 ? show : new NotificationShow(show.allInTurn(), show.turnSeconds(), true));
+                }
             }
         });
         return new Placed(List.copyOf(alerts), Map.copyOf(shows));
@@ -251,20 +265,6 @@ public class AlertService implements IOverrideColorProviderProvider {
     static String target(String serial, String control) {
         return serial + "|" + control;
     }
-
-    /** What a template device's {@code control:<index>} is: a display, else a light; NONE for any other control. */
-    private static TemplateKind templateKind(DeviceSave deviceSave, String control) {
-        var index = templateIndex(control);
-        if (index < 0) {
-            return TemplateKind.NONE;
-        }
-        var descriptor = deviceSave.getCapabilities();
-        var layout = descriptor == null ? null : descriptor.layout();
-        var display = layout != null && layout.items().stream().anyMatch(i -> i.index() == index && ("display".equals(i.kind()) || "segmentDisplay".equals(i.kind())));
-        return display ? TemplateKind.DISPLAY : TemplateKind.LIGHT;
-    }
-
-    private enum TemplateKind { NONE, LIGHT, DISPLAY }
 
     /** The index of {@code control:<index>}, or -1. */
     static int templateIndex(String control) {
@@ -291,11 +291,29 @@ public class AlertService implements IOverrideColorProviderProvider {
         if (position == null || position >= alerts.size()) {
             return Optional.empty();
         }
-        return Optional.of(new Showing(alerts.get(position), state.vars(position)));
+        return Optional.of(new Showing(alerts.get(position), state.vars(position), state.effect(position)));
     }
 
-    /** A notification a control shows, with what it can show in a display's text. */
-    public record Showing(NotificationAlert alert, NotificationVars vars) {
+    /** Whether control {@code index} of template device {@code serial} has a list, rather than just following its action. */
+    public boolean hasList(String serial, int index) {
+        var target = target(serial, TEMPLATE_CONTROL + index);
+        return placedAlerts.stream().anyMatch(a -> target.equals(a.target()) && !(a.trigger() == AlertTrigger.MUTED && a.disabled()));
+    }
+
+    /** Whether control {@code index} of template device {@code serial} has a condition that is on. */
+    public boolean hasConditions(String serial, int index) {
+        var target = target(serial, TEMPLATE_CONTROL + index);
+        return placedAlerts.stream().anyMatch(a -> target.equals(a.target()) && a.trigger() == AlertTrigger.CONDITION && !a.disabled());
+    }
+
+    /** What is muted may have changed, so "Is muted" lines have to be looked at again. */
+    public void statesChanged() {
+        statesDirty = true;
+        wake(thread);
+    }
+
+    /** A line a control shows, with what it can show in a display's text and how a light shows it. */
+    public record Showing(NotificationAlert alert, NotificationVars vars, AlertEffect effect) {
     }
 
     /** What the notification with {@code id} can show in a display's text now, for the text editor's preview. */
@@ -421,6 +439,7 @@ public class AlertService implements IOverrideColorProviderProvider {
                 state.forgetNotifications();
             }
         }
+        lookAtStates(now);
         var frame = state.frame(now);
         var alerts = placedAlerts;
         if (!frame.showing().equals(shownIndexes) || !frame.waiting().equals(shownWaiting)) {
@@ -435,12 +454,15 @@ public class AlertService implements IOverrideColorProviderProvider {
         shown = lit;
         shownBrightness = brightness;
         var serials = new HashSet<String>();
+        var byNotification = targetsOf(alerts, frame.indexes(), true);
+        var byCondition = targetsOf(alerts, frame.indexes(), false);
         for (var device : devices.all()) {
             var serial = device.getSerialNumber();
             serials.add(serial);
-            var changed = litChanged && apply(device, ofDevice(serial, lit), ofDevice(serial, brightness));
+            var changed = litChanged && apply(holder, device, ofDevice(serial, only(lit, byNotification)), ofDevice(serial, brightness));
+            changed |= litChanged && apply(conditionLights.holder(), device, ofDevice(serial, only(lit, byCondition)), ofDevice(serial, brightness));
             try {
-                alertLighting.update(device, litOn(device, ofDevice(serial, frame.targets())));
+                alertLighting.update(device, litOn(device, ofDevice(serial, byNotification)));
             } catch (Exception e) {
                 log.debug("Unable to draw notification lights over the lighting of {}", device.getSerialNumber(), e);
             }
@@ -449,7 +471,36 @@ public class AlertService implements IOverrideColorProviderProvider {
             }
         }
         alertLighting.retain(serials);
-        return frame.indexes().isEmpty() && !state.anyEnabled() ? UNTIL_WOKEN : frame.nextTickMs();
+        return !state.anyEnabled() && state.still(frame, now) ? UNTIL_WOKEN : frame.nextTickMs();
+    }
+
+    /** Works out the conditions a few times a second, and what is muted when it changed (a MIDI light's action also in between). */
+    private void lookAtStates(long now) {
+        var dirty = statesDirty;
+        if (!dirty && now - conditionsPolledAt < CONDITION_POLL_MS) {
+            return;
+        }
+        statesDirty = false;
+        conditionsPolledAt = now;
+        var alerts = placedAlerts;
+        if (dirty || alerts.stream().anyMatch(a -> a.trigger() == AlertTrigger.MUTED && a.target() != null && a.target().contains("|" + TEMPLATE_CONTROL))) {
+            state.onStates(AlertTrigger.MUTED, conditionStates.lit(alerts, AlertTrigger.MUTED), now);
+        }
+        if (dirty || state.hasTrigger(AlertTrigger.CONDITION)) {
+            state.onStates(AlertTrigger.CONDITION, conditionStates.lit(alerts, AlertTrigger.CONDITION), now);
+        }
+    }
+
+    /** The targets that show a notification, or else a condition. */
+    private static Set<String> targetsOf(List<NotificationAlert> alerts, Set<Integer> indexes, boolean notification) {
+        return indexes.stream().filter(i -> i < alerts.size()).map(alerts::get).filter(a -> a.isNotification() == notification)
+                      .map(NotificationAlert::target).filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static Map<String, String> only(Map<String, String> byTarget, Set<String> targets) {
+        var result = new HashMap<>(byTarget);
+        result.keySet().retainAll(targets);
+        return result;
     }
 
     /** The ids of the notifications at {@code indexes}, in order. */
@@ -534,13 +585,15 @@ public class AlertService implements IOverrideColorProviderProvider {
      * Sets this device's overrides to {@code lit}, each light at its alert's own brightness when {@code brightness} has
      * one for it; returns whether anything changed.
      */
-    private boolean apply(Device device, Map<String, String> lit, Map<String, Integer> brightness) {
+    private boolean apply(ColorOverrideHolder holder, Device device, Map<String, String> lit, Map<String, Integer> brightness) {
         var serial = device.getSerialNumber();
         var changed = false;
         var knobs = device.descriptor().analogInputs().size();
+        var lighting = baseLayer.effectiveLighting(serial, device.lightingConfig());
         for (var i = 0; i < knobs; i++) {
-            changed |= setDial(serial, i, lit.get("knob:" + i), brightness.get("knob:" + i));
-            changed |= setSlider(serial, i, lit.get("slider:" + i), brightness.get("slider:" + i));
+            changed |= setDial(holder, serial, i, lit.get("knob:" + i), brightness.get("knob:" + i));
+            changed |= setSlider(holder, serial, i, lit.get("slider:" + i), brightness.get("slider:" + i));
+            changed |= setLabel(holder, serial, i, labelFollows(lighting, i) ? lit.get("slider:" + i) : null, brightness.get("slider:" + i));
         }
         var logo = lit.get("logo");
         var logoBrightness = brightness.get("logo");
@@ -553,7 +606,7 @@ public class AlertService implements IOverrideColorProviderProvider {
         return changed;
     }
 
-    private boolean setDial(String serial, int idx, @Nullable String color, @Nullable Integer brightness) {
+    private static boolean setDial(ColorOverrideHolder holder, String serial, int idx, @Nullable String color, @Nullable Integer brightness) {
         var current = holder.getDialOverride(serial, idx);
         if (Objects.equals(current.map(SingleKnobLightingConfig::getColor1).orElse(null), color)
                 && Objects.equals(current.map(SingleKnobLightingConfig::getOverrideBrightness).orElse(null), color == null ? null : brightness)) {
@@ -564,7 +617,7 @@ public class AlertService implements IOverrideColorProviderProvider {
         return true;
     }
 
-    private boolean setSlider(String serial, int idx, @Nullable String color, @Nullable Integer brightness) {
+    private static boolean setSlider(ColorOverrideHolder holder, String serial, int idx, @Nullable String color, @Nullable Integer brightness) {
         var current = holder.getSliderOverride(serial, idx);
         if (Objects.equals(current.map(SingleSliderLightingConfig::getColor1).orElse(null), color)
                 && Objects.equals(current.map(SingleSliderLightingConfig::getOverrideBrightness).orElse(null), color == null ? null : brightness)) {
@@ -572,6 +625,23 @@ public class AlertService implements IOverrideColorProviderProvider {
         }
         holder.setSliderOverride(serial, idx, color == null ? null
                 : new SingleSliderLightingConfig().setMode(SINGLE_SLIDER_MODE.STATIC).setColor1(color).setOverrideBrightness(brightness));
+        return true;
+    }
+
+    /** Whether slider {@code i}'s label shows what the slider shows, and so also what a condition makes of it. */
+    private static boolean labelFollows(@Nullable LightingConfig lighting, int i) {
+        return lighting != null && lighting.lightingMode() == LightingMode.CUSTOM && i < lighting.sliderLabelConfigs().length && i < lighting.sliderConfigs().length
+                && lighting.sliderLabelConfigs()[i].follows(lighting.sliderConfigs()[i]);
+    }
+
+    private static boolean setLabel(ColorOverrideHolder holder, String serial, int idx, @Nullable String color, @Nullable Integer brightness) {
+        var current = holder.getSliderLabelOverride(serial, idx);
+        if (Objects.equals(current.map(SingleSliderLabelLightingConfig::getColor).orElse(null), color)
+                && Objects.equals(current.map(SingleSliderLabelLightingConfig::getOverrideBrightness).orElse(null), color == null ? null : brightness)) {
+            return false;
+        }
+        holder.setSliderLabelOverride(serial, idx, color == null ? null
+                : new SingleSliderLabelLightingConfig().setMode(SINGLE_SLIDER_LABEL_MODE.STATIC).setColor(color).setOverrideBrightness(brightness));
         return true;
     }
 

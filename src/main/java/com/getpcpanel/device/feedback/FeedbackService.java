@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -22,6 +23,8 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.alerts.ConditionText;
+import com.getpcpanel.alerts.ControlConditions;
 import com.getpcpanel.alerts.NotificationTemplateNamespace;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.DialValue;
@@ -49,7 +52,7 @@ import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.WindowFocusChangedEvent;
-import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.profile.dto.VisualizerConfig.LightsMode;
 import com.getpcpanel.rest.model.dto.OutputDefaultDto;
@@ -71,8 +74,8 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * Shows each control's state on devices that can: a motor fader follows the level of its dial actions, a button's light
- * its action's state, a display a text template. While a control shows a notification ({@link AlertService#showingOn}),
- * its light goes on or blinks for it and its display shows the notification's text instead. Most levels change without an event, so every device is refreshed on a
+ * its action's state, a display a text template. While a line of the control's list counts ({@link AlertService#showingOn}),
+ * its light, display, ring or meter shows what that line says instead. Most levels change without an event, so every device is refreshed on a
  * short tick as well as on the events that change what it shows; each device sends only what changed. Reads only what
  * the integrations already hold, so a tick costs little. While the panels are dark the devices show nothing.
  */
@@ -305,18 +308,16 @@ public class FeedbackService {
                     case level -> showLevel(out, serial, profile, output, tick);
                     case light -> {
                         var setting = outputSetting(serial, profile, output.index());
-                        var ownCondition = setting != null && StringUtils.isNotBlank(setting.getCondition());
-                        var notified = notification(serial, output.index()).isPresent();
-                        if (!tick || notified || ownCondition || !followsFocus(baseLayer.effectiveButton(serial, profile, output.index()))) { // focus events refresh the rest
+                        var fixed = setting != null && StringUtils.isNotBlank(setting.getCondition());
+                        if (!tick || fixed || hasList(serial, output.index()) || !followsFocus(baseLayer.effectiveButton(serial, profile, output.index()))) { // focus events refresh the rest
                             out.writeLight(output.index(), light(serial, profile, output.index()));
                         }
                     }
                     case text -> out.writeText(output.index(), text(out, serial, profile, output));
                     case meter -> {
-                        var setting = outputSetting(serial, profile, output.index());
-                        if (setting != null && setting.isMeterValue()) { // the audio-level thread shows the others
-                            var value = levelValue(serial, profile, output.index(), setting.getLevelValue());
-                            out.showMeter(output.index(), value == null ? 0 : value);
+                        var value = meterValue(serial, profile, output.index());
+                        if (value.isPresent()) { // the audio-level thread shows the others
+                            out.showMeter(output.index(), value.getAsInt());
                         }
                     }
                 }
@@ -346,10 +347,12 @@ public class FeedbackService {
     private boolean follows(String serial, Profile profile, Output output) {
         var setting = outputSetting(serial, profile, output.index());
         return switch (output.kind()) {
-            case light -> setting != null && StringUtils.isNotBlank(setting.getCondition())
-                    ? setting.getCondition().contains("{{")
-                    : actionState(serial, output.index(), baseLayer.effectiveButton(serial, profile, output.index())) != null;
+            case light -> hasConditions(serial, output.index()) || followsAction(serial, profile, output.index())
+                    && actionState(serial, output.index(), baseLayer.effectiveButton(serial, profile, output.index())) != null;
             case level -> {
+                if (hasConditions(serial, output.index())) {
+                    yield true;
+                }
                 var source = levelSource(setting);
                 yield source == OutputSetting.LevelSource.value
                         || source == OutputSetting.LevelSource.actions && position(serial, profile, output.index(), false) != null;
@@ -364,6 +367,17 @@ public class FeedbackService {
         var setting = outputSetting(serial, profile, output.index());
         var source = levelSource(setting);
         var position = position(serial, profile, output.index(), tick);
+        var shown = output.controlKind() == ControlKind.fader ? Optional.<String>empty() : notification(serial, output.index()).map(s -> s.alert().level());
+        if (shown.isPresent()) {
+            if (position != null) {
+                out.seedLevel(output.index(), position);
+            }
+            var value = levelValue(serial, profile, output.index(), shown.get());
+            if (value != null) {
+                out.showLevel(output.index(), value);
+            }
+            return;
+        }
         switch (source) {
             case actions -> {
                 if (position != null) {
@@ -390,19 +404,35 @@ public class FeedbackService {
         }
     }
 
-    /** A level template's number, 0–100, as 0–255; null when it renders no number. */
+    /** What a meter shows instead of a sound: the level of the line it shows, else its own; empty while it shows a sound. */
+    private OptionalInt meterValue(String serial, Profile profile, int index) {
+        var showing = notification(serial, index).map(AlertService.Showing::alert).filter(a -> a.level() != null || a.audioSource() != null).orElse(null);
+        var setting = outputSetting(serial, profile, index);
+        if (showing != null ? showing.level() == null : setting == null || !setting.isMeterValue()) {
+            return OptionalInt.empty();
+        }
+        var value = levelValue(serial, profile, index, showing != null ? showing.level() : setting.getLevelValue());
+        return OptionalInt.of(value == null ? 0 : value);
+    }
+
+    /** A level's number, 0–100, as 0–255; null when it gives no number. Written as a template or as just its expression. */
     @Nullable
     private Integer levelValue(String serial, Profile profile, int index, @Nullable String template) {
         if (StringUtils.isBlank(template)) {
             return null;
         }
-        var rendered = render(template, new TemplateScope(serial, index, false, baseLayer.effectiveDial(serial, profile, index), null, null, null));
+        var rendered = render(levelTemplate(template), new TemplateScope(serial, index, false, baseLayer.effectiveDial(serial, profile, index), null, null, null));
         try {
             var number = Double.parseDouble(StringUtils.trimToEmpty(rendered).replace(',', '.').replace("%", ""));
             return (int) Math.round(Math.clamp(number, 0, 100) * 255 / 100);
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /** A plain number is itself; anything else without signs is an expression. */
+    private static String levelTemplate(String written) {
+        return written.strip().matches("[-0-9.,%]+") ? written : ConditionText.template(written);
     }
 
     /** Where the control stands for the level of its dial actions, or null when none of them knows its level. */
@@ -425,29 +455,50 @@ public class FeedbackService {
     }
 
     /**
-     * On or blinking for a notification it shows, else the light's condition template, else its button's action state (mute
-     * included), else lit while held.
+     * What the line it shows says ({@link AlertService#showingOn}); without a list the state of its button's action. Else
+     * what it is set to otherwise, or lit while held.
      */
     private LightState light(String serial, Profile profile, int index) {
-        var notified = notification(serial, index);
-        if (notified.isPresent()) {
-            return notified.get().alert().effectOrDefault() == NotificationAlert.AlertEffect.STEADY ? LightState.on : LightState.blink;
-        }
-        var setting = outputSetting(serial, profile, index);
-        var commands = baseLayer.effectiveButton(serial, profile, index);
-        if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
-            var rendered = render(setting.getCondition(), new TemplateScope(serial, index, true, commands, null, null, null));
-            return switch (StringUtils.trimToEmpty(rendered).toLowerCase(Locale.ROOT)) {
-                case "true", "on", "1", "yes" -> LightState.on;
-                case "blink" -> LightState.blink;
-                default -> LightState.off;
+        var showing = notification(serial, index);
+        if (showing.isPresent()) {
+            return switch (showing.get().effect()) {
+                case STEADY -> LightState.on;
+                case BLINK, PULSE -> LightState.blink;
+                case OFF -> LightState.off;
             };
         }
-        var state = actionState(serial, index, commands);
-        if (state != null) {
-            return state ? LightState.on : LightState.off;
+        if (!hasList(serial, index) && followsAction(serial, profile, index)) {
+            var state = actionState(serial, index, baseLayer.effectiveButton(serial, profile, index));
+            if (Boolean.TRUE.equals(state)) {
+                return LightState.on;
+            }
         }
-        return pressed.contains(serial + ":" + index) ? LightState.on : LightState.off;
+        var setting = outputSetting(serial, profile, index);
+        if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
+            var verdict = ConditionText.verdict(setting.getCondition());
+            return verdict == null ? LightState.off : verdict == AlertEffect.BLINK ? LightState.blink : LightState.on;
+        }
+        var commands = baseLayer.effectiveButton(serial, profile, index);
+        return pressed.contains(serial + ":" + index) && actionState(serial, index, commands) == null ? LightState.on : LightState.off;
+    }
+
+    /** Whether a light's list has its own say in when it follows its action. */
+    private boolean hasList(String serial, int index) {
+        return alerts != null && alerts.isResolvable() && alerts.get().hasList(serial, index);
+    }
+
+    private boolean hasConditions(String serial, int index) {
+        return alerts != null && alerts.isResolvable() && alerts.get().hasConditions(serial, index);
+    }
+
+    private boolean followsAction(String serial, Profile profile, int index) {
+        return ControlConditions.followsAction(profile, baseLayer.baseLayer(serial).orElse(null), index);
+    }
+
+    /** Whether what the press action of control {@code index} controls is on or muted; null when the action has no such state. */
+    @Nullable
+    public Boolean actionState(String serial, Profile profile, int index) {
+        return actionState(serial, index, baseLayer.effectiveButton(serial, profile, index));
     }
 
     @Nullable
@@ -482,10 +533,11 @@ public class FeedbackService {
      * what its action names (the selected Discord member), else the action's label.
      */
     private String text(FeedbackOutputs out, String serial, Profile profile, Output output) {
-        var notified = notification(serial, output.index());
+        var notified = notification(serial, output.index()).filter(s -> s.alert().isNotification() || s.alert().text() != null);
         if (notified.isPresent()) {
             var control = attachedControl(out).orElse(output.index());
-            var template = StringUtils.defaultIfBlank(notified.get().alert().text(), DEFAULT_NOTIFICATION_TEXT);
+            var alert = notified.get().alert();
+            var template = alert.isNotification() ? StringUtils.defaultIfBlank(alert.text(), DEFAULT_NOTIFICATION_TEXT) : alert.text();
             var scope = new TemplateScope(serial, control, false, baseLayer.effectiveDial(serial, profile, control), null, null, null);
             return NotificationTemplateNamespace.with(notified.get().vars(), () -> render(template, scope));
         }
@@ -564,12 +616,16 @@ public class FeedbackService {
         return switch (output.kind()) {
             case light -> light(serial, profile, output.index()).name();
             case text -> text(out, serial, profile, output);
-            case level -> switch (levelSource(setting)) {
+            case level -> notification(serial, output.index()).map(s -> s.alert().level()).isPresent()
+                    ? percent(levelValue(serial, profile, output.index(), notification(serial, output.index()).get().alert().level())) : switch (levelSource(setting)) {
                 case actions -> percent(position(serial, profile, output.index(), false));
                 case none -> null;
                 case value -> percent(levelValue(serial, profile, output.index(), setting.getLevelValue()));
             };
-            case meter -> setting != null && setting.isMeterValue() ? percent(levelValue(serial, profile, output.index(), setting.getLevelValue())) : null;
+            case meter -> {
+                var value = meterValue(serial, profile, output.index());
+                yield value.isPresent() ? percent(value.getAsInt()) : null;
+            }
         };
     }
 
@@ -637,17 +693,22 @@ public class FeedbackService {
 
     private String why(String serial, Profile profile, Output output) {
         var index = output.index();
-        if ((output.kind() == FeedbackOutputs.Kind.light || output.kind() == FeedbackOutputs.Kind.text) && notification(serial, index).isPresent()) {
-            return "a notification";
+        var showing = output.controlKind() == ControlKind.fader ? null : notification(serial, index).map(AlertService.Showing::alert).orElse(null);
+        if (showing != null) {
+            return switch (showing.trigger()) {
+                case CONDITION -> "its condition " + showing.condition() + " is so";
+                case MUTED -> "the state of its press action";
+                default -> "a notification";
+            };
         }
         var setting = outputSetting(serial, profile, index);
         return switch (output.kind()) {
             case light -> {
                 var commands = baseLayer.effectiveButton(serial, profile, index);
                 if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
-                    yield "its condition gives " + rendered(setting.getCondition(), new TemplateScope(serial, index, true, commands, null, null, null));
+                    yield "no condition is so, and otherwise it is " + setting.getCondition();
                 }
-                yield actionState(serial, index, commands) != null ? "the state of its press action" : "it is on while the button is held";
+                yield actionState(serial, index, commands) != null && followsAction(serial, profile, index) ? "the state of its press action" : "it is on while the button is held";
             }
             case text -> setting == null || StringUtils.isBlank(setting.getText()) ? "its default text"
                     : "its text gives " + rendered(setting.getText(), textScope(serial, profile, displayControl(serial, index)));

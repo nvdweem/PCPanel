@@ -25,6 +25,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentPlaces.Place;
+import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.commands.ActionReports;
 import com.getpcpanel.commands.CommandDispatcher;
 import com.getpcpanel.commands.CommandModule;
@@ -518,7 +519,16 @@ public class AgentEditor {
             must(place.descriptor().layout() != null, "This device's lights are set with set_lighting");
             var now = place.profile().getOutputData().get(index);
             var merged = patched(now == null ? new OutputSetting() : now, patch, OutputSetting.class);
+            if (patch.has("condition")) {
+                var condition = merged.getCondition();
+                merged.setCondition(null);
+                place.profile().getOutputData().put(index, merged);
+                ConditionMigration.setLight(place.profile(), index, condition);
+            }
             ok(resource.setOutput(place.serial(), place.profile().getName(), index, merged));
+            if (patch.has("condition")) {
+                broadcaster.resend(place.serial());
+            }
             return "Changed what " + place.label(index) + " shows. " + shows(place, index);
         });
     }
@@ -733,6 +743,7 @@ public class AgentEditor {
         return changing(() -> {
             var place = places.find(device, profile);
             LightingConfig next = lighting.patched(catalog, place, patch, this::curve);
+            ConditionMigration.takeMuted(place.profile(), next);
             if (place.isCurrent()) {
                 ok(resource.setLighting(place.serial(), next));
             } else {

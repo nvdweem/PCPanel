@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.getpcpanel.agent.AgentEditor.SlotRef;
 import com.getpcpanel.agent.AgentPlaces.Place;
+import com.getpcpanel.alerts.AlertService;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.Command;
@@ -252,6 +253,11 @@ public class AgentTools {
         var output = place.profile().getOutputData().get(index);
         if (output != null) {
             node.set("output", changed(mapper.valueToTree(output), mapper.createObjectNode()));
+        }
+        var conditions = place.profile().notificationsOf(AlertService.TEMPLATE_CONTROL + index).stream().filter(a -> !a.isNotification()).toList();
+        if (!conditions.isEmpty()) {
+            var list = node.putArray("conditions"); // top first
+            conditions.forEach(c -> list.add(changed(mapper.valueToTree(c.withId(null)), mapper.createObjectNode())));
         }
         return node;
     }

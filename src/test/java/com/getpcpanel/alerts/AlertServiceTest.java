@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
@@ -27,9 +28,12 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.DeviceSave;
+import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
 import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
@@ -68,6 +72,10 @@ class AlertServiceTest {
         sut.alertsLit = mock(Event.class);
         sut.feedbackRefresh = mock(Event.class);
         sut.sleep = mock(SleepDetector.class);
+        sut.baseLayer = mock(BaseLayerService.class);
+        when(sut.baseLayer.effectiveLighting(any(), any())).thenAnswer(i -> i.getArgument(1));
+        sut.conditionLights = new ConditionLights();
+        sut.conditionStates = mock(ConditionStates.class);
     }
 
     /** Puts {@code alerts} on the controls of device "pro" they name in their target, for every profile. */
@@ -180,6 +188,75 @@ class AlertServiceTest {
         assertTrue(sut.pollTitlesOnce(true));
         assertNull(sut.titleFailure, "a good read clears it");
     }
+
+    /** Gives the slider a condition of the device's profile that shows {@code color}. */
+    private Profile withCondition(String color) {
+        var profile = new Profile("p", DeviceType.PCPANEL_PRO);
+        profile.getLightingConfig().setLightingMode(LightingMode.CUSTOM);
+        profile.getLightingConfig().sliderLabelConfigs()[0].setFollowSlider(true);
+        profile.setNotifications(Map.of("slider:0", List.of(
+                NotificationAlert.builder().trigger(AlertTrigger.CONDITION).condition("obs.streaming").color(color).id("c").build())));
+        when(device.lightingConfig()).thenReturn(profile.getLightingConfig());
+        var deviceSave = new DeviceSave();
+        deviceSave.getProfiles().add(profile);
+        deviceSave.setCurrentProfileName("p");
+        save.getDevices().put("pro", deviceSave);
+        return profile;
+    }
+
+    /** Has the lines of {@code trigger} be so, or not. */
+    private void so(AlertTrigger trigger, boolean so) {
+        when(sut.conditionStates.lit(any(), eq(trigger))).thenAnswer(i -> {
+            List<NotificationAlert> lines = i.getArgument(0);
+            var result = new LinkedHashMap<Integer, AlertEffect>();
+            for (var n = 0; so && n < lines.size(); n++) {
+                if (lines.get(n).trigger() == trigger && "pro|slider:0".equals(lines.get(n).target())) {
+                    result.put(n, AlertEffect.STEADY);
+                }
+            }
+            return result;
+        });
+    }
+
+    @Test
+    void aConditionColorsItsLightAndTheLabelThatFollowsItBelowTheVisualizer() {
+        withCondition("#00ff00");
+        so(AlertTrigger.CONDITION, true);
+        sut.tick(0);
+
+        assertTrue(sut.getOverrideColorProvider().getSliderOverride("pro", 0).isEmpty(), "that place is for notifications");
+        assertEquals("#00ff00", sut.conditionLights.holder().getSliderOverride("pro", 0).orElseThrow().getColor1());
+        assertEquals("#00ff00", sut.conditionLights.holder().getSliderLabelOverride("pro", 0).orElseThrow().getColor());
+
+        so(AlertTrigger.CONDITION, false);
+        sut.tick(1_000);
+        assertTrue(sut.conditionLights.holder().getSliderOverride("pro", 0).isEmpty());
+        assertTrue(sut.conditionLights.holder().getSliderLabelOverride("pro", 0).isEmpty());
+    }
+
+    @Test
+    void aMuteCountsAtOnceAndByItselfWithoutTicking() {
+        withCondition("#00ff00").setNotifications(Map.of());
+        assertEquals(AlertService.UNTIL_WOKEN, sut.tick(0));
+
+        so(AlertTrigger.MUTED, true);
+        assertEquals(AlertService.UNTIL_WOKEN, sut.tick(1), "nothing was told");
+        assertTrue(sut.conditionLights.holder().getSliderOverride("pro", 0).isEmpty());
+
+        sut.statesChanged();
+        assertEquals(AlertService.UNTIL_WOKEN, sut.tick(2));
+        assertEquals("#FF0000", sut.conditionLights.holder().getSliderOverride("pro", 0).orElseThrow().getColor1());
+    }
+
+    @Test
+    void aConditionAboveIsMutedWins() {
+        withCondition("#00ff00");
+        so(AlertTrigger.CONDITION, true);
+        so(AlertTrigger.MUTED, true);
+        sut.tick(0);
+        assertEquals("#00ff00", sut.conditionLights.holder().getSliderOverride("pro", 0).orElseThrow().getColor1());
+    }
+
     @Test
     void withNoAlertSwitchedOnTheLightsWaitUntilWoken() {
         place(save, List.of());

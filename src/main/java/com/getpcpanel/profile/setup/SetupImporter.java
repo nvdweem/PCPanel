@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.profile.Profile;
@@ -130,6 +131,7 @@ public class SetupImporter {
         parsed.notifications().forEach((control, alerts) ->
                 notifications.put(control, alerts.stream().map(a -> a.withId(UUID.randomUUID().toString())).toList()));
         profile.setNotifications(notifications);
+        ConditionMigration.moveLights(profile); // a setup from before conditions holds a light's template
         if (!profile.getBanks().isEmpty()) {
             profile.setBankOrder(parsed.bankOrder());
             ProfileBanks.normalize(profile);
@@ -192,7 +194,7 @@ public class SetupImporter {
         controls.fields().forEachRemaining(entry -> collectRuns(entry.getKey(), entry.getValue(), runs));
         var notifications = notifications(descriptor, ids, setup.path("notifications"), skipped);
         var preview = new SetupPreview(tidyName(setup.path("name").asText("")), text(setup, "author"), text(setup, "description"),
-                applied, List.copyOf(skipped), List.copyOf(runs), notifications.values().stream().mapToInt(List::size).sum());
+                applied, List.copyOf(skipped), List.copyOf(runs), (int) notifications.values().stream().flatMap(List::stream).filter(NotificationAlert::isNotification).count());
         return new Parsed(preview, controls, ids, curves(setup.path("curves")), notifications, bankOrder(setup.path("bankOrder")));
     }
 

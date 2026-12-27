@@ -64,17 +64,21 @@ public class SetupService {
         var names = new HashMap<String, String>();
         sndCtrl.devices().forEach(d -> names.put(d.id(), d.name()));
         var options = new SetupExporter.Options(StringUtils.defaultIfBlank(request.name(), profile.getName()), request.author(), request.description(),
-                request.keepDiscord(), saveService.get().getCurves(), request.keepNotifications() ? notifications(deviceSave, profile) : Map.of());
+                request.keepDiscord(), saveService.get().getCurves(), lines(deviceSave, profile, request.keepNotifications()));
         return new SetupExporter(mapper, references()).export(descriptor(deviceSave), profile, options, names::get);
     }
 
-    /** The notifications that show on {@code profile}, per control: the profile's own, then those of every profile. */
-    private static Map<String, List<NotificationAlert>> notifications(DeviceSave deviceSave, Profile profile) {
+    /**
+     * The lines of each control's list that show on {@code profile}, those of every profile first; without {@code all}
+     * only the conditions of the profile itself, which are part of how it works.
+     */
+    private static Map<String, List<NotificationAlert>> lines(DeviceSave deviceSave, Profile profile, boolean all) {
         var result = new LinkedHashMap<String, List<NotificationAlert>>();
-        profile.getNotifications().forEach((control, alerts) -> result.computeIfAbsent(control, c -> new ArrayList<>()).addAll(alerts));
-        if (deviceSave.getNotifications() != null) {
-            deviceSave.getNotifications().forEach((control, alerts) -> result.computeIfAbsent(control, c -> new ArrayList<>()).addAll(alerts));
+        if (all && deviceSave.getNotifications() != null) {
+            deviceSave.getNotifications().forEach((control, lines) -> result.computeIfAbsent(control, c -> new ArrayList<>()).addAll(lines));
         }
+        profile.getNotifications().forEach((control, lines) ->
+                result.computeIfAbsent(control, c -> new ArrayList<>()).addAll(lines.stream().filter(l -> all || !l.isNotification()).toList()));
         return result;
     }
 

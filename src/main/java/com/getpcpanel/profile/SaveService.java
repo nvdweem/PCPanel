@@ -30,6 +30,7 @@ import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.alerts.NotificationMigration;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.SaveBackup;
@@ -160,8 +161,9 @@ public class SaveService {
         var migratedProviderIds = migrateProviderIds(read);
         var migratedMuteTargets = migrateMuteOverrideFollow(read);
         var movedAlerts = NotificationMigration.moveLegacy(read);
-        if (migratedProviderIds || migratedMuteTargets || movedAlerts) {
-            // Both rewrite values an older file spells differently. Treat either as an old-version
+        var movedConditions = ConditionMigration.move(read);
+        if (migratedProviderIds || migratedMuteTargets || movedAlerts || movedConditions) {
+            // These rewrite values an older file spells differently. Treat any as an old-version
             // read so the existing backup(.bak) + one-time rewrite path persists the migration.
             encounterOldVersion("2.0");
         } else if (migratedTemplates) {

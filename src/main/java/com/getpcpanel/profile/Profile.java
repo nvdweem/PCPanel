@@ -54,10 +54,16 @@ public class Profile {
      */
     @Nullable private List<String> bankOrder;
     /**
-     * The notifications of each control on this profile only, by control as in {@code DeviceSave.notifications}, top first;
-     * they come above the device's notifications for every profile.
+     * The conditions and notifications of each control on this profile only, by control as in
+     * {@code DeviceSave.notifications}, top first; they come below the device's for every profile.
      */
     private Map<String, List<NotificationAlert>> notifications = new ConcurrentHashMap<>();
+
+    /**
+     * Whether the muted colors and light templates of this profile are in its controls' lists. False only for a profile
+     * saved before conditions; see {@code ConditionMigration}.
+     */
+    private boolean conditionsMoved;
 
     /**
      * Builds a profile with its initial lighting from a supplier, decoupled from {@link DeviceType}.
@@ -65,6 +71,7 @@ public class Profile {
     public Profile(String name, Supplier<LightingConfig> defaultLighting) {
         this.name = name;
         lightingConfig = defaultLighting.get();
+        conditionsMoved = true;
     }
 
     public void setOutputData(@Nullable Map<Integer, OutputSetting> outputData) {

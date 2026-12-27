@@ -11,6 +11,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.rest.EventBroadcaster;
 import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
 import com.getpcpanel.profile.dto.NotificationShow;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -68,7 +69,8 @@ public class AlertResource {
         put(own, control, update.profile());
         profile.setNotifications(own);
         var every = deviceSave.getNotifications() == null ? new HashMap<String, List<NotificationAlert>>() : new HashMap<>(deviceSave.getNotifications());
-        put(every, control, update.every());
+        // "Is muted" is about the action, which belongs to the profile
+        put(every, control, update.every() == null ? null : update.every().stream().filter(a -> a.trigger() != AlertTrigger.MUTED).toList());
         deviceSave.setNotifications(every);
         var shows = deviceSave.getNotificationShow() == null ? new HashMap<String, NotificationShow>() : new HashMap<>(deviceSave.getNotificationShow());
         if (update.show() == null || update.show().isDefault()) {

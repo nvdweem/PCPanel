@@ -8,8 +8,13 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import lombok.Builder;
+
 /**
- * Lights a control, or shows text on a display, while an app wants attention. Kept per control: a device's
+ * One line in a control's list: lights the control, or shows something on a display, ring or meter, while an app wants
+ * attention or a condition is so. Kept per control: a device's
  * {@code DeviceSave.notifications} for every profile, a profile's {@code Profile.notifications} for that profile only.
  * Before that they were one list for every device ({@code Save.notificationAlerts}), each naming its light in
  * {@code target}; {@link com.getpcpanel.alerts.NotificationMigration} moves those to their controls.
@@ -39,7 +44,12 @@ import org.apache.commons.lang3.StringUtils;
  * @param text             on a display, what it shows: a {@code {{ … }}} template per line, separated by {@code \n}; it can use
  *                         {@code notification.app}, and for some triggers {@code notification.count}, {@code .title}
  *                         and {@code .text}
+ * @param condition        for {@link AlertTrigger#CONDITION}, what has to be so: an expression such as {@code obs.streaming}
+ *                         (without the {@code {{ }}}), or a whole template that gives true, on, yes, 1 or blink
+ * @param level            on an LED ring or meter, the level it shows: an expression or template giving 0 to 100
+ * @param audioSource      on a meter without {@code level}, whose sound it shows, as {@code OutputSetting.audioSource}
  */
+@Builder(toBuilder = true)
 public record NotificationAlert(
         AlertTrigger trigger,
         @Nullable String app,
@@ -56,7 +66,12 @@ public record NotificationAlert(
         @Nullable String blinkColor,
         @Nullable Integer brightness,
         @Nullable String id,
-        @Nullable String text) {
+        @Nullable String text,
+        @Nullable String condition,
+        @Nullable String level,
+        @Nullable String audioSource) {
+    /** What an {@link AlertTrigger#MUTED} line shows when nobody chose a color. */
+    public static final String MUTED_COLOR = "#FF0000";
     public static final int DEFAULT_PERIOD_MS = 1_200;
     /** The blink rhythm before effects existed: half a second on, half a second off. */
     public static final int LEGACY_BLINK_PERIOD_MS = 1_000;
@@ -89,19 +104,29 @@ public record NotificationAlert(
     public NotificationAlert(AlertTrigger trigger, @Nullable String app, String target, String color, boolean blink, @Nullable Integer stopAfterSeconds,
             boolean disabled, @Nullable List<String> exceptApps, @Nullable AlertEffect effect, @Nullable Integer periodMs, @Nullable String pattern,
             @Nullable String source, @Nullable String blinkColor, @Nullable Integer brightness) {
-        this(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor, brightness, null, null);
+        this(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor, brightness, null, null,
+                null, null, null);
+    }
+
+    /** The line that shows {@code color} while what the control controls is muted. */
+    public static NotificationAlert muted(String color, @Nullable String source, boolean disabled, @Nullable String id) {
+        return builder().trigger(AlertTrigger.MUTED).color(color).source(source).disabled(disabled).effect(AlertEffect.STEADY).id(id).build();
+    }
+
+    /** Whether this is about something that happens in an app, rather than about how things stand. */
+    @JsonIgnore
+    public boolean isNotification() {
+        return trigger != AlertTrigger.CONDITION && trigger != AlertTrigger.MUTED;
     }
 
     /** This notification shown on {@code target}. */
     public NotificationAlert withTarget(@Nullable String target) {
-        return new NotificationAlert(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor,
-                brightness, id, text);
+        return toBuilder().target(target).build();
     }
 
     /** This notification named {@code id}. */
     public NotificationAlert withId(@Nullable String id) {
-        return new NotificationAlert(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor,
-                brightness, id, text);
+        return toBuilder().id(id).build();
     }
 
     /** The color of a blink's second half: {@code blinkColor}, or black. */
@@ -174,7 +199,15 @@ public record NotificationAlert(
          * One of the app's windows (any app's, when blank) has a title matching {@code pattern} (see {@link #titleMatches(String, String)}).
          * Lit for as long as it does.
          */
-        WINDOW_TITLE
+        WINDOW_TITLE,
+        /** {@code condition} is so. Lit for as long as it is. */
+        CONDITION,
+        /**
+         * What the control's action controls is muted, or on ({@code source} names another target, as a muted color does).
+         * Every control of a profile has this line by itself, last; it is only saved, in the profile's own list, once it is
+         * switched off, moved or changed.
+         */
+        MUTED
     }
 
     public enum AlertEffect {
@@ -183,6 +216,8 @@ public record NotificationAlert(
         /** On for the first half of each period, off for the second. */
         BLINK,
         /** Fades between dim and full color once per period. */
-        PULSE
+        PULSE,
+        /** Off, for a light that is on otherwise. */
+        OFF
     }
 }

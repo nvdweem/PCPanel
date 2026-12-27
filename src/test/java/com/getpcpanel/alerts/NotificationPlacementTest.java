@@ -21,7 +21,7 @@ class NotificationPlacementTest {
     }
 
     @Test
-    void theCurrentProfilesOwnComeAboveThoseOfEveryProfile() {
+    void thoseOfEveryProfileComeAboveTheCurrentProfilesOwn() {
         var save = new Save();
         var deviceSave = new DeviceSave();
         var main = new Profile("Default", DeviceType.PCPANEL_PRO);
@@ -36,11 +36,11 @@ class NotificationPlacementTest {
 
         var placed = AlertService.placed(save);
 
-        assertEquals(List.of("discord", "whatsapp", "teams"), placed.alerts().stream().map(NotificationAlert::app).toList(), "Gaming's own are not on Default");
-        assertEquals(List.of("pro|logo"), placed.alerts().stream().map(NotificationAlert::target).distinct().toList());
+        assertEquals(List.of("whatsapp", "teams", "discord"), placed.alerts().stream().filter(NotificationAlert::isNotification).map(NotificationAlert::app).toList(), "Gaming's own are not on Default");
+        assertEquals(List.of("pro|logo"), placed.alerts().stream().filter(NotificationAlert::isNotification).map(NotificationAlert::target).distinct().toList());
         assertEquals(new NotificationShow(true, 3, false), placed.shows().get("pro|logo"));
 
         deviceSave.setCurrentProfileName("Gaming");
-        assertEquals(List.of("steam", "whatsapp", "teams"), AlertService.placed(save).alerts().stream().map(NotificationAlert::app).toList());
+        assertEquals(List.of("whatsapp", "teams", "steam"), AlertService.placed(save).alerts().stream().filter(NotificationAlert::isNotification).map(NotificationAlert::app).toList());
     }
 }

@@ -1059,14 +1059,17 @@ export interface MqttSettings {
 
 export interface NotificationAlert {
     app?: string;
+    audioSource?: string;
     blink: boolean;
     blinkColor?: string;
     brightness?: number;
     color: string;
+    condition?: string;
     disabled: boolean;
     effect?: AlertEffect;
     exceptApps?: string[];
     id?: string;
+    level?: string;
     pattern?: string;
     periodMs?: number;
     source?: string;
@@ -1074,6 +1077,9 @@ export interface NotificationAlert {
     target?: string;
     text?: string;
     trigger: AlertTrigger;
+}
+
+export interface NotificationAlertBuilder {
 }
 
 export interface NotificationShow {
@@ -1692,9 +1698,9 @@ export interface WsVisualColorsChangedEvent extends WsEvent {
     type: "visual_colors_changed";
 }
 
-export type AlertEffect = "STEADY" | "BLINK" | "PULSE";
+export type AlertEffect = "STEADY" | "BLINK" | "PULSE" | "OFF";
 
-export type AlertTrigger = "TASKBAR_FLASH" | "MIC_IN_USE" | "NOTIFICATION" | "WINDOW_TITLE";
+export type AlertTrigger = "TASKBAR_FLASH" | "MIC_IN_USE" | "NOTIFICATION" | "WINDOW_TITLE" | "CONDITION" | "MUTED";
 
 export type AnalogKind = "KNOB" | "SLIDER" | "ENCODER";
 

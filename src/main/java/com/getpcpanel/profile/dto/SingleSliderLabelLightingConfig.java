@@ -1,6 +1,9 @@
 package com.getpcpanel.profile.dto;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.fasterxml.jackson.annotation.JsonEnumDefaultValue;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.Data;
 
@@ -18,6 +21,23 @@ public class SingleSliderLabelLightingConfig {
      * the editors read it; {@code null} in a save from before it, where a copy equal to the slider counts as following.
      */
     @javax.annotation.Nullable private Boolean followSlider;
+
+    /** The brightness (1–100) this light shows at instead of the panel's, see {@code SingleSliderLightingConfig}; never saved. */
+    @JsonIgnore @javax.annotation.Nullable private Integer overrideBrightness;
+
+    /** Whether the label shows what {@code slider} shows. */
+    public boolean follows(SingleSliderLightingConfig slider) {
+        if (followSlider != null) {
+            return followSlider;
+        }
+        if (slider.getMode() == SingleSliderLightingConfig.SINGLE_SLIDER_MODE.SENSOR) {
+            return mode == SINGLE_SLIDER_LABEL_MODE.SENSOR && java.util.Objects.equals(sensor, slider.getSensor());
+        }
+        if (mode == SINGLE_SLIDER_LABEL_MODE.NONE && slider.getMode() == SingleSliderLightingConfig.SINGLE_SLIDER_MODE.NONE) {
+            return StringUtils.isBlank(muteOverrideColor); // neither has a color of its own
+        }
+        return mode == SINGLE_SLIDER_LABEL_MODE.STATIC && java.util.Objects.equals(color, slider.getColor1());
+    }
 
     public SingleSliderLabelLightingConfig() {
         mode = SINGLE_SLIDER_LABEL_MODE.NONE;

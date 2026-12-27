@@ -16,6 +16,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.alerts.NotificationVars;
+import com.getpcpanel.profile.dto.NotificationAlert;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
+import com.getpcpanel.profile.dto.NotificationAlert.AlertTrigger;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.ButtonAction;
@@ -58,6 +63,7 @@ class FeedbackServiceTest {
     private TestService service;
     private final List<MuteStateResolver> resolvers = new ArrayList<>();
     private final List<FollowingOutputsChangedEvent> followingEvents = new ArrayList<>();
+    private AlertService lists;
 
     @BeforeEach
     void setUp() {
@@ -66,6 +72,23 @@ class FeedbackServiceTest {
         resolvers.clear();
         followingEvents.clear();
         service = new TestService();
+        lists = Mockito.mock(AlertService.class);
+        @SuppressWarnings("unchecked") jakarta.enterprise.inject.Instance<AlertService> instance = Mockito.mock(jakarta.enterprise.inject.Instance.class);
+        Mockito.when(instance.isResolvable()).thenReturn(true);
+        Mockito.when(instance.get()).thenReturn(lists);
+        service.alerts = instance;
+    }
+
+    /** Gives a control a list whose {@code line} counts now; null when none does. */
+    private void shows(int index, @Nullable NotificationAlert line) {
+        Mockito.when(lists.hasList(SERIAL, index)).thenReturn(true);
+        Mockito.when(lists.hasConditions(SERIAL, index)).thenReturn(true);
+        Mockito.when(lists.showingOn(SERIAL, index))
+               .thenReturn(Optional.ofNullable(line).map(l -> new AlertService.Showing(l, NotificationVars.NONE, l.effectOrDefault())));
+    }
+
+    private static NotificationAlert condition(AlertEffect effect) {
+        return NotificationAlert.builder().trigger(AlertTrigger.CONDITION).condition("media.playing").effect(effect).build();
     }
 
     @Test
@@ -74,14 +97,11 @@ class FeedbackServiceTest {
         assertEquals("off", held.now());
         assertTrue(held.why().contains("held"));
 
-        var setting = new OutputSetting();
-        setting.setCondition("{{ media.playing }}");
-        profile.getOutputData().put(PLAY, setting);
-        service.rendered = "true";
+        shows(PLAY, condition(AlertEffect.STEADY));
 
         var on = service.explain(SERIAL, profile, PLAY).getFirst();
         assertEquals("on", on.now());
-        assertTrue(on.why().contains("'true'") && on.why().contains("{{ nope }}"), on.why());
+        assertTrue(on.why().contains("media.playing"), on.why());
     }
 
     @Test
@@ -276,21 +296,41 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void conditionTemplateDecidesTheLight() {
-        profile.setButtonData(PLAY, commands(new StateCommand(false)));
-        profile.getOutputData().put(PLAY, new OutputSetting(null, "{{ muted }}"));
-        service.rendered = "blink";
-
+    void theLineThatCountsDecidesTheLight() {
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+        shows(PLAY, condition(AlertEffect.BLINK));
         service.refresh();
+        assertEquals(LightState.blink, outputs.lights.get(PLAY));
 
+        shows(PLAY, condition(AlertEffect.OFF));
+        service.refresh();
+        assertEquals(LightState.off, outputs.lights.get(PLAY), "a condition can turn it off");
+    }
+
+    @Test
+    void withoutALineThatCountsALightIsAsSetOtherwise() {
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+        shows(PLAY, null);
+        service.refresh();
+        assertEquals(LightState.off, outputs.lights.get(PLAY), "the list holds its action's state");
+
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "blink"));
+        service.refresh();
         assertEquals(LightState.blink, outputs.lights.get(PLAY));
     }
 
     @Test
-    void aLightWithItsOwnConditionKeepsUpdatingWhenItsActionFollowsFocus() {
+    void aRingShowsTheLevelOfTheLineThatCounts() {
+        profile.setDialData(RING, commands(new LevelCommand(0.5f)));
+        shows(RING, NotificationAlert.builder().trigger(AlertTrigger.CONDITION).condition("obs.streaming").level("100").build());
+        service.refresh();
+        assertEquals(255, outputs.shownLevels.get(RING));
+    }
+
+    @Test
+    void aLightWithAListKeepsUpdatingWhenItsActionFollowsFocus() {
         profile.setButtonData(PLAY, commands(new FocusStateCommand()));
-        profile.getOutputData().put(PLAY, new OutputSetting(null, "{{ muted }}"));
-        service.rendered = "on";
+        shows(PLAY, condition(AlertEffect.STEADY));
 
         service.tick();
 
@@ -490,10 +530,11 @@ class FeedbackServiceTest {
         profile.setButtonData(PLAY, commands(new StateCommand(false)));
         assertEquals(java.util.Set.of(PLAY, METER), following(), "its action's state, on or off");
 
-        profile.getOutputData().put(PLAY, new OutputSetting(null, "true"));
-        assertEquals(java.util.Set.of(METER), following(), "fixed on");
+        profile.setNotifications(java.util.Map.of("control:" + PLAY, List.of(NotificationAlert.muted("#FF0000", null, true, "m"))));
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "on"));
+        assertEquals(java.util.Set.of(METER), following(), "fixed on, and not following its action");
 
-        profile.getOutputData().put(PLAY, new OutputSetting(null, "{{ muted }}"));
+        shows(PLAY, null);
         assertEquals(java.util.Set.of(PLAY, METER), following());
     }
 

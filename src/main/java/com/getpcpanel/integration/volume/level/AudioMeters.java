@@ -17,6 +17,8 @@ import com.getpcpanel.integration.volume.platform.AudioLevelMeter;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.profile.dto.NotificationAlert;
 import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
 
@@ -39,6 +41,7 @@ public class AudioMeters {
     @Inject DeviceHolder devices;
     @Inject BaseLayerService baseLayer;
     @Inject AudioLevelSources sources;
+    @Inject Instance<AlertService> alerts;
 
     private final Map<String, Float> smoothed = new HashMap<>();
     private volatile boolean dark;
@@ -75,6 +78,10 @@ public class AudioMeters {
         if (output.kind() != FeedbackOutputs.Kind.meter) {
             return false;
         }
+        var showing = showing(out.serial(), output.index());
+        if (showing != null) {
+            return showing.level() == null;
+        }
         var setting = setting(out.serial(), output.index());
         return setting == null || !setting.isMeterValue();
     }
@@ -84,7 +91,9 @@ public class AudioMeters {
         var setting = setting(serial, index);
         var followed = out.followedIndex(index);
         var commands = followed < 0 ? Commands.EMPTY : dialActions(serial, followed);
-        var peak = AudioLevelSources.shape(peak(commands, setting == null ? null : setting.getAudioSource(), levels));
+        var showing = showing(serial, index);
+        var source = showing != null ? showing.audioSource() : setting == null ? null : setting.getAudioSource();
+        var peak = AudioLevelSources.shape(peak(commands, source, levels));
         var key = serial + '|' + index;
         var next = Math.max(peak, smoothed.getOrDefault(key, 0f) * AudioLevelLightService.DECAY);
         if (next < 1f / 255) {
@@ -92,6 +101,15 @@ public class AudioMeters {
         }
         smoothed.put(key, next);
         return Math.round(next * 255);
+    }
+
+    /** The line of its list the meter shows now, when that says what to show. */
+    @Nullable
+    private NotificationAlert showing(String serial, int index) {
+        if (alerts == null || !alerts.isResolvable()) {
+            return null;
+        }
+        return alerts.get().showingOn(serial, index).map(AlertService.Showing::alert).filter(a -> a.level() != null || a.audioSource() != null).orElse(null);
     }
 
     protected float peak(Commands commands, @Nullable String source, AudioLevelMeter.Levels levels) {

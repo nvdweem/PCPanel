@@ -46,7 +46,7 @@ public class DeviceSave {
 
     /**
      * The notifications of each control on every profile, by control ({@code knob:<n>}, {@code slider:<n>}, {@code logo} on a
-     * PCPanel, {@code control:<index>} on a device drawn from a template), top first. A profile's own come above these
+     * PCPanel, {@code control:<index>} on a device drawn from a template), top first. A profile's own come below these
      * ({@link Profile#getNotifications()}).
      */
     @Nullable private Map<String, List<NotificationAlert>> notifications;
