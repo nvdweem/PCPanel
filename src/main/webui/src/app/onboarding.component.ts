@@ -4,6 +4,7 @@ import { SettingsService } from './services/settings.service';
 import { SettingsDto } from './models/generated/backend.types';
 import { PlatformService } from './services/platform.service';
 import { AutostartService } from './services/autostart.service';
+import { GnomeFocusService } from './services/gnome-focus.service';
 import { DebugService } from './services/debug.service';
 import { DeviceStateService } from './services/device-state.service';
 import { OnboardingIntegrationsComponent } from './onboarding-integrations.component';
@@ -16,7 +17,7 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
 /**
  * Shows the first-run welcome dialog or the post-install/update dialog once on startup, based on the
  * backend onboarding hint. Both offer the integrations and how PCPanel starts and opens (the update dialog on Linux also force
- * volume, which only new installations have on), and explain that the app
+ * volume, which only new installations have on, and on GNOME the extension that focus volume needs while it does not run), and explain that the app
  * keeps running in the tray. Starting with Windows is left out: the installer asks for it. Closing the welcome dialog with
  * starting at login still off asks about it once more; the update dialog never does. Hosted at the app root so it overlays regardless of route.
  */
@@ -73,6 +74,16 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
               <pc-toggle [value]="forceVolume()" (valueChange)="setForceVolume($event)"></pc-toggle>
             </div>
           }
+          @if (gnomeFocus.problem()) {
+            <div class="startup-row">
+              <div class="startup-text">
+                <div class="startup-label">Focused app on GNOME</div>
+                <div class="startup-sub">Focus volume needs a small GNOME extension that tells PCPanel, and only PCPanel, which app is in front.</div>
+                <div class="startup-sub warn">{{ gnomeFocus.unavailable() ?? (gnomeFocus.waitsForLogin() ? 'Log out and in again to start it.' : 'Focus volume does not work until you switch this on and log out and in again.') }}</div>
+              </div>
+              <pc-toggle [value]="gnomeFocus.installed()" [disabled]="!gnomeFocus.installed() && !!gnomeFocus.unavailable()" (valueChange)="gnomeFocus.set($event)"></pc-toggle>
+            </div>
+          }
           <app-onboarding-integrations [onlyNew]="view === 'post-install'" (leave)="dismiss()"></app-onboarding-integrations>
         </div>
         <div class="actions"><button class="pc-btn primary" (click)="dismiss()">{{ view === 'new-user' ? 'Get started' : 'Done' }}</button></div>
@@ -92,6 +103,7 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
     .startup-text { flex: 1; }
     .startup-label { font-size: 13px; color: var(--text-1); font-weight: 500; }
     .startup-sub { font-size: 11.5px; color: var(--text-3); line-height: 1.5; margin-top: 2px; }
+    .startup-sub.warn { color: var(--warn-text, var(--warn)); }
     .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
   `],
 })
@@ -101,6 +113,7 @@ export class OnboardingComponent {
   readonly platform = inject(PlatformService);
   private readonly toast = inject(ToastService);
   readonly autostart = inject(AutostartService);
+  readonly gnomeFocus = inject(GnomeFocusService);
   private readonly debug = inject(DebugService);
   private readonly deviceState = inject(DeviceStateService);
   private readonly confirm = inject(ConfirmService);
