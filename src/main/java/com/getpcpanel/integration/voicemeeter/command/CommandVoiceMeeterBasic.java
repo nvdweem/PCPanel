@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.voicemeeter.command;
 
+import org.apache.commons.lang3.StringUtils;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeName;
@@ -45,6 +46,7 @@ public class CommandVoiceMeeterBasic extends CommandVoiceMeeter implements DialA
 
     @Override
     public String buildLabel() {
-        return "Basic - " + ct + " - " + index + " - " + dt;
+        var label = ct == null ? null : CdiHelper.getBean(Voicemeeter.class).labelOf(ct, index);
+        return StringUtils.isBlank(label) ? ct + " " + (index + 1) : label.strip();
     }
 }

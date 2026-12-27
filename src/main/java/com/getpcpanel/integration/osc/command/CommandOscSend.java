@@ -72,6 +72,6 @@ public class CommandOscSend extends CommandValueOutput {
 
     @Override
     public String buildLabel() {
-        return "OSC: " + StringUtils.defaultString(address);
+        return StringUtils.defaultString(address);
     }
 }

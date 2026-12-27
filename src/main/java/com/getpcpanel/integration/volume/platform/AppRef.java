@@ -69,6 +69,13 @@ public record AppRef(String name, @Nullable String role) {
         return refs == null ? List.of() : refs.stream().map(AppRef::label).toList();
     }
 
+    /** {@link #label} without the {@code .exe}, for where a name should be short: {@code Discord · voice}. */
+    public static String shortLabel(@Nullable String ref) {
+        var parsed = parse(ref);
+        var app = StringUtils.removeEndIgnoreCase(parsed.name(), ".exe");
+        return parsed.role() == null ? app : app + " · " + roleLabel(parsed.name(), parsed.role());
+    }
+
     /** The app's name without a role. */
     public static String nameOf(@Nullable String ref) {
         return parse(ref).name();

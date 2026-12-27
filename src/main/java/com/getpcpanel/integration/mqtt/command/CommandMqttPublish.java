@@ -77,6 +77,6 @@ public class CommandMqttPublish extends CommandValueOutput {
 
     @Override
     public String buildLabel() {
-        return "MQTT: " + StringUtils.defaultString(topic);
+        return StringUtils.defaultString(topic);
     }
 }

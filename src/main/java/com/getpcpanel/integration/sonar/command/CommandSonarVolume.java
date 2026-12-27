@@ -40,7 +40,7 @@ public final class CommandSonarVolume extends CommandSonar implements DialAction
 
     @Override
     public String buildLabel() {
-        return getChannel() + " (" + getMix().label() + ")" + (unMuteOnVolumeChange ? " (unmute)" : "") + " — SteelSeries Sonar";
+        return String.valueOf(getChannel());
     }
 
     /** The level of the selection's first mix, as Sonar last reported it. */

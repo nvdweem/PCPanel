@@ -1,7 +1,6 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import com.getpcpanel.util.image.ArgbImage;
-import java.io.File;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -10,19 +9,16 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.ButtonFeedbackEvent;
 import com.getpcpanel.commands.Commands;
+import com.getpcpanel.commands.ControlName;
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.IconService;
 import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.commands.TakeoverPendingEvent;
 import com.getpcpanel.commands.command.ButtonAction;
-import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDeviceToggle;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
-import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.commands.command.DialAction;
-import com.getpcpanel.commands.meta.CommandMeta;
-import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.descriptor.AnalogKind;
@@ -282,7 +278,7 @@ public class Overlay {
             var setting = baseLayer.effectiveKnobSetting(event.serialNum(), profile, event.knob());
             // Only the Windows overlay shows an icon, so the lookup is skipped elsewhere.
             var icon = Platform.isWindows() ? iconService.getImageFrom(data, OverlaySlot.icon(setting, slot)) : null;
-            Supplier<String> detected = () -> targetName(data);
+            Supplier<String> detected = () -> StringUtils.defaultString(ControlName.of(data, event.serialNum(), event.knob()));
             var name = overlayName(setting, slot, detected, (template, derived) -> {
                 var scope = event.templateScope().withName(derived);
                 var stepped = event.vol() == null ? null : event.vol().stepLevel(data);
@@ -408,35 +404,6 @@ public class Overlay {
     @Nullable
     private static String atIndex(@Nullable String[] colors, int index) {
         return colors != null && index >= 0 && index < colors.length ? colors[index] : null;
-    }
-
-    /**
-     * A best-effort name of what the control affects, for the overlay's app-name line: the first action that names its
-     * target, else the name of the first action's type (e.g. "Brightness").
-     */
-    private String targetName(Commands commands) {
-        return StreamEx.of(commands.getCommands())
-                       .map(this::nameOf)
-                       .findFirst(StringUtils::isNotBlank)
-                       .orElseGet(() -> StreamEx.of(commands.getCommands()).map(Overlay::typeLabel).findFirst(StringUtils::isNotBlank).orElse(""));
-    }
-
-    static String typeLabel(Command command) {
-        var meta = command.getClass().getAnnotation(CommandMeta.class);
-        return meta == null ? "" : meta.label();
-    }
-
-    private String nameOf(Command command) {
-        if (command instanceof CommandVolumeFocus) {
-            // Focus volume targets the foreground app; Wave Link's friendly name isn't available here, so
-            // use the executable's base name without its extension (e.g. msedge.exe → msedge).
-            var app = sndCtrl.isResolvable() ? sndCtrl.get().getFocusApplication() : null;
-            return app == null ? "" : StringUtils.removeEndIgnoreCase(new File(app).getName(), ".exe");
-        }
-        if (command instanceof CommandVolumeProcess apps && apps.getProcessName() != null) {
-            return String.join(", ", AppRef.labels(apps.getProcessName()));
-        }
-        return command.buildLabel();
     }
 
     /** {@code named}: the name is one the user typed for the control, which shows the overlay on its own. */

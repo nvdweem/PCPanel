@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.obs.command;
 
+import org.apache.commons.lang3.StringUtils;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.getpcpanel.commands.meta.CommandCategory;
@@ -39,6 +40,6 @@ public class CommandObsSetSourceVolume extends CommandObs implements DialAction 
 
     @Override
     public String buildLabel() {
-        return "Source volume: " + sourceName;
+        return StringUtils.defaultString(sourceName);
     }
 }

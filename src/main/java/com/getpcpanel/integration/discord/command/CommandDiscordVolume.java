@@ -59,8 +59,7 @@ public final class CommandDiscordVolume extends CommandDiscord implements DialAc
 
     @Override
     public String buildLabel() {
-        var t = isMic() ? "Mic" : OUTPUT.equals(target) ? "Output" : target;
-        return t + " — Discord";
+        return isMic() ? "Mic" : OUTPUT.equals(target) ? "Output" : StringUtils.defaultString(target);
     }
 
     @Nullable

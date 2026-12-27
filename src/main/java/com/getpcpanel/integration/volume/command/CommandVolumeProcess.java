@@ -84,6 +84,6 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
 
     @Override
     public String buildLabel() {
-        return AppRef.labels(processName) + (unMuteOnVolumeChange ? "(unmute)" : "");
+        return processName == null ? "" : String.join(", ", StreamEx.of(processName).map(AppRef::shortLabel));
     }
 }

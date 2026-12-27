@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.dialvalue.command;
 
+import com.getpcpanel.commands.ControlName;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -84,7 +85,7 @@ public class CommandSetDialValue extends Command implements DeviceAction, DialAc
         }
         var percent = toggleBack ? toggledValue(targets, context.device()) : value;
         runAt(targets, context.device(), percent, false);
-        ButtonFeedbackEvent.forCurrentControl(targets.getFirst().buildLabel(), percent / 100f).ifPresent(CdiHelper::fire);
+        ButtonFeedbackEvent.forCurrentControl(ControlName.of(targets.getFirst(), context.device(), TemplateContext.current().control()), percent / 100f).ifPresent(CdiHelper::fire);
     }
 
     @Override

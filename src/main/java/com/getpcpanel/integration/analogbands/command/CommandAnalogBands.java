@@ -155,6 +155,6 @@ public class CommandAnalogBands extends Command implements DialAction, NestedCom
 
     @Override
     public String buildLabel() {
-        return bands.size() + (bands.size() == 1 ? " position" : " positions");
+        return "";
     }
 }

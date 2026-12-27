@@ -1,5 +1,9 @@
 package com.getpcpanel.integration.homeassistant.command;
 
+import lombok.AccessLevel;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.getpcpanel.integration.homeassistant.HomeAssistantStates;
+import com.getpcpanel.integration.homeassistant.HaActionYaml;
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
@@ -48,6 +52,8 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
     @Nullable private final String readEntity;
     @Nullable private final String readAttribute;
     @Nullable private final Boolean wrap;
+    /** What the action's YAML names, read from it once: a display asks for the name many times a second. */
+    @JsonIgnore @Getter(AccessLevel.NONE) @ToString.Exclude @Nullable private HaActionYaml.Target name;
 
     @JsonCreator
     public CommandHomeAssistantValue(
@@ -137,6 +143,15 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
 
     @Override
     public String buildLabel() {
-        return "HA: " + StringUtils.substringBefore(StringUtils.defaultString(action).strip(), "\n");
+        if (name == null) {
+            name = HaActionYaml.target(action);
+        }
+        var entity = StringUtils.isNotBlank(readEntity) ? readEntity.strip() : name.entity();
+        if (entity == null) {
+            return name.action();
+        }
+        var state = CdiHelper.getBean(HomeAssistantStates.class).state(server, entity);
+        var friendly = state == null ? null : state.attributes().get("friendly_name");
+        return friendly == null ? HaActionYaml.readable(entity) : String.valueOf(friendly);
     }
 }

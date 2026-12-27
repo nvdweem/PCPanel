@@ -93,6 +93,26 @@ public final class HaActionYaml {
         if (parsed == null || !"toggle".equals(parsed.service())) {
             return null;
         }
+        return singleEntity(parsed);
+    }
+
+    /** What an action does and to what: {@code light.turn_on}, and the entity when it names exactly one. */
+    public record Target(String action, @Nullable String entity) {
+    }
+
+    /** What {@code yaml} names, its {@code {{ }}} tags left out; the action is blank when it has none. */
+    public static Target target(@Nullable String yaml) {
+        var parsed = parse(StringUtils.defaultString(yaml).replaceAll("\\{\\{.*?}}", "~"));
+        return parsed == null ? new Target("", null) : new Target(parsed.domain() + "." + parsed.service(), singleEntity(parsed));
+    }
+
+    /** An entity id as a name, for as long as Home Assistant hasn't told its own: {@code light.desk_lamp} is {@code Desk lamp}. */
+    public static String readable(String entity) {
+        return StringUtils.capitalize(StringUtils.substringAfter(entity, ".").replace('_', ' '));
+    }
+
+    @Nullable
+    private static String singleEntity(ParsedAction parsed) {
         var entity = parsed.data().get("entity_id");
         if (entity instanceof List<?> list) {
             entity = list.size() == 1 ? list.getFirst() : null;

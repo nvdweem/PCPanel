@@ -517,6 +517,9 @@ contract. **A package is an `integration` only if it provides commands** — pro
 A button action that needs to know its device implements `DeviceAction` instead of `ButtonAction`
 (`Command.toRunnable` hands it the serial); the control it runs for (index, button or dial) is
 `TemplateContext.current()`, which `PCPanelControlEvent.buildRunnable()` sets around every action.
+`ControlName.of` gives the text a control has when nobody typed one, the same on a display, in the overlay and as
+`{{ name }}`: what the first action with a known target controls (`Command.buildLabel()`: for a dial action the bare name,
+blank when it isn't known now), else the first action's own name.
 A command that runs other commands implements `NestedCommands`, so `IntegrationUseNotifier` reaches them.
 
 **Response curves (`commands/curve/`):** how far a control moves → how much output, applied by

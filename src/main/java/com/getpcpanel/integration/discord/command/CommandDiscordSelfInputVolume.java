@@ -30,7 +30,7 @@ public final class CommandDiscordSelfInputVolume extends CommandDiscord implemen
 
     @Override
     public String buildLabel() {
-        return "Discord — mic volume";
+        return "Mic";
     }
 
     @Override

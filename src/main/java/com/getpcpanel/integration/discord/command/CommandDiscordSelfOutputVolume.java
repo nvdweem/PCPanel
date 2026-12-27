@@ -30,7 +30,7 @@ public final class CommandDiscordSelfOutputVolume extends CommandDiscord impleme
 
     @Override
     public String buildLabel() {
-        return "Discord — output volume";
+        return "Output";
     }
 
     @Override

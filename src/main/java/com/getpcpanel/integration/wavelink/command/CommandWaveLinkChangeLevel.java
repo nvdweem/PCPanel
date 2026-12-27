@@ -44,8 +44,7 @@ public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange impl
 
     @Override
     public String buildLabel() {
-        var name = targetName();
-        return name != null ? name + " — Wave Link" : "Set " + getCommandType();
+        return StringUtils.defaultString(targetName());
     }
 
     @Nullable

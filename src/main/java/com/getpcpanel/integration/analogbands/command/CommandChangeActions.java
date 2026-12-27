@@ -82,6 +82,6 @@ public class CommandChangeActions extends Command implements DialAction, NestedC
 
     @Override
     public String buildLabel() {
-        return "On change";
+        return "";
     }
 }

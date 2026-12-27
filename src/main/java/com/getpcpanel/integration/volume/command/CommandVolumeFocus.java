@@ -1,5 +1,7 @@
 package com.getpcpanel.integration.volume.command;
 
+import java.io.File;
+import org.apache.commons.lang3.StringUtils;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.command.DialAction;
@@ -50,7 +52,8 @@ public class CommandVolumeFocus extends CommandVolume implements DialAction, Lev
 
     @Override
     public String buildLabel() {
-        return "";
+        var app = getSndCtrl().getFocusApplication();
+        return app == null ? "" : StringUtils.removeEndIgnoreCase(new File(app).getName(), ".exe");
     }
 }
 

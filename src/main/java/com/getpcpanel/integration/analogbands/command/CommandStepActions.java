@@ -116,6 +116,6 @@ public class CommandStepActions extends Command implements DialAction, NestedCom
 
     @Override
     public String buildLabel() {
-        return stepsPerTurn + " steps";
+        return "";
     }
 }

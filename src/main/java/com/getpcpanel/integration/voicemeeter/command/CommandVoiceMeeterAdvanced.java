@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.voicemeeter.command;
 
+import org.apache.commons.lang3.StringUtils;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.getpcpanel.commands.meta.CommandCategory;
@@ -45,6 +46,6 @@ public class CommandVoiceMeeterAdvanced extends CommandVoiceMeeter implements Di
 
     @Override
     public String buildLabel() {
-        return "Advanced " + fullParam + " - " + ct;
+        return StringUtils.defaultString(fullParam);
     }
 }

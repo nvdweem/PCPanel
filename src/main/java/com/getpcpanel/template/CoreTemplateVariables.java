@@ -1,5 +1,6 @@
 package com.getpcpanel.template;
 
+import com.getpcpanel.commands.ControlName;
 import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,7 +12,6 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.DialValue;
-import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.commands.curve.CurveService;
@@ -58,7 +58,7 @@ public class CoreTemplateVariables {
             case "value" -> scope.value();
             case "percent" -> percent(scope);
             case "raw" -> scope.dial() == null || scope.dial().steps() != null ? null : scope.dial().value(); // a wheel has no position
-            case "name" -> scope.name() != null ? scope.name().get() : automaticName(scope);
+            case "name" -> scope.name() != null ? scope.name().get() : ControlName.of(scope.commands(), scope.serial(), scope.control());
             case "muted" -> muted(scope);
             case "device" -> device(scope).map(DeviceView::new).orElse(null);
             case "profile" -> device(scope).map(d -> d.currentProfile().getName()).orElse(null);
@@ -106,14 +106,6 @@ public class CoreTemplateVariables {
 
     private Optional<Device> device(TemplateScope scope) {
         return scope.serial() == null ? Optional.empty() : devices.getDevice(scope.serial());
-    }
-
-    @Nullable
-    private static String automaticName(TemplateScope scope) {
-        if (scope.commands() == null) {
-            return null;
-        }
-        return scope.commands().getCommands().stream().map(Command::buildLabel).filter(StringUtils::isNotBlank).findFirst().orElse(null);
     }
 
     @Nullable

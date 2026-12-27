@@ -80,6 +80,6 @@ public final class CommandDiscordSelectedUserVolume extends CommandDiscord imple
 
     @Override
     public String buildLabel() {
-        return "Selected member — Discord";
+        return "Selected member";
     }
 }

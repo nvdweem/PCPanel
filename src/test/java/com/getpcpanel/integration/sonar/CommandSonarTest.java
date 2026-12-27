@@ -87,9 +87,9 @@ class CommandSonarTest {
     }
 
     @Test
-    @DisplayName("labels name the integration SteelSeries Sonar and the mixes as GG does")
+    @DisplayName("a volume is named after its channel; a mute names the integration and the mixes as GG does")
     void labelsNameTheIntegrationSteelSeriesSonar() {
-        assertEquals("Game (Personal Mix) — SteelSeries Sonar",
+        assertEquals("Game",
                 new CommandSonarVolume(SonarChannel.Game, SonarMixSelection.monitoring, false, null).buildLabel());
         assertEquals("(Un)Mute Chat (Stream Mix) — SteelSeries Sonar",
                 new CommandSonarMute(SonarChannel.Chat, SonarMixSelection.streaming, MuteType.toggle).buildLabel());
@@ -98,17 +98,10 @@ class CommandSonarTest {
     @Test
     @DisplayName("a Both command is labeled for both mixes")
     void bothIsLabelledForBothMixes() {
-        assertEquals("Game (Both mixes) — SteelSeries Sonar",
+        assertEquals("Game",
                 new CommandSonarVolume(SonarChannel.Game, SonarMixSelection.both, false, null).buildLabel());
         assertEquals("(Un)Mute Mic (Both mixes) — SteelSeries Sonar",
                 new CommandSonarMute(SonarChannel.Mic, SonarMixSelection.both, MuteType.mute).buildLabel());
-    }
-
-    @Test
-    @DisplayName("a volume command that unmutes says so in its label")
-    void unmutingVolumeIsLabelled() {
-        assertEquals("Game (Personal Mix) (unmute) — SteelSeries Sonar",
-                new CommandSonarVolume(SonarChannel.Game, SonarMixSelection.monitoring, true, null).buildLabel());
     }
 
     @Test

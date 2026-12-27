@@ -81,7 +81,7 @@ class CommandOscSendTest {
         assertEquals(1.0, loaded.getMax());
         assertEquals("x*x", loaded.getFormula());
         assertEquals(new DialCommandParams(true, null, null), loaded.getDialParams());
-        assertEquals("OSC: /mixer/ch1", loaded.buildLabel());
+        assertEquals("/mixer/ch1", loaded.buildLabel());
     }
 
     @Test

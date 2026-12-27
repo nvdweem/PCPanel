@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nonnull;
 
@@ -37,6 +38,8 @@ public final class Voicemeeter {
 
     private volatile int version = -1; // written by the scheduled poll thread, read by command/REST threads
     private volatile boolean hasFinishedConnection;
+    private static final long LABEL_MS = 5_000;
+    private final Map<String, Label> labels = new ConcurrentHashMap<>();
     private volatile boolean hasLoggedIn;
     private final VoicemeeterVersion[] versions = { VoicemeeterVersion.VOICEMEETER, VoicemeeterVersion.BANANA, VoicemeeterVersion.POTATO };
 
@@ -381,6 +384,24 @@ public final class Voicemeeter {
     @Nullable
     public String readString(String fullParam) {
         return hasFinishedConnection ? disconnectIfDisconnectError(() -> api.getParameterStringW(fullParam), null) : null;
+    }
+
+    /**
+     * What the user called a strip or bus in VoiceMeeter; blank without a name, null while it is not connected. Kept for
+     * {@link #LABEL_MS}, as displays ask for it many times a second.
+     */
+    @Nullable
+    public String labelOf(ControlType ct, int index) {
+        var parameter = makeParameterString(ct, index, "Label");
+        var known = labels.get(parameter);
+        if (known == null || System.currentTimeMillis() - known.readAt() > LABEL_MS) {
+            known = new Label(readString(parameter), System.currentTimeMillis());
+            labels.put(parameter, known);
+        }
+        return known.text();
+    }
+
+    private record Label(@Nullable String text, long readAt) {
     }
 
     public String makeParameterString(ControlType ct, int index, String parameter) {

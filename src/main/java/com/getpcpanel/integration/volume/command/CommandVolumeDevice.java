@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.volume.command;
 
+import org.apache.commons.lang3.StringUtils;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.command.DialAction;
@@ -53,6 +54,15 @@ public class CommandVolumeDevice extends CommandVolume implements DialAction, Le
 
     @Override
     public String buildLabel() {
-        return ("".equals(deviceId) ? "Default" : ISndCtrl.DEFAULT_INPUT.equals(deviceId) ? "Default microphone" : "Specific") + (unMuteOnVolumeChange ? " (unmute)" : "");
+        var snd = getSndCtrl();
+        var device = snd.getDevice(snd.defaultDeviceOnEmpty(deviceId));
+        return device == null ? "" : shortName(device.name());
+    }
+
+    /** The device's own name, without the hardware Windows puts behind it: {@code Speakers (Realtek(R) Audio)} is {@code Speakers}. */
+    static String shortName(@Nullable String name) {
+        var text = StringUtils.defaultString(name).strip();
+        var at = text.endsWith(")") ? text.indexOf(" (") : -1;
+        return at > 0 ? text.substring(0, at).strip() : text;
     }
 }

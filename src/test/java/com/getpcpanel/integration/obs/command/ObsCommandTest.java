@@ -63,7 +63,7 @@ class ObsCommandTest {
                 roundTrip(new CommandObsSetSourceVolume("Desktop Audio", new DialCommandParams(true, 10, 20))));
         assertEquals("Desktop Audio", loaded.getSourceName());
         assertEquals(new DialCommandParams(true, 10, 20), loaded.getDialParams());
-        assertEquals("Source volume: Desktop Audio", loaded.buildLabel());
+        assertEquals("Desktop Audio", loaded.buildLabel());
     }
 
     @Test
