@@ -143,7 +143,7 @@ class SndCtrlPulseAudio implements ISndCtrl {
 
             var removed = StreamEx.of(prevByIndex.values()).remove(sessions::contains);
             var added = StreamEx.of(sessions).remove(prevByIndex.values()::contains);
-            var changed = getChangedStream(event, prevByIndex, currByIndex);
+            var changed = getChangedStream(prevByIndex, currByIndex);
 
             events = added.map(sess -> new AudioSessionEvent(sess, EventType.ADDED))
                           .append(removed.map(sess -> new AudioSessionEvent(sess, EventType.REMOVED)))
@@ -158,19 +158,15 @@ class SndCtrlPulseAudio implements ISndCtrl {
         events.forEach(e -> eventBus.fire(e));
     }
 
-    private StreamEx<PulseAudioAudioSession> getChangedStream(@Nullable LinuxSessionChangedEvent event, Map<Integer, PulseAudioAudioSession> prevs, Map<Integer, PulseAudioAudioSession> currents) {
-        if (event == null || event.sessionId() == null) {
-            return StreamEx.empty();
-        }
-        var prev = prevs.get(event.sessionId());
-        var current = currents.get(event.sessionId());
-        if (prev == null || current == null) {
-            return StreamEx.empty();
-        }
-        if (volumeUnchanged(event.sessionId(), prev, current) && prev.muted() == current.muted()) {
-            return StreamEx.empty();
-        }
-        return StreamEx.of(current);
+    /**
+     * Every stream that changed, not only the one the list was read again for: the list is replaced as a whole, so the
+     * event of a stream whose change is already in it finds no difference any more.
+     */
+    private StreamEx<PulseAudioAudioSession> getChangedStream(Map<Integer, PulseAudioAudioSession> prevs, Map<Integer, PulseAudioAudioSession> currents) {
+        return StreamEx.ofValues(currents).filter(current -> {
+            var prev = prevs.get(current.index());
+            return prev != null && !(volumeUnchanged(current.index(), prev, current) && prev.muted() == current.muted());
+        });
     }
 
     @Override

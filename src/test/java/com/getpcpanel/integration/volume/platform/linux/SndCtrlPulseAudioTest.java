@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.platform.linux;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.annotation.Annotation;
@@ -16,6 +17,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.getpcpanel.platform.process.LinuxProcessHelper.ActiveWindow;
+import com.getpcpanel.integration.volume.platform.AudioSessionEvent;
+import com.getpcpanel.integration.volume.platform.EventType;
+import com.getpcpanel.integration.volume.platform.linux.PulseAudioEventListener.LinuxSessionChangedEvent;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioWrapper.InOutput;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioWrapper.PactlTimeoutException;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioWrapper.PulseAudioTarget;
@@ -203,6 +207,39 @@ class SndCtrlPulseAudioTest {
         assertEquals(1, sut.getAllSessions().size(), "the known session must survive a timed-out refresh");
         assertEquals(1, sut.devices().size(), "the known device must survive a timed-out refresh");
         assertEquals(eventsBefore, fired.size(), "a timed-out refresh must not report sessions as removed/added");
+    }
+
+    /**
+     * Firefox keeps paused streams next to the one that plays. The list is read again for every stream's event, so a
+     * change can be seen first while reading it for another stream, or for a refresh; the stream's own event then finds
+     * nothing new.
+     */
+    @ParameterizedTest
+    @CsvSource(value = {"1", "2", "none"}, nullValues = "none")
+    void aChangeIsReportedWhicheverStreamTheListWasReadFor(Integer readFor) {
+        var fired = new ArrayList<Object>();
+        var cmd = new StubWrapper();
+        var sut = new SndCtrlPulseAudio();
+        sut.cmd = cmd;
+        sut.eventBus = new RecordingEventBus(fired);
+        cmd.sessions = List.of(stream(1, 20), stream(2, 20));
+        sut.initSessions(null);
+        fired.clear();
+
+        cmd.sessions = List.of(stream(1, 20), stream(2, 100));
+        sut.initSessions(new LinuxSessionChangedEvent(readFor));
+        sut.initSessions(new LinuxSessionChangedEvent(2));
+
+        assertEquals(1, fired.size(), "reported once: " + fired);
+        var event = assertInstanceOf(AudioSessionEvent.class, fired.getFirst());
+        assertEquals(EventType.CHANGED, event.eventType());
+        assertEquals(1f, event.session().volume());
+    }
+
+    private static PulseAudioTarget stream(int index, int percent) {
+        return PulseAudioTarget.builder().index(index).type(InOutput.session)
+                               .properties(Map.of("application.name", "Firefox", "application.process.id", "12"))
+                               .metas(Map.of("Volume", "mono: " + 65536 * percent / 100 + " / " + percent + "% / 0.00 dB")).build();
     }
 
     /** Sources are inputs and sinks outputs, so the recording pickers (the input device list) show the sources. */
