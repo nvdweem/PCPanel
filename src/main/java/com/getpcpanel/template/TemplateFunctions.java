@@ -81,7 +81,7 @@ public final class TemplateFunctions {
     }
 
     static List<ValueResolver> resolvers() {
-        return List.of(new NumberFunctions(), new StringFunctions());
+        return List.of(new NumberFunctions(), new StringFunctions(), new MissingValues());
     }
 
     static List<NamespaceResolver> namespaceResolvers() {
@@ -195,6 +195,30 @@ public final class TemplateFunctions {
                 }
             }
             return sb.append('"').toString();
+        }
+    }
+
+    /**
+     * A property of a value that isn't there isn't there either ({@code focusApp.name} without a focused app). Qute would
+     * otherwise look the name up on its own {@link Results.NotFound}, whose {@code name} is Qute's, and which the native image
+     * can't reflect on. The answer is {@code null}, because after a "not found" Qute asks its reflective resolver anyway.
+     */
+    @EngineConfiguration
+    public static class MissingValues implements ValueResolver {
+        /** After Qute's own resolvers ({@code ?:}, {@code or}) and before the reflective one. */
+        @Override
+        public int getPriority() {
+            return 0;
+        }
+
+        @Override
+        public boolean appliesTo(EvalContext context) {
+            return Results.isNotFound(context.getBase());
+        }
+
+        @Override
+        public CompletionStage<Object> resolve(EvalContext context) {
+            return CompletableFuture.completedFuture(null);
         }
     }
 

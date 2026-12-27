@@ -11,6 +11,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.quarkus.qute.Results;
+
 /** What isn't there reads as no in a condition, and numbers in text compare as numbers. */
 class TemplateAbsentValuesTest {
     public record App(boolean muted, Long volume) {
@@ -23,6 +25,7 @@ class TemplateAbsentValuesTest {
         roots.put("topic", LazyMap.open(List::of, messages::get));
         roots.put("banks", List.of("Music", "Games"));
         roots.put("nothing", null);
+        roots.put("gone", Results.NotFound.from("gone"));
         return TestTemplates.render("{{ " + expression + " }}", roots);
     }
 
@@ -37,6 +40,14 @@ class TemplateAbsentValuesTest {
     void aValueThatIsNotThereIsEmpty() {
         assertEquals("", render("app.get('x').muted"));
         assertEquals("true", render("!app.get('x').muted"));
+    }
+
+    /** Qute's object for a missing value has properties of its own, which are no part of a template. */
+    @ParameterizedTest
+    @CsvSource({ "gone.name,''", "gone.base,''", "gone.name.upper,''", "gone.name == 'Optional.empty',false", "gone.name == 'spotify',false", "gone.name != 'spotify',true",
+            "gone.name ?: 'none',none", "gone.name || true,true", "gone.name && true,false" })
+    void aPropertyOfWhatIsNotThereIsNotThereEither(String expression, String expected) {
+        assertEquals(expected, render(expression));
     }
 
     @ParameterizedTest
