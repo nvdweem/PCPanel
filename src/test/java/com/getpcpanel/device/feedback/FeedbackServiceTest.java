@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -38,7 +39,9 @@ import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonP
 import com.getpcpanel.integration.streamdeck.StreamDeckMuteResolver;
 import com.getpcpanel.integration.streamdeck.StreamDeckStates;
 import com.getpcpanel.integration.streamdeck.command.CommandStreamDeckAction;
+import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
 import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
+import com.getpcpanel.integration.volume.platform.MuteType;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.LightingConfig;
@@ -130,6 +133,17 @@ class FeedbackServiceTest {
         assertEquals(OutputDefaultDto.By.action, followed.by());
         assertEquals(state, followed.action());
         assertEquals("on", followed.now());
+    }
+
+    @Test
+    void aMuteActionDecidesItsLightWhileItsAppIsNotRunning() {
+        var mute = new CommandVolumeProcessMute(Set.of("spotify"), MuteType.toggle);
+        profile.setButtonData(PLAY, commands(mute));
+
+        var followed = emptyOutput(OutputDefaultDto.Output.light, PLAY);
+        assertEquals(OutputDefaultDto.By.action, followed.by());
+        assertEquals(mute, followed.action());
+        assertNull(followed.now());
     }
 
     @Test

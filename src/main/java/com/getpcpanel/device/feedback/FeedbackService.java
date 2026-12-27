@@ -45,6 +45,8 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec.LightState
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.integration.discord.DiscordChangedEvent;
 import com.getpcpanel.integration.discord.DiscordSelectionChangedEvent;
+import com.getpcpanel.integration.volume.command.CommandVolumeFocusMute;
+import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
 import com.getpcpanel.integration.volume.mutecolor.MuteStateResolver;
 import com.getpcpanel.profile.BankChangedEvent;
 import com.getpcpanel.profile.BaseLayerService;
@@ -707,11 +709,17 @@ public class FeedbackService {
         var state = actionState(serial, index, commands);
         var list = commands == null ? List.<Command>of() : commands.getCommands();
         var by = state == null
-                ? list.stream().filter(c -> c instanceof StateReadable r && r.stateSource() != null).findFirst() // its state is not known yet
+                ? list.stream().filter(FeedbackService::hasState).findFirst() // its state is not known now
                 : list.stream().filter(c -> actionState(serial, index, new Commands(List.of(c), null)) != null).findFirst();
         return by.map(c -> new OutputDefaultDto(OutputDefaultDto.Output.light, By.action, c, c instanceof StateReadable r ? r.stateSource() : null,
                          state == null ? null : state ? "on" : "off"))
                  .orElseGet(() -> new OutputDefaultDto(OutputDefaultDto.Output.light, By.pressed, null, null, null));
+    }
+
+    /** Whether an action's light follows a state once that is known: an app that isn't running is neither muted nor not. */
+    private static boolean hasState(Command command) {
+        return command instanceof CommandVolumeProcessMute || command instanceof CommandVolumeFocusMute
+                || command instanceof StateReadable readable && readable.stateSource() != null;
     }
 
     private OutputDefaultDto levelDefault(String serial, Profile profile, int index) {
