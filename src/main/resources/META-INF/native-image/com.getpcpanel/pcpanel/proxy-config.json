@@ -40,6 +40,7 @@
   {"interfaces": ["com.getpcpanel.integration.keyboard.platform.linux.MprisPlayer"]},
   {"interfaces": ["com.getpcpanel.integration.volume.overlay.KdeOsdService"]},
   {"interfaces": ["com.getpcpanel.integration.display.platform.linux.KdeScreenBrightness"]},
+  {"interfaces": ["com.getpcpanel.platform.process.GnomeFocusedWindow"]},
   {"interfaces": ["org.freedesktop.dbus.interfaces.DBus"]},
   {"interfaces": ["org.freedesktop.dbus.interfaces.Properties"]},
 

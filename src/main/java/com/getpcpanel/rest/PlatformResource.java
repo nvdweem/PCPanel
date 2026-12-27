@@ -1,5 +1,6 @@
 package com.getpcpanel.rest;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -12,9 +13,12 @@ import com.getpcpanel.device.provider.pcpanel.LinuxPanelAccess;
 import com.getpcpanel.platform.autostart.Autostart;
 import com.getpcpanel.platform.autostart.LinuxAutostart;
 import com.getpcpanel.platform.autostart.WindowsAutostart;
+import com.getpcpanel.platform.process.GnomeExtension;
 import com.getpcpanel.rest.SystemResource.ErrorDto;
 import com.getpcpanel.rest.model.dto.AutostartRequestDto;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
+import com.getpcpanel.rest.model.dto.GnomeFocusDto;
+import com.getpcpanel.rest.model.dto.GnomeFocusRequestDto;
 import com.getpcpanel.rest.model.dto.PanelAccessDto;
 import com.getpcpanel.rest.model.dto.PanelAllowDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
@@ -54,6 +58,8 @@ public class PlatformResource {
     @Inject NotificationWatch notificationWatch;
     /** Linux builds only. */
     @Inject Instance<LinuxSystemEventService> linuxSystemEvents;
+    /** Linux builds only. */
+    @Inject Instance<GnomeExtension> gnomeExtension;
 
     @ConfigProperty(name = "quarkus.application.version", defaultValue = "dev")
     String version;
@@ -144,6 +150,34 @@ public class PlatformResource {
             return Response.ok(registration().state()).build();
         } catch (Autostart.AutostartException e) {
             log.warn("Starting at login could not be changed: {}", e.getMessage());
+            return Response.status(Response.Status.CONFLICT).entity(new ErrorDto(e.getMessage())).build();
+        }
+    }
+
+    /** The GNOME Shell extension that tells PCPanel which app is in front; {@code supported} is false outside GNOME. */
+    @GET
+    @jakarta.ws.rs.Path("/gnome-focus")
+    public GnomeFocusDto gnomeFocus() {
+        return gnomeExtension.isResolvable() ? gnomeExtension.get().state() : new GnomeFocusDto(false, false, false, null);
+    }
+
+    /** Installs or removes that extension. 409 when that fails, with why. */
+    @PUT
+    @jakarta.ws.rs.Path("/gnome-focus")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response setGnomeFocus(GnomeFocusRequestDto request) {
+        if (!gnomeFocus().supported()) {
+            return Response.status(Response.Status.CONFLICT).entity(new ErrorDto("This is not a GNOME session")).build();
+        }
+        try {
+            if (request.installed()) {
+                gnomeExtension.get().install();
+            } else {
+                gnomeExtension.get().remove();
+            }
+            return Response.ok(gnomeFocus()).build();
+        } catch (IOException e) {
+            log.warn("The GNOME Shell extension could not be changed: {}", e.getMessage());
             return Response.status(Response.Status.CONFLICT).entity(new ErrorDto(e.getMessage())).build();
         }
     }

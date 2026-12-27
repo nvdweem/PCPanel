@@ -86,6 +86,21 @@
                            (valueChange)="autostart.set($event)"></pc-toggle>
               </div>
             }
+            @if (gnomeFocus.supported()) {
+              <div class="row">
+                <div class="row-text">
+                  <div class="row-label">Focused app on GNOME</div>
+                  <div class="row-sub">A small GNOME extension tells PCPanel, and only PCPanel, which app is in front. Focus volume and the other focused-app features use it.</div>
+                  @if (gnomeFocus.unavailable(); as note) {
+                    <div class="row-sub limit-note">{{ note }}</div>
+                  } @else if (gnomeFocus.waitsForLogin()) {
+                    <div class="row-sub limit-note">Log out and in again to start it.</div>
+                  }
+                </div>
+                <pc-toggle [value]="gnomeFocus.installed()" [disabled]="!gnomeFocus.installed() && !!gnomeFocus.unavailable()"
+                           (valueChange)="gnomeFocus.set($event)"></pc-toggle>
+              </div>
+            }
             <div class="row">
               <div class="row-text">
                 <div class="row-label">Lights off when locked or asleep</div>

@@ -865,6 +865,17 @@ export interface GlobalLightingSpec {
     supportedModes: string[];
 }
 
+export interface GnomeFocusDto {
+    installed: boolean;
+    running: boolean;
+    supported: boolean;
+    unavailable?: string;
+}
+
+export interface GnomeFocusRequestDto {
+    installed: boolean;
+}
+
 export interface HistoryDto {
     canRedo: boolean;
     canUndo: boolean;

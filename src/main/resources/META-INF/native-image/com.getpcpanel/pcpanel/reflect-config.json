@@ -55,6 +55,10 @@
     "allDeclaredMethods": true
   },
   {
+    "name": "com.getpcpanel.platform.process.GnomeFocusedWindow",
+    "allDeclaredMethods": true
+  },
+  {
     "name": "com.getpcpanel.integration.volume.overlay.KdeOsdService",
     "allDeclaredMethods": true
   },

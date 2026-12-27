@@ -14,6 +14,7 @@ import { PlatformService } from '../../services/platform.service';
 import { DebugService, DeviceTypeOverride, OsOverride } from '../../services/debug.service';
 import { UpdateService } from '../../services/update.service';
 import { AutostartService } from '../../services/autostart.service';
+import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { LightingTraceService } from '../../services/lighting-trace.service';
 import { DeviceStateService } from '../../services/device-state.service';
 import { HistoryService } from '../../services/history.service';
@@ -76,6 +77,7 @@ export class SettingsComponent {
   readonly debug = inject(DebugService);
   readonly updates = inject(UpdateService);
   readonly autostart = inject(AutostartService);
+  readonly gnomeFocus = inject(GnomeFocusService);
   readonly lightingTrace = inject(LightingTraceService);
   readonly state = inject(DeviceStateService);
   private readonly history = inject(HistoryService);

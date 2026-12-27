@@ -95,7 +95,7 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
   upstream prebuilt needs glibc 2.39) and is cache-keyed in CI on its own hash (compiled once per pin).
   The Linux job runs on **`ubuntu-22.04`** on purpose: every bundled ELF inherits the build host's glibc,
   and `packaging/linux/check-glibc.sh` (via `GLIBC_MAX` in the AppImage step) fails the build if anything
-  needs more than 2.35. `LinuxProcessHelper` prefers a `kdotool` sibling of its
+  needs more than 2.35. `LinuxProcessHelper` asks PCPanel's own extension on GNOME (see *Focused app on GNOME*), and prefers a `kdotool` sibling of its
   own binary over the `PATH` lookup; `xdotool` is only an optional non-KDE-X11 fallback (kdotool covers
   X11, so the two are never both required). Every kdotool call goes through `Kdotool.run`, one at a time: each loads a
   script into KWin, and overlapping calls lose theirs. Focus lookups asked for at the same time share one (`SharedLookup`),
@@ -578,6 +578,8 @@ optional platform beans with `Instance<T>` injection, and use `CdiHelper` to fet
 non-CDI code. On Linux many native calls degrade to a no-op `ISndCtrl`.
 
 **Monitor brightness (`integration/display/`):** `DisplayBrightness` is one build-OS bean per platform (`@DefaultBean` with no monitors on macOS). A monitor takes a tenth of a second or more per write, so `QueuedDisplayBrightness` writes on its own thread, newest level only, and keeps the levels it read for `level()`, which never waits (feedback and *no volume jumps* read it). Linux uses `org.kde.ScreenBrightness` (session bus) when Plasma is there, with the monitor's label as id because its bus names change between logins, else `ddcutil` VCP `10`; Windows uses dxva2. The ids differ from those of *Turn displays off*, so each has its own list (`/api/displays/brightness`, `/api/displays`).
+
+**Focused app on GNOME (`platform/process/Gnome*`, `src/main/resources/gnome-extension/`):** GNOME tells no ordinary program which window is in front, so PCPanel ships a GNOME Shell extension, installed only by the user (Settings → General, `PUT /api/platform/gnome-focus`; `GnomeExtension` writes it on the host and lists it in `enabled-extensions`, and GNOME loads it at the next login). It answers only the connection that owns the bus name `com.getpcpanel.PCPanel.Focus`, which `GnomeFocus` keeps while PCPanel runs, with the pid, the window class and, for a `steam_app_*` window only, the title. Keep titles and other callers out. A program of the same user can still claim that name while PCPanel is closed. A new GNOME version works only once it is in `metadata.json` and `GnomeExtension.NEWEST`; test it in a container with `gnome-shell --headless` (it needs a system bus with a `login1`, python-dbusmock's `logind` template will do, and the overview closed before a window gets the focus).
 
 **Default devices in an action:** a blank device id is the default output, `ISndCtrl.DEFAULT_INPUT` (`defaultInput`) the default
 microphone (*Device volume* and *Device mute*); `defaultDeviceOnEmpty` gives the device either stands for now.

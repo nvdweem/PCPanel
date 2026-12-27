@@ -44,6 +44,8 @@ import one.util.streamex.StreamEx;
 public class LinuxProcessHelper implements IProcessHelper {
     @Inject
     ProcessHelper processHelper;
+    @Inject
+    GnomeFocus gnome;
 
     @Override
     public OptionalInt foregroundPid() {
@@ -101,15 +103,44 @@ public class LinuxProcessHelper implements IProcessHelper {
 
     /** One resolution attempt across every tool, not shared with other callers. Also refreshes {@link #toolStatus}. */
     private Optional<ActiveWindow> resolveActiveWindow() {
-        var result = getActiveWindow(Tool.HyprCtl)
-                .or(() -> getActiveWindow(Tool.KDoTool))
-                .or(() -> getActiveWindow(Tool.XDoTool));
+        var result = gnomeWindow()
+                .or(() -> gnomeAnswered() ? Optional.empty() : desktopWindow());
         if (result.isPresent()) {
             focusFailures.resolved();
         } else if (!nothingIsFocused()) {
             warnFocusUnavailable();
         }
         return result;
+    }
+
+    private Optional<ActiveWindow> desktopWindow() {
+        return getActiveWindow(Tool.HyprCtl)
+                .or(() -> getActiveWindow(Tool.KDoTool))
+                .or(() -> getActiveWindow(Tool.XDoTool));
+    }
+
+    /** What the GNOME Shell extension said last; null outside GNOME. */
+    private volatile @Nullable GnomeFocus.Answer gnomeAnswer;
+
+    private Optional<ActiveWindow> gnomeWindow() {
+        if (!GnomeFocus.isSession()) {
+            return Optional.empty();
+        }
+        var answer = gnome.ask();
+        gnomeAnswer = answer;
+        return Optional.ofNullable(answer.window())
+                       .map(w -> new ActiveWindow(w.pid(), processName(w.pid()), flatpakAppId(w.pid()), w.windowClass(), w.title()));
+    }
+
+    /** Its answer that nothing is in front counts: xdotool on a Wayland session would name an XWayland window that isn't. */
+    private boolean gnomeAnswered() {
+        var answer = gnomeAnswer;
+        return answer != null && answer.answered();
+    }
+
+    private String gnomeDetail() {
+        var answer = gnomeAnswer;
+        return answer == null ? "not tried" : answer.detail();
     }
 
     /** {@link #toolStatus} value for a tool that did its job and reported that no window is focused. */
@@ -119,11 +150,11 @@ public class LinuxProcessHelper implements IProcessHelper {
      * Whether a tool answered the question and the answer was simply that nothing is focused. Resolving no
      * window then says nothing about the configuration, so it must not raise {@link #warnFocusUnavailable()}:
      * focus on an empty workspace or a layer surface (launcher, notification, lock screen) is normal. Only
-     * hyprctl distinguishes the two cases: it answers {@code {}}, while a silent kdotool/xdotool may equally
+     * hyprctl and the GNOME Shell extension distinguish the two cases: hyprctl answers {@code {}}, while a silent kdotool/xdotool may equally
      * mean the desktop refused.
      */
     private boolean nothingIsFocused() {
-        return NOTHING_FOCUSED.equals(toolStatus.get(Tool.HyprCtl));
+        return gnomeAnswered() || NOTHING_FOCUSED.equals(toolStatus.get(Tool.HyprCtl));
     }
 
     /** Whether kdotool ran without an error and named no window: on KDE that may just mean that none is focused. */
@@ -397,11 +428,10 @@ public class LinuxProcessHelper implements IProcessHelper {
 
     /**
      * Focus volume and the other focused-window features need a helper that can name the focused window.
-     * Three desktops can be served: KDE Plasma (kdotool, over KWin's D-Bus scripting API, on both Wayland
-     * and X11), Hyprland (hyprctl, over its own IPC socket) and any X11 session (xdotool). On the remaining
-     * Wayland sessions - GNOME above all - there is no API to use: GNOME's
-     * {@code org.gnome.Shell.Introspect} is allow-listed to the xdg-desktop-portal implementations, and
-     * wlroots exposes nothing equivalent. So this is a supported-configuration problem far more often than
+     * Four desktops can be served: KDE Plasma (kdotool, over KWin's D-Bus scripting API, on both Wayland
+     * and X11), Hyprland (hyprctl, over its own IPC socket), GNOME (PCPanel's own shell extension, see
+     * {@link GnomeExtension}, as {@code org.gnome.Shell.Introspect} is allow-listed to the xdg-desktop-portal
+     * implementations) and any X11 session (xdotool). The remaining Wayland sessions have no API to use. So this is a supported-configuration problem far more often than
      * an installation problem. Hyprland's is a compositor-specific API, not a Wayland protocol, so it says
      * nothing about wlroots compositors in general.
      *
@@ -416,8 +446,8 @@ public class LinuxProcessHelper implements IProcessHelper {
             lastNoToolWarnAt = now;
             log.warn("Could not resolve the focused window - focus volume and the focused-app features need it. "
                     + "{}. Tools: {}. Focused-window detection needs KDE Plasma (kdotool, bundled with the "
-                    + ".deb/AppImage/Flatpak), Hyprland (hyprctl) or an X11 session (xdotool); other Wayland "
-                    + "sessions such as GNOME expose no API for it. See pcpanel.app/linux.", describeSession(), describeTools());
+                    + ".deb/AppImage/Flatpak), Hyprland (hyprctl), GNOME (PCPanel's extension, Settings > General) "
+                    + "or an X11 session (xdotool). See pcpanel.app/linux.", describeSession(), describeTools());
         }
         if (kdotoolReportedNoWindow()) {
             focusFailures.inconclusive();
@@ -455,6 +485,7 @@ public class LinuxProcessHelper implements IProcessHelper {
             out.put(tool.tool + " command", tool.command());
             out.put(tool.tool + " result", toolStatus.getOrDefault(tool, "not tried"));
         }
+        out.put("GNOME extension", gnomeDetail());
         out.put("focused window", window.map(ActiveWindow::describe).orElse("could not be resolved"));
         // Own line, and labeled for what it is, so a reporter reviewing the zip before attaching it to a
         // public issue can see the window title rather than missing it inside a list of identifiers.
@@ -463,13 +494,14 @@ public class LinuxProcessHelper implements IProcessHelper {
     }
 
     /**
-     * The actionable half of {@link #focusDiagnostics()}. Which of the three cases applies is decided by the
+     * The actionable half of {@link #focusDiagnostics()}. Which of these cases applies is decided by the
      * session, because that is what decides whether anything <em>can</em> work:
      * <ul>
      *   <li>KDE Plasma — kdotool is the supported path and is bundled, so a failure here is a real fault and
      *       what kdotool printed is the useful part;</li>
      *   <li>Hyprland — hyprctl is the supported path and ships with the compositor, so a failure here is also
      *       a real fault;</li>
+     *   <li>GNOME — the shell extension is the supported path, and the user installs it;</li>
      *   <li>an X11 session on any other desktop — xdotool is the supported path, and it is not bundled, so
      *       "install it" is usually the answer;</li>
      *   <li>any other Wayland session — nothing can work, and saying so is kinder than an error that implies
@@ -501,12 +533,16 @@ public class LinuxProcessHelper implements IProcessHelper {
         if (StringUtils.containsIgnoreCase(desktop, "Hyprland")) {
             return "hyprctl could not read the focused window from Hyprland (" + hyprctlDetail + ").";
         }
+        if (StringUtils.containsIgnoreCase(desktop, "GNOME")) {
+            return "PCPanel's GNOME extension tells which app is in front. Switch it on in Settings > General under "
+                    + "Focused app on GNOME, then log out and in again.";
+        }
         if (StringUtils.isNotBlank(x11Display)) {
             return "xdotool could not read the focused window on this X11 session (" + xdotoolDetail
                     + "). Installing xdotool usually fixes this.";
         }
-        return "This is a " + desktop + " Wayland session. Only KDE Plasma (via kdotool), Hyprland (via hyprctl) "
-                + "and X11 sessions (via xdotool) let an application read the focused window, so the focused-app "
+        return "This is a " + desktop + " Wayland session. Only KDE Plasma (via kdotool), Hyprland (via hyprctl), "
+                + "GNOME (via PCPanel's extension) and X11 sessions (via xdotool) let an application read the focused window, so the focused-app "
                 + "features cannot work here.";
     }
 
@@ -524,6 +560,7 @@ public class LinuxProcessHelper implements IProcessHelper {
     private String describeTools() {
         return StreamEx.of(Tool.values())
                        .map(tool -> tool.tool + " -> " + toolStatus.getOrDefault(tool, "not tried"))
+                       .append("GNOME extension -> " + gnomeDetail())
                        .joining("; ");
     }
 

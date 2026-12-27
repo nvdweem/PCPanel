@@ -186,6 +186,8 @@ import com.getpcpanel.rest.model.dto.AutostartRequestDto;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
 import com.getpcpanel.rest.model.dto.LightingTraceRequestDto;
 import com.getpcpanel.rest.model.dto.LightingTraceStateDto;
+import com.getpcpanel.rest.model.dto.GnomeFocusDto;
+import com.getpcpanel.rest.model.dto.GnomeFocusRequestDto;
 import com.getpcpanel.rest.model.dto.PanelAccessDto;
 import com.getpcpanel.rest.model.dto.PanelAllowDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
@@ -650,6 +652,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         PlatformResource.PlatformInfo.class,
         AutostartStateDto.class,
         PlatformLimitsDto.class,
+        GnomeFocusDto.class,
+        GnomeFocusRequestDto.class,
         PanelAccessDto.class,
         PanelAllowDto.class,
         PanelAllowDto.Outcome.class,

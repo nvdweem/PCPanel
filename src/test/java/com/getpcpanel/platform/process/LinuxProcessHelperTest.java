@@ -130,8 +130,11 @@ class LinuxProcessHelperTest {
         assertTrue(LinuxProcessHelper.focusUnavailableReason("Hyprland", null, "not tried", "not tried", "hyprctl: exit 1 - no socket")
                                      .contains("no socket"), "on Hyprland, quote what hyprctl said");
 
-        var wayland = LinuxProcessHelper.focusUnavailableReason("GNOME", null, "not tried", "not tried", "not tried");
-        assertTrue(wayland.contains("GNOME"), wayland);
+        assertTrue(LinuxProcessHelper.focusUnavailableReason("ubuntu:GNOME", ":0", "not tried", "not tried", "not tried")
+                                     .contains("Focused app on GNOME"), "on GNOME, name the setting, also with XWayland's display");
+
+        var wayland = LinuxProcessHelper.focusUnavailableReason("sway", null, "not tried", "not tried", "not tried");
+        assertTrue(wayland.contains("sway"), wayland);
         assertTrue(wayland.contains("cannot work here"), "say it is unsupported rather than implying misconfiguration: " + wayland);
     }
 
