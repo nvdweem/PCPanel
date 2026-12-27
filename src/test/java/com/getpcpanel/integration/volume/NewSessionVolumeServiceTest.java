@@ -3,6 +3,9 @@ package com.getpcpanel.integration.volume;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -10,10 +13,11 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.commands.Commands;
@@ -35,6 +39,12 @@ import one.util.streamex.StreamEx;
 
 class NewSessionVolumeServiceTest {
     private final NewSessionVolumeService sut = new NewSessionVolumeService();
+
+    @BeforeEach
+    void setUp() {
+        sut.levels = new AppLevels();
+        sut.nanoTime = () -> 0;
+    }
 
     private static AudioSessionEvent event(String executable, String title) {
         return new AudioSessionEvent(new AudioSession(null, 1234, new File(executable), title, null, 1f, false), EventType.ADDED);
@@ -116,14 +126,14 @@ class NewSessionVolumeServiceTest {
     void storedFocusVolumeMatchesOnAnyIdentifier() {
         // The focused window reports "Zen"; the stream it produces is the binary "zen-bin".
         sut.handleFocusVolumeRequest("Zen", 0.42f);
-        assertEquals(Optional.of("zen"), sut.storedFocusTarget(event("zen-bin", "Zen").session()));
+        assertEquals(List.of("Zen"), focusTargets(event("zen-bin", "Zen")));
 
         // A Proton window is named after the game, its stream after the .exe.
         sut.handleFocusVolumeRequest("Deadlock", 0.42f);
-        assertEquals(Optional.of("deadlock"), sut.storedFocusTarget(event("deadlock.exe", "deadlock.exe").session()));
+        assertEquals(List.of("Deadlock"), focusTargets(event("deadlock.exe", "deadlock.exe")));
 
         // An unrelated stream must not pick up either stored volume.
-        assertEquals(Optional.empty(), sut.storedFocusTarget(event("mpv", "mpv").session()));
+        assertEquals(List.of(), focusTargets(event("mpv", "mpv")));
     }
 
     /** The setting decides for every app; an app in the exception list gets the opposite. */
@@ -259,5 +269,134 @@ class NewSessionVolumeServiceTest {
         assertTrue(sut.namedByRole(appSounds));
         assertTrue(sut.onNewAudioSession(new AudioSessionEvent(appSounds, EventType.ADDED)));
         assertEquals(List.of(CommandSetDialValue.class), triggered);
+    }
+
+    private List<String> focusTargets(AudioSessionEvent event) {
+        return StreamEx.of(sut.levels.restoring(event.session(), AppLevels.Level::focus)).map(AppLevels.Level::app).toList();
+    }
+
+    /** What reached the audio backend, as "app@level"; {@code replays} counts the dials that were run again instead. */
+    private final List<String> set = new ArrayList<>();
+    private int replays;
+
+    private void controlledBy(boolean forceVolume, CommandVolumeProcess... commands) {
+        set.clear();
+        replays = 0;
+        var s = new Save();
+        s.setForceVolume(forceVolume);
+        s.setNewAppsAtDialLevel(true);
+        sut.save = new SaveService() {
+            @Override
+            public Save get() {
+                return s;
+            }
+        };
+        sut.sndCtrl = mock(ISndCtrl.class);
+        doAnswer(i -> set.add(i.getArgument(0) + "@" + i.getArgument(2))).when(sut.sndCtrl).setProcessVolume(any(), any(), anyFloat());
+        sut.devices = new DeviceHolder() {
+            @Override
+            public <T extends Command> boolean hasCommandsOf(Class<T> clazz, Predicate<T> filter) {
+                return StreamEx.of(commands).select(clazz).anyMatch(filter);
+            }
+
+            @Override
+            public <T extends Command> void triggerCommandsOf(Class<T> clazz, Function<EntryStream<DeviceAndDial, T>, EntryStream<DeviceAndDial, T>> chain, boolean initial) {
+                replays++;
+            }
+        };
+    }
+
+    private static class Stream extends AudioSession {
+        Stream(int pid, float volume) {
+            super(null, pid, new File("firefox"), "Firefox", null, volume, false);
+        }
+
+        Stream at(float volume) {
+            setVolumeNoTrigger(volume);
+            return this;
+        }
+    }
+
+    /** Two controls set Firefox; each skip in a video starts a new stream, which gets the level of the one used last. */
+    @Test
+    void aNewStreamGetsTheLevelOfTheControlUsedLast() {
+        controlledBy(false, binding("", "firefox"), binding("", "Firefox"));
+        sut.levels.set(List.of("firefox"), "", 0.8f);
+        sut.levels.set(List.of("Firefox"), "", 0.2f);
+
+        assertTrue(sut.onNewAudioSession(new AudioSessionEvent(new Stream(1, 1f), EventType.ADDED)));
+
+        assertEquals(List.of("Firefox@0.2"), set);
+        assertEquals(0, replays, "no control is run again: the other one stands at another level");
+    }
+
+    @Test
+    void theFocusDialCountsWhenItWasUsedLast() {
+        controlledBy(false, binding("", "firefox"));
+        sut.levels.set(List.of("firefox"), "", 0.8f);
+        sut.handleFocusVolumeRequest("/usr/lib/firefox/firefox", 0.3f);
+
+        sut.onNewAudioSession(new AudioSessionEvent(new Stream(1, 1f), EventType.ADDED));
+
+        assertEquals(List.of("firefox@0.3"), set);
+    }
+
+    @Test
+    void anAppWithoutAControlAnymoreKeepsItsOwnLevel() {
+        controlledBy(false);
+        sut.levels.set(List.of("firefox"), "", 0.8f);
+
+        assertFalse(sut.onNewAudioSession(new AudioSessionEvent(new Stream(1, 1f), EventType.ADDED)));
+        assertEquals(List.of(), set);
+    }
+
+    @Test
+    void aControlThatSetNothingYetIsRunAgain() {
+        controlledBy(false, binding("", "firefox"));
+
+        assertTrue(sut.onNewAudioSession(new AudioSessionEvent(new Stream(1, 1f), EventType.ADDED)));
+        assertEquals(1, replays);
+    }
+
+    /** Firefox sets a new stream to 100% itself, right after PCPanel gave it its level; later it is the user's change. */
+    @Test
+    void theVolumeAnAppSetsWhileItsStreamStartsIsPutBackAlsoWithoutForceVolume() {
+        controlledBy(false, binding("", "firefox"));
+        sut.levels.set(List.of("firefox"), "", 0.2f);
+        var stream = new Stream(1, 1f);
+        sut.onNewAudioSession(new AudioSessionEvent(stream, EventType.ADDED));
+        set.clear();
+
+        assertFalse(sut.onNewAudioSession(new AudioSessionEvent(stream.at(0.2f), EventType.CHANGED)), "Windows reporting PCPanel's own change");
+        assertTrue(sut.onNewAudioSession(new AudioSessionEvent(stream.at(1f), EventType.CHANGED)));
+        assertEquals(List.of("firefox@0.2"), set);
+
+        sut.nanoTime = () -> TimeUnit.SECONDS.toNanos(2);
+        assertFalse(sut.onNewAudioSession(new AudioSessionEvent(stream.at(1f), EventType.CHANGED)), "changed in the mixer");
+    }
+
+    @Test
+    void forceVolumePutsBackTheVolumeAStreamStartedWith() {
+        controlledBy(true, binding("", "firefox"));
+        sut.levels.set(List.of("firefox"), "", 0.2f);
+        var stream = new Stream(1, 1f);
+        sut.onNewAudioSession(new AudioSessionEvent(stream, EventType.ADDED));
+        set.clear();
+
+        sut.nanoTime = () -> TimeUnit.SECONDS.toNanos(2);
+        assertTrue(sut.onNewAudioSession(new AudioSessionEvent(stream.at(1f), EventType.CHANGED)));
+        assertEquals(List.of("firefox@0.2"), set);
+    }
+
+    /** Setting the whole app would also reach the process that was given a level of its own after it. */
+    @Test
+    void aLaterLevelForOneProcessOfTheAppIsKept() {
+        controlledBy(false, binding("", "firefox"));
+        sut.levels.set(List.of("firefox"), "", 0.2f);
+        sut.levels.set(List.of("firefox|audio", "spotify"), "", 0.9f);
+
+        sut.onNewAudioSession(new AudioSessionEvent(new Stream(1, 1f), EventType.ADDED));
+
+        assertEquals(List.of("firefox@0.2", "firefox|audio@0.9"), set);
     }
 }

@@ -33,6 +33,18 @@ class WindowsAudioDeviceSessionsTest {
         assertEquals(0, device.getSessions().size(), "the last pointer went away, so the session should be gone");
     }
 
+    /** What is kept per session (its last volume, for force volume) must be found again while Windows adds handles to it. */
+    @Test
+    void aSessionKeepsItsKeyWhenItGetsAnotherPointer() {
+        var device = device();
+        device.addSession(1L, PID, "chrome.exe", "Chrome", null, 1f, false);
+        var key = device.getSessions().get(PID).key();
+
+        device.addSession(2L, PID, "chrome.exe", "Chrome", null, 0.5f, false);
+
+        assertEquals(key, device.getSessions().get(PID).key());
+    }
+
     @Test
     void concurrentAddAndRemoveOnOnePidLeaveNothingBehind() throws Exception {
         var device = device();

@@ -11,6 +11,7 @@ import com.getpcpanel.commands.meta.CommandCategory;
 import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.getpcpanel.integration.volume.AppLevels;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.integration.volume.platform.AppRef;
@@ -53,7 +54,9 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
         if (!context.initial() && unMuteOnVolumeChange) {
             snd.muteProcesses(new HashSet<>(targets), MuteType.unmute);
         }
-        snd.setProcessesVolume(targets, device, context.dial().getValue(this, 0, 1));
+        var level = context.dial().getValue(this, 0, 1);
+        CdiHelper.getBean(AppLevels.class).set(processName, device, level);
+        snd.setProcessesVolume(targets, device, level);
     }
 
     /** The level of the apps it names; unknown for an app group, which has no single level. */

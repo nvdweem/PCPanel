@@ -79,6 +79,11 @@ public class AudioSession {
         return null;
     }
 
+    /** Tells this session from every other one, and stays the same while it lives (what {@link #equals} compares can change). */
+    public Object key() {
+        return Arrays.asList(pid, deviceId());
+    }
+
     /** Whether the session sends sound right now, where the platform can tell without metering it; false otherwise. */
     public boolean playing() {
         return false;

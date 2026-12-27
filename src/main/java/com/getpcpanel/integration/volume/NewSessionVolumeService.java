@@ -1,9 +1,9 @@
 package com.getpcpanel.integration.volume;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
@@ -26,8 +26,8 @@ import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
 
 /**
- * Gives an app that starts playing sound the level of the control that names it: an App-volume binding, or the
- * focus dial's last level for that app. On by default on Linux, where a new stream starts at the sink's default;
+ * Gives an app that starts playing sound the level PCPanel last gave it ({@link AppLevels}), or else that of the control
+ * that names it. Browsers start a new stream on every skip in a video. On by default on Linux, where a new stream starts at the sink's default;
  * off by default on Windows, which restores each app's own volume. Apps in the exception list get the opposite.
  */
 @Log4j2
@@ -35,27 +35,34 @@ import one.util.streamex.StreamEx;
 class NewSessionVolumeService implements IFocusRedirector {
     /** Below a step of the hardware's 0-255 range: a volume read back after setting it can differ by rounding. */
     private static final float VOLUME_EPSILON = 0.002f;
+    /** An app may set a volume of its own right after its session starts, as Firefox does; that is part of starting. */
+    private static final long STARTING_NANOS = TimeUnit.SECONDS.toNanos(1);
 
     @Inject DeviceHolder devices;
     @Inject SaveService save;
     @Inject ISndCtrl sndCtrl;
+    @Inject AppLevels levels;
+    LongSupplier nanoTime = System::nanoTime;
 
-    private final Map<String, Float> storedFocusAppVolume = new HashMap<>();
-    /** The volume each session last had, so force volume reacts to a changed volume only. */
-    private final Map<String, Float> lastVolumes = new ConcurrentHashMap<>();
+    /** The volume each session (by its key) last had, so force volume reacts to a changed volume only. */
+    private final Map<Object, Float> lastVolumes = new ConcurrentHashMap<>();
+    /** When each session (by its key) started. */
+    private final Map<Object, Long> startedAt = new ConcurrentHashMap<>();
 
     @Override
     public boolean handleFocusVolumeRequest(String targetProcess, float volume) {
-        if (targetProcess != null) {
-            storedFocusAppVolume.put(StringUtils.lowerCase(targetProcess), volume);
-        }
+        levels.setFocused(targetProcess, volume);
         return false;
     }
 
     public boolean onNewAudioSession(@Observes AudioSessionEvent event) {
         if (event.eventType() == EventType.REMOVED) {
-            lastVolumes.remove(key(event.session()));
+            lastVolumes.remove(event.session().key());
+            startedAt.remove(event.session().key());
             return false;
+        }
+        if (event.eventType() == EventType.ADDED) {
+            startedAt.put(event.session().key(), nanoTime.getAsLong());
         }
         var volumeChanged = volumeChanged(event.session());
         // Force volume: a session that changed its volume gets its control's level back. Only the volume counts:
@@ -63,8 +70,9 @@ class NewSessionVolumeService implements IFocusRedirector {
         // otherwise be re-applied forever.
         // A volume PCPanel just set itself comes along with a mute of the app at the same moment; forcing it would put
         // back the level of another control for the same app.
-        var forced = event.eventType() == EventType.CHANGED && save.get().isForceVolume() && volumeChanged && !sndCtrl.isOwnVolume(event.session());
-        if (event.eventType() != EventType.ADDED && !forced) {
+        var changedByApp = event.eventType() == EventType.CHANGED && volumeChanged && !sndCtrl.isOwnVolume(event.session());
+        var forced = changedByApp && save.get().isForceVolume();
+        if (event.eventType() != EventType.ADDED && !forced && !(changedByApp && isStarting(event.session()))) {
             return false;
         }
 
@@ -74,25 +82,35 @@ class NewSessionVolumeService implements IFocusRedirector {
             return false;
         }
 
-        var exe = session.executable().getName();
-        var applied = triggerCommandVolumeProcessIfAvailable(event, exe) || triggerStoredFocusAppVolume(session);
-        if (applied && forced) {
-            // Linux does not report PCPanel's own write back, so the volume recorded here would stay at the one the
-            // app was moved to, and moving it to that same volume again would not count as a change. Forget it: the
-            // next volume seen is a change (on Windows, which does report it, that is one more write of the same level).
-            lastVolumes.remove(key(session));
+        var direct = hasAppVolume(event);
+        var atLevel = hasAppVolumeAtLevel(event);
+        var restoring = levels.restoring(session, l -> l.focus() || direct || atLevel);
+        if (!restoring.isEmpty()) {
+            restoring.forEach(l -> sndCtrl.setProcessVolume(l.app(), l.device(), l.volume()));
+            // Linux does not report PCPanel's own write back: record it here, so the app going to the volume it had before
+            // counts as a change. On Windows, which does report it, that report is then no change.
+            lastVolumes.put(session.key(), restoring.get(0).volume());
+            return true;
         }
-        return applied;
+        if (!direct && !atLevel) {
+            return false;
+        }
+        replay(event, direct, atLevel);
+        if (forced) {
+            lastVolumes.remove(session.key()); // the level is set later, by the controls; the next volume seen is a change
+        }
+        return true;
+    }
+
+    private boolean isStarting(AudioSession session) {
+        var started = startedAt.get(session.key());
+        return started != null && nanoTime.getAsLong() - started < STARTING_NANOS;
     }
 
     /** Records the session's volume; returns whether it differs from the last one seen (or is the first). */
     boolean volumeChanged(AudioSession session) {
-        var previous = lastVolumes.put(key(session), session.volume());
+        var previous = lastVolumes.put(session.key(), session.volume());
         return previous == null || Math.abs(previous - session.volume()) > VOLUME_EPSILON;
-    }
-
-    private static String key(AudioSession session) {
-        return session.pid() + "|" + session.executable();
     }
 
     /** Whether this session takes its control's level: the setting, inverted for the apps listed as exceptions. */
@@ -118,38 +136,20 @@ class NewSessionVolumeService implements IFocusRedirector {
         return StreamEx.of(atLevel.nestedCommands()).flatCollection(Commands::cmds).select(CommandVolumeProcess.class);
     }
 
-    /**
-     * Re-applies the volume the focus dial last set for this app. The stored key is whatever identified the focused
-     * window ({@code ActiveWindow.primaryIdentifier}: a Flatpak id, process, window class or window name), which is
-     * rarely the stream's executable name - so the session is matched against it with {@link AudioSession#matches}
-     * rather than by an exact name lookup, and that same key is handed to
-     * {@link ISndCtrl#setProcessVolume} so every stream of the app is covered.
-     */
-    private boolean triggerStoredFocusAppVolume(AudioSession session) {
-        return storedFocusTarget(session)
-                .map(target -> {
-                    sndCtrl.setProcessVolume(target, null, storedFocusAppVolume.get(target));
-                    return true;
-                })
-                .orElse(false);
+    private boolean hasAppVolume(AudioSessionEvent event) {
+        return devices.hasCommandsOf(CommandVolumeProcess.class, c -> isProcessAndDevice(event, c));
     }
 
-    /** The stored focus identifier this session answers to, if the focus dial has set a volume for it. */
-    Optional<String> storedFocusTarget(AudioSession session) {
-        return StreamEx.ofKeys(storedFocusAppVolume).findFirst(session::matches);
+    private boolean hasAppVolumeAtLevel(AudioSessionEvent event) {
+        return devices.hasCommandsOf(CommandSetDialValue.class, c -> appVolumesIn(c).anyMatch(v -> isProcessAndDevice(event, v)));
     }
 
     /**
      * Replays the dials whose App volume actions name the session, directly or inside a "Run dial actions at a level"
      * (which holds the session at its own level rather than the dial's).
      */
-    private boolean triggerCommandVolumeProcessIfAvailable(AudioSessionEvent event, String exe) {
-        var direct = devices.hasCommandsOf(CommandVolumeProcess.class, c -> isProcessAndDevice(event, c));
-        var atLevel = devices.hasCommandsOf(CommandSetDialValue.class, c -> appVolumesIn(c).anyMatch(v -> isProcessAndDevice(event, v)));
-        if (!direct && !atLevel) {
-            return false;
-        }
-        log.debug("New session [{}]: applying direct process control", exe);
+    private void replay(AudioSessionEvent event, boolean direct, boolean atLevel) {
+        log.debug("New session [{}]: applying direct process control", event.session().executable().getName());
         // As a sync, not a turn of the control: "no volume jumps" must not hold back the level being restored or
         // forced, and no overlay pops up for it.
         if (direct) {
@@ -158,7 +158,6 @@ class NewSessionVolumeService implements IFocusRedirector {
         if (atLevel) {
             devices.triggerCommandsOf(CommandSetDialValue.class, s -> s.filterValues(c -> appVolumesIn(c).anyMatch(v -> isProcessAndDevice(event, v))), true);
         }
-        return true;
     }
 
     /**
@@ -173,8 +172,6 @@ class NewSessionVolumeService implements IFocusRedirector {
         if (c.getProcessName().stream().noneMatch(session::matches)) {
             return false;
         }
-        // Blank is every output device; a chosen one only its own sessions (where the platform knows a session's device).
-        var deviceId = c.getDevice();
-        return StringUtils.isBlank(deviceId) || "*".equals(deviceId) || session.deviceId() == null || deviceId.equals(session.deviceId());
+        return AppLevels.onDevice(c.getDevice(), session);
     }
 }

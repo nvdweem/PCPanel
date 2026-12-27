@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.command.DialAction.DialActionParameters;
+import com.getpcpanel.integration.volume.AppLevels;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.MuteType;
@@ -32,6 +33,7 @@ class CommandVolumeProcessBatchTest {
         try (var cdi = mockStatic(CdiHelper.class)) {
             cdi.when(() -> CdiHelper.getBean(ISndCtrl.class)).thenReturn(snd);
             cdi.when(() -> CdiHelper.getBean(EverythingElse.class)).thenReturn(groups);
+            cdi.when(() -> CdiHelper.getBean(AppLevels.class)).thenReturn(new AppLevels());
             command.execute(new DialActionParameters("panel", initial, dial));
         }
 

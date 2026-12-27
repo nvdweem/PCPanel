@@ -31,6 +31,12 @@ class PulseAudioAudioSession extends AudioSession {
     /** Paused: the app holds the stream but sends nothing (PulseAudio's "Corked"). */
     @EqualsAndHashCode.Exclude private boolean corked;
 
+    /** The stream's index: an app can have several streams, and one can move to another output. */
+    @Override
+    public Object key() {
+        return index;
+    }
+
     public PulseAudioAudioSession(Event<Object> eventBus, int index, int pid, File executable, String title, String icon, float volume, boolean muted, @Nullable String portalAppId) {
         this(eventBus, index, pid, executable, title, icon, volume, muted, portalAppId, null);
     }
