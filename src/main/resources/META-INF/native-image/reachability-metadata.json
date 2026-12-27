@@ -13,51 +13,6 @@
       "type": "char[]"
     },
     {
-      "type": "com.fasterxml.jackson.core.ObjectCodec"
-    },
-    {
-      "type": "com.fasterxml.jackson.core.TreeCodec"
-    },
-    {
-      "type": "com.fasterxml.jackson.core.Versioned"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.ObjectMapper"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.deser.BeanDeserializerModifier[]"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.deser.Deserializers[]"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.deser.KeyDeserializers[]"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.deser.ValueInstantiators[]"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.exc.InvalidDefinitionException"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.exc.MismatchedInputException"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.ext.Java7SupportImpl",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.ser.BeanSerializerModifier[]"
-    },
-    {
-      "type": "com.fasterxml.jackson.databind.ser.Serializers[]"
-    },
-    {
       "type": "com.getpcpanel.Json"
     },
     {
@@ -4566,7 +4521,7 @@
         {
           "name": "setResult",
           "parameterTypes": [
-            "com.fasterxml.jackson.databind.JsonNode"
+            "tools.jackson.databind.JsonNode"
           ]
         }
       ]
@@ -5186,12 +5141,6 @@
       ]
     },
     {
-      "type": "io.quarkus.jackson.ObjectMapperCustomizer"
-    },
-    {
-      "type": "io.quarkus.jackson.customizer.RegisterSerializersAndDeserializersCustomizer"
-    },
-    {
       "type": "io.quarkus.jackson.runtime.ConfigurationCustomizer"
     },
     {
@@ -5218,12 +5167,6 @@
     },
     {
       "type": "io.quarkus.jackson.runtime.JacksonSupport"
-    },
-    {
-      "type": "io.quarkus.jackson.runtime.ObjectMapperProducer"
-    },
-    {
-      "type": "io.quarkus.jackson.runtime.VertxHybridPoolObjectMapperCustomizer"
     },
     {
       "type": "io.quarkus.rest.runtime.__QuarkusInit",
@@ -9318,6 +9261,24 @@
     },
     {
       "type": "sun.util.resources.cldr.CalendarData"
+    },
+    {
+      "type": "tools.jackson.databind.JacksonSerializable"
+    },
+    {
+      "type": "tools.jackson.databind.ObjectMapper"
+    },
+    {
+      "type": "tools.jackson.databind.deser.Deserializers[]"
+    },
+    {
+      "type": "tools.jackson.databind.deser.KeyDeserializers[]"
+    },
+    {
+      "type": "tools.jackson.databind.deser.ValueInstantiators[]"
+    },
+    {
+      "type": "tools.jackson.databind.ser.Serializers[]"
     },
     {
       "type": {

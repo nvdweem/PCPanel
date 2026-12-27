@@ -28,7 +28,7 @@ bridge, integrations) lives in [CLAUDE.md](CLAUDE.md).
 ## Prerequisites
 
 - **Java 25.** A standard JDK 25 is enough for JVM-mode development. **Native** builds require
-  **GraalVM CE 25**.
+  **GraalVM CE 25** (25.0.4 or newer for the native image).
 - The Maven wrapper (`./mvnw` / `mvnw.cmd`) — no separate Maven install needed.
 - **Node.js** is only needed if you want to run the Angular dev server standalone; otherwise Quinoa
   manages it for you during `quarkus:dev`.
@@ -131,7 +131,7 @@ done | sort -rn | head
 
 ### On macOS
 
-Building the native image requires [GraalVM CE 25](https://www.graalvm.org/) and the Xcode command-line
+Building the native image requires [GraalVM CE 25.0.4 or newer](https://www.graalvm.org/) and the Xcode command-line
 tools. Builds are single-architecture — build on the architecture you want to ship.
 
 ```shell

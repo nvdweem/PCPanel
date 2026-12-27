@@ -31,7 +31,9 @@ native builds; the `JAVAFX_HOME` instructions in CONTRIBUTING.md are stale — J
 
 JDKs live under `~/.jdks` (IntelliJ's default). If `JAVA_HOME` is unset, point it at the GraalVM 25
 install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
-(`~/.jdks/liberica-full-21.x` is also present but too old — Java 25 is required).
+(`~/.jdks/liberica-full-21.x` is also present but too old — Java 25 is required). A native image needs GraalVM 25.0.4 or
+newer (Quarkus 4 refuses older ones); tests and dev mode run on any 25. CI takes GraalVM CE's newest 25, and Liberica NIK
+on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 
 ```bash
 ./mvnw quarkus:dev          # dev mode: backend on :7654, Quinoa runs Angular dev server on :4200 with live reload

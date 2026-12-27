@@ -11,7 +11,7 @@
 name: Rebuild macOS .dmg for a release
 env:
   GRAALVM_VERSION: '25i-latest'   # keep in sync with build-and-release.yml
-  JAVA_VERSION: '25'               # Intel macOS only: GraalVM CE's last x64 macOS build is 25.0.1
+  JAVA_VERSION: '25'               # Intel macOS only, with Liberica NIK: GraalVM CE's last x64 macOS build is 25.0.1 and Quarkus needs 25.0.4
 
 on:
   workflow_dispatch:
@@ -58,7 +58,7 @@ jobs:
         with:
           version: ${{ inputs.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
           java-version: ${{ inputs.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
-          distribution: 'graalvm-community'
+          distribution: ${{ inputs.runner == 'macos-15-intel' && 'liberica' || 'graalvm-community' }}
 
       - name: Cache Maven repository
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

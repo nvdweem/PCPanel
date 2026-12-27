@@ -17,7 +17,7 @@
 name: Build & Release
 env:
   GRAALVM_VERSION: '25i-latest'   # GraalVM CE 25's newest innovation release: JDK 25 patches ship only there
-  JAVA_VERSION: '25'               # Intel macOS only: GraalVM CE's last x64 macOS build is 25.0.1, innovation releases have none
+  JAVA_VERSION: '25'               # Intel macOS only, with Liberica NIK: GraalVM CE's last x64 macOS build is 25.0.1 and Quarkus needs 25.0.4
 
 # Releasing is triggered by a TAG, and the tag IS the version — nothing in the working tree
 # carries a release version. That is deliberate: when a maintenance line (releases/2.0) never edits
@@ -791,7 +791,7 @@ jobs:
         with:
           version: ${{ matrix.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
           java-version: ${{ matrix.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
-          distribution: 'graalvm-community'
+          distribution: ${{ matrix.runner == 'macos-15-intel' && 'liberica' || 'graalvm-community' }}
 
       # See the Windows job. runner.arch keeps the Apple Silicon and Intel legs apart.
       - name: Cache Maven repository
