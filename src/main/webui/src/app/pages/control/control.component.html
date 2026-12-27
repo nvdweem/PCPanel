@@ -238,6 +238,9 @@
                       <pc-icon [name]="expanded() === key ? 'chevron-up' : 'chevron-down'" [size]="14" [strokeWidth]="2.5" class="chev"></pc-icon>
                       <button class="del" title="Remove" aria-label="Remove this action" (click)="$event.stopPropagation(); removeCommand(slot, i)"><pc-icon name="trash" [size]="14"></pc-icon></button>
                     </div>
+                    @if (expanded() !== key && gnomeFocus.problemFor(cmd._type)) {
+                      <div class="ai-problem">{{ gnomeFocus.problemFor(cmd._type) }}</div>
+                    }
                     @if (expanded() === key && defFor(cmd)) {
                       <div class="ai-body">
                         <pc-command-fields [def]="defFor(cmd)!" [command]="cmd" (commandChange)="updateCommand(slot, i, $event)" [slotKind]="kindOf(slot)"

@@ -22,6 +22,7 @@ import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.program.command.CommandEndProgram;
 import com.getpcpanel.integration.output.command.CommandHttpRequest;
 import com.getpcpanel.integration.clipboard.command.CommandSetClipboard;
+import com.getpcpanel.integration.display.command.CommandDisplayBrightness;
 import com.getpcpanel.integration.display.command.CommandDisplaysOff;
 import com.getpcpanel.integration.display.rest.dto.DisplayDto;
 import com.getpcpanel.integration.webui.command.CommandOpenWebUi;
@@ -185,6 +186,8 @@ import com.getpcpanel.rest.model.dto.AutostartRequestDto;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
 import com.getpcpanel.rest.model.dto.LightingTraceRequestDto;
 import com.getpcpanel.rest.model.dto.LightingTraceStateDto;
+import com.getpcpanel.rest.model.dto.GnomeFocusDto;
+import com.getpcpanel.rest.model.dto.GnomeFocusRequestDto;
 import com.getpcpanel.rest.model.dto.PanelAccessDto;
 import com.getpcpanel.rest.model.dto.PanelAllowDto;
 import com.getpcpanel.rest.model.dto.PlatformLimitsDto;
@@ -318,6 +321,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandMedia.class,
         VolumeButton.class,
         CommandSetClipboard.class,
+        CommandDisplayBrightness.class,
         CommandDisplaysOff.class,
         CommandOpenWebUi.class,
         CommandNoOp.class,
@@ -648,6 +652,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         PlatformResource.PlatformInfo.class,
         AutostartStateDto.class,
         PlatformLimitsDto.class,
+        GnomeFocusDto.class,
+        GnomeFocusRequestDto.class,
         PanelAccessDto.class,
         PanelAllowDto.class,
         PanelAllowDto.Outcome.class,

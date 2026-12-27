@@ -84,6 +84,8 @@ public class Save {
     private boolean visualizerWhileLocked;
     /** While the lights are off for a lock or screens off (not sleep), notification lights keep showing on them. */
     private boolean notificationLightsWhileLocked;
+    /** Lets PCPanel read the titles of all windows on a Linux desktop that lists them (GNOME, KDE Plasma), for window-title notifications. */
+    private boolean windowTitles;
     private Long dblClickInterval = 500L;
     /** "No volume jumps" for knobs / sliders: after their target changed elsewhere, wait until the control reaches it. */
     private boolean softTakeoverKnobs;

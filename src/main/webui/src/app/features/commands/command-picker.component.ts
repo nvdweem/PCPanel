@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { CommandDef, CommandKind } from './command-catalog';
 import { COMMAND_ROWS, CommandRow } from './command-rows';
+import { PlatformService } from '../../services/platform.service';
 import { GroupStatusService } from './group-status.service';
 import { IntegrationDataService } from './integration-data.service';
 import { ListFrame, ListRow, RowListComponent } from './row-list.component';
@@ -35,6 +36,7 @@ export interface OtherSlot {
 export class CommandPickerComponent {
   private readonly integrations = inject(IntegrationDataService);
   private readonly status = inject(GroupStatusService);
+  private readonly platform = inject(PlatformService);
 
   /** Which control slot the picker is choosing for: 'dial' (rotate) or 'button' (press / nested action). */
   readonly kind = input.required<CommandKind>();
@@ -81,8 +83,8 @@ export class CommandPickerComponent {
     return { title, label: title, sub: dial ? 'Open a button to add them there' : 'Open a knob or slider to add them there' };
   });
 
-  private listed(kind: CommandKind): CommandRow[] {
-    return COMMAND_ROWS[kind].filter(r => this.status.lists(r.group)).flatMap(r => r.def.type === 'streamdeck.action' ? this.deckRows(r) : [r]);
+  private listed(kind: CommandKind): (CommandRow & ListRow)[] {
+    return COMMAND_ROWS[kind].filter(r => this.status.lists(r.group)).flatMap(r => r.def.type === 'streamdeck.action' ? this.deckRows(r) : r.def.type === 'display.brightness' && this.platform.os() === 'mac' ? [{ ...r, unsupported: true }] : [r]);
   }
 
   /** The keys on the MCP Deck in place of the one row that presses them; that row itself while there are none. */

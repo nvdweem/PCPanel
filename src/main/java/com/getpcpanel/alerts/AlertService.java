@@ -191,6 +191,11 @@ public class AlertService implements IOverrideColorProviderProvider {
         wake(thread);
     }
 
+    void onFlashEnded(@Observes TaskbarFlashEndedEvent event) {
+        state.onFlashEnded(event.exe());
+        wake(thread);
+    }
+
     void onFocus(@Observes WindowFocusChangedEvent event) {
         state.onFocus(event.application());
         wake(thread);
@@ -375,6 +380,11 @@ public class AlertService implements IOverrideColorProviderProvider {
                 LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(wait));
             }
         }
+    }
+
+    /** Whether a switched-on alert waits for this. */
+    public boolean waitsFor(AlertTrigger trigger) {
+        return state.hasTrigger(trigger);
     }
 
     private void pollTitles() {

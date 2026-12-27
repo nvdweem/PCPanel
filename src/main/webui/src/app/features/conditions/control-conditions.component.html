@@ -44,9 +44,8 @@
 
   @if (notificationsNote(); as note) {
     <div class="pc-hint">{{ note }}</div>
-  } @else if (linuxWindows()) {
-    <div class="pc-hint">On Linux a taskbar flash is a window asking for attention, and window titles are read from the same windows. That works on X11, and on Wayland for apps that run
-      through XWayland (Electron apps such as Discord usually do).</div>
+  } @else if (linuxWindows(); as note) {
+    <div class="pc-hint">{{ note }}@if (platform.listsWindows()) { <a class="hint-link" routerLink="/settings/general">Open settings</a> }</div>
   }
 
   <div class="blocks" cdkDropListGroup>

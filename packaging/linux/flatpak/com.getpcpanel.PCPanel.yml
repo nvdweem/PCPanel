@@ -64,6 +64,10 @@ finish-args:
   # The volume overlay is KDE Plasma's own OSD (org.kde.osdService on plasmashell). Without this the proxy
   # hides plasmashell, so the overlay concludes there is no supported desktop and stays off.
   - --talk-name=org.kde.plasmashell
+  # PCPanel's own GNOME Shell extension names the focused window there
+  - --talk-name=com.getpcpanel.FocusedWindow
+  # Monitor brightness goes through KDE Plasma's own brightness service
+  - --talk-name=org.kde.ScreenBrightness
   # Sleep, resume, lock and unlock come from systemd-logind on the system bus ("Lights off when locked or
   # asleep"). Without this the sandbox has no system bus at all.
   - --system-talk-name=org.freedesktop.login1

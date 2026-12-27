@@ -1,0 +1,8 @@
+{
+  "uuid": "focused-window@pcpanel.app",
+  "name": "PCPanel focused app",
+  "description": "Tells PCPanel, and no other program, which app is in front, for its focused-app volume.",
+  "url": "https://pcpanel.app/linux/#gnome",
+  "version-name": "1",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

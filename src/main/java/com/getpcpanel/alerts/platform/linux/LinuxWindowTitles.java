@@ -12,16 +12,18 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.alerts.WindowTitles;
 import com.getpcpanel.platform.LinuxBuild;
+import com.getpcpanel.platform.process.DesktopWindows;
 import com.sun.jna.Pointer;
 
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * The titles of the X11 windows the window manager lists ({@code _NET_CLIENT_LIST}), by their program
- * ({@link LinuxXcb#program}). Works on X11 sessions, and on Wayland for apps that run through XWayland; native Wayland
- * windows are not listed. The display connection is opened on the first look and kept for the next, until it breaks
+ * The titles of the windows, by their program. With the user's permission the desktop itself lists them all
+ * ({@link DesktopWindows}). Else, or when it does not, they are the X11 windows the window manager lists
+ * ({@code _NET_CLIENT_LIST}): every window of an X11 session, and on Wayland the apps that run through XWayland. The X display connection is opened on the first look and kept for the next, until it breaks
  * (then it is opened again after a pause) or titles are no longer needed ({@link #release()}). A failure while reading
  * drops the connection and is thrown.
  */
@@ -31,6 +33,9 @@ import lombok.extern.log4j.Log4j2;
 class LinuxWindowTitles implements WindowTitles {
     /** How long to wait after the X display could not be opened. */
     private static final long RETRY_MS = 30_000;
+
+    @Inject DesktopWindows desktop;
+    @Inject LinuxPrograms programs;
 
     @Nullable private Pointer display;
     @Nullable private Connection connection;
@@ -43,6 +48,17 @@ class LinuxWindowTitles implements WindowTitles {
     @Override
     public synchronized Map<String, List<String>> titles() {
         var result = new HashMap<String, List<String>>();
+        var listed = desktop.titlesAllowed() ? desktop.list().orElse(null) : null;
+        if (listed != null) {
+            for (var window : listed) {
+                var program = window.title() == null ? "" : programs.of(window);
+                if (!program.isEmpty()) {
+                    result.computeIfAbsent(key(program), k -> new ArrayList<>()).add(window.title());
+                }
+            }
+            programs.keepOnly(listed);
+            return result;
+        }
         try {
             var c = connect();
             if (c == null) {
@@ -59,7 +75,7 @@ class LinuxWindowTitles implements WindowTitles {
                     continue;
                 }
                 LinuxXcb.program(c.xcb(), window, c.pid(), c.wmClass())
-                        .map(name -> StringUtils.removeEndIgnoreCase(name, ".exe").toLowerCase(Locale.ROOT))
+                        .map(LinuxWindowTitles::key)
                         .ifPresent(name -> result.computeIfAbsent(name, k -> new ArrayList<>()).add(title));
             }
         } catch (Throwable t) {
@@ -67,6 +83,10 @@ class LinuxWindowTitles implements WindowTitles {
             throw t;
         }
         return result;
+    }
+
+    private static String key(String program) {
+        return StringUtils.removeEndIgnoreCase(program, ".exe").toLowerCase(Locale.ROOT);
     }
 
     /** {@code _NET_WM_NAME} (UTF-8), else the older {@code WM_NAME}. */

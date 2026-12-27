@@ -191,6 +191,12 @@
         "displays": {"is": "texts", "about": "The monitors; empty is all of them", "default": [], "choices": "displays"}
       }
     },
+    "display.brightness": {
+      "about": "Brightness of the PC's monitors",
+      "fields": {
+        "displays": {"is": "texts", "about": "The monitors; empty is all of them", "default": [], "choices": "brightnessDisplays"}
+      }
+    },
     "webui.open": {
       "about": "Opens PCPanel's window",
       "fields": {}

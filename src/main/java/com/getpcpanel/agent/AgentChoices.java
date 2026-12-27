@@ -72,7 +72,7 @@ public class AgentChoices {
     /** What there is to list; a field's {@code choices} names one. */
     public enum Source {
         apps, audioDevices, outputDevices, inputDevices, profiles, banks, curves, templateVariables, homeAssistantServers, waveLink, streamDeck,
-        displays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels
+        displays, brightnessDisplays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels
     }
 
     /** What the library Linux desktops play their notification and event sounds with calls itself. */
@@ -121,6 +121,7 @@ public class AgentChoices {
             case waveLink -> waveLink.listAllDevices();
             case streamDeck -> streamDeck.deck();
             case displays -> displays.list();
+            case brightnessDisplays -> displays.brightness();
             case sensors -> sensors.list();
             case notificationSenders -> alerts.notificationSources();
             case obsSources -> obs.listSources();
@@ -150,6 +151,7 @@ public class AgentChoices {
             case homeAssistantServers -> "No Home Assistant server is set up in PCPanel's settings";
             case displays -> NO_SINGLE_DISPLAYS;
             case notificationSenders -> "PCPanel saw no notification yet; one that comes in from now on is listed";
+            case brightnessDisplays -> "The brightness of no monitor can be set on this PC";
             case banks -> "This profile has no banks; add_bank makes one";
             default -> "There are none on this PC now";
         };

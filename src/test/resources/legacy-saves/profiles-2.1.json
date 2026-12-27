@@ -1341,14 +1341,14 @@
           "37" : {
             "commands" : [ {
               "_type" : "display.off",
-              "displays" : [ "arg0-1726", "arg0-1727" ]
+              "displays" : [ "arg0-1732", "arg0-1733" ]
             } ],
             "type" : "allAtOnce"
           },
           "38" : {
             "commands" : [ {
               "_type" : "profile.select-bank",
-              "bank" : "arg0-1728"
+              "bank" : "arg0-1734"
             } ],
             "type" : "allAtOnce"
           },
@@ -1364,23 +1364,23 @@
           "40" : {
             "commands" : [ {
               "_type" : "streamdeck.action",
-              "actionId" : "arg0-1738",
-              "actionName" : "arg1-1739"
+              "actionId" : "arg0-1744",
+              "actionName" : "arg1-1745"
             } ],
             "type" : "allAtOnce"
           },
           "41" : {
             "commands" : [ {
               "_type" : "volume.app-output",
-              "processName" : [ "arg0-1740", "arg0-1741" ],
-              "device" : "arg1-1742"
+              "processName" : [ "arg0-1746", "arg0-1747" ],
+              "device" : "arg1-1748"
             } ],
             "type" : "allAtOnce"
           },
           "42" : {
             "commands" : [ {
               "_type" : "volume.choose-app",
-              "control" : 1743,
+              "control" : 1749,
               "mode" : "replace",
               "step" : 50,
               "stepsPerRow" : 500,
@@ -1392,8 +1392,8 @@
           "43" : {
             "commands" : [ {
               "_type" : "volume.focus-to-dial",
-              "control" : 1747,
-              "mode" : "replace"
+              "control" : 1753,
+              "mode" : "add"
             } ],
             "type" : "allAtOnce"
           }
@@ -1823,16 +1823,31 @@
           },
           "23" : {
             "commands" : [ {
+              "_type" : "display.brightness",
+              "displays" : [ "arg0-1726", "arg0-1727" ],
+              "dialParams" : {
+                "invert" : true,
+                "moveStart" : 1728,
+                "moveEnd" : 1729,
+                "step" : 1730,
+                "curve" : "curve-1731"
+              },
+              "invert" : true
+            } ],
+            "type" : "allAtOnce"
+          },
+          "24" : {
+            "commands" : [ {
               "_type" : "sonar.volume",
               "channel" : "Aux",
               "mix" : "both",
               "unMuteOnVolumeChange" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1734,
-                "moveEnd" : 1735,
-                "step" : 1736,
-                "curve" : "curve-1737"
+                "moveStart" : 1740,
+                "moveEnd" : 1741,
+                "step" : 1742,
+                "curve" : "curve-1743"
               },
               "invert" : true
             } ],
@@ -4212,6 +4227,7 @@
   "sleepDetectionEnabled" : true,
   "visualizerWhileLocked" : true,
   "notificationLightsWhileLocked" : true,
+  "windowTitles" : true,
   "dblClickInterval" : 10,
   "softTakeoverKnobs" : true,
   "softTakeoverSliders" : true,

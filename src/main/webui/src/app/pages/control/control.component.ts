@@ -8,6 +8,7 @@ import { MidiStatusService } from '../../features/midi-device/midi-status.servic
 import { CdkDragDrop, DragDropModule, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { DeviceStateService } from '../../services/device-state.service';
+import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { sameValue, SentValues } from '../../services/sent-values';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
@@ -125,6 +126,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ControlComponent {
+  readonly gnomeFocus = inject(GnomeFocusService);
   private readonly history = inject(HistoryService);
   private readonly state = inject(DeviceStateService);
   private readonly deviceService = inject(DeviceService);

@@ -33,6 +33,18 @@ class AlertStateTest {
     }
 
     @Test
+    void flashEndsOnceTheAppAsksForAttentionNoMore() {
+        var sut = new AlertState();
+        sut.configure(List.of(DISCORD));
+        sut.onFlash("Discord", 0);
+        sut.onFlashEnded("Teams");
+        assertEquals(1, sut.lit(10).size());
+
+        sut.onFlashEnded("Discord");
+        assertTrue(sut.lit(20).isEmpty());
+    }
+
+    @Test
     void otherAppsDoNotTrigger() {
         var sut = new AlertState();
         sut.configure(List.of(DISCORD));

@@ -39,6 +39,9 @@
   {"interfaces": ["com.getpcpanel.sleepdetection.Login1Session"]},
   {"interfaces": ["com.getpcpanel.integration.keyboard.platform.linux.MprisPlayer"]},
   {"interfaces": ["com.getpcpanel.integration.volume.overlay.KdeOsdService"]},
+  {"interfaces": ["com.getpcpanel.integration.display.platform.linux.KdeScreenBrightness"]},
+  {"interfaces": ["com.getpcpanel.platform.process.GnomeFocusedWindow"]},
+  {"interfaces": ["com.getpcpanel.platform.process.KwinScripting"]},
   {"interfaces": ["org.freedesktop.dbus.interfaces.DBus"]},
   {"interfaces": ["org.freedesktop.dbus.interfaces.Properties"]},
 

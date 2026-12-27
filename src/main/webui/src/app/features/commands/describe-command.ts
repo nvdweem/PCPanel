@@ -194,6 +194,12 @@ const DESCRIBE: Record<string, Describe | null> = {
     const chosen = names(ids.map(id => (data.displays.value() ?? []).find(d => d.id === id)?.name));
     return chosen && `Turn ${chosen} off`;
   },
+  'display.brightness': (c, data) => {
+    const ids: string[] = c['displays'] ?? [];
+    if (!ids.length) return 'Brightness of all monitors';
+    const chosen = names(ids.map(id => (data.brightnessDisplays.value() ?? []).find(d => d.id === id)?.name));
+    return chosen && `Brightness of ${chosen}`;
+  },
 
   'profile.switch': c => on(c['profile'] ?? '', 'Switch profile'),
   'profile.select-bank': c => {

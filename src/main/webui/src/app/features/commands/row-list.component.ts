@@ -14,6 +14,8 @@ export interface ListRow extends FindableRow {
   tooltip?: string;
   /** In an outline after it, such as DEFAULT. */
   tag?: string;
+  /** Can't be picked on this system, though its group can. */
+  unsupported?: boolean;
 }
 export interface ListGroup { id: string; label: string; short?: string; icon?: IconName; integration?: string; }
 interface ShownGroup extends ListGroup, GroupStatus { rows: ListRow[]; }
@@ -268,7 +270,7 @@ export class RowListComponent {
   readonly shown = computed<ListRow[]>(() => this.searching() ? [...this.found(), ...this.foundFramed()]
     : [...(this.group() ? [] : this.top()), ...this.shownGroups().flatMap(g => g.rows)]);
 
-  statusOf(row: ListRow): GroupStatus { return this.status.statuses().get(row.group) ?? {}; }
+  statusOf(row: ListRow): GroupStatus { return row.unsupported ? { unsupported: true } : this.status.statuses().get(row.group) ?? {}; }
 
   groupName(row: ListRow): string {
     const group = this.allGroups().find(g => g.id === row.group);

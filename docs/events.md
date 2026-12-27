@@ -21,7 +21,8 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `PCPanelControlEvent` | `InputInterpreter` | `CommandDispatcher` (runs the configured commands), `Overlay` |
-| `TaskbarFlashEvent` | `WindowsShellHookMonitor` | `AlertService` (notification lights) |
+| `TaskbarFlashEvent` | `WindowsShellHookMonitor`, `LinuxAttentionMonitor` | `AlertService` (notification lights) |
+| `TaskbarFlashEndedEvent` | `LinuxAttentionMonitor` (no window of the app asks any more) | `AlertService` (notification lights) |
 | `TakeoverPendingEvent` | `InputInterpreter` (via `SoftTakeover`) | `Overlay` ("move to N% to take over") |
 | `ButtonFeedbackEvent` | button actions, from inside the press's `TemplateContext`: the mute actions, *Set default device*, *Cycle default device*, *Send app to audio device*, *Switch profile*, *Run dial actions at a level*, *Select bank*, *Stream Deck action* (once Stream Deck answered) | `Overlay` (shows what the button did, unless the button's actions carry a typed overlay text) |
 | `ButtonClickEvent` | `InputInterpreter` | `InputInterpreter` (self, click resolution), `MqttDeviceService` |
@@ -91,6 +92,7 @@ up to date when you add or remove an event or an observer.
 |-------|----------|-------------|
 | `SystemEvent` (sleep/wake/wake-with-displays-off/lock/display-off/display-on) | `WindowsSystemEventService` / `LinuxSystemEventService` / `MacSystemEventService` | `SleepDetector`, `LightingTrace` (records it while the lighting trace is on) |
 | `PanelsDarkEvent` (`dark`, `awake`: dark for a lock/display-off only, not sleep) | `SleepDetector` (before the lights-off for sleep/lock/display-off; again when a dark PC goes to sleep or wakes still dark; after the relight on wake) | `AlertLighting` (no notification-light frames while dark; repaints on wake), `AlertService` (no notification-light relights while dark; with *Keep notification lights on while locked* and `awake`, asks `SleepDetector.showDarkFrame` instead), `VisualizerService` (wakes to park, or with *Keep the music visualizer running while locked* and `awake`, to carry on onto dark frames) |
+| `FrontWindowChangedEvent` | `KwinFocus` (KDE: another window came to the front) | `LinuxProcessHelper` (looks the window up anew), then `LinuxWindowFocusPoller` (fires `WindowFocusChangedEvent`) |
 | `WindowFocusChangedEvent` | focus watchers | `IntegrationAppWatcher` (connects an integration whose app came to the front), `DeviceHolder`, `ProfileWindowFocusService`, `MuteColorService` (a focused-app control's muted color tracks the app that now has focus), `AlertService` (clears the focused app's taskbar-flash lights), `FeedbackService` (refreshes controls that follow the focused app) |
 | `ShowMainEvent` | `FileChecker`, `StatusNotifierItemImpl`, `TrayServiceWin`, `DBusMenuImpl`, `CommandOpenWebUi`, `StartupOnboarding`, `AgentOAuthResource` (an agent logs in from a browser without a session) | `ShowMainService` (optional `redirect` lands the browser on a named in-app path, e.g. the tray's "Report a problem" → `/?report=1`) |
 | `OpenFolderEvent` | `TrayServiceWin`, `DBusMenuImpl` (tray "Open settings folder") | `ShowMainService` (reveals the folder in the OS file manager) |

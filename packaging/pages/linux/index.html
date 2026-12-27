@@ -38,11 +38,11 @@
 <p>Note: The software is not actively being developed for Linux, but attempts are being made to
 stay/become more Linux compatible. If there are any issues please report them via an issue.</p>
 <p>Due to there being a lot of Linux distributions there are bound to be features that won't work.
-Focus volume works on <strong>KDE Plasma</strong> (Wayland and X11) via <code>kdotool</code>, which is <strong>bundled</strong> with the
+Focus volume works on <strong>KDE Plasma</strong> (Wayland and X11) via a small script in KWin, with <code>kdotool</code> as the fallback, which is <strong>bundled</strong> with the
 <code>.deb</code>, AppImage and Flatpak — so it works out of the box without installing anything extra — on
-<strong>Hyprland</strong> via <code>hyprctl</code>, which ships with the compositor, and on <strong>any X11 session</strong> via <code>xdotool</code>.
-On the <strong>remaining Wayland sessions, such as GNOME, it cannot work at all</strong>: there is no API for an
-ordinary application to ask which window has focus (GNOME's is restricted to the desktop portals).
+<strong>Hyprland</strong> via <code>hyprctl</code>, which ships with the compositor, on <strong>GNOME</strong> with
+<a href="#gnome">PCPanel's own extension</a>, and on <strong>any X11 session</strong> via <code>xdotool</code>.
+On the <strong>remaining Wayland sessions</strong> there is no API for an ordinary application to ask which window has focus.
 Whenever the focused window can't be resolved, the app says why — in the log, in a desktop
 notification, and in the message the interface shows.</p>
 <h2 id="preparation">Preparation</h2>
@@ -77,6 +77,9 @@ an empty start page even though the device was detected. Set the access up yours
   <code>dbus-bin</code> on Debian/Ubuntu). Most desktops have it installed already.</li>
 <li>WebKitGTK (<code>libwebkitgtk-6.0-4</code> or <code>libwebkit2gtk-4.1-0</code>) — for <em>Open PCPanel in its own window</em>. Without it the
   UI opens in your browser. The <code>.deb</code> recommends it and the Flatpak includes it.</li>
+<li><em>Monitor brightness</em> goes through KDE Plasma's own brightness service, which also has laptop screens. Plasma sets
+  the monitor itself over DDC/CI when it can open <code>/dev/i2c-*</code>, and otherwise makes the picture darker. On other desktops it uses
+  <code>ddcutil</code>, which needs to be installed and to have access to <code>/dev/i2c-*</code> (the <code>i2c</code> group).</li>
 <li><em>Turn displays off</em> uses <code>kscreen-doctor</code> on KDE Plasma (or <code>xset</code> on X11) to turn off all displays. Turning off
   single monitors uses <code>ddcutil</code> over DDC/CI: install it and give your user read/write access to <code>/dev/i2c-*</code>
   (usually by adding it to the <code>i2c</code> group). Without it the monitor list stays empty.</li>
@@ -299,18 +302,29 @@ stay. This is a Plasma bug, not a PCPanel one:</p>
   line saying <code>StatusNotifierItem "org.kde.StatusNotifierItem-PCPanel…" is a flatpak</code> appears.</li>
 </ul>
 <h2 id="active-window-volume">Active window volume</h2>
-<p>To get the active window, the software uses <code>kdotool</code> (KDE Plasma, Wayland <strong>and</strong> X11). It is <strong>bundled</strong> with the <code>.deb</code>,
+<p>On KDE Plasma (Wayland <strong>and</strong> X11), PCPanel loads a small script into KWin that tells it which window is in front, and takes it out again when it closes. When that does not work, it uses <code>kdotool</code>. That is <strong>bundled</strong> with the <code>.deb</code>,
 AppImage and Flatpak, so this normally needs no setup. The app looks for a <code>kdotool</code> next to its own executable first, then on
 your <code>PATH</code>. On Hyprland it uses <code>hyprctl</code> instead, and on non-KDE X11 desktops it falls back to <code>xdotool</code> if that is installed.</p>
-<p><strong>Supported desktops.</strong> Anything that can name the focused window needs cooperation from the desktop, and three arrangements
+<p><strong>Supported desktops.</strong> Anything that can name the focused window needs cooperation from the desktop, and four arrangements
 provide it: KDE Plasma (KWin's scripting API, which is what <code>kdotool</code> drives, on Wayland and X11), Hyprland (its own IPC
-socket, which is what <code>hyprctl activewindow</code> reads) and any X11 session (the <code>_NET_ACTIVE_WINDOW</code> property, which is what
-<code>xdotool</code> reads). The <strong>remaining Wayland sessions — GNOME, and other wlroots compositors — offer no equivalent</strong>: GNOME's
-<code>org.gnome.Shell.Introspect</code> is restricted to the xdg-desktop-portal implementations, so everything that depends on the
-focused app (focus volume, "add focused app", focus-volume overrides) cannot work there. Logging out into an X11 session, if
-your desktop still offers one, is the only workaround.</p>
+socket, which is what <code>hyprctl activewindow</code> reads), GNOME (<a href="#gnome">PCPanel's extension</a>) and any X11 session (the <code>_NET_ACTIVE_WINDOW</code> property, which is what
+<code>xdotool</code> reads). The <strong>remaining Wayland sessions, such as other wlroots compositors, offer no equivalent</strong>, so everything that
+depends on the focused app (focus volume, "add focused app", focus-volume overrides) needs an X11 session there, if your desktop
+still offers one.</p>
 <p>Note that Hyprland works because it offers a compositor-specific API of its own, not because Wayland gained one — a different
 wlroots compositor still has nothing to read unless it exposes something similar.</p>
+<h3 id="gnome">GNOME</h3>
+<p>GNOME keeps the focused window to itself, so PCPanel comes with a small GNOME Shell extension that passes it on. Switch on
+<strong>Settings → General → Focused app on GNOME</strong> and log out and in again. It works with GNOME 45 to 51, on Wayland and X11.</p>
+<ul>
+<li>It answers only the program that holds PCPanel's name on your session's D-Bus, so while PCPanel runs no other program gets an answer.</li>
+<li>It gives the app's process and window class, and leaves out the window title. Steam games are the exception: their title is the only name
+they have.</li>
+<li>A program of yours that takes PCPanel's name while PCPanel is closed does get an answer. Apps in a Flatpak sandbox can't
+reach it unless they were given permission to.</li>
+<li><strong>Settings → General → Titles of all windows</strong> lets it give the titles of all windows as well, for notifications that look for one.</li>
+<li>GNOME stops it while the screen is locked. Switching the setting off removes it.</li>
+</ul>
 <p>When the focused window can't be resolved the app does not fail silently: it logs a warning naming your desktop session and
 quoting what each helper reported, shows a desktop notification once, and the interface explains the reason instead of only
 saying it couldn't read the focused app. The same facts are included automatically in a bug report bundle under

@@ -12,6 +12,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 public class DisplayCommandModule implements CommandModule {
     @Override
     public List<Class<? extends Command>> commandTypes() {
-        return List.of(CommandDisplaysOff.class);
+        return List.of(CommandDisplaysOff.class, CommandDisplayBrightness.class);
     }
 }
