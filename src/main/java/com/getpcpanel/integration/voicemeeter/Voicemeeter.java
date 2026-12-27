@@ -8,6 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
 
 import javax.annotation.Nonnull;
 
@@ -16,9 +22,13 @@ import org.jetbrains.annotations.Contract;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.util.concurrent.AppThreads;
 
 import io.quarkus.scheduler.Scheduled;
+import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -29,6 +39,10 @@ import one.util.streamex.StreamEx;
 @Log4j2
 @ApplicationScoped
 public final class Voicemeeter {
+    /** How often changes are looked for while something shows them. */
+    static final long SHOWN_CHECK_MILLIS = 100;
+    /** How long after the last question something still counts as showing them; whatever does asks every second. */
+    static final long SHOWN_MILLIS = 5_000;
     @Inject
     SaveService save;
     @Inject
@@ -41,7 +55,19 @@ public final class Voicemeeter {
     private static final long LABEL_MS = 5_000;
     private final Map<String, Label> labels = new ConcurrentHashMap<>();
     private volatile boolean hasLoggedIn;
+    LongSupplier clock = () -> System.nanoTime() / 1_000_000;
+    private volatile long askedAt;
+    private final AtomicBoolean checkingOften = new AtomicBoolean();
+    private final ScheduledExecutorService often;
     private final VoicemeeterVersion[] versions = { VoicemeeterVersion.VOICEMEETER, VoicemeeterVersion.BANANA, VoicemeeterVersion.POTATO };
+
+    public Voicemeeter() {
+        this(Executors.newSingleThreadScheduledExecutor(AppThreads.factory("voicemeeter-changes", true)));
+    }
+
+    Voicemeeter(ScheduledExecutorService often) {
+        this.often = often;
+    }
 
     @Getter
     public enum ControlType {
@@ -247,8 +273,9 @@ public final class Voicemeeter {
         try {
             return r.get();
         } catch (VoicemeeterException vme) {
-            if (vme.isDisconnected()) {
+            if (vme.isDisconnected() && hasFinishedConnection) {
                 hasFinishedConnection = false;
+                eventBus.fire(new StateChangedEvent(Source.voicemeeter));
             }
             return defaultValue;
         }
@@ -358,6 +385,43 @@ public final class Voicemeeter {
         });
     }
 
+    /**
+     * Something shows what VoiceMeeter reports: changes are looked for every {@link #SHOWN_CHECK_MILLIS} from now, until
+     * nothing asked for {@link #SHOWN_MILLIS}. VoiceMeeter tells of no change by itself. Never blocks.
+     */
+    void asked() {
+        askedAt = clock.getAsLong();
+        if (hasFinishedConnection && checkingOften.compareAndSet(false, true)) {
+            schedule(this::checkOften, SHOWN_CHECK_MILLIS);
+        }
+    }
+
+    private void checkOften() {
+        if (!hasFinishedConnection || clock.getAsLong() - askedAt > SHOWN_MILLIS) {
+            checkingOften.set(false); // the next question starts it again
+            return;
+        }
+        try {
+            checkParamsDirty();
+        } catch (RuntimeException e) {
+            log.debug("Looking for VoiceMeeter changes failed", e);
+        }
+        schedule(this::checkOften, SHOWN_CHECK_MILLIS);
+    }
+
+    private void schedule(Runnable task, long millis) {
+        try {
+            often.schedule(task, millis, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException e) {
+            log.debug("Not looking for VoiceMeeter changes any more, closing down");
+        }
+    }
+
+    @PreDestroy
+    void stop() {
+        often.shutdownNow();
+    }
+
     private void checkParamsDirty() {
         disconnectIfDisconnectError(() -> {
             if (api.areParametersDirty()) {
@@ -381,12 +445,14 @@ public final class Voicemeeter {
     /** A parameter's current value (e.g. {@code Strip[0].Gain}), or null while VoiceMeeter is not connected. */
     @Nullable
     public Float readFloat(String fullParam) {
+        asked();
         return hasFinishedConnection ? disconnectIfDisconnectError(() -> api.getParameterFloat(fullParam), null) : null;
     }
 
     /** A text parameter's current value (e.g. {@code Strip[0].Label}), or null while VoiceMeeter is not connected. */
     @Nullable
     public String readString(String fullParam) {
+        asked();
         return hasFinishedConnection ? disconnectIfDisconnectError(() -> api.getParameterStringW(fullParam), null) : null;
     }
 

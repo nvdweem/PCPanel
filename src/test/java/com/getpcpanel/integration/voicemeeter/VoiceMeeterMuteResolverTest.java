@@ -38,6 +38,7 @@ class VoiceMeeterMuteResolverTest {
     private static VoiceMeeterMuteResolver resolverWithMuted(ControlType ct, int idx, boolean muted) {
         var resolver = new VoiceMeeterMuteResolver();
         resolver.dirty = new NoopEvent();
+        resolver.voicemeeter = new Voicemeeter();
         resolver.onMute(new VoiceMeeterMuteEvent(ct, idx, ButtonType.MUTE, muted));
         return resolver;
     }

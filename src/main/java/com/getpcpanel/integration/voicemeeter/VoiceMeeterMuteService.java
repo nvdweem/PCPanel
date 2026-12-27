@@ -1,15 +1,16 @@
 package com.getpcpanel.integration.voicemeeter;
 
-import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.profile.LightingChangedToDefaultEvent;
 import com.getpcpanel.integration.voicemeeter.Voicemeeter.ButtonType;
 import com.getpcpanel.integration.voicemeeter.Voicemeeter.ControlType;
@@ -20,7 +21,7 @@ class VoiceMeeterMuteService {
     Voicemeeter voiceMeeter;
     @Inject
     Event<Object> eventBus;
-    private final Map<ControlType, Map<Integer, Map<ButtonType, Boolean>>> toggleMap = new EnumMap<>(ControlType.class);
+    private final Map<ControlType, Map<Integer, Map<ButtonType, Boolean>>> toggleMap = new ConcurrentHashMap<>();
 
     public void resetMuteStates(@Observes LightingChangedToDefaultEvent event) {
         toggleMap.clear();
@@ -29,8 +30,10 @@ class VoiceMeeterMuteService {
         }
     }
 
+    /** Any parameter may have changed, a gain too; told once the mute states are read, so all of it is current. */
     public void onVoiceMeeterDirty(@Observes VoiceMeeterDirtyEvent event) {
         updateMuteState();
+        eventBus.fire(new StateChangedEvent(Source.voicemeeter));
     }
 
     private void updateMuteState() {
@@ -45,8 +48,8 @@ class VoiceMeeterMuteService {
         }
 
         for (var idx = 0; idx < voiceMeeter.getNum(type); idx++) {
-            var target = toggleMap.computeIfAbsent(type, ignored -> new HashMap<>());
-            var currentStates = target.computeIfAbsent(idx, ignored -> new EnumMap<>(ButtonType.class));
+            var target = toggleMap.computeIfAbsent(type, ignored -> new ConcurrentHashMap<>());
+            var currentStates = target.computeIfAbsent(idx, ignored -> new ConcurrentHashMap<>());
 
             for (var button : ButtonType.stateButtonsFor(type, version)) {
                 var current = currentStates.get(button);

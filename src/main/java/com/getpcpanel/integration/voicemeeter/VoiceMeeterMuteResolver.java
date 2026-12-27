@@ -38,6 +38,8 @@ public class VoiceMeeterMuteResolver implements MuteStateResolver {
 
     @Inject
     Event<MuteOverridesDirtyEvent> dirty;
+    @Inject
+    Voicemeeter voicemeeter;
 
     private final Map<VmKey, Boolean> cache = new ConcurrentHashMap<>();
 
@@ -92,6 +94,7 @@ public class VoiceMeeterMuteResolver implements MuteStateResolver {
     }
 
     private Optional<Boolean> lookup(ControlType ct, int idx, ButtonType button) {
+        voicemeeter.asked();
         return Optional.ofNullable(cache.get(new VmKey(ct, idx, button)));
     }
 
