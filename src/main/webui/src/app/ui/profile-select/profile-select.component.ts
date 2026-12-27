@@ -309,7 +309,6 @@ export class ProfileSelectComponent {
     const serial = this.serial();
     if (!serial || name === this.current()) return;
     this.deviceService.switchProfile(serial, name).subscribe({
-      next: () => this.toast.show(`Switched to ${name}`, { kind: 'success' }),
       error: () => this.toast.show('Profile switch failed', { kind: 'error' }),
     });
   }
