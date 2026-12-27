@@ -1,5 +1,7 @@
 package com.getpcpanel.integration.obs;
 
+import java.util.List;
+
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
@@ -39,7 +41,7 @@ public class ObsTemplateNamespace implements TemplateNamespace {
 
     @TemplateData
     @RegisterForReflection
-    @TemplateDoc("OBS: connection, recording, streaming and source mute state")
+    @TemplateDoc("OBS: connection, recording, streaming, scenes and audio sources")
     public static final class Root {
         private final OBS obs;
         private final TemplateScope scope;
@@ -80,10 +82,33 @@ public class ObsTemplateNamespace implements TemplateNamespace {
             return obs.output(ObsOutput.replayBuffer).active();
         }
 
+        @TemplateDoc("How long it has recorded, such as 1:02:03")
+        @Nullable
+        public String getRecordingTime() {
+            return obs.runTime(ObsOutput.record);
+        }
+
+        @TemplateDoc("How long it has streamed, such as 1:02:03")
+        @Nullable
+        public String getStreamingTime() {
+            return obs.runTime(ObsOutput.stream);
+        }
+
+        @TemplateDoc("The scene it shows")
+        @Nullable
+        public String getScene() {
+            return obs.scene();
+        }
+
+        @TemplateDoc("Its scenes")
+        public List<String> getScenes() {
+            return obs.scenes();
+        }
+
         @TemplateDoc("Audio sources, by name")
         public LazyMap<SourceView> getSource() {
             var sources = obs.getSourcesWithMuteState();
-            return LazyMap.of(sources, name -> new SourceView(name, sources.get(name)));
+            return LazyMap.of(sources, name -> view(name, sources.get(name)));
         }
 
         /** The source this control's OBS volume or mute action acts on. */
@@ -102,16 +127,21 @@ public class ObsTemplateNamespace implements TemplateNamespace {
             }
             for (var entry : obs.getSourcesWithMuteState().entrySet()) {
                 if (StringUtils.equalsIgnoreCase(name, entry.getKey())) {
-                    return new SourceView(entry.getKey(), entry.getValue());
+                    return view(entry.getKey(), entry.getValue());
                 }
             }
-            return new SourceView(name, null);
+            return view(name, null);
+        }
+
+        private SourceView view(String name, @Nullable Boolean muted) {
+            return new SourceView(name, muted, obs.sourceVolume(name));
         }
     }
 
     @TemplateData
     @RegisterForReflection
-    public record SourceView(@TemplateDoc("Name") String name, @TemplateDoc("Muted") @Nullable Boolean muted) {
+    public record SourceView(@TemplateDoc("Name") String name, @TemplateDoc("Muted") @Nullable Boolean muted,
+                             @TemplateDoc("Volume, 0–100") @Nullable Integer volume) {
         @Override
         public String toString() {
             return name;

@@ -3,6 +3,9 @@ package com.getpcpanel.integration.obs;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+
+import javax.annotation.Nullable;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.getpcpanel.commands.IntegrationConnection;
@@ -55,6 +58,13 @@ public final class OBS implements IntegrationConnection {
     private final Map<String, Boolean> muteStateCache = new java.util.concurrent.ConcurrentHashMap<>();
     /** Whether OBS records, streams, and so on: the on-connect snapshot, then every state change OBS pushes. */
     private final Map<ObsOutput, ObsOutput.State> outputs = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** How long the recording and the stream have run, asked at each start, stop and pause. */
+    private final Map<ObsOutput, ObsRunTime> runTimes = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Source to volume (0–100): the on-connect snapshot, then every change OBS pushes. */
+    private final Map<String, Integer> volumes = new java.util.concurrent.ConcurrentHashMap<>();
+    @Nullable private volatile String scene;
+    private volatile List<String> scenes = List.of();
 
     /**
      * Apply OBS connection changes the moment settings are saved — including the initial SaveEvent
@@ -143,7 +153,13 @@ public final class OBS implements IntegrationConnection {
                         muteStateCache.put(event.input(), event.muted());
                         muteEvent.fire(event);
                     });
-            client.onOutputChange(outputs::put);
+            var c = client;
+            c.onOutputChange((output, state) -> {
+                outputs.put(output, state);
+                CompletableFuture.runAsync(() -> readRunTime(c, output));
+            });
+            c.onSceneChange(name -> scene = name, () -> CompletableFuture.runAsync(() -> readScenes(c)));
+            c.onVolumeChange(volumes::put);
             client.connect(host, port, CONNECT_TIMEOUT_MS);
             log.debug("OBS: connecting to {}:{}", host, port);
         } catch (Exception e) {
@@ -161,11 +177,41 @@ public final class OBS implements IntegrationConnection {
                 // blocking request-response, which would deadlock if run on the ws read thread and froze the
                 // audio-event thread when it used to run there (the bug this whole cache fixes).
                 java.util.concurrent.CompletableFuture.runAsync(() -> primeMuteCache(c));
-                java.util.concurrent.CompletableFuture.runAsync(() -> outputs.putAll(c.getOutputStates()));
+                java.util.concurrent.CompletableFuture.runAsync(() -> {
+                    outputs.putAll(c.getOutputStates());
+                    readRunTime(c, ObsOutput.record);
+                    readRunTime(c, ObsOutput.stream);
+                });
+                CompletableFuture.runAsync(() -> readScenes(c));
+                CompletableFuture.runAsync(() -> c.getSourceVolumes().forEach(volumes::putIfAbsent)); // a change pushed meanwhile is newer
             }
         } else {
             muteStateCache.clear();
             outputs.clear();
+            runTimes.clear();
+            volumes.clear();
+            scene = null;
+            scenes = List.of();
+        }
+    }
+
+    private void readScenes(ObsWebSocketClient c) {
+        var state = c.getSceneState();
+        if (state != null) {
+            scene = state.current();
+            scenes = state.all();
+        }
+    }
+
+    private void readRunTime(ObsWebSocketClient c, ObsOutput output) {
+        if (output != ObsOutput.record && output != ObsOutput.stream) {
+            return;
+        }
+        var millis = output(output).active() ? c.getDuration(output) : -1;
+        if (millis < 0) {
+            runTimes.remove(output);
+        } else {
+            runTimes.put(output, new ObsRunTime(millis, System.currentTimeMillis(), !output(output).paused()));
         }
     }
 
@@ -202,6 +248,30 @@ public final class OBS implements IntegrationConnection {
     /** Whether an output of OBS runs now (and a recording is paused), as OBS last told; off when not connected. */
     public ObsOutput.State output(ObsOutput output) {
         return isConnected() ? outputs.getOrDefault(output, ObsOutput.State.OFF) : ObsOutput.State.OFF;
+    }
+
+    /** How long the recording or stream has run, such as {@code 1:02:03}; null when it doesn't. */
+    @Nullable
+    public String runTime(ObsOutput output) {
+        var time = output(output).active() ? runTimes.get(output) : null;
+        return time == null ? null : time.text(System.currentTimeMillis());
+    }
+
+    /** The scene OBS shows, as it last told; null when not connected. */
+    @Nullable
+    public String scene() {
+        return isConnected() ? scene : null;
+    }
+
+    /** The scenes, as OBS last told. */
+    public List<String> scenes() {
+        return isConnected() ? scenes : List.of();
+    }
+
+    /** A source's volume, 0–100, as OBS last told; null when it isn't known. */
+    @Nullable
+    public Integer sourceVolume(String source) {
+        return isConnected() ? volumes.get(source) : null;
     }
 
     public List<String> getSourcesWithAudio() {

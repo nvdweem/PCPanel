@@ -162,6 +162,36 @@ class ObsWebSocketClientTest {
     }
 
     @Test
+    void followsTheSceneAndTheVolumes() throws Exception {
+        var port = startServer(false);
+        var scene = new java.util.concurrent.atomic.AtomicReference<String>();
+        var volumes = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
+        var c = new ObsWebSocketClient(MAPPER, "", connected -> {}, e -> {});
+        c.onSceneChange(scene::set, () -> {});
+        c.onVolumeChange(volumes::put);
+        client = c;
+        c.connect("127.0.0.1", port, CONNECT_TIMEOUT_MS);
+        for (var i = 0; i < 500 && volumes.isEmpty(); i++) {
+            Thread.sleep(20);
+        }
+
+        assertEquals("Game", scene.get());
+        assertEquals(50, volumes.get("Mic/Aux"), "0-100, as a dial sets it");
+        assertTrue((identified.getFirst().path("eventSubscriptions").asInt() & (1 << 2)) != 0, "subscribed to scenes");
+        assertEquals(new ObsWebSocketClient.Scenes("Game", List.of("Pause", "Game")), c.getSceneState());
+        assertEquals(java.util.Map.of("Desktop Audio", 100, "Mic/Aux", 0), c.getSourceVolumes());
+        assertEquals(3_723_000, c.getDuration(ObsOutput.record));
+        assertEquals(-1, c.getDuration(ObsOutput.stream), "no answer is no time");
+    }
+
+    @Test
+    void theRunTimeCountsOnUnlessPaused() {
+        assertEquals("1:02:04", new ObsRunTime(3_723_000, 1_000, true).text(2_500));
+        assertEquals("1:02:03", new ObsRunTime(3_723_000, 1_000, false).text(9_000));
+        assertEquals("0:00:00", new ObsRunTime(0, 1_000, true).text(500));
+    }
+
+    @Test
     void doesNotConnectWithAWrongPassword() throws Exception {
         var port = startServer(true);
         client = new ObsWebSocketClient(MAPPER, "wrong", c -> {}, e -> {});
@@ -226,6 +256,8 @@ class ObsWebSocketClientTest {
                                 + "\"eventData\":{\"outputActive\":true,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STARTED\"}}}");
                         ws.writeTextMessage("{\"op\":5,\"d\":{\"eventType\":\"RecordStateChanged\",\"eventIntent\":64,"
                                 + "\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_PAUSED\"}}}");
+                        ws.writeTextMessage("{\"op\":5,\"d\":{\"eventType\":\"CurrentProgramSceneChanged\",\"eventData\":{\"sceneName\":\"Game\"}}}");
+                        ws.writeTextMessage("{\"op\":5,\"d\":{\"eventType\":\"InputVolumeChanged\",\"eventData\":{\"inputName\":\"Mic/Aux\",\"inputVolumeDb\":-48.5}}}");
                     }
                     case 6 -> respond(ws, msg.path("d"));
                     default -> {
@@ -253,7 +285,17 @@ class ObsWebSocketClientTest {
             }
             case "GetRecordStatus" -> {
                 status.put("result", true).put("code", 100);
-                d.putObject("responseData").put("outputActive", true).put("outputPaused", true);
+                d.putObject("responseData").put("outputActive", true).put("outputPaused", true).put("outputDuration", 3_723_000);
+            }
+            case "GetSceneList" -> {
+                status.put("result", true).put("code", 100);
+                var scenes = d.putObject("responseData").put("currentProgramSceneName", "Game").putArray("scenes");
+                scenes.addObject().put("sceneName", "Pause");
+                scenes.addObject().put("sceneName", "Game");
+            }
+            case "GetInputVolume" -> {
+                status.put("result", true).put("code", 100);
+                d.putObject("responseData").put("inputVolumeDb", data.path("inputName").asText().startsWith("Mic") ? -100 : 0);
             }
             case "GetReplayBufferStatus" -> status.put("result", false).put("code", 604).put("comment", "Replay buffer is not enabled.");
             case "SetInputVolume" -> {

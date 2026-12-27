@@ -43,7 +43,8 @@ class ObsWebSocketClient implements WebSocket.Listener {
     private static final int OP_REQUEST = 6;
     private static final int OP_REQUEST_RESPONSE = 7;
 
-    // EventSubscriptions bits: Inputs (for InputMuteStateChanged), Outputs (recording, streaming, virtual camera, replay buffer)
+    // EventSubscriptions bits: Scenes, Inputs (mute and volume), Outputs (recording, streaming, virtual camera, replay buffer)
+    private static final int EVENT_SUB_SCENES = 1 << 2;
     private static final int EVENT_SUB_INPUTS = 1 << 3;
     private static final int EVENT_SUB_OUTPUTS = 1 << 6;
     private static final String OUTPUT_PAUSED = "OBS_WEBSOCKET_OUTPUT_PAUSED";
@@ -57,6 +58,12 @@ class ObsWebSocketClient implements WebSocket.Listener {
     private final Consumer<OBSMuteEvent> onMuteChange;
 
     private volatile java.util.function.BiConsumer<ObsOutput, ObsOutput.State> onOutputChange = (output, state) -> {
+    };
+    private volatile Consumer<String> onSceneChange = scene -> {
+    };
+    private volatile Runnable onSceneListChange = () -> {
+    };
+    private volatile java.util.function.BiConsumer<String, Integer> onVolumeChange = (source, volume) -> {
     };
     private volatile WebSocket webSocket;
     private final ConcurrentHashMap<String, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
@@ -177,7 +184,7 @@ class ObsWebSocketClient implements WebSocket.Listener {
         msg.put("op", OP_IDENTIFY);
         var data = msg.putObject("d");
         data.put("rpcVersion", 1);
-        data.put("eventSubscriptions", EVENT_SUB_INPUTS | EVENT_SUB_OUTPUTS);
+        data.put("eventSubscriptions", EVENT_SUB_SCENES | EVENT_SUB_INPUTS | EVENT_SUB_OUTPUTS);
         var authNode = hello.path("authentication");
         if (!authNode.isMissingNode() && !authNode.isNull() && password != null && !password.isBlank()) {
             data.put("authentication", computeAuth(password,
@@ -190,6 +197,17 @@ class ObsWebSocketClient implements WebSocket.Listener {
     /** Tells {@code listener} when an output of OBS starts, stops, pauses or resumes. */
     public void onOutputChange(java.util.function.BiConsumer<ObsOutput, ObsOutput.State> listener) {
         onOutputChange = listener;
+    }
+
+    /** Tells which scene OBS shows when it changes, and when the list of scenes did. */
+    public void onSceneChange(Consumer<String> scene, Runnable list) {
+        onSceneChange = scene;
+        onSceneListChange = list;
+    }
+
+    /** Tells an audio source's new volume, 0–100 as {@link #setSourceVolume} takes it. */
+    public void onVolumeChange(java.util.function.BiConsumer<String, Integer> listener) {
+        onVolumeChange = listener;
     }
 
     private void handleEvent(JsonNode d) {
@@ -208,11 +226,13 @@ class ObsWebSocketClient implements WebSocket.Listener {
             onOutputChange.accept(output, new ObsOutput.State(paused || data.path("outputActive").asBoolean(), paused));
             return;
         }
-        if ("InputMuteStateChanged".equals(type)) {
-            var data = d.path("eventData");
-            onMuteChange.accept(new OBSMuteEvent(
-                    data.path("inputName").asText(),
-                    data.path("inputMuted").asBoolean()));
+        var data = d.path("eventData");
+        switch (type) {
+            case "InputMuteStateChanged" -> onMuteChange.accept(new OBSMuteEvent(data.path("inputName").asText(), data.path("inputMuted").asBoolean()));
+            case "InputVolumeChanged" -> onVolumeChange.accept(data.path("inputName").asText(), volume(data));
+            case "CurrentProgramSceneChanged" -> onSceneChange.accept(data.path("sceneName").asText());
+            case "SceneListChanged", "SceneNameChanged" -> onSceneListChange.run();
+            default -> log.trace("OBS: event {} not followed", type);
         }
     }
 
@@ -345,6 +365,53 @@ class ObsWebSocketClient implements WebSocket.Listener {
             }
         });
         return states;
+    }
+
+    /** The scene OBS shows and all its scenes. */
+    public record Scenes(@Nullable String current, List<String> all) {
+    }
+
+    @Nullable
+    public Scenes getSceneState() {
+        try {
+            var resp = request("GetSceneList", null);
+            var list = new ArrayList<String>();
+            resp.path("scenes").forEach(n -> list.add(n.path("sceneName").asText()));
+            return new Scenes(resp.path("currentProgramSceneName").asText(null), list);
+        } catch (Exception e) {
+            log.debug("OBS: GetSceneList failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** The volume of each audio source, 0–100 as {@link #setSourceVolume} takes it. */
+    public Map<String, Integer> getSourceVolumes() {
+        var map = new LinkedHashMap<String, Integer>();
+        for (var source : getSourcesWithAudio()) {
+            try {
+                map.put(source, volume(request("GetInputVolume", mapper.createObjectNode().put("inputName", source))));
+            } catch (Exception e) {
+                log.trace("OBS: GetInputVolume failed for {}: {}", source, e.getMessage());
+            }
+        }
+        return map;
+    }
+
+    /** Below its range OBS gives no number, or the lowest it has. */
+    private static int volume(JsonNode data) {
+        var db = data.path("inputVolumeDb").asDouble(MIN_VOLUME_DB);
+        return (int) Math.round(Math.clamp((db - MIN_VOLUME_DB) * 100 / -MIN_VOLUME_DB, 0, 100));
+    }
+
+    /** How long a recording or the stream has run, in ms; -1 when it doesn't run or OBS doesn't answer. */
+    public long getDuration(ObsOutput output) {
+        try {
+            var resp = request(output == ObsOutput.record ? "GetRecordStatus" : "GetStreamStatus", null);
+            return resp.path("outputActive").asBoolean() ? resp.path("outputDuration").asLong() : -1;
+        } catch (Exception e) {
+            log.debug("OBS: no duration of {}: {}", output, e.getMessage());
+            return -1;
+        }
     }
 
     public List<String> getScenes() {
