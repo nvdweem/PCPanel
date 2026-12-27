@@ -26,12 +26,14 @@ import org.junit.jupiter.api.Test;
  * hand-maintained, so this test fails the build the moment they drift, rather than silently
  * producing different native images locally vs. in CI (see CLAUDE.md, GraalVM native-image section).
  *
- * <p>The per-OS {@code ${native.awt.args}} / {@code ${native.platform.linker.args}} placeholders are
- * identical Maven references in both files, so they are stripped before comparison.
+ * <p>The per-OS {@code ${native.platform.linker.args}} placeholder is an identical Maven reference in both
+ * files, so it is stripped before comparison.
  */
 @DisplayName("Native-image additional-build-args parity (pom.xml vs application.properties)")
 class NativeBuildArgsParityTest {
     private static final String KEY = "quarkus.native.additional-build-args";
+    private static final String NATIVE_IMAGE_PROPERTIES =
+            "src/main/resources/META-INF/native-image/com.getpcpanel/pcpanel/native-image.properties";
     private static final Pattern POM_ELEMENT =
             Pattern.compile("<" + Pattern.quote(KEY) + ">(.*?)</" + Pattern.quote(KEY) + ">", Pattern.DOTALL);
 
@@ -43,7 +45,7 @@ class NativeBuildArgsParityTest {
         var propArgs = parse(extractFromProperties(root.resolve("src/main/resources/application.properties")));
 
         // Guard against an extraction bug silently comparing two empty sets.
-        assertTrue(pomArgs.size() > 15, "Suspiciously few args parsed from pom.xml: " + pomArgs);
+        assertTrue(pomArgs.contains("-J-XX:-UseCompressedOops"), "Args not parsed from pom.xml: " + pomArgs);
 
         var onlyInPom = new TreeSet<>(pomArgs);
         onlyInPom.removeAll(propArgs);
@@ -57,10 +59,20 @@ class NativeBuildArgsParityTest {
                         + "Keep both copies identical (see CLAUDE.md, GraalVM native-image section).");
     }
 
+    @Test
+    @DisplayName("the run-time initialized classes are not on the command line, which cmd.exe limits to 8191 characters")
+    void runTimeInitializationStaysOffTheCommandLine() {
+        var root = projectRoot();
+        var args = parse(extractFromProperties(root.resolve("src/main/resources/application.properties")));
+
+        assertTrue(args.stream().noneMatch(arg -> arg.startsWith("--initialize-at-run-time")),
+                "List run-time initialized classes in " + NATIVE_IMAGE_PROPERTIES + " instead: " + args);
+        assertTrue(read(root.resolve(NATIVE_IMAGE_PROPERTIES)).contains("--initialize-at-run-time=com.sun.jna"),
+                NATIVE_IMAGE_PROPERTIES + " lists the run-time initialized classes");
+    }
+
     private static Set<String> parse(String raw) {
-        var withoutPlaceholders = raw
-                .replace("${native.awt.args}", "")
-                .replace("${native.platform.linker.args}", "");
+        var withoutPlaceholders = raw.replace("${native.platform.linker.args}", "");
         return Arrays.stream(withoutPlaceholders.split(","))
                 .map(String::strip)
                 .filter(s -> !s.isEmpty())

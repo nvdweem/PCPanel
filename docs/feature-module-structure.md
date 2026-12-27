@@ -117,8 +117,8 @@ Project classes that need reflection registration are referenced by `.class` in 
 String class name. A String name silently survives a package move and breaks only the native build; a
 `.class` reference is a compile error. Required internal classes are made public enough to be referenced
 this way; only genuinely third-party internals (Eclipse Paho, jna-platform) remain as String
-`classNames`. The `--initialize-at-run-time` build-args (necessarily Strings) live in both `pom.xml`
-and `application.properties`, kept identical by `NativeBuildArgsParityTest`.
+`classNames`. The `--initialize-at-run-time` build-args (necessarily Strings) live in
+`META-INF/native-image/com.getpcpanel/pcpanel/native-image.properties`.
 
 The Windows `SndCtrl.dll` JNI boundary is coupled to its Java package: `SndCtrlNative`'s package is
 encoded in the exported `Java_…` symbol names and in the `FindClass` strings the C++ uses to build

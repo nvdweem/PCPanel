@@ -182,7 +182,8 @@ A Visual Studio solution builds `SndCtrl.dll` (audio control via Windows Core Au
 The native image config is the most fragile part of the build. It lives in **two** places that must
 be kept in sync — the `quarkus.native.*` properties in `pom.xml` and the copy in
 `application.properties` — because which one wins depends on how the build is invoked. **Change both,**
-or you'll get different images locally vs. in CI. The full set of constraints (compressed-oops flag,
+or you'll get different images locally vs. in CI. The `--initialize-at-run-time` classes are in a file of their own,
+`META-INF/native-image/com.getpcpanel/pcpanel/native-image.properties`. The full set of constraints (compressed-oops flag,
 `--initialize-at-run-time` classes, platform linker flags, macOS having no `libawt`) is documented in
 [CLAUDE.md](CLAUDE.md) — read that section before touching native config.
 

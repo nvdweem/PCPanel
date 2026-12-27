@@ -1156,21 +1156,24 @@ the classpath where its `additional-build-args` **outranks** the pom property â€
 `application.properties` is authoritative. When `quarkus:build`/`quarkus:dev` is invoked directly,
 `process-resources` has not run, so the pom value is used. **Change both**, or you will get different
 native images locally vs. in CI â€” `NativeBuildArgsParityTest` enforces this and fails the build if the
-two `additional-build-args` lists drift apart (the per-OS `${native.awt.args}`/
-`${native.platform.linker.args}` placeholders are ignored since they are identical references in both).
-The AWT init policy is shared between them via the
-Maven-filtered `${native.awt.args}` placeholder from `pom.xml`;
+two `additional-build-args` lists drift apart (the per-OS `${native.platform.linker.args}` placeholder is
+ignored since it is an identical reference in both).
 `src/main/resources` has `<filtering>true</filtering>`, which is what makes that substitution work.
+The `--initialize-at-run-time` classes are in neither: they are the `Args` of
+`META-INF/native-image/com.getpcpanel/pcpanel/native-image.properties`, which native-image reads from the jar.
+Quarkus starts `native-image.cmd` on Windows and `cmd.exe` takes at most 8191 characters, so keep long lists off the
+command line.
 Key constraints baked into those args, change with care:
 
 - `-J-XX:-UseCompressedOops` is required so `Unsafe.arrayIndexScale` matches the runtime (8-byte
   refs); omitting it segfaults jctools.
 - JNA, hid4java, dbus and Voicemeeter classes are `--initialize-at-run-time`.
 - **No native image has AWT** (`java.awt`, `javax.swing`, `javax.imageio`, Java2D): there is no `libawt` in any
-  of them and no `quarkus-awt` dependency, and `${native.awt.args}` defers the whole subsystem to run-time so a
+  of them and no `quarkus-awt` dependency, and `native-image.properties` defers the whole subsystem to run-time so a
   class a dependency merely references is never initialized. A handful of AWT classes are still compiled in
   that way: JNA's signatures name them (`WinDef.RECT.toRectangle()`, `Native.getWindowID(Window)`), which is
-  also why the Windows image builder still emits an `awt.dll`. Only `java.awt.Toolkit`'s initializer would load
+  also why the image builder still emits an `awt.dll` (on macOS AWT's `.dylib`s and shims linked for the build
+  machine's macOS, none of which go into the `.app`). Only `java.awt.Toolkit`'s initializer would load
   it, nothing reaches that, and packaging leaves the file out. So nothing may *call* AWT, in main code or in
   tests: CI runs the tests under the tracing agent, and an AWT class a test touches lands in the metadata and
   pulls AWT (and on Windows its companion DLLs) back into the image. What stands in for it: images are

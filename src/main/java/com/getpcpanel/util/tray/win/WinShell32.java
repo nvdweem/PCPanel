@@ -15,7 +15,7 @@ import com.sun.jna.win32.W32APITypeMapper;
  * {@code Shell_NotifyIcon} resolves to {@code Shell_NotifyIconW}.
  *
  * <p>Must be {@code --initialize-at-run-time} in the native image (it calls {@code Native.load} in its
- * static initializer); see the {@code quarkus.native.additional-build-args} list.
+ * static initializer); see the list in {@code native-image.properties}.
  */
 public interface WinShell32 extends StdCallLibrary {
     WinShell32 INSTANCE = Native.load("shell32", WinShell32.class, W32APIOptions.UNICODE_OPTIONS);
