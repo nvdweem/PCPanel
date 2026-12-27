@@ -4,19 +4,20 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.platform.LinuxBuild;
+import com.getpcpanel.platform.process.FrontWindowChangedEvent;
 
 import io.quarkus.scheduler.Scheduled;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Bridges window-focus changes into the CDI event bus on Linux. Windows fires
- * {@link WindowFocusChangedEvent} from a native {@code SetWinEventHook} callback; Linux has no
- * such OS push, so this poller samples the focused application and fires the event when it
- * changes. That is what makes per-profile "activate this profile when application X is focused"
- * actually work on Linux ({@code getFocusApplication()} resolves via xdotool/kdotool).
+ * Bridges window-focus changes into the CDI event bus on Linux: it looks at the focused application every second, and at
+ * once when KWin reports another window, and fires {@link WindowFocusChangedEvent} when it changed. Windows fires that
+ * event from a native {@code SetWinEventHook} callback.
  */
 @Log4j2
 @ApplicationScoped
@@ -28,7 +29,7 @@ public class LinuxWindowFocusPoller {
     private String last = "";
 
     @Scheduled(every = "1s")
-    void poll() {
+    synchronized void poll() {
         var current = sndCtrl.getFocusApplication();
         if (StringUtils.equals(current, last)) {
             return;
@@ -36,5 +37,9 @@ public class LinuxWindowFocusPoller {
         last = current;
         log.trace("Focused application changed to {}", current);
         eventBus.fire(new WindowFocusChangedEvent(current));
+    }
+
+    void onFrontWindowChanged(@Observes @Priority(2) FrontWindowChangedEvent event) {
+        poll();
     }
 }

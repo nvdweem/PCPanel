@@ -48,6 +48,11 @@ final class SharedLookup<T> {
         }
     }
 
+    /** The next one to ask gets a new answer. */
+    void forget() {
+        last = null;
+    }
+
     private @Nullable Answer<T> recent() {
         var answer = last;
         return answer != null && System.nanoTime() - answer.at() < reuseNanos ? answer : null;

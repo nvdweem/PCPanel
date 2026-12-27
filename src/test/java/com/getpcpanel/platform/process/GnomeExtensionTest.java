@@ -50,11 +50,11 @@ class GnomeExtensionTest {
 
     @Test
     void readsTheWindowInFront() {
-        assertEquals(new GnomeFocus.GnomeWindow(42, "firefox", null), GnomeFocus.read(List.of("42", "firefox", "")).window());
-        assertEquals(new GnomeFocus.GnomeWindow(42, "steam_app_1", "Deadlock"), GnomeFocus.read(List.of("42", "steam_app_1", "Deadlock")).window());
+        assertEquals(new FocusAnswer.Window(42, "firefox", null), GnomeFocus.read(List.of("42", "firefox", "")).window());
+        assertEquals(new FocusAnswer.Window(42, "steam_app_1", "Deadlock"), GnomeFocus.read(List.of("42", "steam_app_1", "Deadlock")).window());
         var nothing = GnomeFocus.read(List.of());
         assertTrue(nothing.answered());
         assertNull(nothing.window());
-        assertFalse(new GnomeFocus.Answer(false, null, "").answered());
+        assertFalse(FocusAnswer.none("").answered());
     }
 }

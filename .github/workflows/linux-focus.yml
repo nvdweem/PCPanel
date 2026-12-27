@@ -1,8 +1,8 @@
-# Checks PCPanel's GNOME Shell extension (src/main/resources/gnome-extension) in a real, screenless GNOME session of each
-# version it supports: src/test/gnome/run.sh in a Fedora container per version. Fedora's rawhide gets the next GNOME
-# weeks before its release, so the monthly run fails once there is a version to add to metadata.json and
-# GnomeExtension.NEWEST (and then a Fedora release here and in run.sh).
-name: GNOME extension
+# Checks how PCPanel learns which window is in front, in real, screenless sessions in Fedora containers: its GNOME Shell
+# extension on every GNOME it supports (src/test/gnome/run.sh) and its script in KWin on Plasma 5 and 6
+# (src/test/kde/run.sh). Fedora's rawhide gets the next GNOME and Plasma weeks before their release, so the monthly run
+# fails once there is a GNOME to add to metadata.json and GnomeExtension.NEWEST (and then a Fedora release here and in run.sh).
+name: Focused window on Linux
 env:
   GRAALVM_VERSION: '25i-latest'
 
@@ -14,11 +14,12 @@ on:
     branches: [main]
     paths: &paths
       - 'src/main/resources/gnome-extension/**'
-      - 'src/main/java/com/getpcpanel/platform/process/Gnome*'
-      - 'src/main/java/com/getpcpanel/platform/process/LinuxProcessHelper.java'
+      - 'src/main/java/com/getpcpanel/platform/process/*'
+      - 'src/main/resources/kwin/**'
       - 'src/main/java/com/getpcpanel/util/dbus/**'
       - 'src/test/gnome/**'
-      - '.github/workflows/gnome-extension.yml'
+      - 'src/test/kde/**'
+      - '.github/workflows/linux-focus.yml'
   pull_request:
     paths: *paths
 
@@ -26,12 +27,17 @@ permissions:
   contents: read
 
 jobs:
-  extension:
-    name: Fedora ${{ matrix.fedora }}
+  focus:
+    name: ${{ matrix.desktop }} on Fedora ${{ matrix.fedora }}
     strategy:
       fail-fast: false
       matrix:
+        desktop: [gnome]
         fedora: ['39', '40', '41', '42', '43', '44', '45', 'rawhide']
+        include:
+          - { desktop: kde, fedora: '39' }
+          - { desktop: kde, fedora: '45' }
+          - { desktop: kde, fedora: 'rawhide' }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -47,5 +53,5 @@ jobs:
       - name: Compile
         run: ./mvnw -B -q test-compile -Dquarkus.native.enabled=false
 
-      - name: Check in GNOME
-        run: src/test/gnome/run.sh ${{ matrix.fedora }}
+      - name: Check in a session
+        run: src/test/${{ matrix.desktop }}/run.sh ${{ matrix.fedora }}

@@ -38,7 +38,7 @@
 <p>Note: The software is not actively being developed for Linux, but attempts are being made to
 stay/become more Linux compatible. If there are any issues please report them via an issue.</p>
 <p>Due to there being a lot of Linux distributions there are bound to be features that won't work.
-Focus volume works on <strong>KDE Plasma</strong> (Wayland and X11) via <code>kdotool</code>, which is <strong>bundled</strong> with the
+Focus volume works on <strong>KDE Plasma</strong> (Wayland and X11) via a small script in KWin, with <code>kdotool</code> as the fallback, which is <strong>bundled</strong> with the
 <code>.deb</code>, AppImage and Flatpak — so it works out of the box without installing anything extra — on
 <strong>Hyprland</strong> via <code>hyprctl</code>, which ships with the compositor, on <strong>GNOME</strong> with
 <a href="#gnome">PCPanel's own extension</a>, and on <strong>any X11 session</strong> via <code>xdotool</code>.
@@ -302,7 +302,7 @@ stay. This is a Plasma bug, not a PCPanel one:</p>
   line saying <code>StatusNotifierItem "org.kde.StatusNotifierItem-PCPanel…" is a flatpak</code> appears.</li>
 </ul>
 <h2 id="active-window-volume">Active window volume</h2>
-<p>To get the active window, the software uses <code>kdotool</code> (KDE Plasma, Wayland <strong>and</strong> X11). It is <strong>bundled</strong> with the <code>.deb</code>,
+<p>On KDE Plasma (Wayland <strong>and</strong> X11), PCPanel loads a small script into KWin that tells it which window is in front, and takes it out again when it closes. When that does not work, it uses <code>kdotool</code>. That is <strong>bundled</strong> with the <code>.deb</code>,
 AppImage and Flatpak, so this normally needs no setup. The app looks for a <code>kdotool</code> next to its own executable first, then on
 your <code>PATH</code>. On Hyprland it uses <code>hyprctl</code> instead, and on non-KDE X11 desktops it falls back to <code>xdotool</code> if that is installed.</p>
 <p><strong>Supported desktops.</strong> Anything that can name the focused window needs cooperation from the desktop, and four arrangements

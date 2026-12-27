@@ -30,29 +30,22 @@ class GnomeFocus {
     private static final long TIMEOUT_MS = 1000;
     @Nullable private DBusConnection connection;
 
-    /** {@code window} is null while none is in front; {@code answered} false when the extension gave no answer, for {@code detail}. */
-    record Answer(boolean answered, @Nullable GnomeWindow window, String detail) {
-    }
-
-    record GnomeWindow(int pid, @Nullable String windowClass, @Nullable String title) {
-    }
-
     static boolean isSession() {
         return StringUtils.containsIgnoreCase(System.getenv("XDG_CURRENT_DESKTOP"), "GNOME");
     }
 
-    Answer ask() {
+    FocusAnswer ask() {
         // On a thread of its own: a shell that hangs must not hold the caller for D-Bus's own 20 seconds.
         var answer = CompletableFuture.supplyAsync(this::askNow, task -> Thread.ofVirtual().name("gnome-focus").start(task));
         try {
             return answer.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new Answer(false, null, "interrupted");
+            return FocusAnswer.none("interrupted");
         } catch (TimeoutException e) {
-            return new Answer(false, null, "timed out after " + TIMEOUT_MS + "ms");
+            return FocusAnswer.none("timed out after " + TIMEOUT_MS + "ms");
         } catch (ExecutionException e) {
-            return new Answer(false, null, String.valueOf(e.getCause()));
+            return FocusAnswer.none(String.valueOf(e.getCause()));
         }
     }
 
@@ -66,24 +59,21 @@ class GnomeFocus {
         }
     }
 
-    private Answer askNow() {
+    private FocusAnswer askNow() {
         try {
             var bus = connect();
             if (!SessionBus.hasOwner(bus, GnomeFocusedWindow.BUS_NAME)) {
-                return new Answer(false, null, "the extension is not running");
+                return FocusAnswer.none("the extension is not running");
             }
             return read(bus.getRemoteObject(GnomeFocusedWindow.BUS_NAME, GnomeFocusedWindow.PATH, GnomeFocusedWindow.class).Get());
         } catch (Exception e) {
-            return new Answer(false, null, e.toString());
+            return FocusAnswer.none(e.toString());
         }
     }
 
-    static Answer read(List<String> window) {
-        var pid = window.size() < 3 ? 0 : NumberUtils.toInt(window.getFirst(), 0);
-        if (pid <= 0) {
-            return new Answer(true, null, "no window is focused");
-        }
-        return new Answer(true, new GnomeWindow(pid, StringUtils.trimToNull(window.get(1)), StringUtils.trimToNull(window.get(2))), "resolved the focused window (pid " + pid + ")");
+    static FocusAnswer read(List<String> window) {
+        return window.size() < 3 ? FocusAnswer.of(0, null, null)
+                : FocusAnswer.of(NumberUtils.toInt(window.getFirst(), 0), StringUtils.trimToNull(window.get(1)), StringUtils.trimToNull(window.get(2)));
     }
 
     private synchronized DBusConnection connect() throws Exception {

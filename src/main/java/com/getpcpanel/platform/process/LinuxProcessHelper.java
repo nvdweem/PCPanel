@@ -32,7 +32,9 @@ import com.getpcpanel.util.os.ProcessHelper;
 
 import io.quarkus.arc.Unremovable;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
@@ -49,6 +51,8 @@ public class LinuxProcessHelper implements IProcessHelper {
     GnomeFocus gnome;
     @Inject
     GnomeExtension gnomeExtension;
+    @Inject
+    KwinFocus kwin;
 
     @Override
     public OptionalInt foregroundPid() {
@@ -106,8 +110,8 @@ public class LinuxProcessHelper implements IProcessHelper {
 
     /** One resolution attempt across every tool, not shared with other callers. Also refreshes {@link #toolStatus}. */
     private Optional<ActiveWindow> resolveActiveWindow() {
-        var result = gnomeWindow()
-                .or(() -> gnomeAnswered() ? Optional.empty() : desktopWindow());
+        var result = askDesktop()
+                .or(() -> desktopAnswered() ? Optional.empty() : toolWindow());
         if (result.isPresent()) {
             focusFailures.resolved();
         } else if (!nothingIsFocused()) {
@@ -116,34 +120,40 @@ public class LinuxProcessHelper implements IProcessHelper {
         return result;
     }
 
-    private Optional<ActiveWindow> desktopWindow() {
+    private Optional<ActiveWindow> toolWindow() {
         return getActiveWindow(Tool.HyprCtl)
                 .or(() -> getActiveWindow(Tool.KDoTool))
                 .or(() -> getActiveWindow(Tool.XDoTool));
     }
 
-    /** What the GNOME Shell extension said last; null outside GNOME. */
-    private volatile @Nullable GnomeFocus.Answer gnomeAnswer;
+    /** What the GNOME Shell extension or PCPanel's script in KWin said last; null on other desktops. */
+    private volatile @Nullable FocusAnswer desktopAnswer;
 
-    private Optional<ActiveWindow> gnomeWindow() {
-        if (!GnomeFocus.isSession()) {
-            return Optional.empty();
+    private Optional<ActiveWindow> askDesktop() {
+        FocusAnswer answer = null;
+        if (GnomeFocus.isSession()) {
+            answer = gnome.ask();
+        } else if (KwinFocus.isSession()) {
+            answer = kwin.ask();
         }
-        var answer = gnome.ask();
-        gnomeAnswer = answer;
-        return Optional.ofNullable(answer.window())
+        desktopAnswer = answer;
+        return Optional.ofNullable(answer).map(FocusAnswer::window)
                        .map(w -> new ActiveWindow(w.pid(), processName(w.pid()), flatpakAppId(w.pid()), w.windowClass(), w.title()));
     }
 
     /** Its answer that nothing is in front counts: xdotool on a Wayland session would name an XWayland window that isn't. */
-    private boolean gnomeAnswered() {
-        var answer = gnomeAnswer;
+    private boolean desktopAnswered() {
+        var answer = desktopAnswer;
         return answer != null && answer.answered();
     }
 
-    private String gnomeDetail() {
-        var answer = gnomeAnswer;
+    private String desktopDetail() {
+        var answer = desktopAnswer;
         return answer == null ? "not tried" : answer.detail();
+    }
+
+    void onFrontWindowChanged(@Observes @Priority(1) FrontWindowChangedEvent event) {
+        activeWindow.forget();
     }
 
     /** {@link #toolStatus} value for a tool that did its job and reported that no window is focused. */
@@ -153,11 +163,11 @@ public class LinuxProcessHelper implements IProcessHelper {
      * Whether a tool answered the question and the answer was simply that nothing is focused. Resolving no
      * window then says nothing about the configuration, so it must not raise {@link #warnFocusUnavailable()}:
      * focus on an empty workspace or a layer surface (launcher, notification, lock screen) is normal. Only
-     * hyprctl and the GNOME Shell extension distinguish the two cases: hyprctl answers {@code {}}, while a silent kdotool/xdotool may equally
-     * mean the desktop refused.
+     * hyprctl, the GNOME Shell extension and the script in KWin distinguish the two cases: hyprctl answers {@code {}},
+     * while a silent kdotool/xdotool may equally mean the desktop refused.
      */
     private boolean nothingIsFocused() {
-        return gnomeAnswered() || NOTHING_FOCUSED.equals(toolStatus.get(Tool.HyprCtl));
+        return desktopAnswered() || NOTHING_FOCUSED.equals(toolStatus.get(Tool.HyprCtl));
     }
 
     /** Whether kdotool ran without an error and named no window: on KDE that may just mean that none is focused. */
@@ -423,7 +433,7 @@ public class LinuxProcessHelper implements IProcessHelper {
     }
 
     private static boolean isKdeSession() {
-        return StringUtils.containsIgnoreCase(System.getenv("XDG_CURRENT_DESKTOP"), "KDE");
+        return KwinFocus.isSession();
     }
 
     private static final long WARN_LOG_INTERVAL_MS = 5L * 60 * 1000;
@@ -431,8 +441,8 @@ public class LinuxProcessHelper implements IProcessHelper {
 
     /**
      * Focus volume and the other focused-window features need a helper that can name the focused window.
-     * Four desktops can be served: KDE Plasma (kdotool, over KWin's D-Bus scripting API, on both Wayland
-     * and X11), Hyprland (hyprctl, over its own IPC socket), GNOME (PCPanel's own shell extension, see
+     * Four desktops can be served: KDE Plasma (PCPanel's own script in KWin, see {@link KwinFocus}, else kdotool, on both
+     * Wayland and X11), Hyprland (hyprctl, over its own IPC socket), GNOME (PCPanel's own shell extension, see
      * {@link GnomeExtension}, as {@code org.gnome.Shell.Introspect} is allow-listed to the xdg-desktop-portal
      * implementations) and any X11 session (xdotool). The remaining Wayland sessions have no API to use. So this is a supported-configuration problem far more often than
      * an installation problem. Hyprland's is a compositor-specific API, not a Wayland protocol, so it says
@@ -488,7 +498,7 @@ public class LinuxProcessHelper implements IProcessHelper {
             out.put(tool.tool + " command", tool.command());
             out.put(tool.tool + " result", toolStatus.getOrDefault(tool, "not tried"));
         }
-        out.put("GNOME extension", gnomeDetail());
+        out.put("GNOME extension or KWin script", desktopDetail());
         out.put("focused window", window.map(ActiveWindow::describe).orElse("could not be resolved"));
         // Own line, and labeled for what it is, so a reporter reviewing the zip before attaching it to a
         // public issue can see the window title rather than missing it inside a list of identifiers.
@@ -500,8 +510,8 @@ public class LinuxProcessHelper implements IProcessHelper {
      * The actionable half of {@link #focusDiagnostics()}. Which of these cases applies is decided by the
      * session, because that is what decides whether anything <em>can</em> work:
      * <ul>
-     *   <li>KDE Plasma — kdotool is the supported path and is bundled, so a failure here is a real fault and
-     *       what kdotool printed is the useful part;</li>
+     *   <li>KDE Plasma — a script in KWin is the supported path, and kdotool is bundled for when that fails, so a failure
+     *       here is a real fault and what kdotool printed is the useful part;</li>
      *   <li>Hyprland — hyprctl is the supported path and ships with the compositor, so a failure here is also
      *       a real fault;</li>
      *   <li>GNOME — the shell extension is the supported path, and the user installs it;</li>
@@ -525,7 +535,7 @@ public class LinuxProcessHelper implements IProcessHelper {
 
     private String unavailableReason() {
         if (GnomeFocus.isSession()) {
-            return gnomeReason(gnomeExtension.state(), gnomeDetail());
+            return gnomeReason(gnomeExtension.state(), desktopDetail());
         }
         return focusUnavailableReason(env("XDG_CURRENT_DESKTOP"), System.getenv("DISPLAY"),
                 toolDetail(Tool.KDoTool), toolDetail(Tool.XDoTool), toolDetail(Tool.HyprCtl));
@@ -574,7 +584,7 @@ public class LinuxProcessHelper implements IProcessHelper {
     private String describeTools() {
         return StreamEx.of(Tool.values())
                        .map(tool -> tool.tool + " -> " + toolStatus.getOrDefault(tool, "not tried"))
-                       .append("GNOME extension -> " + gnomeDetail())
+                       .append("GNOME extension or KWin script -> " + desktopDetail())
                        .joining("; ");
     }
 

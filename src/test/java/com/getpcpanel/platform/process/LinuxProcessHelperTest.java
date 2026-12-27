@@ -236,6 +236,12 @@ class LinuxProcessHelperTest {
     @Test
     void anXdotoolThatTakesTheClassSubcommandForAWindowIsAskedWithoutIt() {
         var sut = new LinuxProcessHelper();
+        sut.kwin = new KwinFocus() {
+            @Override
+            FocusAnswer ask() {
+                return FocusAnswer.none("not on this desktop");
+            }
+        };
         sut.processHelper = new CannedProcessHelper() {
             @Override
             public Result run(Duration timeout, Map<String, String> env, String... command) {
