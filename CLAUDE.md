@@ -47,6 +47,7 @@ install before running Maven, e.g. `export JAVA_HOME=~/.jdks/graalvm-ce-25.0.2`
                                       # A test never depends on how fast the machine is (CI's Intel Mac takes seconds to
                                       # start a process): answer from a fake (CannedProcessHelper) and move a fake clock
                                       # (HomeAssistantStatesTest) instead of sleeping or waiting a number of seconds.
+(cd src/main/webui && npx ng test --watch=false --browsers=ChromeHeadless)   # frontend unit tests (*.spec.ts); needs Chrome (CHROME_BIN)
 ./mvnw verify -Pnative      # native build + failsafe integration tests against the runner binary
 ```
 
@@ -287,10 +288,12 @@ with its own settings popup, and Color shows the control's per-control colors, o
 Per-control mode. The switch is *Actions | Color | Outputs*: Color only on a device with colored lights, Outputs only on one that shows things
 (a template device's motor faders, rings, lights, displays), each disabled on a control without it; a control without the
 chosen view shows its first one and the choice stays. The logo and an output-only control make their own view the choice.
-Outputs holds a display's *Shows* (a field per line when `DeviceLayout.Item.lines` > 1, stored as one text joined by line
-breaks, which `MidiTemplateCodec.encodeText` splits over the display's text outputs; each field `live`, re-rendered every
-second under *Now*), a light's *Light on when* and a level output's source (`OutputSetting.level`: its
-actions, nothing, or `levelValue`, a 0–100 template; under a field left empty stands what decides it then, from `FeedbackService.defaults`; such a value is shown with `FeedbackOutputs.showLevel` while the
+Color and Outputs show a control's conditions in one list (see *Conditions and notifications per control*). What it shows
+otherwise is a display's text (a field per line when `DeviceLayout.Item.lines` > 1, stored as one text joined by line
+breaks, which `MidiTemplateCodec.encodeText` splits over the display's text outputs), a light's state, and a level output's
+source (`OutputSetting.level`: its actions, nothing, or `levelValue`, a 0–100 template); what a field gives by itself comes from
+`FeedbackService.defaults`. A motor fader has no list, only what it moves with and *Go to 0 while … is muted* (`OutputSetting.zeroWhenMuted`,
+`SoftTakeover.putAtZero`/`backAtLevel`: pushed up from 0 it leaves the target alone until it passes the target's level). A `levelValue` is shown with `FeedbackOutputs.showLevel` while the
 actions' level only seeds an encoder through `seedLevel`). Opening a control from Home starts on Actions, or for a right-click on Color (Outputs on a
 device without colored lights); on the rail a right-click does the same, an action chip opens Actions, and a plain click
 keeps the choice. A template device's drawing marks a control with actions (its icon, else a dot, top right) and a
@@ -298,7 +301,8 @@ light that follows something (a bulb, top left): a condition template, or its ac
 it (`FollowingOutputsChangedEvent`, the snapshot's `outputFollowing`, which also lists rings showing a level and meters); a
 fixed value doesn't count. Popups (`PopupFitDirective`) end above the bottom bar.
 
-**The list of actions** behind every *add action* button is `features/commands/command-picker.component.ts`; what it lists is
+**The list of actions** behind every *add action* button is `features/commands/command-picker.component.ts` (drawn by `row-list.component.ts`, which the
+lists of conditions and values use too; `GroupStatusService` tells which groups to list, leaving out integrations that are switched off); what it lists is
 `features/commands/command-rows.ts`: each function of a command as a row of its own (group, name, one-line explanation,
 icon, words it is also found by, and the values it fills in), apart from `command-catalog.ts`, which holds a command's
 fields. A new command needs a row there (loading the file throws without one). A configured action goes by what it does
@@ -646,11 +650,14 @@ wakes (`MacSleepEvents` passes one resume per reported sleep). With Power Nap th
 frames show), and a check every 2 s, running only until then, reports `displayOn` once one comes on, which also
 catches the wake after sleeps nobody reported.
 
-**Notifications per control (`alerts/`):** a `NotificationAlert` lives on its control, keyed `knob:<n>` / `slider:<n>` (0-based among knobs or sliders), `logo`, or `control:<layout index>` on a template device: `Profile.notifications` (*Only this profile*) and `DeviceSave.notifications` (*Every profile*), plus `DeviceSave.notificationShow` per control (`NotificationShow`: *Top one* / *All in turn*, turn seconds, *At once* / *Flow*, the same on every profile). `AlertService.placed` flattens them per device, its current profile's list first, each with the runtime target `<serial>|<control>` (never saved); a template light always shows the top one and a display changes at once. `AlertState` picks per target what shows (`candidates`/`current`): turns roll over on the beat, a turn is rounded up to whole blinks or pulses, and *Flow* mixes from the previous color during the first `NotificationShow.FLOW_MS` of a turn. `AlertsLitEvent` carries the ids showing and waiting. On a template device `FeedbackService` asks `AlertService.showingOn`: a light turns on or blinks, a display renders the alert's `text` (default `{{ notification.app }}`) inside `NotificationTemplateNamespace.with`, which lists the `notification` namespace only there (`TemplateNamespace.listed`); the editor's slot `notification:<TRIGGER>:<id>` gives the catalog and preview the vars of that trigger. Title, text and count come from `NotificationWatch.notifications()`: Windows reads `wpndatabase.db` (first two `<text>` of the toast payload, rows per handler), Linux the `Notify` arguments `dbus-monitor` prints (open plus expired per app). `Save.notificationAlerts` is legacy: `NotificationMigration` moves it once per device (`DeviceSave.legacyAlertsMoved`) to every profile of each device that has that light, on read for known devices and on `deviceAdded` for the rest. The UI is `features/notifications/control-notifications.component` on the control page (Color for a colored light, Outputs for an on/off light or display); `PUT /api/alerts/{serial}/profiles/{profile}/controls/{control}` saves both lists and the show together and resends the device snapshot. A setup carries them under top-level `notifications` (`SetupExportRequest.keepNotifications`: the profile's own list, then every profile's, without ids; a template control as `control:<controlId>`), and the importer puts them in the new profile's own list with fresh ids, skipping lights the device lacks.
+**Conditions and notifications per control (`alerts/`):** one list per control says what it shows when, the top line that is so first. A line is a `NotificationAlert`: a notification, a condition (trigger `CONDITION`, an expression without `{{ }}`), or *Is muted* (`MUTED`, of what the control's actions control or of its `source`). `ControlConditions.of` gives the lines that count: every profile's, the profile's own with *Is muted* where it was put (last, on and red, in no list, while nobody touched it), then the base layer's conditions when the profile says nothing of its own about the control. A panel in whole-panel lighting counts only notifications. `ConditionStates` works out which lines are so; `ConditionLights` holds their colors. On a template device a condition gives a light, a display text, a ring level or a meter's `audioSource`. `ConditionText` reads and writes a condition; a `{{ }}` template a light had as `OutputSetting.condition` (from an older save, REST or an agent) becomes lines, and there `on`, `off` or `blink` is what the light does otherwise. `ConditionMigration` does so once per profile (`Profile.conditionsMoved`), together with the old muted colors. `MuteColorService` only tells `AlertService` when a mute may have changed, and sets the muted color of a slider label that has its own.
+The UI is `features/conditions/control-conditions.component` on the control page (Color for a colored light, Outputs otherwise). `value-rows.ts` holds what the *When* and *Shows* fields offer, each row with the expression it writes and is read back from (`value-rows.spec.ts` checks every one); an expression no row fits shows in the code editor. A line still being filled in is saved with ` && false`, so it is never so meanwhile. `ControlPointerService` picks a control by a click on the drawing or by moving the real one.
+
+A `NotificationAlert` lives on its control, keyed `knob:<n>` / `slider:<n>` (0-based among knobs or sliders), `logo`, or `control:<layout index>` on a template device: `Profile.notifications` (*Only this profile*) and `DeviceSave.notifications` (*Every profile*), plus `DeviceSave.notificationShow` per control (`NotificationShow`: *Top one* / *All in turn*, turn seconds, *At once* / *Flow*, the same on every profile). `AlertService.placed` flattens them per device, its current profile's list first, each with the runtime target `<serial>|<control>` (never saved); a template light always shows the top one and a display changes at once. `AlertState` picks per target what shows (`candidates`/`current`): turns roll over on the beat, a turn is rounded up to whole blinks or pulses, and *Flow* mixes from the previous color during the first `NotificationShow.FLOW_MS` of a turn. `AlertsLitEvent` carries the ids showing and waiting. On a template device `FeedbackService` asks `AlertService.showingOn`: a light turns on or blinks, a display renders the alert's `text` (default `{{ notification.app }}`) inside `NotificationTemplateNamespace.with`, which lists the `notification` namespace only there (`TemplateNamespace.listed`); the editor's slot `notification:<TRIGGER>:<id>` gives the catalog and preview the vars of that trigger. Title, text and count come from `NotificationWatch.notifications()`: Windows reads `wpndatabase.db` (first two `<text>` of the toast payload, rows per handler), Linux the `Notify` arguments `dbus-monitor` prints (open plus expired per app). `Save.notificationAlerts` is legacy: `NotificationMigration` moves it once per device (`DeviceSave.legacyAlertsMoved`) to every profile of each device that has that light, on read for known devices and on `deviceAdded` for the rest. `PUT /api/alerts/{serial}/profiles/{profile}/controls/{control}` saves both lists and the show together and resends the device snapshot. A setup carries them under top-level `notifications` (`SetupExportRequest.keepNotifications`: the profile's own list, then every profile's, without ids; a template control as `control:<controlId>`), and the importer puts them in the new profile's own list with fresh ids, skipping lights the device lacks.
 
 **Light overrides and light shows:** per-control colors that change at runtime are `IOverrideColorProvider`s
 aggregated by `OverrideColorService` (`@Priority` descending, first hit wins): notification lights
-(`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above mute colors (`MuteColorService`, 0) above stepped-switch positions (-100, only for a position with a color: a blank one leaves the light's own mode) above the
+(`alerts/AlertService`, 50) above the music visualizer (`integration/visualizer/VisualizerService`, 25) above conditions and *Is muted* (`alerts/ConditionLights`, and `MuteColorService` for slider labels, 0) above stepped-switch positions (-100, only for a position with a color: a blank one leaves the light's own mode) above the
 *Audio level* light mode (`integration/volume/level/AudioLevelLightService`, -200) above the *Sensor* light mode
 (`sensors/SensorLightService`, -210). They are only consulted in
 `CUSTOM` lighting. An override config may carry `overrideBrightness` (`@JsonIgnore`, never saved): `OutputInterpreter`
@@ -1110,7 +1117,14 @@ A control event carries its scope to the actions it runs via `TemplateContext` (
 this syntax it rewrites every tag that would now render to the literal form `{{ '{' }}{ … }}` (except
 `{{ value }}` in fields that always substituted it), keeping a rewrite only when it renders exactly what the
 field produced before, behind the usual `.bak`. The UI edits these fields with
-`TemplateInputComponent` (completion via `GET /api/templates/catalog`, preview via `POST /api/templates/preview`).
+`TemplateInputComponent` (`features/conditions/template-editor.component.ts`; its text handling without Angular is `editor-text.ts`), for a text, a
+condition or a level. `POST /api/templates/preview` gives the result, each part's value and the mistakes with their place (`TemplateInspector`),
+and the search (`TemplateSearch`) finds a value by any words of its name, integrations included.
+
+Further namespaces: `time`, `panel` (this and other controls), `sensor`, `apps` and `media`. What costs a read of its own is read on a thread
+only while a template asks (`util/concurrent/AskedReader`; MQTT topics are subscribed per owner with `MqttService.watch`/`unwatch`).
+A comparison goes through the `compare:` functions: text holding a number counts as that number, and a value that isn't there compares as no.
+A list renders as "a, b" (`ListText`).
 
 ## GraalVM native image — important
 
