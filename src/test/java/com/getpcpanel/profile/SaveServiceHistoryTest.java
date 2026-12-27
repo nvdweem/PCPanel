@@ -68,6 +68,15 @@ class SaveServiceHistoryTest {
     }
 
     @Test
+    void notingWhoIsOnDiscordIsNoUndoStep() {
+        sut.checkpoint();
+        var before = sut.canUndo();
+        sut.get().setDiscordSeenUsers(new java.util.ArrayList<>(java.util.List.of(new com.getpcpanel.integration.discord.dto.DiscordSeenUser("1", "alice", "Alice"))));
+        sut.save();
+        assertEquals(before, sut.canUndo());
+    }
+
+    @Test
     void undoAndRedoAnEdit() {
         sut.checkpoint();
         sut.get().setDblClickInterval(300L);

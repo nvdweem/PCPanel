@@ -343,7 +343,7 @@ public class SaveService {
         }
         try {
             var written = FileUtils.readFileToString(saveFile, Charset.defaultCharset());
-            return !withoutCurrentProfiles(written).equals(withoutCurrentProfiles(fileText(save)));
+            return !withoutPassing(written).equals(withoutPassing(fileText(save)));
         } catch (IOException | RuntimeException e) {
             return false;
         }
@@ -403,8 +403,8 @@ public class SaveService {
     }
 
     /**
-     * Remembers the file as it was before this write, unless the write only switched profiles (not an edit anyone
-     * wants to undo) or continues the open group of changes (see {@link #groupOpen}).
+     * Remembers the file as it was before this write, unless the write only switched profiles or noted who is on
+     * Discord (not edits anyone wants to undo) or continues the open group of changes (see {@link #groupOpen}).
      */
     private void recordHistory(File saveFile, String next) {
         if (!saveFile.isFile()) {
@@ -412,7 +412,7 @@ public class SaveService {
         }
         try {
             var previous = FileUtils.readFileToString(saveFile, Charset.defaultCharset());
-            if (!withoutCurrentProfiles(previous).equals(withoutCurrentProfiles(next))) {
+            if (!withoutPassing(previous).equals(withoutPassing(next))) {
                 if (!groupOpen || undo.isEmpty()) {
                     push(undo, previous); // the state before this group of changes
                 }
@@ -424,10 +424,12 @@ public class SaveService {
         }
     }
 
-    private JsonNode withoutCurrentProfiles(String text) {
+    private JsonNode withoutPassing(String text) {
         var tree = json.readTree(text);
-        var devicesNode = tree.path("devices");
-        devicesNode.forEach(d -> {
+        if (tree instanceof ObjectNode save) {
+            save.remove("discordSeenUsers");
+        }
+        tree.path("devices").forEach(d -> {
             if (d instanceof ObjectNode o) {
                 o.remove("currentProfileName");
             }

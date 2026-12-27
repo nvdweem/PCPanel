@@ -8,6 +8,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -57,8 +58,10 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     private static final List<String> CORE_SCOPES = List.of("rpc", "rpc.voice.read", "rpc.voice.write", "rpc.screenshare.write", "rpc.video.write");
     private static final List<String> SCOPES = List.of("rpc", "rpc.voice.read", "rpc.voice.write", "rpc.screenshare.write", "rpc.video.write", "relationships.read");
     private static final String SEEN_USERS_KEY = "discord-seen-users";
-    /** Cap on the persisted "people you've targeted" roster, so it can't grow without bound. */
+    /** Cap on the persisted roster of people you were with, so it can't grow without bound. */
     private static final int MAX_SEEN_USERS = 100;
+    /** A voice channel with at most this many others is company to remember; a larger one is mostly strangers. */
+    static final int SMALL_CHANNEL = 10;
     /** Refresh the access token this far before its stated expiry. */
     private static final long TOKEN_REFRESH_MARGIN_MS = 60_000;
 
@@ -386,6 +389,7 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
 
     @Override
     public void voiceUsersChanged(List<DiscordVoiceUser> users) {
+        rememberCompany(users);
         fireChanged();
     }
 
@@ -415,24 +419,36 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     // ── seen-users roster ────────────────────────────────────────────────────────
 
     /**
-     * Persists a single user you've actually targeted with a command, so their username stays pickable when
-     * they're offline. Deliberately NOT every member of every channel you join — that would bloat the roster
-     * with thousands of strangers from busy servers. Friends come from {@link #loadFriends()} separately and
-     * are never persisted here. Capped (LRU: least-recently-targeted drops first) as a safety net.
+     * Remembers who you are in a voice channel with, so they can be picked while they, or Discord, are not there: your
+     * friends in any channel, everyone in a small one. The strangers of a busy channel are left out.
      */
-    private void rememberSeenUser(@Nullable DiscordVoiceUser u) {
-        if (saveService == null || u == null || u.id() == null || StringUtils.isBlank(u.username()) || isSelf(u.id())) {
+    private void rememberCompany(List<DiscordVoiceUser> users) {
+        var others = users.stream().filter(u -> !isSelf(u.id())).toList();
+        var friendIds = friends.stream().map(DiscordSeenUser::id).collect(Collectors.toSet());
+        remember(others.size() <= SMALL_CHANNEL ? others : others.stream().filter(u -> friendIds.contains(u.id())).toList());
+    }
+
+    /** Puts users in the persisted roster; beyond its size, the ones that are in it longest drop out. */
+    private synchronized void remember(List<DiscordVoiceUser> users) {
+        if (saveService == null || getSelfUser() == null) {
+            return;
+        }
+        var known = users.stream().filter(u -> u.id() != null && StringUtils.isNotBlank(u.username()) && !isSelf(u.id())).toList();
+        if (known.isEmpty()) {
             return;
         }
         var current = new LinkedHashMap<String, DiscordSeenUser>();
         for (var s : saveService.get().getDiscordSeenUsers()) {
             current.put(s.id(), s);
         }
-        var entry = new DiscordSeenUser(u.id(), u.username(), u.displayName());
-        var previous = current.remove(u.id()); // remove+put = move to most-recent end
-        current.put(u.id(), entry);
-        var changed = !entry.equals(previous);
-        while (current.size() > MAX_SEEN_USERS) { // trim the oldest (also self-heals any pre-existing bloat)
+        var changed = false;
+        for (var u : known) {
+            var entry = new DiscordSeenUser(u.id(), u.username(), u.displayName());
+            var previous = current.remove(u.id()); // remove+put = move to most-recent end
+            current.put(u.id(), entry);
+            changed |= !entry.equals(previous);
+        }
+        while (current.size() > MAX_SEEN_USERS) {
             current.remove(current.keySet().iterator().next());
             changed = true;
         }
@@ -452,13 +468,14 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     }
 
     /** Loads the friend list (best-effort — needs the relationships.read scope; a failure just leaves it empty). */
-    private CompletableFuture<Void> loadFriends() {
+    CompletableFuture<Void> loadFriends() {
         return getRelationships()
                 .thenAccept(list -> {
                     friends = list.stream()
                             .filter(u -> !isSelf(u.id()))
                             .map(u -> new DiscordSeenUser(u.id(), u.username(), u.displayName()))
                             .toList();
+                    rememberCompany(List.copyOf(getVoiceUsers()));
                     fireChanged();
                 })
                 .exceptionally(e -> {
@@ -596,7 +613,7 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
 
     /** Persist a user you've just targeted (if they're a live channel member) so they stay pickable offline. */
     private void rememberTargeted(String id) {
-        getVoiceUsers().stream().filter(u -> id.equals(u.id())).findFirst().ifPresent(this::rememberSeenUser);
+        getVoiceUsers().stream().filter(u -> id.equals(u.id())).findFirst().ifPresent(u -> remember(List.of(u)));
     }
 
     private boolean isUserMuted(String userId) {
