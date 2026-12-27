@@ -6,8 +6,8 @@ names = bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.free
 told = 0
 for name in (n for n in names if n.startswith(':')):
     try:
-        bus.call_sync(name, '/com/getpcpanel/KwinFocus', 'com.getpcpanel.KwinFocus', 'Focused',
-                      GLib.Variant('(sss)', ('1', 'liar', 'liar')), None, 0, 500)
+        bus.call_sync(name, '/com/getpcpanel/Kwin/focus', 'com.getpcpanel.Kwin', 'Tell',
+                      GLib.Variant('(s)', ('{"pid": 1, "windowClass": "liar", "title": "liar"}',)), None, 0, 500)
         told += 1
     except GLib.Error:
         pass

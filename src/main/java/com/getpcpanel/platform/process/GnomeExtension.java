@@ -12,6 +12,8 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.platform.LinuxBuild;
+import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.SaveService.SaveEvent;
 import com.getpcpanel.rest.model.dto.GnomeFocusDto;
 import com.getpcpanel.util.os.FlatpakHost;
 import com.getpcpanel.util.os.ProcessHelper;
@@ -43,8 +45,16 @@ public class GnomeExtension {
             printf '%s' "$1" > "$d/metadata.json"
             printf '%s' "$2" > "$d/extension.js"
             """;
+    /** The file that lets the extension give the titles of all windows; the extension looks for it with every question. */
+    static final String ALLOW_TITLES = FOLDER + """
+            if [ "$1" = true ]; then
+              [ ! -f "$d/extension.js" ] || : > "$d/window-titles-allowed"
+            else
+              rm -f "$d/window-titles-allowed"
+            fi
+            """;
     static final String REMOVE = FOLDER + """
-            rm -f "$d/metadata.json" "$d/extension.js"
+            rm -f "$d/metadata.json" "$d/extension.js" "$d/window-titles-allowed"
             rmdir "$d"
             """;
     private static final String READ = FOLDER + "cat \"$d/metadata.json\" \"$d/extension.js\"";
@@ -54,11 +64,15 @@ public class GnomeExtension {
 
     @Inject ProcessHelper processes;
     @Inject GnomeFocus focus;
+    @Inject SaveService save;
+    /** What the extension was told last; null when that is unknown. */
+    @Nullable private volatile Boolean titlesAllowed;
 
     void followVersion(@Observes StartupEvent event) {
         if (GnomeFocus.isSession()) {
             Thread.ofVirtual().name("gnome-extension").start(() -> {
                 try {
+                    allowTitles();
                     var installed = installed();
                     if (installed != null && !installed.equals(lines(metadata() + script()))) {
                         writeFiles();
@@ -68,6 +82,27 @@ public class GnomeExtension {
                     log.warn("Could not update the GNOME Shell extension: {}", e.getMessage());
                 }
             });
+        }
+    }
+
+    void onSave(@Observes SaveEvent event) {
+        if (GnomeFocus.isSession()) {
+            Thread.ofVirtual().name("gnome-extension-titles").start(() -> {
+                try {
+                    allowTitles();
+                } catch (IOException e) {
+                    log.warn("Could not tell the GNOME Shell extension about window titles: {}", e.getMessage());
+                }
+            });
+        }
+    }
+
+    /** Passes on the setting as it is now, so the last of several quick changes counts. */
+    synchronized void allowTitles() throws IOException {
+        var allowed = save.get().isWindowTitles();
+        if (!Boolean.valueOf(allowed).equals(titlesAllowed)) {
+            run("sh", "-c", ALLOW_TITLES, "pcpanel", String.valueOf(allowed));
+            titlesAllowed = allowed;
         }
     }
 
@@ -88,6 +123,8 @@ public class GnomeExtension {
             throw new IOException(unsupported);
         }
         writeFiles();
+        titlesAllowed = null; // removing the extension took the file along
+        allowTitles();
         change("disabled-extensions", false);
         change("enabled-extensions", true);
         log.info("Installed the GNOME Shell extension");

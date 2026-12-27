@@ -27,7 +27,7 @@ public final class KwinFocusCheck {
         for (var i = 0; i < 1000; i++) {
             focus.ask();
         }
-        print("script " + KwinFocus.scriptName());
+        print("script " + focus.feed.scriptName());
         print("1000 more took " + (System.nanoTime() - start) / 1_000_000 + " ms");
         for (var i = 0; i < Integer.parseInt(args[0]) * 2; i++) {
             Thread.sleep(500);

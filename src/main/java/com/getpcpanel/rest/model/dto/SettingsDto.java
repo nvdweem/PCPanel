@@ -33,6 +33,7 @@ public class SettingsDto {
     private boolean sleepDetectionEnabled;
     private boolean visualizerWhileLocked;
     private boolean notificationLightsWhileLocked;
+    private boolean windowTitles;
     private Long dblClickInterval;
     private long holdInterval;
     private boolean softTakeoverKnobs;
@@ -116,6 +117,7 @@ public class SettingsDto {
         dto.sleepDetectionEnabled = save.isSleepDetectionEnabled();
         dto.visualizerWhileLocked = save.isVisualizerWhileLocked();
         dto.notificationLightsWhileLocked = save.isNotificationLightsWhileLocked();
+        dto.windowTitles = save.isWindowTitles();
         dto.dblClickInterval = save.getDblClickInterval();
         dto.holdInterval = save.getHoldInterval();
         dto.softTakeoverKnobs = save.isSoftTakeoverKnobs();
@@ -187,6 +189,7 @@ public class SettingsDto {
         save.setSleepDetectionEnabled(sleepDetectionEnabled);
         save.setVisualizerWhileLocked(visualizerWhileLocked);
         save.setNotificationLightsWhileLocked(notificationLightsWhileLocked);
+        save.setWindowTitles(windowTitles);
         save.setDblClickInterval(dblClickInterval);
         save.setHoldInterval(holdInterval);
         save.setSoftTakeoverKnobs(softTakeoverKnobs);

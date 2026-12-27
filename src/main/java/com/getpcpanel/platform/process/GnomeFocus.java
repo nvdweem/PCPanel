@@ -1,10 +1,13 @@
 package com.getpcpanel.platform.process;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 
 import javax.annotation.Nullable;
 
@@ -35,17 +38,46 @@ class GnomeFocus {
     }
 
     FocusAnswer ask() {
-        // On a thread of its own: a shell that hangs must not hold the caller for D-Bus's own 20 seconds.
-        var answer = CompletableFuture.supplyAsync(this::askNow, task -> Thread.ofVirtual().name("gnome-focus").start(task));
+        try {
+            return read(call(GnomeFocusedWindow::Get));
+        } catch (IOException e) {
+            return FocusAnswer.none(e.getMessage());
+        }
+    }
+
+    /** What {@link GnomeFocusedWindow#Windows()} answers; empty without an answer, also from the extension of an older version. */
+    Optional<List<String>> windows() {
+        try {
+            return Optional.of(call(GnomeFocusedWindow::Windows));
+        } catch (IOException e) {
+            log.debug("GNOME does not list its windows: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /** On a thread of its own: a shell that hangs must not hold the caller for D-Bus's own 20 seconds. */
+    private List<String> call(Function<GnomeFocusedWindow, List<String>> question) throws IOException {
+        var answer = new CompletableFuture<List<String>>();
+        Thread.ofVirtual().name("gnome-focus").start(() -> {
+            try {
+                var bus = connect();
+                if (!SessionBus.hasOwner(bus, GnomeFocusedWindow.BUS_NAME)) {
+                    throw new IOException("the extension is not running");
+                }
+                answer.complete(question.apply(bus.getRemoteObject(GnomeFocusedWindow.BUS_NAME, GnomeFocusedWindow.PATH, GnomeFocusedWindow.class)));
+            } catch (Exception e) {
+                answer.completeExceptionally(e);
+            }
+        });
         try {
             return answer.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return FocusAnswer.none("interrupted");
+            throw new IOException("interrupted", e);
         } catch (TimeoutException e) {
-            return FocusAnswer.none("timed out after " + TIMEOUT_MS + "ms");
+            throw new IOException("timed out after " + TIMEOUT_MS + "ms", e);
         } catch (ExecutionException e) {
-            return FocusAnswer.none(String.valueOf(e.getCause()));
+            throw new IOException(e.getCause() instanceof IOException known ? known.getMessage() : String.valueOf(e.getCause()), e);
         }
     }
 
@@ -56,18 +88,6 @@ class GnomeFocus {
         } catch (Exception e) {
             log.debug("Could not ask the session bus for the GNOME Shell extension", e);
             return false;
-        }
-    }
-
-    private FocusAnswer askNow() {
-        try {
-            var bus = connect();
-            if (!SessionBus.hasOwner(bus, GnomeFocusedWindow.BUS_NAME)) {
-                return FocusAnswer.none("the extension is not running");
-            }
-            return read(bus.getRemoteObject(GnomeFocusedWindow.BUS_NAME, GnomeFocusedWindow.PATH, GnomeFocusedWindow.class).Get());
-        } catch (Exception e) {
-            return FocusAnswer.none(e.toString());
         }
     }
 

@@ -13,6 +13,7 @@ import com.getpcpanel.device.provider.pcpanel.LinuxPanelAccess;
 import com.getpcpanel.platform.autostart.Autostart;
 import com.getpcpanel.platform.autostart.LinuxAutostart;
 import com.getpcpanel.platform.autostart.WindowsAutostart;
+import com.getpcpanel.platform.process.DesktopWindows;
 import com.getpcpanel.platform.process.GnomeExtension;
 import com.getpcpanel.rest.SystemResource.ErrorDto;
 import com.getpcpanel.rest.model.dto.AutostartRequestDto;
@@ -73,9 +74,10 @@ public class PlatformResource {
      * @param sensors    whether hardware sensors can be read ({@code {{ sensor.… }}})
      * @param appPlaying whether an app that plays sound can be told apart ({@code {{ audio.app.….playing }}})
      * @param media      whether the media players tell their state, title and artist ({@code {{ media.… }}})
+     * @param listsWindows whether this is a Linux desktop that can list all its windows to PCPanel ({@code Save.windowTitles})
      */
     public record PlatformInfo(String os, boolean voicemeeter, boolean waveLink, boolean sonar, boolean streamDeck, boolean flatpak, boolean autoUpdate, String version, @Nullable String branch, @Nullable String commit,
-                               boolean sensors, boolean appPlaying, boolean media) {
+                               boolean sensors, boolean appPlaying, boolean media, boolean listsWindows) {
     }
 
     @PostConstruct
@@ -97,7 +99,7 @@ public class PlatformResource {
         var flatpak = StringUtils.isNotBlank(System.getenv("FLATPAK_ID"));
         var readsApps = SystemUtils.IS_OS_WINDOWS || SystemUtils.IS_OS_LINUX;
         return new PlatformInfo(os, SystemUtils.IS_OS_WINDOWS, SystemUtils.IS_OS_WINDOWS || SystemUtils.IS_OS_MAC, SystemUtils.IS_OS_WINDOWS, SystemUtils.IS_OS_WINDOWS, flatpak, autoUpdate.isSupported(), version, branch, commit,
-                readsApps, readsApps, readsApps);
+                readsApps, readsApps, readsApps, SystemUtils.IS_OS_LINUX && DesktopWindows.isSession());
     }
 
     /**

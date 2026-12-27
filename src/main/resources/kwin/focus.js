@@ -1,10 +1,10 @@
-// Tells PCPanel which window is in front, as soon as that changes. KwinFocus loads it into KWin with PCPanel's own
+// Tells PCPanel which window is in front, as soon as that changes. KwinFeed loads it into KWin with PCPanel's own
 // address on the session bus in place of @ADDRESS@, so no other program receives it. Works in Plasma 5 and 6.
 let current = null;
 
 function tell() {
-    callDBus('@ADDRESS@', '/com/getpcpanel/KwinFocus', 'com.getpcpanel.KwinFocus', 'Focused',
-        String(current ? current.pid : 0), String(current ? current.resourceClass : ''), String(current ? current.caption : ''));
+    callDBus('@ADDRESS@', '/com/getpcpanel/Kwin/focus', 'com.getpcpanel.Kwin', 'Tell', JSON.stringify(current
+        ? { pid: current.pid, windowClass: String(current.resourceClass), title: String(current.caption) } : {}));
 }
 
 function follow(window) {

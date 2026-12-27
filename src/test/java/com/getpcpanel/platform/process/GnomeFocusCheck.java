@@ -14,8 +14,10 @@ public final class GnomeFocusCheck {
         var extension = new GnomeExtension();
         extension.processes = new ProcessHelper();
         extension.focus = new GnomeFocus();
+        extension.save = DesktopWindowsCheck.titles("titles".equals(args[0]));
         switch (args[0]) {
             case "install" -> extension.install();
+            case "titles", "no-titles" -> extension.allowTitles();
             case "remove" -> extension.remove();
             case "watch" -> watch(extension, Integer.parseInt(args[1]));
             default -> {

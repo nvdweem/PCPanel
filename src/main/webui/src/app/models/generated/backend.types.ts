@@ -1303,6 +1303,7 @@ export interface SettingsDto {
     visualizerWhileLocked: boolean;
     voicemeeterEnabled: boolean;
     voicemeeterPath: string;
+    windowTitles: boolean;
     workaroundsOnlySliders: boolean;
 }
 

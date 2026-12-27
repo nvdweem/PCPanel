@@ -67,11 +67,11 @@
     "allDeclaredMethods": true
   },
   {
-    "name": "com.getpcpanel.platform.process.KwinFocusListener",
+    "name": "com.getpcpanel.platform.process.KwinListener",
     "allDeclaredMethods": true
   },
   {
-    "name": "com.getpcpanel.platform.process.KwinFocus$Listener",
+    "name": "com.getpcpanel.platform.process.KwinFeed$Listener",
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
     "allDeclaredFields": true

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, output, signal, TemplateRef, untracked, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { OverlayModule } from '@angular/cdk/overlay';
@@ -11,9 +12,11 @@ import {
 } from '../../ui';
 import { AlertTrigger, NotificationAlert, NotificationShow, OutputDefaultDto, OutputSetting, PlatformLimitsDto } from '../../models/generated/backend.types';
 import { DeviceStateService } from '../../services/device-state.service';
+import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { HistoryService } from '../../services/history.service';
 import { PlatformService } from '../../services/platform.service';
 import { safeResource } from '../../services/safe-resource';
+import { SettingsService } from '../../services/settings.service';
 import { TemplateContext, TemplateService } from '../../services/template.service';
 import { GroupStatusService } from '../commands/group-status.service';
 import { commandTitle } from '../commands/describe-command';
@@ -62,6 +65,7 @@ const TRIGGER_WORDS: Partial<Record<AlertTrigger, string>> = {
   selector: 'pc-control-conditions',
   standalone: true,
   imports: [
+    RouterLink,
     NgTemplateOutlet, OverlayModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, PopupFitDirective, IconComponent, SegmentedComponent, SelectComponent,
     StatusDotComponent, ToggleComponent, ColorPickerComponent, RowListComponent, ConditionCardComponent, ShowsTextComponent, ShowsLevelComponent,
   ],
@@ -73,7 +77,9 @@ export class ControlConditionsComponent {
   private readonly http = inject(HttpClient);
   private readonly state = inject(DeviceStateService);
   private readonly toast = inject(ToastService);
-  private readonly platform = inject(PlatformService);
+  readonly platform = inject(PlatformService);
+  private readonly gnomeFocus = inject(GnomeFocusService);
+  private readonly settings = inject(SettingsService);
   private readonly status = inject(GroupStatusService);
   private readonly integrations = inject(IntegrationDataService);
   private readonly names = inject(ValueOptionsService);
@@ -400,9 +406,20 @@ export class ControlConditionsComponent {
   readonly notificationsNote = computed(() =>
     [...this.shown('own'), ...this.shown('every')].some(a => a.trigger === 'NOTIFICATION') ? this.limits.value()?.notifications : undefined);
 
-  /** On Linux, while a line reads windows, which windows it can see. */
-  readonly linuxWindows = computed(() => this.platform.os() === 'linux'
-    && [...this.shown('own'), ...this.shown('every')].some(a => a.trigger === 'TASKBAR_FLASH' || a.trigger === 'WINDOW_TITLE'));
+  /** On Linux, while a line reads windows, which windows it can see and what lets it see them all. */
+  readonly linuxWindows = computed(() => {
+    const lines = [...this.shown('own'), ...this.shown('every')];
+    const titles = lines.some(a => a.trigger === 'WINDOW_TITLE');
+    if (this.platform.os() !== 'linux' || !titles && !lines.some(a => a.trigger === 'TASKBAR_FLASH')) return '';
+    if (!this.platform.listsWindows()) {
+      return 'On Linux a taskbar flash is a window asking for attention, and window titles are read from the same windows. That works on X11, and on Wayland '
+        + 'for apps that run through XWayland (Electron apps such as Discord usually do).';
+    }
+    const setting = this.gnomeFocus.problem() ? 'Focused app on GNOME' : titles && !this.settings.current()?.windowTitles ? 'Titles of all windows' : '';
+    if (!setting) return '';
+    const waits = this.gnomeFocus.waitsForLogin() ? 'log out and in again' : `switch on “${setting}”`;
+    return `On Wayland this sees the windows of apps that run through XWayland (Electron apps such as Discord usually do). To see every window, ${waits}.`;
+  });
 
   /** Once the backend holds the edits, the page shows what it holds again (undo, another window). */
   private readonly caughtUp = effect(() => {

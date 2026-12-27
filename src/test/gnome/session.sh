@@ -67,7 +67,19 @@ seen=$(uniq /tmp/watch.log | paste -sd' ')
 expect "the window in front is followed" "none.*windowClass=first-app.*windowClass=steam_app_1234.*windowClass=first-app" "$seen"
 expect "a game's title is given" "steam_app_1234, windowName=Some game" "$seen"
 expect "another title is not" "^0$" "$(grep -c 'Private title' /tmp/watch.log)"
-kill $first
+windows() { /jdk/bin/java -cp "$CP" com.getpcpanel.platform.process.DesktopWindowsCheck "$@" 2>&1 | grep '^> ' | uniq | paste -sd' '; }
+python3 /gnome/window.py second-app "Second title" 2> /dev/null & second=$!
+sleep 3
+(sleep 3; kill -USR1 $first) &
+# Before GNOME 48 a Wayland window that isn't given the front is not marked as asking for attention.
+asks=' > \[first-app=null!, second-app=null]'
+[ "$(gnome-shell --version | grep -oE '[0-9]+' | head -1)" -ge 48 ] || asks='$'
+expect "windows asking for attention are told, without titles" "^> focus true > \[first-app=null, second-app=null]$asks" "$(windows no-titles 7)"
+pcpanel titles > /dev/null
+expect "titles are told when allowed" "^> focus true > \[first-app=Private title!?, second-app=Second title]" "$(windows titles 2)"
+pcpanel no-titles > /dev/null
+expect "and not any more afterwards" "^> focus true > \[first-app=null!?, second-app=null]" "$(windows titles 2)"
+kill $first $second
 expect "removing works" "installed=false" "$(pcpanel remove)"
 expect "and leaves the other extensions" "^\['other@example.org'\]$" "$(gsettings get org.gnome.shell enabled-extensions)"
 expect "GNOME reported no error in it" "^0$" "$(grep -c 'focused-window@pcpanel.app' /tmp/shell.log)"

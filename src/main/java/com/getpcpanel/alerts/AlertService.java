@@ -377,6 +377,11 @@ public class AlertService implements IOverrideColorProviderProvider {
         }
     }
 
+    /** Whether a switched-on alert waits for this. */
+    public boolean waitsFor(AlertTrigger trigger) {
+        return state.hasTrigger(trigger);
+    }
+
     private void pollTitles() {
         var reading = false;
         while (running) {

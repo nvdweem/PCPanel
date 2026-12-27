@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
+import javax.annotation.Nullable;
+
 import org.apache.commons.lang3.StringUtils;
 
 import com.sun.jna.Library;
@@ -137,12 +139,19 @@ final class LinuxXcb {
      */
     static Optional<String> program(Pointer connection, int window, int pidAtom, int wmClassAtom) {
         var pid = property32(connection, window, pidAtom);
-        if (pid.length > 0 && pid[0] > 0) {
-            var proc = Path.of("/proc", String.valueOf(pid[0]));
+        return Optional.ofNullable(pid.length > 0 ? program(pid[0]) : null)
+                       .or(() -> windowClass(property8(connection, window, wmClassAtom)));
+    }
+
+    /** The process's executable, else its name; null when neither can be read. */
+    @Nullable
+    static String program(int pid) {
+        if (pid > 0) {
+            var proc = Path.of("/proc", String.valueOf(pid));
             try {
                 var exe = Files.readSymbolicLink(proc.resolve("exe")).getFileName();
                 if (exe != null) {
-                    return Optional.of(exe.toString());
+                    return exe.toString();
                 }
             } catch (Exception e) {
                 // not ours to read, or gone
@@ -150,13 +159,13 @@ final class LinuxXcb {
             try {
                 var comm = Files.readString(proc.resolve("comm")).strip();
                 if (!comm.isEmpty()) {
-                    return Optional.of(comm);
+                    return comm;
                 }
             } catch (Exception e) {
                 // gone
             }
         }
-        return windowClass(property8(connection, window, wmClassAtom));
+        return null;
     }
 
     /** {@code WM_CLASS} holds the instance and the class name, each ending in a NUL; the class is the app's name. */
