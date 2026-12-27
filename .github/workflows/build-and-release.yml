@@ -76,7 +76,7 @@ jobs:
       SIGNPATH_ENABLED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && secrets.SIGNPATH_API_TOKEN != '' }}
       SIGNPATH_POLICY: ${{ startsWith(github.ref, 'refs/tags/v') && (vars.SIGNPATH_RELEASE_POLICY || 'release-signing') || (vars.SIGNPATH_SNAPSHOT_POLICY || 'test-signing') }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # native-image-job-reports is intentionally OFF: it makes setup-graalvm pass
       # -H:BuildOutputJSONFile pointing at the runner's TEMP on C:, while the build output lives on
@@ -87,7 +87,7 @@ jobs:
       # Linux and macOS leave it off too: Quarkus passes its own -H:BuildOutputJSONFile on the command
       # line, which overrides the one the action sets, so the action never finds its report there.
       - name: Set up GraalVM CE
-        uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1.6.8
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
           version: ${{ env.GRAALVM_VERSION }}
           distribution: 'graalvm-community'
@@ -108,7 +108,7 @@ jobs:
       # CLI 22 refuses Node older than 22.22.3 / 24.15, so pin a new-enough Node explicitly instead
       # of relying on whatever the runner image ships.
       - name: Set up Node 24
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
@@ -208,7 +208,7 @@ jobs:
       - name: Upload PCPanel.exe for signing
         id: uploadExe
         if: env.SIGNPATH_ENABLED == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-exe-unsigned
           path: target/windows-dist/PCPanel.exe
@@ -324,7 +324,7 @@ jobs:
       - name: Upload installer for signing
         id: uploadInstaller
         if: env.SIGNPATH_ENABLED == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer-unsigned
           path: ./target/PCPanel-*-setup.exe
@@ -371,7 +371,7 @@ jobs:
           }
 
       - name: Store artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer
           path: ./target/PCPanel-*-setup.exe
@@ -388,10 +388,10 @@ jobs:
     outputs:
       genStatus: ${{ steps.gen.outcome }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up GraalVM CE
-        uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1.6.8
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
           version: ${{ env.GRAALVM_VERSION }}
           distribution: 'graalvm-community'
@@ -408,7 +408,7 @@ jobs:
       # CLI 22 refuses Node older than 22.22.3 / 24.15, so pin a new-enough Node explicitly instead
       # of relying on whatever the runner image ships.
       - name: Set up Node 24
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
@@ -549,14 +549,14 @@ jobs:
           bash packaging/linux/appimage/build-appimage.sh "${{ steps.ver.outputs.version }}" "$exe" target/snapshot-channel
 
       - name: Store .deb artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-deb
           path: ./target/*.deb
           if-no-files-found: error
 
       - name: Store AppImage artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-appimage
           # The .zsync control file must ship next to the AppImage on the release, or the bundled
@@ -574,7 +574,7 @@ jobs:
       # the freedesktop SDK container. This is an inter-job hand-off, not a release asset — preRelease
       # strips it before publishing.
       - name: Upload native binary for the Flatpak job
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-native
           path: |
@@ -599,7 +599,7 @@ jobs:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
       options: --privileged
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # This job runs in a container, so the user git runs as is not the one that owns the checkout
       # and git refuses to read the repository at all ("detected dubious ownership", exit 128). Every
@@ -625,7 +625,7 @@ jobs:
           bash packaging/ci-channel.sh >> "$GITHUB_OUTPUT"
 
       - name: Download native binary
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-native
           path: native
@@ -750,7 +750,7 @@ jobs:
           force_orphan: true
 
       - name: Store Flatpak artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-flatpak
           path: PCPanel-*.flatpak
@@ -774,10 +774,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up GraalVM CE
-        uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1.6.8
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
           version: ${{ matrix.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
           java-version: ${{ matrix.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
@@ -795,7 +795,7 @@ jobs:
       # CLI 22 refuses Node older than 22.22.3 / 24.15, so pin a new-enough Node explicitly instead
       # of relying on whatever the runner image ships.
       - name: Set up Node 24
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
@@ -948,7 +948,7 @@ jobs:
           ls -lh "$dmg"
 
       - name: Store .dmg artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-dmg-${{ runner.arch }}
           path: ./target/PCPanel-*.dmg
@@ -967,7 +967,7 @@ jobs:
     if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || needs.buildMac.result == 'skipped') }}
     steps:
       - name: Fetch Sources
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Which self-update channels this build publishes to (see packaging/ci-channel.sh).
       - name: Compute update channels
@@ -1072,7 +1072,7 @@ jobs:
           fi
 
       - name: Download all build artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
