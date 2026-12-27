@@ -3,7 +3,9 @@ package com.getpcpanel.template;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
@@ -17,6 +19,14 @@ final class TemplateConditions {
     private static final List<String> SYMBOLS = List.of("||", "&&", "==", "!=", ">=", "<=", ">", "<");
     /** {@code or} alone gives a default for an empty value, so it makes no condition by itself. */
     private static final Set<String> WORDS = Set.of("and", "eq", "ne", "gt", "ge", "lt", "le", "is");
+
+    private static final Map<String, String> COMPARISONS = Map.ofEntries(Map.entry("==", "eq"), Map.entry("eq", "eq"), Map.entry("is", "eq"), Map.entry("!=", "ne"),
+            Map.entry("ne", "ne"), Map.entry(">", "gt"), Map.entry("gt", "gt"), Map.entry(">=", "ge"), Map.entry("ge", "ge"), Map.entry("<", "lt"),
+            Map.entry("lt", "lt"), Map.entry("<=", "le"), Map.entry("le", "le"));
+    /** What a comparison can stand after and before. */
+    private static final Set<String> STARTS = Set.of("(", "&&", "||", "and", "or", "?", ":");
+    private static final Set<String> ENDS = Set.of(")", "&&", "||", "and", "or", "?", ":");
+    private static final Pattern DECIMAL = Pattern.compile("-?\\d+\\.\\d+");
 
     private TemplateConditions() {
     }
@@ -59,8 +69,37 @@ final class TemplateConditions {
         return "!".equals(token) || SYMBOLS.contains(token) || WORDS.contains(token);
     }
 
+    /**
+     * {@code a > b} as our own function, wherever both sides are a single value: Qute's operators fail on a value that
+     * isn't there or isn't a number, and don't know decimals.
+     */
+    private static List<String> comparisons(List<String> tokens) {
+        var result = new ArrayList<String>();
+        for (var i = 0; i < tokens.size(); i++) {
+            var comparison = i + 2 < tokens.size() ? COMPARISONS.get(tokens.get(i + 1)) : null;
+            if (comparison != null && isValue(tokens.get(i)) && isValue(tokens.get(i + 2)) && (i == 0 || STARTS.contains(tokens.get(i - 1)))
+                    && (i + 3 == tokens.size() || ENDS.contains(tokens.get(i + 3)))) {
+                result.add(TemplateFunctions.COMPARE_NAMESPACE + ":" + comparison + "(" + operand(tokens.get(i)) + "," + operand(tokens.get(i + 2)) + ")");
+                i += 2;
+            } else {
+                result.add(tokens.get(i));
+            }
+        }
+        return result;
+    }
+
+    private static boolean isValue(String token) {
+        return !isLogic(token) && !ENDS.contains(token) && !STARTS.contains(token);
+    }
+
+    /** Qute has no decimals, so one is written as text, which is compared as a number. */
+    private static String operand(String token) {
+        return DECIMAL.matcher(token).matches() ? "'" + token + "'" : token;
+    }
+
     /** A {@code !} and an opening parenthesis stand against what follows. */
-    private static String join(List<String> tokens) {
+    private static String join(List<String> written) {
+        var tokens = comparisons(written);
         var result = new StringBuilder();
         String before = null;
         for (var token : tokens) {

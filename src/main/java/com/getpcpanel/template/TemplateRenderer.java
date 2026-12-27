@@ -38,7 +38,7 @@ final class TemplateRenderer {
 
     TemplateRenderer(Engine engine, Set<String> roots) {
         this.engine = engine;
-        dialect = new TemplateDialect(engine, roots, Set.of(TemplateFunctions.MATH_NAMESPACE), TemplateFunctions.names());
+        dialect = new TemplateDialect(engine, roots, Set.of(TemplateFunctions.MATH_NAMESPACE, TemplateFunctions.COMPARE_NAMESPACE), TemplateFunctions.names());
     }
 
     record Parsed(Template template, List<String> literals, List<String> literalTags, @Nullable String error) {

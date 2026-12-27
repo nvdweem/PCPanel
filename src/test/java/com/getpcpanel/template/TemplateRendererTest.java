@@ -24,6 +24,7 @@ class TemplateRendererTest {
     static Engine engine() {
         var builder = Engine.builder().addDefaults().strictRendering(false);
         TemplateFunctions.resolvers().forEach(builder::addValueResolver);
+        builder.addResultMapper(new ListText());
         TemplateFunctions.namespaceResolvers().forEach(builder::addNamespaceResolver);
         // Mirrors quarkus.qute.property-not-found-strategy=noop on the application's engine.
         builder.addResultMapper(new io.quarkus.qute.ResultMapper() {

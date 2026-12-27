@@ -18,6 +18,7 @@ public final class TestTemplates {
     public static String render(String source, Map<String, Object> roots) {
         var engine = Engine.builder().addDefaults().addValueResolver(new ReflectionValueResolver()).strictRendering(false);
         TemplateFunctions.resolvers().forEach(engine::addValueResolver);
+        engine.addResultMapper(new ListText());
         TemplateFunctions.namespaceResolvers().forEach(engine::addNamespaceResolver);
         engine.addResultMapper(new io.quarkus.qute.ResultMapper() {
             @Override

@@ -9,9 +9,11 @@ import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
@@ -32,7 +34,10 @@ public final class TemplateFunctions {
     static final Set<String> NUMBER = Set.of("round", "floor", "ceil", "abs", "clamp", "scale", "format", "*", "/");
     static final Set<String> STRING = Set.of("upper", "lower", "trim", "pad", "padStart", "truncate", "replace", "urlencode", "json");
     static final Set<String> MATH = Set.of("min", "max");
+    private static final Pattern DECIMAL = Pattern.compile("-?\\d+\\.\\d+");
     static final String MATH_NAMESPACE = "math";
+    /** What {@link TemplateConditions} writes a comparison as. */
+    static final String COMPARE_NAMESPACE = "compare";
 
     private TemplateFunctions() {
     }
@@ -80,7 +85,7 @@ public final class TemplateFunctions {
     }
 
     static List<NamespaceResolver> namespaceResolvers() {
-        return List.of(new MathFunctions());
+        return List.of(new MathFunctions(), new CompareFunctions());
     }
 
     /** Whole numbers as {@code Long} so they print as {@code 50}, not {@code 50.0}; everything else unchanged. */
@@ -209,6 +214,69 @@ public final class TemplateFunctions {
                 case "min" -> p.stream().mapToDouble(TemplateFunctions::num).min().orElse(0);
                 default -> p.stream().mapToDouble(TemplateFunctions::num).max().orElse(0);
             }));
+        }
+    }
+
+    /** Comparing two values: text holding a number counts as that number, and a value that isn't there compares as no. */
+    @EngineConfiguration
+    public static class CompareFunctions implements NamespaceResolver {
+        @Override
+        public String getNamespace() {
+            return COMPARE_NAMESPACE;
+        }
+
+        @Override
+        public CompletionStage<Object> resolve(EvalContext context) {
+            if (context.getParams().size() != 2) {
+                return CompletableFuture.completedFuture(Results.NotFound.from(context));
+            }
+            return context.evaluate(context.getParams().get(0)).thenCombine(context.evaluate(context.getParams().get(1)),
+                    (a, b) -> compare(context.getName(), present(a), present(b)));
+        }
+
+        @Nullable
+        private static Object present(@Nullable Object value) {
+            return Results.isNotFound(value) ? null : value;
+        }
+
+        static boolean compare(String how, @Nullable Object a, @Nullable Object b) {
+            if ("eq".equals(how) || "ne".equals(how)) {
+                return "eq".equals(how) == same(a, b);
+            }
+            var left = number(a);
+            var right = number(b);
+            if (left == null || right == null) {
+                return false;
+            }
+            var order = left.compareTo(right);
+            return switch (how) {
+                case "gt" -> order > 0;
+                case "ge" -> order >= 0;
+                case "lt" -> order < 0;
+                default -> order <= 0;
+            };
+        }
+
+        private static boolean same(@Nullable Object a, @Nullable Object b) {
+            if (a == null || b == null || a instanceof String && b instanceof String && !(isDecimal(a) || isDecimal(b))) {
+                return Objects.equals(a, b);
+            }
+            var left = number(a);
+            var right = number(b);
+            return left != null && right != null ? left.compareTo(right) == 0 : String.valueOf(a).equals(String.valueOf(b));
+        }
+
+        private static boolean isDecimal(Object value) {
+            return DECIMAL.matcher(String.valueOf(value)).matches();
+        }
+
+        @Nullable
+        private static BigDecimal number(@Nullable Object value) {
+            try {
+                return value == null || value instanceof Boolean ? null : new BigDecimal(String.valueOf(value).strip());
+            } catch (NumberFormatException e) {
+                return null;
+            }
         }
     }
 }

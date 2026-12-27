@@ -62,6 +62,7 @@ class TemplateInspectorTest {
         var service = new TemplateService();
         var builder = io.quarkus.qute.Engine.builder().addDefaults().addValueResolver(new ReflectionValueResolver()).strictRendering(false);
         TemplateFunctions.resolvers().forEach(builder::addValueResolver);
+        builder.addResultMapper(new ListText());
         TemplateFunctions.namespaceResolvers().forEach(builder::addNamespaceResolver);
         service.engine = builder.build();
         service.core = new CoreTemplateVariables() {
