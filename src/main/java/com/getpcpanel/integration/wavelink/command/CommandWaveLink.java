@@ -10,7 +10,7 @@ import lombok.ToString;
 @Getter
 @ToString(callSuper = true)
 public abstract sealed class CommandWaveLink extends Command permits CommandWaveLinkAddFocusToChannel, CommandWaveLinkChange, CommandWaveLinkChannelEffect, CommandWaveLinkMainOutput {
-    protected WaveLinkService getWaveLinkService() {
+    protected static WaveLinkService getWaveLinkService() {
         return CdiHelper.getBean(WaveLinkService.class);
     }
 }

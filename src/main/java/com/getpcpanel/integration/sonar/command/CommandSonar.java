@@ -22,7 +22,7 @@ public abstract class CommandSonar extends Command {
         this.mix = mix == null ? SonarMixSelection.monitoring : mix;
     }
 
-    protected SonarService getSonarService() {
+    protected static SonarService getSonarService() {
         return CdiHelper.getBean(SonarService.class);
     }
 }

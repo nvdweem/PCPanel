@@ -4,7 +4,6 @@ import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.getpcpanel.commands.ButtonFeedbackEvent;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
@@ -16,8 +15,8 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ToString(callSuper = true)
 public abstract class CommandVolume extends Command {
-    @JsonIgnore
-    protected ISndCtrl getSndCtrl() {
+    /** Static: Quarkus registers for reflection all that a JSON type's instance methods without parameters return, and what that reaches. */
+    protected static ISndCtrl getSndCtrl() {
         return CdiHelper.getBean(ISndCtrl.class);
     }
 

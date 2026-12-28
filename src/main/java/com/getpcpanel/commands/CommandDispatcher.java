@@ -70,7 +70,7 @@ public final class CommandDispatcher {
     private record RunningCommand(String key, long startedAtMs) {
     }
 
-    private CommandDispatcher() {
+    CommandDispatcher() {
     }
 
     public void onCommand(@Observes PCPanelControlEvent event) {

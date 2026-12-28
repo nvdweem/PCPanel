@@ -1241,6 +1241,9 @@ Key constraints baked into those args, change with care:
 - The coverage tests see project types only, not what Jackson itself or a framework reaches reflectively, and JVM/dev mode
   has reflection for everything. So **run the native binary and curl the list/DTO REST endpoints** after a change there
   (`packaging/smoke-test.sh`), with lists that are not empty.
+- **A command reaches a service through a `static` method** (`CommandVolume.getSndCtrl()`). Quarkus registers for reflection what every
+  instance method without parameters of a JSON type returns, whatever its name or `@JsonIgnore`, and everything that reaches: one such
+  method put some 240 internal classes in the image and as "Unable to properly register the hierarchy" warnings in the build log.
 - **Template views** (anything a `{{ }}` template can reach) need `@TemplateData` + `@RegisterForReflection`;
   `TemplateDataCoverageTest` walks every `TemplateNamespace` root and fails on a gap (see *Templates* above).
 - **Discovery guards catch the above automatically — keep them green.** `ReflectionRegistrationCoverageTest`

@@ -81,7 +81,7 @@ public class CommandVolumeApplicationDeviceToggle extends CommandVolume implemen
         return StreamEx.of(processes).flatCollection(sndCtrl::getPidsFor).toSet();
     }
 
-    private SndCtrlWindows getWinSndCtrl() {
+    private static SndCtrlWindows getWinSndCtrl() {
         return (SndCtrlWindows) getSndCtrl();
     }
 

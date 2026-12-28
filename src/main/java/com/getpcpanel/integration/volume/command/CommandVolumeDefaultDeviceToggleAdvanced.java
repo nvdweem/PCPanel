@@ -85,7 +85,7 @@ public class CommandVolumeDefaultDeviceToggleAdvanced extends CommandVolume impl
         sndCtrl.setDefaultDevice(deviceSet.communicationRecord(), DataFlow.dfCapture, Role.roleCommunications);
     }
 
-    private SndCtrlWindows getWinSndCtrl() {
+    private static SndCtrlWindows getWinSndCtrl() {
         return (SndCtrlWindows) getSndCtrl();
     }
 
