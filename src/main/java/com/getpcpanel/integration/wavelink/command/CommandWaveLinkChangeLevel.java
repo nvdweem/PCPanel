@@ -97,8 +97,8 @@ public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange impl
         }
         var level = context.dial().getValue(this, 0, 1);
         var value = (double) level;
-        // Wave Link's level 0 is about -60 dB, not silence. The mute goes along in the same message on every reading: Wave
-        // Link reports a mute back only later, so what it last reported can't tell whether a quick move needs to unmute.
+        // The mute goes along in the same message on every reading: Wave Link reports a mute back only later, so what it
+        // last reported can't tell whether a quick move needs to unmute.
         var muted = mute().mutedAt(level, context.initial());
         switch (getCommandType()) {
             case Input -> service.setInput(service.getInputFromId(getId1()), value, muted);

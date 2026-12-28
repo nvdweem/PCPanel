@@ -92,6 +92,8 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
     @Getter private final Map<String, WaveLinkOutputDevice> outputDevices = new ConcurrentHashMap<>();
     @Getter private final Map<String, WaveLinkChannel> channels = new ConcurrentHashMap<>();
     @Getter private final Map<String, WaveLinkMix> mixes = new ConcurrentHashMap<>();
+    private final LevelQueue channelLevels = new LevelQueue();
+    private final LevelQueue mixLevels = new LevelQueue();
     @Getter private volatile boolean initialized;
     /** Wall-clock ms of the last inbound frame (Wave Link message or pong); 0 when not connected. */
     private volatile long lastInboundActivityMs;
@@ -197,6 +199,8 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
         lastInboundActivityMs = 0;
         // A fresh socket must not inherit the dead one's tally, or it is condemned before it is used.
         unansweredRequests.set(0);
+        channelLevels.clear();
+        mixLevels.clear();
     }
 
     private CompletableFuture<WebSocket> connect() {
@@ -276,11 +280,10 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
     public void setChannel(WaveLinkChannel channel, @Nullable WaveLinkMix mix, @Nullable Double value, @Nullable Boolean mute) {
         var newChannel = channel.blank();
         if (mix == null) {
-            newChannel = newChannel.withLevel(value).withIsMuted(mute);
+            channelLevels.set(channel.id(), channel.level(), value, mute, (l, m) -> send(new WaveLinkSetChannelCommand().setParams(newChannel.withLevel(l).withIsMuted(m))));
         } else {
-            newChannel = newChannel.withMixes(List.of(mix.withLevel(value).withIsMuted(mute)));
+            setChannel(newChannel.withMixes(List.of(mix.withLevel(value).withIsMuted(mute))));
         }
-        setChannel(newChannel);
     }
 
     @Override
@@ -309,7 +312,7 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
 
     @Override
     public void setMix(WaveLinkMix mix, @Nullable Double value, @Nullable Boolean mute) {
-        send(new WaveLinkSetMixCommand().setParams(mix.blank().withLevel(value).withIsMuted(mute)));
+        mixLevels.set(mix.id(), mix.level(), value, mute, (l, m) -> send(new WaveLinkSetMixCommand().setParams(mix.blank().withLevel(l).withIsMuted(m))));
     }
 
     @Override
@@ -380,7 +383,7 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
 
     void onCommand(WaveLinkJsonRpcCommand<?, ?> message) {
         if (message instanceof WaveLinkChannelChangedCommand channelChanged) {
-            updateEntry(IWaveLinkClientEventListener::channelChanged, channels, mergeWithCached(channelChanged.getParams()));
+            updateEntry(IWaveLinkClientEventListener::channelChanged, channels, mergeWithCached(withReachedLevel(channelChanged.getParams())));
         } else if (message instanceof WaveLinkChannelsChangedCommand channelsChanged) {
             updateEntries(IWaveLinkClientEventListener::channelsChanged, channels, channelsChanged.getParams().channels());
         } else if (message instanceof WaveLinkOutputDeviceChangedCommand deviceChanged) {
@@ -388,12 +391,20 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
         } else if (message instanceof WaveLinkInputDeviceChangedCommand inputChanged) {
             updateEntry(IWaveLinkClientEventListener::inputDeviceChanged, inputDevices, mergeInputWithCached(inputChanged.getParams()));
         } else if (message instanceof WaveLinkMixChangedCommand mixChanged) {
-            updateEntry(IWaveLinkClientEventListener::mixChanged, mixes, mergeMix(mixes.get(mixChanged.getParams().id()), mixChanged.getParams()));
+            updateEntry(IWaveLinkClientEventListener::mixChanged, mixes, mergeMix(mixes.get(mixChanged.getParams().id()), withReachedLevel(mixChanged.getParams())));
         } else if (message instanceof WaveLinkFocusedAppChangedCommand appChanged) {
             setLastFocusApp(appChanged.getParams());
         } else {
             log.info("Received unhandled message: {}", message);
         }
+    }
+
+    private WaveLinkChannel withReachedLevel(WaveLinkChannel push) {
+        return push.withLevel(channelLevels.reported(push.id(), push.level()));
+    }
+
+    private WaveLinkMix withReachedLevel(WaveLinkMix push) {
+        return push.withLevel(mixLevels.reported(push.id(), push.level()));
     }
 
     private void setLastFocusApp(WaveLinkApp app) {
