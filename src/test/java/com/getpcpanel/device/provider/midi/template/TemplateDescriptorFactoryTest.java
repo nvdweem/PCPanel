@@ -139,7 +139,7 @@ class TemplateDescriptorFactoryTest {
 
         var t = template();
         var added = new MidiTemplate.TemplateControl("new", MidiTemplate.ControlKind.button, null,
-                new MidiTemplate.InputBinding(MidiTemplate.InputType.note, 0, 1, null, null), java.util.List.of(),
+                new MidiTemplate.InputBinding(MidiTemplate.InputType.note, 0, 1, null, null, null), java.util.List.of(),
                 new MidiTemplate.Rect(0, 0, 1, 1, null));
         var controls = new java.util.ArrayList<MidiTemplate.TemplateControl>();
         controls.add(added);

@@ -144,11 +144,12 @@ public final class MidiTemplateCodec {
     }
 
     private Analog relative(TemplateControl control, InputBinding input, int value) {
-        var ticks = switch (input.encoding()) {
+        var sent = switch (input.encoding()) {
             case signMagnitude -> (value & 0x40) != 0 ? -(value & 0x3F) : value & 0x3F;
             case twosComplement -> value >= 64 ? value - 128 : value;
             case binaryOffset -> value - 64;
         };
+        var ticks = Boolean.TRUE.equals(input.reversed()) ? -sent : sent;
         var step = input.step() == null ? DEFAULT_STEP : input.step();
         var moved = positions.getOrDefault(control.id(), 0) + Math.clamp((long) ticks * step, -MAX_MOVE, MAX_MOVE);
         // a wheel turns endlessly (a jog wheel), unless it shows a level (a volume): then, like an encoder, it stops at its ends

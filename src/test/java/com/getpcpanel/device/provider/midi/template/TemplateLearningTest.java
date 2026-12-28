@@ -13,7 +13,7 @@ class TemplateLearningTest {
     /** {@code template} with a knob for a CC ({@code 0xB0}…) or a button for a note ({@code 0x90}…), named as the device sends it. */
     private static MidiTemplate add(MidiTemplate template, int status, int number) {
         var cc = (status & 0xF0) == 0xB0;
-        var binding = new InputBinding(cc ? InputType.cc : InputType.note, status & 0x0F, number, null, null);
+        var binding = new InputBinding(cc ? InputType.cc : InputType.note, status & 0x0F, number, null, null, null);
         return TemplateLearning.add(template, cc ? ControlKind.knob : ControlKind.button, binding, TemplateLearning.label(binding));
     }
 

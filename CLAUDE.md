@@ -385,7 +385,7 @@ presses, or turns and banks), in one save.
 
 **MIDI templates (`device/provider/midi/template/`):** every MIDI device runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,
-`pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels) and accepts (output
+`pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels, `reversed` for a device that sends them the other way round) and accepts (output
 *recipes*: `sameAsInput`, `noteLed`, `ccValue`, `mackieRing`, `mackieScribble`, `mackieTimecode`, `mackieMeter`, `sysex` patterns), and a
 layout. A *meter* (`segments` LEDs, 2–32) shows an audio level, by default of what the control it `follows` drives, else
 its output setting's `audioSource` (as the *Audio level* light's); `AudioMeters` feeds it from the audio-level light

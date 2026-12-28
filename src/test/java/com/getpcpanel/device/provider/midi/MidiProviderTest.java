@@ -996,7 +996,7 @@ class MidiProviderTest {
         provider.testPause = ms -> { };
         transport.sent.clear();
         var button = new com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl("b", com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind.button, null,
-                new com.getpcpanel.device.provider.midi.template.MidiTemplate.InputBinding(com.getpcpanel.device.provider.midi.template.MidiTemplate.InputType.note, 0, 94, null, null),
+                new com.getpcpanel.device.provider.midi.template.MidiTemplate.InputBinding(com.getpcpanel.device.provider.midi.template.MidiTemplate.InputType.note, 0, 94, null, null, null),
                 List.of(new com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputBinding(com.getpcpanel.device.provider.midi.template.MidiTemplate.OutputRecipe.noteLed,
                         null, null, null, null, null, null, null, null, null, null)),
                 new com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect(0, 0, 1, 1, null));

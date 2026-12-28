@@ -407,7 +407,7 @@ public class MidiProvider implements DeviceProvider {
             throw new IllegalArgumentException("Not a learned control: " + id);
         }
         var type = m.group(1).equals("cc") ? MidiTemplate.InputType.cc : MidiTemplate.InputType.note;
-        return new MidiTemplate.InputBinding(type, Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), null, null);
+        return new MidiTemplate.InputBinding(type, Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), null, null, null);
     }
 
     /** Moves the entries of {@code map} from each index of {@code moves} to the one it maps to, all at once. */

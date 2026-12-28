@@ -249,6 +249,9 @@
               <label class="field"><span>Turning</span>
                 <pc-select [block]="true" [options]="encodings" [value]="input.encoding ?? 'signMagnitude'" (valueChange)="setInput('encoding', $event)"></pc-select>
               </label>
+              <label class="field switch"><span>Reverse direction</span>
+                <pc-toggle [value]="!!input.reversed" (valueChange)="setReversed($event)"></pc-toggle>
+              </label>
               <label class="field"><span>Step per tick (of 255)</span>
                 <input class="pc-input" type="number" min="1" max="64" [value]="input.step ?? 4" (change)="setInput('step', $any($event.target).value)">
               </label>

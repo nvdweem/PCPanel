@@ -10,7 +10,7 @@ import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import {
   ConfirmService, IconComponent, IconName, MenuComponent, MenuItem, ModalComponent, SegmentedComponent, SegmentOption, SelectComponent, SelectOption,
-  ToastService,
+  ToastService, ToggleComponent,
 } from '../../ui';
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
@@ -45,7 +45,7 @@ const DISCARD_FOR_IMPORT = {
   standalone: true,
   imports: [
     IconComponent, SelectComponent, SegmentedComponent, RouterLink, TemplateDeviceComponent, OverlayModule, MenuComponent, ModalComponent,
-    AutofocusDirective,
+    AutofocusDirective, ToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-builder.component.html',
@@ -527,6 +527,10 @@ export class TemplateBuilderComponent {
       else if (key === 'encoding') input['encoding'] = (value || undefined) as RelativeEncoding | undefined;
       else input[key] = value === '' ? undefined : Number(value);
     });
+  }
+
+  setReversed(reversed: boolean): void {
+    this.editSelected(c => { if (c.input) c.input.reversed = reversed || undefined; });
   }
 
   addOutput(): void {

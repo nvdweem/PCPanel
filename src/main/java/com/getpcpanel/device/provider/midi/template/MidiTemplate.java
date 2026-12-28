@@ -132,9 +132,12 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
         return controls.stream().filter(TemplateControl::definesFunction).map(TemplateControl::id).toList();
     }
 
-    /** What a control sends; {@code step} is how far a relative control moves per tick (0–255 scale, default 4). */
+    /**
+     * What a control sends; {@code step} is how far a relative control moves per tick (0–255 scale, default 4), and
+     * {@code reversed} swaps its directions, for a device that sends its encoding's "down" when turned clockwise.
+     */
     public record InputBinding(InputType type, int channel, int number, @Nullable RelativeEncoding encoding,
-            @Nullable Integer step) {
+            @Nullable Integer step, @Nullable Boolean reversed) {
     }
 
     /** What a control accepts; which fields apply depends on the recipe. */

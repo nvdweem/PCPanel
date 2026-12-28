@@ -28,13 +28,14 @@ Channels count from 0 (channel 1 on the device is 0), numbers are 0-127. Colors 
 
 ## Inputs
 
-{"type", "channel", "number", "encoding", "step"}
+{"type", "channel", "number", "encoding", "step", "reversed"}
 
 - cc: a control change 0-127: faders, knobs, encoders. cc14: a fine one, with its second half at number + 32.
 - pitchBend: a whole channel's pitch bend, as Mackie faders send; its number is 0.
 - note: a button, pad or touch sensor. ccButton: a button that sends a control change, on from 64. programChange: a button that selects a program.
 - encoding: required for an encoder or wheel, and only there; it tells how the steps are sent. signMagnitude: 1 up, 65 down (Mackie). twosComplement: 1 up, 127 down. binaryOffset: 65 up, 63 down.
 - step (1-32): how far one step moves on a scale of 0-255; 4 without it.
+- reversed: true when an encoder or wheel works the wrong way round: it swaps up and down of its encoding.
 
 Two controls can't listen to the same message.
 

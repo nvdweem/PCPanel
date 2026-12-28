@@ -931,6 +931,7 @@ export interface InputBinding {
     channel: number;
     encoding?: RelativeEncoding;
     number: number;
+    reversed?: boolean;
     step?: number;
     type: InputType;
 }

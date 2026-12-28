@@ -161,6 +161,23 @@ class MidiTemplateCodecTest {
     }
 
     @Test
+    void aReversedControlTurnsTheOtherWayInEveryEncoding() {
+        assertEquals(List.of(1, -1), reversedTicks("signMagnitude", 65, 1));
+        assertEquals(List.of(1, -1), reversedTicks("twosComplement", 127, 1));
+        assertEquals(List.of(1, -1), reversedTicks("binaryOffset", 63, 65));
+    }
+
+    private static List<Integer> reversedTicks(String encoding, int... values) {
+        var reversed = new MidiTemplateCodec(MidiTemplate.read("""
+                {"formatVersion": 1, "id": "t", "name": "T", "layout": {"width": 10, "height": 10}, "controls": [
+                 {"id": "jog", "kind": "wheel", "input": {"type": "cc", "channel": 0, "number": 88, "encoding": "%s", "reversed": true}, "outputs": [],
+                  "rect": {"x": 0, "y": 0, "w": 1, "h": 1}}]}""".formatted(encoding)));
+        return java.util.Arrays.stream(values).boxed()
+                               .flatMap(value -> reversed.decode(new MidiMessage(0xB0, 88, value)).stream())
+                               .map(event -> ((Analog) event).ticks()).toList();
+    }
+
+    @Test
     void anOnOffControlsFirstReleaseIsNoRelease() {
         var onOff = new MidiTemplateCodec(MidiTemplate.read("""
                 {"formatVersion": 1, "id": "t", "name": "T", "layout": {"width": 10, "height": 10}, "controls": [

@@ -87,11 +87,11 @@ public final class LearnedSource {
 
     public synchronized InputBinding binding() {
         return switch (type) {
-            case "pb" -> new InputBinding(InputType.pitchBend, channel, 0, null, null);
-            case "note" -> new InputBinding(InputType.note, channel, number, null, null);
-            case "pc" -> new InputBinding(InputType.programChange, channel, number, null, null);
-            default -> onOff() ? new InputBinding(InputType.ccButton, channel, number, null, null)
-                    : new InputBinding(InputType.cc, channel, number, relative(), null);
+            case "pb" -> new InputBinding(InputType.pitchBend, channel, 0, null, null, null);
+            case "note" -> new InputBinding(InputType.note, channel, number, null, null, null);
+            case "pc" -> new InputBinding(InputType.programChange, channel, number, null, null, null);
+            default -> onOff() ? new InputBinding(InputType.ccButton, channel, number, null, null, null)
+                    : new InputBinding(InputType.cc, channel, number, relative(), null, null);
         };
     }
 
