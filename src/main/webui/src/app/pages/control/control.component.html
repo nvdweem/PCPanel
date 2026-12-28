@@ -61,6 +61,7 @@
               <pc-fader-output [setting]="outputSetting()" [outputDefault]="outputDefault('level')" [name]="outputName()" (settingChange)="setOutputs($event)"></pc-fader-output>
             }
             <ng-container *ngTemplateOutlet="conditionsBlock; context: { $implicit: 'outputs' }"></ng-container>
+            @if (meterId(); as meter) { <pc-meter-style [serial]="serial()" [controlId]="meter"></pc-meter-style> }
           } @else if (view() === 'color') {
             @if (!(lightingMode() === 'CUSTOM' && conditionPlace())) {
               <section class="color-card">

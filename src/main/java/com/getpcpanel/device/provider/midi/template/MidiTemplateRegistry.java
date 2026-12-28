@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -101,7 +102,7 @@ public class MidiTemplateRegistry {
                 log.warn("Cannot list MIDI templates in {}: {}", userDir, e.toString());
             }
         }
-        templates = Map.copyOf(loaded);
+        templates = Collections.unmodifiableMap(loaded); // in the order of the index, so the first template for a device is suggested first
     }
 
     private List<String> builtInFiles() {

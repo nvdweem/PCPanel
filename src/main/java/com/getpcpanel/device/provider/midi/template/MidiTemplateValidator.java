@@ -35,7 +35,7 @@ public final class MidiTemplateValidator {
     private static final Pattern IMAGE = Pattern.compile("data:image/(?:png|jpeg|webp|svg\\+xml);base64,[A-Za-z0-9+/]+={0,2}");
     private static final Pattern COLOR = Pattern.compile("#[0-9A-Fa-f]{6}");
     private static final Set<String> ALIGNS = Set.of("start", "center", "end");
-    private static final Pattern SYSEX_PATTERN = Pattern.compile("(?:\\s*(?:[0-9A-Fa-f]{2}|\\{text:\\d{1,3}}|\\{value7}))*\\s*");
+    private static final Pattern SYSEX_PATTERN = Pattern.compile("(?:\\s*(?:[0-9A-Fa-f]{2}|\\{text:\\d{1,3}}|\\{segments:\\d{1,2}}|\\{dots:[1-7]}|\\{value7}))*\\s*");
 
     private MidiTemplateValidator() {
     }
@@ -222,13 +222,16 @@ public final class MidiTemplateValidator {
                     problems.add("Control " + name + " has meter strip " + output.number() + ", not 0–7");
                 }
             }
+            if (output.recipe() == OutputRecipe.ccMeter && (control.kind() != MidiTemplate.ControlKind.meter || output.number() == null)) {
+                problems.add("Control " + name + " has a ccMeter output, which only a meter has, with the number of its control change");
+            }
             if (output.recipe() == OutputRecipe.sameAsInput && control.input() == null) {
                 problems.add("Control " + name + " repeats its input but has none");
             }
             if (output.recipe() == OutputRecipe.sysex) {
                 var pattern = output.pattern();
                 if (pattern == null || pattern.length() > MAX_PATTERN_LENGTH || !SYSEX_PATTERN.matcher(pattern).matches()) {
-                    problems.add("Control " + name + " has a SysEx pattern that is not hex bytes and {text:N}/{value7} slots");
+                    problems.add("Control " + name + " has a SysEx pattern that is not hex bytes and {text:N}, {segments:N}, {dots:N} or {value7} slots");
                 } else if (!wholeSysex(pattern)) {
                     problems.add("Control " + name + " has a SysEx pattern that must start with F0, end with F7 and hold bytes up to 7F between them");
                 }

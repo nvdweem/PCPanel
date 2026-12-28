@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.annotation.Annotation;
@@ -596,6 +597,33 @@ class MidiProviderTest {
         outputs.showMeter(meter, 0);
 
         assertEquals("d006 d006 d000", hex(transport.sent));
+    }
+
+    @Test
+    void aMeterThatLightsOneLedAtATimeShowsABarOrOneLight() {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates", userTemplates);
+        var scans = new ArrayList<Runnable>();
+        provider.meterScanRunner = scans::add;
+        transport.addInput("X-Touch One", "Behringer");
+        var id = MidiProvider.deviceIdFor("X-Touch One");
+        provider.start();
+        provider.setTemplate(id, "behringer-x-touch-one-midirel");
+        var outputs = provider.feedbackOutputs(id).orElseThrow();
+        var meter = indexOf(outputs, "meter");
+        assertEquals(false, provider.statuses().get(id).oneLight().get("meter"));
+
+        provider.setOneLight(id, "meter", true);
+        transport.sent.clear();
+        outputs.showMeter(meter, 255);
+        outputs.showMeter(meter, 0);
+        assertEquals("b05a7f b05a00", hex(transport.sent));
+        assertEquals(List.of(), scans);
+
+        provider.setOneLight(id, "meter", false);
+        outputs.showMeter(meter, 255);
+        assertEquals(1, scans.size(), "a bar is lit in turns");
+        assertEquals(false, provider.statuses().get(id).oneLight().get("meter"));
+        assertThrows(IllegalArgumentException.class, () -> provider.setOneLight(id, "fader", true));
     }
 
     private static String sorted(String hex) {

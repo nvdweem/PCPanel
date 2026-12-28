@@ -44,6 +44,7 @@ import { ControlView, ControlViewService } from './control-view.service';
 import { ConditionKind, ControlConditionsComponent, OtherwiseColor } from '../../features/conditions/control-conditions.component';
 import { ControlPointerService } from '../../features/conditions/control-pointer.service';
 import { FaderOutputComponent } from '../../features/conditions/fader-output.component';
+import { MeterStyleComponent } from '../../features/conditions/meter-style.component';
 import { TemplateInputComponent } from '../../features/conditions/template-editor.component';
 
 type Slot = 'rotate' | 'press' | 'dblpress' | 'hold' | 'release';
@@ -113,7 +114,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
   selector: 'app-control',
   standalone: true,
   imports: [
-    ControlConditionsComponent, FaderOutputComponent,
+    ControlConditionsComponent, MeterStyleComponent, FaderOutputComponent,
     PopupFitDirective,
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
@@ -528,6 +529,9 @@ export class ControlComponent {
     if (items.some(i => i.kind === 'meter')) return place('meter');
     return !this.hasFader() && d.analogOutputs.some(o => o.index === this.idx()) ? place('level') : null;
   });
+  /** The meter the control is, as its template names it. */
+  readonly meterId = computed(() => this.conditionPlace()?.kind !== 'meter' ? undefined
+    : this.caps.descriptor()?.layout?.items.find(i => i.index === this.idx() && i.kind === 'meter')?.controlId);
   /** The control is a motor fader. */
   readonly hasFader = computed(() => {
     const d = this.caps.descriptor();

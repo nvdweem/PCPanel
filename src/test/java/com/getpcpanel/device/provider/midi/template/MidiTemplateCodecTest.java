@@ -53,7 +53,11 @@ class MidiTemplateCodecTest {
                 { "id": "ccMeter", "kind": "meter",
                   "outputs": [ { "recipe": "ccValue", "number": 90 } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } },
                 { "id": "custom", "kind": "display",
-                  "outputs": [ { "recipe": "sysex", "pattern": "F0 7D 01 {value7} {text:3} F7" } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } }
+                  "outputs": [ { "recipe": "sysex", "pattern": "F0 7D 01 {value7} {text:3} F7" } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } },
+                { "id": "twoLines", "kind": "display",
+                  "outputs": [ { "recipe": "sysex", "pattern": "F0 7D {text:3} {text:2} F7" } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } },
+                { "id": "digits", "kind": "segmentDisplay",
+                  "outputs": [ { "recipe": "sysex", "pattern": "F0 7D {segments:9} {dots:7} {dots:2} F7" } ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } }
               ]
             }
             """;
@@ -332,6 +336,31 @@ class MidiTemplateCodecTest {
     void sysexPatternSlots() {
         assertArrayEquals(bytes(0xF0, 0x7D, 0x01, 0x00, 'H', 'i', ' ', 0xF7), codec.encodeText("custom", "Hi").getFirst());
         assertArrayEquals(bytes(0xF0, 0x7D, 0x01, 0x7F, ' ', ' ', ' ', 0xF7), codec.encodeLevel("custom", 255).getFirst());
+    }
+
+    @Test
+    void aSysexPatternTakesALineForEachTextSlot() {
+        assertArrayEquals(bytes(0xF0, 0x7D, 'A', 'b', ' ', 'C', 'd', 0xF7), codec.encodeText("twoLines", "Ab\nCd").getFirst());
+        assertArrayEquals(bytes(0xF0, 0x7D, 'A', 'b', ' ', ' ', ' ', 0xF7), codec.encodeText("twoLines", "Ab").getFirst());
+        assertEquals(2, MidiTemplateCodec.textLines(control("twoLines")));
+        assertEquals(2, MidiTemplateCodec.textColumns(control("twoLines")), "the shortest line");
+    }
+
+    @Test
+    void sevenSegmentDigitsAreAtTheRightWithTheirDots() {
+        // 1. 2 3.  are digits 7 to 9: the first dot is the last bit of the first dots byte, the third dot in the second one
+        assertArrayEquals(bytes(0xF0, 0x7D, 0, 0, 0, 0, 0, 0, 0x06, 0x5B, 0x4F, 0x40, 0x02, 0xF7), codec.encodeText("digits", "1.23.").getFirst());
+        assertArrayEquals(bytes(0xF0, 0x7D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xF7), codec.encodeText("digits", "").getFirst());
+        assertEquals(9, MidiTemplateCodec.textWidth(control("digits")));
+        assertEquals(1, MidiTemplateCodec.textLines(control("digits")));
+    }
+
+    @Test
+    void aReportedPositionComesBackAsItWasSent() {
+        for (var sent = 0; sent <= 127; sent++) {
+            var position = ((Analog) decode(0xB0, 7, sent).getFirst()).value();
+            assertArrayEquals(bytes(0xB0, 7, sent), codec.encodeLevel("knob", position).getFirst());
+        }
     }
 
     @Test

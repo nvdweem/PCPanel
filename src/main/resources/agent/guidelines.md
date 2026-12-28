@@ -44,3 +44,8 @@
 
 - The fader has a motor.
 - The light of a button whose action has no state is on while the button is held; give it a condition to show more.
+
+## X-Touch One in MidiRel mode {midi-template:behringer-x-touch-one-midirel}
+
+- The fader has a motor.
+- The light of a button whose action has no state is on while the button is held; give it a condition to show more.

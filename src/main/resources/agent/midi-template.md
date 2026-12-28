@@ -48,9 +48,10 @@ Two controls can't listen to the same message.
 - ccValue: a level as a control change; with on (and off, blink) it is a light instead.
 - mackieRing: a Mackie LED ring; number is its control change, 48 for the first.
 - mackieMeter: a Mackie meter; number is its channel strip, 0-7.
+- ccMeter: a meter of which the device lights one LED at a time through control change number; PCPanel sends the lit ones in turn, so it looks like a bar. ccValue on such a meter lights one LED.
 - mackieScribble: a Mackie text display; line 0 or 1, offset is its first character on that line, width how many it has (7), deviceId 20 for most devices.
 - mackieTimecode: a Mackie time display; width is its digits.
-- sysex: pattern is the bytes in hex from F0 to F7, with {text:7} for seven characters of text or {value7} for a level, such as "F0 00 20 32 {text:7} F7". Only use one from the device's documentation.
+- sysex: pattern is the bytes in hex from F0 to F7, with {text:7} for seven characters of text or {value7} for a level, such as "F0 00 20 32 {text:7} F7". Each further {text:N} takes the next line of the text. {segments:12} is twelve 7-segment digits, a byte per digit with bit 0 for segment a, and {dots:7} a byte with the decimal points of the next seven of them. Only use one from the device's documentation.
 
 A display with several text outputs shows one line on each.
 

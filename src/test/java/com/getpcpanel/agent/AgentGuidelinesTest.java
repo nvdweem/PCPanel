@@ -29,7 +29,7 @@ class AgentGuidelinesTest {
     @Test
     void namesDevicesAndToolsThatExist() {
         var kinds = AgentGuidelines.DEVICE_HEADING.matcher(AgentGuidelines.text()).results().map(m -> m.group(2)).toList();
-        assertEquals(2, kinds.size());
+        assertEquals(3, kinds.size());
         for (var kind : kinds) {
             var id = kind.substring(kind.indexOf(':') + 1);
             assertTrue(kind.startsWith("pcpanel:") ? Stream.of(DeviceType.values()).anyMatch(t -> t.name().equals(id))

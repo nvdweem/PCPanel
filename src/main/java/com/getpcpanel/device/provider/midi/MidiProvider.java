@@ -45,6 +45,7 @@ import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRot
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.util.concurrent.AppThreads;
 
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -87,6 +88,8 @@ public class MidiProvider implements DeviceProvider {
     public static final String CFG_TEMPLATE_INDEX = "tpl.";
     /** providerConfig key, "true" for a device let go of by hand: it stays closed, also after a restart, until connected again. */
     public static final String CFG_DISCONNECTED = "midi.disconnected";
+    /** providerConfig key prefix, "true" for a meter that shows one steady light instead of a bar ({@code oneLight.<control id>}). */
+    public static final String CFG_ONE_LIGHT = "oneLight.";
 
     /** How long after a fader moves, or after its position is sent, a matching report counts as the hand or the echo. */
     static final long ECHO_WINDOW_NANOS = 300_000_000L;
@@ -98,6 +101,8 @@ public class MidiProvider implements DeviceProvider {
     @Inject MidiTransport transport;
     /** Monotonic nanoseconds; tests replace it. */
     LongSupplier clock = System::nanoTime;
+    /** Starts what fills the meters of a device that lights one LED at a time ({@link MeterScan}). */
+    Consumer<Runnable> meterScanRunner = task -> AppThreads.named("midi-meters", true, task).start();
     /** How far a motor fader may settle from the position it was sent and still be that position reported back. */
     static final int SETTLE_TOLERANCE = 2;
     /**
@@ -513,15 +518,34 @@ public class MidiProvider implements DeviceProvider {
         save.getDevices().forEach((id, ds) -> {
             if (PROVIDER_ID.equals(ds.getProviderId()) || id.startsWith(PROVIDER_ID + ":")) {
                 var cfg = ds.getProviderConfig() == null ? Map.<String, String>of() : ds.getProviderConfig();
-                var template = cfg.get(CFG_TEMPLATE);
-                out.put(id, new DeviceStatus(cfg.get(CFG_TEMPLATE), "true".equals(cfg.get(CFG_DISCONNECTED))));
+                out.put(id, new DeviceStatus(cfg.get(CFG_TEMPLATE), "true".equals(cfg.get(CFG_DISCONNECTED)), oneLightMeters(cfg)));
             }
         });
         return out;
     }
 
-    /** A MIDI device as added: its template (null until a save from before templates is given one), and whether it was let go of. */
-    public record DeviceStatus(@Nullable String templateId, boolean disconnected) {
+    /** The meters of the device's template that light one LED at a time, by control id: whether each shows one light instead of a bar. */
+    private Map<String, Boolean> oneLightMeters(Map<String, String> cfg) {
+        var out = new LinkedHashMap<String, Boolean>();
+        Optional.ofNullable(cfg.get(CFG_TEMPLATE)).flatMap(templates::find).ifPresent(template -> template.controls().stream()
+                .filter(MidiTemplateCodec::lightsOneLedAtATime).forEach(c -> out.put(c.id(), "true".equals(cfg.get(CFG_ONE_LIGHT + c.id())))));
+        return out;
+    }
+
+    /** Has a meter that lights one LED at a time show one steady light, or a bar. */
+    public synchronized void setOneLight(String deviceId, String controlId, boolean on) {
+        var status = statuses().get(deviceId);
+        if (status == null || !status.oneLight().containsKey(controlId)) {
+            throw new IllegalArgumentException("No such meter " + controlId);
+        }
+        updateConfig(deviceId, cfg -> setFlag(cfg, CFG_ONE_LIGHT + controlId, on));
+    }
+
+    /**
+     * A MIDI device as added: its template (null until a save from before templates is given one), whether it was let go of,
+     * and which of its meters that light one LED at a time show one light instead of a bar.
+     */
+    public record DeviceStatus(@Nullable String templateId, boolean disconnected, Map<String, Boolean> oneLight) {
     }
 
     /** The names of the devices that run template {@code templateId}. */
@@ -886,10 +910,10 @@ public class MidiProvider implements DeviceProvider {
                 }
                 if (MidiTemplateCodec.showsMeter(control)) {
                     for (var step = 1; step <= METER_TEST_STEPS; step++) { // sent again and again: a meter falls by itself
-                        device.sample(id, codec.encodeMeter(id, 255 * step / METER_TEST_STEPS), false);
+                        device.sendMeter(codec, id, 255 * step / METER_TEST_STEPS);
                         testPause.accept(100);
                     }
-                    device.sample(id, codec.encodeMeter(id, 0), false);
+                    device.sendMeter(codec, id, 0);
                 }
                 if (MidiTemplateCodec.showsText(control)) {
                     device.sample(id, codec.encodeText(id, "PCPanel"), false);
@@ -1073,6 +1097,8 @@ public class MidiProvider implements DeviceProvider {
         private final Map<String, Long> levelSentAt = new HashMap<>();
         /** What each meter shows, by control id. */
         private final Map<String, Integer> meters = new HashMap<>();
+        private final Map<String, SteadyLight> steady = new HashMap<>();
+        private final MeterScan meterScan = new MeterScan(this::transmit, meterScanRunner);
         private long meterFiredAt = Long.MIN_VALUE / 2;
         private final Map<String, Long> inputAt = new HashMap<>();
         private final Set<String> touched = new HashSet<>();
@@ -1264,12 +1290,27 @@ public class MidiProvider implements DeviceProvider {
             if (v == 0 && (before == null || before == 0)) {
                 return;
             }
-            send(codec.encodeMeter(control.id(), v));
+            sendMeter(codec, control.id(), v);
             meters.put(control.id(), v);
             var now = clock.getAsLong();
             if (v == 0 || now - meterFiredAt >= METER_UI_NANOS) {
                 meterFiredAt = now;
                 fireShown();
+            }
+        }
+
+        /** Shows {@code value} on a meter, encoded by {@code by}: this device's own codec, or an output test's. */
+        synchronized void sendMeter(MidiTemplateCodec by, String controlId, int value) {
+            send(by.encodeMeter(controlId, value));
+            var leds = by.encodeMeterLeds(controlId, value);
+            if (!leds.isEmpty()) {
+                var cfg = persistedConfigFor(deviceId);
+                if (cfg != null && "true".equals(cfg.get(CFG_ONE_LIGHT + controlId))) {
+                    var all = by.encodeMeterLeds(controlId, 255);
+                    var led = steady.computeIfAbsent(controlId, id -> new SteadyLight()).next(value, all.size(), clock.getAsLong());
+                    leds = led == 0 ? by.encodeMeterLeds(controlId, 0) : List.of(all.get(led - 1));
+                }
+                meterScan.show(controlId, leds);
             }
         }
 
@@ -1290,7 +1331,7 @@ public class MidiProvider implements DeviceProvider {
                 var v = Math.clamp(entry.getValue(), 0, 255);
                 if (MidiTemplateCodec.showsMeter(control)) {
                     if (v > 0 || !Integer.valueOf(0).equals(meters.getOrDefault(control.id(), 0))) {
-                        send(codec.encodeMeter(control.id(), v)); // a meter falls by itself, so it is sent while it shows sound
+                        sendMeter(codec, control.id(), v); // a meter falls by itself, so it is sent while it shows sound
                         changed |= !Integer.valueOf(v).equals(meters.put(control.id(), v));
                     }
                 } else if (MidiTemplateCodec.showsLevel(control) && !Objects.equals(shown.get(control.id()), v)) {
@@ -1515,6 +1556,7 @@ public class MidiProvider implements DeviceProvider {
         }
 
         void close() {
+            meterScan.stop();
             var c = connection;
             connection = null;
             if (c != null) {

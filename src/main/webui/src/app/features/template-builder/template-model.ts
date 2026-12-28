@@ -16,7 +16,7 @@ export interface TemplateJson {
 }
 
 export type ControlKind = 'fader' | 'knob' | 'encoder' | 'wheel' | 'button' | 'touch' | 'pad' | 'display' | 'segmentDisplay' | 'led' | 'meter';
-export type Recipe = 'sameAsInput' | 'noteLed' | 'ccValue' | 'mackieRing' | 'mackieScribble' | 'mackieTimecode' | 'mackieMeter' | 'sysex';
+export type Recipe = 'sameAsInput' | 'noteLed' | 'ccValue' | 'mackieRing' | 'mackieScribble' | 'mackieTimecode' | 'mackieMeter' | 'ccMeter' | 'sysex';
 
 export interface RectJson { x: number; y: number; w: number; h: number; rotation?: number }
 
@@ -134,6 +134,7 @@ export const RECIPES: { value: Recipe; label: string; fields: OutputField[]; adv
   { value: 'mackieScribble', label: 'Text display (Mackie)', fields: ['line', 'offset', 'width', 'deviceId'] },
   { value: 'mackieTimecode', label: 'Timecode display (Mackie)', fields: ['width'] },
   { value: 'mackieMeter', label: 'Meter (Mackie)', fields: ['channel', 'number'] },
+  { value: 'ccMeter', label: 'Meter lit one LED at a time (control change)', fields: ['channel', 'number'] },
   { value: 'sysex', label: 'Custom SysEx', fields: ['pattern'], advanced: true },
 ];
 

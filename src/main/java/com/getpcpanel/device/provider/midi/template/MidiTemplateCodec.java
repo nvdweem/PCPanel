@@ -2,6 +2,7 @@ package com.getpcpanel.device.provider.midi.template;
 
 import java.io.ByteArrayOutputStream;
 import java.text.Normalizer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
 
@@ -41,9 +43,18 @@ public final class MidiTemplateCodec {
     private static final int MACKIE_RING_FILL = 0x20;
     /** A Mackie meter's top level; above it are the codes that set ({@code 0xE}) and clear ({@code 0xF}) its clip light. */
     private static final int MACKIE_METER_TOP = 12;
+    private static final int DEFAULT_METER_SEGMENTS = 8;
     private static final int MACKIE_CLIP_ON = 0xE;
     private static final int MACKIE_CLIP_OFF = 0xF;
-    private static final Pattern SLOT = Pattern.compile("\\{text:(\\d+)}|\\{value7}|([0-9A-Fa-f]{2})");
+    private static final Pattern SLOT = Pattern.compile("\\{(text|segments|dots):(\\d+)}|\\{value7}|([0-9A-Fa-f]{2})");
+    /** The segments (bit 0 is a, bit 6 is g) of the characters from space to underscore; a character without a look of its own is blank. */
+    private static final int[] SEGMENTS = {
+            0x00, 0x06, 0x22, 0x00, 0x6D, 0x00, 0x00, 0x20, 0x39, 0x0F, 0x00, 0x00, 0x00, 0x40, 0x00, 0x52, // space ! " $ ' ( ) - /
+            0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F, // 0-9
+            0x00, 0x00, 0x00, 0x48, 0x00, 0x53, 0x00, // = ?
+            0x77, 0x7C, 0x39, 0x5E, 0x79, 0x71, 0x3D, 0x76, 0x06, 0x1E, 0x75, 0x38, 0x37, // A-M
+            0x54, 0x5C, 0x73, 0x67, 0x50, 0x6D, 0x78, 0x3E, 0x1C, 0x7E, 0x76, 0x6E, 0x5B, // N-Z
+            0x39, 0x64, 0x0F, 0x23, 0x08 }; // [ \\ ] ^ _
 
     private final List<TemplateControl> inputs;
     private final Map<String, TemplateControl> byId = new HashMap<>();
@@ -176,6 +187,11 @@ public final class MidiTemplateCodec {
         return value == 0 ? 0 : Math.max(1, Math.round(value * 11f / 255));
     }
 
+    /** Rounded, so a position the device reported comes back as the value it sent. */
+    private static int scale7(int value) {
+        return Math.round(value * 127f / 255);
+    }
+
     private static int scale14(int value) {
         return value * 255 / MAX_14;
     }
@@ -219,11 +235,11 @@ public final class MidiTemplateCodec {
                 case sameAsInput -> sameAsInput(control.input(), v, out);
                 case ccValue -> {
                     if (output.on() == null) {
-                        out.add(shortMessage(0xB0, channel(output, control), number(output, control), v * 127 / 255));
+                        out.add(shortMessage(0xB0, channel(output, control), number(output, control), scale7(v)));
                     }
                 }
                 case mackieRing -> out.add(shortMessage(0xB0, channel(output, control), number(output, control), MACKIE_RING_FILL | ringPosition(v)));
-                case sysex -> out.add(sysex(output.pattern(), "", v));
+                case sysex -> out.add(sysex(output.pattern(), List.of(), v));
                 default -> {
                 }
             }
@@ -232,7 +248,24 @@ public final class MidiTemplateCodec {
     }
 
     /**
-     * The messages that show {@code value} (0–255) on a meter. A Mackie meter's clip light comes on at full scale and goes
+     * For a meter that lights one LED at a time: a message for each LED that {@code value} (0–255) lights, from the first,
+     * or the one that turns it dark. Empty for any other meter.
+     */
+    public List<byte[]> encodeMeterLeds(String controlId, int value) {
+        var control = byId.get(controlId);
+        var output = control == null ? null : control.outputs().stream().filter(o -> o.recipe() == OutputRecipe.ccMeter).findFirst().orElse(null);
+        if (output == null) {
+            return List.of();
+        }
+        var count = control.segments() == null ? DEFAULT_METER_SEGMENTS : control.segments();
+        var lit = Math.round(Math.clamp(value, 0, 255) * count / 255f);
+        return IntStream.rangeClosed(Math.min(1, lit), lit)
+                        .mapToObj(led -> shortMessage(0xB0, channel(output, control), number(output, control), Math.min(127, led * 128 / count)))
+                        .toList();
+    }
+
+    /**
+     * The messages that show {@code value} (0–255) on a meter, except on one {@link #encodeMeterLeds} fills. A Mackie meter's clip light comes on at full scale and goes
      * off once the level falls.
      */
     public List<byte[]> encodeMeter(String controlId, int value) {
@@ -256,8 +289,8 @@ public final class MidiTemplateCodec {
                         out.add(channelPressure(channel, strip | MACKIE_CLIP_ON));
                     }
                 }
-                case ccValue -> out.add(shortMessage(0xB0, channel(output, control), number(output, control), v * 127 / 255));
-                case sysex -> out.add(sysex(output.pattern(), "", v));
+                case ccValue -> out.add(shortMessage(0xB0, channel(output, control), number(output, control), scale7(v)));
+                case sysex -> out.add(sysex(output.pattern(), List.of(), v));
                 default -> {
                 }
             }
@@ -286,7 +319,10 @@ public final class MidiTemplateCodec {
         return out;
     }
 
-    /** The messages that show {@code text} on the control's display: its n-th line on the control's n-th text output. */
+    /**
+     * The messages that show {@code text} on the control's display: its n-th line on the control's n-th text output. A SysEx
+     * output takes a line for each of its text slots.
+     */
     public List<byte[]> encodeText(String controlId, String text) {
         var control = byId.get(controlId);
         var out = new ArrayList<byte[]>();
@@ -300,7 +336,11 @@ public final class MidiTemplateCodec {
             switch (output.recipe()) {
                 case mackieScribble -> out.add(scribble(output, shown));
                 case mackieTimecode -> out.addAll(timecode(output, shown));
-                case sysex -> out.add(sysex(output.pattern(), shown, 0));
+                case sysex -> {
+                    var taken = Math.max(1, textSlots(output).size());
+                    out.add(sysex(output.pattern(), lines.length <= line ? List.of() : List.of(lines).subList(line, Math.min(lines.length, line + taken)), 0));
+                    line += taken - 1;
+                }
                 default -> {
                     continue;
                 }
@@ -312,14 +352,31 @@ public final class MidiTemplateCodec {
 
     /** The characters a control's text output holds: a 7-segment group's digits, else 0 (a display's own width). */
     public static int textWidth(MidiTemplate.TemplateControl control) {
-        return control.outputs().stream().filter(o -> o.recipe() == OutputRecipe.mackieTimecode)
-                      .mapToInt(o -> o.width() == null ? TIMECODE_WIDTH : o.width()).max().orElse(0);
+        return control.outputs().stream().flatMapToInt(o -> switch (o.recipe()) {
+            case mackieTimecode -> IntStream.of(o.width() == null ? TIMECODE_WIDTH : o.width());
+            case sysex -> textSlots(o).stream().filter(slot -> "segments".equals(slot.name())).mapToInt(Slot::size);
+            default -> IntStream.empty();
+        }).max().orElse(0);
     }
 
     /** The characters a line of a control's text holds; 0 when its outputs don't tell. */
     public static int textColumns(MidiTemplate.TemplateControl control) {
-        return control.outputs().stream().filter(o -> o.recipe() == OutputRecipe.mackieScribble)
-                      .mapToInt(o -> o.width() == null ? SCRIBBLE_WIDTH : o.width()).min().orElseGet(() -> textWidth(control));
+        return control.outputs().stream().flatMapToInt(o -> switch (o.recipe()) {
+            case mackieScribble -> IntStream.of(o.width() == null ? SCRIBBLE_WIDTH : o.width());
+            case sysex -> textSlots(o).stream().mapToInt(Slot::size);
+            default -> IntStream.empty();
+        }).min().orElseGet(() -> textWidth(control));
+    }
+
+    /** A place for a line of text in a SysEx pattern. */
+    private record Slot(String name, int size) {
+    }
+
+    private static List<Slot> textSlots(OutputBinding output) {
+        return output.pattern() == null ? List.of()
+                : SLOT.matcher(output.pattern()).results()
+                      .filter(m -> m.group(1) != null && !"dots".equals(m.group(1)))
+                      .map(m -> new Slot(m.group(1), Integer.parseInt(m.group(2)))).toList();
     }
 
     /** The lines of text a display shows, each on its own output; null for a control that shows no text. */
@@ -327,9 +384,11 @@ public final class MidiTemplateCodec {
         if (control.kind() != MidiTemplate.ControlKind.display && control.kind() != MidiTemplate.ControlKind.segmentDisplay) {
             return null;
         }
-        var lines = (int) control.outputs().stream()
-                                .filter(o -> o.recipe() == OutputRecipe.mackieScribble || o.recipe() == OutputRecipe.mackieTimecode || o.recipe() == OutputRecipe.sysex)
-                                .count();
+        var lines = control.outputs().stream().mapToInt(o -> switch (o.recipe()) {
+            case mackieScribble, mackieTimecode -> 1;
+            case sysex -> Math.max(1, textSlots(o).size());
+            default -> 0;
+        }).sum();
         return lines == 0 ? null : lines;
     }
 
@@ -350,10 +409,15 @@ public final class MidiTemplateCodec {
                 || (o.recipe() == OutputRecipe.ccValue && o.on() != null));
     }
 
+    /** Whether the control is a meter of which the device lights one LED at a time. */
+    public static boolean lightsOneLedAtATime(MidiTemplate.TemplateControl control) {
+        return control.kind() == MidiTemplate.ControlKind.meter && control.outputs().stream().anyMatch(o -> o.recipe() == OutputRecipe.ccMeter);
+    }
+
     /** Whether the control is a meter with an output. */
     public static boolean showsMeter(MidiTemplate.TemplateControl control) {
         return control.kind() == MidiTemplate.ControlKind.meter && control.outputs().stream()
-                .anyMatch(o -> o.recipe() == OutputRecipe.mackieMeter || o.recipe() == OutputRecipe.ccValue || o.recipe() == OutputRecipe.sysex);
+                .anyMatch(o -> o.recipe() == OutputRecipe.mackieMeter || o.recipe() == OutputRecipe.ccMeter || o.recipe() == OutputRecipe.ccValue || o.recipe() == OutputRecipe.sysex);
     }
 
     /** Whether the control shows text. */
@@ -368,7 +432,7 @@ public final class MidiTemplateCodec {
         var value14 = v * MAX_14 / 255;
         switch (input.type()) {
             case pitchBend -> out.add(shortMessage(0xE0, input.channel(), value14 & 0x7F, value14 >> 7));
-            case cc -> out.add(shortMessage(0xB0, input.channel(), input.number(), v * 127 / 255));
+            case cc -> out.add(shortMessage(0xB0, input.channel(), input.number(), scale7(v)));
             case cc14 -> {
                 out.add(shortMessage(0xB0, input.channel(), input.number(), value14 >> 7));
                 out.add(shortMessage(0xB0, input.channel(), input.number() + 32, value14 & 0x7F));
@@ -446,19 +510,62 @@ public final class MidiTemplateCodec {
         return upper >= 0x20 && upper <= 0x3F ? upper : 0x20;
     }
 
-    private static byte[] sysex(String pattern, String text, int value) {
+    /**
+     * The pattern's message: each {@code {text:N}} and {@code {segments:N}} shows the next line. {@code segments} is a byte of
+     * segments per digit, and {@code {dots:N}} a byte with the decimal points of the next N of all those digits.
+     */
+    private static byte[] sysex(String pattern, List<String> lines, int value) {
         var bytes = new ByteArrayOutputStream();
-        var matcher = SLOT.matcher(pattern);
-        while (matcher.find()) {
-            if (matcher.group(1) != null) {
-                bytes.writeBytes(ascii(text, Integer.parseInt(matcher.group(1))));
-            } else if (matcher.group(2) != null) {
-                bytes.write(Integer.parseInt(matcher.group(2), 16));
+        var slots = SLOT.matcher(pattern).results().toList();
+        var dots = new ArrayList<Boolean>();
+        var shown = new ArrayDeque<>(lines);
+        var texts = new ArrayDeque<byte[]>();
+        for (var slot : slots) { // the texts first: a pattern may have its dots before its digits
+            if ("text".equals(slot.group(1))) {
+                texts.add(ascii(shown.isEmpty() ? "" : shown.poll(), Integer.parseInt(slot.group(2))));
+            } else if ("segments".equals(slot.group(1))) {
+                texts.add(segments(shown.isEmpty() ? "" : shown.poll(), Integer.parseInt(slot.group(2)), dots));
+            }
+        }
+        var digit = 0;
+        for (var slot : slots) {
+            if ("dots".equals(slot.group(1))) {
+                var bits = 0;
+                for (var i = 0; i < Integer.parseInt(slot.group(2)); i++, digit++) {
+                    bits |= digit < dots.size() && dots.get(digit) ? 1 << i : 0;
+                }
+                bytes.write(bits);
+            } else if (slot.group(1) != null) {
+                bytes.writeBytes(texts.remove());
+            } else if (slot.group(3) != null) {
+                bytes.write(Integer.parseInt(slot.group(3), 16));
             } else {
-                bytes.write(value * 127 / 255);
+                bytes.write(scale7(value));
             }
         }
         return bytes.toByteArray();
+    }
+
+    /** {@code text} at the right of {@code width} digits, a byte of segments each; a point goes with the digit before it, in {@code dots}. */
+    private static byte[] segments(String text, int width, List<Boolean> dots) {
+        var digits = new ArrayList<Integer>();
+        var points = new ArrayList<Boolean>();
+        for (var c : ascii(text, text.length())) {
+            if (c == '.' && !points.isEmpty() && !points.getLast()) {
+                points.set(points.size() - 1, true);
+            } else {
+                var upper = Character.toUpperCase(c);
+                digits.add(upper <= '_' ? SEGMENTS[upper - ' '] : 0);
+                points.add(c == '.');
+            }
+        }
+        var out = new byte[width];
+        for (var i = 0; i < width; i++) {
+            var from = digits.size() - width + i;
+            out[i] = (byte) (from < 0 ? 0 : digits.get(from));
+            dots.add(from >= 0 && points.get(from));
+        }
+        return out;
     }
 
     /**

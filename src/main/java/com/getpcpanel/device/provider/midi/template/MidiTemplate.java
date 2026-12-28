@@ -185,6 +185,11 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
         mackieScribble, mackieTimecode,
         /** A Mackie channel meter: channel pressure, strip {@code number} (0–7) in the high nibble, level 0–12 in the low one. */
         mackieMeter,
+        /**
+         * A meter of which the device lights one LED at a time: CC {@code number}, 0 for none and 127 for the last, the LEDs
+         * evenly between. The lit ones are sent in turn, fast enough to look like a bar.
+         */
+        ccMeter,
         sysex
     }
 

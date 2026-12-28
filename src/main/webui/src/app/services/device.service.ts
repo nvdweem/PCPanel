@@ -55,6 +55,11 @@ export class DeviceService {
     return this.http.put<void>(`/api/midi/devices/${seg(id)}/connected`, { on });
   }
 
+  /** Has a meter that lights one LED at a time show one steady light, or a bar. */
+  setMeterOneLight(id: string, control: string, on: boolean): Observable<void> {
+    return this.http.put<void>(`/api/midi/devices/${seg(id)}/meters/${seg(control)}/one-light`, { on });
+  }
+
   midiStatus(): Observable<Record<string, MidiDeviceStatusDto>> {
     return this.http.get<Record<string, MidiDeviceStatusDto>>('/api/midi/status');
   }

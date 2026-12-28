@@ -90,8 +90,8 @@ sensor reading such as CPU load. The on-screen device shows the colors as you se
 
 **MIDI controllers.** Click **+** next to your devices, choose *MIDI*, your controller and a template:
 
-- **Behringer X-TOUCH ONE** — its template is included, for its standard Mackie Control mode, with
-  the motor fader, display, meter, jog wheel and buttons laid out as on the device.
+- **Behringer X-TOUCH ONE** — its templates are included, for its standard Mackie Control mode and for
+  its MidiRel mode, with the motor fader, display, meter, jog wheel and buttons laid out as on the device.
 - **Your own controller** — the template builder adds each control you move or press. Lay it out like
   the real device, choose what its lights and displays show, and share the template with others in
   [Templates and setups](https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups).

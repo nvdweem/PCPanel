@@ -1061,6 +1061,7 @@ export interface MidiDeviceDto {
 
 export interface MidiDeviceStatusDto {
     disconnected: boolean;
+    oneLight: { [index: string]: boolean };
     templateId?: string;
 }
 

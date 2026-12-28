@@ -129,11 +129,24 @@ public class MidiResource {
         return Response.noContent().build();
     }
 
+    /** Has a meter that lights one LED at a time show one steady light, or a bar. */
+    @PUT
+    @Path("/devices/{id}/meters/{control}/one-light")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response setOneLight(@PathParam("id") String id, @PathParam("control") String control, MidiSwitchDto body) {
+        try {
+            midi().setOneLight(id, control, body != null && body.on());
+        } catch (IllegalArgumentException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+        return Response.noContent().build();
+    }
+
     /** Every added MIDI device's template and connection choice, by device id. */
     @GET
     @Path("/status")
     public Map<String, MidiDeviceStatusDto> statuses() {
-        return EntryStream.of(midi().statuses()).mapValues(s -> new MidiDeviceStatusDto(s.templateId(), s.disconnected())).toCustomMap(LinkedHashMap::new);
+        return EntryStream.of(midi().statuses()).mapValues(s -> new MidiDeviceStatusDto(s.templateId(), s.disconnected(), s.oneLight())).toCustomMap(LinkedHashMap::new);
     }
 
     /** The names of the devices that run template {@code id}. */

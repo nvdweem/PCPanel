@@ -1,0 +1,1176 @@
+{
+  "formatVersion": 1,
+  "id": "behringer-x-touch-one-midirel",
+  "name": "Behringer X-TOUCH ONE (MidiRel mode)",
+  "author": "PCPanel",
+  "description": "The X-TOUCH ONE in its MidiRel mode, where Master, Select and the channel arrows are buttons like the others, with lights. To choose the mode, hold STOP and press the encoder, turn to MidiRel, and press the encoder three more times.",
+  "match": {
+    "portName": "X-Touch One"
+  },
+  "layout": {
+    "width": 200,
+    "height": 256,
+    "decorations": [
+      {
+        "kind": "text",
+        "rect": {
+          "x": 60,
+          "y": 12,
+          "w": 126,
+          "h": 6
+        },
+        "text": "UNIVERSAL CONTROL SURFACE",
+        "color": "#D5D8DE",
+        "size": 4.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 4,
+          "y": 84,
+          "w": 50,
+          "h": 8
+        },
+        "text": "X TOUCH ONE",
+        "color": "#D5D8DE",
+        "size": 6
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 73.5,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "SOLO",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 93.75,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "HOURS",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 120,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "MINUTES",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 141,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "SECONDS",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 167.25,
+          "y": 23,
+          "w": 16,
+          "h": 3.5
+        },
+        "text": "FRAMES",
+        "color": "#D5D8DE",
+        "size": 2.6,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 55,
+          "y": 41,
+          "w": 22,
+          "h": 3.5
+        },
+        "text": "ASSIGNMENT",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 86.75,
+          "y": 41,
+          "w": 30,
+          "h": 3.5
+        },
+        "text": "BARS",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 121,
+          "y": 41,
+          "w": 14,
+          "h": 3.5
+        },
+        "text": "BEATS",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 140,
+          "y": 41,
+          "w": 20,
+          "h": 3.5
+        },
+        "text": "SUB DIVISION",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 161.25,
+          "y": 41,
+          "w": 28,
+          "h": 3.5
+        },
+        "text": "TICKS",
+        "color": "#D5D8DE",
+        "size": 2.4,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 108,
+          "y": 53,
+          "w": 81.25,
+          "h": 7
+        },
+        "text": "CHANNEL",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 66,
+          "y": 76,
+          "w": 123,
+          "h": 7
+        },
+        "text": "FUNCTION",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 54,
+          "y": 104,
+          "w": 141,
+          "h": 8
+        },
+        "text": "TRANSPORT",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 57,
+          "y": 146,
+          "w": 46,
+          "h": 8
+        },
+        "text": "FADER BANK",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      },
+      {
+        "kind": "text",
+        "rect": {
+          "x": 57,
+          "y": 165,
+          "w": 46,
+          "h": 7
+        },
+        "text": "CHANNEL",
+        "color": "#D5D8DE",
+        "size": 3.2,
+        "align": "center"
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "display",
+      "kind": "display",
+      "label": "Display",
+      "outputs": [
+        {
+          "recipe": "sysex",
+          "pattern": "F0 00 20 32 41 4C 00 07 {text:7} {text:7} F7"
+        }
+      ],
+      "rect": {
+        "x": 7,
+        "y": 55,
+        "w": 28,
+        "h": 17
+      }
+    },
+    {
+      "id": "meter",
+      "kind": "meter",
+      "label": "Meter",
+      "segments": 8,
+      "follows": "fader",
+      "outputs": [
+        {
+          "recipe": "ccMeter",
+          "channel": 0,
+          "number": 90
+        }
+      ],
+      "rect": {
+        "x": 37,
+        "y": 53,
+        "w": 3,
+        "h": 21
+      }
+    },
+    {
+      "id": "pan",
+      "kind": "encoder",
+      "label": "Encoder",
+      "input": {
+        "type": "cc",
+        "channel": 0,
+        "number": 80,
+        "encoding": "signMagnitude",
+        "step": 4,
+        "reversed": true
+      },
+      "push": {
+        "type": "note",
+        "channel": 0,
+        "number": 0
+      },
+      "outputs": [
+        {
+          "recipe": "ccValue"
+        }
+      ],
+      "rect": {
+        "x": 12,
+        "y": 28,
+        "w": 20,
+        "h": 20
+      },
+      "ringLeds": 13
+    },
+    {
+      "id": "timecode",
+      "kind": "segmentDisplay",
+      "label": "Time",
+      "outputs": [
+        {
+          "recipe": "sysex",
+          "pattern": "F0 00 20 32 41 37 {segments:12} {dots:7} {dots:5} F7"
+        }
+      ],
+      "rect": {
+        "x": 55,
+        "y": 27,
+        "w": 136,
+        "h": 13
+      }
+    },
+    {
+      "id": "bpm-time",
+      "kind": "button",
+      "label": "BPM/Time",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 1
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 66,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "fader",
+      "kind": "fader",
+      "label": "Fader",
+      "input": {
+        "type": "cc",
+        "channel": 0,
+        "number": 70
+      },
+      "outputs": [
+        {
+          "recipe": "sameAsInput"
+        }
+      ],
+      "rect": {
+        "x": 12,
+        "y": 104,
+        "w": 18,
+        "h": 124
+      }
+    },
+    {
+      "id": "fader-touch",
+      "kind": "touch",
+      "label": "Touch",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 110
+      },
+      "outputs": [],
+      "rect": {
+        "x": 32,
+        "y": 104,
+        "w": 4,
+        "h": 124
+      }
+    },
+    {
+      "id": "master",
+      "kind": "button",
+      "label": "Master",
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 87,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 2
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "select",
+      "kind": "button",
+      "label": "Select",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 3
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 108,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#4ADE80"
+    },
+    {
+      "id": "mute",
+      "kind": "button",
+      "label": "Mute",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 4
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 129,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FF5A5A"
+    },
+    {
+      "id": "solo",
+      "kind": "button",
+      "label": "Solo",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 5
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 150,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FFB020"
+    },
+    {
+      "id": "rec",
+      "kind": "button",
+      "label": "Rec",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 6
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 171,
+        "y": 60,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FF5A5A"
+    },
+    {
+      "id": "f1",
+      "kind": "button",
+      "label": "F1",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 7
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 66,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "f2",
+      "kind": "button",
+      "label": "F2",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 8
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 87,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "f3",
+      "kind": "button",
+      "label": "F3",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 9
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 108,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "f4",
+      "kind": "button",
+      "label": "F4",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 10
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 129,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "f5",
+      "kind": "button",
+      "label": "F5",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 11
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 150,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "f6",
+      "kind": "button",
+      "label": "F6",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 12
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 171,
+        "y": 83,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#F2C14E"
+    },
+    {
+      "id": "marker",
+      "kind": "button",
+      "label": "Marker",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 13
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 54,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      }
+    },
+    {
+      "id": "nudge",
+      "kind": "button",
+      "label": "Nudge",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 14
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 74.5,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      }
+    },
+    {
+      "id": "cycle",
+      "kind": "button",
+      "label": "Cycle",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 15
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 95,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      }
+    },
+    {
+      "id": "drop",
+      "kind": "button",
+      "label": "Drop",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 16
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 115.5,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FF5A5A"
+    },
+    {
+      "id": "replace",
+      "kind": "button",
+      "label": "Replace",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 17
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 136,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      }
+    },
+    {
+      "id": "click",
+      "kind": "button",
+      "label": "Click",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 18
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 156.5,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      }
+    },
+    {
+      "id": "solo-global",
+      "kind": "button",
+      "label": "Solo",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 19
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 177,
+        "y": 112,
+        "w": 18,
+        "h": 10
+      },
+      "lightColor": "#FFB020"
+    },
+    {
+      "id": "bank-left",
+      "kind": "button",
+      "label": "Bank ◀",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 25
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 57,
+        "y": 154,
+        "w": 21,
+        "h": 10
+      },
+      "icon": "chevrons-left"
+    },
+    {
+      "id": "bank-right",
+      "kind": "button",
+      "label": "Bank ▶",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 26
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 82,
+        "y": 154,
+        "w": 21,
+        "h": 10
+      },
+      "icon": "chevrons-right"
+    },
+    {
+      "id": "channel-left",
+      "kind": "button",
+      "label": "Channel ◀",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 27
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 57,
+        "y": 172,
+        "w": 21,
+        "h": 10
+      },
+      "icon": "chevron-left"
+    },
+    {
+      "id": "channel-right",
+      "kind": "button",
+      "label": "Channel ▶",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 28
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 82,
+        "y": 172,
+        "w": 21,
+        "h": 10
+      },
+      "icon": "chevron-right"
+    },
+    {
+      "id": "rewind",
+      "kind": "button",
+      "label": "Rew",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 20
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 55,
+        "y": 131,
+        "w": 24,
+        "h": 14
+      },
+      "icon": "rewind"
+    },
+    {
+      "id": "forward",
+      "kind": "button",
+      "label": "Fwd",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 21
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 83,
+        "y": 131,
+        "w": 24,
+        "h": 14
+      },
+      "icon": "fast-forward"
+    },
+    {
+      "id": "stop",
+      "kind": "button",
+      "label": "Stop",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 22
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 111,
+        "y": 131,
+        "w": 24,
+        "h": 14
+      },
+      "icon": "square"
+    },
+    {
+      "id": "play",
+      "kind": "button",
+      "label": "Play",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 23
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 139,
+        "y": 131,
+        "w": 24,
+        "h": 14
+      },
+      "icon": "play"
+    },
+    {
+      "id": "record",
+      "kind": "button",
+      "label": "Record",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 24
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 167,
+        "y": 131,
+        "w": 24,
+        "h": 14
+      },
+      "icon": "circle"
+    },
+    {
+      "id": "jog",
+      "kind": "wheel",
+      "label": "Jog wheel",
+      "input": {
+        "type": "cc",
+        "channel": 0,
+        "number": 88,
+        "encoding": "signMagnitude",
+        "step": 2,
+        "reversed": true
+      },
+      "outputs": [],
+      "rect": {
+        "x": 115,
+        "y": 167,
+        "w": 65,
+        "h": 65
+      }
+    },
+    {
+      "id": "up",
+      "kind": "button",
+      "label": "Up",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 30
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 72,
+        "y": 195,
+        "w": 16,
+        "h": 11
+      },
+      "icon": "chevron-up"
+    },
+    {
+      "id": "down",
+      "kind": "button",
+      "label": "Down",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 34
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 72,
+        "y": 221,
+        "w": 16,
+        "h": 11
+      },
+      "icon": "chevron-down"
+    },
+    {
+      "id": "left",
+      "kind": "button",
+      "label": "Left",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 31
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 54,
+        "y": 208,
+        "w": 16,
+        "h": 11
+      },
+      "icon": "chevron-left"
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "label": "Right",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 33
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 90,
+        "y": 208,
+        "w": 16,
+        "h": 11
+      },
+      "icon": "chevron-right"
+    },
+    {
+      "id": "zoom",
+      "kind": "button",
+      "label": "Zoom",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 32
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 72,
+        "y": 208,
+        "w": 16,
+        "h": 11
+      },
+      "icon": "zoom-in",
+      "lightColor": "#4FD1D9"
+    },
+    {
+      "id": "scrub",
+      "kind": "button",
+      "label": "Scrub",
+      "input": {
+        "type": "note",
+        "channel": 0,
+        "number": 29
+      },
+      "outputs": [
+        {
+          "recipe": "noteLed",
+          "blink": 64
+        }
+      ],
+      "rect": {
+        "x": 176,
+        "y": 155,
+        "w": 14,
+        "h": 9
+      },
+      "lightColor": "#FF5A5A"
+    },
+    {
+      "id": "foot-1",
+      "kind": "button",
+      "label": "Foot switch",
+      "input": {
+        "type": "ccButton",
+        "channel": 0,
+        "number": 64
+      },
+      "outputs": [],
+      "rect": {
+        "x": 84,
+        "y": 3,
+        "w": 14,
+        "h": 7
+      },
+      "icon": "footprints"
+    }
+  ]
+}
