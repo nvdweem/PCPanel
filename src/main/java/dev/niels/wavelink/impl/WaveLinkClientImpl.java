@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -17,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
+import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 
 import javax.annotation.Nonnull;
@@ -382,11 +384,11 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
         } else if (message instanceof WaveLinkChannelsChangedCommand channelsChanged) {
             updateEntries(IWaveLinkClientEventListener::channelsChanged, channels, channelsChanged.getParams().channels());
         } else if (message instanceof WaveLinkOutputDeviceChangedCommand deviceChanged) {
-            updateEntry(IWaveLinkClientEventListener::outputDeviceChanged, outputDevices, deviceChanged.getParams());
+            updateEntry(IWaveLinkClientEventListener::outputDeviceChanged, outputDevices, mergeOutputWithCached(deviceChanged.getParams()));
         } else if (message instanceof WaveLinkInputDeviceChangedCommand inputChanged) {
             updateEntry(IWaveLinkClientEventListener::inputDeviceChanged, inputDevices, mergeInputWithCached(inputChanged.getParams()));
         } else if (message instanceof WaveLinkMixChangedCommand mixChanged) {
-            updateEntry(IWaveLinkClientEventListener::mixChanged, mixes, mixChanged.getParams());
+            updateEntry(IWaveLinkClientEventListener::mixChanged, mixes, mergeMix(mixes.get(mixChanged.getParams().id()), mixChanged.getParams()));
         } else if (message instanceof WaveLinkFocusedAppChangedCommand appChanged) {
             setLastFocusApp(appChanged.getParams());
         } else {
@@ -449,23 +451,80 @@ public abstract class WaveLinkClientImpl implements IWaveLinkClient, AutoCloseab
     }
 
     /**
-     * Merges a single-channel {@code channelChanged} push with the cached channel. A {@code channelChanged}
-     * push omits the (heavy) image blob, so the cached image is kept. The app membership IS carried by
-     * membership-change pushes (add/remove an app), so it must be taken from the push — otherwise the
-     * membership would never update while connected (the original bug: focus-volume kept controlling an
-     * app's channel after it was removed). Only when a push carries no apps at all (e.g. a level/mute
-     * change) is the cached list kept, so such a push can never wipe the membership.
+     * Merges a {@code channelChanged} push with the cached channel. A push names only what changed: Wave Link reports a level
+     * and a mute in messages of their own, even when one command set both, and leaves out the image. Whatever it leaves out
+     * keeps its cached value. The apps are in the push when an app is added or removed, and then replace the cached ones.
      */
     private WaveLinkChannel mergeWithCached(WaveLinkChannel params) {
         var existing = channels.get(params.id());
         if (existing == null) {
             return params;
         }
-        var merged = params.withImage(existing.image());
-        if (params.apps() == null || params.apps().isEmpty()) {
-            merged = merged.withApps(existing.apps());
+        return new WaveLinkChannel(
+                params.id(),
+                orCached(params.name(), existing.name()),
+                orCached(params.type(), existing.type()),
+                mergeById(existing.mixes(), params.mixes(), WaveLinkClientImpl::mergeMix),
+                orCached(params.level(), existing.level()),
+                orCached(params.isMuted(), existing.isMuted()),
+                params.apps().isEmpty() ? existing.apps() : params.apps(),
+                params.effects().isEmpty() ? existing.effects() : params.effects(),
+                orCached(params.image(), existing.image()));
+    }
+
+    /** Merges a mix, or a channel's place in one, with the cached one; as partial as {@link #mergeWithCached} describes. */
+    private static WaveLinkMix mergeMix(@Nullable WaveLinkMix cached, WaveLinkMix push) {
+        if (cached == null) {
+            return push;
         }
-        return merged;
+        return new WaveLinkMix(
+                push.id(),
+                orCached(push.name(), cached.name()),
+                orCached(push.level(), cached.level()),
+                orCached(push.isMuted(), cached.isMuted()),
+                orCached(push.image(), cached.image()));
+    }
+
+    /** Merges an {@code outputDeviceChanged} push with the cached device; as partial as {@link #mergeWithCached} describes. */
+    private WaveLinkOutputDevice mergeOutputWithCached(WaveLinkOutputDevice params) {
+        var existing = outputDevices.get(params.id());
+        if (existing == null) {
+            return params;
+        }
+        return new WaveLinkOutputDevice(
+                params.id(),
+                orCached(params.name(), existing.name()),
+                orCached(params.isWaveDevice(), existing.isWaveDevice()),
+                mergeById(existing.outputs(), params.outputs(), WaveLinkClientImpl::mergeOutput));
+    }
+
+    private static WaveLinkOutput mergeOutput(@Nullable WaveLinkOutput cached, WaveLinkOutput push) {
+        if (cached == null) {
+            return push;
+        }
+        return new WaveLinkOutput(
+                push.id(),
+                orCached(push.name(), cached.name()),
+                orCached(push.isMuted(), cached.isMuted()),
+                orCached(push.level(), cached.level()),
+                orCached(push.mixId(), cached.mixId()));
+    }
+
+    /** The cached entries in their order, each merged with its push, then the entries that are new. */
+    @Nullable
+    private static <T extends WithId> List<T> mergeById(@Nullable List<T> cached, @Nullable List<T> pushed, BinaryOperator<T> merge) {
+        if (cached == null || pushed == null) {
+            return pushed == null ? cached : pushed;
+        }
+        var merged = new LinkedHashMap<String, T>();
+        cached.forEach(entry -> merged.put(entry.id(), entry));
+        pushed.forEach(entry -> merged.merge(entry.id(), entry, merge));
+        return List.copyOf(merged.values());
+    }
+
+    @Nullable
+    private static <T> T orCached(@Nullable T pushed, @Nullable T cached) {
+        return pushed == null ? cached : pushed;
     }
 
     /**
