@@ -1,7 +1,13 @@
 package com.getpcpanel.integration.volume;
 
+import javax.annotation.Nullable;
+
 public interface IFocusRedirector {
-    boolean handleFocusVolumeRequest(String targetProcess, float volume);
+    /**
+     * Sets the focused app's volume in the integration's own mixer, if it claims the app; {@code muted} also mutes or
+     * unmutes it there, null leaves its mute alone.
+     */
+    boolean handleFocusVolumeRequest(String targetProcess, float volume, @Nullable Boolean muted);
 
     /**
      * Whether this redirector would claim {@code targetProcess}'s focus volume (i.e.

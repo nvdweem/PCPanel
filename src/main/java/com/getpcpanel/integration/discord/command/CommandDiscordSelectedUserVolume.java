@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.getpcpanel.commands.VolumeMute;
 import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.DisplayText;
 import com.getpcpanel.commands.command.LevelReadable;
@@ -31,13 +32,20 @@ public final class CommandDiscordSelectedUserVolume extends CommandDiscord imple
     public static final String NOBODY = "—";
 
     private final boolean clearMuteOnChange;
+    private final boolean muteAtZero;
     @Nullable private final DialCommandParams dialParams;
 
     @JsonCreator
     public CommandDiscordSelectedUserVolume(@JsonProperty("clearMuteOnChange") boolean clearMuteOnChange,
+            @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") @Nullable DialCommandParams dialParams) {
         this.clearMuteOnChange = clearMuteOnChange;
+        this.muteAtZero = muteAtZero;
         this.dialParams = dialParams;
+    }
+
+    public CommandDiscordSelectedUserVolume(boolean clearMuteOnChange, @Nullable DialCommandParams dialParams) {
+        this(clearMuteOnChange, false, dialParams);
     }
 
     private static Optional<DiscordVoiceUser> selected(String serial, int control) {
@@ -50,8 +58,9 @@ public final class CommandDiscordSelectedUserVolume extends CommandDiscord imple
         if (!service.isAuthenticated()) {
             return;
         }
+        var level = context.dial().getValue(this, 0, 1);
         selected(context.device(), TemplateContext.current().control())
-                .ifPresent(user -> service.applyMemberVolume(user.id(), context.dial().getValue(this, 0, 1), clearMuteOnChange));
+                .ifPresent(user -> service.applyMemberVolume(user.id(), level, mute().mutedAt(level, context.initial())));
     }
 
     @Nullable
@@ -85,6 +94,10 @@ public final class CommandDiscordSelectedUserVolume extends CommandDiscord imple
 
     @Override
     public boolean unmutesOnChange() {
-        return clearMuteOnChange;
+        return mute().unmutes();
+    }
+
+    private VolumeMute mute() {
+        return VolumeMute.of(clearMuteOnChange, muteAtZero);
     }
 }

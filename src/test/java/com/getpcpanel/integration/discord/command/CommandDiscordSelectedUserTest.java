@@ -47,7 +47,7 @@ class CommandDiscordSelectedUserTest {
                 new com.getpcpanel.commands.DialValue(null, com.getpcpanel.commands.curve.Curve.LINEAR, 255)));
         new CommandDiscordSelectedUserMute(-1, null).execute(new com.getpcpanel.commands.command.DeviceAction.DeviceActionParameters("dev"));
 
-        org.mockito.Mockito.verify(service).applyMemberVolume("1", 1f, false);
+        org.mockito.Mockito.verify(service).applyMemberVolume("1", 1f, null);
         org.mockito.Mockito.verify(service).toggleMemberMute(org.mockito.ArgumentMatchers.eq("1"), org.mockito.ArgumentMatchers.any());
     }
 

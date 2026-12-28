@@ -125,11 +125,11 @@ class NewSessionVolumeServiceTest {
     @Test
     void storedFocusVolumeMatchesOnAnyIdentifier() {
         // The focused window reports "Zen"; the stream it produces is the binary "zen-bin".
-        sut.handleFocusVolumeRequest("Zen", 0.42f);
+        sut.handleFocusVolumeRequest("Zen", 0.42f, null);
         assertEquals(List.of("Zen"), focusTargets(event("zen-bin", "Zen")));
 
         // A Proton window is named after the game, its stream after the .exe.
-        sut.handleFocusVolumeRequest("Deadlock", 0.42f);
+        sut.handleFocusVolumeRequest("Deadlock", 0.42f, null);
         assertEquals(List.of("Deadlock"), focusTargets(event("deadlock.exe", "deadlock.exe")));
 
         // An unrelated stream must not pick up either stored volume.
@@ -334,7 +334,7 @@ class NewSessionVolumeServiceTest {
     void theFocusDialCountsWhenItWasUsedLast() {
         controlledBy(false, binding("", "firefox"));
         sut.levels.set(List.of("firefox"), "", 0.8f);
-        sut.handleFocusVolumeRequest("/usr/lib/firefox/firefox", 0.3f);
+        sut.handleFocusVolumeRequest("/usr/lib/firefox/firefox", 0.3f, null);
 
         sut.onNewAudioSession(new AudioSessionEvent(new Stream(1, 1f), EventType.ADDED));
 

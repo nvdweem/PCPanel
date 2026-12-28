@@ -97,4 +97,13 @@ class ObsCommandTest {
         // No OBS bean is registered in this test, so reaching for the container would throw.
         command.execute();
     }
+
+    @Test
+    @DisplayName("obs.set-source-volume keeps what it does to the mute")
+    void sourceVolumeMuteRoundTrip() throws Exception {
+        var json = mapper.writeValueAsString(new CommandObsSetSourceVolume("Mic", true, true, null));
+        assertTrue(json.contains("\"unMuteOnVolumeChange\":true") && json.contains("\"muteAtZero\":true"), json);
+        var loaded = assertInstanceOf(CommandObsSetSourceVolume.class, mapper.readValue(json, Command.class));
+        assertTrue(loaded.isUnMuteOnVolumeChange() && loaded.isMuteAtZero());
+    }
 }

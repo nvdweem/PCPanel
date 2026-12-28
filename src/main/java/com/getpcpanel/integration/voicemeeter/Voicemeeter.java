@@ -314,6 +314,10 @@ public final class Voicemeeter {
         disconnectIfDisconnectError(() -> controlButton(makeParameterString(ct, index, bt.getParameterName()), ButtonControlMode.TOGGLE, stringValue));
     }
 
+    public void setMute(ControlType ct, int index, boolean mute) {
+        controlButton(makeParameterString(ct, index, ButtonType.MUTE.getParameterName()), mute ? ButtonControlMode.ENABLE : ButtonControlMode.DISABLE, null);
+    }
+
     public void controlButton(String fullParam, ButtonControlMode bt, @Nullable String stringValue) {
         if (bt == null) {
             log.warn("VoiceMeeter button action with empty button control mode");

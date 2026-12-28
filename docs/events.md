@@ -66,7 +66,7 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `AudioDeviceEvent` | `AudioDevice` / `OsxAudioDevice` | `MuteColorService` |
-| `AudioSessionEvent` | `AudioSession` / `WindowsAudioDevice` | `MuteColorService`, `NewSessionVolumeService` |
+| `AudioSessionEvent` | `AudioSession` / `WindowsAudioDevice` | `MuteColorService`, `NewSessionVolumeService`, `MutedAtZero` (unmutes an app raised from 0 while it was silent) |
 | `AudioReadyEvent` | `SndCtrlWindows` (once the DLL has listed devices and sessions) | `AudioReadyVolumeService` |
 | `LinuxDeviceChangedEvent` | `PulseAudioEventListener` | `SndCtrlPulseAudio` |
 | `LinuxSessionChangedEvent` | `PulseAudioEventListener` | `SndCtrlPulseAudio` |

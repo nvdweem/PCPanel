@@ -210,6 +210,7 @@ export interface CommandDiscordSelectedUserMute extends CommandDiscord, DeviceAc
 export interface CommandDiscordSelectedUserVolume extends CommandDiscord, DialAction, LevelReadable, DisplayText {
     _type: "discord.selected-user-volume";
     clearMuteOnChange: boolean;
+    muteAtZero: boolean;
 }
 
 export interface CommandDiscordSelectUser extends CommandDiscord, DeviceAction {
@@ -256,6 +257,7 @@ export interface CommandDiscordUserVolume extends CommandDiscord, DialAction {
 export interface CommandDiscordVolume extends CommandDiscord, DialAction, LevelReadable {
     _type: "discord.volume";
     clearMuteOnChange: boolean;
+    muteAtZero: boolean;
     target?: string;
 }
 
@@ -355,7 +357,9 @@ export interface CommandObsSetScene extends CommandObs, ButtonAction {
 
 export interface CommandObsSetSourceVolume extends CommandObs, DialAction {
     _type: "obs.set-source-volume";
+    muteAtZero: boolean;
     sourceName: string;
+    unMuteOnVolumeChange: boolean;
 }
 
 export interface CommandOpenWebUi extends Command, ButtonAction {
@@ -421,6 +425,7 @@ export interface CommandSonarMute extends CommandSonar, ButtonAction {
 
 export interface CommandSonarVolume extends CommandSonar, DialAction, LevelReadable {
     _type: "sonar.volume";
+    muteAtZero: boolean;
     unMuteOnVolumeChange: boolean;
 }
 
@@ -464,6 +469,8 @@ export interface CommandVoiceMeeterBasic extends CommandVoiceMeeter, DialAction 
     ct: ControlType;
     dt: DialType;
     index: number;
+    muteAtZero: boolean;
+    unMuteOnVolumeChange: boolean;
 }
 
 export interface CommandVoiceMeeterBasicButton extends CommandVoiceMeeter, ButtonAction {
@@ -538,6 +545,7 @@ export interface CommandVolumeDevice extends CommandVolume, DialAction, LevelRea
     _type: "volume.device";
     deviceId: string;
     isUnMuteOnVolumeChange: boolean;
+    muteAtZero: boolean;
     unMuteOnVolumeChange: boolean;
 }
 
@@ -549,6 +557,8 @@ export interface CommandVolumeDeviceMute extends CommandVolume, ButtonAction {
 
 export interface CommandVolumeFocus extends CommandVolume, DialAction, LevelReadable, FocusDependent {
     _type: "volume.focus";
+    muteAtZero: boolean;
+    unMuteOnVolumeChange: boolean;
 }
 
 export interface CommandVolumeFocusMute extends CommandVolume, ButtonAction, FocusDependent {
@@ -566,6 +576,7 @@ export interface CommandVolumeProcess extends CommandVolume, DialAction, LevelRe
     _type: "volume.process";
     device: string;
     isUnMuteOnVolumeChange: boolean;
+    muteAtZero: boolean;
     processName: string[];
     unMuteOnVolumeChange: boolean;
 }
@@ -596,6 +607,8 @@ export interface CommandWaveLinkChange extends CommandWaveLink {
 
 export interface CommandWaveLinkChangeLevel extends CommandWaveLinkChange, DialAction, LevelReadable {
     _type: "wavelink.change-level";
+    muteAtZero: boolean;
+    unMuteOnVolumeChange: boolean;
 }
 
 export interface CommandWaveLinkChangeMute extends CommandWaveLinkChange, ButtonAction {

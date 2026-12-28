@@ -325,6 +325,20 @@ public final class OBS implements IntegrationConnection {
         }
     }
 
+    /**
+     * Mutes or unmutes a source unless it already is, for a dial that says so on every reading. The known state changes
+     * at once, so a quick move back is not compared with a mute OBS has yet to report.
+     */
+    public void ensureSourceMute(String sourceName, boolean mute) {
+        if (!isConnected()) {
+            return;
+        }
+        var before = muteStateCache.replace(sourceName, mute);
+        if (before == null || before != mute) {
+            client.setSourceMute(sourceName, mute);
+        }
+    }
+
     public void setCurrentScene(String sceneName) {
         if (isConnected()) {
             client.setCurrentScene(sceneName);

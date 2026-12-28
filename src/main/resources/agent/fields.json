@@ -5,7 +5,8 @@
       "fields": {
         "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
         "device": {"is": "text", "about": "Only on this output device; empty is all of them", "choices": "outputDevices", "default": ""},
-        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false}
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
       }
     },
     "volume.process-mute": {
@@ -19,7 +20,10 @@
     },
     "volume.focus": {
       "about": "Volume of the app the user is working in",
-      "fields": {}
+      "fields": {
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
+      }
     },
     "volume.focus-mute": {
       "about": "Mutes the app the user is working in",
@@ -31,7 +35,8 @@
       "about": "Volume of speakers, a headset or a microphone",
       "fields": {
         "deviceId": {"is": "text", "about": "The audio device; empty is the default output, defaultInput the default microphone", "choices": "audioDevices", "default": ""},
-        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false}
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
       }
     },
     "volume.device-mute": {
@@ -269,7 +274,9 @@
     "obs.set-source-volume": {
       "about": "Volume of an OBS audio source",
       "fields": {
-        "sourceName": {"is": "text", "about": "The source", "choices": "obsSources", "default": ""}
+        "sourceName": {"is": "text", "about": "The source", "choices": "obsSources", "default": ""},
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
       }
     },
     "obs.set-scene": {
@@ -298,7 +305,9 @@
       "fields": {
         "ct": {"is": "option", "about": "Input strip or output bus", "options": {"STRIP": "Input (strip)", "BUS": "Output (bus)"}, "default": "STRIP"},
         "index": {"is": "number", "about": "Which strip or bus, counting from 0", "min": 0, "max": 15, "default": 0},
-        "dt": {"is": "option", "about": "What to change", "options": {"GAIN": "Gain", "AUDIBILITY": "Audibility", "COMP": "Comp", "GATE": "Gate", "LIMIT": "Limit", "EQGAIN1": "EQ gain 1", "EQGAIN2": "EQ gain 2", "EQGAIN3": "EQ gain 3", "REVERB": "Reverb", "DELAY": "Delay", "FX1": "FX 1", "FX2": "FX 2", "RETURNREVERB": "Return reverb", "RETURNDELAY": "Return delay", "RETURNFX1": "Return FX 1", "RETURNFX2": "Return FX 2"}, "default": "GAIN"}
+        "dt": {"is": "option", "about": "What to change", "options": {"GAIN": "Gain", "AUDIBILITY": "Audibility", "COMP": "Comp", "GATE": "Gate", "LIMIT": "Limit", "EQGAIN1": "EQ gain 1", "EQGAIN2": "EQ gain 2", "EQGAIN3": "EQ gain 3", "REVERB": "Reverb", "DELAY": "Delay", "FX1": "FX 1", "FX2": "FX 2", "RETURNREVERB": "Return reverb", "RETURNDELAY": "Return delay", "RETURNFX1": "Return FX 1", "RETURNFX2": "Return FX 2"}, "default": "GAIN"},
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "For the gain: Unmute when the volume changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "For the gain: Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
       }
     },
     "com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton": {
@@ -331,7 +340,9 @@
       "fields": {
         "commandType": {"is": "option", "about": "What it controls", "options": {"Channel": "A channel in every mix", "Mix": "A channel in one mix", "MixMaster": "A whole mix", "Input": "An input", "Output": "An output"}, "default": "Channel"},
         "id1": {"is": "text", "about": "The id of the channel, mix (for MixMaster), input or output", "choices": "waveLink", "default": ""},
-        "id2": {"is": "text", "about": "For Mix: the mix's id", "choices": "waveLink", "default": ""}
+        "id2": {"is": "text", "about": "For Mix: the mix's id", "choices": "waveLink", "default": ""},
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
       }
     },
     "wavelink.change-mute": {
@@ -363,7 +374,8 @@
       "fields": {
         "channel": {"is": "option", "about": "The Sonar channel; Chat is what you hear in chat, Mic your own microphone", "options": {"Game": "Game", "Chat": "Chat", "Mic": "Mic", "Media": "Media", "Aux": "Aux", "Master": "Master"}, "default": "Game"},
         "mix": {"is": "option", "about": "Which mix", "options": {"monitoring": "Personal Mix", "streaming": "Stream Mix", "both": "Both mixes"}, "default": "monitoring"},
-        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false}
+        "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
       }
     },
     "sonar.mute": {
@@ -402,7 +414,8 @@
       "about": "Volume in Discord",
       "fields": {
         "target": {"is": "text", "about": "mic (the user's microphone), output (everyone), or a member's user name", "choices": "discordMembers", "default": "mic"},
-        "clearMuteOnChange": {"is": "yesNo", "about": "Unmute or undeafen when it changes", "default": false}
+        "clearMuteOnChange": {"is": "yesNo", "about": "Unmute or undeafen when it changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute (for output: deafen) at 0% and unmute above it, whatever the unmute switch says", "default": false}
       }
     },
     "discord.select-user": {
@@ -415,7 +428,8 @@
     "discord.selected-user-volume": {
       "about": "Volume of the member selected on this control",
       "fields": {
-        "clearMuteOnChange": {"is": "yesNo", "about": "Unmute when it changes", "default": false}
+        "clearMuteOnChange": {"is": "yesNo", "about": "Unmute when it changes", "default": false},
+        "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says", "default": false}
       }
     },
     "discord.selected-user-mute": {

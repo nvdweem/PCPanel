@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.command;
 import org.apache.commons.lang3.StringUtils;
 import javax.annotation.Nullable;
 
+import com.getpcpanel.commands.VolumeMute;
 import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -24,24 +25,33 @@ import lombok.ToString;
 public class CommandVolumeDevice extends CommandVolume implements DialAction, LevelReadable {
     private final String deviceId;
     private final boolean unMuteOnVolumeChange;
+    private final boolean muteAtZero;
     private final DialCommandParams dialParams;
 
     @JsonCreator
     public CommandVolumeDevice(
             @JsonProperty("deviceId") String deviceId,
             @JsonProperty("isUnMuteOnVolumeChange") boolean unMuteOnVolumeChange,
+            @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") DialCommandParams dialParams) {
         this.deviceId = deviceId;
         this.unMuteOnVolumeChange = unMuteOnVolumeChange;
+        this.muteAtZero = muteAtZero;
         this.dialParams = dialParams;
+    }
+
+    public CommandVolumeDevice(String deviceId, boolean unMuteOnVolumeChange, DialCommandParams dialParams) {
+        this(deviceId, unMuteOnVolumeChange, false, dialParams);
     }
 
     @Override
     public void execute(DialActionParameters context) {
-        if (!context.initial() && unMuteOnVolumeChange) {
-            getSndCtrl().muteDevice(deviceId, MuteType.unmute);
+        var level = context.dial().getValue(this, 0, 1);
+        var muted = mute().mutedAt(level, context.initial());
+        if (muted != null) {
+            getSndCtrl().muteDevice(deviceId, muted ? MuteType.mute : MuteType.unmute);
         }
-        getSndCtrl().setDeviceVolume(deviceId, context.dial().getValue(this, 0, 1));
+        getSndCtrl().setDeviceVolume(deviceId, level);
     }
 
     @Override
@@ -68,6 +78,10 @@ public class CommandVolumeDevice extends CommandVolume implements DialAction, Le
 
     @Override
     public boolean unmutesOnChange() {
-        return unMuteOnVolumeChange;
+        return mute().unmutes();
+    }
+
+    private VolumeMute mute() {
+        return VolumeMute.of(unMuteOnVolumeChange, muteAtZero);
     }
 }

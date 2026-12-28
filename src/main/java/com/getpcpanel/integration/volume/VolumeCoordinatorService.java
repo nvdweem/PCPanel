@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Set;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.integration.volume.platform.AppRef;
@@ -27,11 +28,13 @@ import one.util.streamex.StreamEx;
 @ApplicationScoped
 public class VolumeCoordinatorService {
     @Inject ISndCtrl sndCtrl;
+    @Inject MutedAtZero mutedAtZero;
     @Inject Instance<IFocusRedirector> focusRedirectors;
     @Inject FocusVolumeOverrideService focusOverride;
     @Inject SaveService saveService;
 
-    public void setFocusVolume(double value, String device) {
+    /** @param muted whether the app is muted along with its volume; null leaves its mute alone */
+    public void setFocusVolume(double value, String device, @Nullable Boolean muted) {
         var floatValue = (float) value;
         var focus = sndCtrl.focusedVolume(floatValue);
         var application = focus.application();
@@ -39,7 +42,7 @@ public class VolumeCoordinatorService {
         // Explicit Focus Override rules (issue #49) win over everything: the user has deliberately
         // redirected this app's focus dial to specific targets (and, with "include source" on, the source
         // app itself). A matched rule fully owns the request, so don't run the normal pipeline below.
-        if (focusOverride.handle(application, floatValue, device)) {
+        if (focusOverride.handle(application, floatValue, device, muted)) {
             log.debug("Focus volume for {} handled by an override rule", application);
             return;
         }
@@ -54,7 +57,7 @@ public class VolumeCoordinatorService {
         }
         // Otherwise a redirector (e.g. Wave Link with focus-control on) gets first claim on the focused app.
         var handler = StreamEx.of(focusRedirectors.handlesStream())
-                              .findFirst(fr -> fr.get().handleFocusVolumeRequest(application, floatValue));
+                              .findFirst(fr -> fr.get().handleFocusVolumeRequest(application, floatValue, muted));
         if (handler.isPresent()) {
             // DEBUG, not TRACE: the native image's build-time min-level is DEBUG, so TRACE can never be
             // enabled at runtime. These short-circuits explain a "focus volume does nothing" report (#88).
@@ -63,6 +66,9 @@ public class VolumeCoordinatorService {
         }
         log.debug("Focus volume: resolving OS audio stream for focused app {}", application);
         focus.apply().run();
+        if (muted != null && StringUtils.isNotBlank(application)) {
+            mutedAtZero.set(application, Set.of(application), null, muted);
+        }
     }
 
     /** The app with focus, as the focus dial sees it. */

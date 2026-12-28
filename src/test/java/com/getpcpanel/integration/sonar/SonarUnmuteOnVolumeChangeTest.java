@@ -191,4 +191,17 @@ class SonarUnmuteOnVolumeChangeTest {
 
         assertEquals(List.of("/volumeSettings/streamer/monitoring/game/Volume/1.0000"), flushed(service, client));
     }
+
+    @Test
+    @DisplayName("muting at 0 mutes there, and unmutes above it")
+    void mutesAtZero() {
+        var client = new RecordingClient();
+        var service = serviceServing(client, streamGame(false, null));
+        var command = new CommandSonarVolume(SonarChannel.Game, SonarMixSelection.monitoring, false, true, null);
+
+        command.execute(dialAt(0));
+        assertEquals(Boolean.TRUE, service.mutedOrNull(SonarChannel.Game, SonarMix.monitoring));
+        command.execute(dialAt(255));
+        assertEquals(Boolean.FALSE, service.mutedOrNull(SonarChannel.Game, SonarMix.monitoring));
+    }
 }

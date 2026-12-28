@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 
+import javax.annotation.Nullable;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
@@ -50,7 +51,7 @@ class NewSessionVolumeService implements IFocusRedirector {
     private final Map<Object, Long> startedAt = new ConcurrentHashMap<>();
 
     @Override
-    public boolean handleFocusVolumeRequest(String targetProcess, float volume) {
+    public boolean handleFocusVolumeRequest(String targetProcess, float volume, @Nullable Boolean muted) {
         levels.setFocused(targetProcess, volume);
         return false;
     }

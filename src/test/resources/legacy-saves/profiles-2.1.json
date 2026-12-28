@@ -387,8 +387,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -776,8 +776,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -1468,6 +1468,8 @@
             "commands" : [ {
               "_type" : "obs.set-source-volume",
               "sourceName" : "sourceName-142",
+              "unMuteOnVolumeChange" : false,
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 143,
@@ -1501,6 +1503,8 @@
               "ct" : "BUS",
               "index" : 156,
               "dt" : "RETURNDELAY",
+              "unMuteOnVolumeChange" : false,
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 158,
@@ -1516,6 +1520,7 @@
             "commands" : [ {
               "_type" : "volume.device",
               "deviceId" : "deviceId-193",
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 194,
@@ -1531,6 +1536,8 @@
           "6" : {
             "commands" : [ {
               "_type" : "volume.focus",
+              "unMuteOnVolumeChange" : false,
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 198,
@@ -1547,6 +1554,7 @@
               "_type" : "volume.process",
               "processName" : [ "processName-201", "processName-202" ],
               "device" : "device-203",
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 204,
@@ -1573,6 +1581,8 @@
             }, {
               "_type" : "obs.set-source-volume",
               "sourceName" : "sourceName-142",
+              "unMuteOnVolumeChange" : false,
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 143,
@@ -1590,6 +1600,8 @@
               "commandType" : "Input",
               "id1" : "id1-5",
               "id2" : "id2-6",
+              "unMuteOnVolumeChange" : false,
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 7,
@@ -1671,6 +1683,7 @@
               "_type" : "discord.volume",
               "target" : "arg0-117",
               "clearMuteOnChange" : true,
+              "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 118,
@@ -1810,6 +1823,7 @@
             "commands" : [ {
               "_type" : "discord.selected-user-volume",
               "clearMuteOnChange" : true,
+              "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 1722,
@@ -1842,6 +1856,7 @@
               "channel" : "Aux",
               "mix" : "both",
               "unMuteOnVolumeChange" : true,
+              "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
                 "moveStart" : 1740,
@@ -2405,8 +2420,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -2895,8 +2910,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -3613,8 +3628,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -4002,8 +4017,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],

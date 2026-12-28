@@ -86,4 +86,33 @@ class DiscordRosterTest {
         assertEquals(100, known().size());
         assertEquals("u119", known().getLast());
     }
+
+    @Test
+    void aVolumeSendsItsMuteFirstAndOnlyWhenItDiffers() {
+        var sent = new java.util.ArrayList<String>();
+        var saves = mock(SaveService.class);
+        when(saves.get()).thenReturn(save);
+        var muting = new DiscordService(saves) {
+            @Override public Collection<DiscordVoiceUser> getVoiceUsers() {
+                return List.of(new DiscordVoiceUser("u1", "user1", null, "u1", 100, sent.contains("mute true")));
+            }
+
+            @Override public DiscordUser getSelfUser() {
+                return new DiscordUser("me", "me", "Me");
+            }
+
+            @Override public void setUserMute(String id, boolean mute) {
+                sent.add("mute " + mute);
+            }
+
+            @Override public void setUserVolume(String id, float volume) {
+                sent.add("volume " + volume);
+            }
+        };
+        muting.applyMemberVolume("u1", 0, true);
+        muting.applyMemberVolume("u1", 0, true);
+        muting.applyMemberVolume("u1", 0.5f, null);
+        muting.applyMemberVolume("u1", 0.5f, false);
+        assertEquals(List.of("mute true", "volume 0.0", "volume 0.0", "volume 100.0", "mute false", "volume 100.0"), sent);
+    }
 }

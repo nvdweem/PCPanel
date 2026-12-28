@@ -5,6 +5,8 @@ import java.util.List;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Set;
+import javax.annotation.Nullable;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.commands.command.DialAction;
@@ -39,16 +41,19 @@ class FocusVolumeOverrideService {
 
     @Inject SaveService saveService;
     @Inject ISndCtrl sndCtrl;
+    @Inject MutedAtZero mutedAtZero;
 
     /**
      * Apply any override rules matching the focused {@code application}.
      *
      * @param device the serial of the PCPanel device whose focus dial fired (target commands run as if
      *               that device's dial moved, so device-scoped targets resolve correctly)
+     * @param muted  whether the source app is muted along with its volume, where a rule also controls it; null leaves its
+     *               mute alone. A target does with its mute what its own action says
      * @return {@code true} if a rule matched and the request is fully handled (the caller must NOT also
      *         apply the normal focused-app volume); {@code false} when no rule matched
      */
-    public boolean handle(String application, float volume, String device) {
+    public boolean handle(String application, float volume, String device, @Nullable Boolean muted) {
         var matches = matching(application);
         if (matches.isEmpty()) {
             return false;
@@ -62,7 +67,11 @@ class FocusVolumeOverrideService {
         // device (apps often don't play on the default device — e.g. Steam routes to "Steam Streaming
         // Speakers"). Off by default for apps that never play audio themselves (Steam → SteamWebHelper).
         if (includeSource) {
-            sndCtrl.setProcessVolume(FilenameUtils.getName(application), ALL_DEVICES, volume);
+            var source = FilenameUtils.getName(application);
+            sndCtrl.setProcessVolume(source, ALL_DEVICES, volume);
+            if (muted != null) {
+                mutedAtZero.set(source, Set.of(source), null, muted);
+            }
         }
         return true;
     }
@@ -114,7 +123,7 @@ class FocusVolumeOverrideService {
      */
     static Command allRenderDevicesIfUnset(Command command) {
         if (command instanceof CommandVolumeProcess p && StringUtils.isBlank(p.getDevice())) {
-            return new CommandVolumeProcess(p.getProcessName(), ALL_DEVICES, p.isUnMuteOnVolumeChange(), p.getDialParams());
+            return new CommandVolumeProcess(p.getProcessName(), ALL_DEVICES, p.isUnMuteOnVolumeChange(), p.isMuteAtZero(), p.getDialParams());
         }
         return command;
     }

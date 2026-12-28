@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.volume.command;
 
+import com.getpcpanel.commands.VolumeMute;
 import com.getpcpanel.commands.command.DialAction;
 import java.util.HashSet;
 import java.util.Collection;
@@ -12,6 +13,7 @@ import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.getpcpanel.integration.volume.AppLevels;
+import com.getpcpanel.integration.volume.MutedAtZero;
 import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.integration.volume.platform.AppRef;
@@ -33,6 +35,7 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
     /** The output device to control the apps on; blank (the default) is every output device. */
     private final String device;
     private final boolean unMuteOnVolumeChange;
+    private final boolean muteAtZero;
     private final DialCommandParams dialParams;
 
     @JsonCreator
@@ -40,21 +43,30 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
             @JsonProperty("processName") List<String> processName,
             @JsonProperty("device") String device,
             @JsonProperty("isUnMuteOnVolumeChange") boolean unMuteOnVolumeChange,
+            @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") DialCommandParams dialParams) {
         this.processName = processName;
         this.device = device;
         this.unMuteOnVolumeChange = unMuteOnVolumeChange;
+        this.muteAtZero = muteAtZero;
         this.dialParams = dialParams;
+    }
+
+    public CommandVolumeProcess(List<String> processName, String device, boolean unMuteOnVolumeChange, DialCommandParams dialParams) {
+        this(processName, device, unMuteOnVolumeChange, false, dialParams);
     }
 
     @Override
     public void execute(DialActionParameters context) {
         var snd = getSndCtrl();
         var targets = CdiHelper.getBean(EverythingElse.class).expand(processName);
-        if (!context.initial() && unMuteOnVolumeChange) {
+        var level = context.dial().getValue(this, 0, 1);
+        var muted = mute().mutedAt(level, context.initial());
+        if (muted != null && muteAtZero) {
+            CdiHelper.getBean(MutedAtZero.class).set(processName, targets, device, muted);
+        } else if (muted != null) {
             snd.muteProcesses(new HashSet<>(targets), MuteType.unmute);
         }
-        var level = context.dial().getValue(this, 0, 1);
         CdiHelper.getBean(AppLevels.class).set(processName, device, level);
         snd.setProcessesVolume(targets, device, level);
     }
@@ -92,6 +104,10 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
 
     @Override
     public boolean unmutesOnChange() {
-        return unMuteOnVolumeChange;
+        return mute().unmutes();
+    }
+
+    private VolumeMute mute() {
+        return VolumeMute.of(unMuteOnVolumeChange, muteAtZero);
     }
 }

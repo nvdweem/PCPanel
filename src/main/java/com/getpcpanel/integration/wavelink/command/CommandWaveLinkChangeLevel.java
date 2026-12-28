@@ -5,6 +5,7 @@ import dev.niels.wavelink.impl.model.WaveLinkMix;
 import dev.niels.wavelink.impl.model.WaveLinkInputDevice;
 import dev.niels.wavelink.impl.model.WaveLinkGain;
 import dev.niels.wavelink.impl.model.WaveLinkChannel;
+import com.getpcpanel.commands.VolumeMute;
 import com.getpcpanel.commands.command.LevelReadable;
 import java.util.Optional;
 import java.util.Map;
@@ -30,6 +31,8 @@ import lombok.extern.log4j.Log4j2;
 @JsonTypeName("wavelink.change-level")
 @CommandMeta(label = "Wave Link — level", category = CommandCategory.integration, kinds = {CommandKind.dial}, integration = "wavelink", icon = "audio-lines", legacyIds = {"com.getpcpanel.wavelink.command.CommandWaveLinkChangeLevel"})
 public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange implements DialAction, LevelReadable {
+    private final boolean unMuteOnVolumeChange;
+    private final boolean muteAtZero;
     @Nullable private final DialCommandParams dialParams;
 
     @JsonCreator
@@ -37,9 +40,17 @@ public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange impl
             @JsonProperty("commandType") WaveLinkCommandTarget commandType,
             @JsonProperty("id1") @Nullable String id1,
             @JsonProperty("id2") @Nullable String id2,
+            @JsonProperty("unMuteOnVolumeChange") boolean unMuteOnVolumeChange,
+            @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") @Nullable DialCommandParams dialParams) {
         super(commandType, id1, id2);
+        this.unMuteOnVolumeChange = unMuteOnVolumeChange;
+        this.muteAtZero = muteAtZero;
         this.dialParams = dialParams;
+    }
+
+    public CommandWaveLinkChangeLevel(WaveLinkCommandTarget commandType, @Nullable String id1, @Nullable String id2, @Nullable DialCommandParams dialParams) {
+        this(commandType, id1, id2, false, false, dialParams);
     }
 
     @Override
@@ -84,13 +95,26 @@ public final class CommandWaveLinkChangeLevel extends CommandWaveLinkChange impl
             log.warn("No id specified");
             return;
         }
-        var value = (double) context.dial().getValue(this, 0, 1);
+        var level = context.dial().getValue(this, 0, 1);
+        var value = (double) level;
+        // Wave Link's level 0 is about -60 dB, not silence. The mute goes along in the same message on every reading: Wave
+        // Link reports a mute back only later, so what it last reported can't tell whether a quick move needs to unmute.
+        var muted = mute().mutedAt(level, context.initial());
         switch (getCommandType()) {
-            case Input -> service.setInputLevel(getId1(), value);
-            case Channel -> service.setChannelLevel(getId1(), value);
-            case Mix -> service.setChannelLevel(getId1(), getId2(), value);
-            case MixMaster -> service.setMixLevel(getId1(), value);
-            case Output -> service.setOutputLevel(getId1(), value);
+            case Input -> service.setInput(service.getInputFromId(getId1()), value, muted);
+            case Channel -> service.setChannel(getId1(), value, muted);
+            case Mix -> service.setChannel(getId1(), getId2(), value, muted);
+            case MixMaster -> service.setMix(service.getMixFromId(getId1()), value, muted);
+            case Output -> service.setOutput(service.getOutputFromId(getId1()), value, muted);
         }
+    }
+
+    @Override
+    public boolean unmutesOnChange() {
+        return mute().unmutes();
+    }
+
+    private VolumeMute mute() {
+        return VolumeMute.of(unMuteOnVolumeChange, muteAtZero);
     }
 }

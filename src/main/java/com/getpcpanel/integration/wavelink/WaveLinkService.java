@@ -99,14 +99,14 @@ public class WaveLinkService extends WaveLinkClient implements IWaveLinkClientEv
      * Wave-Link app's OS volume is never touched.
      */
     @Override
-    public boolean handleFocusVolumeRequest(String targetProcess, float volume) {
+    public boolean handleFocusVolumeRequest(String targetProcess, float volume, @Nullable Boolean muted) {
         if (!focusRedirectEnabled()) {
             return false; // feature off → the OS controls focus volume normally
         }
         if (isConnected()) {
             var channelId = resolveChannelForFocusApp(targetProcess);
             if (channelId.isPresent()) {
-                setChannelLevel(channelId.get(), volume);
+                setChannel(channelId.get(), (double) volume, muted);
                 if (appCache != null) {
                     appCache.learn(targetProcess);
                 }

@@ -197,6 +197,6 @@ final class ChooseAppAssignment {
     }
 
     private static CommandVolumeProcess like(List<String> names, CommandVolumeProcess like) {
-        return new CommandVolumeProcess(List.copyOf(names), like.getDevice(), like.isUnMuteOnVolumeChange(), like.getDialParams());
+        return new CommandVolumeProcess(List.copyOf(names), like.getDevice(), like.isUnMuteOnVolumeChange(), like.isMuteAtZero(), like.getDialParams());
     }
 }

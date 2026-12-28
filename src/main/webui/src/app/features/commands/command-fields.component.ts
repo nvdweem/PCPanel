@@ -15,7 +15,7 @@ import { IntegrationDataService, VoiceMeeterParams } from './integration-data.se
 import { appRefLabel } from './app-ref';
 import { CurveDefinition, HomeAssistantEntityDto } from '../../models/generated/backend.types';
 import {
-  AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, SegmentedComponent,
+  AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, SegmentedComponent, SegmentOption,
   SelectComponent, SelectOption, SliderComponent, ToggleComponent,
 } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
@@ -183,6 +183,13 @@ type Cmd = Record<string, any>;
               <div class="flabel">{{ $any(f).label }}</div>
               <pc-select [block]="true" [options]="muteOpts" [value]="val($any(f).key)"
                          (valueChange)="set($any(f).key, $event)"></pc-select>
+            </div>
+          }
+          @case ('volume-mute') {
+            <div class="field-block">
+              <div class="flabel">Mute</div>
+              <pc-segmented [options]="volumeMuteModes" [value]="volumeMute($any(f).unmuteKey)"
+                            (valueChange)="setVolumeMute($any(f).unmuteKey, $event)"></pc-segmented>
             </div>
           }
           @case ('select-live') {
@@ -671,6 +678,9 @@ export class CommandFieldsComponent {
   readonly muteOpts: SelectOption[] = [
     { value: 'toggle', label: 'Toggle' }, { value: 'mute', label: 'Mute' }, { value: 'unmute', label: 'Unmute' },
   ];
+  readonly volumeMuteModes: SegmentOption<VolumeMute>[] = [
+    { value: 'leave', label: 'Leave alone' }, { value: 'unmute', label: 'Unmute on change' }, { value: 'atZero', label: 'Mute at 0' },
+  ];
   readonly keyModes = [{ value: 'KEY', label: 'Key combo' }, { value: 'TEXT', label: 'Type text' }];
   /** Rendered literally in the help text (interpolating a string avoids Angular parsing the braces). */
   readonly valueToken = '{{ value }}';
@@ -892,6 +902,14 @@ export class CommandFieldsComponent {
   }
   setDial(key: string, value: any): void {
     this.command.update(c => ({ ...c, dialParams: { ...(c['dialParams'] ?? {}), [key]: value } }));
+  }
+  /** What the volume does to the mute; muting at 0 counts whatever the unmute switch says, as in the backend. */
+  volumeMute(unmuteKey: string): VolumeMute {
+    if (this.val('muteAtZero')) return 'atZero';
+    return this.val(unmuteKey) ? 'unmute' : 'leave';
+  }
+  setVolumeMute(unmuteKey: string, mode: VolumeMute): void {
+    this.command.update(c => ({ ...c, [unmuteKey]: mode !== 'leave', muteAtZero: mode === 'atZero' }));
   }
   removeFromArray(key: string, item: string): void {
     this.set(key, this.asArray(key).filter(x => x !== item));
@@ -1241,6 +1259,7 @@ export class CommandFieldsComponent {
 }
 
 type OpenMode = 'app' | 'website' | 'file';
+type VolumeMute = 'leave' | 'unmute' | 'atZero';
 
 /** The file name of a path, lower-cased. */
 function exeName(path: string): string {

@@ -44,6 +44,8 @@ export type FieldDef = (
   // connected; the field also accepts free text, which the backend matches on part of a device name
   | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; defaultInput?: boolean; nameKey?: string }
   | { kind: 'mute'; key: string; label: string }
+  // what a volume does to the mute, stored as two switches: `unmuteKey` and muteAtZero, which always unmutes above 0 too
+  | { kind: 'volume-mute'; unmuteKey: string }
   // a dial or slider of the control's own device, stored as its index; -1 (defaultLabel) is the dial the button belongs to
   // dial: it has to be a dial or slider, so a button without one gets no -1 and asks for a choice
   | { kind: 'control'; key: string; label: string; defaultLabel: string; dial?: boolean }
@@ -141,11 +143,11 @@ const FIELD_DEFS: FieldDef_[] = [
   // ── AUDIO ────────────────────────────────────────────────────────────────
   {
     type: P + 'CommandVolumeProcess',
-    buildEmpty: () => ({ _type: P + 'CommandVolumeProcess', device: '', processName: [], unMuteOnVolumeChange: false, dialParams: dialParams(), invert: false }),
+    buildEmpty: () => ({ _type: P + 'CommandVolumeProcess', device: '', processName: [], unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
     fields: [
       { kind: 'apps', key: 'processName', label: 'Applications', everythingElse: true },
       { kind: 'device', key: 'device', label: 'Audio device', filter: 'output', defaultLabel: 'All devices' },
-      { kind: 'toggle', key: 'unMuteOnVolumeChange', label: 'Unmute on volume change' },
+      { kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange' },
     ],
   },
   {
@@ -159,8 +161,8 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: P + 'CommandVolumeFocus',
-    buildEmpty: () => ({ _type: P + 'CommandVolumeFocus', dialParams: dialParams(), invert: false }),
-    fields: [],
+    buildEmpty: () => ({ _type: P + 'CommandVolumeFocus', unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
+    fields: [{ kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange' }],
   },
   {
     type: P + 'CommandVolumeFocusMute',
@@ -169,10 +171,10 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: P + 'CommandVolumeDevice',
-    buildEmpty: () => ({ _type: P + 'CommandVolumeDevice', deviceId: '', unMuteOnVolumeChange: false, dialParams: dialParams(), invert: false }),
+    buildEmpty: () => ({ _type: P + 'CommandVolumeDevice', deviceId: '', unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
     fields: [
       { kind: 'device', key: 'deviceId', label: 'Audio device', filter: 'all', defaultLabel: 'Default output', defaultInput: true },
-      { kind: 'toggle', key: 'unMuteOnVolumeChange', label: 'Unmute on volume change' },
+      { kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange' },
     ],
   },
   {
@@ -373,8 +375,11 @@ const FIELD_DEFS: FieldDef_[] = [
   // ── INTEGRATIONS ───────────────────────────────────────────────────────────
   {
     type: P + 'CommandObsSetSourceVolume',
-    buildEmpty: () => ({ _type: P + 'CommandObsSetSourceVolume', sourceName: '', dialParams: dialParams(), invert: false }),
-    fields: [{ kind: 'select-live', key: 'sourceName', label: 'Source', source: 'obs-sources' }],
+    buildEmpty: () => ({ _type: P + 'CommandObsSetSourceVolume', sourceName: '', unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
+    fields: [
+      { kind: 'select-live', key: 'sourceName', label: 'Source', source: 'obs-sources' },
+      { kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange' },
+    ],
   },
   {
     type: P + 'CommandObsSetScene',
@@ -408,11 +413,12 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: 'com.getpcpanel.commands.command.CommandVoiceMeeterBasic',
-    buildEmpty: () => ({ _type: 'com.getpcpanel.commands.command.CommandVoiceMeeterBasic', ct: 'STRIP', index: 0, dt: 'GAIN', dialParams: dialParams(), invert: false }),
+    buildEmpty: () => ({ _type: 'com.getpcpanel.commands.command.CommandVoiceMeeterBasic', ct: 'STRIP', index: 0, dt: 'GAIN', unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
     fields: [
       { kind: 'select', key: 'ct', label: 'Type', options: VM_CONTROL_TYPES },
       { kind: 'select-live', key: 'index', label: 'Strip or bus', source: 'vm-indices' },
       { kind: 'select', key: 'dt', label: 'Parameter', options: VM_DIAL_TYPES },
+      { kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange', showWhen: { key: 'dt', equals: 'GAIN' } },
     ],
   },
   {
@@ -454,7 +460,7 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: WL + 'CommandWaveLinkChangeLevel',
-    buildEmpty: () => ({ _type: WL + 'CommandWaveLinkChangeLevel', commandType: 'Channel', id1: '', id2: '', dialParams: dialParams(), invert: false }),
+    buildEmpty: () => ({ _type: WL + 'CommandWaveLinkChangeLevel', commandType: 'Channel', id1: '', id2: '', unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
     fields: [
       {
         kind: 'select', key: 'commandType', label: 'Target', options: [
@@ -463,6 +469,7 @@ const FIELD_DEFS: FieldDef_[] = [
         ],
       },
       { kind: 'wavelink-target' },
+      { kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange' },
     ],
   },
   {
@@ -491,11 +498,11 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: 'sonar.volume',
-    buildEmpty: () => ({ _type: 'sonar.volume', channel: 'Game', mix: 'monitoring', unMuteOnVolumeChange: false, dialParams: dialParams(), invert: false }),
+    buildEmpty: () => ({ _type: 'sonar.volume', channel: 'Game', mix: 'monitoring', unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
     fields: [
       { kind: 'select', key: 'channel', label: 'Channel', options: SONAR_CHANNEL_OPTS },
       { kind: 'select', key: 'mix', label: 'Mix', options: SONAR_MIX_OPTS },
-      { kind: 'toggle', key: 'unMuteOnVolumeChange', label: 'Unmute on volume change' },
+      { kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange' },
     ],
   },
   {
@@ -527,10 +534,10 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: DC + 'CommandDiscordVolume',
-    buildEmpty: () => ({ _type: DC + 'CommandDiscordVolume', target: 'mic', clearMuteOnChange: false, dialParams: dialParams(), invert: false }),
+    buildEmpty: () => ({ _type: DC + 'CommandDiscordVolume', target: 'mic', clearMuteOnChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
     fields: [
       { kind: 'select-live', key: 'target', label: 'Target', source: 'discord-volume-targets', searchable: true },
-      { kind: 'toggle', key: 'clearMuteOnChange', label: 'Unmute/undeafen when changed' },
+      { kind: 'volume-mute', unmuteKey: 'clearMuteOnChange' },
     ],
   },
   {
@@ -547,8 +554,8 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: 'discord.selected-user-volume',
-    buildEmpty: () => ({ _type: 'discord.selected-user-volume', clearMuteOnChange: false, dialParams: dialParams(), invert: false }),
-    fields: [{ kind: 'toggle', key: 'clearMuteOnChange', label: 'Unmute when changed' }],
+    buildEmpty: () => ({ _type: 'discord.selected-user-volume', clearMuteOnChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
+    fields: [{ kind: 'volume-mute', unmuteKey: 'clearMuteOnChange' }],
   },
   {
     type: 'discord.selected-user-mute',

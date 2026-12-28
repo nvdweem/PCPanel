@@ -3,6 +3,7 @@ package com.getpcpanel.integration.discord.command;
 import one.util.streamex.StreamEx;
 import dev.niels.discord.model.DiscordVoiceUser;
 import dev.niels.discord.model.DiscordVoiceSettings;
+import com.getpcpanel.commands.VolumeMute;
 import com.getpcpanel.util.CdiHelper;
 import com.getpcpanel.integration.discord.DiscordService;
 import com.getpcpanel.commands.command.LevelReadable;
@@ -41,16 +42,23 @@ public final class CommandDiscordVolume extends CommandDiscord implements DialAc
 
     @Nullable private final String target;
     private final boolean clearMuteOnChange;
+    private final boolean muteAtZero;
     @Nullable private final DialCommandParams dialParams;
 
     @JsonCreator
     public CommandDiscordVolume(
             @JsonProperty("target") @Nullable String target,
             @JsonProperty("clearMuteOnChange") boolean clearMuteOnChange,
+            @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") @Nullable DialCommandParams dialParams) {
         this.target = target;
         this.clearMuteOnChange = clearMuteOnChange;
+        this.muteAtZero = muteAtZero;
         this.dialParams = dialParams;
+    }
+
+    public CommandDiscordVolume(@Nullable String target, boolean clearMuteOnChange, @Nullable DialCommandParams dialParams) {
+        this(target, clearMuteOnChange, false, dialParams);
     }
 
     private boolean isMic() {
@@ -100,17 +108,22 @@ public final class CommandDiscordVolume extends CommandDiscord implements DialAc
             return;
         }
         var fraction = context.dial().getValue(this, 0, 1);
+        var muted = mute().mutedAt(fraction, context.initial());
         if (isMic()) {
-            service.applyInputVolume(fraction, clearMuteOnChange);
+            service.applyInputVolume(fraction, muted);
         } else if (OUTPUT.equals(target)) {
-            service.applyOutputVolume(fraction, clearMuteOnChange);
+            service.applyOutputVolume(fraction, muted);
         } else {
-            service.applyUserVolume(target, fraction, clearMuteOnChange);
+            service.applyUserVolume(target, fraction, muted);
         }
     }
 
     @Override
     public boolean unmutesOnChange() {
-        return clearMuteOnChange;
+        return mute().unmutes();
+    }
+
+    private VolumeMute mute() {
+        return VolumeMute.of(clearMuteOnChange, muteAtZero);
     }
 }

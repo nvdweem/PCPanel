@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.sonar.command;
 
+import com.getpcpanel.commands.VolumeMute;
 import com.getpcpanel.commands.command.LevelReadable;
 import javax.annotation.Nullable;
 
@@ -25,6 +26,7 @@ import lombok.extern.log4j.Log4j2;
 @CommandMeta(label = "SteelSeries Sonar — volume", category = CommandCategory.integration, kinds = { CommandKind.dial }, integration = "sonar", icon = "volume")
 public final class CommandSonarVolume extends CommandSonar implements DialAction, LevelReadable {
     private final boolean unMuteOnVolumeChange;
+    private final boolean muteAtZero;
     @Nullable private final DialCommandParams dialParams;
 
     @JsonCreator
@@ -32,10 +34,16 @@ public final class CommandSonarVolume extends CommandSonar implements DialAction
             @JsonProperty("channel") SonarChannel channel,
             @JsonProperty("mix") SonarMixSelection mix,
             @JsonProperty("unMuteOnVolumeChange") boolean unMuteOnVolumeChange,
+            @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") @Nullable DialCommandParams dialParams) {
         super(channel, mix);
         this.unMuteOnVolumeChange = unMuteOnVolumeChange;
+        this.muteAtZero = muteAtZero;
         this.dialParams = dialParams;
+    }
+
+    public CommandSonarVolume(SonarChannel channel, SonarMixSelection mix, boolean unMuteOnVolumeChange, @Nullable DialCommandParams dialParams) {
+        this(channel, mix, unMuteOnVolumeChange, false, dialParams);
     }
 
     @Override
@@ -61,30 +69,36 @@ public final class CommandSonarVolume extends CommandSonar implements DialAction
             log.debug("Not sending, Sonar is not ready");
             return;
         }
-        if (!context.initial() && unMuteOnVolumeChange) {
-            unmuteMutedMixes(service);
-        }
         // Already curve-, trim- and invert-adjusted, and Sonar wants 0..1 — so no scaling of our own.
-        var value = (double) context.dial().getValue(this, 0, 1);
+        var value = context.dial().getValue(this, 0, 1);
+        var muted = mute().mutedAt(value, context.initial());
+        if (muted != null) {
+            setMuteOfMixes(service, muted);
+        }
         service.setVolume(getChannel(), getMix(), value);
     }
 
     /**
-     * Unmutes only a mix known to be muted, so a sweep sends no mute write per tick: the unmute updates the
-     * cache at once, and an unread mix is left alone rather than guessed at. Checked per mix, since
+     * Writes only to a mix known to have the other mute, so a sweep sends no mute write per tick: a write updates
+     * the cache at once, and an unread mix is left alone rather than guessed at. Checked per mix, since
      * {@link SonarMixSelection#both} reads as muted only when both mixes are. In Classic mode both mixes are
-     * one route, so the second check already sees the first unmute.
+     * one route, so the second check already sees the first write.
      */
-    private void unmuteMutedMixes(SonarService service) {
+    private void setMuteOfMixes(SonarService service, boolean muted) {
         for (var mix : getMix().mixes()) {
-            if (Boolean.TRUE.equals(service.mutedOrNull(getChannel(), mix))) {
-                service.setMute(getChannel(), mix, false);
+            var now = service.mutedOrNull(getChannel(), mix);
+            if (now != null && now != muted) {
+                service.setMute(getChannel(), mix, muted);
             }
         }
     }
 
     @Override
     public boolean unmutesOnChange() {
-        return unMuteOnVolumeChange;
+        return mute().unmutes();
+    }
+
+    private VolumeMute mute() {
+        return VolumeMute.of(unMuteOnVolumeChange, muteAtZero);
     }
 }

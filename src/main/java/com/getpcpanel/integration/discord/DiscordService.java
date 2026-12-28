@@ -14,6 +14,8 @@ import org.apache.commons.lang3.StringUtils;
 
 import javax.annotation.Nullable;
 
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import com.getpcpanel.commands.IntegrationConnection;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.discord.command.CommandDiscord;
@@ -60,6 +62,9 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
     private static final String SEEN_USERS_KEY = "discord-seen-users";
     /** Cap on the persisted roster of people you were with, so it can't grow without bound. */
     private static final int MAX_SEEN_USERS = 100;
+    /** How long a volume dial rests before its mute is checked against what Discord reports, and how often at most. */
+    private static final long MUTE_CHECK_MS = 400;
+    private static final int MUTE_CHECKS = 3;
     /** A voice channel with at most this many others is company to remember; a larger one is mostly strangers. */
     static final int SMALL_CHANNEL = 10;
     /** Refresh the access token this far before its stated expiry. */
@@ -542,54 +547,72 @@ public class DiscordService extends DiscordRpcClient implements IDiscordRpcListe
         setSelfDeaf(type.convert(getVoiceSettings().deaf()));
     }
 
-    /** Set own mic volume from a 0..1 dial fraction (mapped to Discord's 0-100 input range), optionally self-unmuting. */
-    public void applyInputVolume(float fraction, boolean unmute) {
-        // Clear mute as its OWN frame, sent BEFORE the volume frame: Discord drops a mute/deaf change that
-        // follows a volume change in a separate frame, and ignores a `mute` field folded into the volume
-        // frame itself. Only when actually muted, so dial ticks don't spam it.
-        if (unmute && getVoiceSettings().mute()) {
-            setSelfMute(false);
-        }
+    /** Set own mic volume from a 0..1 dial fraction (mapped to Discord's 0-100 input range), also self-(un)muting unless {@code muted} is null. */
+    public void applyInputVolume(float fraction, @Nullable Boolean muted) {
+        applyMute("mic", muted, () -> getVoiceSettings().mute(), this::setSelfMute);
         setInputVolume(fraction * 100f);
     }
 
-    /** Set own output volume from a 0..1 dial fraction (mapped to Discord's 0-200 output range), optionally self-undeafening. */
-    public void applyOutputVolume(float fraction, boolean undeafen) {
-        if (undeafen && getVoiceSettings().deaf()) {
-            setSelfDeaf(false);
-        }
+    /** Set own output volume from a 0..1 dial fraction (mapped to Discord's 0-200 output range), also self-(un)deafening unless {@code deafened} is null. */
+    public void applyOutputVolume(float fraction, @Nullable Boolean deafened) {
+        applyMute("output", deafened, () -> getVoiceSettings().deaf(), this::setSelfDeaf);
         setOutputVolume(fraction * 200f);
     }
 
     /** Set how loudly you hear {@code username} from a 0..1 dial fraction (mapped to Discord's 0-200 range). */
     public boolean applyUserVolume(String username, float fraction) {
-        return applyUserVolume(username, fraction, false);
+        return applyUserVolume(username, fraction, null);
     }
 
-    /** As {@link #applyUserVolume(String, float)}, additionally locally-unmuting the user when {@code unmute}. */
-    public boolean applyUserVolume(String username, float fraction, boolean unmute) {
+    /** As {@link #applyUserVolume(String, float)}, additionally locally (un)muting the user unless {@code muted} is null. */
+    public boolean applyUserVolume(String username, float fraction, @Nullable Boolean muted) {
         var id = resolveUserId(username);
         if (id == null) {
             log.warn("Discord user '{}' not found (not in your voice channel / not seen yet)", username);
             return false;
         }
         rememberTargeted(id);
-        return applyMemberVolume(id, fraction, unmute);
+        return applyMemberVolume(id, fraction, muted);
     }
 
     /** Sets how loudly you hear the voice channel member {@code id}; the roster is left alone (a live member needs no entry). */
-    public boolean applyMemberVolume(String id, float fraction, boolean unmute) {
+    public boolean applyMemberVolume(String id, float fraction, @Nullable Boolean muted) {
         if (isSelf(id)) {
             log.warn("Discord 'user volume' can't target yourself — that's how loud you hear someone else. Use the mic or output volume target instead.");
             return false;
         }
-        // Clear the local mute first (before the volume frame) for the same reason as self-volume, and only
-        // when actually muted so a moving dial doesn't re-send unmute every tick.
-        if (unmute && isUserMuted(id)) {
-            setUserMute(id, false);
-        }
+        applyMute("user:" + id, muted, () -> isUserMuted(id), mute -> setUserMute(id, mute));
         setUserVolume(id, fraction * 200f);
         return true;
+    }
+
+    /**
+     * The mute that goes with a volume, as its OWN frame, sent BEFORE the volume frame: Discord drops a mute/deaf change that
+     * follows a volume change in a separate frame, and ignores a {@code mute} field folded into the volume frame itself.
+     * Only when it differs from what Discord last reported, so dial ticks don't spam it. At the end of a sweep that isn't
+     * enough: the frame follows the sweep's volume frames, or Discord has yet to report the previous mute. So once the
+     * control rests the mute is checked again.
+     */
+    private void applyMute(String target, @Nullable Boolean muted, BooleanSupplier reported, Consumer<Boolean> send) {
+        if (muted == null) {
+            return;
+        }
+        if (reported.getAsBoolean() != muted) {
+            send.accept(muted);
+        }
+        checkMuteLater(target, muted, reported, send, MUTE_CHECKS);
+    }
+
+    private void checkMuteLater(String target, boolean muted, BooleanSupplier reported, Consumer<Boolean> send, int checks) {
+        if (debouncer == null || checks == 0) {
+            return;
+        }
+        debouncer.debounce("discord-mute:" + target, () -> {
+            if (isAuthenticated() && reported.getAsBoolean() != muted) {
+                send.accept(muted);
+                checkMuteLater(target, muted, reported, send, checks - 1);
+            }
+        }, MUTE_CHECK_MS, TimeUnit.MILLISECONDS);
     }
 
     public boolean toggleUserMute(String username, MuteType type) {

@@ -40,6 +40,6 @@ public final class CommandDiscordSelfInputVolume extends CommandDiscord implemen
             log.warn("Not sending command, Discord not connected/authenticated");
             return;
         }
-        service.applyInputVolume(context.dial().getValue(this, 0, 1), unmuteOnChange);
+        service.applyInputVolume(context.dial().getValue(this, 0, 1), unmuteOnChange ? Boolean.FALSE : null);
     }
 }

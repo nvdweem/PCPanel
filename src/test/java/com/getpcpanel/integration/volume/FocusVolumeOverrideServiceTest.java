@@ -105,7 +105,7 @@ class FocusVolumeOverrideServiceTest {
         var s = service(snd, rule);
 
         // The OS reports the full path; matching is by exe basename, case-insensitive.
-        var handled = s.handle("C:\\Program Files (x86)\\Steam\\Steam.exe", 0.4f, "PCP-123");
+        var handled = s.handle("C:\\Program Files (x86)\\Steam\\Steam.exe", 0.4f, "PCP-123", null);
 
         assertTrue(handled, "a matching rule fully owns the request");
         assertEquals(1, target.calls, "the target must be driven");
@@ -120,7 +120,7 @@ class FocusVolumeOverrideServiceTest {
         var rule = new FocusVolumeOverride(List.of("steam.exe"), List.of(), true);
         var s = service(snd, rule);
 
-        assertTrue(s.handle("C:\\x\\Steam.exe", 0.6f, "PCP-123"));
+        assertTrue(s.handle("C:\\x\\Steam.exe", 0.6f, "PCP-123", null));
         assertEquals(1, snd.processVolumeCalls.size(), "includeSource on → the source app is driven");
         var call = snd.processVolumeCalls.get(0);
         assertEquals("Steam.exe", call.fileName());
@@ -148,7 +148,7 @@ class FocusVolumeOverrideServiceTest {
         var rule = new FocusVolumeOverride(List.of("steam.exe"), List.of(new FocusVolumeTarget(target)), true);
         var s = service(snd, rule);
 
-        assertFalse(s.handle("chrome.exe", 0.5f, "PCP-123"), "an unmatched app is not handled");
+        assertFalse(s.handle("chrome.exe", 0.5f, "PCP-123", null), "an unmatched app is not handled");
         assertFalse(s.controls("chrome.exe"));
         assertEquals(0, target.calls);
         assertTrue(snd.processVolumeCalls.isEmpty());
