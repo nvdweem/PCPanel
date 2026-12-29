@@ -84,6 +84,8 @@
 - An app with **more than one control** keeps its volume when it starts a new sound: it stays at the level it was last given, instead of jumping to where another of its controls stands.
 - (Linux) With **Force volume** on and two controls for the same app, muting that app right after turning one of them no longer puts its volume back to where the other control stands.
 - (Linux) **Force volume** (*Settings → General → Volume*) is on in a new installation, so an app that resets its own volume stays at its control's level. Existing installations keep their choice; the update screen has a switch for it.
+- **Security**: a page from another program's web server on your computer can no longer control PCPanel, and PCPanel now opens at `127.0.0.1` instead of `localhost` (bookmarks to `localhost` keep working). Bug reports and logs no longer include passwords or keys from your actions (web request addresses and headers, typed or copied text, command lines). Changing the address of OBS, MQTT or Home Assistant asks for its password or token again. PCPanel only connects to your own user's Discord, the update check ignores test builds, and the installer is only downloaded from GitHub. The Voicemeeter folder has to be on this computer.
+- One bad message from a device or a connected app no longer stops a panel's input or uses up memory.
 
 ## [2.6.0]
 

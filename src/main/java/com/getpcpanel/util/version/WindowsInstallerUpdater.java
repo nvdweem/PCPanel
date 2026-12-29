@@ -228,7 +228,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     static URI checkDownload(URI url, Set<String> hosts) {
         if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || !hosts.contains(url.getHost().toLowerCase(Locale.ROOT))
                 || url.getRawUserInfo() != null || url.getPort() != -1 && url.getPort() != 443) {
-            throw new AutoUpdateService.UpdateException("The installer is not downloaded from " + url.getScheme() + "://" + url.getHost() + ", which is not GitHub.");
+            throw new AutoUpdateService.UpdateException("The installer would come from " + url.getScheme() + "://" + url.getHost() + ", which is not GitHub, so it was not downloaded.");
         }
         return url;
     }
