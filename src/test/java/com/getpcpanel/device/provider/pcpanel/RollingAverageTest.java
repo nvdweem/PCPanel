@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 import org.hid4java.HidDevice;
@@ -30,12 +31,14 @@ class RollingAverageTest {
     private static final long TIMEOUT_MS = 5_000;
 
     private final List<KnobRotateEvent> sent = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean failNext = new AtomicBoolean();
     private DeviceCommunicationHandler handler;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
         sent.clear();
+        failNext.set(false);
         var save = new Save();
         save.setSliderRollingAverage(50);
         var saveService = mock(SaveService.class);
@@ -43,6 +46,9 @@ class RollingAverageTest {
         Event<Object> events = mock(Event.class);
         doAnswer(inv -> {
             if (inv.getArgument(0) instanceof KnobRotateEvent e) {
+                if (!e.initial() && failNext.getAndSet(false)) {
+                    throw new IllegalStateException("an observer failed");
+                }
                 sent.add(e);
             }
             return null;
@@ -75,6 +81,26 @@ class RollingAverageTest {
         slide(false, 200);
         assertTrue(eventually(() -> lastSent() == 200), "a new movement is averaged again");
         assertTrue(eventually(this::rollingThreadWaits), "and the thread waits again after it settles");
+    }
+
+    @Test
+    void aFailingObserverDoesNotEndTheRollingAverage() throws InterruptedException {
+        slide(true, 10);
+        failNext.set(true);
+        slide(false, 100);
+        assertTrue(eventually(() -> !failNext.get()), "the observer failed once");
+
+        slide(false, 200);
+
+        assertTrue(eventually(() -> lastSent() == 200), "movements are still averaged and sent");
+    }
+
+    @Test
+    void aReportForAControlTheDeviceDoesNotHaveIsIgnored() {
+        handler.interpretInputData(true, new byte[] { 1, 9, 10 });
+        handler.interpretInputData(true, new byte[] { 2, 5, 1 });
+
+        assertTrue(sent.isEmpty());
     }
 
     private void slide(boolean initial, int value) {
