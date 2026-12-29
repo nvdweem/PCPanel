@@ -19,6 +19,9 @@ public final class DeejProtocol {
     /** Canonical internal analog domain max (shared with PCPanel). */
     public static final int NORMALIZED_MAX = 255;
 
+    /** More sliders than any board has; a longer line would size the device by whatever is sent. */
+    public static final int MAX_SLIDERS = 64;
+
     // Deej validates each line against this before splitting on '|'. Trailing CR/LF stripped first.
     private static final Pattern LINE = Pattern.compile("^\\d{1,4}(\\|\\d{1,4})*$");
 
@@ -50,6 +53,9 @@ public final class DeejProtocol {
             return null;
         }
         var parts = trimmed.split("\\|");
+        if (parts.length > MAX_SLIDERS) {
+            return null;
+        }
         var values = new int[parts.length];
         for (var i = 0; i < parts.length; i++) {
             int raw;

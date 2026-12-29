@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -21,6 +22,7 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
+import com.getpcpanel.device.descriptor.DigitalInputSpec;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.util.Util;
 import com.getpcpanel.util.concurrent.AppThreads;
@@ -56,6 +58,7 @@ public class DeviceCommunicationHandler {
     private final DeviceDescriptor descriptor;
     private final Map<Integer, AnalogInputSpec> analogByIndex;
     private final int buttonCount;
+    private final Set<Integer> buttonIndexes;
     private int readUntilNotInitial = FIRST_NON_INITIAL_READS;
 
     private final HidOutputQueue output = new HidOutputQueue();
@@ -78,6 +81,7 @@ public class DeviceCommunicationHandler {
         this.descriptor = descriptor;
         this.analogByIndex = StreamEx.of(descriptor.analogInputs()).toMap(AnalogInputSpec::index, a -> a);
         this.buttonCount = descriptor.digitalInputs().size();
+        this.buttonIndexes = StreamEx.of(descriptor.digitalInputs()).map(DigitalInputSpec::index).toSet();
     }
 
     public void start() {
@@ -258,6 +262,10 @@ public class DeviceCommunicationHandler {
     void interpretInputData(boolean initial, byte[] data) {
         if (data[0] == INPUT_CODE_KNOB_CHANGE) {
             var knob = data[1] & 0xFF;
+            if (!analogByIndex.containsKey(knob)) {
+                log.warn("Ignoring a knob report for control {}, which {} doesn't have", knob, key);
+                return;
+            }
             var value = normalizeAnalog(knob, data[2] & 0xFF);
             try {
                 triggerOrDebounce(new KnobRotateEvent(key, knob, value, initial));
@@ -270,6 +278,10 @@ public class DeviceCommunicationHandler {
         } else if (data[0] == INPUT_CODE_BUTTON_CHANGE) {
             var knob = data[1] & 0xFF;
             var value = data[2] & 0xFF;
+            if (!buttonIndexes.contains(knob)) {
+                log.warn("Ignoring a button report for control {}, which {} doesn't have", knob, key);
+                return;
+            }
             try {
                 triggerEvent(new ButtonPressEvent(key, knob, value == 1));
             } catch (Throwable ex) {
@@ -450,7 +462,14 @@ public class DeviceCommunicationHandler {
 
                 // targets is a ConcurrentHashMap and each knob's deque is guarded individually (see
                 // setKnob/handleRoll), so iterating here needs no map-wide lock — nothing else holds one.
-                targets.forEach(this::handleRoll);
+                targets.forEach((knob, values) -> {
+                    try {
+                        handleRoll(knob, values);
+                    } catch (Throwable t) {
+                        // As in the reader: an observer that fails must not end this thread and, with it, the input.
+                        log.error("Unable to handle the rolling average of knob {}", knob, t);
+                    }
+                });
 
                 try {
                     //noinspection BusyWait

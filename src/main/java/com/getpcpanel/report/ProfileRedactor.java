@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.profile.Save;
+import com.getpcpanel.profile.setup.CommandSecrets;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,7 +18,8 @@ import tools.jackson.databind.node.ObjectNode;
  * Renders the user's configuration as JSON with every credential blanked, so a profile attached to a
  * public bug report cannot carry one. Redaction is by field name over the whole serialized tree rather
  * than by a list of known paths: a credential added to a nested integration record, or moved between
- * records, is covered the moment it is named like one.
+ * records, is covered the moment it is named like one. Actions can hold secrets in free text (request
+ * headers, a command line, typed text), so every action in the tree also goes through {@link CommandSecrets}.
  *
  * <p>An unset value is left alone. {@code "obsPassword": ""} and {@code "obsPassword":
  * "&#42;&#42;&#42;redacted&#42;&#42;&#42;"} mean different things to whoever reads the report — the
@@ -38,12 +41,25 @@ public class ProfileRedactor {
 
     public String redactedJson(Save save) {
         var tree = mapper.valueToTree(save);
+        hideActionSecrets(tree);
         redact(tree);
         try {
             return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(tree);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to render the redacted profile", e);
         }
+    }
+
+    /** Every action is an object with a {@code _type}, wherever it sits: a slot, a bank, a focus override, another action. */
+    private static void hideActionSecrets(JsonNode node) {
+        if (node instanceof ObjectNode object && object.path(Command.TYPE_PROPERTY).isString()) {
+            for (var hidden : CommandSecrets.hide(object)) {
+                if (!object.has(hidden)) {
+                    object.put(hidden, REDACTED);
+                }
+            }
+        }
+        node.forEach(ProfileRedactor::hideActionSecrets);
     }
 
     static void redact(JsonNode node) {

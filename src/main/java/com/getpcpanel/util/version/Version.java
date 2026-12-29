@@ -9,12 +9,15 @@ import org.apache.commons.lang3.math.NumberUtils;
 import one.util.streamex.StreamEx;
 
 public record Version(int id,
+                      String tag_name,
                       String html_url,
                       String name,
                       boolean prerelease,
                       SemVer semVer) {
     static final String SNAPSHOT_POSTFIX = "-SNAPSHOT";
     private static final Pattern versionPattern = Pattern.compile("v?([\\d.]+)(-\\S*)?");
+    private static final String SNAPSHOT_CHANNEL = "latest-snapshot";
+    private static final Pattern releaseTag = Pattern.compile("v\\d.*");
     private static final Pattern buildPattern = Pattern.compile("\\((\\d+)\\)");
 
     public Version {
@@ -24,8 +27,17 @@ public record Version(int id,
         }
     }
 
-    public Version(int id, String html_url, String name, boolean prerelease) {
-        this(id, html_url, name, prerelease, SemVer.fromName(name));
+    public Version(int id, String tag_name, String html_url, String name, boolean prerelease) {
+        this(id, tag_name, html_url, name, prerelease, SemVer.fromName(name));
+    }
+
+    /**
+     * Whether an update may move to this release: a stable release ({@code v<version>}) or the development line's
+     * rolling pre-release. A branch's test build ({@code latest-<branch>}, see {@code packaging/ci-channel.sh}) is
+     * named like a newer development build and is for those who download it.
+     */
+    public boolean onUpdateChannel() {
+        return tag_name != null && (SNAPSHOT_CHANNEL.equals(tag_name) || releaseTag.matcher(tag_name).matches());
     }
 
     public String getRawVersion() {

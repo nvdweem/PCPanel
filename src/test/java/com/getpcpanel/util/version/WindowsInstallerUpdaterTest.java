@@ -3,15 +3,23 @@ package com.getpcpanel.util.version;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
 
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.util.version.Version.SemVer;
 
 class WindowsInstallerUpdaterTest {
+    /** A release as CI tags it: a stable one by its version, a pre-release as the development line's. */
     private static Version release(int id, String name, boolean prerelease) {
-        return new Version(id, "https://example/" + id, name, prerelease);
+        return release(id, prerelease ? "latest-snapshot" : "v" + name.replaceFirst("^v", ""), name, prerelease);
+    }
+
+    private static Version release(int id, String tag, String name, boolean prerelease) {
+        return new Version(id, tag, "https://example/" + id, name, prerelease);
     }
 
     @Test
@@ -104,5 +112,52 @@ class WindowsInstallerUpdaterTest {
     void selectCurrentReturnsNullWhenNoReleaseMatches() {
         var releases = new Version[] { release(2, "2.0", false) };
         assertNull(WindowsInstallerUpdater.selectCurrent(releases, SemVer.fromName("1.5"), false, -1));
+    }
+
+    @Test
+    void aBranchTestBuildIsNeverAnUpdate() {
+        var releases = new Version[] {
+                release(3, "latest-feature-x", "v9.0-SNAPSHOT Pre-Release (99)", true),
+                release(2, "latest-snapshot", "v2.1-SNAPSHOT Pre-Release (10)", true),
+                release(1, "v2.0", "v2.0", false),
+        };
+        assertEquals(2, WindowsInstallerUpdater.selectLatest(releases, true).id());
+        assertEquals(1, WindowsInstallerUpdater.selectLatest(releases, false).id());
+    }
+
+    @Test
+    void reinstallingABranchBuildTakesItsOwnReleaseWhileThatHoldsTheSameBuild() {
+        var releases = new Version[] {
+                release(3, "latest-feature-x", "v2.1-SNAPSHOT Pre-Release (12)", true),
+                release(2, "latest-snapshot", "v2.1-SNAPSHOT Pre-Release (10)", true),
+        };
+        var snapshot = SemVer.fromName("2.1-SNAPSHOT");
+        assertEquals(3, WindowsInstallerUpdater.chooseTarget(releases, false, false, true, snapshot.withBuild(12), 12).id());
+        // the branch has published another build since: the development line's is what is left
+        assertEquals(2, WindowsInstallerUpdater.chooseTarget(releases, false, false, true, snapshot.withBuild(11), 11).id());
+    }
+
+    @Test
+    void theInstallerComesFromGitHubOverHttps() {
+        var asset = URI.create("https://github.com/o/r/releases/download/v1/PCPanel-1-setup.exe");
+        assertEquals(asset, WindowsInstallerUpdater.checkDownload(asset, WindowsInstallerUpdater.ASSET_HOSTS));
+        var cdn = URI.create("https://release-assets.githubusercontent.com/x?sig=1");
+        assertEquals(cdn, WindowsInstallerUpdater.checkDownload(cdn, WindowsInstallerUpdater.DOWNLOAD_HOSTS));
+        assertThrows(AutoUpdateService.UpdateException.class, () -> WindowsInstallerUpdater.checkDownload(cdn, WindowsInstallerUpdater.ASSET_HOSTS));
+        for (var url : new String[] { "http://github.com/a.exe", "https://github.com.evil.example/a.exe", "https://evil.example/a.exe",
+                "https://github.com:8443/a.exe", "https://user@github.com/a.exe", "file:///a.exe" }) {
+            assertThrows(AutoUpdateService.UpdateException.class,
+                    () -> WindowsInstallerUpdater.checkDownload(URI.create(url), WindowsInstallerUpdater.DOWNLOAD_HOSTS), url);
+        }
+    }
+
+    @Test
+    void theInstallerNameStaysInsideItsFolder() {
+        assertEquals("PCPanel-1-setup.exe", WindowsInstallerUpdater.installerName(URI.create("https://github.com/x/PCPanel-1-setup.exe")));
+        assertEquals("PCPanel-setup.exe", WindowsInstallerUpdater.installerName(URI.create("https://github.com/x/")));
+        for (var name : new String[] { "..%5C..%5Cevil.exe", "a%2F..%2Fevil.exe", "..", "%2e%2e%5cevil.exe" }) {
+            assertThrows(AutoUpdateService.UpdateException.class,
+                    () -> WindowsInstallerUpdater.installerName(URI.create("https://github.com/x/" + name)), name);
+        }
     }
 }

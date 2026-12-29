@@ -43,6 +43,12 @@ class LinuxWindowFocuser implements WindowFocuser {
     /** POSIX extended and RE2 metacharacters, escaped so a name matches itself. */
     private static final Pattern REGEX_META = Pattern.compile("[\\\\.\\[\\](){}*+?^$|]");
 
+    /**
+     * What would end the string literal the tool builds its script from: kdotool puts the search term into JavaScript
+     * as it is. No window class holds any of these.
+     */
+    private static final Pattern SCRIPT_CHARACTERS = Pattern.compile("[\"`\\\\$\r\n\u2028\u2029]");
+
     @Inject ProcessHelper processes;
     @Inject LinuxProcessHelper linuxProcesses;
 
@@ -52,7 +58,7 @@ class LinuxWindowFocuser implements WindowFocuser {
     }
 
     Result focusOrMinimize(WindowTool tool, String exe, boolean minimizeIfFocused) {
-        var stem = ExeNames.stem(exe);
+        var stem = SCRIPT_CHARACTERS.matcher(ExeNames.stem(exe)).replaceAll("");
         if (stem.isEmpty()) {
             return Result.NOT_RUNNING;
         }

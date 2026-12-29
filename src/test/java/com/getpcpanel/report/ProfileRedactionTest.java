@@ -1,5 +1,6 @@
 package com.getpcpanel.report;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,6 +49,51 @@ class ProfileRedactionTest {
 
         assertFalse(json.contains(SENTINEL), () -> "a credential survived redaction:\n" + json);
         assertTrue(json.contains(ProfileRedactor.REDACTED), "the redaction marker should be present");
+    }
+
+    @Test
+    @DisplayName("an action's secrets are left out wherever the action sits: a slot, a bank, a focus override, another action")
+    void redactsSecretsInActions() throws Exception {
+        var request = """
+                {"_type": "output.http-request", "method": "POST",
+                 "url": "http://user:%1$s@host.example/api?token=%1$s", "readUrl": "http://host.example/read?key=%1$s",
+                 "headers": "Authorization: Bearer %1$s\\nAccept: text/plain", "body": "{\\"password\\": \\"%1$s\\"}"}""".formatted(SENTINEL);
+        var keystroke = """
+                {"_type": "keyboard.keystroke", "type": "TEXT", "text": "%s"}""".formatted(SENTINEL);
+        var clipboard = """
+                {"_type": "clipboard.set", "text": "%s"}""".formatted(SENTINEL);
+        var run = """
+                {"_type": "program.run", "command": "backup --password %s"}""".formatted(SENTINEL);
+        var nested = """
+                {"_type": "dial.set", "value": 50, "commands": {"commands": [%s], "type": "allAtOnce"}}""".formatted(run);
+        var json = """
+                {"devices": {"ABC123": {"displayName": "panel", "profiles": [{"name": "default",
+                    "buttonData": {"0": {"commands": [%s, %s], "type": "allAtOnce"}},
+                    "dblButtonData": {"0": {"commands": [%s], "type": "allAtOnce"}},
+                    "banks": {"0": {"banks": [{"id": "b", "name": "B", "buttonData": {"commands": [%s], "type": "allAtOnce"}}]}}
+                }]}},
+                "focusVolumeOverrides": [{"sources": ["a.exe"], "targets": [{"command": %s}], "includeSource": true}]}
+                """.formatted(request, keystroke, nested, clipboard, request);
+        var sut = redactor();
+        var save = sut.mapper.readValue(json, Save.class);
+        var unredacted = sut.mapper.writeValueAsString(save);
+        for (var type : List.of("output.http-request", "keyboard.keystroke", "clipboard.set", "dial.set", "program.run")) {
+            assertTrue(unredacted.contains(type), () -> "the save under test lost its " + type + " action:\n" + unredacted);
+        }
+
+        var redacted = sut.redactedJson(save);
+
+        assertFalse(redacted.contains(SENTINEL), () -> "an action's secret survived redaction:\n" + redacted);
+        assertTrue(redacted.contains("host.example/api"), "the address itself is what makes the report useful");
+        assertTrue(redacted.contains("Accept: text/plain"), "harmless headers are kept");
+        assertTrue(redacted.contains("backup --password"), "the command line is kept without its secret");
+    }
+
+    @Test
+    @DisplayName("the public issue gets only the end of a serial")
+    void masksSerials() {
+        assertEquals("*C4D5", BugReportService.maskSerial("F0E1D2C3B4C4D5"));
+        assertEquals("COM3", BugReportService.maskSerial("COM3"));
     }
 
     @Test

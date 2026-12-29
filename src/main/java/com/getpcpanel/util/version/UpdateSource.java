@@ -12,6 +12,9 @@ public final class UpdateSource {
     /** {@code owner/repo} on github.com whose releases are the update source. */
     public static final String GITHUB_REPO = "nvdweem/PCPanel";
 
+    /** Releases asked for at once: enough that branches' test builds don't push the update channels off the list. */
+    static final int RELEASES_PAGE = 50;
+
     private UpdateSource() {
     }
 }

@@ -204,7 +204,11 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   `.deb`, dev/JVM, macOS) the UI links to the release page instead of offering "Update & restart". REST:
   `POST /api/system/update` (latest) and `/api/system/update/reinstall` (the Debug page's
   reinstall-current button — re-runs the real path against the current version to test the flow on any
-  platform, no newer release needed). The three transports:
+  platform, no newer release needed). The version check and the Windows updater only move to releases on an
+  update channel (`Version.onUpdateChannel`, by `tag_name`: `v<version>` or `latest-snapshot`, never a
+  `latest-<branch>` test build, whose title would otherwise outrank the development line). Reinstall-current
+  takes the pre-release holding exactly the running build, a branch's own included, else the newest of the
+  channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked. The three transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
     `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. Inno keeps the
     existing install dir (fixed `AppId`); `TrayServiceWin` handles the installer's `WM_CLOSE` to shut the
@@ -498,7 +502,8 @@ GitHub Discussions post (`DiscussionLinks`, category `templates-and-setups`; a f
 **Connecting to Discord:** Discord takes two connections per minute from an app and holds the others back until their turn (every 30 s), so READY
 can take over half a minute and every needless connection delays the next one. `DiscordRpcClientImpl` therefore waits 70 s for it, a timeout only drops
 its own connection, and nothing is sent before `isReady()`, as Discord never answers a command sent earlier. An authorization Discord refuses
-(`invalid_grant`) is forgotten instead of tried again.
+(`invalid_grant`) is forgotten instead of tried again. On Linux and macOS only a socket the current user
+owns is connected to (`DiscordIpcConnections.ownedBy`), since anyone can create one in `/tmp` and it is sent the access token.
 
 **Live Discord member selection (`integration/discord/DiscordSelection`):** each device control can select a member of
 your Discord voice channel, in memory only. Members are ordered by display name with you left out (the RPC client keeps
@@ -905,11 +910,16 @@ then strips from the URL. Two rules to keep:
   is redacted despite not being named like a credential. `ProfileRedactionTest` forces every string
   reachable from the settings side of `Save` to be classified (redacted, or listed as reviewed), so a
   new integration field cannot ship unclassified; it also fails on a stale allowlist entry.
+  Actions hold secrets in free text, so every node with a `_type` also goes through `CommandSecrets.hide`
+  (profiles, banks, nested actions, focus overrides). The issue URL and `report.md` show a device serial's last
+  four characters only; the bundle's configuration and logs keep it, since it ties them together.
 - **The HTTP access log (`${pcpanel.root}/logs/access.log`, its own file so it cannot evict the
   application log) records query strings and is offered as a report attachment.** Any endpoint taking a
   secret in its query must therefore be in `quarkus.http.access-log.exclude-pattern` — today
   `/api/auth/bootstrap`, whose query carries the session nonce (`ShowMainService` strips the same value
-  from its own log line). `AccessLogSecretExclusionTest` guards this. `ApiExceptionLogger` complements
+  from its own log line), `/oauth/`, and `/api/steps/now`, which is asked with an action's addresses (the browser
+  capture drops that query too). Code that logs a configured address or command line logs `util/LogSafe`'s origin
+  or program name, never the text or a `Command`'s `toString`. `AccessLogSecretExclusionTest` guards this. `ApiExceptionLogger` complements
   it by logging the *reason* a matched resource rejected a request; a path matching no resource reaches
   only the access log, so the pair tells the two apart.
 - **The lighting trace (`device/provider/pcpanel/LightingTrace`, Settings → Debug) is the instrument for "the
