@@ -255,6 +255,8 @@ void SndCtrl::DeviceAdded(CComPtr<IMMDevice> cpDevice) {
             nameStr, idStr, interfaceNameStr, volume, muted, dataFlow
         );
         thread.DoneWith(interfaceNameStr);
+        thread.DoneWith(nameStr);
+        thread.DoneWith(idStr);
         NULLRETURN(jObj);
         auto device = AudioDevice::Create(deviceId, cpDevice, dataFlow, jObj);
         {
@@ -263,8 +265,6 @@ void SndCtrl::DeviceAdded(CComPtr<IMMDevice> cpDevice) {
             // device; this one is released with the reference held here.
             devices.insert({ deviceId, device });
         }
-        thread.DoneWith(nameStr);
-        thread.DoneWith(idStr);
         thread.DoneWith(jObj);
     }
 }

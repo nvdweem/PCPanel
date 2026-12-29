@@ -438,6 +438,22 @@ static void SessionExpiresWhileItIsAdded() {
     AwaitRelease(*endpoint);
 }
 
+static void LocalReferences() {
+    auto before = java::LocalCount();
+    CComPtr<FakeSession> session(new FakeSession(107));
+    auto endpoint = Plug(L"fake-7", { session });
+    Check(java::LocalCount() == before, "adding a device and its session leaves no local reference");
+    session->sink->OnSimpleVolumeChanged(0.5f, FALSE, nullptr);
+    session->sink->OnDisplayNameChanged(L"name", nullptr);
+    session->sink->OnIconPathChanged(L"icon", nullptr);
+    Check(java::LocalCount() == before, "nor do its notifications");
+    Plug(L"none", {});
+    Check(java::LocalCount() == before, "nor does a device Java does not take");
+    ctrl->DeviceRemoved(L"fake-7");
+    AwaitRelease(*endpoint);
+    java::sessions.clear();
+}
+
 int main(int argc, char** argv) {
     java::Start();
     java::Ref self;
@@ -450,6 +466,7 @@ int main(int argc, char** argv) {
         { "StaleSessionExpiresAfterARebuild", StaleSessionExpiresAfterARebuild },
         { "SessionExpires", SessionExpires },
         { "SessionExpiresWhileItIsAdded", SessionExpiresWhileItIsAdded },
+        { "LocalReferences", LocalReferences },
     };
     for (auto& test : tests) {
         if (argc > 1 && strcmp(argv[1], test.first) != 0) {

@@ -62,6 +62,7 @@ void AudioSession::Init(JniCaller& audioDevice, weak_ptr<AudioSessionListenerCB>
 
         if (jObj) {
             cpListener.Set(new AudioSessionListener(cpSession, weak_from_this(), std::move(callback), jObj));
+            thread.DoneWith(jObj);
         }
     }
 }
