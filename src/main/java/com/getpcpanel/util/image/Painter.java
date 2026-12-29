@@ -1,5 +1,7 @@
 package com.getpcpanel.util.image;
 
+import java.util.Arrays;
+
 import javax.annotation.Nullable;
 
 /**
@@ -16,6 +18,10 @@ public final class Painter {
     private int clipTop;
     private int clipRight;
     private int clipBottom;
+    /** The last color put over another, and what came of it: most pixels of a shape are the same as the one before. */
+    private int lastColor;
+    private int lastUnder;
+    private int lastResult;
 
     public Painter(ArgbImage image) {
         this.image = image;
@@ -58,6 +64,10 @@ public final class Painter {
 
     /** A box with rounded corners; one with a radius of half its size is a circle. */
     public void fill(Box box, double radius, int color) {
+        if (box.angle() == 0) {
+            fillUpright(box, radius, null, y -> color);
+            return;
+        }
         paint(box, 1, (x, y) -> faded(color, 0.5 - distance(box, radius, x, y)));
     }
 
@@ -66,15 +76,77 @@ public final class Painter {
         var dx = x2 - x1;
         var dy = y2 - y1;
         var length = dx * dx + dy * dy;
+        if (box.angle() == 0 && dx == 0) {
+            fillUpright(box, radius, null, y -> between(from, to, along((y - y1) * dy, length)));
+            return;
+        }
+        if (box.angle() == 0 && dy == 0) {
+            fillUpright(box, radius, x -> between(from, to, along((x - x1) * dx, length)), null);
+            return;
+        }
         var a = Math.toRadians(box.angle());
         var cos = Math.cos(a);
         var sin = Math.sin(a);
         paint(box, 1, (x, y) -> {
             var px = box.cx() + x * cos - y * sin;
             var py = box.cy() + x * sin + y * cos;
-            var along = length == 0 ? 0 : Math.clamp(((px - x1) * dx + (py - y1) * dy) / length, 0, 1);
-            return faded(between(from, to, along), 0.5 - distance(box, radius, x, y));
+            return faded(between(from, to, along((px - x1) * dx + (py - y1) * dy, length)), 0.5 - distance(box, radius, x, y));
         });
+    }
+
+    private static double along(double part, double length) {
+        return length == 0 ? 0 : Math.clamp(part / length, 0, 1);
+    }
+
+    @FunctionalInterface
+    private interface Line {
+        /** The color of the row or column of pixels whose middle is here. */
+        int at(double middle);
+    }
+
+    /**
+     * Fills a box that isn't turned, with a color per column or else per row. Only the pixels at its edge are worked out one by
+     * one; all others are covered whole.
+     */
+    private void fillUpright(Box box, double radius, @Nullable Line columns, @Nullable Line rows) {
+        var halfWidth = box.width() / 2;
+        var halfHeight = box.height() / 2;
+        var left = Math.max(clipLeft, (int) Math.floor(box.cx() - halfWidth - 1));
+        var right = Math.min(clipRight, (int) Math.ceil(box.cx() + halfWidth + 1) + 1);
+        var top = Math.max(clipTop, (int) Math.floor(box.cy() - halfHeight - 1));
+        var bottom = Math.min(clipBottom, (int) Math.ceil(box.cy() + halfHeight + 1) + 1);
+        if (left >= right) {
+            return;
+        }
+        var colors = new int[right - left];
+        if (columns != null) {
+            for (var x = left; x < right; x++) {
+                colors[x - left] = columns.at(x + 0.5);
+            }
+        }
+        var r = Math.min(radius, Math.min(halfWidth, halfHeight));
+        for (var y = top; y < bottom; y++) {
+            var dy = y + 0.5 - box.cy();
+            if (rows != null) {
+                Arrays.fill(colors, rows.at(y + 0.5));
+            }
+            // How far to each side of the middle the pixels are covered whole; next to a rounded corner, up to where it starts.
+            var whole = Math.abs(dy) > halfHeight - 0.5 ? -1 : Math.abs(dy) > halfHeight - r ? Math.min(halfWidth - r, halfWidth - 0.5) : halfWidth - 0.5;
+            var from = whole < 0 ? right : Math.clamp((int) Math.ceil(box.cx() - whole - 0.5), left, right);
+            var to = whole < 0 ? right : Math.clamp((int) Math.floor(box.cx() + whole - 0.5) + 1, from, right);
+            var row = y * image.width();
+            edge(box, radius, colors, left, left, from, y);
+            for (var x = from; x < to; x++) {
+                blend(row + x, colors[x - left]);
+            }
+            edge(box, radius, colors, left, to, right, y);
+        }
+    }
+
+    private void edge(Box box, double radius, int[] colors, int left, int from, int to, int y) {
+        for (var x = from; x < to; x++) {
+            blend(y * image.width() + x, faded(colors[x - left], 0.5 - distance(box, radius, x + 0.5 - box.cx(), y + 0.5 - box.cy())));
+        }
     }
 
     private static int between(int from, int to, double along) {
@@ -104,6 +176,12 @@ public final class Painter {
 
     /** Draws the part of {@code source} from {@code sx}, {@code sy} over the box; {@code tint} colors a picture that only holds how covered a place is. */
     public void picture(Box box, ArgbImage source, int sx, int sy, int sw, int sh, @Nullable Integer tint) {
+        var left = box.cx() - box.width() / 2;
+        var top = box.cy() - box.height() / 2;
+        if (tint == null && box.angle() == 0 && box.width() == sw && box.height() == sh && left == Math.rint(left) && top == Math.rint(top)) {
+            copy(source, sx, sy, sw, sh, (int) left, (int) top);
+            return;
+        }
         paint(box, 0, (x, y) -> {
             double a = 0;
             double r = 0;
@@ -125,6 +203,15 @@ public final class Painter {
             }
             return a == 0 ? 0 : (int) Math.round(a / (SAMPLES * SAMPLES)) << 24 | (int) (r / a) << 16 | (int) (g / a) << 8 | (int) (b / a);
         });
+    }
+
+    /** Draws a part of a picture pixel for pixel. */
+    private void copy(ArgbImage source, int sx, int sy, int width, int height, int left, int top) {
+        for (var y = Math.max(clipTop, top); y < Math.min(clipBottom, top + height); y++) {
+            for (var x = Math.max(clipLeft, left); x < Math.min(clipRight, left + width); x++) {
+                blend(y * image.width() + x, source.getRGB(sx + x - left, sy + y - top));
+            }
+        }
     }
 
     private void paint(Box box, double margin, Shade shade) {
@@ -161,10 +248,24 @@ public final class Painter {
         if (alpha == 0) {
             return;
         }
-        var under = image.argb()[at];
+        var pixels = image.argb();
+        var under = pixels[at];
+        if (alpha == 0xFF || under == 0) {
+            pixels[at] = color;
+            return;
+        }
+        if (color != lastColor || under != lastUnder) {
+            lastResult = over(color, alpha, under);
+            lastColor = color;
+            lastUnder = under;
+        }
+        pixels[at] = lastResult;
+    }
+
+    private static int over(int color, int alpha, int under) {
         var below = (under >>> 24) * (255 - alpha) / 255;
         var total = alpha + below;
-        image.argb()[at] = total << 24 | mix(color, under, 16, alpha, below) << 16 | mix(color, under, 8, alpha, below) << 8 | mix(color, under, 0, alpha, below);
+        return total << 24 | mix(color, under, 16, alpha, below) << 16 | mix(color, under, 8, alpha, below) << 8 | mix(color, under, 0, alpha, below);
     }
 
     private static int mix(int color, int under, int shift, int alpha, int below) {

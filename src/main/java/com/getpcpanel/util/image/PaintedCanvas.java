@@ -119,11 +119,19 @@ public final class PaintedCanvas implements Canvas {
     @Override
     public int[] premultiplied() {
         var out = image.argb().clone();
+        var straight = 0;
+        var multiplied = 0; // of that color: a pixel is mostly the same as the one before it
         for (var i = 0; i < out.length; i++) {
-            var a = out[i] >>> 24;
-            if (a != 0xFF) {
-                out[i] = a << 24 | times(out[i] >> 16, a) << 16 | times(out[i] >> 8, a) << 8 | times(out[i], a);
+            var pixel = out[i];
+            var a = pixel >>> 24;
+            if (a == 0xFF) {
+                continue;
             }
+            if (pixel != straight) {
+                straight = pixel;
+                multiplied = a << 24 | times(pixel >> 16, a) << 16 | times(pixel >> 8, a) << 8 | times(pixel, a);
+            }
+            out[i] = multiplied;
         }
         return out;
     }
