@@ -10,7 +10,8 @@ import { safeResource } from './safe-resource';
  * autostart folder is the single source of truth; nothing is kept in the settings file). Only an installed
  * Windows or Linux build reports it {@link supported}; the UI renders the switch nowhere else. When the Windows installer's "run as
  * administrator" scheduled task exists the switch shows on but is read-only, since that registration is
- * the installer's to change.
+ * the installer's to change. The exception is {@link elevatedTaskUnsafe}, a task that starts PCPanel from a folder any
+ * program can change: the switch then removes it, and {@link set} with true replaces it by a normal start.
  */
 @Injectable({ providedIn: 'root' })
 export class AutostartService {
@@ -23,6 +24,7 @@ export class AutostartService {
   readonly supported = computed(() => this.state.value()?.supported ?? false);
   readonly enabled = computed(() => this.state.value()?.enabled ?? false);
   readonly elevatedTask = computed(() => this.state.value()?.elevatedTask ?? false);
+  readonly elevatedTaskUnsafe = computed(() => this.state.value()?.elevatedTaskUnsafe ?? false);
 
   readonly label = computed(() => this.platform.os() === 'windows' ? 'Start with Windows' : 'Start PCPanel when you sign in');
 

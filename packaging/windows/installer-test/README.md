@@ -23,9 +23,16 @@ pwsh -File packaging/windows/installer-test/autostart-scenarios.ps1 -Setup $env:
 `autostart-scenarios.ps1` covers the startup registration across upgrades: a `/VERYSILENT /UPDATE=1`
 run keeps an existing `HKCU\Run` value even when Inno's remembered task selection says "startup
 deselected" (and re-records it as selected), leaves autostart absent when the machine has none,
-lets an explicit `/TASKS` win, and a fresh install registers autostart by default. The
-"run as administrator" variant is left out on purpose: creating that scheduled task goes through a
-UAC prompt, which cannot be scripted.
+lets an explicit `/TASKS` win, a fresh install registers autostart by default, and a per-user install
+asked for administrator startup makes no scheduled task. What needs elevation is left out on purpose
+(a UAC prompt cannot be scripted); check it by hand:
+
+- `/ALLUSERS`: *Run it as administrator* is offered for a folder under Program Files, not for `C:\Test`.
+- A per-user install with a scheduled task that starts its exe, made in an elevated prompt with
+  `schtasks /Create /TN PCPanelFixTest /TR "<exe>" /SC ONLOGON /RL HIGHEST`: an interactive run asks *all
+  users* (one elevated installer that replaces the per-user install and points the task at Program Files) or
+  *me only* (one UAC prompt, the task is gone and the `HKCU\Run` value is there). A silent `/UPDATE=1` run
+  removes the task when started elevated, and otherwise leaves it without adding a `HKCU\Run` value.
 
 To check the wizard itself (the two startup boxes toggle independently), run the test installer
 interactively with `/CURRENTUSER`, go to *Select Additional Tasks* and toggle the boxes with Space.

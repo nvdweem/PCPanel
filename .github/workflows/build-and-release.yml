@@ -7,8 +7,8 @@
 # the binary loads from its own directory at runtime via java.library.path. Shipping just
 # the *-runner(.exe) produces a binary that fails the first time it needs one of them. Every artifact below bundles the executable together with its libs.
 #
-#   Windows : per-user Inno Setup installer (no admin, installs under %LOCALAPPDATA%,
-#             optional autostart on sign-in, launches after install)
+#   Windows : Inno Setup installer (per-user by default: no admin, under %LOCALAPPDATA%;
+#             or for all users, under Program Files; optional autostart on sign-in, launches after install)
 #   Linux   : .deb (standard) + AppImage + Flatpak bundle (and the Flatpak repo on GitHub Pages)
 #   macOS   : .app bundled into an architecture-specific .dmg (Apple Silicon and Intel), ad-hoc
 #             signed (valid signature, but not notarized — no Apple Developer ID). A failed macOS

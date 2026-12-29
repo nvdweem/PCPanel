@@ -135,11 +135,16 @@ the stable release with `/?stable` behind them):
 
 ### Windows
 
-Run `PCPanel-<version>-setup.exe`. It's a **per-user install** — no administrator rights needed; it
-installs into your user profile (`%LOCALAPPDATA%`). The installer can launch the app when it finishes
-and offers to start PCPanel automatically when you sign in to Windows. You can optionally grant it
-administrator privileges at login (set up as a scheduled task), which is required if you want PCPanel
-to control the volume of apps that run elevated.
+Run `PCPanel-<version>-setup.exe`. It asks whether to install for you only (recommended, no
+administrator rights needed, into your user profile under `%LOCALAPPDATA%`) or for all users (into
+Program Files). The installer can launch the app when it finishes and offers to start PCPanel
+automatically when you sign in to Windows.
+
+To control the volume of apps that run elevated, PCPanel has to run as administrator. Choose **Install for
+all users** and tick *Run it as administrator* (set up as a scheduled task); in Program Files, other
+programs can't change the files that start with those rights. An update keeps the kind of install you have.
+To switch from one kind to the other, uninstall PCPanel first (your settings stay) and run the installer
+again.
 
 > **"Windows protected your PC"?** The installer is code-signed (see
 > [Code signing policy](#code-signing-policy)), but SmartScreen trusts a signature only once enough

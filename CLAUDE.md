@@ -215,20 +215,39 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     app down cleanly; `pcpanel.iss`'s `/UPDATE`-gated `[Run]` entry relaunches it with `/updated` (the
     normal "Launch now" entry is `skipifsilent`). `/updated` (`Main` → `StartupOnboarding`) flags the
     "just updated" dialog like `/postinstall` but opens no browser (the triggering UI is already open).
-    **The startup tasks on an upgrade come from the machine, not from Inno's memory:** `InitializeWizard`
+    **The startup tasks on an upgrade come from the machine, not from Inno's memory:** `CurPageChanged`
     preselects `startup`/`startup\admin` from whether the `HKCU\Run` value or the elevated scheduled task
     actually exists (explicit `/TASKS`/`/MERGETASKS` still win). Inno's own default is the task selection
     remembered from the previous install, which can disagree with what is registered, and the `[Registry]`
     `deletevalue` entry enforces the selection — so a silent update seeded from a stale memory would
     de-register autostart. `startup` is `checkablealone` and `startup\admin` `dontinheritcheck`, so the two
     boxes toggle independently (a parent task is otherwise only selectable through its children).
+    **Administrator startup only exists for an all-users install under Program Files:** the elevated scheduled
+    task (`/RL HIGHEST`) must never start a file an unelevated program can replace, or any program of the user
+    is administrator at the next logon. `PrivilegesRequiredOverridesAllowed=dialog` offers both kinds of install,
+    `UsePreviousPrivileges` (default) keeps an upgrade in the kind it finds without asking, and `startup\admin` has
+    `Check: AdminStartupAllowed` (admin install mode *and* the chosen folder under Program Files); an unlisted task is
+    never selected, whatever `/TASKS` says. A per-user install that already has the task: interactively,
+    `InitializeSetup` asks for all users (Setup starts itself again with `/ALLUSERS /REPLACEUSERINSTALL=1`, which
+    uninstalls the per-user one with the user's own rights, as its uninstaller is user-writable) or a normal start;
+    `SettleAdminTask` then removes the task. A silent update removes it too when it runs elevated (the app was started by
+    the task) and puts the `HKCU\Run` value in its place, and otherwise leaves both alone, because it can't ask:
+    `AutostartStateDto.elevatedTaskUnsafe` makes the update dialog and Settings → General warn and offer *Start without
+    administrator rights*. An all-users install refuses to sit next to a per-user one. A silent update of an all-users
+    install asks for elevation itself (Setup respawns with `runas`) and starts the app again with the rights it had
+    (`runasoriginaluser`). Compile a change to the script before committing it (Inno Setup 6 runs under Wine): a `[Code]`
+    line that starts with `[` is taken for a section.
+    **What remains:** the app started that way still reads the user's own `~/.pcpanel` (Run commands included) and
+    loads the libraries JNA unpacks into the user's temp folder, both of which other programs of that user can write. That is
+    accepted: whoever ticks *Run it as administrator* trusts what runs under their account.
     The app exposes the same registration as the **Start with Windows** switch
     (`platform/autostart/WindowsAutostart`, `GET`/`PUT /api/platform/autostart`, Settings → General;
     the welcome and update dialogs leave it out on Windows, where the installer asks): it reads the `HKCU\Run` value and the elevated task via `reg.exe`/`schtasks.exe`
     and writes the value through `powershell.exe -EncodedCommand` (the data carries quotes, which
     `ProcessBuilder` rejects as an argument on Windows) — no JNA, so nothing to register for the native
     image beyond the two DTOs. Supported only in an installed Windows build (the value points at the
-    running exe); refused while the elevated task exists, so the two registrations never coexist.
+    running exe); refused while the elevated task of an install
+    under Program Files exists, so the two registrations never coexist; an unsafe one (above) it removes first, through `Start-Process -Verb RunAs`.
     On Linux the same endpoint and switch (labeled **Start PCPanel when you sign in**) are `LinuxAutostart`: the XDG entry
     `~/.config/autostart/com.getpcpanel.PCPanel.desktop`, for the Flatpak (`flatpak run`, needs the manifest's
     `xdg-config/autostart:create` grant and is unsupported without it), the AppImage (`$APPIMAGE`, followed on startup

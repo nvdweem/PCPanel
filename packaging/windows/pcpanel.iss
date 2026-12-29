@@ -1,9 +1,10 @@
 ; Inno Setup script for the PCPanel Quarkus native image.
 ;
-; This produces a **per-user** installer: it requires no administrator rights and
-; installs into the user profile (%LOCALAPPDATA%\PCPanel). That mirrors the old
-; jpackage `--win-per-user-install` behavior and is the friendliest option for a
-; tray/background app that the user starts on login.
+; The installer asks whether to install for the current user (recommended: no administrator
+; rights, under %LOCALAPPDATA%\Programs\PCPanel) or for all users (one elevation prompt, under
+; Program Files). An upgrade keeps the kind of install it finds. Only an install under Program
+; Files can start PCPanel as administrator at logon: a scheduled task with highest privileges
+; must never start a file that a program without administrator rights can replace.
 ;
 ; The GraalVM native image is NOT a single self-contained file: native-image emits
 ; the executable plus a set of companion DLLs (jSerialComm.dll, jaas.dll, jvm.dll,
@@ -47,7 +48,9 @@ VersionInfoVersion={#MyAppVersion}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-; Per-user install: no UAC prompt, installs under the user profile.
+; Per-user by default; `dialog` offers the all-users install (and /ALLUSERS, /CURRENTUSER). On an
+; upgrade UsePreviousPrivileges (default yes) picks the mode of the existing install without asking,
+; which the silent self-update relies on.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
@@ -75,9 +78,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 ; box to the administrator sub-option below.
 Name: "startup"; Description: "Start {#MyAppName} automatically when I sign in to Windows"; GroupDescription: "Startup:"; Flags: checkablealone
 ; Sub-option: start elevated. A plain HKCU\Run entry always launches unelevated, so administrator
-; startup is set up as a scheduled task with highest privileges (created via an elevation prompt).
+; startup is set up as a scheduled task with highest privileges. Listed only where the files that task
+; starts are out of reach of unelevated programs (AdminStartupAllowed). A task that isn't listed counts as
+; not selected, whatever /TASKS or the remembered selection says.
 ; dontinheritcheck: ticking the parent leaves this one alone, so the two toggle independently.
-Name: "startup\admin"; Description: "Run it as administrator (needed to control apps that run elevated; you'll be asked to confirm)"; GroupDescription: "Startup:"; Flags: unchecked dontinheritcheck
+Name: "startup\admin"; Description: "Run it as administrator (needed to control apps that run elevated)"; GroupDescription: "Startup:"; Flags: unchecked dontinheritcheck; Check: AdminStartupAllowed
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [InstallDelete]
@@ -125,9 +130,10 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "/postinstall"; Description: "Lau
 ; that case so an unattended update ends with it running again. It passes `/updated`, which flags the
 ; "just updated" dialog for the UI but does NOT open a browser: the update was triggered from the
 ; already-open UI, whose websocket reconnects and shows the dialog itself — a second tab to the same UI
-; would be redundant. WantsUpdateRelaunch gates this to the /UPDATE=1 run.
+; would be redundant. WantsUpdateRelaunch gates this to the /UPDATE=1 run. runasoriginaluser: an
+; all-users update runs elevated, and the app must come back with the rights it had before.
 Filename: "{app}\{#MyAppExeName}"; Parameters: "/updated"; \
-    Flags: nowait; Check: WantsUpdateRelaunch
+    Flags: nowait runasoriginaluser; Check: WantsUpdateRelaunch
 
 [UninstallRun]
 ; Make sure a running instance is stopped before files are removed.
@@ -146,12 +152,36 @@ const
   TrayWindowClass = 'PCPanelTrayWindow';
   WM_CLOSE = $0010;
 
+var
+  // The scheduled task exists and stays, although this install did not ask for it (see SettleAdminTask).
+  AdminTaskLeft: Boolean;
+
+// True for a path under Program Files, where only administrators can write.
+function IsUnderProgramFiles(const Path: String): Boolean;
+begin
+  Result := (Path <> '') and
+    (Pos(Lowercase(AddBackslash(ExpandConstant('{commonpf}'))), Lowercase(ExpandFileName(Path))) = 1);
+end;
+
+// Whether this install may start PCPanel as administrator at logon. Checked against the chosen folder
+// too: an all-users install can be put anywhere, and a folder outside Program Files is often writable by
+// every user.
+function AdminStartupAllowed: Boolean;
+begin
+  Result := IsAdminInstallMode and IsUnderProgramFiles(AddBackslash(WizardDirValue));
+end;
+
+function WantsAdminStartup: Boolean;
+begin
+  Result := AdminStartupAllowed and WizardIsTaskSelected('startup\admin');
+end;
+
 // True when this install wants the plain HKCU\Run autostart: the user asked for autostart and did not
 // pick the elevated variant, which uses a scheduled task instead. The two must never both be
 // registered — the app would be launched twice at every logon.
 function WantsRunKeyAutostart: Boolean;
 begin
-  Result := WizardIsTaskSelected('startup') and not WizardIsTaskSelected('startup\admin');
+  Result := WizardIsTaskSelected('startup') and not WantsAdminStartup and not AdminTaskLeft;
 end;
 
 // Handle to the running instance's tray window, or 0 if PCPanel is not running.
@@ -199,13 +229,6 @@ begin
   Sleep(1000); // let the OS release the file handles before we start copying
 end;
 
-// Runs after the wizard, just before any file is copied.
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-begin
-  CloseRunningInstance;
-  Result := '';
-end;
-
 // True when the in-app auto-updater launched this installer (it passes /UPDATE=1). Used to relaunch the
 // app after a silent update, since the normal "Launch now" [Run] entry is skipped in silent mode.
 function WantsUpdateRelaunch: Boolean;
@@ -213,10 +236,48 @@ begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
-// Create an "on logon" scheduled task that runs the app with highest privileges. This requires
-// elevation, so it is launched with the 'runas' verb (a single UAC confirmation). The /tr value is
-// quoted and the inner quotes escaped (\") the way schtasks expects, so a profile path containing
-// spaces still works.
+// True if our scheduled task exists. Querying does not need elevation, so we can check before
+// prompting for UAC.
+function StartupTaskExists: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN "' + StartupTaskName + '"', '', SW_HIDE,
+    ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+// The executable our scheduled task starts, or '' when that can't be read. Through the Task Scheduler's
+// COM interface, because schtasks.exe answers in the console's code page, which loses some user names.
+function StartupTaskTarget: String;
+var
+  Service, Folder, Task, Definition, Actions, Action: Variant;
+begin
+  Result := '';
+  try
+    Service := CreateOleObject('Schedule.Service');
+    Service.Connect();
+    Folder := Service.GetFolder('\');
+    Task := Folder.GetTask(StartupTaskName);
+    Definition := Task.Definition;
+    Actions := Definition.Actions;
+    Action := Actions.Item(1);
+    Result := Action.Path;
+    Result := RemoveQuotes(Trim(Result));
+  except
+    Log('The target of the startup task could not be read: ' + GetExceptionMessage);
+  end;
+end;
+
+// The scheduled task exists and starts a file outside Program Files, so any program of this user can
+// have its own code started as administrator by replacing that file. An unreadable target counts too.
+function UnsafeStartupTaskExists: Boolean;
+begin
+  Result := StartupTaskExists and not IsUnderProgramFiles(StartupTaskTarget);
+end;
+
+// Create an "on logon" scheduled task that runs the app with highest privileges. Only an all-users
+// install gets here, which already runs elevated. The /tr value is quoted and the inner quotes escaped
+// (\") the way schtasks expects, so the space in "Program Files" works.
 procedure CreateAdminStartupTask;
 var
   ResultCode: Integer;
@@ -224,31 +285,131 @@ var
 begin
   Params := '/Create /TN "' + StartupTaskName + '" /TR "\"' + ExpandConstant('{app}\{#MyAppExeName}') +
             '\" quiet" /SC ONLOGON /RL HIGHEST /F';
-  if (not ShellExec('runas', 'schtasks.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
-    MsgBox('PCPanel was installed, but the administrator startup task could not be created.' + #13#10 +
-           'You can add it later from Task Scheduler, or re-run the installer.', mbInformation, MB_OK);
+  if (not Exec(ExpandConstant('{sys}\schtasks.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
+    SuppressibleMsgBox('PCPanel was installed, but the administrator startup task could not be created.' + #13#10 +
+                       'Run the installer again to retry.', mbInformation, MB_OK, IDOK);
 end;
 
-// True if our scheduled task exists. Querying does not need elevation, so we can check before
-// prompting for UAC on uninstall.
-function StartupTaskExists: Boolean;
-var
-  ResultCode: Integer;
-begin
-  Result := Exec('schtasks.exe', '/Query /TN "' + StartupTaskName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
-end;
-
+// Deleting the task needs elevation: directly when we have it, else through one UAC confirmation. An
+// instance the task started runs elevated, where an unelevated installer can't close it, so the
+// confirmed command ends that too.
 procedure RemoveAdminStartupTask;
 var
   ResultCode: Integer;
+  DeleteParams: String;
 begin
-  ShellExec('runas', 'schtasks.exe', '/Delete /TN "' + StartupTaskName + '" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  DeleteParams := '/Delete /TN "' + StartupTaskName + '" /F';
+  if IsAdmin then
+    Exec(ExpandConstant('{sys}\schtasks.exe'), DeleteParams, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+  else
+    ShellExec('runas', ExpandConstant('{cmd}'),
+      '/S /C ""' + ExpandConstant('{sys}\taskkill.exe') + '" /IM "{#MyAppExeName}" /F & "' +
+      ExpandConstant('{sys}\schtasks.exe') + '" ' + DeleteParams + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+// Removes a scheduled task this install does not want. An all-users install owns the task. A per-user
+// install only removes one that starts a file any program can replace, and leaves the task of an
+// all-users install next to it alone. A silent update without elevation can't ask for it: the task then
+// stays, and PCPanel itself reports it (WindowsAutostart) in the update dialog and the settings.
+procedure SettleAdminTask;
+begin
+  AdminTaskLeft := False;
+  if not StartupTaskExists then
+    Exit;
+  if UnsafeStartupTaskExists or (IsAdminInstallMode and not WantsAdminStartup) then
+  begin
+    if IsAdmin or not WizardSilent then
+      RemoveAdminStartupTask;
+    if UnsafeStartupTaskExists then
+    begin
+      Log('The startup task still starts a file outside Program Files as administrator.');
+      SuppressibleMsgBox('PCPanel still starts as administrator from a folder that any program can change.' + #13#10 +
+                         'You can correct this in PCPanel, under Settings, General.', mbError, MB_OK, IDOK);
+    end;
+  end;
+  AdminTaskLeft := StartupTaskExists;
+end;
+
+// This all-users install would end up next to a per-user one, with two apps and two uninstall entries.
+function PerUserInstallInTheWay: Boolean;
+begin
+  Result := IsAdminInstallMode and RegKeyExists(HKCU, UninstallKey);
+end;
+
+// Uninstalling the per-user install (the settings in the user's profile stay): its uninstaller is a file
+// any program of the user can replace, so it runs with the user's own rights, never with ours. That only
+// works when Setup was started without elevation, which is what /REPLACEUSERINSTALL=1 from
+// InitializeSetup stands for.
+function ReplacesPerUserInstall: Boolean;
+begin
+  Result := ExpandConstant('{param:REPLACEUSERINSTALL|0}') = '1';
+end;
+
+procedure RemovePerUserInstall;
+var
+  Uninstaller: String;
+  ResultCode: Integer;
+begin
+  if not RegQueryStringValue(HKCU, UninstallKey, 'UninstallString', Uninstaller) then
+    Exit;
+  try
+    if not ExecAsOriginalUser(RemoveQuotes(Uninstaller), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE,
+      ewWaitUntilTerminated, ResultCode) then
+      Log('The per-user uninstaller could not be started: ' + SysErrorMessage(ResultCode));
+  except
+    Log('The per-user uninstaller could not be started: ' + GetExceptionMessage);
+  end;
+end;
+
+// A per-user install whose scheduled task starts it as administrator can't stay that way. Its owner
+// chooses: move to an all-users install, which keeps the administrator startup, or start normally (the
+// task is removed in SettleAdminTask). Setup's install mode is fixed by now, so moving means starting it
+// again with /ALLUSERS. Not asked when Setup itself runs elevated, see RemovePerUserInstall.
+function InitializeSetup: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := True;
+  if IsAdminInstallMode or IsAdmin or WizardSilent or not UnsafeStartupTaskExists then
+    Exit;
+  case TaskDialogMsgBox('PCPanel starts as administrator',
+      'That needs an installation for all users, in Program Files, where other programs can''t change PCPanel''s files.',
+      mbInformation, MB_YESNOCANCEL, ['Install for &all users'#13#10'PCPanel keeps starting as administrator. Your settings stay.',
+       'Install for &me only'#13#10'PCPanel starts without administrator rights. Windows asks you to confirm this change.'],
+      IDYES) of
+    IDYES:
+      begin
+        Result := False;
+        if not Exec(ExpandConstant('{srcexe}'), '/ALLUSERS /REPLACEUSERINSTALL=1', '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+          MsgBox('The installer could not be started again: ' + SysErrorMessage(ResultCode), mbError, MB_OK);
+      end;
+    IDCANCEL:
+      Result := False;
+  end;
+end;
+
+// Runs after the wizard, just before any file is copied.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not PerUserInstallInTheWay or ReplacesPerUserInstall then
+  begin
+    CloseRunningInstance;
+    // Before the per-user uninstaller, which would otherwise ask for elevation to delete the task.
+    SettleAdminTask;
+    if PerUserInstallInTheWay then
+      RemovePerUserInstall;
+  end;
+  if PerUserInstallInTheWay then
+    Result := 'PCPanel is already installed for your account only. Uninstall it first in Windows Settings, under Apps ' +
+              '(your PCPanel settings stay), then run this installer again.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
-    if WizardIsTaskSelected('startup\admin') then
+    if WantsAdminStartup then
       CreateAdminStartupTask;
 end;
 
@@ -257,9 +418,10 @@ begin
   Result := RegValueExists(HKCU, RunKey, '{#MyAppName}');
 end;
 
+// An all-users install that replaces a per-user one counts as an upgrade of it.
 function IsUpgrade: Boolean;
 begin
-  Result := RegKeyExists(HKA, UninstallKey);
+  Result := RegKeyExists(HKA, UninstallKey) or PerUserInstallInTheWay;
 end;
 
 function TasksGivenOnCommandLine: Boolean;
@@ -275,6 +437,8 @@ end;
 // so the preselection is what gets applied — starting from the machine state keeps autostart exactly
 // as the user has it, and also re-records that state as the remembered selection for the next
 // install. An explicit /TASKS or /MERGETASKS on the command line still wins.
+// Where the administrator option isn't listed, selecting it does nothing: a scheduled task then leaves
+// just "startup" selected, and the HKCU\Run value takes over once SettleAdminTask removed the task.
 procedure SeedStartupTasksFromMachine;
 begin
   if StartupTaskExists then
@@ -301,9 +465,22 @@ begin
   end;
 end;
 
+// The task of another install (all-users next to per-user) is not ours to remove.
+function StartupTaskIsOurs: Boolean;
+var
+  Target: String;
+begin
+  Result := StartupTaskExists;
+  if Result then
+  begin
+    Target := StartupTaskTarget;
+    Result := (Target = '') or (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(ExpandFileName(Target))) = 1);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   // Only prompt for elevation if the task is actually present.
-  if (CurUninstallStep = usUninstall) and StartupTaskExists then
+  if (CurUninstallStep = usUninstall) and StartupTaskIsOurs then
     RemoveAdminStartupTask;
 end;
