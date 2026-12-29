@@ -16,10 +16,10 @@ class AppWindowMainTest {
     void theFirstLineIsTheUrlTheWindowOpens() {
         var window = new RecordingWindow();
 
-        var status = AppWindowMain.run(input("http://localhost:7654/api/auth/bootstrap?nonce=n\n"), () -> window);
+        var status = AppWindowMain.run(input("http://127.0.0.1:7654/api/auth/bootstrap?nonce=n\n"), () -> window);
 
         assertEquals(0, status);
-        assertEquals("http://localhost:7654/api/auth/bootstrap?nonce=n", window.openedUrl);
+        assertEquals("http://127.0.0.1:7654/api/auth/bootstrap?nonce=n", window.openedUrl);
     }
 
     @Test

@@ -4,11 +4,11 @@ import { HttpClient } from '@angular/common/http';
 import { AuthStateService } from './services/auth-state.service';
 
 /**
- * The host name the backend's bootstrap links use ({@code ShowMainService}, {@code CopyUiLinkService}), and so
+ * The host the backend's bootstrap links use ({@code ShowMainService}, {@code CopyUiLinkService}), and so
  * the host the session cookie is set on.
  */
-const SESSION_HOST = 'localhost';
-const OTHER_LOOPBACK_HOSTS = ['127.0.0.1', '[::1]'];
+const SESSION_HOST = '127.0.0.1';
+const OTHER_LOOPBACK_HOSTS = ['localhost', '[::1]'];
 
 /** Whether the browser runs on macOS, where PCPanel's icon is in the menu bar rather than a system tray. */
 function isMac(): boolean {
@@ -27,7 +27,7 @@ function isMac(): boolean {
  * reload once into the working app. We deliberately never reload blindly — a reload while the session is
  * still invalid would just return here.
  *
- * A cookie belongs to a host name, not to an address, so a page on {@code 127.0.0.1} never sees the cookie
+ * A cookie belongs to a host name, not to the server behind it, so a page on {@code localhost} never sees the cookie
  * the handshake sets on {@link SESSION_HOST}. A locked page on another loopback name therefore moves itself
  * to {@link SESSION_HOST} first, where it unlocks with the next handshake.
  */

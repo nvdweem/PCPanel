@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.agent.dto.AgentAppDto;
+import com.getpcpanel.agent.rest.AgentAddress;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -96,7 +97,7 @@ public class AgentApps {
         this.files = files;
     }
 
-    /** The known agents: whether each is on this computer and has {@code address}. */
+    /** The known agents: whether each is on this computer and has {@code address}, by whichever name of this computer. */
     public List<AgentAppDto> list(String address) {
         return List.of(App.values()).stream().map(app -> show(app, address)).toList();
     }
@@ -107,7 +108,7 @@ public class AgentApps {
         try {
             found = files.exists(app.folder) || files.exists(app.file);
             var text = found ? files.read(app.file) : null;
-            connected = text != null && address.equals(app.isToml() ? tomlUrl(text) : jsonUrl(text));
+            connected = text != null && AgentAddress.same(address, app.isToml() ? tomlUrl(text) : jsonUrl(text));
         } catch (IOException | AgentException e) {
             log.debug("Unable to read the configuration of {}", app.label, e);
         }

@@ -18,6 +18,7 @@ import com.getpcpanel.rest.auth.SessionAuthFilter;
 import com.getpcpanel.rest.auth.SessionTokenService;
 import com.getpcpanel.util.app.ShowMainEvent;
 
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -25,11 +26,13 @@ import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.CookieParam;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import tools.jackson.core.JacksonException;
@@ -41,6 +44,10 @@ import tools.jackson.databind.node.ObjectNode;
  * The addresses of the login agents go through ({@link AgentOAuth}). None needs the UI's session, since an agent and the
  * browser it opens have none. So the login page can't allow anything by itself: its buttons use the UI's API, which takes
  * the session, and in a browser without one the user answers in PCPanel, which the page brings up.
+ *
+ * <p>An agent refuses a login that names another address than it was given, so the descriptions repeat the name for this
+ * computer the request came by ({@link AgentAddress}). The login page itself is always shown on the UI's own, whose
+ * session it takes.
  */
 @Path("/")
 @ApplicationScoped
@@ -59,9 +66,10 @@ public class AgentOAuthResource {
     /** Where the MCP server's login is (RFC 9728), at the address with and without the server's own path. */
     @GET
     @Path("/.well-known/oauth-protected-resource{path:(/mcp)?}")
-    public Response resource() {
-        var node = mapper.createObjectNode().put("resource", address.mcp()).put("resource_name", "PCPanel");
-        node.putArray("authorization_servers").add(address.base());
+    public Response resource(@HeaderParam("Host") String host) {
+        var base = address.base(host);
+        var node = mapper.createObjectNode().put("resource", base + "/mcp").put("resource_name", "PCPanel");
+        node.putArray("authorization_servers").add(base);
         node.putArray("bearer_methods_supported").add("header");
         return json(200, node);
     }
@@ -69,8 +77,8 @@ public class AgentOAuthResource {
     /** How to log in (RFC 8414). */
     @GET
     @Path("/.well-known/oauth-authorization-server{path:(/mcp)?}")
-    public Response server() {
-        var base = address.base();
+    public Response server(@HeaderParam("Host") String host) {
+        var base = address.base(host);
         var node = mapper.createObjectNode().put("issuer", base)
                          .put("authorization_endpoint", base + "/oauth/authorize")
                          .put("token_endpoint", base + "/oauth/token")
@@ -120,7 +128,11 @@ public class AgentOAuthResource {
     public Response authorize(@QueryParam("client_id") String clientId, @QueryParam("redirect_uri") String redirect,
             @QueryParam("response_type") String responseType, @QueryParam("code_challenge") String challenge,
             @QueryParam("code_challenge_method") String method, @QueryParam("state") String state, @QueryParam("resource") String resource,
-            @CookieParam(SessionAuthFilter.COOKIE_NAME) String session) {
+            @CookieParam(SessionAuthFilter.COOKIE_NAME) String session, @HeaderParam("Host") String host, @Context HttpServerRequest request) {
+        if (AgentAddress.isOtherName(host)) {
+            return Response.status(Response.Status.SEE_OTHER).header("Location", address.base() + "/oauth/authorize?" + StringUtils.defaultString(request.query()))
+                           .header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer").build();
+        }
         try {
             if (!isOurs(resource)) {
                 throw new OAuthException("invalid_target", "The agent wants to log in to something other than PCPanel.");
@@ -179,8 +191,8 @@ public class AgentOAuthResource {
         if (StringUtils.isBlank(resource)) {
             return true;
         }
-        var given = StringUtils.removeEnd(resource, "/").replaceFirst("^(?i)http://(127\\.0\\.0\\.1|\\[::1]|localhost):", "http://localhost:");
-        return given.equals(address.mcp()) || given.equals(address.base());
+        var given = StringUtils.removeEnd(resource, "/");
+        return AgentAddress.same(given, address.mcp()) || AgentAddress.same(given, address.base());
     }
 
     private interface Work {
