@@ -2,7 +2,10 @@ package com.getpcpanel.device.provider.midi.platform.osx;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +45,7 @@ public class OsxMidiTransport implements MidiTransport {
     private static final String CLIENT_NAME = "PCPanel";
 
     private int client;
+    private final Set<OsxConnection> connections = ConcurrentHashMap.newKeySet();
     private volatile boolean unavailableLogged;
 
     private record Endpoint(int ref, int entity) {
@@ -50,13 +54,28 @@ public class OsxMidiTransport implements MidiTransport {
     @Override
     public List<MidiPortInfo> listPorts() {
         try {
-            return pairs().stream().map(p -> new MidiPortInfo(p.id(), p.name(), p.in() != null, p.out() != null)).toList();
+            var pairs = pairs();
+            endReplaced(pairs);
+            return pairs.stream().map(p -> new MidiPortInfo(p.id(), p.name(), p.in() != null, p.out() != null)).toList();
         } catch (Throwable t) {
             if (!unavailableLogged) {
                 unavailableLogged = true;
                 log.warn("MIDI unavailable (CoreMIDI): {}", t.toString());
             }
             return List.of();
+        }
+    }
+
+    /**
+     * Ends each connection to a device that is listed under the same id but with other endpoints: it went away and came
+     * back since the last look, and nothing reaches the connection any more.
+     */
+    private void endReplaced(List<Paired> pairs) {
+        for (var connection : connections) {
+            if (pairs.stream().anyMatch(p -> p.id().equals(connection.id) && !connection.uses(p))) {
+                connection.listener.onError(new IllegalStateException("the device was connected again"));
+                connection.close();
+            }
         }
     }
 
@@ -146,10 +165,12 @@ public class OsxMidiTransport implements MidiTransport {
         if (port == null) {
             throw new IllegalStateException("No MIDI device " + id);
         }
-        return new OsxConnection(id, port, listener, client());
+        var connection = new OsxConnection(id, port, listener, client());
+        connections.add(connection);
+        return connection;
     }
 
-    private static final class OsxConnection implements MidiConnection {
+    private final class OsxConnection implements MidiConnection {
         private final String id;
         @Nullable private final Endpoint source;
         @Nullable private final Endpoint destination;
@@ -192,6 +213,11 @@ public class OsxMidiTransport implements MidiTransport {
             } finally {
                 CoreFoundation.INSTANCE.CFRelease(name);
             }
+        }
+
+        private boolean uses(Paired port) {
+            return Objects.equals(source, port.in() == null ? null : port.in().handle())
+                    && Objects.equals(destination, port.out() == null ? null : port.out().handle());
         }
 
         private void onPackets(Pointer list, Pointer refCon, Pointer connRefCon) {
@@ -254,6 +280,7 @@ public class OsxMidiTransport implements MidiTransport {
                 return;
             }
             open = false;
+            connections.remove(this);
             var midi = CoreMidi.INSTANCE;
             if (inputPort != 0) {
                 if (source != null) {
