@@ -109,6 +109,20 @@ class LinuxWindowFocuserTest {
     }
 
     @Test
+    void nothingThatCouldLeaveAScriptStringReachesTheTool() {
+        sut.focusOrMinimize(KDOTOOL, "ab\"c`d$e\r\nf", false);
+
+        assertEquals(List.of("/opt/pcpanel/kdotool search --class ^[aA][bB][cC][dD][eE][fF]$",
+                "/opt/pcpanel/kdotool search --class [aA][bB][cC][dD][eE][fF]"), issued);
+    }
+
+    @Test
+    void aNameOfNothingButThoseCharactersMatchesNoWindow() {
+        assertEquals(Result.NOT_RUNNING, sut.focusOrMinimize(KDOTOOL, "\"`$.exe", false));
+        assertEquals(List.of(), issued);
+    }
+
+    @Test
     void hyprlandFocusesByClass() {
         answer("hyprctl dispatch focuswindow class:(?i)^spotify$", "ok\n");
 
