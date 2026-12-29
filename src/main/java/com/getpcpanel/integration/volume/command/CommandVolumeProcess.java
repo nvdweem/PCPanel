@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Collection;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.getpcpanel.commands.meta.CommandCategory;
@@ -42,7 +43,7 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
     public CommandVolumeProcess(
             @JsonProperty("processName") List<String> processName,
             @JsonProperty("device") String device,
-            @JsonProperty("isUnMuteOnVolumeChange") boolean unMuteOnVolumeChange,
+            @JsonProperty("unMuteOnVolumeChange") @JsonAlias("isUnMuteOnVolumeChange") boolean unMuteOnVolumeChange,
             @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") DialCommandParams dialParams) {
         this.processName = processName;

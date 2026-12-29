@@ -6,6 +6,7 @@ import javax.annotation.Nullable;
 import com.getpcpanel.commands.VolumeMute;
 import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.LevelReadable;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.getpcpanel.commands.meta.CommandCategory;
@@ -31,7 +32,7 @@ public class CommandVolumeDevice extends CommandVolume implements DialAction, Le
     @JsonCreator
     public CommandVolumeDevice(
             @JsonProperty("deviceId") String deviceId,
-            @JsonProperty("isUnMuteOnVolumeChange") boolean unMuteOnVolumeChange,
+            @JsonProperty("unMuteOnVolumeChange") @JsonAlias("isUnMuteOnVolumeChange") boolean unMuteOnVolumeChange,
             @JsonProperty("muteAtZero") boolean muteAtZero,
             @JsonProperty("dialParams") DialCommandParams dialParams) {
         this.deviceId = deviceId;

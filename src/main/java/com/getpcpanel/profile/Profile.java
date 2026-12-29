@@ -65,6 +65,18 @@ public class Profile {
      */
     private boolean conditionsMoved;
 
+    /** Reads the property of this name; Jackson setting the field itself fails on an Intel Mac, see {@code FinalFieldPropertyTest}. */
+    @JsonProperty("isMainProfile")
+    private void readMainProfile(boolean mainProfile) {
+        isMainProfile = mainProfile;
+    }
+
+    /** As {@link #readMainProfile}. */
+    @JsonProperty("isBaseLayer")
+    private void readBaseLayer(boolean baseLayer) {
+        isBaseLayer = baseLayer;
+    }
+
     /**
      * Builds a profile with its initial lighting from a supplier, decoupled from {@link DeviceType}.
      */

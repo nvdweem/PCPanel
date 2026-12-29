@@ -12,7 +12,7 @@
           {
             "_type": "volume.device",
             "deviceId": "",
-            "isUnMuteOnVolumeChange": false,
+            "unMuteOnVolumeChange": false,
             "dialParams": {
               "invert": false
             }
@@ -58,7 +58,7 @@
               "Discord.exe",
               "Discord"
             ],
-            "isUnMuteOnVolumeChange": false,
+            "unMuteOnVolumeChange": false,
             "dialParams": {
               "invert": false
             }
@@ -87,7 +87,7 @@
               "Spotify.exe",
               "spotify"
             ],
-            "isUnMuteOnVolumeChange": false,
+            "unMuteOnVolumeChange": false,
             "dialParams": {
               "invert": false
             }
@@ -115,7 +115,7 @@
             "processName": [
               "All apps without their own control"
             ],
-            "isUnMuteOnVolumeChange": false,
+            "unMuteOnVolumeChange": false,
             "dialParams": {
               "invert": false
             }

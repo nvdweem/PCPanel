@@ -116,7 +116,7 @@
           {
             "_type": "volume.device",
             "deviceId": "",
-            "isUnMuteOnVolumeChange": false,
+            "unMuteOnVolumeChange": false,
             "dialParams": {
               "invert": false
             }

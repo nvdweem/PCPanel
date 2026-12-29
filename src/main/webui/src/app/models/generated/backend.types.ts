@@ -545,7 +545,6 @@ export interface CommandVolumeDefaultDeviceToggleAdvanced extends CommandVolume,
 export interface CommandVolumeDevice extends CommandVolume, DialAction, LevelReadable {
     _type: "volume.device";
     deviceId: string;
-    isUnMuteOnVolumeChange: boolean;
     muteAtZero: boolean;
     unMuteOnVolumeChange: boolean;
 }
@@ -576,7 +575,6 @@ export interface CommandVolumeFocusToDial extends Command, DeviceAction {
 export interface CommandVolumeProcess extends CommandVolume, DialAction, LevelReadable {
     _type: "volume.process";
     device: string;
-    isUnMuteOnVolumeChange: boolean;
     muteAtZero: boolean;
     processName: string[];
     unMuteOnVolumeChange: boolean;
