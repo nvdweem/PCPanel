@@ -87,7 +87,9 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   configurations are `packaging/windows/signpath/{app,installer,sndctrl}.xml`, which must be pasted into
   the SignPath project when they change. Only our own binaries may be signed (Foundation rule), so the
   GraalVM companion DLLs stay unsigned; our `SndCtrl.dll` is signed by its own workflow (see *Native C++*). Signing is on when `vars.SIGNPATH_ORGANIZATION_ID` and
-  `secrets.SIGNPATH_API_TOKEN` exist (a fork builds unsigned with a warning); a `v*` tag uses the
+  `secrets.SIGNPATH_API_TOKEN` exist (a fork builds unsigned with a warning). That token and `FLATPAK_GPG_PRIVATE_KEY` are
+  secrets of the GitHub environment `release`, which only `main`, `releases/**` and `v*` tags may use: the signing jobs name
+  it for those refs only, so a build of any other branch has neither and is unsigned. A `v*` tag uses the
   `release-signing` policy (manual approval in SignPath, the job waits up to 2 h) and a snapshot
   `test-signing`, both overridable with `vars.SIGNPATH_RELEASE_POLICY`/`SIGNPATH_SNAPSHOT_POLICY`. The
   unsigned upload artifacts are deleted after signing, because the release job downloads every artifact

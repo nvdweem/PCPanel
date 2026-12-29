@@ -54,6 +54,9 @@ jobs:
   buildWindows:
     name: Windows installer
     runs-on: windows-latest
+    # The signing secrets live in the `release` environment, which only the development line and release tags may use.
+    # Any other ref runs without an environment, so without those secrets, and builds unsigned.
+    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     # Exposed so the pre-release job can flag when metadata generation degraded to committed metadata.
     outputs:
       genStatus: ${{ steps.gen.outcome }}
@@ -602,6 +605,9 @@ jobs:
     name: Linux Flatpak
     needs: buildLinux
     runs-on: ubuntu-latest
+    # The signing secrets live in the `release` environment, which only the development line and release tags may use.
+    # Any other ref runs without an environment, so without those secrets, and builds unsigned.
+    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     # contents: write is for pushing the updated OSTree repo to the gh-pages branch (Flatpak updates).
     permissions:
       contents: write
