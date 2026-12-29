@@ -10,6 +10,7 @@ import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -65,6 +66,7 @@ import tools.jackson.databind.json.JsonMapper;
  *       its array type registered ({@code Foo[].class}) — Jackson reflectively instantiates the array
  *       per collection during serialization. Polymorphic element types (abstract {@link Command}) do
  *       <b>not</b> need an array form; their concrete subtypes are covered as roots.</li>
+ *   <li>Every concrete subclass of a concrete type that is reached must be registered as well.</li>
  * </ul>
  * Enums and interfaces/abstract types are not themselves required here (enums serialize by name; the
  * concrete leaves of abstract hierarchies are discovered separately as roots).
@@ -74,6 +76,7 @@ class ReflectionRegistrationCoverageTest {
 
     private static final String REACHABILITY_METADATA = "/META-INF/native-image/reachability-metadata.json";
     private static final Set<String> PROJECT_PACKAGES = Set.of("com.getpcpanel.", "dev.niels.");
+    private static List<Class<?>> projectClasses;
 
     @Test
     @DisplayName("every Command subtype and the project types it serializes are registered for reflection")
@@ -259,6 +262,35 @@ class ReflectionRegistrationCoverageTest {
             requireType(raw.arrayType(), registered, missing);
         }
         queue.add(raw); // recurse into its own serialized properties
+        for (var subclass : projectClasses()) {
+            // Jackson writes a value by its own class, such as the platform's kind of AudioDevice.
+            if (subclass != raw && raw.isAssignableFrom(subclass) && !Modifier.isAbstract(subclass.getModifiers())) {
+                requireType(subclass, registered, missing);
+                queue.add(subclass);
+            }
+        }
+    }
+
+    private static synchronized List<Class<?>> projectClasses() {
+        if (projectClasses == null) {
+            var found = new ArrayList<Class<?>>();
+            try {
+                var root = projectMainClassesRoot();
+                try (Stream<Path> walk = Files.walk(root.resolve("com").resolve("getpcpanel"))) {
+                    for (var classFile : walk.filter(p -> p.toString().endsWith(".class")).toList()) {
+                        try {
+                            found.add(Class.forName(toBinaryName(root, classFile), false, ReflectionRegistrationCoverageTest.class.getClassLoader()));
+                        } catch (Throwable e) { // NoClassDefFoundError for optional platform deps etc.
+                            continue;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                throw new IllegalStateException("Can't list the project's classes", e);
+            }
+            projectClasses = found;
+        }
+        return projectClasses;
     }
 
     /** Canonical, human-readable name ({@code com.foo.Bar[]} rather than {@code [Lcom.foo.Bar;}). */
@@ -300,6 +332,9 @@ class ReflectionRegistrationCoverageTest {
                     result.add(canonicalName(target));
                 }
                 result.addAll(List.of(ann.classNames()));
+                if (ann.targets().length == 0 && ann.classNames().length == 0) {
+                    result.add(clazz.getName()); // the annotated class itself
+                }
             }
         }
 

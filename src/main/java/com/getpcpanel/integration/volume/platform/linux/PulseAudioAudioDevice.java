@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.volume.platform.linux;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.event.Event;
 
 import com.getpcpanel.integration.volume.platform.AudioDevice;
@@ -8,6 +9,7 @@ import com.getpcpanel.integration.volume.platform.DataFlow;
 import lombok.Getter;
 
 @Getter
+@RegisterForReflection // written as JSON
 class PulseAudioAudioDevice extends AudioDevice {
     private final int index;
     private final boolean isDefault;

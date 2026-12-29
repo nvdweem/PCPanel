@@ -6,10 +6,12 @@ import com.getpcpanel.integration.volume.platform.DataFlow;
 import com.getpcpanel.integration.volume.platform.EventType;
 import com.getpcpanel.integration.volume.platform.osx.CoreAudioWrapper.CoreAudioDevice;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.event.Event;
 import lombok.Getter;
 
 @Getter
+@RegisterForReflection // written as JSON
 class OsxAudioDevice extends AudioDevice {
     private final int deviceId;
     private final boolean isDefault;

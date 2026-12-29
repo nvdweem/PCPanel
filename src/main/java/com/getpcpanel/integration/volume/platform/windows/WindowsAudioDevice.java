@@ -7,6 +7,7 @@ import java.util.function.IntFunction;
 
 import javax.annotation.Nullable;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.event.Event;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -21,6 +22,7 @@ import lombok.extern.log4j.Log4j2;
 
 @Log4j2
 @SuppressWarnings("unused") // Methods called from JNI
+@RegisterForReflection // written as JSON
 class WindowsAudioDevice extends AudioDevice {
     /**
      * pid -&gt; session. Written by the audio backend's notification threads, read by the command thread

@@ -9,6 +9,7 @@ import java.util.function.IntFunction;
 
 import javax.annotation.Nullable;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.event.Event;
 
 import org.apache.commons.lang3.StringUtils;
@@ -25,6 +26,7 @@ import lombok.ToString;
 
 @Getter
 @EqualsAndHashCode(callSuper = true)
+@RegisterForReflection // written as JSON
 class WindowsAudioSession extends AudioSession {
     @JsonIgnore @ToString.Exclude private final AudioDevice device;
     /**

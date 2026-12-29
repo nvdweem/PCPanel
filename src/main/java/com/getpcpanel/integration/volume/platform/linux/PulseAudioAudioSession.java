@@ -5,6 +5,7 @@ import java.util.Collection;
 
 import javax.annotation.Nullable;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.event.Event;
 
 import com.getpcpanel.integration.volume.platform.AudioSession;
@@ -15,6 +16,7 @@ import one.util.streamex.StreamEx;
 
 @Getter
 @EqualsAndHashCode(callSuper = true)
+@RegisterForReflection // written as JSON
 class PulseAudioAudioSession extends AudioSession {
     private final int index;
 
