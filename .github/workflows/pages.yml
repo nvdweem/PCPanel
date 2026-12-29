@@ -26,12 +26,16 @@ concurrency:
   group: pages-static
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Publish static site
     # Only on the canonical repo — forks have no gh-pages to publish to.
     if: github.repository == 'nvdweem/PCPanel'
     runs-on: ubuntu-latest
+    # contents: write pushes to the gh-pages branch.
     permissions:
       contents: write
     steps:

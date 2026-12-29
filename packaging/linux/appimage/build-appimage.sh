@@ -16,6 +16,7 @@
 #
 # Environment:
 #   APPIMAGETOOL  - path to appimagetool (default: "appimagetool" on PATH)
+#   APPIMAGE_RUNTIME - file with the AppImage runtime to use. Unset (local builds) → appimagetool downloads one.
 #   ARCH          - target arch for appimagetool (default: x86_64)
 #   UPDATE_INFO   - AppImage update-information string baked into the output so it can self-update, e.g.
 #                   "gh-releases-zsync|<owner>|<repo>|<tag>|PCPanel-*-x86_64.AppImage.zsync". When set,
@@ -92,11 +93,15 @@ OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 OUT="$OUTPUT_DIR/PCPanel-${VERSION}-${ARCH}.AppImage"
 
 echo ">> Building AppImage with $APPIMAGETOOL"
+RUNTIME_ARGS=()
+if [ -n "${APPIMAGE_RUNTIME:-}" ]; then
+    RUNTIME_ARGS=(--runtime-file "$APPIMAGE_RUNTIME")
+fi
 if [ -n "${UPDATE_INFO:-}" ]; then
     # -u bakes the update-information into the AppImage and makes appimagetool emit the companion
     # "<basename>.zsync" control file that the updater fetches. Both must be uploaded to the release.
     echo ">> Embedding update information: $UPDATE_INFO"
-    "$APPIMAGETOOL" -u "$UPDATE_INFO" "$APPDIR" "$OUT"
+    "$APPIMAGETOOL" "${RUNTIME_ARGS[@]}" -u "$UPDATE_INFO" "$APPDIR" "$OUT"
     # appimagetool writes the .zsync into the CURRENT directory (by AppImage basename), NOT next to an
     # absolute $OUT — move it beside the AppImage so the artifact glob (target/*.AppImage.zsync) picks it
     # up. Without this the release ships the AppImage but no .zsync, and self-update silently can't run.
@@ -110,6 +115,6 @@ if [ -n "${UPDATE_INFO:-}" ]; then
     fi
 else
     echo ">> No UPDATE_INFO set; building without self-update information"
-    "$APPIMAGETOOL" "$APPDIR" "$OUT"
+    "$APPIMAGETOOL" "${RUNTIME_ARGS[@]}" "$APPDIR" "$OUT"
 fi
 echo ">> Built $OUT"

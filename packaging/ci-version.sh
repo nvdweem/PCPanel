@@ -26,6 +26,15 @@ POM="$REPO_ROOT/pom.xml"
 case "$REF" in
     refs/tags/v*)
         version="${REF#refs/tags/v}"
+        # The version ends up in file names, Maven arguments and the release itself, and git allows nearly
+        # anything in a tag, so only a plain version builds.
+        case "$version" in
+            [0-9]*) ;;
+            *) echo "error: '$REF' is not a release tag (v<version>)" >&2; exit 1 ;;
+        esac
+        case "$version" in
+            *[!A-Za-z0-9._-]*) echo "error: '$REF' holds characters a version cannot have" >&2; exit 1 ;;
+        esac
         echo "version=${version}"
         echo "isRelease=true"
         # -Dproject.snapshot= empties the pom's -SNAPSHOT suffix and -Dproject.baseversion overrides

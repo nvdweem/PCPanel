@@ -3,6 +3,7 @@ package com.getpcpanel.util.version;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 class SignUpdateManifestScriptTest {
     private static final String SCRIPT = "packaging/sign-update-manifest.sh";
     private static final String NAME = "PCPanel-3.0.12-setup.exe";
+    private static final String APP_IMAGE = "PCPanel-3.0.12-x86_64.AppImage";
 
     @TempDir Path folder;
     private String privateKey;
@@ -57,6 +59,7 @@ class SignUpdateManifestScriptTest {
         Files.delete(pem);
         Files.writeString(folder.resolve("trusted"), '"' + publicKey + '"');
         Files.writeString(folder.resolve(NAME), "the installer");
+        Files.writeString(folder.resolve(APP_IMAGE), "the AppImage");
     }
 
     @Test
@@ -67,13 +70,14 @@ class SignUpdateManifestScriptTest {
         var manifest = readManifest();
         assertEquals(new UpdateManifest("3.0.12", List.of("latest-snapshot"), manifest.files()), manifest);
         manifest.requireFor(new Version(1, "latest-snapshot", "", "v3.0-SNAPSHOT Pre-Release (12)", true), null);
-        try (var file = InstallerFile.open(folder.resolve(NAME))) {
-            file.require(manifest.installer(NAME));
+        try (var file = UpdateFile.open(folder.resolve(NAME))) {
+            file.require(manifest.file(NAME, "latest-snapshot"));
         }
     }
 
     @Test
     void aReleaseIsSignedForBothItsTags() throws Exception {
+        addSnapshotCopy();
         var result = sign(privateKey, "3.0.12", "v3.0.12", "latest-snapshot");
         assertEquals(0, result.exitCode(), result.output());
         assertEquals(List.of("v3.0.12", "latest-snapshot"), readManifest().tags());
@@ -81,11 +85,42 @@ class SignUpdateManifestScriptTest {
     }
 
     @Test
+    void eachChannelHasAnAppImageOfItsOwn() throws Exception {
+        addSnapshotCopy();
+        assertEquals(0, sign(privateKey, "3.0.12", "v3.0.12", "latest-snapshot").exitCode());
+
+        var manifest = readManifest();
+        assertEquals(3, manifest.files().size());
+        try (var own = UpdateFile.open(folder.resolve(APP_IMAGE)); var copy = UpdateFile.open(folder.resolve("snapshot-channel").resolve(APP_IMAGE))) {
+            own.require(manifest.file(APP_IMAGE, "v3.0.12"));
+            copy.require(manifest.file(APP_IMAGE, "latest-snapshot"));
+        }
+        assertEquals(manifest.file(NAME, "v3.0.12"), manifest.file(NAME, "latest-snapshot"));
+    }
+
+    /** Installs of 3.0 look a file up by its name alone and know no {@code tag}. */
+    @Test
+    void theInstallerIsTheOnlyFileOfItsName() throws Exception {
+        assertEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode());
+        var installers = readManifest().files().stream().filter(file -> file.name().equals(NAME)).toList();
+        assertEquals(1, installers.size());
+        assertNull(installers.getFirst().tag());
+    }
+
+    @Test
+    void onlyTheFilesOfThisVersionAreSigned() throws Exception {
+        Files.writeString(folder.resolve("PCPanel-3.0.12-extra-setup.exe"), "something else");
+        Files.writeString(folder.resolve("PCPanel-3.0.11-x86_64.AppImage"), "something else");
+        assertEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode());
+        assertEquals(List.of(NAME, APP_IMAGE), readManifest().files().stream().map(UpdateManifest.SignedFile::name).toList());
+    }
+
+    @Test
     void theKeyIsNeitherPrintedNorLeftBehind() throws Exception {
         var result = sign(privateKey, "3.0.12", "latest-snapshot");
         assertFalse(result.output().contains(privateKey.lines().toList().get(1)));
         try (var files = Files.list(folder)) {
-            assertEquals(List.of(NAME, "trusted", UpdateManifest.FILE_NAME, UpdateManifest.SIGNATURE_NAME),
+            assertEquals(List.of(NAME, APP_IMAGE, "trusted", UpdateManifest.FILE_NAME, UpdateManifest.SIGNATURE_NAME),
                     files.map(file -> file.getFileName().toString()).sorted().toList());
         }
     }
@@ -106,11 +141,20 @@ class SignUpdateManifestScriptTest {
     }
 
     @Test
-    void anUnusableVersionOrAMissingInstallerStopsTheBuild() throws Exception {
+    void anUnusableVersionOrAMissingFileStopsTheBuild() throws Exception {
         assertNotEquals(0, sign(privateKey, "3.0\"", "latest-snapshot").exitCode());
-        Files.delete(folder.resolve(NAME));
-        assertNotEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode());
+        assertNotEquals(0, sign(privateKey, "3.0.12", "v3.0.12", "latest-snapshot").exitCode(), "no AppImage for the snapshot channel");
+        for (var name : List.of(NAME, APP_IMAGE)) {
+            var contents = Files.readString(folder.resolve(name));
+            Files.delete(folder.resolve(name));
+            assertNotEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode(), name);
+            Files.writeString(folder.resolve(name), contents);
+        }
         assertFalse(Files.exists(folder.resolve(UpdateManifest.FILE_NAME)));
+    }
+
+    private void addSnapshotCopy() throws IOException {
+        Files.writeString(Files.createDirectory(folder.resolve("snapshot-channel")).resolve(APP_IMAGE), "the AppImage of the snapshot channel");
     }
 
     private UpdateManifest readManifest() throws IOException {

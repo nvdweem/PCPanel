@@ -9,7 +9,7 @@ import java.util.Locale;
 import com.getpcpanel.util.version.AutoUpdateService.UpdateException;
 
 /**
- * Checks a signed update the way {@link WindowsInstallerUpdater} does, with an example signed by {@code openssl} (its private
+ * Checks a signed update the way {@link WindowsInstallerUpdater} and {@link AppImageUpdater} do, with an example signed by {@code openssl} (its private
  * key is gone). The executable does this when started with {@link #ARG} and says in its exit status whether it worked, so CI
  * finds out when the native image lacks the cryptography or the file options before a release refuses every update.
  */
@@ -61,8 +61,8 @@ public final class UpdateSelfTest {
         var path = Files.createTempFile("pcpanel-selftest-", ".bin");
         try {
             Files.writeString(path, contents);
-            try (var file = InstallerFile.open(path)) {
-                file.require(manifest.installer(INSTALLER_NAME));
+            try (var file = UpdateFile.open(path)) {
+                file.require(manifest.file(INSTALLER_NAME, "v0.0.1"));
             }
         } finally {
             Files.deleteIfExists(path);

@@ -15,9 +15,7 @@ on:
     branches: ['releases/**']
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
 # Serialize merges into main so concurrent release-line pushes can't race each other.
 concurrency:
@@ -29,6 +27,10 @@ jobs:
     name: Merge ${{ github.ref_name }} into main
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write        # push the merge to main
+      pull-requests: write   # open one for a conflict
+      actions: write         # start dependency-submission.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +40,7 @@ jobs:
       - name: Merge and push
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -52,15 +55,15 @@ jobs:
           # checkout), so this works on the first run, before main has either file.
           # origin/<name>, not github.ref: only remote-tracking refs exist in a checkout of main.
           driver="$RUNNER_TEMP/merge-pom-version.sh"
-          git show 'origin/${{ github.ref_name }}:packaging/merge-pom-version.sh' > "$driver"
+          git show "origin/$BRANCH:packaging/merge-pom-version.sh" > "$driver"
           git config merge.pomversion.name 'keep main pom.xml baseversion, merge the rest'
           git config merge.pomversion.driver "bash '$driver' %O %A %B %L"
           mkdir -p "$(git rev-parse --git-dir)/info"
           echo 'pom.xml merge=pomversion' >> "$(git rev-parse --git-dir)/info/attributes"
           pre=$(git rev-parse HEAD)
-          if ! git merge --no-ff -m 'Merge ${{ github.ref_name }} into main' 'origin/${{ github.ref_name }}'; then
-            gh pr create --base main --head '${{ github.ref_name }}' \
-              --title 'Merge ${{ github.ref_name }} into main' \
+          if ! git merge --no-ff -m "Merge $BRANCH into main" "origin/$BRANCH"; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Merge $BRANCH into main" \
               --body 'Automatic merge-forward hit conflicts. Resolve and merge manually (regular merge, not squash/rebase, to keep ancestry).' \
               || true
             exit 1

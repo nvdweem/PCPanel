@@ -19,9 +19,9 @@
     so the shipped exe (and therefore the Start-menu/desktop shortcuts that
     reference it) always carry the app icon.
 
-    rcedit is obtained from a trusted package manager (Chocolatey/winget/scoop),
-    mirroring how the build already installs Inno Setup. We never download a raw
-    binary off the internet ourselves.
+    CI passes the rcedit it downloaded and checked against a pinned SHA-256
+    (-RcEdit). A local build takes it from PATH or a package manager
+    (Chocolatey/winget/scoop).
 
 .PARAMETER ExePath
     The executable to modify in place (e.g. target\windows-dist\PCPanel.exe).
@@ -67,9 +67,8 @@ function Resolve-RcEdit {
     $found = Find-RcEdit
     if ($found) { return $found }
 
-    # Not on PATH: install via whichever trusted package manager is available.
-    # Each does its own package-integrity verification, so we never fetch a raw
-    # binary ourselves.
+    # Not on PATH: install via whichever trusted package manager is available;
+    # each verifies its packages.
     if (Get-Command choco -ErrorAction SilentlyContinue) {
         Write-Host "rcedit not found; installing via Chocolatey..."
         & choco install rcedit --no-progress -y

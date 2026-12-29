@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Describes the Windows installers of a build in a manifest and signs it, so the Windows self-update can tell
-# our installers from anything else that ends up on a GitHub release (WindowsInstallerUpdater, UpdateManifest).
+# Describes the Windows installer and the AppImages of a build in a manifest and signs it, so their self-updates can
+# tell our files from anything else that ends up on a GitHub release (WindowsInstallerUpdater, AppImageUpdater,
+# UpdateManifest).
 #
-#   update-manifest.json       version, the release tags it may be published under, and the installers' SHA-256 and size
+#   update-manifest.json       version, the release tags it may be published under, and the files' SHA-256 and size. An
+#                              AppImage also has the one tag it belongs to: a release's own and its copy for the
+#                              snapshot channel share a name.
 #   update-manifest.json.sig   the Ed25519 signature over the exact bytes of the manifest, base64
 #
 # UPDATE_SIGNING_KEY holds the private key (PEM, PKCS#8, as `openssl genpkey -algorithm ed25519` writes it). Without
@@ -10,14 +13,16 @@
 # With REQUIRE_UPDATE_SIGNATURE=true a missing key is an error instead.
 # A key that UpdateSource.java does not trust is an error, because every install would refuse the update.
 #
-# Usage:  bash packaging/sign-update-manifest.sh <directory> <version> <tag>...
-#         <directory> holds the final PCPanel-*-setup.exe files and receives the two files. Needs OpenSSL 3.
+# Usage:  bash packaging/sign-update-manifest.sh <directory> <version> <tag> [<snapshot channel tag>]
+#         <directory> receives the two files and holds the final PCPanel-<version>-setup.exe and
+#         PCPanel-<version>-x86_64.AppImage; with a second tag, snapshot-channel/ in it holds that tag's AppImage.
+#         Only files of exactly these names are signed. Needs OpenSSL 3.
 set -euo pipefail
 
-dir=${1:?usage: sign-update-manifest.sh <directory> <version> <tag>...}
+dir=${1:?usage: sign-update-manifest.sh <directory> <version> <tag> [<snapshot channel tag>]}
 version=${2:?version missing}
 shift 2
-[ $# -gt 0 ] || { echo "error: no release tag given" >&2; exit 2; }
+[ $# -eq 1 ] || [ $# -eq 2 ] || { echo "error: one or two release tags expected" >&2; exit 2; }
 
 here=$(cd "$(dirname "$0")" && pwd)
 trusted=${TRUSTED_KEYS_FILE:-$here/../src/main/java/com/getpcpanel/util/version/UpdateSource.java}
@@ -25,10 +30,10 @@ manifest=$dir/update-manifest.json
 
 if [ -z "${UPDATE_SIGNING_KEY:-}" ]; then
   if [ "${REQUIRE_UPDATE_SIGNATURE:-false}" = true ]; then
-    echo "::error::secrets.UPDATE_SIGNING_KEY is not available; no Windows install would update itself to this build." >&2
+    echo "::error::secrets.UPDATE_SIGNING_KEY is not available; no Windows or AppImage install would update itself to this build." >&2
     exit 1
   fi
-  echo "::warning::secrets.UPDATE_SIGNING_KEY is not available; this build has no update manifest, so Windows installs will not update themselves to it."
+  echo "::warning::secrets.UPDATE_SIGNING_KEY is not available; this build has no update manifest, so Windows and AppImage installs will not update themselves to it."
   exit 0
 fi
 
@@ -60,14 +65,20 @@ for tag in "$@"; do
   tags="${tags:+$tags, }$name"
 done
 files=
-for file in "$dir"/PCPanel-*-setup.exe; do
-  [ -f "$file" ] || { echo "error: no Windows installer in $dir" >&2; exit 1; }
-  name=$(plain "$(basename "$file")")
-  sha256=$(openssl dgst -sha256 -r "$file" | cut -c1-64)
-  size=$(wc -c < "$file" | tr -d ' ')
+# add <file> [<the only tag it belongs to>]
+add() {
+  local name sha256 size tag=
+  [ -f "$1" ] || { echo "error: $1 is missing" >&2; exit 1; }
+  name=$(plain "$(basename "$1")")
+  if [ $# -gt 1 ]; then tag=", \"tag\": $(plain "$2")"; fi
+  sha256=$(openssl dgst -sha256 -r "$1" | cut -c1-64)
+  size=$(wc -c < "$1" | tr -d ' ')
   files="${files:+$files,
-}    {\"name\": $name, \"sha256\": \"$sha256\", \"size\": $size}"
-done
+}    {\"name\": $name, \"sha256\": \"$sha256\", \"size\": $size$tag}"
+}
+add "$dir/PCPanel-$version-setup.exe"
+add "$dir/PCPanel-$version-x86_64.AppImage" "$1"
+if [ $# -eq 2 ]; then add "$dir/snapshot-channel/PCPanel-$version-x86_64.AppImage" "$2"; fi
 
 printf '{\n  "version": %s,\n  "tags": [%s],\n  "files": [\n%s\n  ]\n}\n' "$json_version" "$tags" "$files" > "$work/manifest.json"
 openssl pkeyutl -sign -rawin -inkey "$work/key.pem" -in "$work/manifest.json" -out "$work/signature"

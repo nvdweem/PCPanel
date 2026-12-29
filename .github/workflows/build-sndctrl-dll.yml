@@ -19,6 +19,9 @@ on:
           - test-signing
         default: release-signing
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-2022

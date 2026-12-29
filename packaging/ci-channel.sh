@@ -39,6 +39,14 @@ SNAPSHOT_CHANNEL="latest-snapshot"
 case "$REF" in
     refs/tags/v*)
         tag="${REF#refs/tags/}"
+        # Same rule as ci-version.sh: git allows nearly anything in a tag.
+        case "$tag" in
+            v[0-9]*) ;;
+            *) echo "error: '$REF' is not a release tag (v<version>)" >&2; exit 1 ;;
+        esac
+        case "$tag" in
+            *[!A-Za-z0-9._-]*) echo "error: '$REF' holds characters a version cannot have" >&2; exit 1 ;;
+        esac
         # Only the newest release may claim the "latest" channel. A maintenance patch published AFTER a
         # newer line (2.0.86 released once 2.1 is out) must NOT redirect 2.1 users' self-update back onto
         # the older line, so it bakes its own permanent tag and simply never self-updates.
@@ -71,7 +79,7 @@ case "$REF" in
         ;;
     *)
         branch="${REF#refs/heads/}"
-        safe_branch=$(echo "$branch" | sed 's/[^A-Za-z0-9._-]/-/g')
+        safe_branch=$(printf '%s' "$branch" | LC_ALL=C tr -c 'A-Za-z0-9._-' '-')
         echo "isRelease=false"
         echo "isNewest=false"
         echo "releaseTag="
