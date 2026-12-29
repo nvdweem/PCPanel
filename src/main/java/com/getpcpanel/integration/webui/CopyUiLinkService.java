@@ -32,7 +32,7 @@ public class CopyUiLinkService {
             return;
         }
         var nonce = sessionTokens.issueNonce();
-        clipboard.get().setText("http://localhost:" + port + "/api/auth/bootstrap?nonce=" + nonce);
+        clipboard.get().setText("http://127.0.0.1:" + port + "/api/auth/bootstrap?nonce=" + nonce);
         log.info("Copied a one-time UI link to the clipboard");
     }
 }

@@ -90,13 +90,14 @@ public class ShowMainService {
     /**
      * The UI behind the bootstrap handshake, carrying a single-use nonce: the endpoint swaps it for an HttpOnly
      * session cookie and redirects to the app, so only the browser or window opened here is authenticated to the
-     * local API. The nonce is worthless once consumed. The cookie lands on this URL's host name, which the UI's auth
-     * gate ({@code auth-gate.component.ts}) moves a locked page to.
+     * local API. The nonce is worthless once consumed. The host is the address the server listens on: {@code localhost}
+     * can also mean {@code ::1}, where another program could listen and be handed the nonce. The cookie lands on this
+     * host, which the UI's auth gate ({@code auth-gate.component.ts}) moves a locked page to.
      */
     private String bootstrapUrl(@Nullable String redirect) {
         var nonce = sessionTokens.issueNonce();
         var redirectParam = redirect == null ? "" : "&redirect=" + URLEncoder.encode(redirect, StandardCharsets.UTF_8);
-        return "http://localhost:" + port + "/api/auth/bootstrap?nonce=" + nonce + redirectParam;
+        return "http://127.0.0.1:" + port + "/api/auth/bootstrap?nonce=" + nonce + redirectParam;
     }
 
     public void onOpenFolder(@Observes OpenFolderEvent event) {

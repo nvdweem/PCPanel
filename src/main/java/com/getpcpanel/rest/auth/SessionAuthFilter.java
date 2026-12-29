@@ -85,7 +85,7 @@ public class SessionAuthFilter {
             return;
         }
         ctx.response().setStatusCode(401)
-           .putHeader("WWW-Authenticate", "Bearer resource_metadata=\"" + address.base() + "/.well-known/oauth-protected-resource/mcp\"")
+           .putHeader("WWW-Authenticate", "Bearer resource_metadata=\"" + address.base(ctx.request().getHeader(HttpHeaders.HOST)) + "/.well-known/oauth-protected-resource/mcp\"")
            .end("Unauthorized: log in first; the user then lets you in");
     }
 

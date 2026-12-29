@@ -20,7 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 class AgentAppsTest {
-    private static final String ADDRESS = "http://localhost:7654/mcp";
+    private static final String ADDRESS = "http://127.0.0.1:7654/mcp";
     @TempDir Path root;
     private Path home;
     private AgentApps apps;
@@ -75,6 +75,20 @@ class AgentAppsTest {
         apps.disconnect("claudeCode");
         assertEquals(before, Files.readString(file));
         assertFalse(app("claudeCode").connected());
+    }
+
+    @Test
+    void anAddressByLocalhostIsConnectedToo() throws IOException {
+        var file = home.resolve(".claude.json");
+        Files.writeString(file, "{}");
+        for (var same : new String[] { "http://localhost:7654/mcp", "http://[::1]:7654/mcp" }) {
+            apps.connect("claudeCode", same);
+            assertTrue(app("claudeCode").connected(), same);
+        }
+        for (var other : new String[] { "http://localhost:7655/mcp", "http://localhost.evil.example:7654/mcp" }) {
+            apps.connect("claudeCode", other);
+            assertFalse(app("claudeCode").connected(), other);
+        }
     }
 
     @Test

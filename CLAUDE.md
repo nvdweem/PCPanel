@@ -936,10 +936,12 @@ typing it again (`SecretMasking.unmaskFor`).
 
 *Network origin (`LocalHttpGuard`):* `quarkus.http.host=127.0.0.1` keeps other hosts off, and
 `LocalHttpGuard` (a `@Observes Router` Vert.x filter, lowest order) rejects any request whose `Host`
-or `Origin` header is not loopback — defeating DNS rebinding and cross-site WebSocket hijacking from a
-website the user visits. `EventWebSocket.onOpen` re-checks the handshake with the same
-`LocalHttpGuard` helpers. Loopback `Origin` is accepted on any port (so dev's `:4200` Quinoa proxy
-works); absent `Origin` is allowed (non-browser clients) with the `Host` check as the backstop. Toggle
+header is not loopback or whose `Origin` is not the UI's own — defeating DNS rebinding and cross-site
+WebSocket hijacking from a website the user visits. `EventWebSocket.onOpen` re-checks the handshake with the
+same `LocalHttpGuard.allowed`. An `Origin` must be `http`, a loopback host **and** `quarkus.http.port`:
+cookies and `SameSite` ignore the port, so the browser sends the session cookie along with what a page of any
+other local web server asks for. `pcpanel.http.allowed-origin-ports` adds ports (`%dev`: the Angular dev
+server's 4200). An absent `Origin` is allowed (non-browser clients, agents included) with the `Host` check as the backstop. Toggle
 with `pcpanel.http.local-only` (default true). Note this layer allows an *absent* `Origin`, so it is
 mutating-`@GET`s that a website could reach — today safe only because every state-changing endpoint is
 POST/PUT (forces an `Origin`); the session layer below closes that latent CSRF-via-GET trap permanently.
@@ -961,9 +963,10 @@ decide on the same path form the router dispatches on**, or it is a full auth by
 closed, so a path is gated when *either* form names the API/WS surface (unrecognized forms fail closed),
 and a new protected prefix must go through the same normalization. All session state
 is in-memory, so a restart forces re-auth (the frontend `AuthGateComponent` shows a 401 gate pointing
-the user back to the tray, or the menu bar icon on macOS). The cookie is host-only on the bootstrap URL's
-`localhost`, so the gate moves a locked page on `127.0.0.1`/`[::1]` to `localhost` (`SESSION_HOST`; keep it in step
-with `ShowMainService`). Toggle with `pcpanel.http.require-session` (default true; **off in `%dev`**
+the user back to the tray, or the menu bar icon on macOS). The links PCPanel makes for itself say `127.0.0.1`, never
+`localhost`: a browser may try `::1` first, where a program of another user can listen and be handed the nonce. The
+cookie is host-only on that `127.0.0.1`, so the gate moves a locked page on `localhost`/`[::1]` there (`SESSION_HOST`;
+keep it in step with `ShowMainService` and `CopyUiLinkService`). Toggle with `pcpanel.http.require-session` (default true; **off in `%dev`**
 so `quarkus:dev` and a standalone Angular dev server work without the handshake). **Scope/limits:** this
 fully closes the *website* vector and stops *opportunistic* local processes; it is **not** sound against
 a same-user process that specifically targets the app (it can read the served page/cookie files/command
@@ -981,7 +984,9 @@ the agent on the login page it opens.
 - `AgentOAuth` is the login, `AgentOAuthResource` its addresses (`/.well-known/oauth-*`, `/oauth/*`): dynamic client
   registration, PKCE (S256), codes that work once. A client id holds its own signed registration, so nothing is stored for
   it and an agent that kept its id can log in again. A code only goes to an address on this computer: loopback (any port),
-  an app's own scheme, or the few editor pages in `EDITOR_PAGES`. The login page (`resources/agent/authorize.html`)
+  an app's own scheme, or the few editor pages in `EDITOR_PAGES`. `AgentAddress` gives agents `127.0.0.1`; one configured
+  with `localhost` is told `localhost` in the login's descriptions, since an agent refuses a login that names another
+  address than its own, and `/oauth/authorize` moves to `127.0.0.1`, where the UI's session is. The login page (`resources/agent/authorize.html`)
   allows an agent through `/api/agents/requests`, which takes the UI's session: in a browser without one it brings up
   PCPanel, once per login, and sends the user there, so an agent can't allow itself. An agent that logs in again with the
   same client id replaces its earlier access; each registration gets an id of its own, so profiles of one agent, which
