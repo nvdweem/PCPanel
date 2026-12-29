@@ -192,16 +192,3 @@ JNIEXPORT jboolean JNICALL Java_com_getpcpanel_integration_volume_platform_windo
     if (!ctrl) return false;
     return ctrl->HasAudioPolicyConfigFactory();
 }
-
-/*
- * Class:     com_getpcpanel_integration_volume_platform_windows_SndCtrlNative
- * Method:    triggerAv
- * Signature: ()V
- */
-JNIEXPORT void JNICALL Java_com_getpcpanel_integration_volume_platform_windows_SndCtrlNative_triggerAv(JNIEnv*, jobject) {
-    std::thread([](){
-        Sleep(1000);
-        auto* ctrl = pSndCtrl.load();
-        if (ctrl) ctrl->TriggerAv();
-    }).detach();
-}

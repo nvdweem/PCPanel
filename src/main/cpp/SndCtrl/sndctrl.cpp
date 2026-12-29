@@ -488,16 +488,6 @@ CComPtr<IAudioEndpointVolume> SndCtrl::GetVolumeControl(IMMDevice& device) {
     return pVol;
 }
 
-void SndCtrl::TriggerAv() {
-    static int count = 0;
-    if (count++ == 0) {
-        wcout << "Next click will break" << endl;
-        return;
-    }
-    SndCtrl* pNull = nullptr;
-    pNull->SetFocusVolume(123);
-}
-
 void SndCtrl::BuildAudioPolicyConfigFactory() {
     static const WCHAR* className = L"Windows.Media.Internal.AudioPolicyConfig";
     const UINT32 clen = wcslen(className);

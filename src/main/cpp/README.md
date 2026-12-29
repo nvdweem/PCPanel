@@ -132,7 +132,7 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 After building, sanity-check the export surface — it must match the committed
-DLL exactly (11 `Java_com_getpcpanel_integration_volume_platform_windows_SndCtrlNative_*` entry points
+DLL exactly (12 `Java_com_getpcpanel_integration_volume_platform_windows_SndCtrlNative_*` entry points
 plus `JNI_OnLoad` / `JNI_OnUnload`):
 
 ```powershell
