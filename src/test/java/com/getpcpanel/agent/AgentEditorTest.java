@@ -141,6 +141,7 @@ class AgentEditorTest {
         sut.places = places;
         door = mock(AgentDoor.class);
         when(door.readsValues()).thenReturn(true);
+        when(door.agentId()).thenReturn(AGENT);
         sut.door = door;
         sut.requests = requests;
         sut.dispatcher = dispatcher;

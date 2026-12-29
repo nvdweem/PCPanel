@@ -291,7 +291,7 @@ public class AgentEditor {
     }
 
     private Change held(String agent, String summary, List<String> runs, Map<SlotRef, ObjectNode> before, Map<SlotRef, ObjectNode> after) {
-        var id = requests.hold(agent, summary, runs, () -> {
+        var id = requests.hold(agent, door.agentId(), summary, runs, () -> {
             synchronized (this) {
                 before.forEach((where, was) -> must(text.stored(commands(where)).equals(was), name(where) + " changed meanwhile, so nothing was done"));
                 write(after);
@@ -390,7 +390,7 @@ public class AgentEditor {
         if (runs.isEmpty()) {
             return apply.get();
         }
-        return new Change(ASKED, requests.hold(agent, "Add profile " + preview.name() + " from a setup", runs, () -> apply.get().result()));
+        return new Change(ASKED, requests.hold(agent, door.agentId(), "Add profile " + preview.name() + " from a setup", runs, () -> apply.get().result()));
     }
 
     private void write(Map<SlotRef, ObjectNode> slots) {
@@ -474,7 +474,9 @@ public class AgentEditor {
         if (runs.isEmpty()) {
             return Change.done(runNow(agent, name, event));
         }
-        return requests.run(agent, agentId, "Run " + name + (level == null ? "" : " at " + level + "%") + " now", runs, () -> runNow(agent, name, event));
+        var content = mapper.createObjectNode().put("device", place.serial()).put("control", index).put("level", level);
+        content.set("actions", text.stored(commands));
+        return requests.run(agent, agentId, "Run " + name + (level == null ? "" : " at " + level + "%") + " now", runs, content, () -> runNow(agent, name, event));
     }
 
     /** Whether an action does something to the device it runs on, so an agent has to say which when there are several. */

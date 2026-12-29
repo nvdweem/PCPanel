@@ -846,7 +846,7 @@ public class AgentTools {
             @ToolArg(description = "How long to wait for the user at most, 0 to " + MAX_WAIT + " seconds; without it not at all", required = false) Integer waitSeconds) {
         return answer(agent -> {
             var seconds = waitSeconds == null ? 0 : Math.clamp(waitSeconds, 0, MAX_WAIT);
-            var outcome = requests.await(agent, request, seconds * 1_000L);
+            var outcome = requests.await(door.agentId(), request, seconds * 1_000L);
             if (outcome == null) {
                 throw new AgentException("There is no such request (any more)");
             }

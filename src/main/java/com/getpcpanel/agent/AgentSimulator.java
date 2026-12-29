@@ -102,7 +102,10 @@ public class AgentSimulator {
             return Change.done(perform(agent, name, connected, index, use, level, steps));
         }
         var to = level != null ? " to " + level + "%" : steps != null ? " by " + steps + " steps" : "";
-        return requests.run(agent, agentId, name + to + " now", runs, () -> {
+        var content = editor.mapper.createObjectNode().put("device", place.serial()).put("profile", profile).put("bank", bank).put("control", index)
+                                   .put("use", use.name()).put("level", level).put("steps", steps);
+        content.putArray("actions").addAll(actions);
+        return requests.run(agent, agentId, name + to + " now", runs, content, () -> {
             if (!places.find(place.serial(), null).profile().getName().equals(profile)) {
                 throw new AgentException("Another profile than " + profile + " is in use now, so nothing was done");
             }
