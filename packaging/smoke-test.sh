@@ -119,6 +119,12 @@ fi
 base="http://127.0.0.1:${port}"
 log=pcpanel-smoke.log
 
+# Whether this binary can check a signed update: Ed25519 and SHA-256 must have made it into the image.
+if ! "$bin" updateselftest; then
+  echo "FAIL: the update self-test failed (UpdateSelfTest)"
+  exit 1
+fi
+
 echo "Smoke test: booting $bin on port $port"
 # The session gate (pcpanel.http.require-session) is on in prod. This is a boot-and-serve check that
 # hits the API to catch native-image reflection/serialization gaps (5xx), not an auth test, so turn the

@@ -61,6 +61,7 @@ jobs:
     outputs:
       genStatus: ${{ steps.gen.outcome }}
       signature: ${{ steps.signed.outputs.signature }}
+      installerSha256: ${{ steps.installer.outputs.sha256 }}
     # Code signing through SignPath (free for open source via SignPath Foundation). PCPanel.exe is signed
     # before it goes into the installer, then the installer itself: SignPath cannot open an Inno Setup
     # installer to sign what is inside it, so these are two signing requests. The artifact configurations
@@ -257,6 +258,11 @@ jobs:
         # list is non-empty (a broken GDI+ binding returns []), failing the build before it ships.
         run: |
           $exe = (Resolve-Path target/windows-dist/PCPanel.exe).Path
+          # Whether this exe can check a signed update (UpdateSelfTest): the cryptography and the file options that
+          # keep the checked installer from being replaced must have made it into the image.
+          $selfTest = Start-Process $exe -ArgumentList "updateselftest" -PassThru -Wait -RedirectStandardOutput selftest.out -RedirectStandardError selftest.err
+          Get-Content selftest.out, selftest.err | ForEach-Object { Write-Host $_ }
+          if ($selfTest.ExitCode -ne 0) { throw "Assembled PCPanel.exe failed the update self-test (exit $($selfTest.ExitCode)); it would refuse every update." }
           # -Dpcpanel.http.require-session=false: this smoke test hits the API to catch native-image
           # reflection gaps, not to test auth; without it every /api call (and the quit POST) 401s.
           $p = Start-Process $exe -ArgumentList "skipfilecheck","-Dquarkus.http.port=7799","-Dpcpanel.http.require-session=false" -PassThru -RedirectStandardOutput smoke.out -RedirectStandardError smoke.err
@@ -377,6 +383,12 @@ jobs:
           foreach ($id in '${{ steps.uploadExe.outputs.artifact-id }}', '${{ steps.uploadInstaller.outputs.artifact-id }}') {
             if ($id) { gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" }
           }
+
+      # The publish job signs the update manifest only for exactly this file.
+      - name: Hash the final installer
+        id: installer
+        shell: bash
+        run: echo "sha256=$(sha256sum < "$(ls target/PCPanel-*-setup.exe)" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Store artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -983,6 +995,9 @@ jobs:
       - buildFlatpak
       - buildMac
     runs-on: ubuntu-latest
+    # The signing secrets live in the `release` environment, which only the development line and release tags may use.
+    # Any other ref runs without an environment, so without those secrets, and builds unsigned.
+    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     # Every build must succeed: Windows, Linux, the Flatpak and macOS. macOS may be skipped by a manual
     # run's skip-macos input, but a failed macOS leg blocks the release like any other.
     if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || needs.buildMac.result == 'skipped') }}
@@ -1017,6 +1032,31 @@ jobs:
             echo "TAG_NAME=${{ steps.chan.outputs.snapshotTag }}" >> "$GITHUB_ENV"
             echo "RELEASE_TITLE=v${base}-SNAPSHOT Pre-Release (${GITHUB_RUN_NUMBER})" >> "$GITHUB_ENV"
           fi
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Compute app version
+        id: ver
+        run: bash packaging/ci-version.sh >> "$GITHUB_OUTPUT"
+
+      # The Windows self-update only installs what this signature covers (see packaging/sign-update-manifest.sh).
+      # It is made here, on a runner that never ran the build's dependencies, and before the existing release is
+      # touched, so a wrong key can't leave a channel empty. The hash comes from the Windows job itself: every
+      # job's artifacts share the folder, and none of the others may supply the installer.
+      # A release that is mirrored to the snapshot channel has one manifest for both of its tags.
+      - name: Sign the update manifest
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          INSTALLER_SHA256: ${{ needs.buildWindows.outputs.installerSha256 }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          MIRROR_TAG: ${{ steps.chan.outputs.mirrorToSnapshot == 'true' && steps.chan.outputs.snapshotTag || '' }}
+        run: |
+          echo "$INSTALLER_SHA256  $(ls dist/PCPanel-*-setup.exe)" | sha256sum -c -
+          bash packaging/sign-update-manifest.sh dist "$VERSION" "$TAG_NAME" ${MIRROR_TAG:+"$MIRROR_TAG"}
 
       # Snapshots only: a stable release keeps its permanent tag, so never delete/recreate it.
       - name: Remove existing pre-release for this branch
@@ -1091,12 +1131,6 @@ jobs:
               --title "$RELEASE_TITLE" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
-
-      - name: Download all build artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist
-          merge-multiple: true
 
       - name: Upload Release Assets
         env:
