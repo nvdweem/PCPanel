@@ -87,7 +87,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   configurations are `packaging/windows/signpath/{app,installer,sndctrl}.xml`, which must be pasted into
   the SignPath project when they change. Only our own binaries may be signed (Foundation rule), so the
   GraalVM companion DLLs stay unsigned; our `SndCtrl.dll` is signed by its own workflow (see *Native C++*). Signing is on when `vars.SIGNPATH_ORGANIZATION_ID` and
-  `secrets.SIGNPATH_API_TOKEN` exist (a fork builds unsigned with a warning). That token and `FLATPAK_GPG_PRIVATE_KEY` are
+  `secrets.SIGNPATH_API_TOKEN` exist (a fork builds unsigned with a warning). That token, `FLATPAK_GPG_PRIVATE_KEY` and `UPDATE_SIGNING_KEY` are
   secrets of the GitHub environment `release`, which only `main`, `releases/**` and `v*` tags may use: the signing jobs name
   it for those refs only, so a build of any other branch has neither and is unsigned. A `v*` tag uses the
   `release-signing` policy (manual approval in SignPath, the job waits up to 2 h) and a snapshot
@@ -210,7 +210,23 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   update channel (`Version.onUpdateChannel`, by `tag_name`: `v<version>` or `latest-snapshot`, never a
   `latest-<branch>` test build, whose title would otherwise outrank the development line). Reinstall-current
   takes the pre-release holding exactly the running build, a branch's own included, else the newest of the
-  channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked. The three transports:
+  channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked, and only runs when
+  CI signed it:
+  - **Signed updates:** the publish job writes `update-manifest.json` (version, the release tags it is valid for, each Windows
+    installer's name, SHA-256 and size) and `update-manifest.json.sig` (Ed25519 over its exact bytes) next to the installer
+    (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`). The key is `secrets.UPDATE_SIGNING_KEY` of the
+    `release` environment, apart from the code signing certificate; a build without it warns and publishes no manifest,
+    and no install updates itself to such a release. The app accepts the public keys in `UpdateSource.TRUSTED_KEYS`, a
+    constant like the repository; to replace the key, first ship a version that lists both. CI refuses a key the app does
+    not list. `UpdateManifest` checks the signature, that the tag and version are those of the release it came from, and that
+    an update is no step back (reinstall-current may take an older build of a channel). `InstallerFile` hashes the file on
+    disk and keeps it open without sharing writes or deletes until PCPanel exits, so nothing replaces it before it runs,
+    also when Setup starts itself again to ask for elevation. The download goes to the temp folder, or, when PCPanel runs as
+    administrator from Program Files, to `updates` in the install folder (emptied at a later start and on uninstall).
+    `PCPanel updateselftest` (`UpdateSelfTest`) checks an example signature and exits with 0 or 1; the smoke tests run
+    it on the native executables, since an image without the cryptography would refuse every update.
+
+  The three transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
     `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. Inno keeps the
     existing install dir (fixed `AppId`); `TrayServiceWin` handles the installer's `WM_CLOSE` to shut the
