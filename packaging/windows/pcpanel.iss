@@ -366,13 +366,21 @@ begin
   end;
 end;
 
+// Starts this installer again for all users. Through cmd.exe, because Windows refuses Setup access to its
+// own file (error 5); `start` returns at once and reports whether the program could be started.
+function RestartForAllUsers: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{cmd}'), '/S /C "start "" "' + ExpandConstant('{srcexe}') +
+    '" /ALLUSERS /REPLACEUSERINSTALL=1"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
 // A per-user install whose scheduled task starts it as administrator can't stay that way. Its owner
 // chooses: move to an all-users install, which keeps the administrator startup, or start normally (the
 // task is removed in SettleAdminTask). Setup's install mode is fixed by now, so moving means starting it
 // again with /ALLUSERS. Not asked when Setup itself runs elevated, see RemovePerUserInstall.
 function InitializeSetup: Boolean;
-var
-  ResultCode: Integer;
 begin
   Result := True;
   if IsAdminInstallMode or IsAdmin or WizardSilent or not UnsafeStartupTaskExists then
@@ -385,8 +393,9 @@ begin
     IDYES:
       begin
         Result := False;
-        if not Exec(ExpandConstant('{srcexe}'), '/ALLUSERS /REPLACEUSERINSTALL=1', '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
-          MsgBox('The installer could not be started again: ' + SysErrorMessage(ResultCode), mbError, MB_OK);
+        if not RestartForAllUsers then
+          MsgBox('The installer could not be started again. Uninstall PCPanel in Windows Settings, under Apps (your PCPanel ' +
+                 'settings stay), then run this installer again and choose to install for all users.', mbError, MB_OK);
       end;
     IDCANCEL:
       Result := False;
