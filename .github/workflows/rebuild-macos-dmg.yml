@@ -31,13 +31,15 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   buildMac:
     name: macOS .dmg for ${{ inputs.tag }} (${{ inputs.runner }})
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
+    permissions:
+      contents: write   # attach the .dmg to the release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,11 +48,13 @@ jobs:
 
       - name: Take the tests from ${{ inputs.tests-from }}
         if: inputs.tests-from != ''
+        env:
+          TESTS_FROM: ${{ inputs.tests-from }}
         run: |
           set -euxo pipefail
           git rm -r -q --cached src/test
           rm -rf src/test
-          git checkout "${{ inputs.tests-from }}" -- src/test
+          git checkout "$TESTS_FROM" -- src/test
           git status --short | head -50
 
       - name: Set up GraalVM CE
@@ -77,11 +81,13 @@ jobs:
       # The tag decides the version, exactly as for the tag build itself.
       - name: Compute app version
         id: ver
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          bash packaging/ci-version.sh "refs/tags/${{ inputs.tag }}" | tee -a "$GITHUB_OUTPUT"
-          grep -qx 'isRelease=true' <(bash packaging/ci-version.sh "refs/tags/${{ inputs.tag }}") \
-            || { echo "::error::${{ inputs.tag }} is not a release tag"; exit 1; }
+          bash packaging/ci-version.sh "refs/tags/$RELEASE_TAG" | tee -a "$GITHUB_OUTPUT"
+          grep -qx 'isRelease=true' <(bash packaging/ci-version.sh "refs/tags/$RELEASE_TAG") \
+            || { echo "::error::$RELEASE_TAG is not a release tag"; exit 1; }
 
       # Unlike the release workflow, nothing below is continue-on-error: a failure must show as a red
       # run, not as a green one without a .dmg.
@@ -94,9 +100,15 @@ jobs:
         run: bash packaging/strip-class-resources.sh
 
       - name: Build native image (macOS)
-        run: mvn -B package -Pnative -Dquarkus.application.version=${{ steps.ver.outputs.version }} -DskipUnitTests=true ${{ steps.ver.outputs.mvnVersionArgs }} --file pom.xml
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          MVN_VERSION_ARGS: ${{ steps.ver.outputs.mvnVersionArgs }}
+        # MVN_VERSION_ARGS is unquoted because it holds several arguments.
+        run: mvn -B package -Pnative "-Dquarkus.application.version=$APP_VERSION" -DskipUnitTests=true $MVN_VERSION_ARGS --file pom.xml
 
       - name: Assemble .app bundle
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euxo pipefail
           exe=$(ls target/*-runner | head -1)
@@ -117,8 +129,8 @@ jobs:
             <key>CFBundleName</key><string>PCPanel</string>
             <key>CFBundleDisplayName</key><string>PCPanel</string>
             <key>CFBundleIdentifier</key><string>com.getpcpanel.PCPanel</string>
-            <key>CFBundleVersion</key><string>${{ steps.ver.outputs.version }}</string>
-            <key>CFBundleShortVersionString</key><string>${{ steps.ver.outputs.version }}</string>
+            <key>CFBundleVersion</key><string>${APP_VERSION}</string>
+            <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
             <key>CFBundleExecutable</key><string>PCPanel</string>
             <key>CFBundleIconFile</key><string>PCPanel</string>
             <key>CFBundlePackageType</key><string>APPL</string>
@@ -160,11 +172,13 @@ jobs:
 
       - name: Create .dmg
         id: dmg
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euxo pipefail
           arch=$(uname -m)   # arm64 or x86_64
           app="target/PCPanel.app"
-          dmg="target/PCPanel-${{ steps.ver.outputs.version }}-${arch}.dmg"
+          dmg="target/PCPanel-${APP_VERSION}-${arch}.dmg"
           appkb=$(du -sk "$app" | awk '{print $1}')
           sizemb=$(( appkb / 1024 + 300 ))
           for attempt in 1 2 3 4 5; do
@@ -188,4 +202,6 @@ jobs:
       - name: Attach to the ${{ inputs.tag }} release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ inputs.tag }}" "${{ steps.dmg.outputs.dmg }}"
+          RELEASE_TAG: ${{ inputs.tag }}
+          DMG: ${{ steps.dmg.outputs.dmg }}
+        run: gh release upload "$RELEASE_TAG" "$DMG"

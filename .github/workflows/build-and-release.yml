@@ -50,6 +50,10 @@ concurrency:
   group: release-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/')) && 'latest-snapshot' || github.ref }}
   cancel-in-progress: true
 
+# Each job widens this only by what it needs.
+permissions:
+  contents: read
+
 jobs:
   buildWindows:
     name: Windows installer
@@ -167,14 +171,19 @@ jobs:
         # it instead of the bare ${project.version} (2.0-SNAPSHOT). Quote the -D so PowerShell doesn't split it.
         # The unit tests already ran (and passed) in the metadata step, so they are skipped here unless
         # that step failed; skipUnitTests leaves the failsafe integration tests running.
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          MVN_VERSION_ARGS: ${{ steps.ver.outputs.mvnVersionArgs }}
         run: |
           # Splat the release-only -D args via an array so PowerShell passes each as ONE intact
           # argument — a bare token gets split at the dot into "-Dproject" + ".snapshot=". Empty = no args.
-          $verArgs = @(); $s = '${{ steps.ver.outputs.mvnVersionArgs }}'; if ($s) { $verArgs = $s -split ' ' }
-          mvn -B verify -Pnative "-Dquarkus.application.version=${{ steps.ver.outputs.version }}" "-DskipUnitTests=${{ steps.gen.outcome == 'success' }}" @verArgs --file pom.xml
+          $verArgs = @(); $s = $env:MVN_VERSION_ARGS; if ($s) { $verArgs = $s -split ' ' }
+          mvn -B verify -Pnative "-Dquarkus.application.version=$env:APP_VERSION" "-DskipUnitTests=${{ steps.gen.outcome == 'success' }}" @verArgs --file pom.xml
 
       - name: Assemble distribution (exe + companion DLLs)
         shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           $dist = "target/windows-dist"
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
@@ -198,7 +207,7 @@ jobs:
           # native-image produces the exe without an icon or version info; embed the app icon so the
           # binary (and the installer's shortcuts, which reference it) show the PCPanel logo, and the
           # version info whose product name the code signing checks.
-          & packaging/windows/stamp-exe.ps1 -ExePath "$dist/PCPanel.exe" -IconPath packaging/icons/app-icon.ico -Version "${{ steps.ver.outputs.version }}"
+          & packaging/windows/stamp-exe.ps1 -ExePath "$dist/PCPanel.exe" -IconPath packaging/icons/app-icon.ico -Version $env:APP_VERSION
 
       - name: Warn that the build is unsigned
         if: env.SIGNPATH_ENABLED != 'true'
@@ -328,9 +337,11 @@ jobs:
 
       - name: Build installer
         shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-            "/DMyAppVersion=${{ steps.ver.outputs.version }}" `
+            "/DMyAppVersion=$env:APP_VERSION" `
             "/DSourceDir=$(Resolve-Path target/windows-dist)" `
             "/DOutputDir=$(Resolve-Path target)" `
             packaging/windows/pcpanel.iss
@@ -478,7 +489,11 @@ jobs:
         # Bake the build-numbered version (<baseversion>.<run>) into the app so the UI footer reports it
         # instead of the bare ${project.version} (2.0-SNAPSHOT). The Flatpak job reuses this binary, so it
         # inherits the same version. Unit tests are skipped when the metadata step already passed them.
-        run: xvfb-run -a mvn -B package -Pnative -Dquarkus.application.version=${{ steps.ver.outputs.version }} -DskipUnitTests=${{ steps.gen.outcome == 'success' }} ${{ steps.ver.outputs.mvnVersionArgs }} --file pom.xml
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          MVN_VERSION_ARGS: ${{ steps.ver.outputs.mvnVersionArgs }}
+        # MVN_VERSION_ARGS is unquoted because it holds several arguments, or none.
+        run: xvfb-run -a mvn -B package -Pnative "-Dquarkus.application.version=$APP_VERSION" -DskipUnitTests=${{ steps.gen.outcome == 'success' }} $MVN_VERSION_ARGS --file pom.xml
 
       - name: Smoke-test the native binary (boots and serves)
         # Boot the freshly built runner and assert the REST API answers — the same cheap, high-value
@@ -521,15 +536,21 @@ jobs:
       # the copy the .deb / AppImage install. Keeping it out of the tree is what stops a release from
       # touching a versioned file (and therefore from conflicting on every forward merge).
       - name: Stamp AppStream metainfo
-        run: bash packaging/linux/stamp-metainfo.sh "${{ steps.ver.outputs.version }}"
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: bash packaging/linux/stamp-metainfo.sh "$APP_VERSION"
 
       - name: Build .deb
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           exe=$(ls target/*-runner | head -1)
-          bash packaging/linux/build-deb.sh "${{ steps.ver.outputs.version }}" "$exe" target
+          bash packaging/linux/build-deb.sh "$APP_VERSION" "$exe" target
 
       - name: Build AppImage
         env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          ZSYNC_TAG: ${{ steps.chan.outputs.zsyncTag }}
           # Pinned appimagetool release + sha256 (supply-chain integrity: the download is verified
           # against this digest and the step fails on any mismatch). To refresh: pick the release/
           # asset from `gh api repos/AppImage/appimagetool/releases` and copy its `digest` (sha256)
@@ -553,9 +574,9 @@ jobs:
           # PCPanel-*-x86_64.AppImage.zsync next to the output; preRelease uploads it alongside.
           owner="${GITHUB_REPOSITORY%%/*}"
           repo="${GITHUB_REPOSITORY#*/}"
-          export UPDATE_INFO="gh-releases-zsync|${owner}|${repo}|${{ steps.chan.outputs.zsyncTag }}|PCPanel-*-x86_64.AppImage.zsync"
+          export UPDATE_INFO="gh-releases-zsync|${owner}|${repo}|${ZSYNC_TAG}|PCPanel-*-x86_64.AppImage.zsync"
           exe=$(ls target/*-runner | head -1)
-          bash packaging/linux/appimage/build-appimage.sh "${{ steps.ver.outputs.version }}" "$exe" target
+          bash packaging/linux/appimage/build-appimage.sh "$APP_VERSION" "$exe" target
 
       # A stable release reaches snapshot installs too, so it is also published to `latest-snapshot`.
       # The zsync target is baked into the file, which is why that copy has to be built separately: an
@@ -563,15 +584,18 @@ jobs:
       # final build still receive the next snapshot instead of silently becoming stable-channel users.
       - name: Build AppImage for the snapshot channel
         if: steps.chan.outputs.mirrorToSnapshot == 'true'
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}
         run: |
           export APPIMAGETOOL="$PWD/appimagetool"
           export APPIMAGE_EXTRACT_AND_RUN=1
           export ARCH=x86_64
           owner="${GITHUB_REPOSITORY%%/*}"
           repo="${GITHUB_REPOSITORY#*/}"
-          export UPDATE_INFO="gh-releases-zsync|${owner}|${repo}|${{ steps.chan.outputs.snapshotTag }}|PCPanel-*-x86_64.AppImage.zsync"
+          export UPDATE_INFO="gh-releases-zsync|${owner}|${repo}|${SNAPSHOT_TAG}|PCPanel-*-x86_64.AppImage.zsync"
           exe=$(ls target/*-runner | head -1)
-          bash packaging/linux/appimage/build-appimage.sh "${{ steps.ver.outputs.version }}" "$exe" target/snapshot-channel
+          bash packaging/linux/appimage/build-appimage.sh "$APP_VERSION" "$exe" target/snapshot-channel
 
       - name: Store .deb artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -659,6 +683,8 @@ jobs:
           path: native
 
       - name: Stage manifest sources
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euxo pipefail
           # The manifest resolves its `sources: path:` entries relative to its own directory, so stage
@@ -674,7 +700,7 @@ jobs:
           cp packaging/linux/flatpak/kdotool-wrapper.sh "$build/"
           cp packaging/linux/com.getpcpanel.PCPanel.desktop "$build/"
           # Same as the .deb/AppImage job: the <release> entry is derived from the built version.
-          bash packaging/linux/stamp-metainfo.sh "${{ steps.ver.outputs.version }}"
+          bash packaging/linux/stamp-metainfo.sh "$APP_VERSION"
           cp packaging/linux/com.getpcpanel.PCPanel.metainfo.xml "$build/"
           cp packaging/icons/app-icon.png "$build/"
           # kdotool binary + Apache-2.0 license bundled inside the sandbox (see manifest), built by the
@@ -700,10 +726,13 @@ jobs:
           # Signs the repository (see sign-repo.sh); the same condition as the publish step below.
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
           PUBLISHES: ${{ github.repository == 'nvdweem/PCPanel' && steps.chan.outputs.feedsSharedChannel == 'true' }}
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          IS_RELEASE: ${{ steps.chan.outputs.isRelease }}
+          MIRROR_TO_SNAPSHOT: ${{ steps.chan.outputs.mirrorToSnapshot }}
         run: |
           set -euxo pipefail
           channel=snapshot
-          if [ "${{ steps.chan.outputs.isRelease }}" = "true" ]; then channel=stable; fi
+          if [ "$IS_RELEASE" = "true" ]; then channel=stable; fi
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
           # Start from the currently published repo so we don't drop the other channel's ref. A shallow
@@ -733,14 +762,14 @@ jobs:
             --repo=site/repo --default-branch="$channel" \
             builddir flatpak-build/com.getpcpanel.PCPanel.yml
 
-          flatpak build-bundle site/repo "PCPanel-${{ steps.ver.outputs.version }}.flatpak" \
+          flatpak build-bundle site/repo "PCPanel-${APP_VERSION}.flatpak" \
             com.getpcpanel.PCPanel "$channel"
 
           # A release reaches snapshot installs too: copy this build's commits onto the snapshot ref, so
           # an install on that channel moves to the final build and keeps following the channel — the
           # next development build reaches it as usual. The objects are already in the repo, so this
           # deduplicates rather than rebuilding. Covers the .Debug/.Locale refs alongside the app.
-          if [ "${{ steps.chan.outputs.mirrorToSnapshot }}" = "true" ]; then
+          if [ "$MIRROR_TO_SNAPSHOT" = "true" ]; then
             for ref in $(ostree refs --repo=site/repo | grep '/stable$' || true); do
               flatpak build-commit-from --src-repo=site/repo --src-ref="$ref" \
                 site/repo "${ref%/stable}/snapshot"
@@ -859,10 +888,15 @@ jobs:
         # Bake the build-numbered version (<baseversion>.<run>) into the app so the UI footer reports it
         # instead of the bare ${project.version} (2.0-SNAPSHOT). Unit tests are skipped when the metadata
         # step already passed them.
-        run: mvn -B package -Pnative -Dquarkus.application.version=${{ steps.ver.outputs.version }} -DskipUnitTests=${{ steps.gen.outcome == 'success' }} ${{ steps.ver.outputs.mvnVersionArgs }} --file pom.xml
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          MVN_VERSION_ARGS: ${{ steps.ver.outputs.mvnVersionArgs }}
+        run: mvn -B package -Pnative "-Dquarkus.application.version=$APP_VERSION" -DskipUnitTests=${{ steps.gen.outcome == 'success' }} $MVN_VERSION_ARGS --file pom.xml
 
       - name: Assemble .app bundle
         id: assemble
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euxo pipefail
           exe=$(ls target/*-runner | head -1)
@@ -884,8 +918,8 @@ jobs:
             <key>CFBundleName</key><string>PCPanel</string>
             <key>CFBundleDisplayName</key><string>PCPanel</string>
             <key>CFBundleIdentifier</key><string>com.getpcpanel.PCPanel</string>
-            <key>CFBundleVersion</key><string>${{ steps.ver.outputs.version }}</string>
-            <key>CFBundleShortVersionString</key><string>${{ steps.ver.outputs.version }}</string>
+            <key>CFBundleVersion</key><string>${APP_VERSION}</string>
+            <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
             <key>CFBundleExecutable</key><string>PCPanel</string>
             <key>CFBundleIconFile</key><string>PCPanel</string>
             <key>CFBundlePackageType</key><string>APPL</string>
@@ -957,11 +991,13 @@ jobs:
           codesign --display --verbose=4 "$app" || true
 
       - name: Create .dmg
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euxo pipefail
           arch=$(uname -m)   # arm64 or x86_64
           app="target/PCPanel.app"
-          dmg="target/PCPanel-${{ steps.ver.outputs.version }}-${arch}.dmg"
+          dmg="target/PCPanel-${APP_VERSION}-${arch}.dmg"
           # NB: the host volume has plenty of free space — the earlier "hdiutil: create failed - No
           # space left on device" was hdiutil AUTO-SIZING the temporary image from the source folder
           # and coming up just short for the large (signed) runner binary, so the copy overflowed the
@@ -1001,6 +1037,9 @@ jobs:
     # Every build must succeed: Windows, Linux, the Flatpak and macOS. macOS may be skipped by a manual
     # run's skip-macos input, but a failed macOS leg blocks the release like any other.
     if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || needs.buildMac.result == 'skipped') }}
+    # contents: write creates the release with its tag and files, and replaces the rolling ones.
+    permissions:
+      contents: write
     steps:
       - name: Fetch Sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1020,16 +1059,21 @@ jobs:
       #                    points at the newest commit) — `latest-snapshot` for the development line,
       #                    `latest-<branch>` for any other branch.
       - name: Compute release identity
+        env:
+          CHANNEL_IS_RELEASE: ${{ steps.chan.outputs.isRelease }}
+          CHANNEL_IS_NEWEST: ${{ steps.chan.outputs.isNewest }}
+          RELEASE_TAG: ${{ steps.chan.outputs.releaseTag }}
+          SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}
         run: |
-          if [ "${{ steps.chan.outputs.isRelease }}" = "true" ]; then
+          if [ "$CHANNEL_IS_RELEASE" = "true" ]; then
             echo "IS_RELEASE=true" >> "$GITHUB_ENV"
-            echo "TAG_NAME=${{ steps.chan.outputs.releaseTag }}" >> "$GITHUB_ENV"
-            echo "RELEASE_TITLE=${{ steps.chan.outputs.releaseTag }}" >> "$GITHUB_ENV"
-            echo "IS_NEWEST=${{ steps.chan.outputs.isNewest }}" >> "$GITHUB_ENV"
+            echo "TAG_NAME=${RELEASE_TAG}" >> "$GITHUB_ENV"
+            echo "RELEASE_TITLE=${RELEASE_TAG}" >> "$GITHUB_ENV"
+            echo "IS_NEWEST=${CHANNEL_IS_NEWEST}" >> "$GITHUB_ENV"
           else
             base=$(grep -oP '(?<=<project\.baseversion>)[^<]+' pom.xml | head -1)
             echo "IS_RELEASE=false" >> "$GITHUB_ENV"
-            echo "TAG_NAME=${{ steps.chan.outputs.snapshotTag }}" >> "$GITHUB_ENV"
+            echo "TAG_NAME=${SNAPSHOT_TAG}" >> "$GITHUB_ENV"
             echo "RELEASE_TITLE=v${base}-SNAPSHOT Pre-Release (${GITHUB_RUN_NUMBER})" >> "$GITHUB_ENV"
           fi
 
