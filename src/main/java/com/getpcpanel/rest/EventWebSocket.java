@@ -32,6 +32,7 @@ public class EventWebSocket {
     @Inject DeviceHolder deviceHolder;
     @Inject SaveService saveService;
     @Inject EventBroadcaster eventBroadcaster;
+    @Inject LocalHttpGuard localHttpGuard;
     @Inject SessionTokenService sessionTokens;
     @Inject AgentRequests agentRequests;
 
@@ -45,7 +46,7 @@ public class EventWebSocket {
             return;
         }
         var handshake = connection.handshakeRequest();
-        if (!LocalHttpGuard.hostAllowed(handshake.header("Host")) || !LocalHttpGuard.originAllowed(handshake.header("Origin"))) {
+        if (!localHttpGuard.allowed(handshake.header("Host"), handshake.header("Origin"))) {
             log.debug("Rejecting non-local websocket connection {} (Host={}, Origin={})", connection.id(), handshake.header("Host"), handshake.header("Origin"));
             connection.closeAndAwait();
             return;

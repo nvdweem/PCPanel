@@ -927,10 +927,12 @@ layers guard it — a *network-origin* layer and an *authentication* layer.
 
 *Network origin (`LocalHttpGuard`):* `quarkus.http.host=127.0.0.1` keeps other hosts off, and
 `LocalHttpGuard` (a `@Observes Router` Vert.x filter, lowest order) rejects any request whose `Host`
-or `Origin` header is not loopback — defeating DNS rebinding and cross-site WebSocket hijacking from a
-website the user visits. `EventWebSocket.onOpen` re-checks the handshake with the same
-`LocalHttpGuard` helpers. Loopback `Origin` is accepted on any port (so dev's `:4200` Quinoa proxy
-works); absent `Origin` is allowed (non-browser clients) with the `Host` check as the backstop. Toggle
+header is not loopback or whose `Origin` is not the UI's own — defeating DNS rebinding and cross-site
+WebSocket hijacking from a website the user visits. `EventWebSocket.onOpen` re-checks the handshake with the
+same `LocalHttpGuard.allowed`. An `Origin` must be `http`, a loopback host **and** `quarkus.http.port`:
+cookies and `SameSite` ignore the port, so the browser sends the session cookie along with what a page of any
+other local web server asks for. `pcpanel.http.allowed-origin-ports` adds ports (`%dev`: the Angular dev
+server's 4200). An absent `Origin` is allowed (non-browser clients, agents included) with the `Host` check as the backstop. Toggle
 with `pcpanel.http.local-only` (default true). Note this layer allows an *absent* `Origin`, so it is
 mutating-`@GET`s that a website could reach — today safe only because every state-changing endpoint is
 POST/PUT (forces an `Origin`); the session layer below closes that latent CSRF-via-GET trap permanently.
