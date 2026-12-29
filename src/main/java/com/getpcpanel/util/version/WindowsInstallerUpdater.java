@@ -2,6 +2,7 @@ package com.getpcpanel.util.version;
 
 import static com.getpcpanel.util.version.Version.SNAPSHOT_POSTFIX;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -10,22 +11,35 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
+import javax.annotation.Nullable;
+
+import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.SystemUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.util.SharedHttpClient;
 import com.getpcpanel.util.os.ProcessHelper;
+import com.getpcpanel.util.os.ProgramFiles;
 import com.getpcpanel.util.version.Version.SemVer;
 
+import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
@@ -43,6 +57,10 @@ import tools.jackson.databind.ObjectMapper;
  * directory (its {@code AppId} matches), {@code TrayServiceWin} closes the running app on the installer's
  * {@code WM_CLOSE}, and the installer relaunches it via its {@code /UPDATE} {@code [Run]} entry (see
  * {@code packaging/windows/pcpanel.iss}).
+ *
+ * <p>Only an installer that CI signed runs: the release's {@link UpdateManifest} must carry a signature by one of
+ * {@link UpdateSource#TRUSTED_KEYS} and name this release, a version that is no step back and the exact installer. The
+ * checked file stays open ({@link InstallerFile}), so nothing can replace it before it runs.
  */
 @Log4j2
 @ApplicationScoped
@@ -58,6 +76,13 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     static final Set<String> ASSET_HOSTS = Set.of("github.com");
     static final Set<String> DOWNLOAD_HOSTS = Set.of("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com");
     private static final int MAX_REDIRECTS = 5;
+    /** A manifest is a few hundred bytes. */
+    static final int MAX_MANIFEST_BYTES = 64 * 1024;
+    private static final String TEMP_PREFIX = "pcpanel-update-";
+    /** Where an install under Program Files downloads to, inside its own folder. */
+    static final String PROTECTED_FOLDER = "updates";
+    /** After an update the installer still runs when it starts PCPanel again, so its file can't be deleted right away. */
+    private static final Duration CLEANUP_DELAY = Duration.ofMinutes(2);
 
     @Inject ObjectMapper objectMapper;
     @Inject ProcessHelper processes;
@@ -65,6 +90,30 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
 
     @ConfigProperty(name = "pcpanel.version") String version;
     @ConfigProperty(name = "pcpanel.build") int build;
+
+    /** Installers that were started, held open until PCPanel exits: Setup starts its file again when it asks for elevation. */
+    private final List<InstallerFile> started = new ArrayList<>();
+
+    /** The release to install and the addresses of the files it needs; without a manifest those two are null. */
+    record Download(Version release, String installerUrl, @Nullable String manifestUrl, @Nullable String signatureUrl) {
+    }
+
+    /** Opens a release's file for reading, or throws when it can't be had. */
+    @FunctionalInterface
+    interface Assets {
+        InputStream open(URI url) throws IOException, InterruptedException;
+    }
+
+    /** Deletes what earlier updates left in the install folder; the temp folder is Windows' own to clean. */
+    void onStart(@Observes StartupEvent event) {
+        if (!isSupported()) {
+            return;
+        }
+        var leftovers = leftovers(installFolder());
+        if (!leftovers.isEmpty()) {
+            CompletableFuture.delayedExecutor(CLEANUP_DELAY.toSeconds(), TimeUnit.SECONDS).execute(() -> leftovers.forEach(FileUtils::deleteQuietly));
+        }
+    }
 
     /** True only where an unattended installer update can run: a Windows native-image install. */
     public boolean isSupported() {
@@ -74,7 +123,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     /** Download and silently install the newest available release, then restart. */
     @Override
     public AutoUpdateService.UpdateTarget updateToLatest() throws IOException, InterruptedException {
-        return performUpdate(resolveTarget(true));
+        return performUpdate(resolveTarget(true), currentSemVer());
     }
 
     /**
@@ -83,7 +132,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
      */
     @Override
     public AutoUpdateService.UpdateTarget reinstallCurrent() throws IOException, InterruptedException {
-        return performUpdate(resolveTarget(false));
+        return performUpdate(resolveTarget(false), null);
     }
 
     /**
@@ -91,7 +140,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
      * release of the matching type (stable for a release build, including pre-releases for a snapshot);
      * {@code latest=false} chooses the release that matches the currently running version.
      */
-    private AutoUpdateService.UpdateTarget resolveTarget(boolean latest) throws IOException, InterruptedException {
+    private Download resolveTarget(boolean latest) throws IOException, InterruptedException {
         if (!isSupported()) {
             throw new AutoUpdateService.UpdateException("Automatic updates are only available on an installed Windows build.");
         }
@@ -112,11 +161,11 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
                     : "Could not find a release matching the running version (" + versionDisplay() + ") to reinstall.");
         }
 
-        var installerUrl = findInstallerAsset(root, target.id());
+        var installerUrl = findAsset(root, target.id(), name -> SETUP_ASSET.matcher(name).matches());
         if (installerUrl == null) {
             throw new AutoUpdateService.UpdateException("Release " + target.versionDisplay() + " has no Windows installer to download.");
         }
-        return new AutoUpdateService.UpdateTarget(target.versionDisplay(), installerUrl);
+        return new Download(target, installerUrl, findAsset(root, target.id(), UpdateManifest.FILE_NAME::equals), findAsset(root, target.id(), UpdateManifest.SIGNATURE_NAME::equals));
     }
 
     /**
@@ -159,15 +208,14 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
                        .orElse(null);
     }
 
-    /** The {@code browser_download_url} of the setup asset in the release with the given id, or null. */
-    private String findInstallerAsset(JsonNode releasesRoot, int releaseId) {
+    /** The {@code browser_download_url} of the first asset with a matching name in the release with the given id, or null. */
+    private static @Nullable String findAsset(JsonNode releasesRoot, int releaseId, Predicate<String> wanted) {
         for (var release : releasesRoot) {
             if (release.path("id").asInt(0) != releaseId) {
                 continue;
             }
             for (var asset : release.path("assets")) {
-                var name = asset.path("name").asString("");
-                if (SETUP_ASSET.matcher(name).matches()) {
+                if (wanted.test(asset.path("name").asString(""))) {
                     return asset.path("browser_download_url").asString(null);
                 }
             }
@@ -175,33 +223,112 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
         return null;
     }
 
-    private AutoUpdateService.UpdateTarget performUpdate(AutoUpdateService.UpdateTarget target) throws IOException, InterruptedException {
-        var installer = downloadInstaller(URI.create(target.installerUrl()));
-        log.info("Update {} downloaded to {}; launching the silent installer", target.version(), installer);
+    /** {@code running} is the version an update may not go below, or null to reinstall. */
+    private synchronized AutoUpdateService.UpdateTarget performUpdate(Download target, @Nullable SemVer running) throws IOException, InterruptedException {
+        leftovers(installFolder()).forEach(FileUtils::deleteQuietly);
+        var folder = createDownloadFolder(installFolder());
+        InstallerFile installer = null;
+        try {
+            installer = fetchInstaller(target, UpdateSource.TRUSTED_KEYS, running, folder, WindowsInstallerUpdater::openAsset);
+            log.info("Update {} downloaded to {}; launching the silent installer", target.release().versionDisplay(), installer.path());
 
-        var command = StreamEx.of(installer.toString()).append(SILENT_INSTALL_ARGS).toList();
-        // Start detached: the installer must outlive this process, which it closes (WM_CLOSE) and then
-        // relaunches. We do not wait for it.
-        processes.launch(installer.getParent().toFile(), command.toArray(String[]::new));
-        return target;
+            var command = StreamEx.of(installer.path().toString()).append(SILENT_INSTALL_ARGS).toList();
+            // Start detached: the installer must outlive this process, which it closes (WM_CLOSE) and then
+            // relaunches. We do not wait for it.
+            processes.launch(folder.toFile(), command.toArray(String[]::new));
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            IOUtils.closeQuietly(installer);
+            FileUtils.deleteQuietly(folder.toFile());
+            throw e;
+        }
+        started.add(installer);
+        return new AutoUpdateService.UpdateTarget(target.release().versionDisplay(), target.installerUrl());
     }
 
-    private Path downloadInstaller(URI installerUrl) throws IOException, InterruptedException {
-        // Not deleteOnExit: the installer runs from this file and we exit moments later (it closes us), so
-        // deleting it on shutdown could race the installer still reading it. The OS cleans %TEMP% instead.
-        var dir = Files.createTempDirectory("pcpanel-update-");
-        var fileName = installerName(installerUrl);
-        var target = dir.resolve(fileName);
+    /**
+     * Downloads the installer into {@code folder} and returns it open, once it is proven to be the one CI signed for this
+     * release. The manifest comes first, so an update that would be refused anyway is not downloaded. Leaves nothing
+     * behind when it throws.
+     */
+    static InstallerFile fetchInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, Path folder, Assets assets) throws IOException, InterruptedException {
+        var url = URI.create(target.installerUrl());
+        var path = folder.resolve(installerName(url));
+        var expected = trustedKeys.isEmpty() ? null : signedInstaller(target, trustedKeys, running, path.getFileName().toString(), assets);
+        InstallerFile file = null;
+        try {
+            try (var in = assets.open(url); var out = Files.newOutputStream(path)) {
+                // One byte more than expected is enough to see that it is another file.
+                IOUtils.copyLarge(in, out, 0, expected == null ? Long.MAX_VALUE : expected.size() + 1);
+            }
+            file = InstallerFile.open(path);
+            if (expected != null) {
+                file.require(expected);
+            }
+            return file;
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            IOUtils.closeQuietly(file);
+            FileUtils.deleteQuietly(path.toFile());
+            throw e;
+        }
+    }
 
-        var response = openDownload(installerUrl);
+    /** What the release's signed manifest says about the installer called {@code name}. */
+    private static UpdateManifest.Installer signedInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, String name, Assets assets)
+            throws IOException, InterruptedException {
+        if (target.manifestUrl() == null || target.signatureUrl() == null) {
+            throw new AutoUpdateService.UpdateException("Release " + target.release().versionDisplay() + " is not signed for automatic updates. You can download it from the release page.");
+        }
+        var manifest = UpdateManifest.read(readSmall(target.manifestUrl(), assets), readSmall(target.signatureUrl(), assets), trustedKeys);
+        manifest.requireFor(target.release(), running);
+        return manifest.installer(name);
+    }
+
+    private static byte[] readSmall(String url, Assets assets) throws IOException, InterruptedException {
+        try (var in = assets.open(URI.create(url))) {
+            var bytes = in.readNBytes(MAX_MANIFEST_BYTES + 1);
+            if (bytes.length > MAX_MANIFEST_BYTES) {
+                throw new AutoUpdateService.UpdateException("The update's description is too large, so it was not installed.");
+            }
+            return bytes;
+        }
+    }
+
+    /** The folder of the running executable when it is under Program Files, else null. */
+    private static @Nullable Path installFolder() {
+        return ProcessHandle.current().info().command()
+                            .filter(exe -> ProgramFiles.contains(ProgramFiles.folders(), exe))
+                            .map(Path::of).map(Path::getParent).orElse(null);
+    }
+
+    /**
+     * A new folder for one download. Running as administrator from Program Files, that is one inside the install folder, where
+     * only administrators can write: a program without those rights then can't put anything next to an installer that runs
+     * with them. Without administrator rights PCPanel can't write there itself, and uses the temp folder.
+     */
+    static Path createDownloadFolder(@Nullable Path installFolder) throws IOException {
+        if (installFolder != null) {
+            try {
+                return Files.createTempDirectory(Files.createDirectories(installFolder.resolve(PROTECTED_FOLDER)), TEMP_PREFIX);
+            } catch (AccessDeniedException e) {
+                log.debug("Not running as administrator; downloading to the temp folder");
+            }
+        }
+        return Files.createTempDirectory(TEMP_PREFIX);
+    }
+
+    static List<File> leftovers(@Nullable Path installFolder) {
+        var folders = installFolder == null ? null : installFolder.resolve(PROTECTED_FOLDER).toFile().listFiles();
+        return folders == null ? List.of() : List.of(folders);
+    }
+
+    /** The contents of a release's asset. */
+    private static InputStream openAsset(URI url) throws IOException, InterruptedException {
+        var response = openDownload(url);
         if (response.statusCode() / 100 != 2) {
             response.body().close();
-            throw new AutoUpdateService.UpdateException("Downloading the installer failed with HTTP " + response.statusCode() + ".");
+            throw new AutoUpdateService.UpdateException("Downloading the update failed with HTTP " + response.statusCode() + ".");
         }
-        try (var in = response.body()) {
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-        return target;
+        return response.body();
     }
 
     /**
@@ -221,14 +348,14 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
             response.body().close();
             next = checkDownload(next.resolve(location), DOWNLOAD_HOSTS);
         }
-        throw new AutoUpdateService.UpdateException("Downloading the installer was redirected too often.");
+        throw new AutoUpdateService.UpdateException("Downloading the update was redirected too often.");
     }
 
     /** {@code url} when it is HTTPS on one of {@code hosts}; the installer is run, so it comes from nowhere else. */
     static URI checkDownload(URI url, Set<String> hosts) {
         if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || !hosts.contains(url.getHost().toLowerCase(Locale.ROOT))
                 || url.getRawUserInfo() != null || url.getPort() != -1 && url.getPort() != 443) {
-            throw new AutoUpdateService.UpdateException("The installer would come from " + url.getScheme() + "://" + url.getHost() + ", which is not GitHub, so it was not downloaded.");
+            throw new AutoUpdateService.UpdateException("The update would come from " + url.getScheme() + "://" + url.getHost() + ", which is not GitHub, so it was not downloaded.");
         }
         return url;
     }

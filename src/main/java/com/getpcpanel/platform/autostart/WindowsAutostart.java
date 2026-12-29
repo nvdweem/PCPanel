@@ -8,17 +8,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemUtils;
 
 import com.getpcpanel.Main;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
 import com.getpcpanel.util.os.ProcessHelper;
+import com.getpcpanel.util.os.ProgramFiles;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
-import one.util.streamex.StreamEx;
 
 /**
  * The "start with Windows" registration, shared with the installer: the {@code HKCU\...\Run} value named
@@ -69,7 +68,7 @@ public class WindowsAutostart implements Autostart {
     @Inject
     public WindowsAutostart(ProcessHelper processes) {
         this((command, timeout) -> exec(processes, command, timeout), () -> ProcessHandle.current().info().command(),
-                StreamEx.of("ProgramW6432", "ProgramFiles").map(System::getenv).nonNull().toList(), SystemUtils.IS_OS_WINDOWS && isNativeImage());
+                ProgramFiles.folders(), SystemUtils.IS_OS_WINDOWS && isNativeImage());
     }
 
     WindowsAutostart(CommandRunner runner, Supplier<Optional<String>> exePath, List<String> programFiles, boolean platformSupported) {
@@ -128,8 +127,7 @@ public class WindowsAutostart implements Autostart {
 
     /** Whether only administrators can replace the running executable. */
     private boolean isInProgramFiles() {
-        var exe = exePath.get().orElse("");
-        return StreamEx.of(programFiles).anyMatch(dir -> StringUtils.startsWithIgnoreCase(exe, StringUtils.appendIfMissing(dir, "\\")));
+        return ProgramFiles.contains(programFiles, exePath.get().orElse(""));
     }
 
     private boolean runValueExists() {

@@ -13,6 +13,7 @@ import com.getpcpanel.util.os.ConsoleSupport;
 import com.getpcpanel.util.io.FileChecker;
 import com.getpcpanel.util.io.PcPanelRoot;
 import com.getpcpanel.util.tray.mac.MacMenuBar;
+import com.getpcpanel.util.version.UpdateSelfTest;
 
 import io.quarkus.runtime.Quarkus;
 import io.quarkus.runtime.QuarkusApplication;
@@ -41,6 +42,10 @@ public class Main implements QuarkusApplication {
         if (args.length > 0 && PickerMain.ARG.equals(args[0])) {
             // A picker window: this executable started again to show one short list. No Quarkus, no device access.
             PickerMain.main(Arrays.copyOfRange(args, 1, args.length));
+            return;
+        }
+        if (args.length > 0 && UpdateSelfTest.ARG.equals(args[0])) {
+            UpdateSelfTest.main(); // CI asks a built executable whether it can check an update's signature.
             return;
         }
         overrideBakedPathsForNativeImage();

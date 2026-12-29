@@ -125,7 +125,7 @@ public class VersionChecker extends Thread {
      * install), download and silently install it now and let the installer restart the app; otherwise
      * (or if the update could not be started) notify the UI so the user can update manually.
      */
-    private void onNewVersion(Version correctVersion) {
+    void onNewVersion(Version correctVersion) {
         if (save.get().isAutoUpdate() && autoUpdate.isSupported()) {
             var attempt = startupUpdateAttempt(correctVersion);
             if (attempt.equals(readLastStartupUpdate())) {

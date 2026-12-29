@@ -135,6 +135,10 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "/postinstall"; Description: "Lau
 Filename: "{app}\{#MyAppExeName}"; Parameters: "/updated"; \
     Flags: nowait runasoriginaluser; Check: WantsUpdateRelaunch
 
+[UninstallDelete]
+; Installers the in-app updater downloads when it runs as administrator (WindowsInstallerUpdater).
+Type: filesandordirs; Name: "{app}\updates"
+
 [UninstallRun]
 ; Make sure a running instance is stopped before files are removed.
 Filename: "{cmd}"; Parameters: "/C taskkill /IM ""{#MyAppExeName}"" /F"; \
