@@ -740,12 +740,13 @@ public class AgentTools {
     }
 
     @Tool(name = "export_setup", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "A profile as a setup, to put on another device of the same kind or in another PCPanel with import_setup. Passwords and keys are left out; review names what was.")
+            description = "A profile as a setup, to put on another device of the same kind or in another PCPanel with import_setup. Passwords, keys and the text an action types or copies are left out, "
+                          + "and such an action's 'hidden' names the fields that lack something; import_setup adds it without them, for the user to fill in. review names what runs things.")
     ToolResponse exportSetup(@ToolArg(description = PROFILE, required = false) String profile, @ToolArg(description = DEVICE, required = false) String device) {
         return answer(agent -> {
             var place = places.find(device, profile);
             var name = place.profile().getName();
-            var export = setups.export(place.serial(), new SetupExportRequest(name, name, null, null, true, true));
+            var export = setups.exportForAgent(place.serial(), new SetupExportRequest(name, name, null, null, true, true));
             try {
                 var result = mapper.createObjectNode();
                 result.set("setup", mapper.readTree(export.json()));

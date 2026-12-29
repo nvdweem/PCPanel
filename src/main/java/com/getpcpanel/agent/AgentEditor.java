@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -373,6 +374,7 @@ public class AgentEditor {
         } catch (SetupException e) {
             throw new AgentException(e.getMessage());
         }
+        var lacking = lacking(setup, preview.skipped());
         var runs = text.addedRuns(mapper.createObjectNode(), setup);
         if (runs.isEmpty()) {
             runs = preview.runs();
@@ -382,7 +384,8 @@ public class AgentEditor {
                 var profile = setups.apply(serial, json, true);
                 broadcaster.resend(serial);
                 settingsChanged.fire(new AgentChangedSettingsEvent()); // it may bring curves
-                return "Made profile " + profile.getName() + (preview.skipped().isEmpty() ? "" : "; left out, as this device lacks it: " + String.join(", ", preview.skipped()));
+                return "Made profile " + profile.getName() + (preview.skipped().isEmpty() ? "" : "; left out, as this device lacks it: " + String.join(", ", preview.skipped()))
+                       + (lacking.isEmpty() ? "" : "; without what was hidden from you, which the user has to fill in: " + String.join(", ", lacking));
             } catch (SetupException e) {
                 throw new AgentException(e.getMessage());
             }
@@ -391,6 +394,19 @@ public class AgentEditor {
             return apply.get();
         }
         return new Change(ASKED, requests.hold(agent, door.agentId(), "Add profile " + preview.name() + " from a setup", runs, () -> apply.get().result()));
+    }
+
+    /** The controls of a setup whose actions lack what {@code export_setup} hid, each with those fields' names. */
+    private static List<String> lacking(ObjectNode setup, List<String> skipped) {
+        var result = new ArrayList<String>();
+        setup.path("controls").properties().forEach(control -> {
+            var fields = new LinkedHashSet<String>();
+            control.getValue().findValues(ActionText.HIDDEN).forEach(names -> names.forEach(name -> fields.add(name.asString(""))));
+            if (!fields.isEmpty() && !skipped.contains(control.getKey())) {
+                result.add(control.getKey() + " (" + String.join(", ", fields) + ")");
+            }
+        });
+        return result;
     }
 
     private void write(Map<SlotRef, ObjectNode> slots) {

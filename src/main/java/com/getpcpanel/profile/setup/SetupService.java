@@ -60,12 +60,21 @@ public class SetupService {
     }
 
     public SetupExport export(String serial, SetupExportRequest request) {
+        return export(serial, request, false);
+    }
+
+    /** As {@link #export}, without what an agent never sees of an action. */
+    public SetupExport exportForAgent(String serial, SetupExportRequest request) {
+        return export(serial, request, true);
+    }
+
+    private SetupExport export(String serial, SetupExportRequest request, boolean hideSecrets) {
         var deviceSave = deviceSave(serial);
         var profile = deviceSave.getProfile(request.profile()).orElseThrow(() -> new NotFoundException("Profile not found: " + request.profile()));
         var names = new HashMap<String, String>();
         sndCtrl.devices().forEach(d -> names.put(d.id(), d.name()));
         var options = new SetupExporter.Options(StringUtils.defaultIfBlank(request.name(), profile.getName()), request.author(), request.description(),
-                request.keepDiscord(), saveService.get().getCurves(), lines(deviceSave, profile, request.keepNotifications()));
+                request.keepDiscord(), saveService.get().getCurves(), lines(deviceSave, profile, request.keepNotifications()), hideSecrets);
         return new SetupExporter(mapper, references()).export(descriptor(deviceSave), profile, options, names::get);
     }
 

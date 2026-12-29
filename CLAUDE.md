@@ -471,7 +471,7 @@ Home Assistant server ids, writes Windows endpoint ids as the device's name, and
 channel unless they are kept (a blank Discord target means "yourself"). `SetupImporter` treats a setup as untrusted: 512 KiB,
 format and target checked, every `_type` must be a registered command (Jackson alone tolerates unknown ones), controls the
 device lacks skipped, and actions that run things on the PC (`RunsThings`) listed, with what they send, type or run, for a
-confirm (`?confirmed=true`). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
+confirm (`?confirmed=true`). An agent's export (`SetupService.exportForAgent`) also lacks what `CommandSecrets` hides, review lines included, each such action naming the fields in `hidden`; the importer drops `hidden`, leaving those values empty (the user's own export keeps them). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
 is still one; a bare class name is no action id and is refused. Audio devices named in a setup become the id of the
 connected device of that name on apply. A relative control of kind `wheel` turns endlessly (its position wraps) unless it was
 seeded from a level it shows (a volume), `encoder` stops at its ends; *Step actions* treats a jump over three quarters of the range as a wrap.
@@ -1002,8 +1002,9 @@ the agent on the login page it opens.
 - `use_control` (`AgentSimulator`) presses, holds or turns a control through the device's own input events, so banks, the base
   layer, hold and double press count, and answers with the actions that started. It needs *Run actions* too, and a control
   whose actions are in `RunsThings` waits for the user (`AgentRequests.run`), then runs in the profile and bank in use when the
-  agent asked, else not at all. The user can let one agent do exactly the same again, by its text and what it runs, until
-  PCPanel closes (`AgentRequests.Grant`, in memory). `AgentSilence` adds, there and for `run_action`, which
+  agent asked, else not at all. The user can let one agent do exactly the same again (the actions whole, the device, profile,
+  bank, control and level) until PCPanel closes (`AgentRequests.Grant`, in memory). Requests belong to an agent's id, never
+  its name. `AgentSilence` adds, there and for `run_action`, which
   apps an *App volume* or *App mute* found no sound of, as those do nothing to a silent app.
 - An answer that renders templates first calls `MediaPlayback.awaitFirstRead`, as the players are only read from the first ask on, and
   goes through `TemplateService.preview`, which waits for what a namespace is asked for the first time (`TemplateNamespace.awaitAsked`).
@@ -1030,9 +1031,11 @@ the agent on the login page it opens.
 - **An action that runs things on this PC** (`profile/setup/RunsThings`, shared with importing a setup) is never saved
   right away: `ActionText.addedRuns` compares a slot before and after, nested actions included, and any such action that is
   new, changed or moved elsewhere makes the change wait (`AgentRequests.hold`) with the full text of what runs. Once allowed
-  it is made only if the slot is still as it was. A new command that runs or sends something belongs in `RunsThings.IDS`.
+  it is made only if the slot is still as it was. A new command that runs or sends something belongs in `RunsThings.IDS`,
+  with a description that says every id and field that decides what happens (a name an agent can set only beside it).
+  `RunsThings.visible` keeps blank space, line breaks and unseen characters from pushing any of it out of sight.
 - **Agents never see credentials:** `CommandSecrets.hide` blanks them per action (as setups do, and text a keystroke or the
-  clipboard holds), names the fields in `hidden`, and such a field can't be changed. Settings of integrations have no tool.
+  clipboard holds), names the fields in `hidden`, and such a field can't be changed; `export_setup` hides the same. Settings of integrations have no tool.
 
 **Integrations (`integration/*` — command-providing features only):** the external connectors
 `integration/obs/` (OBS websocket), `voicemeeter/` (JNA), `wavelink/` + `dev/niels/wavelink/` (Elgato

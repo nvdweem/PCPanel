@@ -611,6 +611,19 @@ class AgentEditorTest {
     }
 
     @Test
+    void aSetupLackingWhatWasHiddenSaysWhatToFillIn() {
+        when(setups.preview(any(), any())).thenReturn(new SetupPreview("Work", null, null, 1, List.of(), List.of(), 0));
+        when(setups.apply(any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(call -> new Profile("Work", DeviceType.PCPANEL_PRO));
+        var setup = json("{'controls':{'knob0':{'press':{'commands':[{'_type':'keyboard.keystroke','type':'TEXT','hidden':['text']}],'type':'allAtOnce'}}}}");
+
+        var change = sut.importSetup(AGENT, "pro", setup);
+        requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
+
+        var outcome = requests.outcome(AGENT, change.request()).message();
+        assertTrue(outcome.contains("knob0 (text)"), outcome);
+    }
+
+    @Test
     void tellsWhatACurveGives() {
         assertTrue(sut.saveCurve(new CurveDefinition("mine", "Mine", com.getpcpanel.profile.dto.CurveMode.amount, 0, null)).result().contains("25% at 25%, 50% at 50%, 75% at 75%"));
     }

@@ -189,6 +189,7 @@ public class SetupImporter {
             }
         }
         references.toIndices(controls, ids::indexOf).forEach(id -> skipped.add("an action naming " + id));
+        blankHidden(controls);
         checkTypes(controls);
         controls.properties().forEach(entry -> checkReadable(entry.getValue()));
         var runs = new ArrayList<String>();
@@ -274,6 +275,17 @@ public class SetupImporter {
             throw new SetupException("This setup uses an action this version doesn't know: " + object.path("_type").asString(""));
         }
         node.forEach(this::checkTypes);
+    }
+
+    /** An agent's copy of a setup names what it lacks: that stays empty, the text to type or copy included. */
+    private static void blankHidden(JsonNode node) {
+        if (node instanceof ObjectNode object && object.has("_type")) {
+            var hidden = object.remove(SetupExporter.HIDDEN);
+            if (hidden != null && !object.has("text") && hidden.valueStream().anyMatch(name -> "text".equals(name.asString("")))) {
+                object.put("text", "");
+            }
+        }
+        node.forEach(SetupImporter::blankHidden);
     }
 
     private static String text(JsonNode node, String field) {
