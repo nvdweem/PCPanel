@@ -361,6 +361,9 @@ The control page tells its own saves coming back over the socket from changes ma
 an agent or another window has since replaced, and a command's `buildEmpty` must hold every value the backend writes for it that isn't
 null, `""` or `false`.
 
+The UI loads nothing from other hosts: its fonts are `public/fonts/` (`fonts.css` and the woff2 files, with their OFL
+licenses), so a new weight or family is added there.
+
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every
 `httpResource` is wrapped in `safeResource` (`services/safe-resource.ts`), because a bare `value()` throws while the
