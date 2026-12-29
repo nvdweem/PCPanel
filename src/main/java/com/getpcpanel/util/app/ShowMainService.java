@@ -16,6 +16,7 @@ import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.rest.auth.SessionTokenService;
 import com.getpcpanel.util.os.ProcessHelper;
+import com.getpcpanel.util.os.WindowsTools;
 
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -121,8 +122,8 @@ public class ShowMainService {
             String[] command;
             if (SystemUtils.IS_OS_WINDOWS) {
                 command = isFolder
-                        ? new String[] { "explorer", target }
-                        : new String[] { "rundll32", "url.dll,FileProtocolHandler", target };
+                        ? new String[] { WindowsTools.path("explorer.exe"), target }
+                        : new String[] { WindowsTools.path("rundll32.exe"), "url.dll,FileProtocolHandler", target };
             } else if (SystemUtils.IS_OS_MAC) {
                 command = new String[] { "open", target };
             } else {

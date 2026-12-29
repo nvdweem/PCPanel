@@ -28,6 +28,7 @@ import com.getpcpanel.util.LogSafe;
 import com.getpcpanel.util.Util;
 import com.getpcpanel.util.os.FlatpakHost;
 import com.getpcpanel.util.os.ProcessHelper;
+import com.getpcpanel.util.os.WindowsTools;
 import com.sun.jna.platform.win32.Shell32;
 import com.sun.jna.platform.win32.WinUser;
 
@@ -262,7 +263,9 @@ public abstract class IPlatformCommand {
                     // full command line with arguments the user typed. The shell is doing real work here
                     // (PATH lookup, argument parsing, ShellExecute of URLs, the user's pipes and &&), so it
                     // stays; template output in it is encoded so the shell reads it as text (CommandLine).
-                    processes.launch(ProcessHelper.splitCommandLine("cmd.exe /c \"" + CommandLine.cmdLine(command) + "\""));
+                    var argv = ProcessHelper.splitCommandLine("cmd.exe /c \"" + CommandLine.cmdLine(command) + "\"");
+                    argv[0] = WindowsTools.path("cmd.exe"); // after the split, which would cut a path at its spaces
+                    processes.launch(argv);
                 }
             } catch (IOException e) {
                 log.error("Unable to run {}", LogSafe.program(shortcut), e);
@@ -292,7 +295,7 @@ public abstract class IPlatformCommand {
             var toKill = stripFile(FOCUS.equals(process) ? sndCtrl.getFocusApplication() : process);
             try {
                 // taskkill.exe is a real executable — run it directly instead of via cmd.exe.
-                processes.launch("taskkill", "/IM", toKill, "/F");
+                processes.launch(WindowsTools.path("taskkill.exe"), "/IM", toKill, "/F");
             } catch (IOException e) {
                 log.error("Unable to end '{}'", toKill, e);
             }
@@ -307,7 +310,7 @@ public abstract class IPlatformCommand {
         }
 
         static List<String> directoryArgv(File dir) {
-            return List.of("explorer.exe", dir.getAbsolutePath());
+            return List.of(WindowsTools.path("explorer.exe"), dir.getAbsolutePath());
         }
 
         static List<String> executableArgv(File exe) {

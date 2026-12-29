@@ -14,6 +14,7 @@ import com.getpcpanel.Main;
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
 import com.getpcpanel.util.os.ProcessHelper;
 import com.getpcpanel.util.os.ProgramFiles;
+import com.getpcpanel.util.os.WindowsTools;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -109,7 +110,7 @@ public class WindowsAutostart implements Autostart {
             runPowerShell(script, COMMAND_TIMEOUT);
             log.info("Registered PCPanel to start with Windows: {}", value);
         } else if (runValueExists()) {
-            run(List.of("reg.exe", "delete", RUN_KEY, "/v", NAME, "/f"));
+            run(List.of(WindowsTools.path("reg.exe"), "delete", RUN_KEY, "/v", NAME, "/f"));
             log.info("Removed the start-with-Windows registration");
         }
         if (runValueExists() != enabled) {
@@ -131,16 +132,16 @@ public class WindowsAutostart implements Autostart {
     }
 
     private boolean runValueExists() {
-        return run(List.of("reg.exe", "query", RUN_KEY, "/v", NAME)) == 0;
+        return run(List.of(WindowsTools.path("reg.exe"), "query", RUN_KEY, "/v", NAME)) == 0;
     }
 
     private boolean elevatedTaskExists() {
-        return run(List.of("schtasks.exe", "/Query", "/TN", NAME)) == 0;
+        return run(List.of(WindowsTools.path("schtasks.exe"), "/Query", "/TN", NAME)) == 0;
     }
 
     private void runPowerShell(String script, Duration timeout) {
         var encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
-        run(List.of("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded), timeout);
+        run(List.of(WindowsTools.path("powershell.exe"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded), timeout);
     }
 
     private int run(List<String> command) {

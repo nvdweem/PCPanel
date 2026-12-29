@@ -21,6 +21,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.platform.WindowsBuild;
 import com.getpcpanel.util.os.ProcessHelper;
+import com.getpcpanel.util.os.WindowsTools;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -80,7 +81,7 @@ public class WindowsInstalledApps implements InstalledAppScanner {
     private List<InstalledApp> storeApps() {
         try {
             var script = Base64.getEncoder().encodeToString(STORE_APPS_SCRIPT.getBytes(StandardCharsets.UTF_16LE));
-            var result = processes.run(Duration.ofSeconds(30), "powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", script);
+            var result = processes.run(Duration.ofSeconds(30), WindowsTools.path("powershell.exe"), "-NoProfile", "-NonInteractive", "-EncodedCommand", script);
             if (!result.succeeded()) {
                 log.debug("Unable to list the Store apps: {}", result.stderr());
                 return List.of();

@@ -1432,6 +1432,8 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
   The child inherits the environment unchanged unless the caller passes a map — pass
   `ProcessHelper.PARSEABLE_OUTPUT` (`LC_ALL=C`) only when the output is parsed, so a launched program keeps the
   user's locale. Tests redirect commands by overriding the protected `builder()` (see `FakeProcess`).
+  Windows' own programs (`reg.exe`, `cmd.exe`, PowerShell and the like) are started by full path (`util/os/WindowsTools`),
+  never by a bare name.
 - **An external app's client is a library in `dev.niels.<app>` (the Sonar client, by its contributor's choice, in
   `re.walk.sonar`); how PCPanel uses it lives in
   `com.getpcpanel.integration.<app>`.** The library half is the protocol client and its model, plain Java

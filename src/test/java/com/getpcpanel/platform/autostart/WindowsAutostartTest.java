@@ -36,8 +36,10 @@ class WindowsAutostartTest {
 
         @Override
         public int run(List<String> command, Duration timeout) {
-            commands.add(command);
-            var exe = command.getFirst();
+            var exe = name(command);
+            var named = new ArrayList<>(command);
+            named.set(0, exe);
+            commands.add(named);
             return switch (exe) {
                 case "reg.exe" -> switch (command.get(1)) {
                     case "query" -> runValue ? 0 : 1;
@@ -55,6 +57,11 @@ class WindowsAutostartTest {
                 }
                 default -> 2;
             };
+        }
+
+        /** The program's name: on Windows it is started by its full path. */
+        static String name(List<String> command) {
+            return command.getFirst().substring(command.getFirst().lastIndexOf('\\') + 1);
         }
 
         static String script(List<String> command) {
@@ -187,7 +194,7 @@ class WindowsAutostartTest {
             @Override
             public int run(List<String> command, Duration timeout) {
                 var code = super.run(command, timeout);
-                if (command.getFirst().equals("powershell.exe")) {
+                if (name(command).equals("powershell.exe")) {
                     runValue = false; // the value never appeared
                 }
                 return code;

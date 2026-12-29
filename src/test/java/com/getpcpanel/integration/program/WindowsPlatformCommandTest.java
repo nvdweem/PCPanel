@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.integration.program.IPlatformCommand.WindowsPlatformCommand;
+import com.getpcpanel.util.os.WindowsTools;
 
 class WindowsPlatformCommandTest {
 
@@ -42,6 +43,6 @@ class WindowsPlatformCommandTest {
     @Test
     void directoryArgvOpensExplorerWithTheRawPath() {
         var dir = new File("C:\\some & dir");
-        assertEquals(List.of("explorer.exe", dir.getAbsolutePath()), WindowsPlatformCommand.directoryArgv(dir));
+        assertEquals(List.of(WindowsTools.path("explorer.exe"), dir.getAbsolutePath()), WindowsPlatformCommand.directoryArgv(dir));
     }
 }
