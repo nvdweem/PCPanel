@@ -904,6 +904,9 @@ then strips from the URL. Two rules to keep:
   is redacted despite not being named like a credential. `ProfileRedactionTest` forces every string
   reachable from the settings side of `Save` to be classified (redacted, or listed as reviewed), so a
   new integration field cannot ship unclassified; it also fails on a stale allowlist entry.
+  Actions hold secrets in free text, so every node with a `_type` also goes through `CommandSecrets.hide`
+  (profiles, banks, nested actions, focus overrides). The issue URL and `report.md` show a device serial's last
+  four characters only; the bundle's configuration and logs keep it, since it ties them together.
 - **The HTTP access log (`${pcpanel.root}/logs/access.log`, its own file so it cannot evict the
   application log) records query strings and is offered as a report attachment.** Any endpoint taking a
   secret in its query must therefore be in `quarkus.http.access-log.exclude-pattern` — today

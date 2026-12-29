@@ -43,6 +43,7 @@ import tools.jackson.databind.ObjectMapper;
 public class BugReportService {
     static final String REPORTS_DIR = "reports";
     static final int KEEP_REPORTS = 5;
+    private static final int SERIAL_SHOWN = 4;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     @Inject FileUtil fileUtil;
@@ -123,9 +124,18 @@ public class BugReportService {
         if (StringUtils.isBlank(serial)) {
             return "";
         }
+        var masked = maskSerial(serial);
         return devices.getDevice(serial)
-                      .map(d -> d.descriptor().displayName() + " (" + serial + ")")
-                      .orElse(serial);
+                      .map(d -> d.descriptor().displayName() + " (" + masked + ")")
+                      .orElse(masked);
+    }
+
+    /**
+     * The device label goes into the public issue, which gets only the last four characters: enough to tell devices
+     * apart. The bundle's configuration and logs keep the full serial, which is what ties them together.
+     */
+    static String maskSerial(String serial) {
+        return serial.length() <= SERIAL_SHOWN ? serial : "*" + serial.substring(serial.length() - SERIAL_SHOWN);
     }
 
     private String reportMarkdown(BugReportRequest request, String deviceLabel, String version, String os) {
