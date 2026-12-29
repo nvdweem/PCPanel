@@ -10,11 +10,11 @@ import java.nio.file.Path;
 import java.time.Duration;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.PngDecoder;
@@ -30,28 +30,28 @@ import com.sun.jna.Function;
 @EnabledOnOs(OS.MAC)
 @EnabledIfSystemProperty(named = "pcpanel.overlaytest", matches = "true")
 class MacOverlayDesktopTest {
-    private static final Path SHOTS = Path.of("target", "overlay-desktop");
     private static final int MAGENTA = 0xFFFF00FF;
     private static final int MOUSE_DOWN = 1;
     private static final int MOUSE_UP = 2;
     private static final int MOUSE_MOVED = 5;
 
     private final ProcessHelper processes = new ProcessHelper();
+    private Path shots;
     private Process app;
     private int screenWidth;
     private int screenHeight;
 
-    @BeforeEach
-    void start() throws Exception {
-        Files.createDirectories(SHOTS);
+    private void start(boolean mainOnFirstThread) throws Exception {
+        shots = Path.of("target", "overlay-desktop", mainOnFirstThread ? "main on the first thread" : "main on another thread");
+        Files.createDirectories(shots);
         var classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        app = processes.startInteractive(SHOTS.resolve("app.log").toFile(), Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "--enable-native-access=ALL-UNNAMED", "-XstartOnFirstThread", "-cp", classPath, MacOverlayApp.class.getName());
+        app = processes.startInteractive(shots.resolve("app.log").toFile(), Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "--enable-native-access=ALL-UNNAMED", mainOnFirstThread ? "-XstartOnFirstThread" : "-Xshare:auto", "-cp", classPath, MacOverlayApp.class.getName());
         var display = Function.getFunction("CoreGraphics", "CGMainDisplayID").invokeInt(new Object[0]);
         screenWidth = (int) Function.getFunction("CoreGraphics", "CGDisplayPixelsWide").invokeLong(new Object[] { display });
         screenHeight = (int) Function.getFunction("CoreGraphics", "CGDisplayPixelsHigh").invokeLong(new Object[] { display });
 
-        var file = SHOTS.resolve("under the overlay.txt");
+        var file = shots.resolve("under the overlay.txt");
         Files.writeString(file, "under the overlay\n".repeat(80));
         run("open", "-F", "-a", "TextEdit", file.toAbsolutePath().toString());
         await("TextEdit's window", () -> script("tell application \"System Events\" to tell process \"TextEdit\" to count windows").equals("1"));
@@ -69,8 +69,11 @@ class MacOverlayDesktopTest {
         await("TextEdit to end", () -> processes.run(Duration.ofSeconds(20), "pgrep", "-x", "TextEdit").exitCode() != 0); // macOS opens nothing in an app that is ending
     }
 
-    @Test
-    void showsAboveEverythingWithoutGettingInTheWay() throws Exception {
+    /** The JVM without {@code -XstartOnFirstThread} runs {@code main} on another thread, as a native image of Liberica NIK does. */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void showsAboveEverythingWithoutGettingInTheWay(boolean mainOnFirstThread) throws Exception {
+        start(mainOnFirstThread);
         front("TextEdit");
         show("over a window");
         assertEquals("TextEdit", front(), "the focus stays");
@@ -108,7 +111,7 @@ class MacOverlayDesktopTest {
 
     /** Whether the bottom corners of the overlay are where they belong; what is just outside them must not be the overlay. */
     private boolean visible(String name) throws Exception {
-        var file = SHOTS.resolve(name + ".png");
+        var file = shots.resolve(name + ".png");
         run("screencapture", "-x", file.toString());
         var screen = PngDecoder.decode(Files.readAllBytes(file));
         assertNotNull(screen, "a screenshot");

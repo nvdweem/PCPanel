@@ -23,9 +23,10 @@ import lombok.extern.log4j.Log4j2;
  * The macOS menu bar icon ({@code NSStatusItem}), with the tray menu's actions.
  *
  * <p>AppKit only runs on the process's first thread, which Quarkus hands to {@code Main.run()} once the app has
- * started. {@link #init()} (from {@code TrayInitializer} at startup) therefore only asks for the icon, and
- * {@link #runOnMainThread()} sets it up and runs AppKit's event loop there until Quarkus is asked to exit; the app
- * then shuts down as it does without the icon.
+ * started, or which waits in a run loop meanwhile when the native image runs {@code main} on a thread of its own
+ * ({@link MacMainThread#hold}). {@link #init()} (from {@code TrayInitializer} at startup) therefore only asks for the
+ * icon, and {@link #runOnMainThread()} sets it up and runs AppKit's event loop there until Quarkus is asked to exit; the
+ * app then shuts down as it does without the icon.
  *
  * <p>Once the app has an application object, macOS delivers a second launch from Finder, Spotlight or the Dock to it
  * as a <em>reopen</em> rather than starting a process, so the reopen opens the UI just as a second process would
@@ -52,17 +53,29 @@ public class MacMenuBar implements ITrayService, MacAppKit.Handler {
     }
 
     /**
-     * Runs the menu bar icon on the calling thread until Quarkus is asked to exit. Returns {@code false} at once, with
+     * Runs the menu bar icon on the process's first thread until Quarkus is asked to exit. Returns {@code false} at once, with
      * nothing changed, when the icon is not wanted or AppKit cannot run here; the caller then waits for exit itself.
      */
     public boolean runOnMainThread() {
         if (!wanted) {
             return false;
         }
-        if (!MacAppKit.isMainThread()) {
+        if (!MacMainThread.isCurrent() && !"runtime".equals(System.getProperty("org.graalvm.nativeimage.imagecode"))) {
             log.info("No menu bar icon: AppKit needs the process's first thread (the JVM needs -XstartOnFirstThread)");
             return false;
         }
+        try {
+            return MacMainThread.hold(this::runHere);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (IllegalStateException e) {
+            log.warn("No menu bar icon", e);
+            return false;
+        }
+    }
+
+    private boolean runHere() {
         try {
             // Started first: only this watcher ends the event loop, so without it the app must not run the loop.
             // Stopping a loop that never started does nothing.

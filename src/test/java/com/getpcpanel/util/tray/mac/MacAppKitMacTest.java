@@ -40,7 +40,7 @@ class MacAppKitMacTest {
         assertEquals(List.of(3), tags);
         assertEquals(List.of("terminate"), events);
         assertEquals(2, Pointer.nativeValue(reply)); // NSTerminateLater
-        assertFalse(MacAppKit.isMainThread());
+        assertFalse(MacMainThread.isCurrent());
     }
 
     @Test

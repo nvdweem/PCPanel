@@ -18,7 +18,7 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * AppKit over the Objective-C runtime, for the menu bar icon: the application object, its delegate, the event loop
- * and the status item. Every AppKit call here must run on the process's first thread ({@link #isMainThread()}).
+ * and the status item. Every AppKit call here must run on the process's first thread ({@link MacMainThread}).
  *
  * <p>The native image does not link AppKit, so {@link #start} loads it before looking up any class; without that
  * {@code objc_getClass("NSApplication")} is {@code nil} and every message to it silently does nothing.
@@ -93,12 +93,6 @@ final class MacAppKit {
         void objc_autoreleasePoolPop(Pointer pool);
     }
 
-    interface LibSystem extends Library {
-        LibSystem INSTANCE = Native.load("System", LibSystem.class);
-
-        int pthread_main_np();
-    }
-
     interface CoreFoundation extends Library {
         CoreFoundation INSTANCE = Native.load("CoreFoundation", CoreFoundation.class);
 
@@ -133,11 +127,6 @@ final class MacAppKit {
     private static @Nullable Pointer runLoopMode;
 
     private MacAppKit() {
-    }
-
-    /** Whether the calling thread is the process's first thread, the only one AppKit runs on. */
-    static boolean isMainThread() {
-        return LibSystem.INSTANCE.pthread_main_np() == 1;
     }
 
     /**

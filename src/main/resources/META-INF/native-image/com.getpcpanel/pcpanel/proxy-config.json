@@ -52,7 +52,6 @@
   {"interfaces": ["com.getpcpanel.sleepdetection.MacPowerLib$CoreGraphics"]},
   {"interfaces": ["com.getpcpanel.integration.volume.platform.osx.ObjcFoundation$ObjcLib"]},
   {"interfaces": ["com.getpcpanel.util.tray.mac.MacAppKit$Objc"]},
-  {"interfaces": ["com.getpcpanel.util.tray.mac.MacAppKit$LibSystem"]},
   {"interfaces": ["com.getpcpanel.util.tray.mac.MacAppKit$CoreFoundation"]},
   {"interfaces": ["com.sun.jna.platform.mac.CoreFoundation"]},
   {"interfaces": ["com.getpcpanel.integration.keyboard.platform.osx.OsxKeyboard$CoreGraphics"]},

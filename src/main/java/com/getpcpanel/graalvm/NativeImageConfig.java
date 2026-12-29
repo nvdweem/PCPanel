@@ -685,6 +685,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         "com.getpcpanel.util.tray.mac.MacAppKit$ReopenImp",
         "com.getpcpanel.util.tray.mac.MacAppKit$TerminateImp",
         // and when it runs what another thread handed to the main one.
+        "com.getpcpanel.util.tray.mac.MacMainThread$TimerFired",
         "com.getpcpanel.util.tray.mac.MacMainThread$Work",
 
         // JNA reflects the by-value NSPoint fields and constructor for media-key events.

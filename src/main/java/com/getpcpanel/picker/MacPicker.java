@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.util.tray.mac.MacMainThread;
 import com.sun.jna.Callback;
 import com.sun.jna.Function;
 import com.sun.jna.Memory;
@@ -18,8 +19,7 @@ import com.sun.jna.Pointer;
  * Cancel button, built from stock controls laid out by a stack view. The highlighted row is the window's default
  * button (Return chooses it), a click chooses any row, Esc cancels.
  *
- * <p>AppKit runs on the process's first thread, which is the one that calls {@link #run} (the native executable's
- * main thread; on the JVM the application starts this process with {@code -XstartOnFirstThread}). The window is driven
+ * <p>AppKit runs on the process's first thread, so {@link #run} does its work there ({@link MacMainThread#hold}). The window is driven
  * by its own short event loop, which also picks up the commands other threads leave in fields.
  *
  * <p>Every call goes through {@code objc_msgSend} with pointer, integer and floating-point arguments only, so no
@@ -69,11 +69,16 @@ final class MacPicker implements PickerBackend {
 
     @Override
     public int run(PickerModel model, PickerListener listener) {
-        this.listener = listener;
-        if (Function.getFunction("System", "pthread_main_np").invokeInt(new Object[0]) != 1) {
-            PickerMain.log("AppKit needs the process's first thread");
+        try {
+            return MacMainThread.hold(() -> runHere(model, listener));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             return PickerMain.EXIT_UNAVAILABLE;
         }
+    }
+
+    private int runHere(PickerModel model, PickerListener listener) {
+        this.listener = listener;
         NativeLibrary.getInstance("AppKit");
         var mode = NativeLibrary.getInstance("Foundation").getGlobalVariableAddress("NSDefaultRunLoopMode").getPointer(0);
         var app = msg(cls("NSApplication"), "sharedApplication");

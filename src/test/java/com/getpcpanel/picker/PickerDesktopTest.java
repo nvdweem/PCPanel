@@ -152,7 +152,7 @@ class PickerDesktopTest {
         for (var line : PickerProtocol.encode(model)) {
             send(line);
         }
-        Thread.sleep(3000); // the window comes up; a JVM picker starts slowly
+        desktop.awaitWindow(this);
         assertTrue(picker.isAlive(), () -> "The picker exited at once (status " + picker.exitValue() + "): " + readLog());
     }
 
@@ -230,6 +230,11 @@ class PickerDesktopTest {
     }
 
     private interface Desktop {
+        /** Waits until the picker's window is there. */
+        default void awaitWindow(PickerDesktopTest test) throws Exception {
+            Thread.sleep(3000); // a JVM picker starts slowly
+        }
+
         /** Brings the picker window to the front, so keys reach it. */
         void focus(PickerDesktopTest test) throws Exception;
 
@@ -315,6 +320,15 @@ class PickerDesktopTest {
     }
 
     private static final class MacDesktop implements Desktop {
+        @Override
+        public void awaitWindow(PickerDesktopTest test) throws Exception {
+            var windows = "tell application \"System Events\" to count windows of (first process whose unix id is " + test.picker.pid() + ")";
+            var deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+            while (test.picker.isAlive() && System.nanoTime() < deadline && !test.run("osascript", "-e", windows).stdout().contains("1")) {
+                Thread.sleep(200);
+            }
+        }
+
         private PickerDesktopTest test;
 
         @Override

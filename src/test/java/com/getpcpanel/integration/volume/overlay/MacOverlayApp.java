@@ -25,7 +25,7 @@ final class MacOverlayApp {
         return save;
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         var overlay = new OverlayPresenter(List.of(new MacOverlaySurface()), VISIBLE);
         overlay.setStyles(look());
         var input = new Thread(() -> {

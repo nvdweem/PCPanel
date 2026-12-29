@@ -1154,7 +1154,11 @@ On macOS it is the menu bar icon (`util/tray/mac/`): AppKit (`NSStatusItem`) ove
 binding apart from the CoreAudio one (`ObjcFoundation`), so the menu bar cannot affect the audio path. AppKit only
 runs on the process's first thread, so `TrayInitializer` only asks for the icon and `Main.run()` — which Quarkus calls
 on that thread once the app has started — runs AppKit's event loop instead of `Quarkus.waitForExit()`; a watcher
-thread waits for exit and stops the loop, so `run()` returns and Quarkus shuts down as usual. The native image does
+thread waits for exit and stops the loop, so `run()` returns and Quarkus shuts down as usual. **Liberica NIK (the Intel Mac
+build) always runs `main` on a thread of its own** and leaves the first one waiting in a run loop, whatever
+`RunMainInNewThread` says; GraalVM CE runs it on the first. So work for the first thread goes through `MacMainThread.hold`
+(the menu bar icon, `MacPicker`), which runs it at once or has that loop run it. `MacOverlayDesktopTest` covers both, as a
+JVM without `-XstartOnFirstThread` does the same. The native image does
 not link AppKit: `MacAppKit.start` loads it, or every AppKit class is `nil` and every message silently does
 nothing. Creating the app object (`sharedApplication` alone, before `finishLaunching`) checks the app in with macOS,
 which from then on delivers a launch from Finder/Spotlight/the Dock to the running instance as a *reopen* Apple event
