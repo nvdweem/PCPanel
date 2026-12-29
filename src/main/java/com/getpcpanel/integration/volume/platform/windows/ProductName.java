@@ -7,6 +7,8 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.sun.jna.Memory;
+import com.sun.jna.Native;
+import com.sun.jna.Pointer;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 
@@ -58,7 +60,8 @@ final class ProductName {
     private static String translation(Memory data) {
         var buffer = new PointerByReference();
         var length = new IntByReference();
-        if (WinVersion.INSTANCE.VerQueryValue(data, "\\VarFileInfo\\Translation", buffer, length) && length.getValue() >= 4) {
+        if (WinVersion.INSTANCE.VerQueryValue(data, "\\VarFileInfo\\Translation", buffer, length)
+                && Math.min(length.getValue(), remaining(data, buffer.getValue())) >= 4) {
             var language = buffer.getValue().getShort(0) & 0xFFFF;
             var codePage = buffer.getValue().getShort(2) & 0xFFFF;
             return "%04X%04X".formatted(language, codePage);
@@ -74,12 +77,25 @@ final class ProductName {
                 || length.getValue() <= 0) {
             return null;
         }
-        // The length counts characters, a terminator included when there is one; it bounds the read either way.
-        var chars = buffer.getValue().getCharArray(0, length.getValue());
+        return text(data, buffer.getValue(), length.getValue());
+    }
+
+    /**
+     * The text at {@code value}, up to its terminator. {@code length} counts characters, a terminator included when
+     * there is one, but it is the executable's own claim, so the read ends with {@code data} at the latest.
+     */
+    static String text(Memory data, Pointer value, int length) {
+        var chars = value.getCharArray(0, (int) Math.min(length, remaining(data, value) / Native.WCHAR_SIZE));
         var end = 0;
         while (end < chars.length && chars[end] != 0) {
             end++;
         }
         return new String(chars, 0, end);
+    }
+
+    /** The bytes from {@code value} to the end of {@code data}; 0 when it does not point into it. */
+    private static long remaining(Memory data, Pointer value) {
+        var offset = Pointer.nativeValue(value) - Pointer.nativeValue(data);
+        return offset < 0 || offset > data.size() ? 0 : data.size() - offset;
     }
 }

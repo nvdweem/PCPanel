@@ -88,12 +88,16 @@ basic_string<TCHAR> AudioSession::GetProductName() {
     UINT unInfoLen = 0;
     if (GetFileVersionInfo(name.c_str(), dwHandle, dwFileVersionInfoSize, data.data())) {
         if (VerQueryValue(data.data(), _T("\\StringFileInfo\\040904B0\\ProductName"), &lpInfo, &unInfoLen) && lpInfo && unInfoLen > 0) {
-            // unInfoLen bounds the read: the value is raw resource content from an arbitrary
-            // executable, so it carries no guarantee of a terminator inside the version block.
-            // VerQueryValue reports the length in characters, terminator included when present.
+            // The value is raw resource content from an arbitrary executable: it need not hold a
+            // terminator, and the length (in characters, terminator included when present) is the
+            // resource's own claim. So the read ends with the version block at the latest.
             auto* chars = static_cast<LPCTSTR>(lpInfo);
-            size_t len = wcsnlen(chars, unInfoLen);
-            return wstring(chars, len);
+            auto offset = static_cast<BYTE*>(lpInfo) - data.data();
+            if (offset < 0 || static_cast<size_t>(offset) >= data.size()) {
+                return _T("");
+            }
+            size_t available = (data.size() - offset) / sizeof(WCHAR);
+            return wstring(chars, wcsnlen(chars, min<size_t>(unInfoLen, available)));
         }
     }
     return _T("");
