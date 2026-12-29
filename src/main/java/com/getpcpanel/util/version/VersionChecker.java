@@ -11,7 +11,6 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
 import java.util.Optional;
 
 import javax.annotation.Nullable;
@@ -30,7 +29,6 @@ import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import lombok.extern.log4j.Log4j2;
-import one.util.streamex.StreamEx;
 import tools.jackson.databind.ObjectMapper;
 
 // @Singleton (not @ApplicationScoped) on purpose: this bean extends Thread, and a normal-scoped
@@ -96,7 +94,7 @@ public class VersionChecker extends Thread {
     }
 
     private Version fetchLatestCandidate() throws IOException, InterruptedException {
-        var url = "https://api.github.com/repos/" + UpdateSource.GITHUB_REPO + "/releases?per_page=4";
+        var url = "https://api.github.com/repos/" + UpdateSource.GITHUB_REPO + "/releases?per_page=" + UpdateSource.RELEASES_PAGE;
         var client = SharedHttpClient.get();
         var request = HttpRequest.newBuilder(URI.create(url)).build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -172,11 +170,11 @@ public class VersionChecker extends Thread {
     // Whether to consider pre-release (snapshot) builds is now an explicit user setting, not derived from
     // the running build's own snapshot-ness (currentIsSnapshot is only used to compare build numbers).
     private Version getVersionOfCorrectType(Version[] versions) {
-        return StreamEx.of(versions)
-                       .sorted(Comparator.comparing(Version::semVer).reversed())
-                       .filter(v -> save.get().isCheckForPreReleases() || !v.prerelease())
-                       .findFirst()
-                       .orElseThrow(() -> new RuntimeException("Unable to find release"));
+        var latest = WindowsInstallerUpdater.selectLatest(versions, save.get().isCheckForPreReleases());
+        if (latest == null) {
+            throw new AutoUpdateService.UpdateException("Unable to find release");
+        }
+        return latest;
     }
 
     private boolean versionIsNewer(Version remoteVersion) {

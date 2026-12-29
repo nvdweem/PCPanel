@@ -204,7 +204,11 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   `.deb`, dev/JVM, macOS) the UI links to the release page instead of offering "Update & restart". REST:
   `POST /api/system/update` (latest) and `/api/system/update/reinstall` (the Debug page's
   reinstall-current button — re-runs the real path against the current version to test the flow on any
-  platform, no newer release needed). The three transports:
+  platform, no newer release needed). The version check and the Windows updater only move to releases on an
+  update channel (`Version.onUpdateChannel`, by `tag_name`: `v<version>` or `latest-snapshot`, never a
+  `latest-<branch>` test build, whose title would otherwise outrank the development line). Reinstall-current
+  takes the pre-release holding exactly the running build, a branch's own included, else the newest of the
+  channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked. The three transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
     `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. Inno keeps the
     existing install dir (fixed `AppId`); `TrayServiceWin` handles the installer's `WM_CLOSE` to shut the

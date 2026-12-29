@@ -3,14 +3,19 @@ package com.getpcpanel.util.version;
 import static com.getpcpanel.util.version.Version.SNAPSHOT_POSTFIX;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.SystemUtils;
@@ -49,6 +54,11 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     // The Windows installer asset produced by CI is named "PCPanel-<version>-setup.exe".
     static final Pattern SETUP_ASSET = Pattern.compile("(?i)^pcpanel-.*setup\\.exe$");
 
+    /** Where a release asset's address points, and where GitHub sends its download on to. */
+    static final Set<String> ASSET_HOSTS = Set.of("github.com");
+    static final Set<String> DOWNLOAD_HOSTS = Set.of("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com");
+    private static final int MAX_REDIRECTS = 5;
+
     @Inject ObjectMapper objectMapper;
     @Inject ProcessHelper processes;
     @Inject com.getpcpanel.profile.SaveService save;
@@ -86,7 +96,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
             throw new AutoUpdateService.UpdateException("Automatic updates are only available on an installed Windows build.");
         }
 
-        var url = "https://api.github.com/repos/" + UpdateSource.GITHUB_REPO + "/releases?per_page=20";
+        var url = "https://api.github.com/repos/" + UpdateSource.GITHUB_REPO + "/releases?per_page=" + UpdateSource.RELEASES_PAGE;
         var request = HttpRequest.newBuilder(URI.create(url)).header("Accept", "application/vnd.github+json").build();
         var response = SharedHttpClient.get().send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() / 100 != 2) {
@@ -114,9 +124,10 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
      * <ul>
      *   <li>{@code latest} — update to the newest available, filtered by {@code includePrereleases} (the
      *       user's "check for pre-release versions" choice).</li>
-     *   <li>otherwise — reinstall the current version. A {@code currentIsSnapshot} build has no per-build
-     *       release to match (all snapshots share the rolling {@code latest-snapshot} pre-release), so it
-     *       targets the newest pre-release; a release build matches its exact named release.</li>
+     *   <li>otherwise — reinstall the current version. A release build matches its exact named release. A
+     *       {@code currentIsSnapshot} build takes the pre-release that holds exactly this build, a branch's own
+     *       included; when none does any more (the rolling tags only keep the newest build) it takes the newest
+     *       build of the update channels.</li>
      * </ul>
      */
     static Version chooseTarget(Version[] releases, boolean latest, boolean includePrereleases, boolean currentIsSnapshot, SemVer currentSemVer, int build) {
@@ -124,14 +135,16 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
             return selectLatest(releases, includePrereleases);
         }
         if (currentIsSnapshot) {
-            return selectLatest(releases, true); // rolling snapshot channel: no exact per-build release
+            var same = selectCurrent(releases, currentSemVer, true, build);
+            return same != null ? same : selectLatest(releases, true);
         }
-        return selectCurrent(releases, currentSemVer, false, build);
+        return selectCurrent(StreamEx.of(releases).filter(Version::onUpdateChannel).toArray(Version[]::new), currentSemVer, false, build);
     }
 
-    /** Newest release, optionally including pre-releases (snapshots) rather than stable-only. */
+    /** Newest release of the update channels, optionally including pre-releases (snapshots) rather than stable-only. */
     static Version selectLatest(Version[] releases, boolean includePrereleases) {
         return StreamEx.of(releases)
+                       .filter(Version::onUpdateChannel)
                        .sorted(Comparator.comparing(Version::semVer).reversed())
                        .filter(v -> includePrereleases || !v.prerelease())
                        .findFirst()
@@ -180,13 +193,9 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
         var fileName = installerName(installerUrl);
         var target = dir.resolve(fileName);
 
-        // GitHub asset URLs redirect to a CDN, so this client must follow redirects (the shared client
-        // does not). Built lazily here rather than as a static field to keep it out of the native-image
-        // build heap.
-        var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
-        var request = HttpRequest.newBuilder(installerUrl).build();
-        var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        var response = openDownload(installerUrl);
         if (response.statusCode() / 100 != 2) {
+            response.body().close();
             throw new AutoUpdateService.UpdateException("Downloading the installer failed with HTTP " + response.statusCode() + ".");
         }
         try (var in = response.body()) {
@@ -195,10 +204,43 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
         return target;
     }
 
-    private static String installerName(URI installerUrl) {
-        var path = installerUrl.getPath();
-        var name = path.substring(path.lastIndexOf('/') + 1);
-        return name.toLowerCase().endsWith(".exe") ? name : "PCPanel-setup.exe";
+    /**
+     * Requests the asset, following GitHub's redirect to its CDN by hand so that every address on the way is checked
+     * before it is asked. The client is built here rather than as a static field to keep it out of the native-image
+     * build heap; the shared one is not used since it has settings of its own.
+     */
+    private static HttpResponse<InputStream> openDownload(URI url) throws IOException, InterruptedException {
+        var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        var next = checkDownload(url, ASSET_HOSTS);
+        for (var redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+            var response = client.send(HttpRequest.newBuilder(next).build(), HttpResponse.BodyHandlers.ofInputStream());
+            var location = response.headers().firstValue("location").orElse(null);
+            if (response.statusCode() / 100 != 3 || location == null) {
+                return response;
+            }
+            response.body().close();
+            next = checkDownload(next.resolve(location), DOWNLOAD_HOSTS);
+        }
+        throw new AutoUpdateService.UpdateException("Downloading the installer was redirected too often.");
+    }
+
+    /** {@code url} when it is HTTPS on one of {@code hosts}; the installer is run, so it comes from nowhere else. */
+    static URI checkDownload(URI url, Set<String> hosts) {
+        if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || !hosts.contains(url.getHost().toLowerCase(Locale.ROOT))
+                || url.getRawUserInfo() != null || url.getPort() != -1 && url.getPort() != 443) {
+            throw new AutoUpdateService.UpdateException("The installer is not downloaded from " + url.getScheme() + "://" + url.getHost() + ", which is not GitHub.");
+        }
+        return url;
+    }
+
+    /** The file name the download is saved under, inside the folder made for it. */
+    static String installerName(URI installerUrl) {
+        var path = installerUrl.getRawPath();
+        var name = URLDecoder.decode(path.substring(path.lastIndexOf('/') + 1).replace("+", "%2B"), StandardCharsets.UTF_8);
+        if (name.contains("/") || name.contains("\\") || name.contains("..")) {
+            throw new AutoUpdateService.UpdateException("The installer has an unusable file name.");
+        }
+        return name.toLowerCase(Locale.ROOT).endsWith(".exe") ? name : "PCPanel-setup.exe";
     }
 
     private SemVer currentSemVer() {
