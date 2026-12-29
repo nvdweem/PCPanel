@@ -1165,7 +1165,7 @@ MCP server the Stream Deck app ships since 8.0 (`streamdeck-mcp.exe`, JSON-RPC o
 plugin. Hosting plugins ourselves was rejected: many manifests are encrypted, HTML plugins and settings pages need a browser,
 and Stream Deck dials are endless encoders. Stream Deck only lists and presses actions on its *MCP Deck* (a virtual deck the
 user turns on in Preferences → AI, not the ordinary Virtual Stream Deck), and only keys, not dials. That server can also
-change and delete profiles; `StreamDeckClient` only calls `action_list_executable` and `action_execute`. The integration is off until
+change and delete profiles; `StreamDeckApp` starts it only from an app installed under Program Files, and `StreamDeckClient` only calls `action_list_executable` and `action_execute`. The integration is off until
 switched on (`Save.streamDeckEnabled`, Settings → Stream Deck). The server is started when a button or the action editor first needs it (connecting takes ~25 ms, a press ~5 ms) and exits when its stdin closes. A press is
 repeated only when Stream Deck refused it for an expired session, because after any other failure it may already have run.
 Errors are told apart by their text (`No AI device found` = MCP Deck never on; switched off again it lists no actions, and `action_execute` is missing from `tools/list`). Action ids are stored in Stream Deck's profile file.
