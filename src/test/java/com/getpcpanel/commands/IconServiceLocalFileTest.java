@@ -46,4 +46,11 @@ class IconServiceLocalFileTest {
     void otherValuesAreNotIconFiles(String value) {
         assertNull(IconService.localIconFile(value));
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "\\\\host\\share\\x.png", "//host/share/x.png", "file://host/share/x.png", "file:////host/share/x.png",
+            "file:/%5C%5Chost/share/x.png" })
+    void networkPathsAreNotIconFiles(String value) {
+        assertNull(IconService.localIconFile(value));
+    }
 }

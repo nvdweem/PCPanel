@@ -14,6 +14,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
 
 import com.getpcpanel.iconextract.IIconService;
+import com.getpcpanel.util.LocalPaths;
 import com.getpcpanel.util.image.PngEncoder;
 
 import lombok.extern.log4j.Log4j2;
@@ -22,13 +23,17 @@ import lombok.extern.log4j.Log4j2;
 @Path("/api/icons")
 @ApplicationScoped
 public class IconResource {
+    /** The sizes an icon is asked of the system at; it allocates the pixels. */
+    static final int MIN_SIZE = 16;
+    static final int MAX_SIZE = 256;
+
     @Inject IIconService iconService;
 
     @GET
     @Produces("image/png")
     public Response getIcon(@QueryParam("path") String filePath,
                             @QueryParam("size") @DefaultValue("32") int size) {
-        if (filePath == null || filePath.isBlank()) {
+        if (filePath == null || filePath.isBlank() || LocalPaths.isRemote(filePath)) {
             throw new NotFoundException();
         }
         // Resolve canonical path to prevent path traversal sequences (e.g. "../")
@@ -36,6 +41,10 @@ public class IconResource {
         try {
             file = new File(filePath).getCanonicalFile();
         } catch (IOException e) {
+            throw new NotFoundException();
+        }
+        // a link on this computer can lead to a network path
+        if (LocalPaths.isRemote(file.getPath())) {
             throw new NotFoundException();
         }
         // Restrict to files with known safe extensions to prevent arbitrary file access
@@ -49,7 +58,8 @@ public class IconResource {
         if (!file.isFile()) {
             throw new NotFoundException();
         }
-        var img = iconService.getIconForFile(size, size, file);
+        var clamped = Math.clamp(size, MIN_SIZE, MAX_SIZE);
+        var img = iconService.getIconForFile(clamped, clamped, file);
         if (img == null) {
             throw new NotFoundException();
         }

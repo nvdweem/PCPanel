@@ -56,4 +56,9 @@ class IconServiceDataUriTest {
         Arrays.fill(img.argb(), 0xFF3366CC);
         return PngEncoder.encode(img);
     }
+
+    @Test
+    void aVeryLongDataUriIsNotDecoded() {
+        assertNull(IconService.decodeImageDataUri("data:image/png;base64," + "A".repeat(IconService.MAX_DATA_URI_LENGTH)));
+    }
 }

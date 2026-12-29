@@ -32,6 +32,7 @@ import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.iconextract.IIconService;
 import com.getpcpanel.profile.dto.KnobSetting;
+import com.getpcpanel.util.LocalPaths;
 import com.getpcpanel.util.image.PngDecoder;
 
 import io.quarkus.arc.All;
@@ -45,6 +46,9 @@ import one.util.streamex.StreamEx;
 @Log4j2
 @ApplicationScoped
 public class IconService {
+    /** Far above any icon or key picture; longer data URIs are not decoded. */
+    static final int MAX_DATA_URI_LENGTH = 2 * 1024 * 1024;
+
     public ArgbImage DEFAULT;
     public ArgbImage OBS;
     public ArgbImage VOICEMEETER;
@@ -157,7 +161,7 @@ public class IconService {
      */
     @Nullable
     private ArgbImage resolveOverrideIcon(@Nullable String iconStr) {
-        if (StringUtils.isBlank(iconStr)) {
+        if (StringUtils.isBlank(iconStr) || LocalPaths.isRemote(iconStr)) {
             return null;
         }
         try {
@@ -189,13 +193,30 @@ public class IconService {
     /**
      * The existing local file an overlay icon names, as an absolute path ({@code C:\icons\mic.png}, what the
      * v1 file picker stored) or a {@code file:} URL. The shell renders it: an image file as its thumbnail, an
-     * exe/dll as its icon. Relative values are not files: they are process names or bundled asset paths.
+     * exe/dll as its icon. Relative values are not files: they are process names or bundled asset paths. Network paths are
+     * never looked at ({@link LocalPaths}).
      */
     @Nullable
     static File localIconFile(String iconStr) {
         try {
-            var file = StringUtils.startsWithIgnoreCase(iconStr, "file:") ? Path.of(URI.create(iconStr)).toFile() : new File(iconStr);
-            return file.isAbsolute() && file.isFile() ? file : null;
+            if (LocalPaths.isRemote(iconStr)) {
+                return null;
+            }
+            File file;
+            if (StringUtils.startsWithIgnoreCase(iconStr, "file:")) {
+                var uri = URI.create(iconStr);
+                var host = uri.getAuthority();
+                if (host != null && !"localhost".equalsIgnoreCase(host)) {
+                    return null;
+                }
+                if (uri.getPath() == null || LocalPaths.isRemote(uri.getPath())) {
+                    return null;
+                }
+                file = Path.of(uri).toFile();
+            } else {
+                file = new File(iconStr);
+            }
+            return !LocalPaths.isRemote(file.getPath()) && file.isAbsolute() && file.isFile() ? file : null;
         } catch (IllegalArgumentException | FileSystemNotFoundException e) {
             return null;
         }
@@ -225,6 +246,9 @@ public class IconService {
      */
     @Nullable
     public static ArgbImage decodeImageDataUri(String uri) {
+        if (uri.length() > MAX_DATA_URI_LENGTH) {
+            return null;
+        }
         var comma = uri.indexOf(',');
         if (comma < 0) {
             return null;
