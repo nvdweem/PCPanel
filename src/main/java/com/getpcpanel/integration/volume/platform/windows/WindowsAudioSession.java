@@ -27,7 +27,11 @@ import lombok.ToString;
 @EqualsAndHashCode(callSuper = true)
 class WindowsAudioSession extends AudioSession {
     @JsonIgnore @ToString.Exclude private final AudioDevice device;
-    @JsonIgnore private final Set<Long> pointers = new HashSet<>();
+    /**
+     * The handles Windows has for this session. Only for {@link WindowsAudioDevice}, under its lock; left out of the
+     * equality because sessions are hashed and compared on any thread, without that lock.
+     */
+    @JsonIgnore @ToString.Exclude @EqualsAndHashCode.Exclude private final Set<Long> pointers = new HashSet<>();
     @JsonIgnore @ToString.Exclude @EqualsAndHashCode.Exclude private final IntFunction<ProcessOrigin> origins;
     /** Read on first use: sessions are created on a thread of the Windows audio API, which must not wait. */
     @JsonIgnore @Getter(AccessLevel.NONE) @EqualsAndHashCode.Exclude @Nullable private volatile ProcessOrigin origin;
