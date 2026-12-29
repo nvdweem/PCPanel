@@ -48,7 +48,7 @@ public abstract class Command {
         if (this instanceof DeviceAction da) {
             return da.toRunnable(new DeviceAction.DeviceActionParameters(deviceId));
         }
-        log.error("Unable to convert {} to Runnable ({}, {})", this, deviceId, vol);
+        log.error("Unable to convert {} to Runnable ({}, {})", getClass().getSimpleName(), deviceId, vol);
         return () -> {
         };
     }

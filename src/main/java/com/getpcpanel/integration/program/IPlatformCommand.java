@@ -24,6 +24,7 @@ import jakarta.inject.Inject;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.platform.process.LinuxProcessHelper;
 import com.getpcpanel.platform.process.OsxProcessHelper;
+import com.getpcpanel.util.LogSafe;
 import com.getpcpanel.util.Util;
 import com.getpcpanel.util.os.FlatpakHost;
 import com.getpcpanel.util.os.ProcessHelper;
@@ -141,7 +142,7 @@ public abstract class IPlatformCommand {
                 // The desktop's handlers live on the host, so the Flatpak asks the host to open it.
                 processes.launch(FlatpakHost.command("xdg-open", target));
             } catch (IOException e) {
-                log.error("Unable to open {}", target, e);
+                log.error("Unable to open {}", LogSafe.program(target), e);
             }
         }
 
@@ -192,7 +193,7 @@ public abstract class IPlatformCommand {
             try {
                 processes.launch("/usr/bin/open", target);
             } catch (IOException e) {
-                log.error("Unable to open {}", target, e);
+                log.error("Unable to open {}", LogSafe.program(target), e);
             }
         }
 
@@ -264,7 +265,7 @@ public abstract class IPlatformCommand {
                     processes.launch(ProcessHelper.splitCommandLine("cmd.exe /c \"" + CommandLine.cmdLine(command) + "\""));
                 }
             } catch (IOException e) {
-                log.error("Unable to run {}", shortcut, e);
+                log.error("Unable to run {}", LogSafe.program(shortcut), e);
             }
         }
 
@@ -277,7 +278,7 @@ public abstract class IPlatformCommand {
             // ShellExecute values at or below 32 are error codes.
             var result = Shell32.INSTANCE.ShellExecute(null, "open", target, null, directory, WinUser.SW_SHOWNORMAL);
             if (result.longValue() <= 32) {
-                log.error("Unable to open {} (ShellExecute error {})", target, result.longValue());
+                log.error("Unable to open {} (ShellExecute error {})", LogSafe.program(target), result.longValue());
             }
         }
 

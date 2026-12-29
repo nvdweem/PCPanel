@@ -911,7 +911,9 @@ then strips from the URL. Two rules to keep:
   application log) records query strings and is offered as a report attachment.** Any endpoint taking a
   secret in its query must therefore be in `quarkus.http.access-log.exclude-pattern` — today
   `/api/auth/bootstrap`, whose query carries the session nonce (`ShowMainService` strips the same value
-  from its own log line). `AccessLogSecretExclusionTest` guards this. `ApiExceptionLogger` complements
+  from its own log line), `/oauth/`, and `/api/steps/now`, which is asked with an action's addresses (the browser
+  capture drops that query too). Code that logs a configured address or command line logs `util/LogSafe`'s origin
+  or program name, never the text or a `Command`'s `toString`. `AccessLogSecretExclusionTest` guards this. `ApiExceptionLogger` complements
   it by logging the *reason* a matched resource rejected a request; a path matching no resource reaches
   only the access log, so the pair tells the two apart.
 - **The lighting trace (`device/provider/pcpanel/LightingTrace`, Settings → Debug) is the instrument for "the

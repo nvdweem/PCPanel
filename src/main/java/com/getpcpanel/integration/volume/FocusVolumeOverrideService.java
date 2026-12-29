@@ -107,10 +107,10 @@ class FocusVolumeOverrideService {
                 try {
                     da.execute(context);
                 } catch (RuntimeException e) {
-                    log.warn("Focus override target failed: {}", command, e);
+                    log.warn("Focus override target failed: {}", command.getClass().getSimpleName(), e);
                 }
             } else {
-                log.debug("Focus override target is not a dial action, skipping: {}", command);
+                log.debug("Focus override target is not a dial action, skipping: {}", command.getClass().getSimpleName());
             }
         }
     }

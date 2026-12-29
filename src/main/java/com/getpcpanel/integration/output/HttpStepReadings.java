@@ -11,6 +11,7 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.util.LogSafe;
 import com.getpcpanel.commands.StepReadingSource;
 import com.getpcpanel.commands.StepReadings;
 import com.getpcpanel.util.SharedHttpClient;
@@ -65,7 +66,7 @@ public class HttpStepReadings implements StepReadingSource {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception e) {
-            log.debug("Reading {} for a step failed: {}", url, e.getMessage());
+            log.debug("Reading {} for a step failed: {}", LogSafe.origin(url), e.getClass().getSimpleName());
             return null;
         }
     }

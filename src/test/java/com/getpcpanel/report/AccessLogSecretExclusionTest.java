@@ -48,6 +48,14 @@ class AccessLogSecretExclusionTest {
     }
 
     @Test
+    @DisplayName("the step reading is excluded, as its query holds an action's addresses")
+    void excludesTheStepReading() throws IOException {
+        var excludePattern = Pattern.compile(applicationProperties().getProperty("quarkus.http.access-log.exclude-pattern"));
+
+        assertTrue(excludePattern.matcher("/api/steps/now").matches());
+    }
+
+    @Test
     @DisplayName("the exclusion is narrow — it must not silence the rest of the API")
     void doesNotExcludeOrdinaryPaths() throws IOException {
         var excludePattern = Pattern.compile(applicationProperties().getProperty("quarkus.http.access-log.exclude-pattern"));
