@@ -57,6 +57,8 @@ class ObsWebSocketClient implements WebSocket.Listener {
     private final Consumer<Boolean> onConnected;
     private final Consumer<OBSMuteEvent> onMuteChange;
 
+    static final int MAX_MESSAGE_LENGTH = 16 * 1024 * 1024;
+
     private volatile java.util.function.BiConsumer<ObsOutput, ObsOutput.State> onOutputChange = (output, state) -> {
     };
     private volatile Consumer<String> onSceneChange = scene -> {
@@ -112,6 +114,10 @@ class ObsWebSocketClient implements WebSocket.Listener {
 
     @Override
     public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+        if (textBuffer.length() + (long) data.length() > MAX_MESSAGE_LENGTH) {
+            drop(ws);
+            return null;
+        }
         textBuffer.append(data);
         ws.request(1);
         if (!last) {
@@ -145,6 +151,15 @@ class ObsWebSocketClient implements WebSocket.Listener {
         }
         pending.values().forEach(f -> f.completeExceptionally(error));
         pending.clear();
+    }
+
+    /** Ends a connection whose message is too long to be OBS's; {@code abort} tells no listener, so this does. */
+    private void drop(WebSocket ws) {
+        textBuffer.setLength(0);
+        textBuffer.trimToSize();
+        var error = new IllegalStateException("OBS sent a message of more than " + MAX_MESSAGE_LENGTH + " characters");
+        onError(ws, error);
+        ws.abort();
     }
 
     // --- Protocol handling ---

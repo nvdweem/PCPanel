@@ -36,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class WaveLinkListener implements Listener {
     private static final long REQUEST_TIMEOUT_MS = 10_000;
+    static final int MAX_MESSAGE_LENGTH = 16 * 1024 * 1024;
     private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     private final Map<Long, PendingRequest> pendingRequests = new ConcurrentHashMap<>();
     private final WaveLinkClientImpl client;
@@ -97,6 +98,10 @@ public class WaveLinkListener implements Listener {
     @Override
     public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
         client.recordInboundActivity(System.currentTimeMillis());
+        if (msgBuffer.length() + (long) data.length() > MAX_MESSAGE_LENGTH) {
+            drop(webSocket);
+            return null;
+        }
         msgBuffer.append(data);
         if (last) {
             var fullMessage = msgBuffer.toString();
@@ -109,6 +114,17 @@ public class WaveLinkListener implements Listener {
             }
         }
         return Listener.super.onText(webSocket, data, last);
+    }
+
+    /** Ends a connection whose message is too long to be Wave Link's; {@code abort} tells no listener, so this does. */
+    private void drop(WebSocket webSocket) {
+        log.warn("Dropping the Wave Link connection: a message of more than {} characters", MAX_MESSAGE_LENGTH);
+        msgBuffer.setLength(0);
+        msgBuffer.trimToSize();
+        socket = null;
+        webSocket.abort();
+        client.markDisconnected();
+        client.trigger(IWaveLinkClientEventListener::connectionClosed);
     }
 
     private void handleMessage(JsonRpcMessage message) {

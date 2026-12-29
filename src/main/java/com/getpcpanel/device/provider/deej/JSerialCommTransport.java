@@ -58,7 +58,7 @@ public class JSerialCommTransport implements SerialTransport {
         private final Consumer<String> onLine;
         private final Consumer<Throwable> onError;
         private final Thread readerThread;
-        private final StringBuilder lineBuffer = new StringBuilder();
+        private final LineAssembler lines = new LineAssembler(this::deliver);
         private volatile boolean running = true;
 
         private JSerialConnection(SerialPort port, String portName, Consumer<String> onLine, Consumer<Throwable> onError) {
@@ -85,27 +85,22 @@ public class JSerialCommTransport implements SerialTransport {
                         }
                         return;
                     }
-                    for (var i = 0; i < read; i++) {
-                        var c = (char) (buf[i] & 0xFF);
-                        if (c == '\n') {
-                            var line = lineBuffer.toString();
-                            lineBuffer.setLength(0);
-                            // One bad line must never kill the reader; the consumer guards itself,
-                            // but defend here too (mirror the HID reader's Throwable guard).
-                            try {
-                                onLine.accept(line);
-                            } catch (Throwable t) {
-                                log.error("Error handling serial line from {}", portName, t);
-                            }
-                        } else if (c != '\r') {
-                            lineBuffer.append(c);
-                        }
-                    }
+                    lines.accept(buf, read);
                 }
             } catch (Throwable t) {
                 if (running) {
                     onError.accept(t);
                 }
+            }
+        }
+
+        private void deliver(String line) {
+            // One bad line must never kill the reader; the consumer guards itself,
+            // but defend here too (mirror the HID reader's Throwable guard).
+            try {
+                onLine.accept(line);
+            } catch (Throwable t) {
+                log.error("Error handling serial line from {}", portName, t);
             }
         }
 
