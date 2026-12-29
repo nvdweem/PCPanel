@@ -61,7 +61,7 @@ public class AgentResource {
     public AgentStateDto setEnabled(Switch request) {
         access.setEnabled(request.enabled());
         if (!request.enabled()) {
-            requests.drop(null);
+            requests.dropAll();
             requests.askAgain(null);
             oauth.stop();
         }
@@ -79,11 +79,9 @@ public class AgentResource {
     @DELETE
     @Path("/connected/{id}")
     public AgentStateDto remove(@PathParam("id") String id) {
-        var removed = access.remove(id);
+        access.remove(id);
         requests.askAgain(id);
-        if (removed != null) {
-            requests.drop(removed.name());
-        }
+        requests.keepOnly(access.ids());
         return state();
     }
 

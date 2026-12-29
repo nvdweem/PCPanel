@@ -141,6 +141,7 @@ class AgentEditorTest {
         sut.places = places;
         door = mock(AgentDoor.class);
         when(door.readsValues()).thenReturn(true);
+        when(door.agentId()).thenReturn(AGENT);
         sut.door = door;
         sut.requests = requests;
         sut.dispatcher = dispatcher;
@@ -607,6 +608,19 @@ class AgentEditorTest {
         assertTrue(requests.waiting().getFirst().details().getFirst().contains(command), "in full");
         requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
         org.mockito.Mockito.verify(setups).apply("pro", setup.toString(), true);
+    }
+
+    @Test
+    void aSetupLackingWhatWasHiddenSaysWhatToFillIn() {
+        when(setups.preview(any(), any())).thenReturn(new SetupPreview("Work", null, null, 1, List.of(), List.of(), 0));
+        when(setups.apply(any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(call -> new Profile("Work", DeviceType.PCPANEL_PRO));
+        var setup = json("{'controls':{'knob0':{'press':{'commands':[{'_type':'keyboard.keystroke','type':'TEXT','hidden':['text']}],'type':'allAtOnce'}}}}");
+
+        var change = sut.importSetup(AGENT, "pro", setup);
+        requests.answer(change.request(), new AgentRequests.Answer(true, false, false, false));
+
+        var outcome = requests.outcome(AGENT, change.request()).message();
+        assertTrue(outcome.contains("knob0 (text)"), outcome);
     }
 
     @Test

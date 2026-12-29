@@ -13,6 +13,7 @@ import com.getpcpanel.profile.setup.CommandSecrets;
 import com.getpcpanel.profile.setup.ControlIds;
 import com.getpcpanel.profile.setup.ControlReferences;
 import com.getpcpanel.profile.setup.RunsThings;
+import com.getpcpanel.profile.setup.SetupExporter;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -25,7 +26,7 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code type}; an agent gets them with controls by id and without secrets, whose fields it finds named in {@code hidden}.
  */
 public class ActionText {
-    static final String HIDDEN = "hidden";
+    static final String HIDDEN = SetupExporter.HIDDEN;
     private static final String TYPE = Command.TYPE_PROPERTY;
     /** What a saved action holds besides its fields: values derived from them and an older field nothing shows. */
     private static final List<String> NOT_FIELDS = List.of("invert", "overlayText", "currentIdx");

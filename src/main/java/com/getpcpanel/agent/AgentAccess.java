@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -151,6 +152,11 @@ public class AgentAccess {
             write();
             log.info("Agent '{}' may now {}run actions and {}read values", agent.name(), runActions ? "" : "not ", readValues ? "" : "not ");
         }
+    }
+
+    /** The ids of the agents that are let in. */
+    public synchronized Set<String> ids() {
+        return Set.copyOf(agents.keySet());
     }
 
     /** Takes an agent's access back; answers it, or null when there is none of that id. */

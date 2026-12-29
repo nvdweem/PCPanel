@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,8 @@ import com.getpcpanel.commands.Commands;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.dto.Bank;
+import com.getpcpanel.profile.dto.ControlBanks;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.setup.dto.SetupExport;
 
@@ -156,5 +159,37 @@ class SetupExporterTest {
         profile.getButtonData().put(0, commands("{\"_type\":\"volume.choose-app\",\"control\":5}"));
 
         assertEquals("slider0", tree(export(false)).at("/controls/knob0/press/commands/0/control").asString(""));
+    }
+
+    @Test
+    void anAgentsCopyLacksWhatItNeverSees() throws Exception {
+        profile.getButtonData().put(0, commands("""
+                {"_type":"keyboard.keystroke","type":"TEXT","text":"hunter2"},
+                {"_type":"clipboard.set","text":"hunter3"},
+                {"_type":"program.run","command":"mysql --password=hunter4 db"},
+                {"_type":"analogbands.change","commands":{"commands":[{"_type":"program.run","command":"curl -u me:hunter5 https://example.org"}]}}"""));
+        var bank = new Bank();
+        bank.setName("Two");
+        bank.setButtonData(commands("{\"_type\":\"keyboard.keystroke\",\"type\":\"TEXT\",\"text\":\"hunter6\"}"));
+        var banks = new ControlBanks();
+        banks.setFirstName("One");
+        banks.setBanks(List.of(bank));
+        profile.getBanks().put(1, banks);
+        var descriptor = DescriptorFactory.forType(DeviceType.PCPANEL_PRO);
+
+        var agents = EXPORTER.export(descriptor, profile, new SetupExporter.Options("Mixer", null, null, true, List.of(), Map.of(), true), id -> null);
+
+        assertFalse(agents.json().contains("hunter"), agents.json());
+        assertFalse(agents.review().toString().contains("hunter"), agents.review().toString());
+        assertEquals("text", tree(agents).at("/controls/knob0/press/commands/0/hidden/0").asString(""));
+        assertEquals("command", tree(agents).at("/controls/knob0/press/commands/2/hidden/0").asString(""));
+        var own = export(true);
+        assertTrue(own.json().contains("hunter2") && own.json().contains("hunter6"), "the user's own export keeps them");
+
+        var imported = new SetupImporter(MAPPER, new ControlReferences(ControlReferencesTest.commandTypes()), name -> null)
+                .apply(descriptor, agents.json(), "Copy", true, () -> LightingConfig.createAllColor("#000000"));
+        var back = MAPPER.writeValueAsString(imported.getButtonData().get(0));
+        assertTrue(back.contains("\"text\":\"\""), back);
+        assertFalse(back.contains("hidden"), back);
     }
 }

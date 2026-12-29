@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
@@ -14,10 +15,15 @@ import tools.jackson.databind.node.ObjectNode;
 /** Which actions run things on this PC or beyond it, so someone else's (a setup's, an agent's) are confirmed first. */
 public final class RunsThings {
     private static final int EXCERPT = 200;
+    private static final Pattern LINE_BREAKS = Pattern.compile("[\\s\\p{Z}\\x85]*[\\n\\r\\x0B\\f\\x85\\u2028\\u2029][\\s\\p{Z}\\x85]*");
+    private static final Pattern SPACES = Pattern.compile("[\\s\\p{Z}]+");
+    /** Control and format characters, and the letters and symbols that show as blank. */
+    private static final Pattern UNSEEN = Pattern.compile("[\\p{Cc}\\p{Cf}\\u115F\\u1160\\u2800\\u3164\\uFFA0]");
     /** Those actions, by their current id. */
     static final Set<String> IDS = Set.of("program.run", "program.shortcut", "program.end-program", "keyboard.keystroke",
             "output.http-request", "mqtt.publish", "osc.send", "homeassistant.action", "homeassistant.value", "clipboard.set",
-            "obs.action", "discord.join-voice", "voicemeeter.advanced-button", "streamdeck.action");
+            "obs.action", "discord.join-voice", "discord.screen-share", "discord.toggle-video", "voicemeeter.advanced", "voicemeeter.advanced-button",
+            "streamdeck.action");
 
     private final ControlReferences references;
     private final Map<Class<?>, String> byType = new HashMap<>();
@@ -57,23 +63,61 @@ public final class RunsThings {
         if (id == null) {
             return null;
         }
-        UnaryOperator<String> field = name -> shorten.apply(command.path(name).asString("").strip());
+        UnaryOperator<String> field = name -> shorten.apply(visible(value(command, name).strip()));
+        // what is typed or copied keeps its ends, as a line break there presses Enter
+        UnaryOperator<String> exact = name -> shorten.apply(visible(value(command, name)));
         return switch (id) {
             case "program.run" -> "runs " + field.apply("command");
-            case "program.shortcut" -> "opens " + field.apply("shortcut");
+            case "program.shortcut" -> "opens " + field.apply("shortcut")
+                                       + (command.path("focusIfRunning").asBoolean(false) ? part(", or brings forward ", field.apply("focusApp")) : "");
             case "program.end-program" -> "ends " + (command.path("specific").asBoolean(false) ? field.apply("name") : "the app you are working in");
-            case "keyboard.keystroke" -> "TEXT".equals(command.path("type").asString("")) ? "types " + field.apply("text") : "presses " + field.apply("keystroke");
+            case "keyboard.keystroke" -> "TEXT".equals(command.path("type").asString("")) ? "types " + exact.apply("text") : "presses " + field.apply("keystroke");
             case "output.http-request" -> "sends " + field.apply("method") + " " + field.apply("url") + " " + field.apply("body")
-                                          + part(" with headers ", field.apply("headers")) + part(" and reads ", field.apply("readUrl"));
-            case "mqtt.publish" -> "publishes " + field.apply("payload") + " to MQTT " + field.apply("topic");
-            case "osc.send" -> "sends OSC " + field.apply("address");
-            case "clipboard.set" -> "puts on the clipboard: " + field.apply("text");
+                                          + part(" with headers ", field.apply("headers")) + part(" and reads ", field.apply("readUrl"))
+                                          + part(" property ", field.apply("readProperty")) + values(field);
+            case "mqtt.publish" -> "publishes " + field.apply("payload") + " to MQTT " + field.apply("topic") + part(" and reads ", field.apply("readTopic"))
+                                   + part(" property ", field.apply("readProperty")) + values(field);
+            case "osc.send" -> "sends OSC " + field.apply("address") + part(" and reads ", field.apply("readAddress")) + values(field);
+            case "clipboard.set" -> "puts on the clipboard: " + exact.apply("text");
             case "obs.action" -> "controls OBS (" + field.apply("action") + ")";
-            case "discord.join-voice" -> "joins a Discord voice channel " + field.apply("channelName");
-            case "voicemeeter.advanced-button" -> "changes Voicemeeter " + field.apply("fullParam") + " " + field.apply("stringValue");
-            case "streamdeck.action" -> "presses " + StringUtils.defaultIfBlank(field.apply("actionName"), field.apply("actionId")) + " on Stream Deck";
-            default -> "runs Home Assistant " + field.apply("action");
+            case "discord.join-voice" -> "joins the Discord voice channel " + field.apply("channelId") + part(" named ", field.apply("channelName"));
+            case "discord.screen-share" -> "shares on Discord " + switch (command.path("mode").asString("")) {
+                case "FOCUS" -> "the app you are working in";
+                case "PROCESS" -> "the app " + shorten.apply(visible(command.path("processName").path(0).asString("").strip()));
+                default -> "a screen or app you pick in Discord";
+            };
+            case "discord.toggle-video" -> "turns your Discord camera on or off";
+            case "voicemeeter.advanced-button" -> "changes Voicemeeter " + field.apply("fullParam") + " (" + StringUtils.defaultIfBlank(field.apply("bt"), "TOGGLE") + ")"
+                                                  + part(" ", field.apply("stringValue"));
+            case "voicemeeter.advanced" -> "sets Voicemeeter " + field.apply("fullParam") + " as the dial turns" + part(", range ", field.apply("ct"));
+            case "streamdeck.action" -> "presses " + field.apply("actionId") + part(" named ", field.apply("actionName")) + " on Stream Deck";
+            case "homeassistant.value" -> "runs Home Assistant " + field.apply("action") + part(" on server ", field.apply("server"))
+                                          + part(" and reads ", field.apply("readEntity")) + part(" attribute ", field.apply("readAttribute")) + values(field);
+            default -> "runs Home Assistant " + field.apply("action") + part(" on server ", field.apply("server"));
         };
+    }
+
+    /** How an action that takes a value works it out from the dial's position. */
+    private static String values(UnaryOperator<String> field) {
+        return part(", value from ", field.apply("min")) + part(", value to ", field.apply("max")) + part(", formula ", field.apply("formula"))
+               + part(", per step ", field.apply("stepValue")) + ("true".equals(field.apply("wrap")) ? ", wrapping around" : "");
+    }
+
+    /** A field as text, whatever its kind; empty when there is none. */
+    private static String value(ObjectNode command, String name) {
+        var node = command.path(name);
+        return node.isString() || node.isNumber() || node.isBoolean() ? node.asString("") : "";
+    }
+
+    /**
+     * {@code text} as a person has to read it before agreeing: every character in order with nothing to push the rest out
+     * of sight. Runs of blank space become one space, or ⏎ where they break the line, and characters that don't show or
+     * reorder the text are written as their code.
+     */
+    public static String visible(String text) {
+        var result = LINE_BREAKS.matcher(text).replaceAll(" ⏎ ");
+        result = SPACES.matcher(result).replaceAll(" ");
+        return UNSEEN.matcher(result).replaceAll(m -> String.format("⟨U+%04X⟩", m.group().codePointAt(0)));
     }
 
     private static String part(String before, String text) {

@@ -34,10 +34,14 @@ import tools.jackson.databind.node.StringNode;
 /**
  * Writes a profile as a setup others can import. What is personal stays home: credentials (secret-named fields, secret
  * header values, secret URL query values) are removed, Home Assistant servers are left for the importer to pick, Windows
- * audio endpoint ids become the device's name, and Discord members and channels are left out unless asked for.
+ * audio endpoint ids become the device's name, and Discord members and channels are left out unless asked for. An agent's
+ * copy also lacks whatever {@link CommandSecrets} hides from it, each action naming those fields in {@code hidden}.
  */
 public class SetupExporter {
     public static final int FORMAT_VERSION = 1;
+
+    /** The field of an action in an agent's copy, naming its fields that lack something. */
+    public static final String HIDDEN = "hidden";
 
     /** The object of a dial action that says how it takes the control's position, its own curve included. */
     static final String DIAL_PARAMS = "dialParams";
@@ -57,7 +61,12 @@ public class SetupExporter {
      * notifications to share, per control as the save names it, top first; empty to share none.
      */
     public record Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves,
-                          Map<String, List<NotificationAlert>> notifications) {
+                          Map<String, List<NotificationAlert>> notifications, boolean hideSecrets) {
+        public Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves,
+                Map<String, List<NotificationAlert>> notifications) {
+            this(name, author, description, keepDiscord, curves, notifications, false);
+        }
+
         public Options(String name, @Nullable String author, @Nullable String description, boolean keepDiscord, List<CurveDefinition> curves) {
             this(name, author, description, keepDiscord, curves, Map.of());
         }
@@ -93,7 +102,7 @@ public class SetupExporter {
             review.add("left out " + unnamed + (unnamed == 1 ? " action" : " actions") + " naming a control this device has no name for");
         }
         var discordNames = new TreeSet<String>();
-        controls.properties().forEach(control -> clean(control.getKey(), control.getValue(), options.keepDiscord(), endpointName, review, discordNames));
+        controls.properties().forEach(control -> clean(control.getKey(), control.getValue(), options, endpointName, review, discordNames));
 
         var setup = mapper.createObjectNode();
         setup.put("formatVersion", FORMAT_VERSION);
@@ -201,17 +210,17 @@ public class SetupExporter {
         });
     }
 
-    private void clean(String control, JsonNode node, boolean keepDiscord, Function<String, String> endpointName, List<String> review, Set<String> discordNames) {
+    private void clean(String control, JsonNode node, Options options, Function<String, String> endpointName, List<String> review, Set<String> discordNames) {
         if (node instanceof ArrayNode array) {
             for (var i = array.size() - 1; i >= 0; i--) {
                 var element = array.get(i);
                 if (element.isString() && ENDPOINT_ID.matcher(element.asString("")).find()) {
                     array.set(i, StringNode.valueOf(nameEndpoints(control, element.asString(""), endpointName, review)));
-                } else if (element instanceof ObjectNode command && !keepDiscord && namesDiscordMember(command)) {
+                } else if (element instanceof ObjectNode command && !options.keepDiscord() && namesDiscordMember(command)) {
                     review.add(control + ": left out a Discord action naming a member or channel");
                     array.remove(i);
                 } else {
-                    clean(control, element, keepDiscord, endpointName, review, discordNames);
+                    clean(control, element, options, endpointName, review, discordNames);
                 }
             }
             return;
@@ -220,6 +229,8 @@ public class SetupExporter {
             return;
         }
         var type = object.path("_type").asString("");
+        // before anything reads the action, so the review shows no more of it than the setup does
+        var hidden = options.hideSecrets() && object.has("_type") ? CommandSecrets.hide(object) : List.<String>of();
         if ("output.http-request".equals(type)) {
             CommandSecrets.cleanRequest(object);
         }
@@ -259,8 +270,11 @@ public class SetupExporter {
             } else if (value.isString() && ENDPOINT_ID.matcher(value.asString("")).find()) {
                 object.set(name, StringNode.valueOf(nameEndpoints(control, value.asString(""), endpointName, review)));
             } else {
-                clean(control, value, keepDiscord, endpointName, review, discordNames);
+                clean(control, value, options, endpointName, review, discordNames);
             }
+        }
+        if (!hidden.isEmpty()) {
+            object.set(HIDDEN, mapper.valueToTree(hidden));
         }
     }
 

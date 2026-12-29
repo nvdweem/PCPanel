@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -291,7 +292,7 @@ public class AgentEditor {
     }
 
     private Change held(String agent, String summary, List<String> runs, Map<SlotRef, ObjectNode> before, Map<SlotRef, ObjectNode> after) {
-        var id = requests.hold(agent, summary, runs, () -> {
+        var id = requests.hold(agent, door.agentId(), summary, runs, () -> {
             synchronized (this) {
                 before.forEach((where, was) -> must(text.stored(commands(where)).equals(was), name(where) + " changed meanwhile, so nothing was done"));
                 write(after);
@@ -373,6 +374,7 @@ public class AgentEditor {
         } catch (SetupException e) {
             throw new AgentException(e.getMessage());
         }
+        var lacking = lacking(setup, preview.skipped());
         var runs = text.addedRuns(mapper.createObjectNode(), setup);
         if (runs.isEmpty()) {
             runs = preview.runs();
@@ -382,7 +384,8 @@ public class AgentEditor {
                 var profile = setups.apply(serial, json, true);
                 broadcaster.resend(serial);
                 settingsChanged.fire(new AgentChangedSettingsEvent()); // it may bring curves
-                return "Made profile " + profile.getName() + (preview.skipped().isEmpty() ? "" : "; left out, as this device lacks it: " + String.join(", ", preview.skipped()));
+                return "Made profile " + profile.getName() + (preview.skipped().isEmpty() ? "" : "; left out, as this device lacks it: " + String.join(", ", preview.skipped()))
+                       + (lacking.isEmpty() ? "" : "; without what was hidden from you, which the user has to fill in: " + String.join(", ", lacking));
             } catch (SetupException e) {
                 throw new AgentException(e.getMessage());
             }
@@ -390,7 +393,20 @@ public class AgentEditor {
         if (runs.isEmpty()) {
             return apply.get();
         }
-        return new Change(ASKED, requests.hold(agent, "Add profile " + preview.name() + " from a setup", runs, () -> apply.get().result()));
+        return new Change(ASKED, requests.hold(agent, door.agentId(), "Add profile " + preview.name() + " from a setup", runs, () -> apply.get().result()));
+    }
+
+    /** The controls of a setup whose actions lack what {@code export_setup} hid, each with those fields' names. */
+    private static List<String> lacking(ObjectNode setup, List<String> skipped) {
+        var result = new ArrayList<String>();
+        setup.path("controls").properties().forEach(control -> {
+            var fields = new LinkedHashSet<String>();
+            control.getValue().findValues(ActionText.HIDDEN).forEach(names -> names.forEach(name -> fields.add(name.asString(""))));
+            if (!fields.isEmpty() && !skipped.contains(control.getKey())) {
+                result.add(control.getKey() + " (" + String.join(", ", fields) + ")");
+            }
+        });
+        return result;
     }
 
     private void write(Map<SlotRef, ObjectNode> slots) {
@@ -474,7 +490,9 @@ public class AgentEditor {
         if (runs.isEmpty()) {
             return Change.done(runNow(agent, name, event));
         }
-        return requests.run(agent, agentId, "Run " + name + (level == null ? "" : " at " + level + "%") + " now", runs, () -> runNow(agent, name, event));
+        var content = mapper.createObjectNode().put("device", place.serial()).put("control", index).put("level", level);
+        content.set("actions", text.stored(commands));
+        return requests.run(agent, agentId, "Run " + name + (level == null ? "" : " at " + level + "%") + " now", runs, content, () -> runNow(agent, name, event));
     }
 
     /** Whether an action does something to the device it runs on, so an agent has to say which when there are several. */
