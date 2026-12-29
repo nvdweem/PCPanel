@@ -11,6 +11,7 @@ import com.getpcpanel.rest.model.dto.SerialPortDto;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -53,9 +54,17 @@ public class SerialResource {
                        .toList();
     }
 
+    /** A port is only opened by a name the port list offers, so no request names a file or pipe of its own. */
+    private void requireListed(String port) {
+        if (listPorts().stream().noneMatch(p -> p.port().equals(port))) {
+            throw new BadRequestException("Not a serial port of this computer: " + port);
+        }
+    }
+
     @POST
     @Path("/deej")
     public Response addDeej(AddDeejDeviceDto request) {
+        requireListed(request.port());
         var id = deej().addManual(request.port(), request.baud(), request.noiseReduction(), request.name());
         return Response.ok(id).build();
     }
@@ -70,6 +79,7 @@ public class SerialResource {
     @POST
     @Path("/maple")
     public Response addMaple(AddMapleDeviceDto request) {
+        requireListed(request.port());
         var id = maple().addManual(request.port(), request.name());
         return Response.ok(id).build();
     }

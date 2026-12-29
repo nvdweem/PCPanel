@@ -472,7 +472,8 @@ channel unless they are kept (a blank Discord target means "yourself"). `SetupIm
 format and target checked, every `_type` must be a registered command (Jackson alone tolerates unknown ones), controls the
 device lacks skipped, and actions that run things on the PC (`RunsThings`) listed, with what they send, type or run, for a
 confirm (`?confirmed=true`). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
-is still one; a bare class name is no action id and is refused. Audio devices named in a setup become the id of the
+is still one; a bare class name is no action id and is refused. Of a control's overlay icons only an inline PNG, a
+bundled picture or an app's name is kept (`SetupIcons`): a path or address means nothing here. Audio devices named in a setup become the id of the
 connected device of that name on apply. A relative control of kind `wheel` turns endlessly (its position wraps) unless it was
 seeded from a level it shows (a volume), `encoder` stops at its ends; *Step actions* treats a jump over three quarters of the range as a wrap.
 **Controls that send steps** (a template input with an `encoding`: the jog wheel, a relative encoder; `DeviceLayout.Item.steps`)
@@ -924,6 +925,14 @@ then strips from the URL. Two rules to keep:
 
 **Web-exposure security model:** the API has no per-request credential of its own, so two independent
 layers guard it — a *network-origin* layer and an *authentication* layer.
+
+*Input from outside (setups, requests, settings):* a network path is refused as text before any file-system call
+(`util/LocalPaths`: looking at `\\host\share` signs Windows in to that host), so overlay icons and `/api/icons` take local
+files only, and `/api/icons` clamps its size. The UI loads an overlay icon as an image only from a `data:image/` URL or
+through `/api/icons`, never from an address. `PngDecoder` bounds dimensions, chunks and inflated bytes. A library is only
+loaded from a folder on a drive, on Windows (`VoicemeeterAPI.canLoadFrom`), and a serial port is only added by a name the
+port list offers. A stored secret is dropped when a settings save moves its server (address, port, encryption) without
+typing it again (`SecretMasking.unmaskFor`).
 
 *Network origin (`LocalHttpGuard`):* `quarkus.http.host=127.0.0.1` keeps other hosts off, and
 `LocalHttpGuard` (a `@Observes Router` Vert.x filter, lowest order) rejects any request whose `Host`
