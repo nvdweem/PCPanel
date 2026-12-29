@@ -69,6 +69,12 @@ public class SaveService {
     @Inject DeviceHolder devices;
     @Inject TemplateSaveMigration templateMigration;
     @SuppressWarnings("StaticNonFinalField") private static String oldVersionEncountered;
+    /**
+     * The file is of an earlier version and still to be written in the current format. That waits until this bean exists: some
+     * actions ask the audio service for a device's name as they are written, and a service that starts then may ask for the
+     * configuration, which would load it again within the load.
+     */
+    private boolean rewriteOnStart;
 
     private Save save;
     private SaveBackups backups;
@@ -444,6 +450,9 @@ public class SaveService {
      */
     @Priority(1)
     public void onStart(@Observes StartupEvent ev) {
+        if (rewriteOnStart) {
+            writeToFile(); // write file only, the SaveEvent follows
+        }
         eventBus.fire(new SaveEvent(save, isNew));
     }
 
@@ -511,15 +520,11 @@ public class SaveService {
         if (StringUtils.isBlank(oldVersionEncountered)) {
             return;
         }
-        try {
-            backup();
-            writeToFile(); // write file only, SaveEvent will be fired from onStart()
-        } finally {
-            // Clear the static flag once consumed; otherwise a second load() in the same JVM would see a
-            // stale value and write a spurious backup for a save that did not actually need migrating.
-            // (Reset after backup(), which reads it for the .bak filename.)
-            oldVersionEncountered = null;
-        }
+        backup();
+        rewriteOnStart = true;
+        // Consumed: otherwise a second load() in the same JVM would see a stale value and write a spurious backup for a
+        // save that did not need migrating. (Reset after backup(), which reads it for the .bak filename.)
+        oldVersionEncountered = null;
     }
 
     /** Writes the in-memory configuration now if it differs from the file, recording it in the history. */
@@ -546,6 +551,7 @@ public class SaveService {
             recordHistory(saveFile, next);
             FileUtils.writeStringToFile(saveFile, next, Charset.defaultCharset());
             unwritten = false;
+            rewriteOnStart = false;
             loadFailed = false; // The file now holds the in-memory state, so save-on-exit can no longer destroy anything
         } catch (IOException e) {
             log.error("Unable to save file", e);
