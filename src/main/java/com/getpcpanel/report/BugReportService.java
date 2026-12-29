@@ -2,7 +2,6 @@ package com.getpcpanel.report;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -45,7 +45,6 @@ import tools.jackson.databind.ObjectMapper;
 public class BugReportService {
     static final String REPORTS_DIR = "reports";
     static final int KEEP_REPORTS = 5;
-    private static final int SERIAL_SHOWN = 4;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     @Inject FileUtil fileUtil;
@@ -82,24 +81,25 @@ public class BugReportService {
         var deviceLabel = deviceLabel(request.deviceSerial());
         var issueUrl = urlBuilder.build(request, info.version(), info.os(), deviceLabel, fileName);
 
+        var serials = serialMask(request.deviceSerial());
         try (var out = new ZipOutputStream(Files.newOutputStream(target.toPath()), StandardCharsets.UTF_8)) {
-            writeText(out, "report.md", reportMarkdown(request, deviceLabel, info.version(), info.os()));
+            writeText(out, serials, "report.md", reportMarkdown(request, deviceLabel, info.version(), info.os()));
             if (request.includeSystemInfo()) {
-                writeText(out, "system.txt", systemInfo.collect());
+                writeText(out, serials, "system.txt", systemInfo.collect());
                 // Rides the same opt-in: it is a fact about the running application, and one that is only
                 // ever collectable while the problem is still on screen. Its own toggle would be off in
                 // precisely the reports that need it.
-                writeText(out, "threads.txt", threadDump.collect());
+                writeText(out, serials, "threads.txt", threadDump.collect());
             }
             if (request.includeProfile()) {
-                writeText(out, "profiles.json", redactor.redactedJson(saveService.get()));
+                writeText(out, serials, "profiles.json", redactor.redactedJson(saveService.get()));
             }
             if (request.includeClientDiagnostics()) {
-                writeText(out, "browser.json", clientDiagnostics(request));
+                writeText(out, serials, "browser.json", clientDiagnostics(request));
             }
             if (request.includeLog()) {
                 for (var logFile : logFiles()) {
-                    writeFile(out, "logs/" + logFile.getFileName(), logFile);
+                    writeEntry(out, serials, "logs/" + logFile.getFileName(), Files.readAllBytes(logFile));
                 }
             }
         }
@@ -126,18 +126,20 @@ public class BugReportService {
         if (StringUtils.isBlank(serial)) {
             return "";
         }
-        var masked = maskSerial(serial);
+        var masked = SerialMask.of(serial);
         return devices.getDevice(serial)
                       .map(d -> d.descriptor().displayName() + " (" + masked + ")")
                       .orElse(masked);
     }
 
-    /**
-     * The device label goes into the public issue, which gets only the last four characters: enough to tell devices
-     * apart. The bundle's configuration and logs keep the full serial, which is what ties them together.
-     */
-    static String maskSerial(String serial) {
-        return serial.length() <= SERIAL_SHOWN ? serial : "*" + serial.substring(serial.length() - SERIAL_SHOWN);
+    /** Every device this install knows of, saved or connected, plus the one the report is about. */
+    private SerialMask serialMask(String reported) {
+        var serials = new LinkedHashSet<>(saveService.get().getDevices().keySet());
+        devices.all().forEach(device -> serials.add(device.getSerialNumber()));
+        if (reported != null) {
+            serials.add(reported);
+        }
+        return new SerialMask(serials);
     }
 
     private String reportMarkdown(BugReportRequest request, String deviceLabel, String version, String os) {
@@ -191,15 +193,13 @@ public class BugReportService {
         return StringUtils.defaultIfBlank(StringUtils.strip(value), "_(not answered)_");
     }
 
-    private static void writeText(ZipOutputStream out, String name, String content) throws IOException {
-        out.putNextEntry(new ZipEntry(name));
-        out.write(content.getBytes(StandardCharsets.UTF_8));
-        out.closeEntry();
+    private static void writeText(ZipOutputStream out, SerialMask serials, String name, String content) throws IOException {
+        writeEntry(out, serials, name, content.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void writeFile(ZipOutputStream out, String name, Path source) throws IOException {
+    private static void writeEntry(ZipOutputStream out, SerialMask serials, String name, byte[] content) throws IOException {
         out.putNextEntry(new ZipEntry(name));
-        Files.copy(source, (OutputStream) out);
+        out.write(serials.apply(content));
         out.closeEntry();
     }
 

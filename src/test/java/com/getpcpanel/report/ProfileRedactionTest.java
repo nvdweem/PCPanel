@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.ParameterizedType;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -13,6 +16,7 @@ import java.util.TreeSet;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.integration.discord.dto.DiscordAuth;
@@ -63,21 +67,25 @@ class ProfileRedactionTest {
         var clipboard = """
                 {"_type": "clipboard.set", "text": "%s"}""".formatted(SENTINEL);
         var run = """
-                {"_type": "program.run", "command": "backup --password %s"}""".formatted(SENTINEL);
+                {"_type": "program.run", "command": "backup --password %1$s %1$s"}""".formatted(SENTINEL);
+        var positional = """
+                {"_type": "program.run", "command": "\\"/opt/my tools/unlock\\" %s"}""".formatted(SENTINEL);
+        var shortcut = """
+                {"_type": "program.shortcut", "shortcut": "launcher %s"}""".formatted(SENTINEL);
         var nested = """
                 {"_type": "dial.set", "value": 50, "commands": {"commands": [%s], "type": "allAtOnce"}}""".formatted(run);
         var json = """
                 {"devices": {"ABC123": {"displayName": "panel", "profiles": [{"name": "default",
-                    "buttonData": {"0": {"commands": [%s, %s], "type": "allAtOnce"}},
+                    "buttonData": {"0": {"commands": [%s, %s, %s], "type": "allAtOnce"}},
                     "dblButtonData": {"0": {"commands": [%s], "type": "allAtOnce"}},
                     "banks": {"0": {"banks": [{"id": "b", "name": "B", "buttonData": {"commands": [%s], "type": "allAtOnce"}}]}}
                 }]}},
-                "focusVolumeOverrides": [{"sources": ["a.exe"], "targets": [{"command": %s}], "includeSource": true}]}
-                """.formatted(request, keystroke, nested, clipboard, request);
+                "focusVolumeOverrides": [{"sources": ["a.exe"], "targets": [{"command": %s}, {"command": %s}], "includeSource": true}]}
+                """.formatted(request, keystroke, shortcut, nested, clipboard, request, positional);
         var sut = redactor();
         var save = sut.mapper.readValue(json, Save.class);
         var unredacted = sut.mapper.writeValueAsString(save);
-        for (var type : List.of("output.http-request", "keyboard.keystroke", "clipboard.set", "dial.set", "program.run")) {
+        for (var type : List.of("output.http-request", "keyboard.keystroke", "clipboard.set", "dial.set", "program.run", "program.shortcut")) {
             assertTrue(unredacted.contains(type), () -> "the save under test lost its " + type + " action:\n" + unredacted);
         }
 
@@ -86,14 +94,37 @@ class ProfileRedactionTest {
         assertFalse(redacted.contains(SENTINEL), () -> "an action's secret survived redaction:\n" + redacted);
         assertTrue(redacted.contains("host.example/api"), "the address itself is what makes the report useful");
         assertTrue(redacted.contains("Accept: text/plain"), "harmless headers are kept");
-        assertTrue(redacted.contains("backup --password"), "the command line is kept without its secret");
+        for (var program : List.of("backup", "unlock", "launcher")) {
+            assertTrue(redacted.contains("\"" + program + " " + ProfileRedactor.REDACTED + "\""), () -> "the program " + program + " is what is kept:\n" + redacted);
+        }
     }
 
     @Test
-    @DisplayName("the public issue gets only the end of a serial")
+    @DisplayName("a command line keeps its program; a single word and an existing file stay as they are")
+    void keepsOnlyTheProgramOfACommandLine(@TempDir Path dir) throws Exception {
+        var file = Files.createFile(dir.resolve("my script.sh")).toString();
+
+        assertEquals("tool " + ProfileRedactor.REDACTED, ProfileRedactor.withoutArguments("tool hunter2"));
+        assertEquals("tool " + ProfileRedactor.REDACTED, ProfileRedactor.withoutArguments("/usr/bin/tool\nhunter2"));
+        assertEquals("(command) " + ProfileRedactor.REDACTED, ProfileRedactor.withoutArguments("PIN=1234 tool"));
+        assertEquals("(command)", ProfileRedactor.withoutArguments("PIN=1234"));
+        assertEquals("notepad.exe", ProfileRedactor.withoutArguments("notepad.exe"));
+        assertEquals("\"C:\\a b\\x.exe\"", ProfileRedactor.withoutArguments("\"C:\\a b\\x.exe\""));
+        assertEquals(file, ProfileRedactor.withoutArguments(file));
+    }
+
+    @Test
+    @DisplayName("a serial is cut to its end wherever a known one stands, in an address too")
     void masksSerials() {
-        assertEquals("*C4D5", BugReportService.maskSerial("F0E1D2C3B4C4D5"));
-        assertEquals("COM3", BugReportService.maskSerial("COM3"));
+        assertEquals("*C4D5", SerialMask.of("F0E1D2C3B4C4D5"));
+        assertEquals("COM3", SerialMask.of("COM3"));
+
+        var sut = new SerialMask(List.of("F0E1D2C3B4C4D5", "midi:X Touch", "COM3"));
+        var log = "\"F0E1D2C3B4C4D5\": opened midi:X Touch on COM3; GET /api/devices/midi%3AX%20Touch; unknown A1B2C3D4E5 caf\u00e9";
+
+        var masked = new String(sut.apply(log.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
+
+        assertEquals("\"*C4D5\": opened *ouch on COM3; GET /api/devices/*ouch; unknown A1B2C3D4E5 caf\u00e9", masked);
     }
 
     @Test

@@ -948,8 +948,10 @@ then strips from the URL. Two rules to keep:
   reachable from the settings side of `Save` to be classified (redacted, or listed as reviewed), so a
   new integration field cannot ship unclassified; it also fails on a stale allowlist entry.
   Actions hold secrets in free text, so every node with a `_type` also goes through `CommandSecrets.hide`
-  (profiles, banks, nested actions, focus overrides). The issue URL and `report.md` show a device serial's last
-  four characters only; the bundle's configuration and logs keep it, since it ties them together.
+  (profiles, banks, nested actions, focus overrides), and a *Run command* or *Open app, file or website* target that is
+  more than one word and no file on this PC keeps only its program. The issue URL and every file in the bundle show the
+  serial of a known device (saved or connected) as its last four characters (`SerialMask`), which still ties the files
+  together; the logs on disk keep it.
 - **The HTTP access log (`${pcpanel.root}/logs/access.log`, its own file so it cannot evict the
   application log) records query strings and is offered as a report attachment.** Any endpoint taking a
   secret in its query must therefore be in `quarkus.http.access-log.exclude-pattern` — today

@@ -1,12 +1,17 @@
 package com.getpcpanel.report;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.setup.CommandSecrets;
+import com.getpcpanel.util.LocalPaths;
+import com.getpcpanel.util.LogSafe;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -19,7 +24,8 @@ import tools.jackson.databind.node.ObjectNode;
  * public bug report cannot carry one. Redaction is by field name over the whole serialized tree rather
  * than by a list of known paths: a credential added to a nested integration record, or moved between
  * records, is covered the moment it is named like one. Actions can hold secrets in free text (request
- * headers, a command line, typed text), so every action in the tree also goes through {@link CommandSecrets}.
+ * headers, a command line, typed text), so every action in the tree also goes through {@link CommandSecrets}, and a command
+ * line keeps only its program.
  *
  * <p>An unset value is left alone. {@code "obsPassword": ""} and {@code "obsPassword":
  * "&#42;&#42;&#42;redacted&#42;&#42;&#42;"} mean different things to whoever reads the report — the
@@ -58,8 +64,36 @@ public class ProfileRedactor {
                     object.put(hidden, REDACTED);
                 }
             }
+            hideArguments(object);
         }
         node.forEach(ProfileRedactor::hideActionSecrets);
+    }
+
+    /** A password can be any argument of a command line, so only the program is kept. */
+    private static void hideArguments(ObjectNode action) {
+        var field = switch (action.path(Command.TYPE_PROPERTY).asString("")) {
+            case "program.run" -> "command";
+            case "program.shortcut" -> "shortcut";
+            default -> null;
+        };
+        if (field != null && action.path(field).isString()) {
+            action.put(field, withoutArguments(action.path(field).asString("")));
+        }
+    }
+
+    /** {@code commandLine} as it is when it is one word or names a file on this PC, else its program and the marker. */
+    static String withoutArguments(String commandLine) {
+        var text = commandLine.strip();
+        var oneWord = text.startsWith("\"") ? text.indexOf('"', 1) == text.length() - 1 : StringUtils.split(text).length <= 1;
+        if (oneWord && !text.contains("=") || isLocalFile(text)) {
+            return commandLine;
+        }
+        var program = LogSafe.program(text);
+        return oneWord ? program : program + " " + REDACTED;
+    }
+
+    private static boolean isLocalFile(String path) {
+        return !path.isEmpty() && !LocalPaths.isRemote(path) && new File(path).exists();
     }
 
     static void redact(JsonNode node) {
