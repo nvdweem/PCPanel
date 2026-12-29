@@ -16,7 +16,8 @@ import lombok.extern.log4j.Log4j2;
  * <p>Supports the case used by the bundled icons: 8-bit, non-interlaced, color types 0/2/3/4/6
  * (grayscale, RGB, palette, grayscale+alpha, RGBA) with optional {@code tRNS} transparency. Returns
  * {@code null} for anything it does not understand (16-bit, interlaced, non-PNG) so callers can fall
- * back to a blank image.
+ * back to a blank image. The input may come from anywhere, so an image of more than {@value #MAX_DIMENSION} pixels a
+ * side, a chunk longer than the input, and pixel data beyond what the header announces are never allocated for.
  */
 @Log4j2
 public final class PngDecoder {
@@ -28,6 +29,8 @@ public final class PngDecoder {
     private static final int TRNS = 0x74524E53;
     private static final int IDAT = 0x49444154;
     private static final int IEND = 0x49454E44;
+
+    static final int MAX_DIMENSION = 4096;
 
     private PngDecoder() {
     }
@@ -44,7 +47,7 @@ public final class PngDecoder {
         }
         try {
             return doDecode(data);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             log.trace("Unable to decode PNG", e);
             return null;
         }
@@ -70,6 +73,9 @@ public final class PngDecoder {
                 break;
             }
             var type = in.readInt();
+            if (len < 0 || len > in.available()) {
+                return null; // truncated
+            }
             switch (type) {
                 case IHDR -> {
                     width = in.readInt();
@@ -99,7 +105,7 @@ public final class PngDecoder {
             in.skipBytes(4); // CRC
         }
 
-        if (bitDepth != 8 || interlace != 0 || width <= 0 || height <= 0) {
+        if (bitDepth != 8 || interlace != 0 || width <= 0 || height <= 0 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             return null; // unsupported variant
         }
         var channels = switch (colorType) {
@@ -114,9 +120,10 @@ public final class PngDecoder {
             return null;
         }
 
-        var raw = inflate(idat.toByteArray());
         var stride = width * channels;
-        if (raw.length < (long) (stride + 1) * height) {
+        var expected = Math.toIntExact((stride + 1L) * height);
+        var raw = inflate(idat.toByteArray(), expected);
+        if (raw.length < expected) {
             return null; // truncated
         }
 
@@ -138,9 +145,9 @@ public final class PngDecoder {
         return new ArgbImage(width, height, argb);
     }
 
-    private static byte[] inflate(byte[] compressed) throws IOException {
+    private static byte[] inflate(byte[] compressed, int limit) throws IOException {
         try (var inf = new InflaterInputStream(new ByteArrayInputStream(compressed))) {
-            return inf.readAllBytes();
+            return inf.readNBytes(limit);
         }
     }
 
