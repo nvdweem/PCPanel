@@ -59,8 +59,26 @@ final class BashScript {
         return null;
     }
 
+    record Result(int exitCode, String output) {
+    }
+
     /** Runs {@code script} with {@code args} and returns its KEY=VALUE output as a map. */
     static Map<String, String> run(String bash, String script, String... args) throws Exception {
+        var run = execute(bash, script, args);
+        assertEquals(0, run.exitCode(), script + " failed:\n" + run.output());
+
+        var result = new HashMap<String, String>();
+        for (var line : run.output().split("\\R")) {
+            var eq = line.indexOf('=');
+            if (eq > 0) {
+                result.put(line.substring(0, eq), line.substring(eq + 1));
+            }
+        }
+        return result;
+    }
+
+    /** Runs {@code script} with {@code args}, whatever its exit code; the output is stdout and stderr together. */
+    static Result execute(String bash, String script, String... args) throws Exception {
         var command = new ArrayList<String>();
         command.add(bash);
         command.add(script);
@@ -74,15 +92,6 @@ final class BashScript {
             out = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
         assertTrue(process.waitFor(60, TimeUnit.SECONDS), script + " timed out");
-        assertEquals(0, process.exitValue(), script + " failed:\n" + out);
-
-        var result = new HashMap<String, String>();
-        for (var line : out.split("\\R")) {
-            var eq = line.indexOf('=');
-            if (eq > 0) {
-                result.put(line.substring(0, eq), line.substring(eq + 1));
-            }
-        }
-        return result;
+        return new Result(process.exitValue(), out);
     }
 }

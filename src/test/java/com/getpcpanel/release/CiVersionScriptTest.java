@@ -1,6 +1,8 @@
 package com.getpcpanel.release;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -10,6 +12,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Guards {@code packaging/ci-version.sh}, the single place CI decides what version a build produces.
@@ -28,6 +33,8 @@ class CiVersionScriptTest {
     private static final String SCRIPT = "packaging/ci-version.sh";
 
     private static String bash;
+
+    @TempDir Path folder;
 
     @BeforeAll
     static void locateScript() {
@@ -82,5 +89,31 @@ class CiVersionScriptTest {
     void rollingSnapshotTagIsNotARelease() throws Exception {
         var out = run("refs/tags/latest-snapshot", "77");
         assertEquals("false", out.get("isRelease"));
+    }
+
+    /** Git allows nearly anything in a tag, and the version goes into file names, commands and the release. */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Java refuses such quotes in an argument there")
+    void aTagThatIsNoPlainVersionFailsWithoutRunningAnything() throws Exception {
+        for (var ref : HostileRefs.of("refs/tags/v3.0", marker())) {
+            var result = BashScript.execute(bash, SCRIPT, ref, "77");
+            assertNotEquals(0, result.exitCode(), ref);
+            assertFalse(result.output().contains("isRelease="), result.output());
+        }
+        assertNotEquals(0, BashScript.execute(bash, SCRIPT, "refs/tags/vnext", "77").exitCode());
+        assertFalse(Files.exists(marker()), "part of a tag name was run");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Java refuses such quotes in an argument there")
+    void aBranchNameNeverReachesTheVersion() throws Exception {
+        for (var ref : HostileRefs.of("refs/heads/feature", marker())) {
+            assertTrue(run(ref, "77").get("version").matches("[0-9.]+\\.77"), ref);
+        }
+        assertFalse(Files.exists(marker()), "part of a branch name was run");
+    }
+
+    private Path marker() {
+        return folder.resolve("ran");
     }
 }

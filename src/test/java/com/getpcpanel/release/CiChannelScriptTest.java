@@ -1,6 +1,9 @@
 package com.getpcpanel.release;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.file.Files;
@@ -9,6 +12,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Guards {@code packaging/ci-channel.sh}, the single place CI decides which self-update channels a
@@ -26,6 +32,8 @@ class CiChannelScriptTest {
     private static final String SCRIPT = "packaging/ci-channel.sh";
 
     private static String bash;
+
+    @TempDir Path folder;
 
     @BeforeAll
     static void locateScript() {
@@ -100,5 +108,33 @@ class CiChannelScriptTest {
     @Test
     void aRollingSnapshotTagIsNotARelease() throws Exception {
         assertEquals("false", run("refs/tags/latest-snapshot", "v2.0.88").get("isRelease"));
+    }
+
+    /** A branch name can hold spaces, quotes and shell syntax; the tag made of it can't, and nothing in it is run. */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Java refuses such quotes in an argument there")
+    void aHostileBranchNameGivesAPlainTag() throws Exception {
+        for (var ref : HostileRefs.of("refs/heads/feature", marker())) {
+            var out = run(ref, "v2.0.88");
+            assertTrue(out.get("snapshotTag").matches("latest-feature[A-Za-z0-9._-]*"), out.get("snapshotTag"));
+            assertEquals(out.get("snapshotTag"), out.get("zsyncTag"));
+            assertEquals("false", out.get("feedsSharedChannel"));
+        }
+        assertFalse(Files.exists(marker()), "part of a branch name was run");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Java refuses such quotes in an argument there")
+    void aTagThatIsNoPlainVersionFailsWithoutRunningAnything() throws Exception {
+        for (var ref : HostileRefs.of("refs/tags/v3.0", marker())) {
+            var result = BashScript.execute(bash, SCRIPT, ref, "v3.0");
+            assertNotEquals(0, result.exitCode(), ref);
+            assertFalse(result.output().contains("isRelease="), result.output());
+        }
+        assertFalse(Files.exists(marker()), "part of a tag name was run");
+    }
+
+    private Path marker() {
+        return folder.resolve("ran");
     }
 }
