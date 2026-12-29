@@ -54,7 +54,17 @@ limitations rather than vulnerabilities, and expect some reluctance to change th
   a device, or a remote message that the UI renders unescaped. Content the user types into their
   own configuration that only runs in their own session (self-XSS) is not in scope.
 - Weaknesses in the update mechanism — for example a way to make it install an
-  attacker-controlled binary.
+  attacker-controlled binary. The Windows installer and the AppImage that the app downloads to update
+  itself are only used when their SHA-256 is in an update manifest signed with the project's own
+  Ed25519 key, and the Flatpak repository is GPG-signed; a way around either check is in scope.
+- Any way a **page of another local web server** (another port on `127.0.0.1` / `localhost`) can
+  drive the API with the browser's session.
+- **AI agents (MCP).** An agent only gets in after the user allows it on PCPanel's own login page.
+  In scope: an agent gaining access without that approval, reading a stored credential, adding or
+  running an action that runs something on the PC without the user's confirmation, or reading live
+  values without the permission for it.
+- **Imported setups and MIDI templates** are treated as untrusted files: anything such a file can
+  make the app do beyond what the import dialog shows for confirmation is in scope.
 
 ### Out of scope (known, accepted limitations — not vulnerabilities)
 
@@ -69,6 +79,11 @@ limitations rather than vulnerabilities, and expect some reluctance to change th
 - **The user configuring the app to do dangerous things.** Launching arbitrary programs, sending
   keystrokes, and running shortcuts are intended features driven by the trusted local user; the
   ability to configure them is not, by itself, a vulnerability.
+- **Starting PCPanel as administrator.** The installer offers that only for an installation for all
+  users under Program Files. PCPanel then still reads the user's own settings (the commands they
+  configured included), so whoever chooses it trusts the programs running under their account.
+- **What an allowed agent does within its permissions.** Changing the configuration is what an agent
+  is let in for; every change is an undo step.
 - **Running with security controls deliberately disabled** — for example
   `pcpanel.http.local-only=false` or `pcpanel.http.require-session=false`, or otherwise exposing
   the server on a network. These are opt-outs for advanced users who accept the risk.
