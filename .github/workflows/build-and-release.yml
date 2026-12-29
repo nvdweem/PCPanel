@@ -772,11 +772,13 @@ jobs:
           # "opendir(refs/remotes): No such file or directory". Recreate them before any ostree op.
           mkdir -p site/repo/refs/heads site/repo/refs/remotes site/repo/refs/mirrors site/repo/tmp
 
-          # Before the build, so a missing or wrong signing key fails right away.
+          # Before the build, so a missing or wrong signing key fails right away, and so what is in the repository
+          # now can be told from what this build adds.
           GNUPGHOME=$(mktemp -d)
           export GNUPGHOME
           trap 'rm -rf "$GNUPGHOME"' EXIT
           key=$(bash packaging/linux/flatpak/sign-repo.sh import site)
+          bash packaging/linux/flatpak/sign-repo.sh verify site "$key"
 
           flatpak-builder --user --disable-rofiles-fuse --force-clean \
             --repo=site/repo --default-branch="$channel" \

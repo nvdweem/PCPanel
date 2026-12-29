@@ -3,19 +3,25 @@
 # lets a regular user update a system-wide install from a GPG-verified repository.
 #
 #   sign-repo.sh import <site>        import the signing key and print its fingerprint
-#   sign-repo.sh sign   <site> <key>  sign every commit without a signature of this key, then the repository index
+#   sign-repo.sh verify <site> <key>  before the build: check that every published commit has a signature of this key
+#   sign-repo.sh sign   <site> <key>  after the build: sign the commits it made, then the repository index
 #   sign-repo.sh refs   <site> <key>  copy the .flatpakref files into <site>, with the public key in them
 #
 # FLATPAK_GPG_PRIVATE_KEY holds the armored private key, without a passphrase. GNUPGHOME must be a directory of
-# its own, so no other key can be picked. Without a private key, `import` prints nothing and the other two leave
+# its own, so no other key can be picked. Without a private key, `import` prints nothing and the others leave
 # the repository unsigned, which only a build that does not publish may do (PUBLISHES=true refuses it).
+#
+# <site> comes from the gh-pages branch, which anyone who can push to the repository can change, so nothing found there
+# gets our signature: `verify` refuses a commit this key did not sign and writes down the ones it accepted, and
+# `sign` only signs what differs from that. A site without any commit (the first publish) has nothing to verify.
 set -euo pipefail
 
-command=${1:?usage: sign-repo.sh import|sign|refs <site> [key]}
+command=${1:?usage: sign-repo.sh import|verify|sign|refs <site> [key]}
 site=${2:?site directory missing}
 key=${3:-}
 here=$(cd "$(dirname "$0")" && pwd)
 app=com.getpcpanel.PCPanel
+published_commits=${GNUPGHOME:-}/published-commits
 
 fingerprint() { awk -F: '$1 == "fpr" { print $10; exit }'; }
 
@@ -46,16 +52,39 @@ case "$command" in
     echo "$key"
     ;;
 
+  verify)
+    [ -n "$key" ] || exit 0
+    refs=
+    if [ -f "$site/repo/config" ]; then refs=$(ostree refs --repo="$site/repo"); fi
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    # A pull checks the signature against this key alone and fails without a good one.
+    gpg --batch --export "$key" > "$work/key.gpg"
+    ostree init --repo="$work/repo" --mode=archive
+    ostree remote add --repo="$work/repo" --set=gpg-verify=true --gpg-import="$work/key.gpg" published "file://$(cd "$site" && pwd)/repo" >&2
+    : > "$work/commits"
+    for ref in $refs; do
+      commit=$(ostree rev-parse --repo="$site/repo" "$ref")
+      if ! ostree pull --repo="$work/repo" --commit-metadata-only published "$commit" >&2; then
+        echo "::error::$ref in the published repository has no valid signature of $key; refusing to build on it." >&2
+        exit 1
+      fi
+      echo "$ref $commit" >> "$work/commits"
+    done
+    mv "$work/commits" "$published_commits"
+    ;;
+
   sign)
     if [ -z "$key" ]; then
       flatpak build-update-repo --prune "$site/repo"
       exit 0
     fi
-    # Commits taken from the published repository are signed already, and signing one again adds a second signature.
-    key_ids=$(gpg --batch --with-colons --list-keys "$key" | awk -F: '$1 == "pub" || $1 == "sub" { print $5 }')
-    for ref in $(ostree refs --repo="$site/repo"); do
-      if ! grep -qF "$key_ids" <<< "$(ostree show --repo="$site/repo" "$ref")"; then
-        ostree gpg-sign --repo="$site/repo" --gpg-homedir="$GNUPGHOME" "$ref" "$key"
+    [ -f "$published_commits" ] || { echo "::error::sign-repo.sh verify did not run before the build." >&2; exit 1; }
+    refs=$(ostree refs --repo="$site/repo")
+    for ref in $refs; do
+      commit=$(ostree rev-parse --repo="$site/repo" "$ref")
+      if ! grep -qxF "$ref $commit" "$published_commits"; then
+        ostree gpg-sign --repo="$site/repo" --gpg-homedir="$GNUPGHOME" "$commit" "$key"
       fi
     done
     flatpak build-update-repo --prune --gpg-sign="$key" --gpg-homedir="$GNUPGHOME" "$site/repo"
