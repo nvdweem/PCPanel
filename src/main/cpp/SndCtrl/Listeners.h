@@ -65,18 +65,6 @@ public:
     virtual void Start() = 0;
     virtual void Stop() = 0;
 
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) {
-        if (IID_IUnknown == riid) {
-            AddRef();
-            *ppv = this;
-            return S_OK;
-        }
-        else {
-            *ppv = nullptr;
-            return E_NOINTERFACE;
-        }
-    }
-
     ULONG STDMETHODCALLTYPE AddRef() {
         return InterlockedIncrement(&m_cRefAll);
     }
@@ -87,6 +75,19 @@ public:
             delete this;
         }
         return ulRef;
+    }
+
+protected:
+    // Answers QueryInterface for a sink that implements the one interface I. The caller gets the I itself, converted
+    // before it becomes a void*: a Listener is no IUnknown, and its vtable holds other functions.
+    template<class I> HRESULT QueryInterfaceAs(I* sink, REFIID riid, void** ppv) {
+        if (__uuidof(I) == riid || IID_IUnknown == riid) {
+            AddRef();
+            *ppv = sink;
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
     }
 };
 
@@ -117,13 +118,7 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) {
-        if (__uuidof(IMMNotificationClient) == riid)
-        {
-            AddRef();
-            *ppv = (IMMNotificationClient*)this;
-            return S_OK;
-        }
-        return Listener::QueryInterface(riid, ppv);
+        return QueryInterfaceAs<IMMNotificationClient>(this, riid, ppv);
     }
 
     virtual HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR pwstrDeviceId, DWORD dwNewState) {
@@ -208,12 +203,7 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-        if (__uuidof(IAudioEndpointVolumeCallback) == riid) {
-            AddRef();
-            *ppv = this;
-            return S_OK;
-        }
-        return Listener::QueryInterface(riid, ppv);
+        return QueryInterfaceAs<IAudioEndpointVolumeCallback>(this, riid, ppv);
     }
     ULONG STDMETHODCALLTYPE AddRef() override { return Listener::AddRef(); }
     ULONG STDMETHODCALLTYPE Release() override { return Listener::Release(); }
@@ -254,12 +244,7 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override { 
-        if (__uuidof(IAudioSessionNotification) == riid) {
-            AddRef();
-            *ppv = this;
-            return S_OK;
-        }
-        return Listener::QueryInterface(riid, ppv); 
+        return QueryInterfaceAs<IAudioSessionNotification>(this, riid, ppv);
     }
     ULONG STDMETHODCALLTYPE AddRef() override { return Listener::AddRef(); }
     ULONG STDMETHODCALLTYPE Release() override { return Listener::Release(); }
@@ -342,12 +327,7 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override { 
-        if (__uuidof(IAudioSessionEvents) == riid) {
-            AddRef();
-            *ppv = this;
-            return S_OK;
-        }
-        return Listener::QueryInterface(riid, ppv); 
+        return QueryInterfaceAs<IAudioSessionEvents>(this, riid, ppv);
     }
     ULONG STDMETHODCALLTYPE AddRef() override { return Listener::AddRef(); }
     ULONG STDMETHODCALLTYPE Release() override { return Listener::Release(); }

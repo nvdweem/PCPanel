@@ -466,6 +466,32 @@ static void LocalReferences() {
     java::sessions.clear();
 }
 
+template<class I> static void CheckInterfaces(I* sink, const char* what) {
+    CComPtr<I> same;
+    sink->QueryInterface(__uuidof(I), reinterpret_cast<void**>(&same));
+    CComPtr<IUnknown> unknown;
+    sink->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&unknown));
+    // Compared as addresses: that is all a COM caller has of the void* it was given.
+    Check(same.p == sink && unknown.p == static_cast<IUnknown*>(sink), what);
+    if (unknown.p != static_cast<IUnknown*>(sink)) {
+        unknown.p = nullptr; // not an IUnknown, so not one to Release
+    }
+    if (same.p != sink) {
+        same.p = nullptr;
+    }
+}
+
+static void SinksAnswerQueryInterface() {
+    CComPtr<FakeSession> session(new FakeSession(108));
+    auto endpoint = Plug(L"fake-9", { session });
+    CheckInterfaces(session->sink.p, "session events");
+    CheckInterfaces(endpoint->sessionSink.p, "session notification");
+    CheckInterfaces(endpoint->volumeSink.p, "endpoint volume callback");
+    ctrl->DeviceRemoved(L"fake-9");
+    AwaitRelease(*endpoint);
+    java::sessions.clear();
+}
+
 int main(int argc, char** argv) {
     java::Start();
     java::Ref self;
@@ -480,6 +506,7 @@ int main(int argc, char** argv) {
         { "SessionExpiresWhileItIsAdded", SessionExpiresWhileItIsAdded },
         { "SessionWithoutAProcessId", SessionWithoutAProcessId },
         { "LocalReferences", LocalReferences },
+        { "SinksAnswerQueryInterface", SinksAnswerQueryInterface },
     };
     for (auto& test : tests) {
         if (argc > 1 && strcmp(argv[1], test.first) != 0) {
