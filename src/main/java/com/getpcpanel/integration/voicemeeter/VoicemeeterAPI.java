@@ -7,9 +7,14 @@ package com.getpcpanel.integration.voicemeeter;
 import java.io.File;
 import java.util.Set;
 
+import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.SystemUtils;
+
 import jakarta.enterprise.context.ApplicationScoped;
 
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.util.LocalPaths;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -33,7 +38,13 @@ final class VoicemeeterAPI {
     }
 
     public void init(boolean is64bit) {
-        var dllPath = new File(saveService.get().getVoicemeeterPath(), is64bit ? DEFAULT_VM_WINDOWS_64BIT_PATH : DEFAULT_VM_WINDOWS_32BIT_PATH);
+        var directory = saveService.get().getVoicemeeterPath();
+        if (!canLoadFrom(directory, SystemUtils.IS_OS_WINDOWS)) {
+            instance = null;
+            log.error("Not loading VoiceMeeter from '{}': it takes Windows and a folder on one of its drives", directory);
+            return;
+        }
+        var dllPath = new File(directory, is64bit ? DEFAULT_VM_WINDOWS_64BIT_PATH : DEFAULT_VM_WINDOWS_32BIT_PATH);
         try {
             System.load(dllPath.getAbsolutePath());
             instance = Native.load("VoicemeeterRemote" + (is64bit ? "64" : ""), VoicemeeterInstance.class);
@@ -41,6 +52,11 @@ final class VoicemeeterAPI {
             instance = null;
             log.error("Unable to load VoiceMeeter from {}: {}", dllPath, t.getMessage());
         }
+    }
+
+    /** A library is only loaded on Windows, from a folder on a drive: never from the network or the working directory. */
+    static boolean canLoadFrom(@Nullable String directory, boolean windows) {
+        return windows && directory != null && LocalPaths.isLocalWindowsPath(directory);
     }
 
     public void init(VoicemeeterInstance voicemeeterInstance) {

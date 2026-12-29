@@ -4,6 +4,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
+import javax.annotation.Nullable;
+
+import org.apache.commons.lang3.StringUtils;
+
 import com.getpcpanel.integration.mqtt.MqttService;
 import com.getpcpanel.profile.dto.SaveBackup;
 import com.getpcpanel.profile.SaveService;
@@ -13,10 +17,12 @@ import com.getpcpanel.integration.sonar.dto.SonarSettings;
 import com.getpcpanel.integration.wavelink.dto.WaveLinkSettings;
 import com.getpcpanel.rest.model.dto.HistoryDto;
 import com.getpcpanel.rest.model.dto.SettingsDto;
+import com.getpcpanel.util.LocalPaths;
 import com.getpcpanel.util.SecretMasking;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -43,9 +49,19 @@ public class SettingsResource {
     @PUT
     public Response updateSettings(SettingsDto dto) {
         var save = saveService.get();
+        checkVoicemeeterPath(dto.getVoicemeeterPath(), save.getVoicemeeterPath());
         dto.applyTo(save);
         saveService.save();
         return Response.ok().build();
+    }
+
+    /** A newly entered Voicemeeter folder, which a library is loaded from, must be on a drive of this computer. */
+    static void checkVoicemeeterPath(@Nullable String path, @Nullable String stored) {
+        if (StringUtils.isBlank(path) || path.equals(stored) || LocalPaths.isLocalWindowsPath(path)) {
+            return;
+        }
+        var message = "The Voicemeeter folder must be a folder on this computer, such as C:\\Program Files (x86)\\VB\\Voicemeeter";
+        throw new BadRequestException(message, Response.status(Response.Status.BAD_REQUEST).type(MediaType.TEXT_PLAIN).entity(message).build());
     }
 
     @GET
