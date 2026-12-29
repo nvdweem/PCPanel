@@ -192,7 +192,13 @@ class HomeAssistantStatesTest {
         busy = true;
         assertNull(states.state(null, "light.none"));
         assertFalse(states.awaitAsked(0), "not answered yet");
-        var answered = new Thread(this::work);
+        var asking = Thread.currentThread();
+        var answered = new Thread(() -> {
+            while (asking.getState() != Thread.State.TIMED_WAITING) {
+                Thread.onSpinWait(); // what is answered before the wait isn't waited for
+            }
+            work();
+        });
         answered.start();
         assertTrue(states.awaitAsked(Long.MAX_VALUE / 2));
         assertNull(states.state(null, "light.none"));
