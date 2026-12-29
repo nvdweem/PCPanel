@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.getpcpanel.util.image.ArgbImage;
+import com.getpcpanel.util.image.Canvas;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -25,7 +26,7 @@ import com.sun.jna.ptr.ShortByReference;
  *
  * <p>A canvas belongs to the thread that uses it and is closed after use; it holds native memory and GDI+ objects.
  */
-public final class GdiCanvas implements AutoCloseable {
+public final class GdiCanvas implements Canvas {
     private static final int LF_FACESIZE = 32;
     private static boolean started;
 
@@ -91,10 +92,12 @@ public final class GdiCanvas implements AutoCloseable {
         return own.getValue();
     }
 
+    @Override
     public int width() {
         return width;
     }
 
+    @Override
     public int height() {
         return height;
     }
@@ -105,6 +108,7 @@ public final class GdiCanvas implements AutoCloseable {
     }
 
     /** A rectangle whose corners are rounded by an ellipse {@code arc} wide and high, as {@code RoundRectangle2D}. */
+    @Override
     public void fillRoundRect(float x, float y, float w, float h, float arc, int argb) {
         var brush = solid(argb);
         try {
@@ -115,6 +119,7 @@ public final class GdiCanvas implements AutoCloseable {
     }
 
     /** As {@link #fillRoundRect(float, float, float, float, float, int)}, filled with a color running from one point to another. */
+    @Override
     public void fillRoundRect(float x, float y, float w, float h, float arc, float x1, float y1, int argb1, float x2, float y2, int argb2) {
         var ref = new PointerByReference();
         // Flipped tiling: a pixel that falls just past an end of the gradient takes that end's color, not the other's.
@@ -169,16 +174,24 @@ public final class GdiCanvas implements AutoCloseable {
         }
     }
 
+    @Override
+    public void fillCircle(float x, float y, float size, int argb) {
+        fillEllipse(x, y, size, size, argb);
+    }
+
     /** Limits what is drawn next to a rectangle, until {@link #resetClip}. */
+    @Override
     public void clip(float x, float y, float w, float h) {
         gdi().GdipSetClipRect(graphics, x, y, w, h, GdiPlus.COMBINE_REPLACE);
     }
 
+    @Override
     public void resetClip() {
         gdi().GdipResetClip(graphics);
     }
 
     /** Draws an image scaled to the given rectangle. */
+    @Override
     public void drawImage(ArgbImage image, int x, int y, int w, int h) {
         if (w <= 0 || h <= 0) {
             return;
@@ -213,6 +226,7 @@ public final class GdiCanvas implements AutoCloseable {
      * has no bold, falls back to the system's sans-serif and to its regular style. Each font is created once per
      * canvas.
      */
+    @Override
     public void setFont(String family, boolean bold, int size) {
         var chosen = fonts.computeIfAbsent(family + '\u0000' + bold + '\u0000' + size, key -> createFont(family, bold, size));
         font = chosen.font();
@@ -246,11 +260,13 @@ public final class GdiCanvas implements AutoCloseable {
     }
 
     /** How far the font reaches above the baseline, in pixels. */
+    @Override
     public int ascent() {
         return ascent;
     }
 
     /** How far the font reaches below the baseline, in pixels. */
+    @Override
     public int descent() {
         return descent;
     }
@@ -260,6 +276,7 @@ public final class GdiCanvas implements AutoCloseable {
         return emHeight == 0 ? 0 : Math.round(size * (designUnits.getValue() & 0xFFFF) / emHeight);
     }
 
+    @Override
     public int stringWidth(String text) {
         if (font == null || text.isEmpty()) {
             return 0;
@@ -270,6 +287,7 @@ public final class GdiCanvas implements AutoCloseable {
     }
 
     /** Draws text starting at {@code x} with its baseline at {@code baseline}. */
+    @Override
     public void drawString(String text, int x, int baseline, int argb) {
         if (font == null || text.isEmpty()) {
             return;
@@ -290,11 +308,17 @@ public final class GdiCanvas implements AutoCloseable {
 
     /** Copies the pixels, premultiplied, top row first, as the bytes B, G, R, A: the layout of a 32-bit top-down DIB. */
     public void copyPremultipliedTo(Pointer destination) {
-        var data = pixels.getIntArray(0, width * height);
+        var data = premultiplied();
         destination.write(0, data, 0, data.length);
     }
 
+    @Override
+    public int[] premultiplied() {
+        return pixels.getIntArray(0, width * height);
+    }
+
     /** What was drawn, as an image with straight alpha. */
+    @Override
     public ArgbImage toImage() {
         var data = pixels.getIntArray(0, width * height);
         for (var i = 0; i < data.length; i++) {

@@ -7,7 +7,6 @@ import com.getpcpanel.integration.volume.overlay.Overlay;
 import com.getpcpanel.integration.volume.overlay.OverlayPreviewRenderer;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.rest.model.dto.SettingsDto;
-import com.sun.jna.Platform;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -38,9 +37,6 @@ public class OverlayResource {
     @GET
     @Path("/fonts")
     public List<String> fonts() {
-        if (!Platform.isWindows()) {
-            return List.of(); // the overlay only draws its own text on Windows
-        }
         try {
             return OverlayPreviewRenderer.fontFamilies();
         } catch (Throwable t) {
@@ -52,7 +48,7 @@ public class OverlayResource {
     /**
      * The real overlay rendered to a PNG using the posted (possibly unsaved) settings, so the settings
      * page can show a pixel-identical live preview instead of a hand-maintained CSS mock. 204 when
-     * rendering isn't available (non-Windows). The body is the same SettingsDto the settings form edits.
+     * rendering isn't available (macOS). The body is the same SettingsDto the settings form edits.
      */
     @POST
     @Path("/preview")
@@ -68,10 +64,21 @@ public class OverlayResource {
         return Response.ok(png).header("Cache-Control", "no-store").build();
     }
 
+    /** Whether the desktop draws the overlay in a look and place of its own, so the settings for those don't count. */
+    @GET
+    @Path("/look")
+    public OverlayLook look() {
+        return new OverlayLook(overlay.drawnByDesktop());
+    }
+
     @POST
     public Response showOverlay(OverlayDto params) {
         overlay.show(params.value());
         return Response.ok().build();
+    }
+
+    @RegisterForReflection
+    public record OverlayLook(boolean drawnByDesktop) {
     }
 
     @RegisterForReflection

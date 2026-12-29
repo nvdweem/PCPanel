@@ -61,8 +61,8 @@ finish-args:
   - --talk-name=org.freedesktop.Flatpak
   # Bundled kdotool drives the host KWin's scripting API to resolve the focused window
   - --talk-name=org.kde.KWin
-  # The volume overlay is KDE Plasma's own OSD (org.kde.osdService on plasmashell). Without this the proxy
-  # hides plasmashell, so the overlay concludes there is no supported desktop and stays off.
+  # On KDE Plasma the volume overlay is Plasma's own OSD (org.kde.osdService on plasmashell). Without this the
+  # proxy hides plasmashell, and the overlay is PCPanel's own window there too.
   - --talk-name=org.kde.plasmashell
   # PCPanel's own GNOME Shell extension names the focused window there
   - --talk-name=com.getpcpanel.FocusedWindow

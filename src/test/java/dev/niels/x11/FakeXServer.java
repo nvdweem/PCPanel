@@ -1,0 +1,142 @@
+package dev.niels.x11;
+
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/** An X server as far as {@link X11Client} needs one: it lets in who has the key, and keeps the requests it gets. */
+final class FakeXServer implements AutoCloseable {
+    static final int ROOT = 0x111;
+    static final int ALPHA_VISUAL = 0x222;
+    static final int MAX_REQUEST_BYTES = 4096;
+    private static final int SHAPE = 130;
+    private static final int RANDR = 140;
+
+    final List<ByteBuffer> requests = new CopyOnWriteArrayList<>();
+    private final ServerSocketChannel server;
+    private final byte[] key;
+    private final List<X11Monitor> monitors;
+    private volatile SocketChannel client;
+
+    FakeXServer(Path socket, byte[] key, List<X11Monitor> monitors) throws IOException {
+        this.key = key;
+        this.monitors = monitors;
+        server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
+        server.bind(UnixDomainSocketAddress.of(socket));
+        var thread = new Thread(this::serve, "fake-x-server");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void serve() {
+        while (server.isOpen()) {
+            try (var accepted = server.accept(); var in = new DataInputStream(Channels.newInputStream(accepted))) {
+                client = accepted;
+                var hello = read(in, 12);
+                read(in, X11Client.padded(hello.getShort(6)));
+                var given = new byte[hello.getShort(8)];
+                read(in, X11Client.padded(given.length)).get(given);
+                if (!Arrays.equals(given, key)) {
+                    send(X11Client.buffer(16).put((byte) 0).put((byte) 6).putInt(2, 0).putShort(6, (short) 2).put(8, "No key".getBytes()));
+                    continue;
+                }
+                send(setup());
+                for (var sequence = 1; ; sequence++) {
+                    var head = read(in, 4);
+                    var length = (head.getShort(2) & 0xFFFF) * 4;
+                    var request = X11Client.buffer(length).put(head).put(read(in, length - 4)).rewind();
+                    requests.add(request);
+                    answer(request, sequence);
+                }
+            } catch (IOException e) {
+                // the client left, or the test is over
+            }
+        }
+    }
+
+    private static ByteBuffer setup() {
+        var body = X11Client.buffer(32 + 4 + 8 + 40 + 8 + 24 + 8 + 24);
+        body.putInt(4, 0x200000).putInt(8, 0x1FFFFF).putShort(16, (short) 3).putShort(18, (short) (MAX_REQUEST_BYTES / 4));
+        body.put(20, (byte) 1).put(21, (byte) 1);
+        var screen = 32 + 4 + 8;
+        body.putInt(screen, ROOT).putShort(screen + 20, (short) 800).putShort(screen + 22, (short) 600).put(screen + 39, (byte) 2);
+        depth(body, screen + 40, 24, 0x333);
+        depth(body, screen + 72, 32, ALPHA_VISUAL);
+        return X11Client.buffer(8 + body.capacity()).put((byte) 1).put((byte) 0).putShort((short) 11).putShort((short) 0).putShort((short) (body.capacity() / 4)).put(body);
+    }
+
+    private static void depth(ByteBuffer body, int at, int depth, int visual) {
+        body.put(at, (byte) depth).putShort(at + 2, (short) 1).putInt(at + 8, visual).put(at + 12, (byte) 4);
+    }
+
+    private void answer(ByteBuffer request, int sequence) throws IOException {
+        var code = request.get(0) & 0xFF;
+        if (code == 98) { // QueryExtension
+            var name = new byte[request.getShort(4)];
+            request.get(8, name);
+            var reply = reply(sequence, 0).put(8, (byte) 1);
+            send(reply.put(9, (byte) (new String(name).equals("SHAPE") ? SHAPE : RANDR)));
+        } else if (code == RANDR && request.get(1) == 0) {
+            send(reply(sequence, 0));
+        } else if (code == RANDR) {
+            var reply = reply(sequence, monitors.size() * 28).putInt(12, monitors.size());
+            for (var i = 0; i < monitors.size(); i++) {
+                var monitor = monitors.get(i);
+                var at = 32 + i * 28; // each with one output
+                reply.put(at + 4, (byte) (monitor.primary() ? 1 : 0)).putShort(at + 6, (short) 1).putShort(at + 8, (short) monitor.x()).putShort(at + 10, (short) monitor.y());
+                reply.putShort(at + 12, (short) monitor.width()).putShort(at + 14, (short) monitor.height());
+            }
+            send(reply);
+        }
+    }
+
+    private static ByteBuffer reply(int sequence, int extra) {
+        return X11Client.buffer(32 + extra).put(0, (byte) 1).putShort(2, (short) sequence).putInt(4, extra / 4);
+    }
+
+    void expose(int window) throws IOException {
+        send(X11Client.buffer(32).put(0, (byte) 12).putInt(4, window));
+    }
+
+    List<ByteBuffer> requests(int code) {
+        return requests.stream().filter(request -> (request.get(0) & 0xFF) == code).toList();
+    }
+
+    List<ByteBuffer> shapeRequests() {
+        return requests(SHAPE);
+    }
+
+    private void send(ByteBuffer message) throws IOException {
+        message.rewind();
+        while (message.hasRemaining()) {
+            client.write(message);
+        }
+    }
+
+    private static ByteBuffer read(DataInputStream in, int length) throws IOException {
+        var bytes = new byte[length];
+        in.readFully(bytes);
+        return X11Client.buffer(length).put(bytes).rewind();
+    }
+
+    void dropClient() throws IOException {
+        client.close();
+    }
+
+    @Override
+    public void close() throws IOException {
+        server.close();
+        if (client != null) {
+            client.close();
+        }
+    }
+}

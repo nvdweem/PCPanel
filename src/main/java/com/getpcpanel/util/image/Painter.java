@@ -11,9 +11,30 @@ public final class Painter {
     private static final int SAMPLES = 3;
 
     private final ArgbImage image;
+    /** The pixels drawn on: from the first of each pair up to the second. */
+    private int clipLeft;
+    private int clipTop;
+    private int clipRight;
+    private int clipBottom;
 
     public Painter(ArgbImage image) {
         this.image = image;
+        resetClip();
+    }
+
+    /** Draws only on the pixels whose middle lies in this rectangle, until {@link #resetClip}. */
+    public void clip(double x, double y, double width, double height) {
+        clipLeft = Math.clamp(Math.round(x), 0, image.width());
+        clipTop = Math.clamp(Math.round(y), 0, image.height());
+        clipRight = Math.clamp(Math.round(x + width), 0, image.width());
+        clipBottom = Math.clamp(Math.round(y + height), 0, image.height());
+    }
+
+    public void resetClip() {
+        clipLeft = 0;
+        clipTop = 0;
+        clipRight = image.width();
+        clipBottom = image.height();
     }
 
     /** A box around {@code cx}, {@code cy}; {@code angle} in degrees. */
@@ -38,6 +59,39 @@ public final class Painter {
     /** A box with rounded corners; one with a radius of half its size is a circle. */
     public void fill(Box box, double radius, int color) {
         paint(box, 1, (x, y) -> faded(color, 0.5 - distance(box, radius, x, y)));
+    }
+
+    /** Such a box, whose color runs from {@code from} at one place in the image to {@code to} at another. */
+    public void fill(Box box, double radius, double x1, double y1, int from, double x2, double y2, int to) {
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var length = dx * dx + dy * dy;
+        var a = Math.toRadians(box.angle());
+        var cos = Math.cos(a);
+        var sin = Math.sin(a);
+        paint(box, 1, (x, y) -> {
+            var px = box.cx() + x * cos - y * sin;
+            var py = box.cy() + x * sin + y * cos;
+            var along = length == 0 ? 0 : Math.clamp(((px - x1) * dx + (py - y1) * dy) / length, 0, 1);
+            return faded(between(from, to, along), 0.5 - distance(box, radius, x, y));
+        });
+    }
+
+    private static int between(int from, int to, double along) {
+        var out = 0;
+        for (var shift = 24; shift >= 0; shift -= 8) {
+            out |= (int) Math.round((from >>> shift & 0xFF) * (1 - along) + (to >>> shift & 0xFF) * along) << shift;
+        }
+        return out;
+    }
+
+    /** Colors the pixels from {@code left}, {@code top} by how covered each is (0..255), row by row. */
+    public void mask(byte[] covered, int width, int height, int left, int top, int color) {
+        for (var y = Math.max(clipTop, top); y < Math.min(clipBottom, top + height); y++) {
+            for (var x = Math.max(clipLeft, left); x < Math.min(clipRight, left + width); x++) {
+                blend(y * image.width() + x, faded(color, (covered[(y - top) * width + x - left] & 0xFF) / 255d));
+            }
+        }
     }
 
     /** The border of such a box, {@code thickness} wide and inside its edge. */
@@ -79,10 +133,10 @@ public final class Painter {
         var sin = Math.sin(angle);
         var reachX = (Math.abs(box.width() * cos) + Math.abs(box.height() * sin)) / 2 + margin;
         var reachY = (Math.abs(box.width() * sin) + Math.abs(box.height() * cos)) / 2 + margin;
-        var x1 = Math.min(image.width() - 1, (int) Math.ceil(box.cx() + reachX));
-        var y1 = Math.min(image.height() - 1, (int) Math.ceil(box.cy() + reachY));
-        for (var y = Math.max(0, (int) Math.floor(box.cy() - reachY)); y <= y1; y++) {
-            for (var x = Math.max(0, (int) Math.floor(box.cx() - reachX)); x <= x1; x++) {
+        var x1 = Math.min(clipRight - 1, (int) Math.ceil(box.cx() + reachX));
+        var y1 = Math.min(clipBottom - 1, (int) Math.ceil(box.cy() + reachY));
+        for (var y = Math.max(clipTop, (int) Math.floor(box.cy() - reachY)); y <= y1; y++) {
+            for (var x = Math.max(clipLeft, (int) Math.floor(box.cx() - reachX)); x <= x1; x++) {
                 var dx = x + 0.5 - box.cx();
                 var dy = y + 0.5 - box.cy();
                 blend(y * image.width() + x, shade.at(dx * cos + dy * sin, dy * cos - dx * sin));

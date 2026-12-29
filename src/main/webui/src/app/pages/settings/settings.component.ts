@@ -222,12 +222,11 @@ export class SettingsComponent {
   }
 
   /**
-   * On Linux the overlay is drawn as a system notification (the notification daemon owns its
-   * appearance and placement), so the position/size/color settings have no effect there and are
-   * shown disabled. Enable / Show number / Scale still apply. Defaults to supported until the
-   * backend platform answers, so the controls aren't briefly grayed out on load.
+   * Whether PCPanel draws the overlay itself, so its position, size and colors count. KDE Plasma shows it as its own volume
+   * OSD instead. True until the backend answers, so the controls aren't briefly grayed out on load.
    */
-  readonly overlayStylingSupported = computed(() => this.platform.os() !== 'linux');
+  private readonly overlayLook = safeResource(httpResource<{ drawnByDesktop: boolean }>(() => '/api/overlay/look'));
+  readonly overlayStylingSupported = computed(() => !this.overlayLook.value()?.drawnByDesktop);
 
   readonly scaleOptions: SegmentOption<boolean>[] = [
     { value: true, label: 'Log' },
@@ -286,13 +285,13 @@ export class SettingsComponent {
   readonly discordUsersValue = computed(() => this.integrations.discordUsers.value() ?? []);
   readonly discordConnOpen = signal(false); // expander for the client id/secret/uri once connected
 
-  // Font families the backend (Java2D) can actually render — the overlay font picker only offers these.
+  // Font families the backend can actually render — the overlay font picker only offers these.
   readonly overlayFonts = safeResource(httpResource<string[]>(() => '/api/overlay/fonts'));
   readonly fontOptions = computed<SelectOption<string>[]>(() => {
     const fonts = this.overlayFonts.value() ?? [];
     // Render each option's label in its own family so the picker previews the font (the local browser
     // has the same system fonts the backend enumerates).
-    return [{ value: '', label: 'Default (Segoe UI)', font: 'Segoe UI' }, ...fonts.map(f => ({ value: f, label: f, font: f }))];
+    return [this.platform.os() === 'linux' ? { value: '', label: 'Default' } : { value: '', label: 'Default (Segoe UI)', font: 'Segoe UI' }, ...fonts.map(f => ({ value: f, label: f, font: f }))];
   });
 
   readonly savedOverlayPreviewStyle = computed(() => overlayPreviewStyle(this.settings.value()));

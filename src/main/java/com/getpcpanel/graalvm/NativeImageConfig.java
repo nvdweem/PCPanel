@@ -179,6 +179,7 @@ import com.getpcpanel.profile.dto.SingleSliderLightingConfig;
 import com.getpcpanel.profile.dto.SingleSliderLightingConfig.SINGLE_SLIDER_MODE;
 import com.getpcpanel.integration.sonar.dto.SonarSettings;
 import com.getpcpanel.integration.wavelink.dto.WaveLinkSettings;
+import com.getpcpanel.integration.volume.OverlayResource;
 import com.getpcpanel.rest.PlatformResource;
 import com.getpcpanel.rest.model.dto.AddDeejDeviceDto;
 import com.getpcpanel.rest.model.dto.AddMapleDeviceDto;
@@ -650,6 +651,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         StreamDeckDto.StreamDeckActionDto.class, StreamDeckDto.StreamDeckActionDto[].class,
         DisplayDto.class, DisplayDto[].class,
         PlatformResource.PlatformInfo.class,
+        OverlayResource.OverlayLook.class,
         AutostartStateDto.class,
         PlatformLimitsDto.class,
         GnomeFocusDto.class,

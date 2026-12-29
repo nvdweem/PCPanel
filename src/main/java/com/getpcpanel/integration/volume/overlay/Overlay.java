@@ -36,7 +36,6 @@ import com.getpcpanel.util.coloroverride.OverrideColorService;
 import com.getpcpanel.integration.volume.VolumeCoordinatorService;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.template.TemplateService;
-import com.sun.jna.Platform;
 
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -51,7 +50,7 @@ import one.util.streamex.StreamEx;
 
 @Log4j2
 @ApplicationScoped
-@RequiredArgsConstructor(access = AccessLevel.PACKAGE) // with the window, for tests
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE) // with the presenter, for tests
 public class Overlay {
     private final SaveService save;
     private final IconService iconService;
@@ -61,58 +60,21 @@ public class Overlay {
     private final OverrideColorService overrideColorService;
     private final TemplateService templates;
     private final BaseLayerService baseLayer;
-    // Windows draws a JNA layered window; Linux asks the desktop to draw it over D-Bus (KDE volume OSD).
-    private final OverlayWindow overlay;
+    private final OverlayPresenter overlay;
 
     @Inject
     public Overlay(SaveService save, IconService iconService, Instance<ISndCtrl> sndCtrl, VolumeCoordinatorService volumeCoordinator,
             DeviceHolder deviceHolder, OverrideColorService overrideColorService, TemplateService templates, BaseLayerService baseLayer) {
-        this(save, iconService, sndCtrl, volumeCoordinator, deviceHolder, overrideColorService, templates, baseLayer, createOverlay());
-    }
-
-    private static OverlayWindow createOverlay() {
-        if (Platform.isWindows()) {
-            return new Win32VolumeOverlay();
-        }
-        if (Platform.isLinux()) {
-            return new LinuxOverlay();
-        }
-        return new NoOpOverlayWindow();
-    }
-
-    public void updateSaveValues(@Observes SaveEvent event) {
-        updateStyle(null);
-        determinePosition();
-    }
-
-    private void determinePosition() {
-        var window = overlay.getScreenSize();
-        var x = window.width();
-        var y = window.height();
-        var width = overlay.getWidth();
-        var height = overlay.getHeight();
-
-        var position = save == null ? OverlayPosition.topLeft : save.get().getOverlayPosition();
-        var padding = save == null ? 0 : save.get().getOverlayPadding();
-        var newY = switch (position) {
-            case topLeft, topMiddle, topRight -> padding;
-            case middleLeft, middleMiddle, middleRight -> y / 2 - height / 2;
-            case bottomLeft, bottomMiddle, bottomRight -> y - overlay.getHeight() - padding;
-        };
-        var newX = switch (position) {
-            case topLeft, middleLeft, bottomLeft -> padding;
-            case topMiddle, middleMiddle, bottomMiddle -> x / 2 - width / 2;
-            case topRight, middleRight, bottomRight -> x - width - padding;
-        };
-        setXY(newX, newY);
-    }
-
-    private void setXY(int x, int y) {
-        overlay.setLocation(x, y);
+        this(save, iconService, sndCtrl, volumeCoordinator, deviceHolder, overrideColorService, templates, baseLayer, OverlayPresenter.forThisSystem());
     }
 
     public void show(float value) {
-        showDebounced(value, () -> CommandAndIcon.DEFAULT, x -> true);
+        showDebounced(value, value, () -> CommandAndIcon.DEFAULT, x -> true);
+    }
+
+    /** Whether the desktop draws the overlay in a look and place of its own, so the settings for those don't count. */
+    public boolean drawnByDesktop() {
+        return overlay.drawnByDesktop();
     }
 
     public void updateStyle(@Nullable @Observes SaveEvent event) {
@@ -130,24 +92,26 @@ public class Overlay {
         // log and move on.
         try {
             var value = barValue(event.vol(), event.cmd());
-            showDebounced(value, () -> determineIconImage(event), this::shouldShow);
+            showDebounced(value, position(event.vol(), event.cmd()), () -> determineIconImage(event), this::shouldShow);
         } catch (Throwable t) {
             log.warn("Overlay failed to handle control event; ignoring (hardware control is unaffected)", t);
         }
     }
 
-    /** Where the bar stands for a control reading (0..1), or -1 without one. */
+    /** Where the bar stands for a control reading (0..1), on the scale the user chose, or -1 without one. */
     private float barValue(@Nullable DialValue vol, @Nullable Commands commands) {
-        // a control that sends steps (a jog wheel) shows the level its steps set, not where the wheel happens to be
-        var stepped = vol == null ? null : vol.stepLevel(commands);
-        if (stepped != null) {
-            return stepped;
+        var logarithmic = vol != null && save.get().isOverlayUseLog() && vol.stepLevel(commands) == null;
+        return logarithmic ? vol.shown(commands, 0, 1) : position(vol, commands);
+    }
+
+    /** Where the control itself stands (0..1), or -1 without a reading. */
+    private static float position(@Nullable DialValue vol, @Nullable Commands commands) {
+        if (vol == null) {
+            return -1;
         }
-        // The log/linear scale only shapes our own custom-rendered bar (Windows). On Linux the
-        // desktop's native OSD shows the true volume, so the scale doesn't apply there (the setting
-        // is disabled in the UI) — always report the real linear level.
-        var useLog = save.get().isOverlayUseLog() && !Platform.isLinux();
-        return vol == null ? -1 : useLog ? vol.shown(commands, 0, 1) : vol.value() / 255f;
+        // a control that sends steps (a jog wheel) shows the level its steps set, not where the wheel happens to be
+        var stepped = vol.stepLevel(commands);
+        return stepped != null ? stepped : vol.value() / 255f;
     }
 
     /**
@@ -167,7 +131,7 @@ public class Overlay {
             var takeover = barValue(new DialValue(vol.settings(), event.position()), event.control().cmd());
             var cai = determineIconImage(event.control());
             var name = takeoverName(cai.name, takeover, save.get().isOverlayTakeoverText());
-            overlay.show(new OverlayContent(barValue(vol, event.control().cmd()), cai.icon, name, cai.barColorCss, takeover));
+            overlay.show(new OverlayContent(barValue(vol, event.control().cmd()), position(vol, event.control().cmd()), cai.icon, name, cai.barColorCss, takeover));
         } catch (Throwable t) {
             log.warn("Overlay failed to show a takeover hint; ignoring (hardware control is unaffected)", t);
         }
@@ -202,8 +166,7 @@ public class Overlay {
             if (hasTypedOverlayText(commands) || OverlaySlot.hasOwnName(setting, slot)) {
                 return;
             }
-            // Only the Windows overlay shows an icon, as in determineIconImage.
-            var icon = Platform.isWindows() ? feedbackIcon(event, commands, OverlaySlot.icon(setting, slot)) : null;
+            var icon = feedbackIcon(event, commands, OverlaySlot.icon(setting, slot));
             var name = overlayName(setting, slot, event::text,
                     (template, derived) -> templates.render(template, TemplateContext.current().withName(derived), () -> template));
             overlay.show(new OverlayContent(event.level() == null ? -1 : event.level(), icon, name, null));
@@ -239,13 +202,13 @@ public class Overlay {
                         && !(c instanceof CommandVolumeDefaultDevice) && !(c instanceof CommandVolumeDefaultDeviceToggle));
     }
 
-    private void showDebounced(float value, Supplier<CommandAndIcon> pre, Predicate<Commands> pred) {
+    private void showDebounced(float value, float position, Supplier<CommandAndIcon> pre, Predicate<Commands> pred) {
         if (!save.get().isOverlayEnabled()) {
             return;
         }
         var cai = pre.get();
         if ((hasOverlay(cai.command) || cai.named && Commands.hasCommands(cai.command)) && pred.test(cai.command)) {
-            overlay.show(new OverlayContent(value, cai.icon, cai.name, cai.barColorCss));
+            overlay.show(new OverlayContent(value, position, cai.icon, cai.name, cai.barColorCss, -1));
         }
     }
 
@@ -276,8 +239,7 @@ public class Overlay {
             var data = event.cmd();
             var slot = event.vol() != null ? OverlaySlot.TURN : slotOf(event.serialNum(), profile, event.knob(), data);
             var setting = baseLayer.effectiveKnobSetting(event.serialNum(), profile, event.knob());
-            // Only the Windows overlay shows an icon, so the lookup is skipped elsewhere.
-            var icon = Platform.isWindows() ? iconService.getImageFrom(data, OverlaySlot.icon(setting, slot)) : null;
+            var icon = iconService.getImageFrom(data, OverlaySlot.icon(setting, slot));
             Supplier<String> detected = () -> StringUtils.defaultString(ControlName.of(data, event.serialNum(), event.knob()));
             var name = overlayName(setting, slot, detected, (template, derived) -> {
                 var scope = event.templateScope().withName(derived);

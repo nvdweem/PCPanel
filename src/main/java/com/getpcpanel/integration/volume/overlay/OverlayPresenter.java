@@ -1,0 +1,170 @@
+package com.getpcpanel.integration.volume.overlay;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
+
+import javax.annotation.Nullable;
+
+import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.image.Canvas;
+import com.getpcpanel.util.image.SystemCanvas;
+import com.sun.jna.Platform;
+
+import lombok.extern.log4j.Log4j2;
+
+/**
+ * Shows an {@link OverlayContent} for a moment: draws it with the {@link OverlayRenderer} and gives it to the first
+ * {@link OverlaySurface} of this system that takes it. All of that happens on a thread of its own, which only shows the
+ * newest content, so {@link #show} never holds up the input thread it is called on. The thread sleeps while nothing shows.
+ */
+@Log4j2
+class OverlayPresenter {
+    private static final Duration VISIBLE = Duration.ofSeconds(2);
+    private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(16);
+
+    private final List<OverlaySurface> surfaces;
+    private final long visibleNanos;
+    private final AtomicReference<OverlayContent> next = new AtomicReference<>();
+    private volatile Save styles = new Save();
+    @Nullable private Thread thread;
+
+    // The presenter's thread only.
+    private final OverlayRenderer renderer = new OverlayRenderer();
+    @Nullable private OverlaySurface showing;
+    private long hideAt;
+    private boolean failed;
+
+    OverlayPresenter(List<OverlaySurface> surfaces) {
+        this(surfaces, VISIBLE);
+    }
+
+    OverlayPresenter(List<OverlaySurface> surfaces, Duration visible) {
+        this.surfaces = surfaces;
+        visibleNanos = visible.toNanos();
+    }
+
+    /** With the surfaces of this system, the preferred one first. */
+    static OverlayPresenter forThisSystem() {
+        if (Platform.isWindows()) {
+            return new OverlayPresenter(List.of(new Win32OverlaySurface()));
+        }
+        if (Platform.isLinux()) {
+            return new OverlayPresenter(List.of(new KdeOsdSurface(), new X11OverlaySurface()));
+        }
+        return new OverlayPresenter(List.of());
+    }
+
+    /** The settings for the overlay's look and place. */
+    void setStyles(Save save) {
+        styles = save;
+    }
+
+    /** Whether the desktop draws the overlay here, in a look and place of its own. */
+    boolean drawnByDesktop() {
+        return surfaces.stream().filter(OverlaySurface::available).findFirst().map(OverlaySurface::drawnByDesktop).orElse(false);
+    }
+
+    void show(OverlayContent content) {
+        if (surfaces.isEmpty()) {
+            return;
+        }
+        next.set(content);
+        LockSupport.unpark(thread());
+    }
+
+    private synchronized Thread thread() {
+        if (thread == null) {
+            thread = new Thread(this::run, "PCPanel Overlay");
+            thread.setDaemon(true);
+            thread.start();
+        }
+        return thread;
+    }
+
+    private void run() {
+        while (true) {
+            var content = next.getAndSet(null);
+            if (content != null) {
+                present(content);
+            }
+            if (showing == null) {
+                if (next.get() == null) {
+                    LockSupport.park();
+                }
+            } else if (System.nanoTime() - hideAt >= 0) {
+                hide();
+            } else {
+                idle();
+                LockSupport.parkNanos(IDLE_NANOS);
+            }
+        }
+    }
+
+    private void present(OverlayContent content) {
+        var save = styles;
+        try (var frame = new OverlayFrame(content, new OverlayPlace(save.getOverlayPosition(), save.getOverlayPadding()), () -> draw(content, save))) {
+            var taker = surfaces.stream().filter(surface -> takes(surface, frame)).findFirst().orElse(null);
+            if (taker != showing) {
+                hide();
+                showing = taker;
+            }
+            hideAt = System.nanoTime() + visibleNanos;
+        } catch (Throwable t) { // NOSONAR - a frame that fails is skipped; the overlay must never end the app or this thread
+            failed(t);
+        }
+    }
+
+    private boolean takes(OverlaySurface surface, OverlayFrame frame) {
+        try {
+            return surface.available() && surface.show(frame);
+        } catch (Throwable t) { // NOSONAR - as above: the next surface gets it
+            failed(t);
+            return false;
+        }
+    }
+
+    private Canvas draw(OverlayContent content, Save save) {
+        var height = renderer.setStyles(save);
+        renderer.setContent(content);
+        var canvas = SystemCanvas.create(renderer.width(), height);
+        try {
+            renderer.render(canvas);
+            return canvas;
+        } catch (RuntimeException | Error e) {
+            canvas.close();
+            throw e;
+        }
+    }
+
+    private void idle() {
+        try {
+            showing.idle();
+        } catch (Throwable t) { // NOSONAR - as above
+            failed(t);
+        }
+    }
+
+    private void hide() {
+        if (showing != null) {
+            try {
+                showing.hide();
+            } catch (Throwable t) { // NOSONAR - as above
+                failed(t);
+            }
+            showing = null;
+        }
+    }
+
+    /** The first failure is worth a warning; the same one for every step of a dial is not. */
+    private void failed(Throwable t) {
+        if (failed) {
+            log.debug("The overlay failed again", t);
+        } else {
+            failed = true;
+            log.warn("The overlay could not show something; hardware control is unaffected", t);
+        }
+    }
+}

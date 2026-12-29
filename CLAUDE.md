@@ -1127,18 +1127,24 @@ Wave Link RPC client), `osc/`, `mqtt/` (Eclipse Paho mqttv5), `homeassistant/`, 
 `streamdeck/` + `dev/niels/streamdeck/` (actions of the Elgato Stream Deck app, Windows-only); plus the
 feature families `volume/`, `keyboard/`, `program/`, `analogbands/`, `display/`, `profile/`, `dialvalue/` (the *Set dial
 value* button action), and `device/` (the brightness command only). Each owns its `command/` + `CommandModule` and (where applicable) its REST,
-SPI impls, and service. The on-screen volume overlay lives in `integration/volume/overlay/`: a Win32 JNA
-layered window on Windows (`Win32VolumeOverlay`), drawn with **GDI+** over JNA (`util/gdiplus/`: `GdiPlus` is the
-binding of `gdiplus.dll`'s flat API, `GdiCanvas` the drawing surface, shared with the picker window;
-`OverlayRenderer` the layout; the settings preview and
-the font picker's list come from the same code, so tests of it run on Windows only), and a
-desktop-drawn OSD over D-Bus on Linux/Wayland (`LinuxOverlay`) — KDE Plasma's native volume
-OSD (`org.kde.osdService.volumeChanged`, the same real-time bar as Plasma's own volume keys) when
-plasmashell is on the bus, **else no overlay** (clean no-op). A notification fallback was deliberately
-rejected: the freedesktop notification protocol can't guarantee in-place replacement across daemons, so
-it risks spamming one notification per knob tick — worse than nothing. The desktop owns placement/styling,
-so those `Save` settings don't apply on Linux (the settings UI grays them out). macOS stays a no-op.
-Selection is the runtime `Platform` check in `Overlay.createOverlay()`.
+SPI impls, and service. The on-screen overlay lives in
+`integration/volume/overlay/`, in three layers that are the same on every system except for the last: what it says
+(`OverlayContent`, made by `Overlay`), its picture (`OverlayRenderer`, drawn on a `util/image/Canvas`), and an `OverlaySurface`
+that puts it on the screen. `OverlayPresenter` holds the system's surfaces in order and does the threading and timing: it gives
+an `OverlayFrame` to the first surface that takes it (`show` answers false for "not now", and the next one gets it), and the
+picture is only drawn for a surface that asks for it. Keep anything about one system out of `Overlay` and the renderer.
+Surfaces: `Win32OverlaySurface` (a layered window over JNA); on Linux `KdeOsdSurface` (Plasma's own volume OSD over D-Bus,
+`org.kde.osdService`, which owns its look and place, so the settings for those are grayed out there: `GET /api/overlay/look`),
+then `X11OverlaySurface`; none on macOS. The X11 one is an override-redirect window with an empty input area, made by the X11
+client `dev.niels.x11`, which speaks the protocol on the server's Unix socket (no Xlib: its default error handlers end the
+process). Through XWayland it works on GNOME, Plasma 6 and sway, over full-screen windows too, because XWayland's windows may
+place themselves, which Wayland's own may not; KWin 5 on Wayland gives it the clicks meant for what lies under it, so it isn't
+used there. `Canvas` is `GdiCanvas` on Windows (**GDI+** over JNA, `util/gdiplus/`, shared with the picker window) and
+`PaintedCanvas` elsewhere (plain Java, `Painter`; text from Pango through `util/pango/PangoText`); `SystemCanvas` picks. Hold a
+GLib-based library for as long as the app runs, as `PangoText` does: JNA unloads one whose `NativeLibrary` nobody holds, and
+GLib then hangs once it is loaded again. The
+settings preview and the font picker's list come from the same code. Notifications are no surface: they can't be relied on to
+replace each other in place, so a turn of a knob could show one per step.
 `util/tray/` is the system tray (Wayland uses the D-Bus StatusNotifierItem protocol via dbus-java).
 On macOS it is the menu bar icon (`util/tray/mac/`): AppKit (`NSStatusItem`) over JNA, its own Objective-C
 binding apart from the CoreAudio one (`ObjcFoundation`), so the menu bar cannot affect the audio path. AppKit only
@@ -1277,8 +1283,8 @@ Key constraints baked into those args, change with care:
   it, nothing reaches that, and packaging leaves the file out. So nothing may *call* AWT, in main code or in
   tests: CI runs the tests under the tracing agent, and an AWT class a test touches lands in the metadata and
   pulls AWT (and on Windows its companion DLLs) back into the image. What stands in for it: images are
-  `util/image/ArgbImage` (plain pixels) with the pure-Java `PngDecoder`/`PngEncoder`, the Windows overlay is
-  drawn with GDI+, keystrokes use `SendInput` / X11 XTEST / CoreGraphics `CGEvent`, the trays are
+  `util/image/ArgbImage` (plain pixels) with the pure-Java `PngDecoder`/`PngEncoder`, the overlay is
+  drawn with GDI+ on Windows and by `PaintedCanvas` elsewhere, keystrokes use `SendInput` / X11 XTEST / CoreGraphics `CGEvent`, the trays are
   Win32 `Shell_NotifyIcon`, D-Bus and AppKit over JNA. JNA classes
   that run `Native.load` in their initializer must be `--initialize-at-run-time` (narrowly, by class —
   a package-wide directive would wrongly catch Quarkus's build-time CDI `_Bean` objects).

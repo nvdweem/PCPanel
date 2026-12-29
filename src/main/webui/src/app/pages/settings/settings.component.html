@@ -996,7 +996,7 @@
               </div>
 
               @if (!overlayStylingSupported()) {
-                <div class="pc-hint platform-note">On Linux the overlay uses your desktop's native volume OSD (KDE Plasma), which owns its appearance and shows the true volume — so the options below don't apply and are disabled. Only the switches above apply. Other Linux desktops have no overlay.</div>
+                <div class="pc-hint platform-note">KDE Plasma shows the overlay as its own volume display, with its own look and place. Only the switches above apply.</div>
               }
 
               <div class="micro-label section-label">POSITION</div>
@@ -1156,7 +1156,7 @@
             <div class="overlay-preview-col">
               <div class="micro-label section-label">LIVE PREVIEW</div>
               @if (!overlayStylingSupported()) {
-                <div class="pc-hint platform-note">Preview only — on Linux the real overlay is drawn and styled by your desktop.</div>
+                <div class="pc-hint platform-note">KDE Plasma draws the overlay in its own style.</div>
               }
               <div class="preview-pane">
                 <div class="preview-pane-label">Saved</div>

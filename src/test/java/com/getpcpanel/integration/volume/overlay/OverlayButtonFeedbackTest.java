@@ -12,8 +12,6 @@ import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 
 import com.getpcpanel.commands.ButtonFeedbackEvent;
 import com.getpcpanel.commands.Commands;
@@ -42,7 +40,7 @@ class OverlayButtonFeedbackTest {
         save.setOverlayEnabled(true);
         var saveService = mock(SaveService.class);
         when(saveService.get()).thenReturn(save);
-        overlay = new Overlay(saveService, mock(IconService.class), null, null, null, null, null, null, new CapturingWindow());
+        overlay = new Overlay(saveService, mock(IconService.class), null, null, null, null, null, null, new CapturingPresenter());
     }
 
     @Test
@@ -60,7 +58,6 @@ class OverlayButtonFeedbackTest {
     }
 
     @Test
-    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "only the Windows overlay shows an icon")
     void showsThePictureTheActionGave() {
         var picture = new ArgbImage(1, 1, new int[] { 0xFFFF0000 });
 
@@ -129,9 +126,13 @@ class OverlayButtonFeedbackTest {
         return new TemplateScope(SERIAL, button, true, commands, null, null, null);
     }
 
-    private class CapturingWindow extends NoOpOverlayWindow {
+    private class CapturingPresenter extends OverlayPresenter {
+        CapturingPresenter() {
+            super(List.of());
+        }
+
         @Override
-        public void show(OverlayContent content) {
+        void show(OverlayContent content) {
             shown.add(content);
         }
     }

@@ -5,12 +5,12 @@ import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.profile.Save;
-import com.getpcpanel.util.gdiplus.GdiCanvas;
 import com.getpcpanel.util.image.ArgbImage;
+import com.getpcpanel.util.image.Canvas;
 
 /**
- * Lays out and draws the volume overlay onto a {@link GdiCanvas}. {@link Win32VolumeOverlay} shows the result in a
- * layered window and {@link OverlayPreviewRenderer} turns it into the settings page's preview.
+ * Lays out and draws the volume overlay onto a {@link Canvas}, the same on every system. {@link OverlayPresenter} shows the
+ * result on the screen and {@link OverlayPreviewRenderer} turns it into the settings page's preview.
  *
  * <p>Colors are {@code 0xAARRGGBB} ints with straight alpha.
  */
@@ -67,6 +67,18 @@ class OverlayRenderer {
     private int barColor = DEFAULT_BAR_COLOR;
     private int barTrackColor = DEFAULT_BAR_TRACK_COLOR;
     private int textColor = DEFAULT_TEXT_COLOR;
+
+    void setContent(OverlayContent content) {
+        setValue(percent(content.value()));
+        setIcon(content.icon());
+        setName(content.name());
+        setBarColorOverride(content.barColorCss());
+        setMarker(percent(content.marker()));
+    }
+
+    private static int percent(float part) {
+        return part < 0 ? -1 : Math.round(part * 100f);
+    }
 
     /** The level, 0..100, or a negative value for none. */
     void setValue(int value) {
@@ -165,16 +177,16 @@ class OverlayRenderer {
         return value + "%";
     }
 
-    private void applyFont(GdiCanvas g2) {
+    private void applyFont(Canvas g2) {
         g2.setFont(fontFamily, fontBold, textSize);
     }
 
     /** Draws the overlay over the whole canvas, which is {@link #width()} by {@link #computeHeight()}. */
-    void render(GdiCanvas g2) {
+    void render(Canvas g2) {
         render(g2, g2.width(), g2.height());
     }
 
-    private void render(GdiCanvas g2, int w, int h) {
+    private void render(Canvas g2, int w, int h) {
         var windowArc = Math.min(windowCornerRadius, Math.min(w, h));
 
         // ── Background pill + glass shimmer ──────────────────────────
@@ -193,7 +205,7 @@ class OverlayRenderer {
     }
 
     /** [icon] [name], centered in the window's height. */
-    private void renderText(GdiCanvas g2, int w, int h) {
+    private void renderText(Canvas g2, int w, int h) {
         var x = contentPadding;
         if (showIcon && icon != null && iconSize > 0) {
             g2.drawImage(icon, x, (h - iconSize) / 2, iconSize, iconSize);
@@ -207,7 +219,7 @@ class OverlayRenderer {
     }
 
     /** [icon] [name] [percent] on the top row, full-width bar beneath. Matches the settings preview. */
-    private void renderTwoLine(GdiCanvas g2, int w, int h) {
+    private void renderTwoLine(Canvas g2, int w, int h) {
         var pad = contentPadding;
         var topRow = topRow();
         var rowTop = pad;
@@ -247,7 +259,7 @@ class OverlayRenderer {
     }
 
     /** [icon] [bar] [percent] on a single row (compact). */
-    private void renderOneLine(GdiCanvas g2, int w, int h) {
+    private void renderOneLine(Canvas g2, int w, int h) {
         var pad = contentPadding;
         var x = pad;
         if (showIcon && icon != null && iconSize > 0) {
@@ -274,7 +286,7 @@ class OverlayRenderer {
     }
 
     /** Draws the progress-bar track + gradient fill + thumb at the given position/width. */
-    void drawBar(GdiCanvas g2, int x, int y, int barWidth) {
+    void drawBar(Canvas g2, int x, int y, int barWidth) {
         if (barWidth <= 0) {
             return;
         }
@@ -294,7 +306,7 @@ class OverlayRenderer {
 
         // The knob: as solid as the bar so the fill does not show through it.
         if (knobSize > 0) {
-            g2.fillEllipse(fillEnd - knobSize / 2f, y + (barHeight - knobSize) / 2f, knobSize, knobSize, withAlpha(scaleColor(bar, 1.35f), alpha(bar)));
+            g2.fillCircle(fillEnd - knobSize / 2f, y + (barHeight - knobSize) / 2f, knobSize, withAlpha(scaleColor(bar, 1.35f), alpha(bar)));
         }
 
         // The soft-takeover point: a line centered on the bar, over the knob so it stays visible.
@@ -305,7 +317,7 @@ class OverlayRenderer {
         }
     }
 
-    private static String ellipsize(GdiCanvas fm, String text, int maxWidth) {
+    private static String ellipsize(Canvas fm, String text, int maxWidth) {
         if (fm.stringWidth(text) <= maxWidth) {
             return text;
         }

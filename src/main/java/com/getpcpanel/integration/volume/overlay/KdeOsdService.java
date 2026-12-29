@@ -10,8 +10,7 @@ import org.freedesktop.dbus.interfaces.DBusInterface;
  * time, and it auto-hides — exactly the behavior wanted for the volume overlay, rendered natively by
  * the compositor (so it works on Wayland without any client-side window placement or AWT).
  *
- * <p>Used by {@link LinuxOverlay}, which is the Linux overlay on KDE; other desktops have no overlay
- * (see {@link LinuxOverlay} for why a notification fallback was rejected).
+ * <p>Used by {@link KdeOsdSurface}.
  */
 @DBusInterfaceName("org.kde.osdService")
 public interface KdeOsdService extends DBusInterface {

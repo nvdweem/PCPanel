@@ -56,12 +56,11 @@ public class IconService {
     public ArgbImage SYSTEM_SOUND;
     public ArgbImage BRIGHTNESS;
 
+    /** Whether apps have icons here ({@link IIconService}); elsewhere looking for a running app would find none. */
+    private static final boolean APP_ICONS = SystemUtils.IS_OS_WINDOWS;
+
     @Nullable
     private static ArgbImage loadImage(String path) {
-        // Icons are only shown on Windows.
-        if (!SystemUtils.IS_OS_WINDOWS) {
-            return null;
-        }
         try {
             var url = IconService.class.getResource(path);
             if (url != null) {
@@ -119,10 +118,6 @@ public class IconService {
     @CacheResult(cacheName = "command-icon")
     @Nonnull
     public ArgbImage getImageFrom(@Nullable Commands commands, @Nullable String overrideIcon) {
-        // Icons are only shown on Windows.
-        if (!SystemUtils.IS_OS_WINDOWS) {
-            return DEFAULT;
-        }
         if (!Commands.hasCommands(commands)) {
             return DEFAULT;
         }
@@ -228,6 +223,9 @@ public class IconService {
         if (StringUtils.equalsIgnoreCase(name, SYSTEM)) {
             return SYSTEM_SOUND;
         }
+        if (!APP_ICONS) {
+            return null;
+        }
         for (var runningProcess : sndCtrl.getRunningApplications()) {
             if (StringUtils.containsIgnoreCase(runningProcess.file().getAbsolutePath(), name)) {
                 var image = iconService.getIconForFile(32, 32, runningProcess.file());
@@ -267,7 +265,7 @@ public class IconService {
     }
 
     private ArgbImage getRunningProcessIcon(CommandVolumeProcess commandIcon) {
-        var allProcesses = sndCtrl.getRunningApplications();
+        var allProcesses = APP_ICONS ? sndCtrl.getRunningApplications() : List.<ISndCtrl.RunningApplication>of();
         for (var ref : commandIcon.getProcessName()) {
             var process = AppRef.nameOf(ref);
             if (StringUtils.equalsIgnoreCase(process, SYSTEM)) {
@@ -286,7 +284,7 @@ public class IconService {
     }
 
     private ArgbImage getFocusProcessIcon(CommandVolumeFocus command) {
-        if (sndCtrl.getFocusApplication() == null) {
+        if (!APP_ICONS || sndCtrl.getFocusApplication() == null) {
             return DEFAULT;
         }
         var image = iconService.getIconForFile(32, 32, new File(sndCtrl.getFocusApplication()));

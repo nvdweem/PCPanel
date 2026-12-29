@@ -5,9 +5,9 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.profile.Save;
-import com.getpcpanel.util.gdiplus.GdiCanvas;
 import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.PngEncoder;
+import com.getpcpanel.util.image.SystemCanvas;
 import com.sun.jna.Platform;
 
 import lombok.extern.log4j.Log4j2;
@@ -17,7 +17,7 @@ import lombok.extern.log4j.Log4j2;
  * PNG, so the settings page can show a pixel-identical preview instead of a hand-maintained CSS mock
  * that can drift from the actual rendering.
  *
- * <p>Windows only, as the overlay it previews. Returns {@code null} elsewhere (the UI falls back to its note/mock).
+ * <p>On Windows and Linux, as the overlay it previews; {@code null} elsewhere.
  */
 @Log4j2
 public final class OverlayPreviewRenderer {
@@ -26,7 +26,7 @@ public final class OverlayPreviewRenderer {
 
     @Nullable
     public static byte[] renderPng(Save save, int valuePercent, String name) {
-        if (!Platform.isWindows()) {
+        if (!Platform.isWindows() && !Platform.isLinux()) {
             return null;
         }
         try {
@@ -41,7 +41,7 @@ public final class OverlayPreviewRenderer {
             }
             renderer.setIcon(sampleIcon(save.getOverlayIconSize()));
 
-            try (var canvas = new GdiCanvas(w, h)) {
+            try (var canvas = SystemCanvas.create(w, h)) {
                 renderer.render(canvas);
                 return PngEncoder.encode(canvas.toImage());
             }
@@ -53,7 +53,7 @@ public final class OverlayPreviewRenderer {
 
     /** The installed font families, sorted: the ones the overlay can draw with. */
     public static List<String> fontFamilies() {
-        return GdiCanvas.fontFamilies().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        return SystemCanvas.fontFamilies();
     }
 
     /** A clearly-visible rounded-square stand-in for the app icon, sized like the real one. */
@@ -62,12 +62,12 @@ public final class OverlayPreviewRenderer {
         if (size <= 0) {
             return null;
         }
-        try (var canvas = new GdiCanvas(size, size)) {
+        try (var canvas = SystemCanvas.create(size, size)) {
             var arc = Math.max(4, size / 4);
             canvas.fillRoundRect(0, 0, size, size, arc, OverlayRenderer.argb(120, 170, 235, 255));
             // a small inner glyph so it reads as an icon
             var inset = Math.max(2, size / 4);
-            canvas.fillEllipse(inset, inset, size - 2 * inset, size - 2 * inset, OverlayRenderer.argb(255, 255, 255, 220));
+            canvas.fillCircle(inset, inset, size - 2 * inset, OverlayRenderer.argb(255, 255, 255, 220));
             return canvas.toImage();
         }
     }
