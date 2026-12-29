@@ -150,7 +150,7 @@ class SignedUpdateTest {
 
     @Test
     void anOversizedManifestIsRefused() throws Exception {
-        sign(manifest("3.0.12", "latest-snapshot", NAME, INSTALLER) + " ".repeat(WindowsInstallerUpdater.MAX_MANIFEST_BYTES));
+        sign(manifest("3.0.12", "latest-snapshot", NAME, INSTALLER) + " ".repeat(ReleaseAssets.MAX_MANIFEST_BYTES));
         assertRefused("too large", SNAPSHOT, OLDER);
     }
 
@@ -198,7 +198,7 @@ class SignedUpdateTest {
         assertFalse(Files.exists(folder.resolve(NAME)), "a refused installer is deleted");
     }
 
-    private InstallerFile fetch(Version release, SemVer running, String... trusted) throws IOException, InterruptedException {
+    private UpdateFile fetch(Version release, SemVer running, String... trusted) throws IOException, InterruptedException {
         var download = new Download(release, BASE + NAME, BASE + UpdateManifest.FILE_NAME, BASE + UpdateManifest.SIGNATURE_NAME);
         return WindowsInstallerUpdater.fetchInstaller(download, List.of(trusted), running, folder, this::open);
     }

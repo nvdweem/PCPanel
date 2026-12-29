@@ -26,7 +26,7 @@ Boot + JavaFX to Quarkus + Angular, and ships as a **GraalVM native image** (see
 
 ## Build & run
 
-The toolchain is the Maven wrapper (`./mvnw` / `mvnw.cmd`). Java 25 is required (GraalVM CE 25 for
+The toolchain is the Maven wrapper (`./mvnw` / `mvnw.cmd`), which checks the Maven it downloads (`distributionSha256Sum`; change it with the version). Java 25 is required (GraalVM CE 25 for
 native builds; the `JAVAFX_HOME` instructions in CONTRIBUTING.md are stale — JavaFX is gone).
 
 JDKs live under `~/.jdks` (IntelliJ's default). If `JAVA_HOME` is unset, point it at the GraalVM 25
@@ -96,7 +96,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   of the run into one folder. The Linux artifacts also bundle **`kdotool`**
   (Apache-2.0) next to the executable — it resolves the focused window on KDE Plasma (Wayland and X11)
   for focus volume. `packaging/linux/build-kdotool.sh` builds it from the sha256-pinned crate (the
-  upstream prebuilt needs glibc 2.39) and is cache-keyed in CI on its own hash (compiled once per pin).
+  upstream prebuilt needs glibc 2.39) and CI compiles it in every run (its cache folder is checked against `SHA256SUMS`, but never shared between runs).
   The Linux job runs on **`ubuntu-22.04`** on purpose: every bundled ELF inherits the build host's glibc,
   and `packaging/linux/check-glibc.sh` (via `GLIBC_MAX` in the AppImage step) fails the build if anything
   needs more than 2.35. `LinuxProcessHelper` asks PCPanel's own extension on GNOME (see *Focused app on GNOME*), and prefers a `kdotool` sibling of its
@@ -212,15 +212,17 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   takes the pre-release holding exactly the running build, a branch's own included, else the newest of the
   channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked, and only runs when
   CI signed it:
-  - **Signed updates:** the publish job writes `update-manifest.json` (version, the release tags it is valid for, each Windows
-    installer's name, SHA-256 and size) and `update-manifest.json.sig` (Ed25519 over its exact bytes) next to the installer
-    (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`). The key is `secrets.UPDATE_SIGNING_KEY` of the
+  - **Signed updates:** the publish job writes `update-manifest.json` (version, the release tags it is valid for, and the name, SHA-256 and size of
+    the Windows installer and each AppImage) and `update-manifest.json.sig` (Ed25519 over its exact bytes) next to them
+    (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`). It only signs files whose hash the job that built
+    them reported. An AppImage's entry also has the one `tag` it belongs to, as a release's own and its snapshot-channel copy
+    share a name; `UpdateManifest.file` looks up by both, while Windows installs from before that field look up by name alone, so an installer's name stays unique. The key is `secrets.UPDATE_SIGNING_KEY` of the
     `release` environment, apart from the code signing certificate; a build without it warns and publishes no manifest,
     and no install updates itself to such a release (in this repository `main`, `releases/**` and `v*` tags fail instead: `REQUIRE_UPDATE_SIGNATURE`). The app accepts the public keys in `UpdateSource.TRUSTED_KEYS`, a
     constant like the repository; to replace the key, first ship a version that lists both. CI refuses a key the app does
     not list. `UpdateManifest` checks the signature, that the tag and version are those of the release it came from, and that
-    an update is no step back (reinstall-current may take an older build of a channel). `InstallerFile` hashes the file on
-    disk and keeps it open without sharing writes or deletes until PCPanel exits, so nothing replaces it before it runs,
+    an update is no step back (reinstall-current may take an older build of a channel). `ReleaseAssets` fetches it for both
+    updaters. `UpdateFile` hashes the file on disk and, on Windows, keeps it open without sharing writes or deletes until PCPanel exits, so nothing replaces it before it runs,
     also when Setup starts itself again to ask for elevation. The download goes to the temp folder, or, when PCPanel runs as
     administrator from Program Files, to `updates` in the install folder (emptied at a later start and on uninstall).
     `PCPanel updateselftest` (`UpdateSelfTest`) checks an example signature and exits with 0 or 1; the smoke tests run
@@ -270,11 +272,15 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     `~/.config/autostart/com.getpcpanel.PCPanel.desktop`, for the Flatpak (`flatpak run`, needs the manifest's
     `xdg-config/autostart:create` grant and is unsupported without it), the AppImage (`$APPIMAGE`, followed on startup
     when the file was moved) and the native executable.
-  - **AppImage** (`AppImageUpdater`, `$APPIMAGE` set): runs the bundled `appimageupdatetool -O -r
-    "$APPIMAGE"` (zsync delta, in place) then relaunches via `UpdaterRestart`. The AppImage carries
+  - **AppImage** (`AppImageUpdater`, `$APPIMAGE` set): copies the AppImage into a new `.pcpanel-update-*`
+    folder beside it, runs the bundled `appimageupdatetool -O` on the copy (zsync delta), checks the result against the
+    signed manifest, moves it over the AppImage and relaunches via `UpdaterRestart`; whatever fails, the AppImage is
+    untouched. The manifest is that of the release the baked-in tag names, looked up as the tool does
+    (`AppImageUpdateInfo`, `/releases/latest` or `/releases/tags/<tag>`) and checked before anything is downloaded. A
+    `latest-<branch>` build has no manifest, so its AppImage does not update itself. The AppImage carries
     `gh-releases-zsync` update-info baked at build time (`appimagetool -u`) and the companion `.zsync` is
-    uploaded next to it. `packaging/linux/fetch-appimageupdatetool.sh` pins the tool (MIT) by sha256,
-    same model as kdotool. The baked tag *is* the channel — `latest` is a magic value in the updater
+    uploaded next to it. `packaging/linux/fetch-appimageupdatetool.sh` pins the tool (MIT) by sha256.
+    CI also pins the AppImage runtime, which appimagetool would otherwise take from a rolling release. The baked tag *is* the channel — `latest` is a magic value in the updater
     meaning GitHub's newest non-prerelease; anything else is a literal tag. Because it is baked in, a
     release builds the AppImage **twice**: identical contents, one baking `latest` for the permanent
     release and one baking `latest-snapshot` for the snapshot channel. Without the second copy the
@@ -292,7 +298,8 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 
     **The repo is GPG-signed** (`packaging/linux/flatpak/sign-repo.sh`): without a verified remote flatpak refuses
     to update a system-wide install for a regular user. `secrets.FLATPAK_GPG_PRIVATE_KEY` (armored, no passphrase)
-    signs every commit and the summary, and its public half goes into the published `.flatpakref` files as `GPGKey`
+    signs every commit the build made and the summary (`verify`, before the build, refuses a gh-pages repo holding a commit
+    without this key's valid signature, so nothing pushed there gets signed), and its public half goes into the published `.flatpakref` files as `GPGKey`
     (the committed ones carry none). An install keeps the key it was made with, so the key must never change: a
     publishing build fails without the secret, or when it isn't the key already published. The Flatpak job alone
     publishes the `.flatpakref` files (not `pages.yml`), so a key never goes live before a repo signed with it.

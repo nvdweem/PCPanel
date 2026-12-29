@@ -140,14 +140,14 @@ class WindowsInstallerUpdaterTest {
     @Test
     void theInstallerComesFromGitHubOverHttps() {
         var asset = URI.create("https://github.com/o/r/releases/download/v1/PCPanel-1-setup.exe");
-        assertEquals(asset, WindowsInstallerUpdater.checkDownload(asset, WindowsInstallerUpdater.ASSET_HOSTS));
+        assertEquals(asset, ReleaseAssets.checkDownload(asset, ReleaseAssets.ASSET_HOSTS));
         var cdn = URI.create("https://release-assets.githubusercontent.com/x?sig=1");
-        assertEquals(cdn, WindowsInstallerUpdater.checkDownload(cdn, WindowsInstallerUpdater.DOWNLOAD_HOSTS));
-        assertThrows(AutoUpdateService.UpdateException.class, () -> WindowsInstallerUpdater.checkDownload(cdn, WindowsInstallerUpdater.ASSET_HOSTS));
+        assertEquals(cdn, ReleaseAssets.checkDownload(cdn, ReleaseAssets.DOWNLOAD_HOSTS));
+        assertThrows(AutoUpdateService.UpdateException.class, () -> ReleaseAssets.checkDownload(cdn, ReleaseAssets.ASSET_HOSTS));
         for (var url : new String[] { "http://github.com/a.exe", "https://github.com.evil.example/a.exe", "https://evil.example/a.exe",
                 "https://github.com:8443/a.exe", "https://user@github.com/a.exe", "file:///a.exe" }) {
             assertThrows(AutoUpdateService.UpdateException.class,
-                    () -> WindowsInstallerUpdater.checkDownload(URI.create(url), WindowsInstallerUpdater.DOWNLOAD_HOSTS), url);
+                    () -> ReleaseAssets.checkDownload(URI.create(url), ReleaseAssets.DOWNLOAD_HOSTS), url);
         }
     }
 

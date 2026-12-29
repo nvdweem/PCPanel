@@ -24,19 +24,22 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * What CI signed about a release's Windows installers ({@code packaging/sign-update-manifest.sh}). One is only made by
+ * What CI signed about a release's Windows installer and AppImages ({@code packaging/sign-update-manifest.sh}). One is only made by
  * {@link #read}, which checks the signature before it looks at the contents, so holding a manifest means it is ours.
  *
  * @param version the build's version: {@code 3.0} for a release, {@code 3.0.<build>} for a development build
  * @param tags    the release tags the build was published under
  */
 @Log4j2
-record UpdateManifest(String version, List<String> tags, List<Installer> files) {
+record UpdateManifest(String version, List<String> tags, List<SignedFile> files) {
     static final String FILE_NAME = "update-manifest.json";
     static final String SIGNATURE_NAME = FILE_NAME + ".sig";
 
-    /** One installer, with its SHA-256 in hex. */
-    record Installer(String name, String sha256, long size) {
+    /**
+     * One file, with its SHA-256 in hex. {@code tag} is the one release that has it, or null when all of {@link #tags} do:
+     * a stable release and the snapshot channel it feeds each carry an AppImage of their own, under the same name.
+     */
+    record SignedFile(String name, String sha256, long size, @Nullable String tag) {
     }
 
     /** The manifest in {@code json}, when {@code signature} (base64) over exactly these bytes is by one of {@code trustedKeys}. */
@@ -48,8 +51,9 @@ record UpdateManifest(String version, List<String> tags, List<Installer> files) 
             var root = JsonMapper.builderWithJackson2Defaults().build().readTree(json);
             var tags = new ArrayList<String>();
             root.path("tags").forEach(tag -> tags.add(tag.asString("")));
-            var files = new ArrayList<Installer>();
-            root.path("files").forEach(file -> files.add(new Installer(file.path("name").asString(""), file.path("sha256").asString(""), file.path("size").asLong(-1))));
+            var files = new ArrayList<SignedFile>();
+            root.path("files").forEach(file -> files.add(new SignedFile(file.path("name").asString(""),
+                    file.path("sha256").asString(""), file.path("size").asLong(-1), file.path("tag").asString(null))));
             return new UpdateManifest(root.path("version").asString(""), List.copyOf(tags), List.copyOf(files));
         } catch (JacksonException e) {
             log.warn("The signed update manifest is not readable", e);
@@ -80,7 +84,7 @@ record UpdateManifest(String version, List<String> tags, List<Installer> files) 
     }
 
     /**
-     * Checks that this manifest belongs to {@code release}: a signed pair of manifest and installer stays valid forever, so
+     * Checks that this manifest belongs to {@code release}: a signed pair of manifest and file stays valid forever, so
      * the tag and the version keep it from being passed off as another release. An update names the {@code running}
      * version, which it may not go below; reinstalling names none, since the newest build of a channel can be older.
      */
@@ -94,9 +98,10 @@ record UpdateManifest(String version, List<String> tags, List<Installer> files) 
         }
     }
 
-    Installer installer(String name) {
-        return StreamEx.of(files).findFirst(file -> file.name().equals(name))
-                       .orElseThrow(() -> new UpdateException("The installer is not part of the signed update, so it was not installed."));
+    /** The file called {@code name} on the release tagged {@code tag}. */
+    SignedFile file(String name, String tag) {
+        return StreamEx.of(files).findFirst(file -> file.name().equals(name) && (file.tag() == null || file.tag().equals(tag)))
+                       .orElseThrow(() -> new UpdateException("The downloaded file is not part of the signed update, so it was not installed."));
     }
 
     /** CI puts a release's version in its tag, and the build number behind a development build's version. */

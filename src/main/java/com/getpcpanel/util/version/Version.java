@@ -85,6 +85,12 @@ public record Version(int id,
             return new SemVer(core, StringUtils.defaultIfBlank(matcher.group(2), ""), buildNr);
         }
 
+        /** This build's own version, from its {@code pcpanel.version} and {@code pcpanel.build}. */
+        static SemVer running(String version, int build) {
+            var semVer = fromName(version);
+            return version.endsWith(SNAPSHOT_POSTFIX) ? semVer.withBuild(build) : semVer;
+        }
+
         public boolean preRelease() {
             return StringUtils.isNotBlank(suffix);
         }

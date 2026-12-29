@@ -16,7 +16,7 @@ public final class UpdateSource {
 
     /**
      * The Ed25519 public keys (X.509, base64) whose signature on a release's {@code update-manifest.json} the Windows
-     * updater accepts; {@code packaging/sign-update-manifest.sh} signs with the private one. It is independent of the
+     * and AppImage updaters accept; {@code packaging/sign-update-manifest.sh} signs with the private one. It is independent of the
      * code signing certificate. To replace the key, ship a version that lists the old and the new one, and sign with the
      * new one once installs have that version. An empty list turns the check off, for a fork that ships releases without
      * a key of its own.
