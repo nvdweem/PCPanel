@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ModalComponent } from '../../ui/modal/modal.component';
+import { RunListComponent } from '../../ui/run-list/run-list.component';
 import { ToggleComponent } from '../../ui/toggle/toggle.component';
 import { ToastService } from '../../ui/toast/toast.service';
 import { SetupPreview, StarterSetupDto } from '../../models/generated/backend.types';
@@ -12,7 +13,7 @@ import { refusal, SetupService } from '../../services/setup.service';
 @Component({
   selector: 'pc-setup-import-dialog',
   standalone: true,
-  imports: [ModalComponent, ToggleComponent],
+  imports: [ModalComponent, ToggleComponent, RunListComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pc-modal [open]="open()" heading="New profile from a setup" [width]="480" (dismiss)="dismiss.emit()">
@@ -28,7 +29,7 @@ import { refusal, SetupService } from '../../services/setup.service';
           @if (p.runs.length) {
             <div class="note warn">
               <b>This setup runs things on this PC:</b>
-              <ul>@for (line of p.runs; track $index) { <li>{{ line }}</li> }</ul>
+              <pc-run-list [lines]="p.runs" />
               <label class="confirm">I trust these <pc-toggle size="sm" [value]="confirmed()" (valueChange)="confirmed.set($event)"></pc-toggle></label>
             </div>
           }
@@ -70,9 +71,8 @@ import { refusal, SetupService } from '../../services/setup.service';
     .desc { color: var(--text-2); }
     .paste { font-family: var(--font-mono); font-size: 11px; resize: vertical; }
     .note { font-size: 12px; color: var(--text-2); background: var(--raised); border-radius: 8px; padding: 8px 10px; }
-    .note ul { margin: 4px 0; padding-left: 18px; }
     .note.warn { border: 1px solid var(--warn, #E0A030); }
-    .confirm { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; color: var(--text-1); }
+    .confirm { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; color: var(--text-1); }
     .actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }
     .file { position: relative; overflow: hidden; margin-right: auto; }
     .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

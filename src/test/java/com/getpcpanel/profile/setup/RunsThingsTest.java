@@ -16,7 +16,7 @@ class RunsThingsTest {
     private static final RunsThings RUNS = new RunsThings(new ControlReferences(ControlReferencesTest.commandTypes()));
 
     private static String describe(String json) {
-        return RUNS.describeInFull((ObjectNode) MAPPER.readTree(json.replace('\'', '"')));
+        return RUNS.describe((ObjectNode) MAPPER.readTree(json.replace('\'', '"')));
     }
 
     private static void says(String json, String... parts) {
@@ -54,6 +54,13 @@ class RunsThingsTest {
         var text = describe("{'_type':'program.run','command':'" + command + "'}");
 
         assertEquals("runs echo hi ⏎ ; rm -rf ~⟨U+202E⟩gpj", text);
+    }
+
+    @Test
+    void aLongValueIsSaidToItsEnd() {
+        var command = "echo " + "a".repeat(5000) + " ; rm -rf ~";
+
+        assertEquals("runs " + command, describe("{'_type':'program.run','command':'" + command + "'}"));
     }
 
     @Test

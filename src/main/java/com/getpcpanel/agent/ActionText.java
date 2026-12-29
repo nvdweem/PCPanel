@@ -121,7 +121,7 @@ public class ActionText {
         var result = new ArrayList<Map.Entry<String, String>>();
         var here = inside;
         if (node instanceof ObjectNode object && object.has(TYPE)) {
-            var what = runsThings.describeInFull(object);
+            var what = runsThings.describe(object);
             if (what != null) {
                 result.add(Map.entry(inside + object, what));
             }

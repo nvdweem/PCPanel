@@ -3,6 +3,7 @@ import { AgentRequestDto } from '../../models/generated/backend.types';
 import { AgentService } from '../../services/agent.service';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { ModalComponent } from '../../ui/modal/modal.component';
+import { RunListComponent } from '../../ui/run-list/run-list.component';
 import { ToggleComponent } from '../../ui/toggle/toggle.component';
 
 /** How long a question shows before its buttons work: a click meant for what was there before doesn't answer it. */
@@ -14,7 +15,7 @@ const READ_MS = 800;
  */
 @Component({
   selector: 'app-agent-requests',
-  imports: [ModalComponent, AutofocusDirective, ToggleComponent],
+  imports: [ModalComponent, AutofocusDirective, ToggleComponent, RunListComponent],
   template: `
     @if (request(); as r) {
       <pc-modal [open]="true" [heading]="r.kind === 'connect' ? 'Let this agent in?' : r.kind === 'run' ? 'Run this now?' : 'Allow this change?'" [width]="480">
@@ -29,9 +30,7 @@ const READ_MS = 800;
           } @else {
             <p><strong class="name">{{ r.agent }}</strong> wants to: {{ r.summary }}</p>
             <p class="small">{{ r.kind === 'run' ? 'This does the following on this PC:' : 'This control then does the following on this PC:' }}</p>
-            <ul class="details">
-              @for (detail of r.details; track $index) { <li>{{ detail }}</li> }
-            </ul>
+            <pc-run-list [lines]="r.details" />
             @if (r.kind === 'run') {
               <label class="also"><span>Don't ask again for exactly this until PCPanel closes</span>
                 <pc-toggle [value]="again()" (valueChange)="again.set($event)"></pc-toggle></label>
@@ -51,13 +50,6 @@ const READ_MS = 800;
     p { margin: 6px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
     .name { color: var(--text-soft); }
     .small { font-size: 12px; color: var(--text-3); }
-    .details {
-      margin: 8px 0 0; padding: 10px 12px; list-style: none; max-height: 40vh; overflow: auto;
-      background: var(--input-bg, rgba(0,0,0,.25)); border: 1px solid var(--raised-line); border-radius: var(--r-md, 8px);
-      font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--text-soft);
-    }
-    .details li { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .details li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--raised-line); }
     .also { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 13px; line-height: 1.4; color: var(--text-soft); cursor: pointer; }
     .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
     .more { margin-right: auto; font-size: 12px; color: var(--text-3); }

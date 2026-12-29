@@ -14,7 +14,6 @@ import tools.jackson.databind.node.ObjectNode;
 
 /** Which actions run things on this PC or beyond it, so someone else's (a setup's, an agent's) are confirmed first. */
 public final class RunsThings {
-    private static final int EXCERPT = 200;
     private static final Pattern LINE_BREAKS = Pattern.compile("[\\s\\p{Z}\\x85]*[\\n\\r\\x0B\\f\\x85\\u2028\\u2029][\\s\\p{Z}\\x85]*");
     private static final Pattern SPACES = Pattern.compile("[\\s\\p{Z}]+");
     /** Control and format characters, and the letters and symbols that show as blank. */
@@ -45,27 +44,16 @@ public final class RunsThings {
         return type == null ? null : byType.get(type);
     }
 
-    /** What {@code command} runs, long values cut short; null when it doesn't run things. */
+    /** What {@code command} runs, in full: a part left out could be the part that does the harm. Null when it doesn't run things. */
     @Nullable
     public String describe(ObjectNode command) {
-        return describe(command, text -> text.length() > EXCERPT ? text.substring(0, EXCERPT) + "…" : text);
-    }
-
-    /** What {@code command} runs, in full; null when it doesn't run things. */
-    @Nullable
-    public String describeInFull(ObjectNode command) {
-        return describe(command, UnaryOperator.identity());
-    }
-
-    @Nullable
-    private String describe(ObjectNode command, UnaryOperator<String> shorten) {
         var id = idOf(command);
         if (id == null) {
             return null;
         }
-        UnaryOperator<String> field = name -> shorten.apply(visible(value(command, name).strip()));
+        UnaryOperator<String> field = name -> visible(value(command, name).strip());
         // what is typed or copied keeps its ends, as a line break there presses Enter
-        UnaryOperator<String> exact = name -> shorten.apply(visible(value(command, name)));
+        UnaryOperator<String> exact = name -> visible(value(command, name));
         return switch (id) {
             case "program.run" -> "runs " + field.apply("command");
             case "program.shortcut" -> "opens " + field.apply("shortcut")
@@ -83,7 +71,7 @@ public final class RunsThings {
             case "discord.join-voice" -> "joins the Discord voice channel " + field.apply("channelId") + part(" named ", field.apply("channelName"));
             case "discord.screen-share" -> "shares on Discord " + switch (command.path("mode").asString("")) {
                 case "FOCUS" -> "the app you are working in";
-                case "PROCESS" -> "the app " + shorten.apply(visible(command.path("processName").path(0).asString("").strip()));
+                case "PROCESS" -> "the app " + visible(command.path("processName").path(0).asString("").strip());
                 default -> "a screen or app you pick in Discord";
             };
             case "discord.toggle-video" -> "turns your Discord camera on or off";

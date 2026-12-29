@@ -512,7 +512,7 @@ Home Assistant server ids, writes Windows endpoint ids as the device's name, and
 channel unless they are kept (a blank Discord target means "yourself"). `SetupImporter` treats a setup as untrusted: 512 KiB,
 format and target checked, every `_type` must be a registered command (Jackson alone tolerates unknown ones), controls the
 device lacks skipped, and actions that run things on the PC (`RunsThings`) listed, with what they send, type or run, for a
-confirm (`?confirmed=true`). An agent's export (`SetupService.exportForAgent`) also lacks what `CommandSecrets` hides, review lines included, each such action naming the fields in `hidden`; the importer drops `hidden`, leaving those values empty (the user's own export keeps them). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
+confirm (`?confirmed=true`). What an action runs is never cut short, there or in an agent's request (`RunsThings.describe`, shown by `pc-run-list`). An agent's export (`SetupService.exportForAgent`) also lacks what `CommandSecrets` hides, review lines included, each such action naming the fields in `hidden`; the importer drops `hidden`, leaving those values empty (the user's own export keeps them). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
 is still one; a bare class name is no action id and is refused. Of a control's overlay icons only an inline PNG, a
 bundled picture or an app's name is kept (`SetupIcons`): a path or address means nothing here. Audio devices named in a setup become the id of the
 connected device of that name on apply. A relative control of kind `wheel` turns endlessly (its position wraps) unless it was
