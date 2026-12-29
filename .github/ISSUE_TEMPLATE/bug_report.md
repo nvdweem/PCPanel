@@ -33,7 +33,8 @@ The version from the bottom of the application window, e.g. `2.0.90` or `2.0.91.
 
 **Additional context:**
 
-Windows or Linux, which device you use, and anything else that seems relevant.
+Windows, macOS or Linux, which controller you use (brand and model, and for a MIDI controller its template),
+and anything else that seems relevant.
 
 **Diagnostics bundle:**
 

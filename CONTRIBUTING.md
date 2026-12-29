@@ -17,7 +17,8 @@ user, see the [README](README.md).
 - **Frontend:** **Angular 21** in `src/main/webui`, served into a local browser by the
   [Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/) extension. There is no separate window
   framework — the "UI" is the browser served by the backend.
-- **Hardware:** USB HID via [hid4java](https://github.com/gary-rowe/hid4java).
+- **Hardware:** device providers for USB HID ([hid4java](https://github.com/gary-rowe/hid4java)), MIDI (the system's own
+  API through JNA) and serial ([jSerialComm](https://fazecast.github.io/jSerialComm/)).
 - **OS audio:** a platform-specific native layer — `SndCtrl.dll` (Windows Core Audio, JNI; source in
   `src/main/cpp/`) and JNA/PulseAudio on Linux.
 - **Packaging:** GraalVM native image, wrapped into per-platform installers in CI.

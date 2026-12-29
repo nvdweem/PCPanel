@@ -38,9 +38,9 @@
 <p>Device volume, mute, default-device switching and (on macOS 14.4+) per-application /
 focused-application volume all work.
 Please report issues via the <a href="https://github.com/nvdweem/PCPanel/issues">issue tracker</a>.</p>
-<p>The application is shipped as a GraalVM native executable, so no Java installation is needed. The build is
-architecture-specific: download the <code>arm64</code> <code>.dmg</code> for Apple Silicon (M1 and newer) and the <code>x86_64</code>
-<code>.dmg</code> for Intel Macs. No drivers are needed — the PCPanel is a standard USB HID device.</p>
+<p>The build is architecture-specific: download the <code>arm64</code> <code>.dmg</code> for Apple Silicon (M1 and newer) and the <code>x86_64</code>
+<code>.dmg</code> for Intel Macs. MIDI controllers and the PCPanel Pro, Mini and RGB
+work with what macOS has built in.</p>
 <h2 id="install">Install</h2>
 <ol>
 <li>Download the <code>PCPanel-&lt;version&gt;-&lt;arch&gt;.dmg</code> for your architecture and drag <code>PCPanel.app</code> to
@@ -70,7 +70,7 @@ architecture-specific: download the <code>arm64</code> <code>.dmg</code> for App
 <tbody>
 <tr>
 <td><strong>Input Monitoring</strong></td>
-<td>Reading the PCPanel device (without it the device does not even appear)</td>
+<td>Reading a PCPanel Pro, Mini or RGB (without it the device does not even appear)</td>
 <td>Privacy &amp; Security → Input Monitoring</td>
 </tr>
 <tr>

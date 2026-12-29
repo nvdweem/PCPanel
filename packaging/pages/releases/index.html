@@ -205,8 +205,8 @@
 
   function render(body) {
     var text = (body || '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
-    // Every body opens with the changelog's own title.
-    text = text.replace(/^\s*# PCPanel Controller Software[^\n]*\n/, '');
+    // Every body opens with the changelog's own title: "PCPanel", or "PCPanel Controller Software" up to 2.6.
+    text = text.replace(/^\s*# PCPanel(?: Controller Software)?[ \t]*\n/, '');
     return blocks(text.split('\n'));
   }
 

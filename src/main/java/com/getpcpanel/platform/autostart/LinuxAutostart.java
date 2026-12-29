@@ -117,7 +117,7 @@ public class LinuxAutostart implements Autostart {
                 [Desktop Entry]
                 Type=Application
                 Name=PCPanel
-                Comment=Control software for PCPanel devices
+                Comment=Physical controls for the sound and apps on your PC
                 Exec=%s %s
                 Icon=com.getpcpanel.PCPanel
                 Terminal=false

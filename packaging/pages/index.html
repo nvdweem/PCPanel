@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PCPanel Community Edition — physical controls for everything on your PC</title>
-<meta name="description" content="Free, open-source community software for MIDI controllers and PCPanel devices: per-app volume, Discord voice, OBS, media keys, lighting and more on real knobs, faders and buttons. Windows, macOS and Linux.">
+<meta name="description" content="Free, open-source app that puts per-app volume, Discord voice, OBS, media keys, Home Assistant and more on the knobs, faders and buttons of your MIDI controller, USB panel or serial mixer. Windows, macOS and Linux.">
 <meta property="og:title" content="PCPanel Community Edition">
-<meta property="og:description" content="The community-made app that turns the knobs, faders and buttons of a MIDI controller or PCPanel into physical controls for per-app volume, Discord, OBS, media and more.">
-<meta property="og:image" content="https://pcpanel.app/app-icon.png">
+<meta property="og:description" content="The community-made app that turns the knobs, faders and buttons on your desk into physical controls for per-app volume, Discord, OBS, media and more.">
+<meta property="og:image" content="https://pcpanel.app/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="https://pcpanel.app/">
 <link rel="canonical" href="https://pcpanel.app/">
 <meta name="theme-color" content="#0B0C0F">
@@ -41,7 +44,7 @@
       <div>
         <span class="eyebrow">Community project · Free &amp; open source</span>
         <h1>Real knobs for <em>everything</em> on your PC.</h1>
-        <p class="lead">Give Discord, Spotify and your game each their own dial. Mute your mic with a button, switch OBS scenes, skip a track. Works with your MIDI controller, motor faders and displays included, and with every PCPanel, on Windows, macOS and Linux.</p>
+        <p class="lead">Give Discord, Spotify and your game each their own dial. Mute your mic with a button, switch OBS scenes, skip a track. PCPanel works with MIDI controllers, motor faders and displays included, USB panels and serial mixers, on Windows, macOS and Linux.</p>
         <div class="cta">
           <a class="btn btn-primary" id="hero-dl" href="#download">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
@@ -49,7 +52,7 @@
           </a>
           <a class="btn btn-ghost" id="hero-stable" href="#download" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
-            <span><span id="hero-stable-label"></span><small>PCPanel only</small></span>
+            <span><span id="hero-stable-label"></span><small>PCPanel devices only</small></span>
           </a>
           <a class="btn btn-ghost" id="hero-gh" href="https://github.com/nvdweem/PCPanel">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
@@ -173,8 +176,8 @@
         <h2>Built by the people who use it.</h2>
       </div>
       <div class="about-text">
-        <p>It started in 2021 with one <span class="old-site">www.get<b>PCPanel</b>.com</span> user who wanted more from the software that came with the device. Since 2022 it has grown into this community app, with ideas, fixes and testing from the people who use it.</p>
-        <p>Now it grows beyond the PCPanel: any MIDI controller can do the same job. The name stayed, but this is a volunteer project, separate from the company that made and sold PCPanel devices. For orders, warranty or repairs, contact the seller of your device.</p>
+        <p>It started in 2021 with one <span class="old-site">www.get<b>PCPanel</b>.com</span> user who wanted more from the software that came with their knobs. Since 2022 it has grown into this community app, with ideas, fixes and testing from the people who use it.</p>
+        <p>Today PCPanel is an app for whichever controller is on your desk. It is a volunteer project, separate from the companies that make the hardware, including the one that sold devices under the same name. For orders, warranty or repairs, contact the seller of your device.</p>
         <p><a href="https://github.com/nvdweem/PCPanel">Follow the project on GitHub →</a></p>
       </div>
     </div>
@@ -332,18 +335,18 @@
       <div class="hw hw-midi">
         <div class="card"><span class="tag">Template included</span><h3>Behringer X-TOUCH ONE</h3><p>Motor fader, display, meter, jog wheel and all of its buttons, in its standard Mackie Control mode. Add it and it shows on screen as it sits on your desk.</p></div>
         <div class="card"><span class="tag">Template builder</span><h3>Your MIDI controller</h3><p>Move a fader or press a button and the builder adds it. Choose what its lights and displays show, and lay it out like the real thing.</p></div>
-        <div class="card card-ask"><span class="tag">Community</span><h3>Templates and setups</h3><p>Find a template for your controller, or post the one you made for the next person.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups">Browse and share →</a></div>
+        <div class="card card-ask"><span class="tag">Community</span><h3>Templates and setups</h3><p>Share the template you made for your controller, or a setup others can start from.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups">Browse and share →</a></div>
       </div>
-      <h3 class="hw-sub">PCPanel</h3>
+      <h3 class="hw-sub">PCPanel devices</h3>
       <div class="hw">
         <div class="card"><span class="tag">USB</span><h3>PCPanel Pro</h3><p>5 knobs, 4 sliders, RGB everywhere.</p></div>
         <div class="card"><span class="tag">USB</span><h3>PCPanel Mini</h3><p>4 push-knobs with RGB rings.</p></div>
-        <div class="card"><span class="tag">USB</span><h3>PCPanel RGB</h3><p>The original: 4 push-knobs with RGB.</p></div>
+        <div class="card"><span class="tag">USB</span><h3>PCPanel RGB</h3><p>4 push-knobs with RGB.</p></div>
         <div class="card"><span class="tag">Serial</span><h3>PCPanel Maple</h3><p>4 push-knobs, connected over serial.</p></div>
       </div>
       <h3 class="hw-sub">Other controllers</h3>
       <div class="hw hw-other">
-        <div class="card"><span class="tag">Serial <span class="pill">Untested</span></span><h3>Deej</h3><p>The open-source Arduino volume mixer. Pick its serial port and bind each slider like a PCPanel dial.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/new?category=general">Tried it? Tell us how it went →</a></div>
+        <div class="card"><span class="tag">Serial <span class="pill">Untested</span></span><h3>Deej</h3><p>The open-source Arduino volume mixer. Pick its serial port and bind each slider like any other dial.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/new?category=general">Tried it? Tell us how it went →</a></div>
         <div class="card card-ask"><span class="tag">Your controller?</span><h3>Request support</h3><p>Have a knob box, mixer or button deck the app doesn't know yet? Tell us what it is and how it connects.</p><a class="more" href="https://github.com/nvdweem/PCPanel/discussions/new?category=ideas">Request support for a device →</a></div>
       </div>
     </div>
@@ -357,15 +360,15 @@
         <p>Your device on screen, laid out as it sits on your desk. Each control gets its own actions and lights.</p>
       </div>
       <div class="gallery">
-        <a class="shot shot-main" href="/img/main-window.png"><img src="/img/main-window.png" width="960" height="860" loading="lazy" alt="The PCPanel editor showing a PCPanel Pro: each knob and slider labeled with what it controls, such as Spotify, Discord and the focused app"></a>
+        <a class="shot shot-main" href="/img/main-window.png"><img src="/img/main-window.png" width="1500" height="1290" loading="lazy" alt="The app showing a PCPanel Pro, each knob and slider labeled with what it controls, and two MIDI controllers in the device list"></a>
         <div class="gallery-side">
           <figure>
-            <a class="shot" href="/img/bind-control-panel.png"><img src="/img/bind-control-panel.png" width="1440" height="1528" loading="lazy" alt="A knob's actions: Spotify's volume on turn, media keys on a press and a double press"></a>
+            <a class="shot" href="/img/bind-control-panel.png"><img src="/img/bind-control-panel.png" width="1440" height="1120" loading="lazy" alt="A knob's actions: Spotify's volume, with its response curve and what it does to the mute"></a>
             <figcaption>Actions for each turn and press</figcaption>
           </figure>
           <figure>
-            <a class="shot" href="/img/lighting-panel.png"><img src="/img/lighting-panel.png" width="1440" height="906" loading="lazy" alt="Choosing a slider's light: off, a static color or gradient, a gradient that follows the volume, the audio level, or a sensor"></a>
-            <figcaption>A light for every control</figcaption>
+            <a class="shot" href="/img/action-list.png"><img src="/img/action-list.png" width="1030" height="802" loading="lazy" alt="The list of actions to choose from, grouped into audio, media, apps and more, with a search field"></a>
+            <figcaption>Pick what it does from the list, or search</figcaption>
           </figure>
         </div>
       </div>
@@ -382,13 +385,13 @@
       <div class="section-head">
         <span class="eyebrow">Download</span>
         <h2>Get PCPanel Community Edition.</h2>
-        <p>A single native app for Windows, macOS and Linux. No Java needed.</p>
+        <p>One app for Windows, macOS and Linux.</p>
       </div>
 
       <div class="dl">
         <div class="channel" id="channel" role="group" aria-label="Choose a version" hidden>
-          <button type="button" data-channel="preview"><b></b><span>PCPanel and MIDI controllers, with everything on this page. A development build: newest work, tested less.</span></button>
-          <button type="button" data-channel="stable"><b></b><span>For your PCPanel, without MIDI controllers and the other news of the preview. The tested release.</span></button>
+          <button type="button" data-channel="preview"><b></b><span>For every controller, with everything on this page. A development build: newest work, tested less.</span></button>
+          <button type="button" data-channel="stable"><b></b><span>For a PCPanel Pro, Mini or RGB, without the news of the preview. The tested release.</span></button>
         </div>
         <div class="tabs" role="tablist" aria-label="Choose your operating system">
           <button data-os="windows" role="tab"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Windows</button>
@@ -436,8 +439,8 @@
               <div id="fp-other"><p>Development snapshots instead:</p><div class="cmd"><code id="fp-snap">flatpak install --user https://pcpanel.app/com.getpcpanel.PCPanel.snapshot.flatpakref</code><button data-copy="fp-snap">Copy</button></div></div>
             </li>
             <li>
-              <h3>Allow it to use your PCPanel</h3>
-              <p>Needed once. Linux asks for your password and shows nothing while you type it.</p>
+              <h3>Using a PCPanel Pro, Mini or RGB?</h3>
+              <p>Give the app access to it, once. Linux asks for your password and shows nothing while you type it. With another controller, go on to the next step.</p>
               <div class="cmd"><code id="fp-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="fp-udev">Copy</button></div>
             </li>
             <li>
@@ -453,20 +456,20 @@
               <a class="btn btn-primary" id="dl-appimage" href="/download/appimage/">Download the AppImage</a>
             </li>
             <li>
-              <h3>Allow it to use your PCPanel</h3>
-              <p>Open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter. Needed once; it asks for your password and shows nothing while you type it.</p>
+              <h3>Using a PCPanel Pro, Mini or RGB?</h3>
+              <p>Give the app access to it, once: open the app called <b>Terminal</b>, paste this with <b>Ctrl+Shift+V</b> and press Enter. It asks for your password and shows nothing while you type it. With another controller, go on to the next step.</p>
               <div class="cmd"><code id="ai-udev">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code><button data-copy="ai-udev">Copy</button></div>
             </li>
             <li>
               <h3>Start PCPanel</h3>
-              <p>Paste this in the terminal too.</p>
+              <p>Paste this in the app called <b>Terminal</b> with <b>Ctrl+Shift+V</b> and press Enter.</p>
               <div class="cmd"><code id="ai-cmd">cd "$(xdg-user-dir DOWNLOAD)" &amp;&amp; chmod +x PCPanel-*.AppImage &amp;&amp; setsid -f ./PCPanel-*.AppImage</code><button data-copy="ai-cmd">Copy</button></div>
             </li>
           </ol>
           <ol class="howto" data-pkg="deb" hidden>
             <li>
               <h3>Download PCPanel</h3>
-              <p>It also gives you access to your PCPanel.</p>
+              <p>It also sets up access to a PCPanel Pro, Mini or RGB.</p>
               <a class="btn btn-primary" id="dl-deb" href="/download/deb/">Download the .deb</a>
             </li>
             <li>
@@ -479,7 +482,7 @@
               <p>Find it in your applications menu.</p>
             </li>
           </ol>
-          <p class="pkg-help">Is your PCPanel not found, or is there no <code>flatpak</code> command? See the <a href="/linux/">Linux guide</a>.</p>
+          <p class="pkg-help">Is your controller not found, or is there no <code>flatpak</code> command? See the <a href="/linux/">Linux guide</a>.</p>
         </div>
 
         <div class="dl-foot">
@@ -536,11 +539,11 @@
       </div>
       <details>
         <summary>Is this the official PCPanel software?</summary>
-        <div><p>No. It is the community's own continuation of the app, made by volunteers. The company behind the PCPanel devices (formerly at getpcpanel.com) has no part in it, and this project does not make or sell hardware.</p></div>
+        <div><p>No. It is the community's own continuation of the app, made by volunteers. PCPanel is the name of this app and also of a line of devices; the company behind those devices (formerly at getpcpanel.com) has no part in this project.</p></div>
       </details>
       <details>
-        <summary>Do I need a PCPanel?</summary>
-        <div><p>No. A MIDI controller works on its own, and so does a serial mixer. The name comes from the device the app was first made for.</p></div>
+        <summary>Which controller do I need?</summary>
+        <div><p>One with knobs, faders or buttons that connects as a MIDI device, a PCPanel Pro, Mini, RGB or Maple, or a Deej mixer. You can use several at once. See <a href="#hardware">Hardware</a>.</p></div>
       </details>
       <details>
         <summary>How do I set up my MIDI controller?</summary>
@@ -550,7 +553,7 @@
         <summary>How do I let an AI agent set up PCPanel?</summary>
         <div><p>Switch it on under <b>Settings → Agents (MCP)</b> and click <b>Connect</b> next to your agent, or give the address there to another agent on your computer. The agent then opens a page where you allow it. It doesn't get to see your passwords and tokens, you choose whether it sees what is going on, such as what plays, and you can remove it again at any time.</p></div>
       </details>
-      <details>
+      <details id="migrate">
         <summary>How do I move over from the official PCPanel app?</summary>
         <div>
           <p>On first launch the app finds your official profile and offers to import it. To do it by hand, copy the settings file:</p>
@@ -678,7 +681,7 @@ to:    %userprofile%\.pcpanel\profiles.json</pre>
     // The two versions side by side at the top, in place of the GitHub button (GitHub is in the header too).
     var second = document.getElementById('hero-stable');
     document.getElementById('hero-dl-label').textContent = 'Get ' + short.preview + ' Preview';
-    document.getElementById('hero-dl-sub').textContent = 'PCPanel + MIDI controllers';
+    document.getElementById('hero-dl-sub').textContent = 'MIDI, Deej and PCPanel';
     document.getElementById('hero-stable-label').textContent = 'Get ' + short.stable + ' Stable';
     second.href = hero.getAttribute('href') + (hero.getAttribute('href').charAt(0) === '/' ? '?stable' : '');
     hero.addEventListener('click', function () { choose('preview'); });
@@ -780,6 +783,14 @@ to:    %userprofile%\.pcpanel\profiles.json</pre>
     document.getElementById('hero-clock').textContent =
       [now.getHours(), now.getMinutes(), now.getSeconds()].map(function (n) { return String(n).padStart(2, '0'); }).join(':');
     setTimeout(tick, 1000 - now.getMilliseconds());
+  })();
+</script>
+<script>
+  // A link to one question (/#migrate) opens it.
+  (function () {
+    function open() { var d = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; }
+    addEventListener('hashchange', open);
+    open();
   })();
 </script>
 </body>

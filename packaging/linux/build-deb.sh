@@ -73,11 +73,12 @@ Recommends: pulseaudio-utils, libwebkitgtk-6.0-4 | libwebkit2gtk-4.1-0
 Suggests: xdotool
 Provides: pcpanel
 Homepage: https://github.com/nvdweem/PCPanel
-Description: Control software for PCPanel devices
- Third-party / community controller software for PCPanel devices. Map dials and
- sliders to volume, focus volume, WaveLink, OBS, MQTT, OSC and more.
+Description: Physical controls for the sound and apps on your PC
+ Puts per-app volume, Discord, OBS, Wave Link, Home Assistant, MQTT, OSC and
+ more on the knobs, faders and buttons of MIDI controllers, USB panels such as
+ the PCPanel Pro, and serial mixers.
  .
- This software is not affiliated with PCPanel Software.
+ Made by volunteers, not affiliated with the makers of these devices.
 EOF
 
 cat > "$STAGE/DEBIAN/postinst" <<'EOF'

@@ -5,20 +5,20 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <name>PCPanel</name>
-  <summary>Control software for PCPanel devices</summary>
+  <summary>Physical controls for the sound and apps on your PC</summary>
   <description>
     <p>
-      Third-party / community controller software for PCPanel devices. Map dials and
-      sliders to volume, focus volume, WaveLink, OBS, MQTT, OSC and more.
+      Puts per-app volume, Discord, OBS, Wave Link, Home Assistant, MQTT, OSC and more on the
+      knobs, faders and buttons of MIDI controllers, USB panels such as the PCPanel Pro, and serial mixers.
     </p>
     <p>
-      This software is not affiliated with PCPanel Software.
+      Made by volunteers, not affiliated with the makers of these devices.
     </p>
   </description>
   <launchable type="desktop-id">com.getpcpanel.PCPanel.desktop</launchable>
   <screenshots>
     <screenshot type="default">
-      <caption>A device's knobs, sliders and buttons, with the connected integrations</caption>
+      <caption>A PCPanel Pro on screen, with two MIDI controllers in the device list</caption>
       <image>https://raw.githubusercontent.com/nvdweem/PCPanel/main/docs/images/main-window.png</image>
     </screenshot>
     <screenshot>
@@ -26,11 +26,15 @@
       <image>https://raw.githubusercontent.com/nvdweem/PCPanel/main/docs/images/bind-control.png</image>
     </screenshot>
     <screenshot>
+      <caption>A MIDI controller on screen, laid out like the real one</caption>
+      <image>https://raw.githubusercontent.com/nvdweem/PCPanel/main/docs/images/x-touch-one.png</image>
+    </screenshot>
+    <screenshot>
       <caption>RGB lighting with a live device preview</caption>
       <image>https://raw.githubusercontent.com/nvdweem/PCPanel/main/docs/images/lighting.png</image>
     </screenshot>
   </screenshots>
-  <url type="homepage">https://github.com/nvdweem/PCPanel</url>
+  <url type="homepage">https://pcpanel.app/</url>
   <url type="bugtracker">https://github.com/nvdweem/PCPanel/issues</url>
   <developer id="com.getpcpanel">
     <name>nvdweem</name>

@@ -2,10 +2,10 @@
 Type=Application
 Name=PCPanel
 GenericName=PCPanel controller
-Comment=Control software for PCPanel devices
+Comment=Physical controls for the sound and apps on your PC
 Exec=pcpanel
 Icon=com.getpcpanel.PCPanel
 Terminal=false
 Categories=AudioVideo;Audio;Utility;
-Keywords=pcpanel;volume;audio;mixer;dial;
+Keywords=pcpanel;volume;audio;mixer;dial;midi;controller;fader;
 StartupNotify=false

@@ -14,10 +14,10 @@ agent's private note.
 
 ## What this is
 
-Third-party/community controller software for [PCPanel](https://getpcpanel.com) USB audio-control
-devices (knobs, sliders, buttons with RGB). It is a **desktop application** built as a
-**Quarkus** backend (Java 25) serving an **Angular** frontend in a local browser. The app talks
-to PCPanel hardware over USB HID and controls OS audio (per-process/device volume, mute, default
+PCPanel is a community app that puts OS audio and other apps on the knobs, faders and buttons of desk
+controllers: MIDI controllers, the PCPanel USB panels it was first made for, and serial mixers. It is a **desktop
+application** built as a **Quarkus** backend (Java 25) serving an **Angular** frontend in a local browser. The app
+talks to the hardware over USB HID, MIDI and serial and controls OS audio (per-process/device volume, mute, default
 device) plus integrations (OBS, Voicemeeter, Elgato Wave Link, OSC, MQTT).
 
 It runs on Windows, Linux and macOS. The project was migrated from Spring
@@ -1445,6 +1445,10 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
 
 ## Conventions
 
+- **PCPanel is the name of the app, not of the hardware.** In UI text, docs and the website, write "controller" or
+  "device" for what the user has on the desk, and "PCPanel devices" or the model
+  ("PCPanel Pro") for that line, as some of the controllers the app works with. A step only such a device needs says which models it is for.
+- **Texts for users never mention Java** or how the app is built, not even that it isn't needed.
 - **US English spelling everywhere**: UI text, CHANGELOG, docs, comments and log messages (color, behavior,
   normalize, gray, canceled), matching the code's own names. The bundled third-party licenses keep their own text.
 - Lombok is used throughout (`@Data`, `@Log4j2`, `@RequiredArgsConstructor`, etc.). `@Log4j2` is the

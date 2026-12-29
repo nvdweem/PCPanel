@@ -1,4 +1,4 @@
-# PCPanel Controller Software
+# PCPanel
 
 <!-- Releasenotes without version are included in releases -->
 

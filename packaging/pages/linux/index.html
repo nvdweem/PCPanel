@@ -46,16 +46,18 @@ On the <strong>remaining Wayland sessions</strong> there is no API for an ordina
 Whenever the focused window can't be resolved, the app says why — in the log, in a desktop
 notification, and in the message the interface shows.</p>
 <h2 id="preparation">Preparation</h2>
+<p>A <strong>MIDI controller</strong> works as soon as you plug it in: click <strong>+</strong> next to your devices and choose <em>MIDI</em>.
+The access rule below is for a <strong>PCPanel Pro, Mini or RGB</strong>, which connects over USB HID.</p>
 <p>The <code>.deb</code> package installs the udev rules (<code>/usr/lib/udev/rules.d/70-pcpanel.rules</code>) and reloads them automatically, so when
 installing the Debian package the steps below are handled for you. <strong>Every other install — AppImage, the raw executable, and
-the Flatpak — needs you to add the udev rule yourself.</strong> This includes the Flatpak: <code>--device=all</code> lets the sandbox <em>see</em> the
+the Flatpak — needs you to add the udev rule yourself for such a panel.</strong> This includes the Flatpak: <code>--device=all</code> lets the sandbox <em>see</em> the
 device node, but the node is still owned <code>root:root</code> with mode <code>0600</code> on the host, and only a <code>uaccess</code> udev rule grants your
 logged-in user permission to open it. Without it the log repeats <code>Unable to open device … will keep retrying</code> and the UI shows
 an empty start page even though the device was detected. Set the access up yourself:</p>
 <ol>
 <li>Paste this in a terminal. It writes the rule to <code>/etc/udev/rules.d/70-pcpanel.rules</code> and loads it:
    <pre class="highlight"><code class="language-shell">echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code></pre></li>
-<li><strong>Unplug the PCPanel and plug it back in.</strong></li>
+<li><strong>Unplug the panel and plug it back in.</strong></li>
 </ol>
 <p>If it still doesn't work, try restarting your computer (logging out is not enough).</p>
 <p>The software depends on:</p>
@@ -87,7 +89,7 @@ an empty start page even though the device was detected. Set the access up yours
 <p>If there are no tray extensions available, the application will still hide when closed. To show
 the main window, just run the application again.</p>
 <h2 id="install">Install</h2>
-<p>The application is shipped as a GraalVM native executable, so no Java installation is needed. The build is a 64-bit (<code>amd64</code>)
+<p>The build is a 64-bit (<code>amd64</code>)
 binary that loads its companion shared libraries from its own directory; keep the installed files together.</p>
 <h3 id="debian-ubuntu-deb">Debian / Ubuntu (.deb)</h3>
 <p>Download the <code>.deb</code> file and install with your package manager or via terminal:</p>

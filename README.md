@@ -1,8 +1,8 @@
 # PCPanel — Community Edition
 
-Turn the knobs, faders and buttons of your MIDI controller or PCPanel into physical controls for
-everything on your PC: per-app volume, your microphone, Discord voice, OBS scenes, media playback,
-keyboard shortcuts and more.
+Turn the knobs, faders and buttons on your desk into physical controls for everything on your PC:
+per-app volume, your microphone, Discord voice, OBS scenes, media playback, keyboard shortcuts and
+more. Works with MIDI controllers, USB panels and serial mixers, on Windows, macOS and Linux.
 
 <p align="center">
   <!-- Size the badge by width, not height: GitHub's README sanitizer rewrites height="N" into
@@ -13,16 +13,14 @@ keyboard shortcuts and more.
 </p>
 
 This is free, open-source software **made by volunteers from the community**.
-It continues the app for PCPanel devices, and works just as well with a MIDI controller such as the
-Behringer X-TOUCH ONE: motor faders move along, buttons light up and displays name what you control.
+Use the controller you have, or several at once. On one that can answer back, such as the Behringer
+X-TOUCH ONE, motor faders move along, buttons light up and displays name what you control.
 
-> **Not affiliated with the PCPanel hardware company (formerly getpcpanel.com) or Behringer.** This project's version numbering is
-> independent — it started at 1.0 from a fork of the official 2.2.1 release.
+> **PCPanel is the name of this app.** The project is not affiliated with Behringer or with the company that sold devices
+> under the same name (formerly getpcpanel.com). Its version numbering is its own: it started at 1.0 from a fork of that
+> company's 2.2.1 software.
 
-![The PCPanel configuration window — the on-screen layout mirrors the physical device](docs/images/main-window.png)
-
-<!-- Optional future hero shot: a photo of the PCPanel hardware on a desk next to this window,
-     to drive home "physical knobs ↔ on-screen controls". Place at docs/images/hero.png. -->
+![The app with a PCPanel Pro, laid out on screen as it sits on the desk, and two MIDI controllers in the list](docs/images/main-window.png)
 
 ## What it does
 
@@ -80,13 +78,13 @@ much changes:
 
 ![Configuring a knob: its action slots, with the app volume action opened](docs/images/bind-control.png)
 
-Light a PCPanel however you like: the whole panel solid, rainbow, wave or breathing, or every
+Light a panel with RGB however you like: the whole panel solid, rainbow, wave or breathing, or every
 control on its own — a fixed color, a gradient that follows the volume, the live audio level, or a
 sensor reading such as CPU load. The on-screen device shows the colors as you set them:
 
 ![Choosing a slider's light mode, with the device preview on the left](docs/images/lighting.png)
 
-### Supported hardware
+### Supported controllers
 
 **MIDI controllers.** Click **+** next to your devices, choose *MIDI*, your controller and a template:
 
@@ -96,8 +94,10 @@ sensor reading such as CPU load. The on-screen device shows the colors as you se
   the real device, choose what its lights and displays show, and share the template with others in
   [Templates and setups](https://github.com/nvdweem/PCPanel/discussions/categories/templates-and-setups).
 
-**PCPanel.** The **Mini**, **Pro** and **RGB** work as soon as you plug them in over USB, with no
-drivers to install. The **Maple** connects over serial: add it with **+** and pick its port.
+<img src="docs/images/x-touch-one.png" height="420" alt="A Behringer X-TOUCH ONE on screen"> <img src="docs/images/template-builder.png" height="420" alt="A controller laid out in the template builder">
+
+**PCPanel devices.** The **PCPanel Mini**, **Pro** and **RGB** work as soon as you plug them in over USB, with no
+drivers to install. The **PCPanel Maple** connects over serial: add it with **+** and pick its port.
 
 **Deej** *(untested)*. The open-source Arduino
 [serial volume mixer](https://github.com/omriharel/deej): choose its serial port and each slider takes
@@ -116,8 +116,6 @@ lists what changed in each version, with its downloads and the latest developmen
 
 Every file also sits on GitHub's [Releases](https://github.com/nvdweem/PCPanel/releases) page, with
 in-progress development builds published there as `snapshot` pre-releases.
-
-The app ships as a self-contained native executable — **no Java installation is required.**
 
 | Platform    | Asset                                                 | Notes                                                                                      |
 |-------------|-------------------------------------------------------|--------------------------------------------------------------------------------------------|
@@ -152,9 +150,9 @@ again.
 
 ### Linux
 
-A PCPanel needs a udev rule (granting your user access to the device's
-`hidraw` node) and a couple of helper packages; the `.deb` installs the rule for you, but **AppImage,
-Flatpak and manual installs must add it themselves**. The AppImage and (when installed from the hosted
+MIDI controllers work as soon as you plug them in. A PCPanel Pro, Mini or RGB needs a udev rule (granting your user
+access to the device's `hidraw` node); the `.deb` installs it for you, and with the **AppImage, Flatpak or a manual
+install you add it yourself**. The AppImage and (when installed from the hosted
 repository's `.flatpakref`) the Flatpak update themselves in place. Full instructions, including
 updating, autostart and Wayland tray setup, are in the [Linux guide](https://pcpanel.app/linux/).
 
@@ -165,16 +163,6 @@ switching work, along with per-application and focused-app volume on macOS 14.4 
 ad-hoc signed but not notarized, so macOS asks for a one-time approval before opening it. See the
 [macOS guide](https://pcpanel.app/mac/) for installation and required permissions.
 
-## Migrating from the official PCPanel app
-
-On first launch the app looks for a profile from the official software and offers to import it. If
-that doesn't happen automatically, or you want to redo it later, copy the settings file manually:
-
-```text
-from:  %localappdata%\PCPanel Software\save.json
-to:    %userprofile%\.pcpanel\profiles.json
-```
-
 ## Help & feedback
 
 - **Questions, ideas, or a device you'd like supported?** Start a
@@ -182,6 +170,8 @@ to:    %userprofile%\.pcpanel\profiles.json
 - **Something broken?** Open an issue on the
   [issue tracker](https://github.com/nvdweem/PCPanel/issues). The issue templates list the
   information that helps most — please be as complete as you can.
+- **Coming from the official PCPanel software?** The app offers to import your profile on first launch;
+  [here is how](https://pcpanel.app/#migrate) to do it by hand.
 - **Want to hack on it?** See [CONTRIBUTING.md](CONTRIBUTING.md) for build and development setup.
 
 ## Code signing policy
@@ -200,8 +190,8 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 
 ## Privacy
 
-PCPanel has no accounts, analytics or telemetry. Your configuration stays on your computer (see
-[Migrating from the official PCPanel app](#migrating-from-the-official-pcpanel-app) for where). It only connects to other
+PCPanel has no accounts, analytics or telemetry. Your configuration stays on your computer, in the `.pcpanel` folder
+of your user folder (on Linux `~/.config/pcpanel`). It only connects to other
 computers in these cases:
 
 - **Update checks:** on startup (unless you turn it off in Settings) it asks GitHub
