@@ -208,27 +208,6 @@ void SndCtrl::InitDevices() {
 }
 
 /**
- * Destroys an AudioDevice on a thread of its own, never on the caller's.
- *
- * Releasing the device releases its IAudioEndpointVolume, and that Release ends in
- * MMDevApi!UnregisterMediaCallback -> AXB::WaitForOperations, which waits for every media notification
- * callback in flight to finish. Called from inside IMMNotificationClient::OnDeviceStateChanged, one of
- * those callbacks is the caller itself, so it waits on its own return and never comes back -- taking
- * g_audioMutex with it if it holds it, and with it every dial and button, since all of them are run by
- * one command thread that needs the mutex for any volume call. AudioDevice::SessionRemoved already does
- * this for sessions, and for the same reason.
- *
- * The thread holds its own reference, so it depends on nothing that could outlive it. When a session rebuild still
- * holds one, the device goes when that rebuild lets go of it, on the rebuild worker or the command thread, neither of
- * which is a notification callback.
- */
-static void ReleaseOffCallbackThread(shared_ptr<AudioDevice> device) {
-    if (device) {
-        std::thread([d = std::move(device)]() mutable { d.reset(); }).detach();
-    }
-}
-
-/**
  * Builds the device and registers it, doing every slow part outside g_audioMutex.
  *
  * The mutex guards the device map, but it is also the mutex every volume, mute and default-device call
@@ -277,14 +256,13 @@ void SndCtrl::DeviceAdded(CComPtr<IMMDevice> cpDevice) {
         );
         thread.DoneWith(interfaceNameStr);
         NULLRETURN(jObj);
-        auto device = make_shared<AudioDevice>(deviceId, cpDevice, dataFlow, jObj);
+        auto device = AudioDevice::Create(deviceId, cpDevice, dataFlow, jObj);
         {
             std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
             // insert (not insert_or_assign): if another notification won the race, keep the registered
-            // device. This reference is released below, which releases the loser.
+            // device; this one is released with the reference held here.
             devices.insert({ deviceId, device });
         }
-        ReleaseOffCallbackThread(std::move(device));
         thread.DoneWith(nameStr);
         thread.DoneWith(idStr);
         thread.DoneWith(jObj);
@@ -303,7 +281,7 @@ void SndCtrl::DeviceRemoved(wstring deviceId) {
             devices.erase(found);
         }
     }
-    ReleaseOffCallbackThread(std::move(removed));
+    removed.reset();
 
     JThread thread;
     if (*thread) {

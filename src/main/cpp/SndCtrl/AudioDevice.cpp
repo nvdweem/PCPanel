@@ -10,14 +10,19 @@ AudioDevice::AudioDevice(wstring id, CComPtr<IMMDevice> cpDevice, EDataFlow data
     cpVolume(GetVolumeControl(*cpDevice)),
     cpDeviceVolumeListener(new DeviceVolumeListener(cpVolume, jni)),
     cpSessionListener() {
+}
 
-    auto cpSessionManager = Activate(*cpDevice);
-    NULLRETURN(cpSessionManager)
-    AttachSessions(cpSessionManager);
+shared_ptr<AudioDevice> AudioDevice::Create(wstring id, CComPtr<IMMDevice> cpDevice, EDataFlow dataFlow, jobject obj) {
+    auto device = ReleasedOffThread(new AudioDevice(id, cpDevice, dataFlow, obj));
+    auto cpSessionManager = device->Activate(*cpDevice);
+    if (cpSessionManager) {
+        device->AttachSessions(cpSessionManager);
+    }
+    return device;
 }
 
 void AudioDevice::AttachSessions(CComPtr<IAudioSessionManager2> cpSessionManager) {
-    cpSessionListener.Set(new SessionListener(*this, cpSessionManager));
+    cpSessionListener.Set(new SessionListener(weak_from_this(), cpSessionManager));
 
     auto cpSessionList = GetSessionEnumerator(*cpSessionManager);
     if (cpSessionList) {
@@ -35,7 +40,7 @@ void AudioDevice::RebuildSessions() {
     auto cpSessionManager = Activate(*cpDevice);
     NULLRETURN(cpSessionManager)
 
-    unordered_map<int, list<unique_ptr<AudioSession>>> stale;
+    unordered_map<int, list<shared_ptr<AudioSession>>> stale;
     {
         std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
         stale.swap(sessions);
@@ -44,21 +49,18 @@ void AudioDevice::RebuildSessions() {
     // The fresh handles reach Java before the stale ones leave it: Java keeps an app's session for as long as one of
     // its handles is registered, so the session stays in place rather than disappearing and coming back.
     AttachSessions(cpSessionManager);
-    {
-        JThread thread;
-        for (auto& entry : stale) {
-            for (auto& session : entry.second) {
-                jlong pointer = reinterpret_cast<std::uintptr_t>(session.get());
-                jni->CallVoid(thread, "removeSession", "(JI)V", pointer, entry.first);
-            }
+    JThread thread; // attached once for all of them
+    for (auto& entry : stale) {
+        for (auto& session : entry.second) {
+            TellJavaRemoved(*session);
         }
     }
+}
 
-    // Released on a thread of its own, as SessionRemoved does: releasing a handle unregisters its event sink, and a
-    // notification for it may be running at this moment.
-    if (!stale.empty()) {
-        std::thread([s = std::move(stale)]() mutable { s.clear(); }).detach();
-    }
+void AudioDevice::TellJavaRemoved(const AudioSession& session) {
+    JThread thread;
+    jlong pointer = reinterpret_cast<std::uintptr_t>(&session);
+    jni->CallVoid(thread, "removeSession", "(JI)V", pointer, session.GetPid());
 }
 
 void AudioDevice::SessionDisconnected(AudioSessionDisconnectReason reason) {
@@ -115,7 +117,7 @@ void AudioDevice::SetDefault(EDataFlow dataFlow, ERole role) {
 
 void AudioDevice::SessionRemoved(AudioSession& session) {
     auto pid = session.GetPid();
-    std::unique_ptr<AudioSession> removed;
+    shared_ptr<AudioSession> removed;
     {
         std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
 
@@ -124,7 +126,7 @@ void AudioDevice::SessionRemoved(AudioSession& session) {
             auto& list = entry->second;
             for (auto it = list.begin(); it != list.end(); ++it) {
                 if (it->get() == &session) {
-                    removed = std::move(*it); // take ownership out of the map; destroy it below
+                    removed = std::move(*it);
                     list.erase(it);
                     break;
                 }
@@ -133,40 +135,33 @@ void AudioDevice::SessionRemoved(AudioSession& session) {
                 sessions.erase(pid);
             }
         }
+        if (!removed) {
+            // Either still on its way in, where SessionAdded finds this and drops it, or replaced by a rebuild, which
+            // told Java already.
+            session.expired = true;
+            return;
+        }
     }
 
     // Told outside the mutex, because the callback runs application code and this mutex is the one
-    // every volume call has to take. The session stays alive across the call: `removed` still owns it,
-    // and its address serves only as an identifier on the Java side.
-    {
-        JThread thread;
-        jlong pointer = reinterpret_cast<std::uintptr_t>(&session);
-        jni->CallVoid(thread, "removeSession", "(JI)V", pointer, pid);
-    }
-
-    // Destroy the session (which calls UnregisterAudioSessionNotification) off this COM event
-    // callback: unregistering an IAudioSessionEvents sink from inside that same sink's OnStateChanged
-    // can deadlock WASAPI. The detached thread owns only the extracted session, so it has no
-    // dependency on this AudioDevice's lifetime.
-    if (removed) {
-        std::thread([r = std::move(removed)]() mutable { r.reset(); }).detach();
-    }
+    // every volume call has to take.
+    TellJavaRemoved(session);
 }
 
 void AudioDevice::SessionAdded(CComPtr<IAudioSessionControl> session) {
     // Init reads COM properties, registers the session sink and calls up into Java, which runs
     // application code -- so it happens before the mutex is taken. That mutex is the one every volume
     // call needs, and this is a notification callback that may not block.
-    //
-    // Init before insert, not after: the session identifies itself to Java by its own address, which
-    // moving the owning pointer into the map does not change. The other order would mean calling Init
-    // through a raw pointer with the mutex released, which a concurrent removal could free underneath.
-    auto ptr = make_unique<AudioSession>(session);
-    auto pid = ptr->GetPid();
-    ptr->Init(*jni, *this);
-
-    std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
-    sessions[pid].push_back(std::move(ptr));
+    auto added = AudioSession::Create(session);
+    added->Init(*jni, weak_from_this());
+    {
+        std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
+        if (!added->expired) {
+            sessions[added->GetPid()].push_back(added);
+            return;
+        }
+    }
+    TellJavaRemoved(*added);
 }
 
 CComPtr<IAudioSessionManager2> AudioDevice::Activate(IMMDevice& device) {

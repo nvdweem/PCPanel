@@ -31,7 +31,7 @@ AudioSession::AudioSession(CComPtr<IAudioSessionControl> session) :
     }
 }
 
-void AudioSession::Init(JniCaller& audioDevice, AudioSessionListenerCB& callback) {
+void AudioSession::Init(JniCaller& audioDevice, weak_ptr<AudioSessionListenerCB> callback) {
     NULLRETURN(cpSession)
 
     LPWSTR icon = NULL;
@@ -61,7 +61,7 @@ void AudioSession::Init(JniCaller& audioDevice, AudioSessionListenerCB& callback
         thread.jstr(iconStr);
 
         if (jObj) {
-            cpListener.Set(new AudioSessionListener(cpSession, *this, callback, jObj));
+            cpListener.Set(new AudioSessionListener(cpSession, weak_from_this(), std::move(callback), jObj));
         }
     }
 }

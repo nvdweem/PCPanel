@@ -41,11 +41,15 @@ jobs:
       - name: Configure (CMake + MSVC)
         shell: pwsh
         # The run number in the version resource ties a committed DLL to the run that built it.
-        run: cmake -S src/main/cpp -B build -G "Visual Studio 17 2022" -A x64 "-DWIN_JDK_HOME=$env:JAVA_HOME" "-DSNDCTRL_VERSION=1.0.0.${{ github.run_number }}"
+        run: cmake -S src/main/cpp -B build -G "Visual Studio 17 2022" -A x64 "-DWIN_JDK_HOME=$env:JAVA_HOME" "-DSNDCTRL_VERSION=1.0.0.${{ github.run_number }}" -DSNDCTRL_TESTS=ON
 
       - name: Build (Release)
         shell: pwsh
         run: cmake --build build --config Release
+
+      - name: Test
+        shell: pwsh
+        run: ctest --test-dir build -C Release --output-on-failure
 
       # Log the exported JNI entry points so a package mismatch is visible in the run output.
       # dumpbin lives in the MSVC toolchain and is only on PATH inside a VS dev shell, so locate it

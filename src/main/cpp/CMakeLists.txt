@@ -130,3 +130,39 @@ if(COPY_TO_RESOURCES)
             ${CMAKE_CURRENT_SOURCE_DIR}/../resources/SndCtrl.dll
         COMMENT "Copying SndCtrl.dll to src/main/resources")
 endif()
+
+# ---------------------------------------------------------------------------
+# Tests (off by default): the same sources with the audio endpoints and the JVM replaced by fakes, so they need neither
+# audio hardware nor a JVM. MSVC builds them with AddressSanitizer.
+#   cmake -B build -S . -DSNDCTRL_TESTS=ON ... && cmake --build build --config Release && ctest --test-dir build -C Release
+# ---------------------------------------------------------------------------
+option(SNDCTRL_TESTS "Build the listener lifetime tests" OFF)
+if(SNDCTRL_TESTS)
+    enable_testing()
+    add_executable(ListenerLifetimeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SndCtrlTest/ListenerLifetimeTest.cpp
+        ${SNDCTRL_SRC_DIR}/AudioDevice.cpp
+        ${SNDCTRL_SRC_DIR}/AudioSession.cpp
+        ${SNDCTRL_SRC_DIR}/FocusListener.cpp
+        ${SNDCTRL_SRC_DIR}/helpers.cpp
+        ${SNDCTRL_SRC_DIR}/JniCaller.cpp
+        ${SNDCTRL_SRC_DIR}/Listeners.cpp
+        ${SNDCTRL_SRC_DIR}/sndctrl.cpp
+    )
+    target_include_directories(ListenerLifetimeTest PRIVATE ${SNDCTRL_SRC_DIR} ${JNI_INCLUDE_DIRS})
+    target_compile_definitions(ListenerLifetimeTest PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+    target_link_libraries(ListenerLifetimeTest PRIVATE ole32 oleaut32 user32 version psapi runtimeobject)
+    if(MSVC)
+        target_compile_options(ListenerLifetimeTest PRIVATE /fsanitize=address /Zi)
+        target_link_options(ListenerLifetimeTest PRIVATE /INCREMENTAL:NO /DEBUG)
+        # The sanitizer's runtime is a DLL next to the compiler, which is not on the PATH outside a developer prompt.
+        get_filename_component(_compiler_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        add_custom_command(TARGET ListenerLifetimeTest POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${_compiler_dir}/clang_rt.asan_dynamic-x86_64.dll" $<TARGET_FILE_DIR:ListenerLifetimeTest>)
+    elseif(MINGW)
+        target_link_options(ListenerLifetimeTest PRIVATE -static)
+    endif()
+    add_test(NAME ListenerLifetimeTest COMMAND ListenerLifetimeTest)
+    set_tests_properties(ListenerLifetimeTest PROPERTIES TIMEOUT 120)
+endif()

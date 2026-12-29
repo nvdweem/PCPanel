@@ -224,14 +224,17 @@ public:
     virtual void OnNewSession(IAudioSessionControl* pNewSession) = 0;
 };
 
+// The sinks of a device and its sessions hold weak references to both: unregistering a sink does not end a notification
+// that is already running (UnregisterAudioSessionNotification returns while one is), so it can arrive after what it is
+// about was released. A notification keeps what it locked for as long as it runs.
 class SessionListener : public Listener, public IAudioSessionNotification {
 private:
-    SessionListenerCB& cb;
+    weak_ptr<SessionListenerCB> callback;
     CComPtr<IAudioSessionManager2> sessionManager;
 
 public:
-    SessionListener(SessionListenerCB& cb, CComPtr<IAudioSessionManager2> sessionManager)
-        : cb(cb), sessionManager(sessionManager) {
+    SessionListener(weak_ptr<SessionListenerCB> callback, CComPtr<IAudioSessionManager2> sessionManager)
+        : callback(std::move(callback)), sessionManager(sessionManager) {
     }
     virtual void Start() {
         NULLRETURN(sessionManager)
@@ -243,8 +246,9 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE OnSessionCreated(IAudioSessionControl* pNewSession) {
-        if (pNewSession) {
-            cb.OnNewSession(pNewSession);
+        auto device = callback.lock();
+        if (device && pNewSession) {
+            device->OnNewSession(pNewSession);
         }
         return S_OK;
     }
@@ -271,13 +275,13 @@ public:
 class AudioSessionListener : public Listener, public IAudioSessionEvents {
 private:
     JniCaller jni;
-    AudioSessionListenerCB& callback;
+    weak_ptr<AudioSessionListenerCB> callback;
     CComPtr<IAudioSessionControl> sessionControl;
-    AudioSession& session;
+    weak_ptr<AudioSession> session;
 
 public:
-    AudioSessionListener(CComPtr<IAudioSessionControl> sessionControl, AudioSession& session, AudioSessionListenerCB& callback, jobject obj)
-        : sessionControl(sessionControl), session(session), callback(callback), jni(JniCaller::Create(obj)) {
+    AudioSessionListener(CComPtr<IAudioSessionControl> sessionControl, weak_ptr<AudioSession> session, weak_ptr<AudioSessionListenerCB> callback, jobject obj)
+        : sessionControl(sessionControl), session(std::move(session)), callback(std::move(callback)), jni(JniCaller::Create(obj)) {
     }
     virtual void Start() {
         NULLRETURN(sessionControl);
@@ -309,7 +313,10 @@ public:
     virtual HRESULT STDMETHODCALLTYPE OnChannelVolumeChanged(DWORD ChannelCount, float NewChannelVolumeArray[], DWORD ChangedChannel, LPCGUID EventContext) { return S_OK; }
     virtual HRESULT STDMETHODCALLTYPE OnGroupingParamChanged(LPCGUID NewGroupingParam, LPCGUID EventContext) { return S_OK; }
     virtual HRESULT STDMETHODCALLTYPE OnSessionDisconnected(AudioSessionDisconnectReason DisconnectReason) {
-        callback.SessionDisconnected(DisconnectReason);
+        auto device = callback.lock();
+        if (device) {
+            device->SessionDisconnected(DisconnectReason);
+        }
         return S_OK;
     }
     virtual HRESULT STDMETHODCALLTYPE OnSimpleVolumeChanged(float NewVolume, BOOL NewMute, LPCGUID EventContext) {
@@ -325,7 +332,11 @@ public:
             // Removing the session destroys this listener from another thread, so hold a reference
             // across the call and the last Release lands here instead of under this frame.
             CComPtr<AudioSessionListener> self(this);
-            callback.SessionRemoved(session);
+            auto device = callback.lock();
+            auto expired = session.lock();
+            if (device && expired) {
+                device->SessionRemoved(*expired);
+            }
         }
         return S_OK;
     }
