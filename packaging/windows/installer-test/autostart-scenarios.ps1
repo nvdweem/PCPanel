@@ -71,6 +71,13 @@ Install @()
 Check 'fresh install writes the Run value by default (startup is default-checked)' ([bool](RunValue)) "value='$(RunValue)' memory: $(Memory)"
 Uninstall
 
+Write-Host "`n== administrator startup is not for a per-user install"
+Install @('/CURRENTUSER', '/TASKS="startup,startup\admin"')
+schtasks.exe /Query /TN $Name 2>$null | Out-Null
+Check 'no scheduled task is made' ($LASTEXITCODE -ne 0) "schtasks exit code $LASTEXITCODE"
+Check 'the Run value is written instead' ([bool](RunValue)) "value='$(RunValue)'"
+Uninstall
+
 Write-Host "`n== cleanup"
 Check 'no Run value left' (-not (RunValue)) ''
 Check 'no uninstall key left' (-not (Test-Path $Unins)) ''
