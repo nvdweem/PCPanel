@@ -12,6 +12,11 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
+import com.getpcpanel.integration.volume.overlay.OverlayPlace.Rect;
+import com.getpcpanel.platform.process.KwinPanels.Taken;
+
+import dev.niels.x11.X11Monitor;
+
 /** The first surface that can show the overlay does, and one that stops showing it is hidden. */
 class OverlayPresenterTest {
     private final BlockingQueue<String> events = new LinkedBlockingQueue<>();
@@ -105,5 +110,12 @@ class OverlayPresenterTest {
         assertTrue(X11OverlaySurface.usable(":0", "5", null));
         assertFalse(X11OverlaySurface.usable(":0", "5", "wayland-0"));
         assertFalse(X11OverlaySurface.usable(null, null, "wayland-0"));
+    }
+
+    @Test
+    void theSpacePanelsTakeGrowsWithTheMonitorsScale() {
+        var taken = new Taken(0.1, 0, 0.05, 0.0775);
+        assertEquals(new Rect(228, 40, 1088, 738), X11OverlaySurface.without(taken, new X11Monitor("DP-1", 100, 40, 1280, 800, true)));
+        assertEquals(new Rect(356, 40, 2176, 1476), X11OverlaySurface.without(taken, new X11Monitor("DP-1", 100, 40, 2560, 1600, true)));
     }
 }

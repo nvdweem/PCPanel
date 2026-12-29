@@ -1,12 +1,16 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import java.time.Duration;
+import java.util.Optional;
 
 import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.integration.volume.overlay.OverlayPlace.Rect;
+import com.getpcpanel.platform.process.KwinPanels;
+import com.getpcpanel.platform.process.KwinPanels.Taken;
+import com.getpcpanel.util.CdiHelper;
 
 import dev.niels.x11.X11Client;
 import dev.niels.x11.X11Exception;
@@ -47,9 +51,26 @@ class X11OverlaySurface implements OverlaySurface {
         var picture = frame.picture();
         var monitors = client.monitors(); // asked each time: a monitor can come and go
         var monitor = monitors.stream().filter(X11Monitor::primary).findFirst().orElse(monitors.getFirst());
-        var at = frame.place().on(new Rect(monitor.x(), monitor.y(), monitor.width(), monitor.height()), picture.width(), picture.height());
+        var at = frame.place().in(freeOfPanels(monitor), picture.width(), picture.height());
         window.show(picture.premultiplied(), at.width(), at.height(), at.x(), at.y());
         return true;
+    }
+
+    private Rect freeOfPanels(X11Monitor monitor) throws X11Exception {
+        var taken = KwinPanels.isSession() ? CdiHelper.getBean(KwinPanels.class).on(monitor.name()) : Optional.<Taken>empty();
+        if (taken.isPresent()) {
+            return without(taken.get(), monitor);
+        }
+        var free = client.freeOfPanels(monitor);
+        return new Rect(free.x(), free.y(), free.width(), free.height());
+    }
+
+    static Rect without(Taken taken, X11Monitor monitor) {
+        var left = (int) Math.round(taken.left() * monitor.width());
+        var top = (int) Math.round(taken.top() * monitor.height());
+        var right = (int) Math.round(taken.right() * monitor.width());
+        var bottom = (int) Math.round(taken.bottom() * monitor.height());
+        return new Rect(monitor.x() + left, monitor.y() + top, monitor.width() - left - right, monitor.height() - top - bottom);
     }
 
     private boolean connected() {

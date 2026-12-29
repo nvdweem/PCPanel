@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.overlay;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.integration.volume.overlay.OverlayPlace.Rect;
+import com.sun.jna.Function;
 import com.sun.jna.platform.win32.GDI32;
 import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.User32;
@@ -32,6 +33,7 @@ class Win32OverlaySurface implements OverlaySurface {
     private static final int ULW_ALPHA = 0x00000002;
     private static final byte AC_SRC_ALPHA = 0x01;
     private static final int PM_REMOVE = 0x0001;
+    private static final int SPI_GETWORKAREA = 0x0030;
 
     @Nullable private HWND window;
     private boolean visible;
@@ -49,13 +51,21 @@ class Win32OverlaySurface implements OverlaySurface {
         }
         idle();
         var picture = frame.picture();
-        var screen = new Rect(0, 0, user32.GetSystemMetrics(WinUser.SM_CXSCREEN), user32.GetSystemMetrics(WinUser.SM_CYSCREEN));
-        pushBitmap(picture.premultiplied(), frame.place().on(screen, picture.width(), picture.height()));
+        pushBitmap(picture.premultiplied(), frame.place().in(freeOfTaskbar(), picture.width(), picture.height()));
         if (!visible) {
             user32.ShowWindow(window, WinUser.SW_SHOWNA);
             visible = true;
         }
         return true;
+    }
+
+    /** The part of the primary monitor that the taskbar and other bars leave free, asked each time as they can move. */
+    static Rect freeOfTaskbar() {
+        var area = new int[4]; // left, top, right, bottom
+        if (Function.getFunction("user32", "SystemParametersInfoW").invokeInt(new Object[] { SPI_GETWORKAREA, 0, area, 0 }) == 0) {
+            return new Rect(0, 0, User32.INSTANCE.GetSystemMetrics(WinUser.SM_CXSCREEN), User32.INSTANCE.GetSystemMetrics(WinUser.SM_CYSCREEN));
+        }
+        return new Rect(area[0], area[1], area[2] - area[0], area[3] - area[1]);
     }
 
     private static HWND createWindow() {

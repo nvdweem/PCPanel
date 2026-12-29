@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -32,6 +33,8 @@ import java.util.regex.Pattern;
 public final class X11Client implements AutoCloseable {
     private static final Pattern LOCAL_DISPLAY = Pattern.compile("(?:unix/?)?:(\\d+)(?:\\.\\d+)?");
     private static final int TRUE_COLOR = 4;
+    private static final int CARDINAL = 6;
+    private static final int MAX_NUMBERS = 1024;
     private static final int EXPOSE = 12;
     private static final int GENERIC_EVENT = 35;
 
@@ -210,7 +213,7 @@ public final class X11Client implements AutoCloseable {
             var found = new ArrayList<X11Monitor>();
             var at = 32;
             for (var i = answer.getInt(12); i > 0; i--) {
-                found.add(new X11Monitor(answer.getShort(at + 8), answer.getShort(at + 10), answer.getShort(at + 12) & 0xFFFF, answer.getShort(at + 14) & 0xFFFF,
+                found.add(new X11Monitor(atomName(answer.getInt(at)), answer.getShort(at + 8), answer.getShort(at + 10), answer.getShort(at + 12) & 0xFFFF, answer.getShort(at + 14) & 0xFFFF,
                         answer.get(at + 4) != 0));
                 at += 24 + 4 * (answer.getShort(at + 6) & 0xFFFF);
             }
@@ -218,7 +221,54 @@ public final class X11Client implements AutoCloseable {
                 return found;
             }
         }
-        return List.of(new X11Monitor(0, 0, rootWidth, rootHeight, true));
+        return List.of(new X11Monitor("", 0, 0, rootWidth, rootHeight, true));
+    }
+
+    /** The part of a monitor that panels and docks leave free, as the window manager tells; all of it when it doesn't. */
+    public X11Monitor freeOfPanels(X11Monitor monitor) throws X11Exception {
+        var current = numbers("_NET_CURRENT_DESKTOP");
+        var desktop = current.length == 0 ? 0 : current[0];
+        var areas = numbers("_GTK_WORKAREAS_D" + desktop); // GNOME: one of each monitor
+        if (areas.length < 4) {
+            var all = numbers("_NET_WORKAREA"); // one of each desktop, over all monitors together
+            var from = desktop >= 0 && desktop < all.length / 4 ? desktop * 4 : 0;
+            areas = Arrays.copyOfRange(all, from, Math.min(from + 4, all.length));
+        }
+        var best = monitor;
+        var bestSize = 0L;
+        for (var i = 0; i + 4 <= areas.length; i += 4) {
+            var x = Math.max(monitor.x(), areas[i]);
+            var y = Math.max(monitor.y(), areas[i + 1]);
+            var width = Math.min(monitor.x() + monitor.width(), areas[i] + areas[i + 2]) - x;
+            var height = Math.min(monitor.y() + monitor.height(), areas[i + 1] + areas[i + 3]) - y;
+            if (width > 0 && height > 0 && (long) width * height > bestSize) {
+                best = new X11Monitor(monitor.name(), x, y, width, height, monitor.primary());
+                bestSize = (long) width * height;
+            }
+        }
+        return best;
+    }
+
+    private String atomName(int atom) throws X11Exception {
+        var answer = ask(request(17, 0, 8).putInt(atom), "a name");
+        var name = new byte[answer.getShort(8) & 0xFFFF];
+        answer.get(32, name);
+        return new String(name, StandardCharsets.ISO_8859_1);
+    }
+
+    /** The numbers a property of the root window holds; none without it. */
+    private int[] numbers(String property) throws X11Exception {
+        var name = property.getBytes(StandardCharsets.ISO_8859_1);
+        var atom = ask(request(16, 1, 8 + padded(name.length)).putShort((short) name.length).putShort((short) 0).put(name), property).getInt(8);
+        if (atom == 0) {
+            return new int[0]; // no program ever named it
+        }
+        var answer = ask(request(20, 0, 24).putInt(root).putInt(atom).putInt(CARDINAL).putInt(0).putInt(MAX_NUMBERS), property);
+        var numbers = new int[answer.get(1) == 32 ? answer.getInt(16) : 0];
+        for (var i = 0; i < numbers.length; i++) {
+            numbers[i] = answer.getInt(32 + i * 4);
+        }
+        return numbers;
     }
 
     /** A window for pictures; see {@link X11PictureWindow}. */

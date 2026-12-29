@@ -8,9 +8,13 @@ import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** An X server as far as {@link X11Client} needs one: it lets in who has the key, and keeps the requests it gets. */
@@ -20,11 +24,15 @@ final class FakeXServer implements AutoCloseable {
     static final int MAX_REQUEST_BYTES = 4096;
     private static final int SHAPE = 130;
     private static final int RANDR = 140;
+    private static final int FIRST_MONITOR_NAME = 1000;
+    private static final int FIRST_ATOM = 70;
 
     final List<ByteBuffer> requests = new CopyOnWriteArrayList<>();
     private final ServerSocketChannel server;
     private final byte[] key;
     private final List<X11Monitor> monitors;
+    /** The root window's properties; an atom is the place in the list, counted from {@link #FIRST_ATOM}. */
+    final Map<String, int[]> properties = Collections.synchronizedMap(new LinkedHashMap<>());
     private volatile SocketChannel client;
 
     FakeXServer(Path socket, byte[] key, List<X11Monitor> monitors) throws IOException {
@@ -85,6 +93,21 @@ final class FakeXServer implements AutoCloseable {
             request.get(8, name);
             var reply = reply(sequence, 0).put(8, (byte) 1);
             send(reply.put(9, (byte) (new String(name).equals("SHAPE") ? SHAPE : RANDR)));
+        } else if (code == 16) { // InternAtom, of a name that exists
+            var name = new byte[request.getShort(4)];
+            request.get(8, name);
+            var at = List.copyOf(properties.keySet()).indexOf(new String(name));
+            send(reply(sequence, 0).putInt(8, at < 0 ? 0 : FIRST_ATOM + at));
+        } else if (code == 17) { // GetAtomName, of a monitor
+            var name = monitors.get(request.getInt(4) - FIRST_MONITOR_NAME).name().getBytes(StandardCharsets.ISO_8859_1);
+            send(reply(sequence, X11Client.padded(name.length)).putShort(8, (short) name.length).put(32, name));
+        } else if (code == 20) { // GetProperty
+            var values = List.copyOf(properties.values()).get(request.getInt(8) - FIRST_ATOM);
+            var reply = reply(sequence, values.length * 4).put(1, (byte) (values.length == 0 ? 0 : 32)).putInt(8, 6).putInt(16, values.length);
+            for (var i = 0; i < values.length; i++) {
+                reply.putInt(32 + i * 4, values[i]);
+            }
+            send(reply);
         } else if (code == RANDR && request.get(1) == 0) {
             send(reply(sequence, 0));
         } else if (code == RANDR) {
@@ -92,7 +115,7 @@ final class FakeXServer implements AutoCloseable {
             for (var i = 0; i < monitors.size(); i++) {
                 var monitor = monitors.get(i);
                 var at = 32 + i * 28; // each with one output
-                reply.put(at + 4, (byte) (monitor.primary() ? 1 : 0)).putShort(at + 6, (short) 1).putShort(at + 8, (short) monitor.x()).putShort(at + 10, (short) monitor.y());
+                reply.putInt(at, FIRST_MONITOR_NAME + i).put(at + 4, (byte) (monitor.primary() ? 1 : 0)).putShort(at + 6, (short) 1).putShort(at + 8, (short) monitor.x()).putShort(at + 10, (short) monitor.y());
                 reply.putShort(at + 12, (short) monitor.width()).putShort(at + 14, (short) monitor.height());
             }
             send(reply);

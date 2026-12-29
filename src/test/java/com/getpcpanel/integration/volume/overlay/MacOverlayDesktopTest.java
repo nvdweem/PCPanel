@@ -5,9 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicReference;
+
+import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -16,14 +20,13 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.PngDecoder;
 import com.getpcpanel.util.os.ProcessHelper;
 import com.sun.jna.Function;
 
 /**
  * Shows the real overlay on the Mac's desktop, over TextEdit, and looks at the screen: that it is there, over a full-screen
- * app too, that a click and the focus go to the app under it, and that it goes away. Needs a desktop and the Accessibility
+ * app too, clear of the menu bar and the Dock, that a click and the focus go to the app under it, and that it goes away. Needs a desktop and the Accessibility
  * and Screen Recording permissions, so it only runs with {@code -Dpcpanel.overlaytest=true}. The screenshots stay in
  * {@code target/overlay-desktop}.
  */
@@ -75,60 +78,75 @@ class MacOverlayDesktopTest {
     void showsAboveEverythingWithoutGettingInTheWay(boolean mainOnFirstThread) throws Exception {
         start(mainOnFirstThread);
         front("TextEdit");
-        show("over a window");
+        var place = show("over a window", OverlayPosition.middleMiddle);
+        assertEquals(screenWidth / 2, place.x() + place.width() / 2, 1, "in the middle");
         assertEquals("TextEdit", front(), "the focus stays");
 
         front("Finder");
-        show("before the click");
-        click(screenWidth / 2, overlay().y() + overlay().height() - 3);
+        place = show("before the click", OverlayPosition.middleMiddle);
+        click(screenWidth / 2, place.y() + place.height() - 3);
         await("the click to reach TextEdit", () -> front().equals("TextEdit"));
+
+        var menuBar = Integer.parseInt(textEdit("get size of menu bar 1").split(", ")[1]);
+        place = show("below the menu bar", OverlayPosition.topLeft);
+        assertEquals(0, place.x());
+        assertEquals(menuBar, place.y(), 1, "the menu bar's height is the overlay's top");
+        place = show("above the Dock", OverlayPosition.bottomMiddle);
+        assertEquals(dockTop(), place.y() + place.height(), 8, "the Dock's top is the overlay's end; its list starts a few points above what it draws");
 
         textEdit("set value of attribute \"AXFullScreen\" of window 1 to true");
         await("full screen", () -> textEdit("get size of window 1").equals(screenWidth + ", " + screenHeight));
-        await("the overlay to go away", () -> !visible("gone"));
-        show("over a full-screen app");
+        await("the overlay to go away", () -> find("gone") == null);
+        show("over a full-screen app", OverlayPosition.middleMiddle);
         assertEquals("true", textEdit("get value of attribute \"AXFullScreen\" of window 1"));
         assertEquals("TextEdit", front(), "the focus stays");
-        await("the overlay to go away by itself", () -> !visible("gone again"));
+        await("the overlay to go away by itself", () -> find("gone again") == null);
     }
 
-    /** Where the overlay belongs, in points. */
-    private OverlayPlace.Rect overlay() {
-        var look = MacOverlayApp.look();
-        var renderer = new OverlayRenderer();
-        var height = renderer.setStyles(look);
-        return new OverlayPlace(look.getOverlayPosition(), look.getOverlayPadding()).on(new OverlayPlace.Rect(0, 0, screenWidth, screenHeight), renderer.width(), height);
+    private int dockTop() throws Exception {
+        return Integer.parseInt(script("tell application \"System Events\" to tell process \"Dock\" to get position of list 1").split(", ")[1]);
     }
 
-    private void show(String name) throws Exception {
+    /** Shows the overlay and tells where on the screen it is, in points. */
+    private OverlayPlace.Rect show(String name, OverlayPosition position) throws Exception {
+        var found = new AtomicReference<OverlayPlace.Rect>();
         await("the overlay " + name, () -> {
-            app.getOutputStream().write('\n');
+            app.getOutputStream().write((position + "\n").getBytes(StandardCharsets.UTF_8));
             app.getOutputStream().flush();
             Thread.sleep(300);
-            return visible(name);
+            found.set(find(name));
+            return found.get() != null;
         });
+        System.out.println(name + ": " + found.get());
+        return found.get();
     }
 
-    /** Whether the bottom corners of the overlay are where they belong; what is just outside them must not be the overlay. */
-    private boolean visible(String name) throws Exception {
+    /** The overlay on a screenshot: its bottom rows are its color from side to side, and nothing else is as wide. */
+    @Nullable
+    private OverlayPlace.Rect find(String name) throws Exception {
         var file = shots.resolve(name + ".png");
         run("screencapture", "-x", file.toString());
         var screen = PngDecoder.decode(Files.readAllBytes(file));
         assertNotNull(screen, "a screenshot");
-        var at = overlay();
-        var bottom = at.y() + at.height();
-        var left = isOverlay(screen, at.x() + 2, bottom - 3);
-        var right = isOverlay(screen, at.x() + at.width() - 3, bottom - 3);
-        assertEquals(left, right, "both corners in " + file);
-        assertTrue(!isOverlay(screen, at.x() - 3, bottom - 3) && !isOverlay(screen, at.x() + at.width() + 2, bottom - 3) && !isOverlay(screen, at.x() + 2, bottom + 2),
-                "nothing of the overlay outside its place in " + file);
-        return left;
+        var renderer = new OverlayRenderer();
+        var height = renderer.setStyles(MacOverlayApp.look(OverlayPosition.middleMiddle));
+        var pixels = screen.width() / screenWidth;
+        for (var y = screen.height() - 1; y >= 0; y--) {
+            var from = 0;
+            for (var x = 0; x <= screen.width(); x++) {
+                if (x == screen.width() || !isOverlay(screen.getRGB(x, y))) {
+                    if (Math.abs(x - from - renderer.width() * pixels) <= pixels) {
+                        return new OverlayPlace.Rect(from / pixels, (y + 1) / pixels - height, renderer.width(), height);
+                    }
+                    from = x + 1;
+                }
+            }
+        }
+        return null;
     }
 
     /** A screenshot has the screen's own colors, so nearly the one asked for. */
-    private boolean isOverlay(ArgbImage screen, int x, int y) {
-        var pixels = screen.width() / screenWidth;
-        var color = screen.getRGB(x * pixels, y * pixels);
+    private static boolean isOverlay(int color) {
         return near(color >> 16, MAGENTA >> 16) && near(color >> 8, MAGENTA >> 8) && near(color, MAGENTA);
     }
 

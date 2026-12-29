@@ -23,13 +23,16 @@ class X11ClientTest {
     private static final byte[] KEY = { 1, 2, 3, 4, 5 };
     private static final Duration TIMEOUT = Duration.ofMinutes(1);
 
+    private static final X11Monitor FIRST = new X11Monitor("DP-1", 0, 0, 800, 600, false);
+    private static final X11Monitor SECOND = new X11Monitor("HDMI-1", 800, 40, 1920, 1080, true);
+
     private Path dir;
     private FakeXServer server;
 
     @BeforeEach
     void setUp() throws IOException {
         dir = Files.createTempDirectory("x"); // short: a socket's path may be about 100 characters
-        server = new FakeXServer(dir.resolve("X0"), KEY, List.of(new X11Monitor(0, 0, 800, 600, false), new X11Monitor(800, 40, 1920, 1080, true)));
+        server = new FakeXServer(dir.resolve("X0"), KEY, List.of(FIRST, SECOND));
     }
 
     @AfterEach
@@ -59,8 +62,39 @@ class X11ClientTest {
     @Test
     void tellsTheMonitors() throws X11Exception {
         try (var client = connect()) {
-            assertEquals(List.of(new X11Monitor(0, 0, 800, 600, false), new X11Monitor(800, 40, 1920, 1080, true)), client.monitors());
+            assertEquals(List.of(FIRST, SECOND), client.monitors());
         }
+    }
+
+    private X11Monitor freeOf(X11Monitor monitor) throws X11Exception {
+        try (var client = connect()) {
+            return client.freeOfPanels(monitor);
+        }
+    }
+
+    @Test
+    void aMonitorIsFreeWhenNobodyTellsOfPanels() throws X11Exception {
+        assertEquals(SECOND, freeOf(SECOND));
+        server.properties.put("_NET_WORKAREA", new int[0]);
+        assertEquals(SECOND, freeOf(SECOND));
+        server.properties.put("_NET_WORKAREA", new int[] { 5000, 0, 100, 100 });
+        assertEquals(SECOND, freeOf(SECOND), "an area elsewhere says nothing about this monitor");
+    }
+
+    @Test
+    void theFreePartIsThatOfTheCurrentDesktopOnTheMonitor() throws X11Exception {
+        server.properties.put("_NET_CURRENT_DESKTOP", new int[] { 1 });
+        server.properties.put("_NET_WORKAREA", new int[] { 0, 0, 2720, 1120, 0, 70, 2720, 1000 });
+        assertEquals(new X11Monitor("HDMI-1", 800, 70, 1920, 1000, true), freeOf(SECOND));
+        assertEquals(new X11Monitor("DP-1", 0, 70, 800, 530, false), freeOf(FIRST));
+    }
+
+    @Test
+    void theFreePartOfEachMonitorCountsBeforeThatOfAllTogether() throws X11Exception {
+        server.properties.put("_NET_WORKAREA", new int[] { 0, 0, 2720, 1120 });
+        server.properties.put("_GTK_WORKAREAS_D0", new int[] { 0, 0, 800, 600, 800, 72, 1920, 1048 });
+        assertEquals(new X11Monitor("HDMI-1", 800, 72, 1920, 1048, true), freeOf(SECOND));
+        assertEquals(FIRST, freeOf(FIRST));
     }
 
     @Test

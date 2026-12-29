@@ -17,7 +17,7 @@ import com.sun.jna.Pointer;
  * there is one only while the menu bar icon runs its event loop there.
  *
  * <p>Sizes and places are in points; a Retina screen has two pixels to a point, which the picture is drawn for. A size or
- * a point goes to AppKit as two numbers, and no call takes a rectangle: Intel and Apple Silicon hand those over differently.
+ * a point goes to AppKit as two numbers, and no call takes or returns a rectangle: Intel and Apple Silicon hand those over differently.
  */
 class MacOverlaySurface implements OverlaySurface {
     private static final Duration TIMEOUT = Duration.ofSeconds(1);
@@ -26,11 +26,13 @@ class MacOverlaySurface implements OverlaySurface {
     /** On all spaces, staying put when they change, not in the window cycle, over a full-screen app. */
     private static final long COLLECTION_BEHAVIOR = 1 | 1 << 4 | 1 << 6 | 1 << 8;
     private static final long STYLE_BORDERLESS = 0;
+    private static final int UTF_8 = 0x08000100;
     private static final long ANIMATION_NONE = 2;
     /** kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little: {@code 0xAARRGGBB} ints. */
     private static final int BITMAP_INFO = 2 | 2 << 12;
 
-    private record Screen(int width, int height, float scale) {
+    /** @param free the part that the menu bar and the Dock leave free, measured from the top */
+    private record Screen(int height, Rect free, float scale) {
     }
 
     // The main thread only.
@@ -50,7 +52,7 @@ class MacOverlaySurface implements OverlaySurface {
             return false;
         }
         var picture = frame.picture(on.scale);
-        var at = frame.place().on(new Rect(0, 0, on.width, on.height), picture.width(), picture.height());
+        var at = frame.place().in(on.free, picture.width(), picture.height());
         var image = image(picture.premultiplied(), picture.pixelWidth(), picture.pixelHeight());
         try {
             return MacMainThread.run(() -> show(image, on, at), TIMEOUT);
@@ -59,7 +61,7 @@ class MacOverlaySurface implements OverlaySurface {
         }
     }
 
-    /** Asked each time: a screen can come, go or change its resolution. */
+    /** Asked each time: a screen can come, go or change its resolution, and the Dock can move. */
     @Nullable
     private Screen screen() throws InterruptedException {
         return MacMainThread.run(() -> screen = readScreen(), TIMEOUT) ? screen : null;
@@ -70,8 +72,22 @@ class MacOverlaySurface implements OverlaySurface {
         var width = Function.getFunction("CoreGraphics", "CGDisplayPixelsWide").invokeLong(new Object[] { display }); // points, despite the name
         var height = Function.getFunction("CoreGraphics", "CGDisplayPixelsHigh").invokeLong(new Object[] { display });
         var primary = msg(msg(cls("NSScreen"), "screens"), "firstObject");
-        var scale = primary == null ? 1 : objc("objc_msgSend").invokeDouble(new Object[] { primary, sel("backingScaleFactor") });
-        return new Screen((int) width, (int) height, (float) scale);
+        if (primary == null) {
+            return new Screen((int) height, new Rect(0, 0, (int) width, (int) height), 1);
+        }
+        var scale = objc("objc_msgSend").invokeDouble(new Object[] { primary, sel("backingScaleFactor") });
+        return new Screen((int) height, freeOfBars(primary, (int) height), (float) scale);
+    }
+
+    private static Rect freeOfBars(Pointer screen, int screenHeight) {
+        var name = pointer("CoreFoundation", "CFStringCreateWithCString", null, "visibleFrame", UTF_8);
+        try (var frame = new Memory(4 * Double.BYTES)) {
+            msg(msg(screen, "valueForKey:", name), "getValue:size:", frame, frame.size()); // the rectangle in an object
+            var at = frame.getDoubleArray(0, 4); // x, y from the bottom, width, height
+            return new Rect((int) at[0], (int) (screenHeight - at[1] - at[3]), (int) at[2], (int) at[3]);
+        } finally {
+            call("CoreFoundation", "CFRelease", name);
+        }
     }
 
     private void show(Pointer image, Screen on, Rect at) {
