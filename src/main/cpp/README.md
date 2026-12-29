@@ -112,7 +112,7 @@ functionally unchanged:
 | Was (VS-only) | Now |
 | --- | --- |
 | ATL `CComPtr` / `CComQIPtr` (`<atlbase.h>`) | `comptr_compat.h`, a portable shim with identical refcount semantics |
-| `_bstr_t` from `<comdef.h>` | a `WideCharToMultiByte` conversion in `JniCaller.cpp` |
+| `_bstr_t` from `<comdef.h>` | the UTF-16 text goes to Java as it is (`JThread::jstr`) |
 | `__uuidof` reading `DECLSPEC_UUID` | explicit `__CRT_UUID_DECL(...)`, guarded by `__MINGW32__` |
 | MSVC's implicit transitive std / `tchar` includes | explicit `#include`s in `pch.h` |
 | `SndCtrl.sln` / MSBuild | `CMakeLists.txt` (drives MSVC or MinGW) |
@@ -121,9 +121,18 @@ functionally unchanged:
 
 ## Verifying
 
-There is no automated runtime test (it needs real audio hardware and a JVM).
+`ListenerLifetimeTest` runs the sources against audio endpoints and a JVM faked in the test, so it needs neither audio
+hardware nor a JDK beyond the headers. It covers what a notification does when its device or session is released
+meanwhile, built with AddressSanitizer under MSVC. The workflow runs it before it signs the DLL.
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DWIN_JDK_HOME="$env:JAVA_HOME" -DSNDCTRL_TESTS=ON -DCOPY_TO_RESOURCES=OFF
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
 After building, sanity-check the export surface — it must match the committed
-DLL exactly (11 `Java_com_getpcpanel_integration_volume_platform_windows_SndCtrlNative_*` entry points
+DLL exactly (12 `Java_com_getpcpanel_integration_volume_platform_windows_SndCtrlNative_*` entry points
 plus `JNI_OnLoad` / `JNI_OnUnload`):
 
 ```powershell

@@ -4,9 +4,9 @@
 std::recursive_timed_mutex g_audioMutex;
 
 DWORD GetFocusProcessId() {
-    DWORD procId;
+    DWORD procId = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &procId);
-    return (int)procId;
+    return procId;
 }
 
 wstring GetProcessName(DWORD procId) {

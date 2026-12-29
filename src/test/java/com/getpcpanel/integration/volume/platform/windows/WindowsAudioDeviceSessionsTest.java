@@ -45,6 +45,24 @@ class WindowsAudioDeviceSessionsTest {
         assertEquals(key, device.getSessions().get(PID).key());
     }
 
+    /**
+     * Any thread puts sessions in a set, without the device's lock, while Windows adds and removes handles. So hashing or
+     * comparing a session must not read its handles: walking that set during a change throws.
+     */
+    @Test
+    void aSessionsHashAndEqualityLeaveItsPointersOut() {
+        var device = device();
+        device.addSession(1L, PID, "chrome.exe", "Chrome", null, 1f, false);
+        var session = device.getSessions().get(PID);
+        var sameWithoutPointers = new WindowsAudioSession(device, null, PID, session.ownExecutable(), "Chrome", null, 1f, false);
+        var hash = session.hashCode();
+
+        device.addSession(2L, PID, "chrome.exe", "Chrome", null, 1f, false);
+
+        assertEquals(hash, session.hashCode());
+        assertEquals(sameWithoutPointers, session);
+    }
+
     @Test
     void concurrentAddAndRemoveOnOnePidLeaveNothingBehind() throws Exception {
         var device = device();

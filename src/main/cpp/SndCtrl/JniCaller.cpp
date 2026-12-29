@@ -1,31 +1,18 @@
 #include "pch.h"
 #include "JniCaller.h"
-#include <vector>
 
 JavaVM* pJvm;
 std::string name("JNI Callback");
 JavaVMAttachArgs JThread::attachArgs{ JNI_VERSION_10, &name[0] };
 
 #ifndef NO_JNI
-jstring JThread::jstr(const char* str) {
-    return pEnv->NewStringUTF(str);
+jstring JThread::jstr(const WCHAR* str) {
+    return jstr(wstring(str ? str : L""));
 }
 
-jstring JThread::jstr(const WCHAR* str) {
-    // Convert the wide string to the system code page, matching the previous
-    // ATL _bstr_t(const wchar_t*) behavior, then hand it to NewStringUTF. This
-    // drops the <comdef.h>/_bstr_t dependency (MSVC's COM support layer) so the
-    // DLL builds without Visual Studio.
-    if (str == nullptr) {
-        return jstr("");
-    }
-    int needed = WideCharToMultiByte(CP_ACP, 0, str, -1, nullptr, 0, nullptr, nullptr);
-    if (needed <= 0) {
-        return jstr("");
-    }
-    std::vector<char> buffer(needed);
-    WideCharToMultiByte(CP_ACP, 0, str, -1, buffer.data(), needed, nullptr, nullptr);
-    return jstr(buffer.data());
+jstring JThread::jstr(const wstring& str) {
+    // Both are UTF-16, so every name arrives as Windows has it.
+    return pEnv->NewString(reinterpret_cast<const jchar*>(str.data()), static_cast<jsize>(str.length()));
 }
 
 void JThread::jstr(jstring str) {
@@ -43,7 +30,7 @@ void JniCaller::CheckException(JThread& env) const {
     }
 }
 #else
-jstring JThread::jstr(const char* str) {
+jstring JThread::jstr(const wstring& str) {
     return nullptr;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 #include "pch.h"
 
+// 0 when no window has the focus.
 DWORD   GetFocusProcessId();
 wstring GetProcessName(DWORD procId);
 
@@ -27,6 +28,17 @@ using AudioLock = std::unique_lock<std::recursive_timed_mutex>;
 // maps; the caller must do nothing rather than proceed unlocked.
 inline AudioLock lockAudioForJavaCall() {
     return AudioLock(g_audioMutex, AUDIO_LOCK_TIMEOUT);
+}
+
+/**
+ * Owns an object whose destruction unregisters WASAPI notification sinks, and destroys it on a thread of its own no matter
+ * who lets go of it last. That can be a notification callback, which holds the object while it runs, and unregistering
+ * waits for callbacks in flight (IAudioEndpointVolume's Release ends in MMDevApi!UnregisterMediaCallback ->
+ * AXB::WaitForOperations; UnregisterSessionNotification does the same). On the callback's own thread that is a wait for
+ * itself, which never ends.
+ */
+template<class T> shared_ptr<T> ReleasedOffThread(T* object) {
+    return shared_ptr<T>(object, [](T* last) { std::thread([last]() { delete last; }).detach(); });
 }
 
 #undef DEBUG

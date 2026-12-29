@@ -11,17 +11,17 @@ CComPtr<IAudioSessionControl2> GetSession2(IAudioSessionControl& control) {
     return cpSessionControl2;
 }
 
-DWORD GetProcessId(IAudioSessionControl2& control2) {
-    DWORD procID;
-    control2.GetProcessId(&procID);
-    return procID;
+int GetProcessId(IAudioSessionControl2& control2) {
+    DWORD procID = 0;
+    // A success code other than S_OK (AUDCLNT_S_NO_SINGLE_PROCESS) still comes with a process id.
+    return SUCCEEDED(control2.GetProcessId(&procID)) ? (int)procID : AudioSession::UNKNOWN_PID;
 }
 
 AudioSession::AudioSession(CComPtr<IAudioSessionControl> session) :
     cpSession(session),
     cpListener(nullptr),
     cpVolumeControl(session),
-    pid(0),
+    pid(UNKNOWN_PID),
     name() {
     auto cpSession2 = GetSession2(*session);
     NULLRETURN(cpSession2)
@@ -31,7 +31,7 @@ AudioSession::AudioSession(CComPtr<IAudioSessionControl> session) :
     }
 }
 
-void AudioSession::Init(JniCaller& audioDevice, AudioSessionListenerCB& callback) {
+void AudioSession::Init(JniCaller& audioDevice, weak_ptr<AudioSessionListenerCB> callback) {
     NULLRETURN(cpSession)
 
     LPWSTR icon = NULL;
@@ -61,7 +61,8 @@ void AudioSession::Init(JniCaller& audioDevice, AudioSessionListenerCB& callback
         thread.jstr(iconStr);
 
         if (jObj) {
-            cpListener.Set(new AudioSessionListener(cpSession, *this, callback, jObj));
+            cpListener.Set(new AudioSessionListener(cpSession, weak_from_this(), std::move(callback), jObj));
+            thread.DoneWith(jObj);
         }
     }
 }
@@ -87,12 +88,16 @@ basic_string<TCHAR> AudioSession::GetProductName() {
     UINT unInfoLen = 0;
     if (GetFileVersionInfo(name.c_str(), dwHandle, dwFileVersionInfoSize, data.data())) {
         if (VerQueryValue(data.data(), _T("\\StringFileInfo\\040904B0\\ProductName"), &lpInfo, &unInfoLen) && lpInfo && unInfoLen > 0) {
-            // unInfoLen bounds the read: the value is raw resource content from an arbitrary
-            // executable, so it carries no guarantee of a terminator inside the version block.
-            // VerQueryValue reports the length in characters, terminator included when present.
+            // The value is raw resource content from an arbitrary executable: it need not hold a
+            // terminator, and the length (in characters, terminator included when present) is the
+            // resource's own claim. So the read ends with the version block at the latest.
             auto* chars = static_cast<LPCTSTR>(lpInfo);
-            size_t len = wcsnlen(chars, unInfoLen);
-            return wstring(chars, len);
+            auto offset = static_cast<BYTE*>(lpInfo) - data.data();
+            if (offset < 0 || static_cast<size_t>(offset) >= data.size()) {
+                return _T("");
+            }
+            size_t available = (data.size() - offset) / sizeof(WCHAR);
+            return wstring(chars, wcsnlen(chars, min<size_t>(unInfoLen, available)));
         }
     }
     return _T("");

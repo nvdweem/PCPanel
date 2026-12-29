@@ -488,10 +488,6 @@ public class SndCtrlWindows implements ISndCtrl {
         }
     }
 
-    public void triggerAv() {
-        SndCtrlNative.instance.triggerAv();
-    }
-
     @RequiredArgsConstructor
     public enum DefaultFor {
         mediaPlayback(DataFlow.dfRender.ordinal(), Role.roleMultimedia.ordinal()),

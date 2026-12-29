@@ -33,21 +33,44 @@ public:
         return *worker;
     }
 
-    std::future<void> Post(shared_ptr<AudioDevice> device) {
-        std::promise<void> done;
-        auto result = done.get_future();
+    /**
+     * Asks for a rebuild, or joins the one of this device that is still waiting. A call that ran into a stale handle
+     * also joins the one under way (joinRunning), which replaces that handle: the thread it waits on runs every dial and
+     * button. A disconnected session does not, as what is being read now may be from before it.
+     */
+    std::shared_future<void> Post(shared_ptr<AudioDevice> device, bool joinRunning) {
+        std::shared_future<void> result;
         {
             std::lock_guard<std::mutex> lock(mutex);
-            queue.emplace_back(std::move(device), std::move(done));
+            if (joinRunning && running.device == device) {
+                return running.result;
+            }
+            for (auto& job : queue) {
+                if (job.device == device) {
+                    return job.result;
+                }
+            }
+            queue.emplace_back(std::move(device));
+            result = queue.back().result;
         }
         wake.notify_one();
         return result;
     }
 
 private:
+    struct Job {
+        shared_ptr<AudioDevice> device;
+        std::promise<void> done;
+        std::shared_future<void> result;
+
+        Job() {}
+        explicit Job(shared_ptr<AudioDevice> device) : device(std::move(device)), result(done.get_future()) {}
+    };
+
     std::mutex mutex;
     std::condition_variable wake;
-    std::deque<std::pair<shared_ptr<AudioDevice>, std::promise<void>>> queue;
+    std::deque<Job> queue;
+    Job running; // without a device while there is none
 
     SessionRebuildWorker() {
         std::thread([this]() { Run(); }).detach();
@@ -61,12 +84,16 @@ private:
         for (;;) {
             std::unique_lock<std::mutex> lock(mutex);
             wake.wait(lock, [this]() { return !queue.empty(); });
-            auto job = std::move(queue.front());
+            running = std::move(queue.front());
             queue.pop_front();
             lock.unlock();
 
-            job.first->RebuildSessions();
-            job.second.set_value();
+            running.device->RebuildSessions();
+            running.done.set_value();
+            lock.lock();
+            auto finished = std::move(running); // releases the device after the lock
+            running = Job();
+            lock.unlock();
         }
     }
 };
@@ -110,7 +137,7 @@ void SndCtrl::RebuildSessions(const wstring& deviceId) {
         }
         device = found->second;
     }
-    SessionRebuildWorker::Get().Post(std::move(device));
+    SessionRebuildWorker::Get().Post(std::move(device), false);
 }
 
 template<typename Call> void SndCtrl::ApplyToSessions(const char* what, const wstring& deviceId, Call call) {
@@ -130,7 +157,7 @@ template<typename Call> void SndCtrl::ApplyToSessions(const char* what, const ws
 
     // Re-read without the audio lock, which the rebuild takes itself, and bounded like the lock: this is the thread
     // that runs every dial and button.
-    if (SessionRebuildWorker::Get().Post(device).wait_for(AUDIO_LOCK_TIMEOUT) != std::future_status::ready) {
+    if (SessionRebuildWorker::Get().Post(device, true).wait_for(AUDIO_LOCK_TIMEOUT) != std::future_status::ready) {
         cerr << what << ": re-reading the sessions took too long, skipping" << endl;
         return;
     }
@@ -208,27 +235,6 @@ void SndCtrl::InitDevices() {
 }
 
 /**
- * Destroys an AudioDevice on a thread of its own, never on the caller's.
- *
- * Releasing the device releases its IAudioEndpointVolume, and that Release ends in
- * MMDevApi!UnregisterMediaCallback -> AXB::WaitForOperations, which waits for every media notification
- * callback in flight to finish. Called from inside IMMNotificationClient::OnDeviceStateChanged, one of
- * those callbacks is the caller itself, so it waits on its own return and never comes back -- taking
- * g_audioMutex with it if it holds it, and with it every dial and button, since all of them are run by
- * one command thread that needs the mutex for any volume call. AudioDevice::SessionRemoved already does
- * this for sessions, and for the same reason.
- *
- * The thread holds its own reference, so it depends on nothing that could outlive it. When a session rebuild still
- * holds one, the device goes when that rebuild lets go of it, on the rebuild worker or the command thread, neither of
- * which is a notification callback.
- */
-static void ReleaseOffCallbackThread(shared_ptr<AudioDevice> device) {
-    if (device) {
-        std::thread([d = std::move(device)]() mutable { d.reset(); }).detach();
-    }
-}
-
-/**
  * Builds the device and registers it, doing every slow part outside g_audioMutex.
  *
  * The mutex guards the device map, but it is also the mutex every volume, mute and default-device call
@@ -276,17 +282,16 @@ void SndCtrl::DeviceAdded(CComPtr<IMMDevice> cpDevice) {
             nameStr, idStr, interfaceNameStr, volume, muted, dataFlow
         );
         thread.DoneWith(interfaceNameStr);
+        thread.DoneWith(nameStr);
+        thread.DoneWith(idStr);
         NULLRETURN(jObj);
-        auto device = make_shared<AudioDevice>(deviceId, cpDevice, dataFlow, jObj);
+        auto device = AudioDevice::Create(deviceId, cpDevice, dataFlow, jObj);
         {
             std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
             // insert (not insert_or_assign): if another notification won the race, keep the registered
-            // device. This reference is released below, which releases the loser.
+            // device; this one is released with the reference held here.
             devices.insert({ deviceId, device });
         }
-        ReleaseOffCallbackThread(std::move(device));
-        thread.DoneWith(nameStr);
-        thread.DoneWith(idStr);
         thread.DoneWith(jObj);
     }
 }
@@ -303,7 +308,7 @@ void SndCtrl::DeviceRemoved(wstring deviceId) {
             devices.erase(found);
         }
     }
-    ReleaseOffCallbackThread(std::move(removed));
+    removed.reset();
 
     JThread thread;
     if (*thread) {
@@ -354,13 +359,16 @@ void SndCtrl::SetFocusVolume(float volume) {
         return;
     }
     auto pid = GetFocusProcessId();
+    if (pid == 0) {
+        return; // no window has the focus, and the sessions of process 0 are the system sounds
+    }
     bool found = false;
     for (auto& entry : devices) {
         if (entry.second->IsOutput()) {
             auto result = entry.second->SetProcessVolume(pid, volume);
             if (result == SessionCall::Invalidated) {
                 // Re-read for the next turn of the dial rather than wait here with the audio lock held.
-                SessionRebuildWorker::Get().Post(entry.second);
+                SessionRebuildWorker::Get().Post(entry.second, true);
             }
             found = result != SessionCall::NotFound || found;
         }
@@ -371,6 +379,9 @@ void SndCtrl::SetFocusVolume(float volume) {
 
     // Not found by pid, find by name
     auto name = GetProcessName(pid);
+    if (name.empty()) {
+        return; // may not be opened (an elevated app); sessions without a name are the others that may not
+    }
     for (auto& dEntry : devices) {
         if (!dEntry.second->IsOutput()) {
             continue;
@@ -502,16 +513,6 @@ CComPtr<IAudioEndpointVolume> SndCtrl::GetVolumeControl(IMMDevice& device) {
     CComPtr<IAudioEndpointVolume> pVol;
     device.Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, NULL, (void**)&pVol);
     return pVol;
-}
-
-void SndCtrl::TriggerAv() {
-    static int count = 0;
-    if (count++ == 0) {
-        wcout << "Next click will break" << endl;
-        return;
-    }
-    SndCtrl* pNull = nullptr;
-    pNull->SetFocusVolume(123);
 }
 
 void SndCtrl::BuildAudioPolicyConfigFactory() {

@@ -41,6 +41,9 @@
 #include <vector>
 #include <mmdeviceapi.h>
 
+#ifdef __MINGW32__
+#include <initguid.h> // MinGW-w64 has no library with the property keys, so the next header defines them
+#endif
 #include <functiondiscoverykeys_devpkey.h> // Must be after mmdeviceapi
 
 using namespace std;

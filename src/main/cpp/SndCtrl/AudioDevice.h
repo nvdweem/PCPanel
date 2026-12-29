@@ -13,7 +13,7 @@ enum class SessionCall { NotFound, Applied, Invalidated };
 // one is waiting add nothing. Safe to call from a notification callback: it only starts a thread.
 void RequestSessionRebuild(const wstring& deviceId);
 
-class AudioDevice : public SessionListenerCB, public AudioSessionListenerCB
+class AudioDevice : public SessionListenerCB, public AudioSessionListenerCB, public std::enable_shared_from_this<AudioDevice>
 {
 private:
     shared_ptr<JniCaller> jni;
@@ -22,14 +22,17 @@ private:
     CComPtr<IAudioEndpointVolume> cpVolume;
 
     wstring id;
-    unordered_map<int, list<unique_ptr<AudioSession>>> sessions;
+    unordered_map<int, list<shared_ptr<AudioSession>>> sessions;
     // One rebuild of the sessions at a time; a second waits and then reads them again.
     std::mutex rebuildMutex;
 
     StoppingHandle<DeviceVolumeListener> cpDeviceVolumeListener;
     StoppingHandle<SessionListener> cpSessionListener;
-public:
+
     AudioDevice(wstring id, CComPtr<IMMDevice> cpDevice, EDataFlow dataFlow, jobject obj);
+public:
+    // The sessions are attached once the shared_ptr exists, since their listeners refer to the device through it.
+    static shared_ptr<AudioDevice> Create(wstring id, CComPtr<IMMDevice> cpDevice, EDataFlow dataFlow, jobject obj);
     AudioDevice(const AudioDevice&) = delete;
 
     virtual void OnNewSession(IAudioSessionControl* cpSess) {
@@ -56,7 +59,7 @@ public:
         return id;
     }
 
-    const unordered_map<int, list<unique_ptr<AudioSession>>>& GetSessions() const {
+    const unordered_map<int, list<shared_ptr<AudioSession>>>& GetSessions() const {
         return sessions;
     }
 
@@ -68,6 +71,9 @@ public:
     virtual void SessionDisconnected(AudioSessionDisconnectReason reason) override;
 private:
     void SessionAdded(CComPtr<IAudioSessionControl> cpSession);
+    // Takes the session out of the map and returns it; empty when it isn't there.
+    shared_ptr<AudioSession> Forget(const AudioSession& session);
+    void TellJavaRemoved(const AudioSession& session);
     // Listens for new sessions on the manager and adds the ones already there.
     void AttachSessions(CComPtr<IAudioSessionManager2> cpSessionManager);
     template<typename Call> SessionCall ForEachSessionOf(int pid, Call call);
