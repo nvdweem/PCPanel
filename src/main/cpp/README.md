@@ -112,7 +112,7 @@ functionally unchanged:
 | Was (VS-only) | Now |
 | --- | --- |
 | ATL `CComPtr` / `CComQIPtr` (`<atlbase.h>`) | `comptr_compat.h`, a portable shim with identical refcount semantics |
-| `_bstr_t` from `<comdef.h>` | a `WideCharToMultiByte` conversion in `JniCaller.cpp` |
+| `_bstr_t` from `<comdef.h>` | the UTF-16 text goes to Java as it is (`JThread::jstr`) |
 | `__uuidof` reading `DECLSPEC_UUID` | explicit `__CRT_UUID_DECL(...)`, guarded by `__MINGW32__` |
 | MSVC's implicit transitive std / `tchar` includes | explicit `#include`s in `pch.h` |
 | `SndCtrl.sln` / MSBuild | `CMakeLists.txt` (drives MSVC or MinGW) |

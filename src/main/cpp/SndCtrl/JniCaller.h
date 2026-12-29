@@ -30,8 +30,9 @@ public:
 #endif
     }
 
-    jstring jstr(const char* str);
+    // An empty string for a null one.
     jstring jstr(const WCHAR* str);
+    jstring jstr(const wstring& str);
     void jstr(jstring str);
     void DoneWith(jobject obj);
 

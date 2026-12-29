@@ -1299,7 +1299,7 @@ either MSVC or MinGW-w64 — including a **cross-compile from Linux** (no Visual
 JDK's (whose `jni_md.h` would make `jlong` 32-bit and skip the `__declspec(dllexport)` exports).
 
 What used to make it Visual-Studio-only and how it was removed: ATL `CComPtr`/`CComQIPtr` →
-portable `comptr_compat.h` shim; `_bstr_t`/`<comdef.h>` → `WideCharToMultiByte`; `__uuidof` on the
+portable `comptr_compat.h` shim; `_bstr_t`/`<comdef.h>` → none, text goes to Java as UTF-16 (`JThread::jstr`, never `NewStringUTF`); `__uuidof` on the
 custom COM interfaces → explicit `__CRT_UUID_DECL` (guarded by `__MINGW32__`); MSVC's implicit
 transitive includes → explicit ones in `pch.h`. All MSVC-path behavior is preserved (changes are
 `#ifdef`-guarded or behavior-identical). The MinGW DLL statically links libstdc++/libgcc/winpthread

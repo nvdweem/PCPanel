@@ -466,6 +466,15 @@ static void LocalReferences() {
     java::sessions.clear();
 }
 
+static void NamesArriveWhole() {
+    const wchar_t* name = L"Lautsprecher \u00e4\u65e5\u672c";
+    java::deviceNames.clear();
+    auto endpoint = Plug(L"fake-8", {}, name);
+    Check(java::deviceNames.size() == 1 && java::deviceNames[0] == name, "Java gets the name as Windows has it");
+    ctrl->DeviceRemoved(L"fake-8");
+    AwaitRelease(*endpoint);
+}
+
 template<class I> static void CheckInterfaces(I* sink, const char* what) {
     CComPtr<I> same;
     sink->QueryInterface(__uuidof(I), reinterpret_cast<void**>(&same));
@@ -506,6 +515,7 @@ int main(int argc, char** argv) {
         { "SessionExpiresWhileItIsAdded", SessionExpiresWhileItIsAdded },
         { "SessionWithoutAProcessId", SessionWithoutAProcessId },
         { "LocalReferences", LocalReferences },
+        { "NamesArriveWhole", NamesArriveWhole },
         { "SinksAnswerQueryInterface", SinksAnswerQueryInterface },
     };
     for (auto& test : tests) {
