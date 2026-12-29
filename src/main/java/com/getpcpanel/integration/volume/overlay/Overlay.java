@@ -72,9 +72,14 @@ public class Overlay {
         showDebounced(value, value, () -> CommandAndIcon.DEFAULT, x -> true);
     }
 
-    /** Whether the desktop draws the overlay in a look and place of its own, so the settings for those don't count. */
-    public boolean drawnByDesktop() {
-        return overlay.drawnByDesktop();
+    /** Whether PCPanel can draw the overlay here, in the look and place of the settings. */
+    public boolean canDraw() {
+        return overlay.canDraw();
+    }
+
+    /** Whether the desktop has a display of its own for the overlay, in a look and place of its own. */
+    public boolean desktopCanDraw() {
+        return overlay.desktopCanDraw();
     }
 
     public void updateStyle(@Nullable @Observes SaveEvent event) {

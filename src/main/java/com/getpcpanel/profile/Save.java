@@ -139,6 +139,8 @@ public class Save {
 
     // Overlay
     private boolean overlayEnabled;
+    /** Shown as the desktop's own volume display where it has one (KDE Plasma), in place of the overlay PCPanel draws. */
+    private boolean overlayDrawnByDesktop;
     private boolean overlayUseLog;
     private boolean overlayShowNumber;
     /** Show the controlled-target's icon on the overlay (the bar is always shown). */

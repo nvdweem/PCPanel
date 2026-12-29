@@ -1135,9 +1135,11 @@ an `OverlayFrame` to the first surface that takes it (`show` answers false for "
 picture is only drawn for a surface that asks for it. A surface of ours places it (`OverlayPlace`) in the part of the primary
 screen that taskbars, menu bars and docks leave free, which the system tells: `SPI_GETWORKAREA`, `visibleFrame`, and on X11
 `_GTK_WORKAREAS_D<n>` (GNOME, per monitor) or `_NET_WORKAREA`, which KWin 6 leaves out on Wayland, so on KDE `KwinPanels` is asked first. Keep anything about one system out of `Overlay` and the renderer.
-Surfaces: `Win32OverlaySurface` (a layered window over JNA); on Linux `KdeOsdSurface` (Plasma's own volume OSD over D-Bus,
-`org.kde.osdService`, which owns its look and place, so the settings for those are grayed out there: `GET /api/overlay/look`),
-then `X11OverlaySurface`; `MacOverlaySurface` on macOS. The X11 one is an override-redirect window with an empty input area, made by the X11
+Surfaces: `Win32OverlaySurface` (a layered window over JNA); on Linux `X11OverlaySurface`, then `KdeOsdSurface` (Plasma's own
+volume OSD over D-Bus, `org.kde.osdService`); `MacOverlaySurface` on macOS. Plasma's OSD is there for where the X11 one can't be
+used, and comes first when the user chose it (`Save.overlayDrawnByDesktop`, *Use KDE Plasma's volume display*, a switch shown only
+where the desktop has such a display). It owns its look and place, so the settings for those are grayed out while it is what
+shows: `GET /api/overlay/look` tells whether PCPanel and whether the desktop can draw the overlay. The X11 one is an override-redirect window with an empty input area, made by the X11
 client `dev.niels.x11`, which speaks the protocol on the server's Unix socket (no Xlib: its default error handlers end the
 process). Through XWayland it works on GNOME, Plasma 6 and sway, over full-screen windows too, because XWayland's windows may
 place themselves, which Wayland's own may not; KWin 5 on Wayland gives it the clicks meant for what lies under it, so it isn't

@@ -97,6 +97,7 @@ public class SettingsDto {
     @Nullable private String overlayFontFamily;
     private boolean overlayFontBold;
     private boolean overlayButtonFeedback;
+    private boolean overlayDrawnByDesktop;
     private MqttSettings mqtt;
 
     // Home Assistant
@@ -170,6 +171,7 @@ public class SettingsDto {
         dto.overlayFontFamily = save.getOverlayFontFamily();
         dto.overlayFontBold = save.isOverlayFontBold();
         dto.overlayButtonFeedback = save.isOverlayButtonFeedback();
+        dto.overlayDrawnByDesktop = save.isOverlayDrawnByDesktop();
         dto.mqtt = SecretMasking.mask(save.getMqtt());
         dto.homeAssistantServers = SecretMasking.maskHaServers(save.getHomeAssistantServers());
         dto.homeAssistantDebounceMs = save.getHomeAssistantDebounceMs();
@@ -243,6 +245,7 @@ public class SettingsDto {
         save.setOverlayFontFamily(overlayFontFamily);
         save.setOverlayFontBold(overlayFontBold);
         save.setOverlayButtonFeedback(overlayButtonFeedback);
+        save.setOverlayDrawnByDesktop(overlayDrawnByDesktop);
         save.setMqtt(SecretMasking.unmask(mqtt, save.getMqtt()));
         save.setHomeAssistantServers(SecretMasking.unmaskHaServers(homeAssistantServers, save.getHomeAssistantServers()));
         save.setHomeAssistantDebounceMs(homeAssistantDebounceMs);

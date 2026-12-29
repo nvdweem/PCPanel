@@ -993,10 +993,16 @@
                   <div class="row-text"><div class="row-label">Show for button actions</div><div class="row-sub">what a button did: an app muted, the new default device, the profile switched to</div></div>
                   <pc-toggle [value]="s.overlayButtonFeedback" (valueChange)="patch('overlayButtonFeedback', $event)"></pc-toggle>
                 </div>
+                @if (desktopHasOverlay()) {
+                  <div class="row">
+                    <div class="row-text"><div class="row-label">Use KDE Plasma's volume display</div><div class="row-sub">the overlay in Plasma's own look and place</div></div>
+                    <pc-toggle [value]="s.overlayDrawnByDesktop || !pcpanelHasOverlay()" [disabled]="!pcpanelHasOverlay()" (valueChange)="patch('overlayDrawnByDesktop', $event)"></pc-toggle>
+                  </div>
+                }
               </div>
 
               @if (!overlayStylingSupported()) {
-                <div class="pc-hint platform-note">KDE Plasma shows the overlay as its own volume display, with its own look and place. Only the switches above apply.</div>
+                <div class="pc-hint platform-note">KDE Plasma decides the look and place of its volume display. Only the switches above apply.</div>
               }
 
               <div class="micro-label section-label">POSITION</div>

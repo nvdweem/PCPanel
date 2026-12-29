@@ -40,7 +40,7 @@ class KdeOsdSurface implements OverlaySurface {
             }
             found = osd != null;
             if (found) {
-                log.info("Volume overlay: using the native KDE Plasma volume OSD");
+                log.debug("KDE Plasma's volume OSD is there for the overlay");
             }
         }
         return found;

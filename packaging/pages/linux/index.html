@@ -115,7 +115,7 @@ the device but cannot grant itself permission to open it. If the device is detec
 device …</code> in the log), that rule is missing.</p>
 </blockquote>
 <p>The sandbox is granted USB device access, audio (PulseAudio/PipeWire), network, X11/Wayland and tray permissions, plus
-KDE Plasma's volume OSD (<code>--talk-name=org.kde.plasmashell</code>, for the overlay there; other desktops show PCPanel's own through X11 or XWayland) and systemd-logind on the system bus
+KDE Plasma's volume OSD (<code>--talk-name=org.kde.plasmashell</code>, for the overlay when you choose it in <em>Settings → Overlay</em>, and on Plasma 5 with Wayland; otherwise PCPanel draws its own through X11 or XWayland) and systemd-logind on the system bus
 (<code>--system-talk-name=org.freedesktop.login1</code>, for <em>Lights off when locked or asleep</em>). <code>kdotool</code>
 for focus volume is <strong>bundled inside the sandbox</strong> and talks to the host KWin over D-Bus (<code>--talk-name=org.kde.KWin</code>), so KDE
 Plasma focus volume works without a host-installed kdotool. Volume control, audio-level lights and the music visualizer

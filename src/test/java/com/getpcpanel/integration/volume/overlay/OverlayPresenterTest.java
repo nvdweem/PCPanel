@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.integration.volume.overlay.OverlayPlace.Rect;
 import com.getpcpanel.platform.process.KwinPanels.Taken;
+import com.getpcpanel.profile.Save;
 
 import dev.niels.x11.X11Monitor;
 
@@ -94,13 +95,42 @@ class OverlayPresenterTest {
     }
 
     @Test
-    void theFirstOneThatWorksHereDecidesWhetherTheDesktopDraws() {
+    void theDesktopsOwnDisplayIsOnlyPreferredWhenChosen() throws InterruptedException {
+        events.clear();
+        var own = new Surface("own");
+        var presenter = new OverlayPresenter(List.of(new Surface("desktop"), own), Duration.ofDays(1));
+        presenter.show(content("a"));
+        assertEquals("own shows a", nextEvent());
+
+        own.available = false;
+        presenter.show(content("b"));
+        assertEquals("desktop shows b", nextEvent());
+        assertEquals("own hides", nextEvent());
+
+        own.available = true;
+        presenter.show(content("c"));
+        assertEquals("own shows c", nextEvent());
+        assertEquals("desktop hides", nextEvent());
+
+        var save = new Save();
+        save.setOverlayDrawnByDesktop(true);
+        presenter.setStyles(save);
+        presenter.show(content("d"));
+        assertEquals("desktop shows d", nextEvent());
+    }
+
+    @Test
+    void tellsWhoCanDraw() {
         var desktop = new Surface("desktop");
-        var presenter = new OverlayPresenter(List.of(desktop, new Surface("own")));
-        assertTrue(presenter.drawnByDesktop());
+        var own = new Surface("own");
+        var presenter = new OverlayPresenter(List.of(desktop, own));
+        assertTrue(presenter.canDraw());
+        assertTrue(presenter.desktopCanDraw());
         desktop.available = false;
-        assertFalse(presenter.drawnByDesktop());
-        assertFalse(new OverlayPresenter(List.of()).drawnByDesktop());
+        assertTrue(presenter.canDraw());
+        assertFalse(presenter.desktopCanDraw());
+        own.available = false;
+        assertFalse(presenter.canDraw());
     }
 
     @Test

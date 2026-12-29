@@ -221,12 +221,12 @@ export class SettingsComponent {
     return '';
   }
 
-  /**
-   * Whether PCPanel draws the overlay itself, so its position, size and colors count. KDE Plasma shows it as its own volume
-   * OSD instead. True until the backend answers, so the controls aren't briefly grayed out on load.
-   */
-  private readonly overlayLook = safeResource(httpResource<{ drawnByDesktop: boolean }>(() => '/api/overlay/look'));
-  readonly overlayStylingSupported = computed(() => !this.overlayLook.value()?.drawnByDesktop);
+  /** Who can draw the overlay here: PCPanel, and the desktop as its own volume display (KDE Plasma). */
+  private readonly overlayLook = safeResource(httpResource<{ pcpanel: boolean; desktop: boolean }>(() => '/api/overlay/look'));
+  readonly desktopHasOverlay = computed(() => !!this.overlayLook.value()?.desktop);
+  readonly pcpanelHasOverlay = computed(() => this.overlayLook.value()?.pcpanel ?? true);
+  /** Whether PCPanel draws the overlay, so its position, size and colors count. */
+  readonly overlayStylingSupported = computed(() => !this.desktopHasOverlay() || (this.pcpanelHasOverlay() && !this.local()?.overlayDrawnByDesktop));
 
   readonly scaleOptions: SegmentOption<boolean>[] = [
     { value: true, label: 'Log' },

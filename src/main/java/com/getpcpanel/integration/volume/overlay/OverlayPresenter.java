@@ -1,10 +1,12 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -46,13 +48,13 @@ class OverlayPresenter {
         visibleNanos = visible.toNanos();
     }
 
-    /** With the surfaces of this system, the preferred one first. */
+    /** With the surfaces of this system. */
     static OverlayPresenter forThisSystem() {
         if (Platform.isWindows()) {
             return new OverlayPresenter(List.of(new Win32OverlaySurface()));
         }
         if (Platform.isLinux()) {
-            return new OverlayPresenter(List.of(new KdeOsdSurface(), new X11OverlaySurface()));
+            return new OverlayPresenter(List.of(new X11OverlaySurface(), new KdeOsdSurface()));
         }
         if (Platform.isMac()) {
             return new OverlayPresenter(List.of(new MacOverlaySurface()));
@@ -65,9 +67,19 @@ class OverlayPresenter {
         styles = save;
     }
 
-    /** Whether the desktop draws the overlay here, in a look and place of its own. */
-    boolean drawnByDesktop() {
-        return surfaces.stream().filter(OverlaySurface::available).findFirst().map(OverlaySurface::drawnByDesktop).orElse(false);
+    /** Whether PCPanel can draw the overlay here, in the look and place of the settings. */
+    boolean canDraw() {
+        return surfaces.stream().anyMatch(surface -> !surface.drawnByDesktop() && surface.works());
+    }
+
+    /** Whether the desktop has a display of its own for the overlay. */
+    boolean desktopCanDraw() {
+        return surfaces.stream().anyMatch(surface -> surface.drawnByDesktop() && surface.works());
+    }
+
+    /** The preferred one first: those PCPanel draws on, unless the desktop's own display was chosen. */
+    private Stream<OverlaySurface> surfaces(Save save) {
+        return surfaces.stream().sorted(Comparator.comparing(surface -> surface.drawnByDesktop() != save.isOverlayDrawnByDesktop()));
     }
 
     void show(OverlayContent content) {
@@ -109,7 +121,7 @@ class OverlayPresenter {
     private void present(OverlayContent content) {
         var save = styles;
         try (var frame = new OverlayFrame(content, new OverlayPlace(save.getOverlayPosition(), save.getOverlayPadding()), scale -> draw(content, save, scale))) {
-            var taker = surfaces.stream().filter(surface -> takes(surface, frame)).findFirst().orElse(null);
+            var taker = surfaces(save).filter(surface -> takes(surface, frame)).findFirst().orElse(null);
             if (taker != showing) {
                 hide();
                 showing = taker;

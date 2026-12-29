@@ -1285,6 +1285,7 @@ export interface SettingsDto {
     overlayBarHeight?: number;
     overlayButtonFeedback: boolean;
     overlayContentPadding?: number;
+    overlayDrawnByDesktop: boolean;
     overlayElementGap?: number;
     overlayEnabled: boolean;
     overlayFontBold: boolean;

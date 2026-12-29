@@ -64,11 +64,11 @@ public class OverlayResource {
         return Response.ok(png).header("Cache-Control", "no-store").build();
     }
 
-    /** Whether the desktop draws the overlay in a look and place of its own, so the settings for those don't count. */
+    /** Who can draw the overlay here: PCPanel, by its settings, and the desktop, in a look and place of its own. */
     @GET
     @Path("/look")
     public OverlayLook look() {
-        return new OverlayLook(overlay.drawnByDesktop());
+        return new OverlayLook(overlay.canDraw(), overlay.desktopCanDraw());
     }
 
     @POST
@@ -78,7 +78,7 @@ public class OverlayResource {
     }
 
     @RegisterForReflection
-    public record OverlayLook(boolean drawnByDesktop) {
+    public record OverlayLook(boolean pcpanel, boolean desktop) {
     }
 
     @RegisterForReflection

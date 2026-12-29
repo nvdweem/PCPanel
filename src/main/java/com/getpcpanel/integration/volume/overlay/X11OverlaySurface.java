@@ -31,7 +31,7 @@ class X11OverlaySurface implements OverlaySurface {
     private final boolean usable = usable(System.getenv("DISPLAY"), System.getenv("KDE_SESSION_VERSION"), System.getenv("WAYLAND_DISPLAY"));
     @Nullable private X11Client client;
     @Nullable private X11PictureWindow window;
-    @Nullable private Long failedAt;
+    @Nullable private volatile Long failedAt;
 
     /** KWin 5 on Wayland gives the window the clicks meant for what lies under it, however empty its input area is. */
     static boolean usable(@Nullable String display, @Nullable String kdeVersion, @Nullable String waylandDisplay) {
@@ -41,6 +41,11 @@ class X11OverlaySurface implements OverlaySurface {
     @Override
     public boolean available() {
         return usable;
+    }
+
+    @Override
+    public boolean works() {
+        return usable && failedAt == null;
     }
 
     @Override
