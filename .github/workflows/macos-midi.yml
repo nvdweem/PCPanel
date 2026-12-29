@@ -1,0 +1,104 @@
+# Tests the MIDI support on GitHub's macOS images without a MIDI device: the CoreMIDI transport, then the app itself
+# (its native executable in an app bundle) next to a virtual device that behaves like a Behringer X-TOUCH ONE.
+# See OsxMidiTransportMacTest and MidiAppMacTest. Manual only: macOS runners are the expensive ones.
+
+name: macOS MIDI tests
+env:
+  GRAALVM_VERSION: '25i-latest'   # as in build-and-release.yml
+  JAVA_VERSION: '25'
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Build the app (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          version: ${{ matrix.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
+          java-version: ${{ matrix.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
+          distribution: ${{ matrix.runner == 'macos-15-intel' && 'liberica' || 'graalvm-community' }}
+          cache: maven
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/main/webui/package-lock.json
+
+      # As the release build does: the tracing agent adds reachability metadata the committed files lack.
+      - name: Generate native-image metadata
+        run: |
+          ./mvnw -B -Pnative-config-gen test -Dquarkus.native.enabled=false
+          bash packaging/strip-class-resources.sh
+
+      - name: Build the native image
+        run: ./mvnw -B package -Pnative -DskipTests
+
+      - name: Keep the executable
+        run: tar -cf app.tar -C target $(cd target && ls -- *-runner)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ runner.arch }}
+          path: app.tar
+          retention-days: 3
+
+  test:
+    name: MIDI (${{ matrix.runner }})
+    needs: app
+    if: ${{ !cancelled() }}   # one runner's build missing (no machine free) leaves the others' tests
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          version: ${{ matrix.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
+          java-version: ${{ matrix.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
+          distribution: ${{ matrix.runner == 'macos-15-intel' && 'liberica' || 'graalvm-community' }}
+          cache: maven
+
+      - name: CoreMIDI transport
+        run: ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.mactest=true -Dtest=OsxMidiTransportMacTest
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always()
+        with:
+          name: app-${{ runner.arch }}
+
+      - name: The app with a virtual X-TOUCH ONE
+        if: always()
+        run: |
+          mkdir -p PCPanel.app/Contents/MacOS
+          tar -xf app.tar && mv -- *-runner PCPanel.app/Contents/MacOS/PCPanel
+          codesign --force --sign - PCPanel.app
+          ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.midi.app="$PWD/PCPanel.app/Contents/MacOS/PCPanel" -Dtest=MidiAppMacTest
+
+      - name: The app's log
+        if: failure()
+        run: tail -n 150 target/midi-app/app-*.log
+
+      - name: Keep the app's logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: midi-app-${{ matrix.runner }}
+          path: target/midi-app
