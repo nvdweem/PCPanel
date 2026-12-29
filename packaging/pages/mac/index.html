@@ -127,9 +127,9 @@ missing.</p>
   focus volume. Turn that app's mixer off and the rest of it keeps working alongside PCPanel.</li>
 <li>Voicemeeter is Windows-only.</li>
 <li>The Media button's <code>mute</code> action has no AppleScript equivalent and is ignored.</li>
-<li><strong>No on-screen volume overlay and no per-application icons</strong> in the configuration UI. These could be
-  implemented with native Cocoa/Quartz via JNA (the way the Windows overlay uses a Win32 layered window, and
-  the menu bar icon uses AppKit). Audio control and keystrokes are unaffected.</li>
+<li><strong>No per-application icons</strong> in the configuration UI and on the overlay.</li>
+<li>The on-screen overlay needs the menu bar icon: started without it (<code>PCPANEL_DISABLE_TRAY</code>), PCPanel shows no
+  overlay.</li>
 </ul>
 <h2 id="the-menu-bar-icon-and-opening-the-window">The menu bar icon and opening the window</h2>
 <p>Closing the browser window only closes the UI; PCPanel keeps running, with its icon (a knob) in the menu

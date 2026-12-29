@@ -8,7 +8,6 @@ import com.getpcpanel.profile.Save;
 import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.PngEncoder;
 import com.getpcpanel.util.image.SystemCanvas;
-import com.sun.jna.Platform;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -16,19 +15,15 @@ import lombok.extern.log4j.Log4j2;
  * Renders the <em>real</em> overlay (the same {@link OverlayRenderer} the on-screen overlay uses) to a
  * PNG, so the settings page can show a pixel-identical preview instead of a hand-maintained CSS mock
  * that can drift from the actual rendering.
- *
- * <p>On Windows and Linux, as the overlay it previews; {@code null} elsewhere.
  */
 @Log4j2
 public final class OverlayPreviewRenderer {
     private OverlayPreviewRenderer() {
     }
 
+    /** Null when it can't be drawn. */
     @Nullable
     public static byte[] renderPng(Save save, int valuePercent, String name) {
-        if (!Platform.isWindows() && !Platform.isLinux()) {
-            return null;
-        }
         try {
             var renderer = new OverlayRenderer();
             var h = renderer.setStyles(save);

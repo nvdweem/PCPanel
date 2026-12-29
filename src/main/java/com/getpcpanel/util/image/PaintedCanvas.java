@@ -4,38 +4,63 @@ import com.getpcpanel.util.image.Painter.Box;
 
 /** A {@link Canvas} drawn in plain Java by a {@link Painter}, the same on every system; only its text comes from the system. */
 public final class PaintedCanvas implements Canvas {
+    private final int width;
+    private final int height;
+    private final float scale;
     private final ArgbImage image;
     private final Painter painter;
     private final TextShaper text;
 
     /** Closes {@code text} along with itself. */
     public PaintedCanvas(int width, int height, TextShaper text) {
-        image = new ArgbImage(width, height);
+        this(width, height, 1, text);
+    }
+
+    /** With {@code scale} pixels to a unit. */
+    public PaintedCanvas(int width, int height, float scale, TextShaper text) {
+        this.width = width;
+        this.height = height;
+        this.scale = scale;
+        image = new ArgbImage(Math.round(width * scale), Math.round(height * scale));
         painter = new Painter(image);
         this.text = text;
     }
 
     @Override
     public int width() {
-        return image.width();
+        return width;
     }
 
     @Override
     public int height() {
+        return height;
+    }
+
+    @Override
+    public int pixelWidth() {
+        return image.width();
+    }
+
+    @Override
+    public int pixelHeight() {
         return image.height();
+    }
+
+    private Box box(float x, float y, float w, float h) {
+        return Box.at(x * scale, y * scale, w * scale, h * scale, 0);
     }
 
     @Override
     public void fillRoundRect(float x, float y, float w, float h, float arc, int argb) {
         if (w > 0 && h > 0) {
-            painter.fill(Box.at(x, y, w, h, 0), arc / 2, argb);
+            painter.fill(box(x, y, w, h), arc * scale / 2, argb);
         }
     }
 
     @Override
     public void fillRoundRect(float x, float y, float w, float h, float arc, float x1, float y1, int argb1, float x2, float y2, int argb2) {
         if (w > 0 && h > 0) {
-            painter.fill(Box.at(x, y, w, h, 0), arc / 2, x1, y1, argb1, x2, y2, argb2);
+            painter.fill(box(x, y, w, h), arc * scale / 2, x1 * scale, y1 * scale, argb1, x2 * scale, y2 * scale, argb2);
         }
     }
 
@@ -46,7 +71,7 @@ public final class PaintedCanvas implements Canvas {
 
     @Override
     public void clip(float x, float y, float w, float h) {
-        painter.clip(x, y, w, h);
+        painter.clip(x * scale, y * scale, w * scale, h * scale);
     }
 
     @Override
@@ -57,29 +82,29 @@ public final class PaintedCanvas implements Canvas {
     @Override
     public void drawImage(ArgbImage source, int x, int y, int w, int h) {
         if (w > 0 && h > 0) {
-            var near = source.scaledToFit(Math.max(w, h)); // averages what the painter would skip
-            painter.picture(Box.at(x, y, w, h, 0), near, 0, 0, near.width(), near.height(), null);
+            var near = source.scaledToFit(Math.round(Math.max(w, h) * scale)); // averages what the painter would skip
+            painter.picture(box(x, y, w, h), near, 0, 0, near.width(), near.height(), null);
         }
     }
 
     @Override
     public void setFont(String family, boolean bold, int size) {
-        text.setFont(family, bold, size);
+        text.setFont(family, bold, Math.round(size * scale));
     }
 
     @Override
     public int ascent() {
-        return text.ascent();
+        return Math.round(text.ascent() / scale);
     }
 
     @Override
     public int descent() {
-        return text.descent();
+        return Math.round(text.descent() / scale);
     }
 
     @Override
     public int stringWidth(String string) {
-        return string.isEmpty() ? 0 : text.width(string);
+        return string.isEmpty() ? 0 : (int) Math.ceil(text.width(string) / scale);
     }
 
     @Override
@@ -88,7 +113,7 @@ public final class PaintedCanvas implements Canvas {
             return;
         }
         var line = text.draw(string);
-        painter.mask(line.covered(), line.width(), line.height(), x - line.left(), baseline - line.baseline(), argb);
+        painter.mask(line.covered(), line.width(), line.height(), Math.round(x * scale) - line.left(), Math.round(baseline * scale) - line.baseline(), argb);
     }
 
     @Override

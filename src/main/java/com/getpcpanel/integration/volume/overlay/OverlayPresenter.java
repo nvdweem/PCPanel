@@ -54,6 +54,9 @@ class OverlayPresenter {
         if (Platform.isLinux()) {
             return new OverlayPresenter(List.of(new KdeOsdSurface(), new X11OverlaySurface()));
         }
+        if (Platform.isMac()) {
+            return new OverlayPresenter(List.of(new MacOverlaySurface()));
+        }
         return new OverlayPresenter(List.of());
     }
 
@@ -105,7 +108,7 @@ class OverlayPresenter {
 
     private void present(OverlayContent content) {
         var save = styles;
-        try (var frame = new OverlayFrame(content, new OverlayPlace(save.getOverlayPosition(), save.getOverlayPadding()), () -> draw(content, save))) {
+        try (var frame = new OverlayFrame(content, new OverlayPlace(save.getOverlayPosition(), save.getOverlayPadding()), scale -> draw(content, save, scale))) {
             var taker = surfaces.stream().filter(surface -> takes(surface, frame)).findFirst().orElse(null);
             if (taker != showing) {
                 hide();
@@ -126,10 +129,10 @@ class OverlayPresenter {
         }
     }
 
-    private Canvas draw(OverlayContent content, Save save) {
+    private Canvas draw(OverlayContent content, Save save, float scale) {
         var height = renderer.setStyles(save);
         renderer.setContent(content);
-        var canvas = SystemCanvas.create(renderer.width(), height);
+        var canvas = SystemCanvas.create(renderer.width(), height, scale);
         try {
             renderer.render(canvas);
             return canvas;

@@ -113,4 +113,32 @@ class PaintedCanvasTest {
         assertEquals(0xFF0000FF, image.getRGB(11, 11));
         assertEquals(0, image.getRGB(12, 11));
     }
+
+    @Test
+    void morePixelsToAUnitDrawTheSamePictureLarger() {
+        var canvas = new PaintedCanvas(20, 10, 2, BLOCKS);
+        canvas.fillRoundRect(2, 3, 5, 4, 0, RED);
+        canvas.drawImage(new ArgbImage(1, 1, new int[] { 0xFF0000FF }), 10, 0, 3, 3);
+        var image = canvas.toImage();
+        assertEquals(20, canvas.width());
+        assertEquals(40, canvas.pixelWidth());
+        assertEquals(20, canvas.pixelHeight());
+        assertEquals(800, canvas.premultiplied().length);
+        assertEquals(RED, image.getRGB(4, 6));
+        assertEquals(RED, image.getRGB(13, 13));
+        assertEquals(0, image.getRGB(14, 13));
+        assertEquals(0xFF0000FF, image.getRGB(25, 5));
+        assertEquals(0, image.getRGB(26, 5));
+    }
+
+    @Test
+    void textIsMeasuredInUnitsAndDrawnInPixels() {
+        var canvas = new PaintedCanvas(20, 20, 2, BLOCKS);
+        assertEquals(3, canvas.stringWidth("abc"), "6 pixels wide");
+        canvas.drawString("ab", 6, 10, RED);
+        var image = canvas.toImage();
+        assertEquals(RED, image.getRGB(12, 17), "3 pixels above the baseline");
+        assertEquals(0, image.getRGB(11, 17));
+        assertEquals(0, image.getRGB(12, 21));
+    }
 }

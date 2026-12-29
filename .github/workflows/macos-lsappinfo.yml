@@ -39,5 +39,14 @@ jobs:
       - name: Test against macOS
         run: >
           ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.mactest=true
-          -Dtest='OsxProcessHelperMacTest,OsxProcessHelperTest,OsxSystemMediaKeysMacTest,OsxPermissionHelperMacTest,CoreAudioWrapperMacTest,MacWakeDisplaysMacTest,OsxMidiTransportMacTest' -Dsurefire.failIfNoSpecifiedTests=false
+          -Dtest='OsxProcessHelperMacTest,OsxProcessHelperTest,OsxSystemMediaKeysMacTest,OsxPermissionHelperMacTest,CoreAudioWrapperMacTest,MacWakeDisplaysMacTest,OsxMidiTransportMacTest,CoreTextTest' -Dsurefire.failIfNoSpecifiedTests=false
 
+      - name: Show the overlay on the desktop
+        run: ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.overlaytest=true -Dtest=MacOverlayDesktopTest
+
+      - name: Keep the screenshots of the overlay
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: overlay-${{ matrix.runner }}
+          path: target/overlay-desktop

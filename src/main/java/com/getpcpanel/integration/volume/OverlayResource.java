@@ -48,7 +48,7 @@ public class OverlayResource {
     /**
      * The real overlay rendered to a PNG using the posted (possibly unsaved) settings, so the settings
      * page can show a pixel-identical live preview instead of a hand-maintained CSS mock. 204 when
-     * rendering isn't available (macOS). The body is the same SettingsDto the settings form edits.
+     * it can't be drawn. The body is the same SettingsDto the settings form edits.
      */
     @POST
     @Path("/preview")

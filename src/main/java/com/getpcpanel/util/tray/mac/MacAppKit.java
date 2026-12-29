@@ -233,6 +233,7 @@ final class MacAppKit {
         }
         var nextEvent = sel("nextEventMatchingMask:untilDate:inMode:dequeue:");
         long failures = 0;
+        MacMainThread.setAvailable(true);
         while (!stopRequested) {
             var pool = objc().objc_autoreleasePoolPush();
             try {
@@ -252,6 +253,7 @@ final class MacAppKit {
                 objc().objc_autoreleasePoolPop(pool);
             }
         }
+        MacMainThread.setAvailable(false);
     }
 
     private static void pause() {

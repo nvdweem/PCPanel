@@ -56,7 +56,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 - macOS-only behavior can be checked without a Mac: the manual `macOS native tests` workflow
   (`.github/workflows/macos-lsappinfo.yml`) runs the `-Dpcpanel.mactest=true` tests for the process lookup
   (`OsxProcessHelperMacTest`, printing the raw `lsappinfo` output of each image), the media-key NSEvents
-  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`) on GitHub's macOS images.
+  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`), and shows the overlay (`MacOverlayDesktopTest`), on GitHub's macOS images.
 - **The website (pcpanel.app)** is `packaging/pages/`: the landing page, `/releases/` (release notes and downloads,
   read from GitHub's releases API in the browser) and the `/download/<target>/` short links, sharing `site.css`
   (the app's design tokens). `download/channel.js` picks the release the download buttons and short links give:
@@ -1135,12 +1135,16 @@ an `OverlayFrame` to the first surface that takes it (`show` answers false for "
 picture is only drawn for a surface that asks for it. Keep anything about one system out of `Overlay` and the renderer.
 Surfaces: `Win32OverlaySurface` (a layered window over JNA); on Linux `KdeOsdSurface` (Plasma's own volume OSD over D-Bus,
 `org.kde.osdService`, which owns its look and place, so the settings for those are grayed out there: `GET /api/overlay/look`),
-then `X11OverlaySurface`; none on macOS. The X11 one is an override-redirect window with an empty input area, made by the X11
+then `X11OverlaySurface`; `MacOverlaySurface` on macOS. The X11 one is an override-redirect window with an empty input area, made by the X11
 client `dev.niels.x11`, which speaks the protocol on the server's Unix socket (no Xlib: its default error handlers end the
 process). Through XWayland it works on GNOME, Plasma 6 and sway, over full-screen windows too, because XWayland's windows may
 place themselves, which Wayland's own may not; KWin 5 on Wayland gives it the clicks meant for what lies under it, so it isn't
-used there. `Canvas` is `GdiCanvas` on Windows (**GDI+** over JNA, `util/gdiplus/`, shared with the picker window) and
-`PaintedCanvas` elsewhere (plain Java, `Painter`; text from Pango through `util/pango/PangoText`); `SystemCanvas` picks. Hold a
+used there. The macOS one is an AppKit window, used only on the process's
+first thread: `util/tray/mac/MacMainThread` hands it work through the main dispatch queue, which the menu bar icon's event loop
+serves, so there is no overlay without that icon. A Retina screen has two pixels to a point: a surface asks for
+`frame.picture(scale)`, and the renderer keeps measuring in units. `MacOverlayDesktopTest` (`-Dpcpanel.overlaytest=true`, in the
+macOS native tests workflow) shows the real overlay on a Mac's desktop and looks at the screen. `Canvas` is `GdiCanvas` on Windows (**GDI+** over JNA, `util/gdiplus/`, shared with the picker window) and
+`PaintedCanvas` elsewhere (plain Java, `Painter`; text from Pango through `util/pango/PangoText` on Linux and from CoreText through `util/coretext/CoreText` on macOS); `SystemCanvas` picks. Hold a
 GLib-based library for as long as the app runs, as `PangoText` does: JNA unloads one whose `NativeLibrary` nobody holds, and
 GLib then hangs once it is loaded again. The
 settings preview and the font picker's list come from the same code. Notifications are no surface: they can't be relied on to

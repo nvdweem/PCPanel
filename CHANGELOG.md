@@ -74,6 +74,7 @@
 - (Linux, Flatpak) PCPanel's Flatpak repository is signed, so an install for all users (made without `--user`) updates without root. If yours fails with *Can't pull from untrusted non-gpg verified remote*, reinstall it once as described under [Updating](https://pcpanel.app/linux/#updating); your settings are kept.
 - (Linux, Wayland) Play/pause resumes the player it paused when several players are open.
 - (Linux) **The overlay works on GNOME and other desktops**, on Wayland too and over full-screen windows. Its place, size, font and colors can be set in *Settings → Overlay*, with a live preview. KDE Plasma keeps showing it as its own volume display.
+- (macOS) **The overlay works on the Mac too**, also over full-screen apps, while PCPanel's icon is in the menu bar. Set its place, size, font and colors in *Settings → Overlay*.
 - (Linux) On KDE Plasma, the overlay says what a button did, such as *Spotify · Muted* or *Added Spotify*, instead of just *PCPanel*.
 - (Linux) On KDE Plasma, *focused-app control unavailable* no longer pops up while focus volume works, and turning a focus volume dial no longer skips a step now and then.
 - The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.

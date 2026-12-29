@@ -3,12 +3,22 @@ package com.getpcpanel.util.image;
 /**
  * A surface of {@link #width()} by {@link #height()} pixels to draw a picture on: {@code GdiCanvas} on Windows, else
  * {@link PaintedCanvas}. Coordinates are in pixels with the origin at the top left, colors {@code 0xAARRGGBB} with straight
- * alpha. A canvas belongs to the thread that uses it and is closed after use.
+ * alpha. A canvas can hold more pixels than that, for a sharp picture on a screen that has several to a unit: everything
+ * is then still measured in units, and only {@link #premultiplied()} and {@link #toImage()} give the pixels. A canvas belongs to the thread that uses it and is closed after use.
  */
 public interface Canvas extends AutoCloseable {
     int width();
 
     int height();
+
+    /** How many pixels wide {@link #premultiplied()} and {@link #toImage()} are. */
+    default int pixelWidth() {
+        return width();
+    }
+
+    default int pixelHeight() {
+        return height();
+    }
 
     /** A rectangle whose corners are rounded by a circle {@code arc} wide. */
     void fillRoundRect(float x, float y, float w, float h, float arc, int argb);
