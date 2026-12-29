@@ -103,6 +103,9 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+; What the [Run] entries below hand to Explorer, which takes a file but no arguments for it.
+Name: "{app}\start-installed"; Filename: "{app}\{#MyAppExeName}"; Parameters: "/postinstall"
+Name: "{app}\start-updated"; Filename: "{app}\{#MyAppExeName}"; Parameters: "/updated"
 
 [Registry]
 ; Normal (unelevated) autostart for the current user. The "quiet" argument marks the launch as one the
@@ -119,11 +122,15 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
     ValueName: "{#MyAppName}"; Flags: deletevalue; Check: not WantsRunKeyAutostart
 
 [Run]
+; The app is started by Explorer, through a shortcut. Setup runs with Windows' RedirectionGuard, and a
+; process it starts inherits that for good: PCPanel, and every program it starts, could then not follow
+; folder links made without administrator rights, such as the "current" folders of Scoop.
+;
 ; Offer to launch the app right after installation finishes. The /postinstall argument tells the app
 ; this launch came straight from the installer, so it opens the UI in the browser and shows the
 ; post-install/update dialog (changelog + how the UI opens). It does NOT set up
 ; OS auto-start — this is a one-shot launch.
-Filename: "{app}\{#MyAppExeName}"; Parameters: "/postinstall"; Description: "Launch {#MyAppName} now"; \
+Filename: "{win}\explorer.exe"; Parameters: """{app}\start-installed.lnk"""; Description: "Launch {#MyAppName} now"; \
     Flags: nowait postinstall skipifsilent
 ; Auto-update relaunch. The in-app updater runs this installer silently with `/UPDATE=1`, which skips the
 ; interactive "Launch now" entry above (skipifsilent). This entry re-launches the freshly updated app in
@@ -132,8 +139,11 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "/postinstall"; Description: "Lau
 ; already-open UI, whose websocket reconnects and shows the dialog itself — a second tab to the same UI
 ; would be redundant. WantsUpdateRelaunch gates this to the /UPDATE=1 run. runasoriginaluser: an
 ; all-users update runs elevated, and the app must come back with the rights it had before.
+Filename: "{win}\explorer.exe"; Parameters: """{app}\start-updated.lnk"""; \
+    Flags: nowait runasoriginaluser; Check: WantsUpdateRelaunch and not StartedElevated
+; Explorer would start the app without administrator rights, so an app that had them is started directly.
 Filename: "{app}\{#MyAppExeName}"; Parameters: "/updated"; \
-    Flags: nowait runasoriginaluser; Check: WantsUpdateRelaunch
+    Flags: nowait runasoriginaluser; Check: WantsUpdateRelaunch and StartedElevated
 
 [UninstallDelete]
 ; Installers the in-app updater downloads when it runs as administrator (WindowsInstallerUpdater).
@@ -238,6 +248,14 @@ end;
 function WantsUpdateRelaunch: Boolean;
 begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+// True when Setup had administrator rights from the start, as when a PCPanel that runs as administrator
+// updates itself. An all-users Setup that asked for them itself was started again by an unelevated
+// Setup, which passes /SPAWNWND.
+function StartedElevated: Boolean;
+begin
+  Result := IsAdmin and (ExpandConstant('{param:SPAWNWND|}') = '');
 end;
 
 // True if our scheduled task exists. Querying does not need elevation, so we can check before

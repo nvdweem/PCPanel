@@ -256,8 +256,12 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     `AutostartStateDto.elevatedTaskUnsafe` makes the update dialog and Settings → General warn and offer *Start without
     administrator rights*. An all-users install refuses to sit next to a per-user one. A silent update of an all-users
     install asks for elevation itself (Setup respawns with `runas`) and starts the app again with the rights it had
-    (`runasoriginaluser`). Compile a change to the script before committing it (Inno Setup 6 runs under Wine): a `[Code]`
-    line that starts with `[` is taken for a section.
+    (`runasoriginaluser`). **Setup never starts the app or itself directly:** Windows refuses Setup access to its own
+    file (error 5), so `RestartForAllUsers` goes through `cmd.exe`; and a child of Setup inherits RedirectionGuard for
+    good (it cannot follow folder links such as Scoop's `current`), so `[Run]` has Explorer open the `{app}\start-*`
+    shortcuts. The exception is an update that was started elevated: Explorer would drop those rights.
+    Compile a change to the script before committing it (Inno Setup 6 runs under Wine): a `[Code]` line that starts
+    with `[` is taken for a section.
     **What remains:** the app started that way still reads the user's own `~/.pcpanel` (Run commands included) and
     loads the libraries JNA unpacks into the user's temp folder, both of which other programs of that user can write. That is
     accepted: whoever ticks *Run it as administrator* trusts what runs under their account.

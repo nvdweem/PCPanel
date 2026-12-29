@@ -33,6 +33,8 @@ asked for administrator startup makes no scheduled task. What needs elevation is
   users* (one elevated installer that replaces the per-user install and points the task at Program Files) or
   *me only* (one UAC prompt, the task is gone and the `HKCU\Run` value is there). A silent `/UPDATE=1` run
   removes the task when started elevated, and otherwise leaves it without adding a `HKCU\Run` value.
+- How the app comes back: started by Explorer and unelevated after *Launch now* and after a `/UPDATE=1` run, also
+  for an all-users install; started by Setup and elevated after a `/UPDATE=1` run that was itself started elevated.
 
 To check the wizard itself (the two startup boxes toggle independently), run the test installer
 interactively with `/CURRENTUSER`, go to *Select Additional Tasks* and toggle the boxes with Space.
