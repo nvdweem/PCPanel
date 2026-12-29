@@ -124,7 +124,7 @@ public class SetupImporter {
             read(control, "doublePress", Commands.class).ifPresent(c -> profile.getDblButtonData().put(index, c));
             read(control, "hold", Commands.class).ifPresent(c -> profile.getHoldButtonData().put(index, c));
             read(control, "release", Commands.class).ifPresent(c -> profile.getReleaseButtonData().put(index, c));
-            read(control, "settings", KnobSetting.class).ifPresent(s -> profile.getKnobSettings().put(index, s));
+            read(control, "settings", KnobSetting.class).ifPresent(s -> profile.getKnobSettings().put(index, SetupIcons.sanitize(s)));
             read(control, "banks", ControlBanks.class).ifPresent(b -> profile.getBanks().put(index, b));
             read(control, "output", OutputSetting.class).ifPresent(o -> profile.getOutputData().put(index, o));
         });

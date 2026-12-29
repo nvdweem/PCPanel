@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -256,5 +257,26 @@ class SetupImporterTest {
 
         assertEquals(1, preview.notifications());
         assertTrue(preview.skipped().contains("the notifications of control:mute"), preview.skipped().toString());
+    }
+
+    @Test
+    void overlayIconsNamingAFileOrAddressAreLeftOut() {
+        var text = setup("pcpanel:PCPANEL_PRO", """
+                {"knob0":{"settings":{"overlayIcon":"\\\\\\\\host\\\\share\\\\x.png","turnOverlayIcon":"http://example.com/x.png",
+                  "pressOverlayIcon":"file://host/x.png","dblPressOverlayIcon":"C:\\\\x.png","holdOverlayIcon":"/api/settings",
+                  "releaseOverlayIcon":"data:image/svg+xml;base64,AAAA"}},
+                 "knob1":{"settings":{"overlayIcon":"data:image/png;base64,AAAA","turnOverlayIcon":"/assets/obs.png",
+                  "pressOverlayIcon":"Spotify","overlayName":"Music"}}}""");
+
+        var settings = apply(PRO, text, false).getKnobSettings();
+
+        var refused = settings.get(0);
+        assertEquals(Arrays.asList(null, null, null, null, null, null), Arrays.asList(refused.getOverlayIcon(), refused.getTurnOverlayIcon(),
+                refused.getPressOverlayIcon(), refused.getDblPressOverlayIcon(), refused.getHoldOverlayIcon(), refused.getReleaseOverlayIcon()));
+        var kept = settings.get(1);
+        assertEquals("data:image/png;base64,AAAA", kept.getOverlayIcon());
+        assertEquals("/assets/obs.png", kept.getTurnOverlayIcon());
+        assertEquals("Spotify", kept.getPressOverlayIcon());
+        assertEquals("Music", kept.getOverlayName());
     }
 }

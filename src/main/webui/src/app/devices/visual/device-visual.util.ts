@@ -16,23 +16,25 @@ export function analogPct(value: number | undefined, min = 0, max = 255): number
   return Math.max(0, Math.min(100, (((value ?? 0) - min) / span) * 100));
 }
 
-/** A per-control overlay icon as an <img> src when it names an image rather than an app: an inline data-URI,
- *  a web URL or a bundled asset is used as is; a local file (an absolute path such as the v1 file picker
- *  stored, or a file: URL) is rendered by the backend. Undefined for anything else, e.g. a process name. */
+/** A per-control overlay icon as an <img> src when it names an image rather than an app: an inline data-URI is
+ *  used as is; a file on this computer (an absolute Windows path such as the v1 file picker stored, or a file: URL)
+ *  is rendered by the backend. Undefined for anything else, e.g. a process name. A value from a shared setup or an
+ *  agent is never used as an address to load. */
 export function overlayIconImageSrc(overlay: string | undefined): string | undefined {
   if (!overlay) return undefined;
-  if (overlay.startsWith('data:') || overlay.startsWith('http') || overlay.startsWith('/')) return overlay;
+  if (overlay.startsWith('data:image/')) return overlay;
   const path = localPathOf(overlay);
   return path ? `/api/icons?path=${encodeURIComponent(path)}&size=64` : undefined;
 }
 
 function localPathOf(value: string): string | undefined {
-  if (/^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\')) return value;
-  if (!/^file:/i.test(value)) return undefined;
+  if (/^[a-z]:[\\/]/i.test(value)) return value;
+  // four slashes spell a network path as a file: URL
+  if (!/^file:/i.test(value) || /^file:[\\/]{4}/i.test(value)) return undefined;
   try {
     const url = new URL(value);
     const path = decodeURIComponent(url.pathname);
-    if (url.host) return `\\\\${url.host}${path.replaceAll('/', '\\')}`;
+    if (url.host || /^[\\/]{2}/.test(path)) return undefined;
     return /^\/[a-z]:/i.test(path) ? path.slice(1) : path;
   } catch {
     return undefined;
