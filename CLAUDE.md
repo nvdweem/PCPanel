@@ -975,6 +975,9 @@ then strips from the URL. Two rules to keep:
 **Web-exposure security model:** the API has no per-request credential of its own, so two independent
 layers guard it — a *network-origin* layer and an *authentication* layer.
 
+Every response also refuses to be framed or content-sniffed and sends no referrer (`rest/SecurityHeaders`, which leaves a
+header a resource set itself).
+
 *Input from outside (setups, requests, settings):* a network path is refused as text before any file-system call
 (`util/LocalPaths`: looking at `\\host\share` signs Windows in to that host), so overlay icons and `/api/icons` take local
 files only, and `/api/icons` clamps its size. The UI loads an overlay icon as an image only from a `data:image/` URL or
