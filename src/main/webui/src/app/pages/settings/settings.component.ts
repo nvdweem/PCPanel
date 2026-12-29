@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { firstValueFrom } from 'rxjs';
 import { IntegrationSetupService } from '../../services/integration-setup.service';
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient, httpResource, HttpErrorResponse } from '@angular/common/http';
 import { SettingsService } from '../../services/settings.service';
 import { AgentService } from '../../services/agent.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
@@ -51,6 +51,11 @@ const SONAR_HIGH_CPU_RATE = 20;
 
 type TabId = 'general' | 'curves' | 'focusoverride' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'streamdeck' | 'agents' | 'overlay' | 'debug';
 interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter' | 'wavelink'; supported?: boolean; }
+
+function sameAddress(a: string | null | undefined, b: string | null | undefined): boolean {
+  const normalize = (v: string | null | undefined) => (v ?? '').trim().replace(/\/+$/, '').toLowerCase();
+  return normalize(a) === normalize(b);
+}
 
 @Component({
   selector: 'app-settings',
@@ -117,9 +122,27 @@ export class SettingsComponent {
     return v === this.SECRET_MASK;
   }
 
-  /** Placeholder for a secret input: a "configured" hint when a value is stored, else the given default. */
-  secretPlaceholder(v: string | null | undefined, fallback = ''): string {
-    return this.secretConfigured(v) ? 'Saved — leave blank to keep' : fallback;
+  /** Placeholder for a secret input: a "configured" hint when a value is stored, else the given default. A stored
+   *  secret is dropped when its server's address changes ({@code moved}), so it has to be typed again. */
+  secretPlaceholder(v: string | null | undefined, fallback = '', moved = false): string {
+    if (!this.secretConfigured(v)) return fallback;
+    return moved ? 'Enter again for the new address' : 'Saved — leave blank to keep';
+  }
+
+  /** Whether the edited server differs from the saved one, as {@code SecretMasking} compares them. */
+  obsMoved(s: SettingsDto): boolean {
+    const saved = this.settings.value();
+    return !!saved && !(sameAddress(s.obsAddress, saved.obsAddress) && sameAddress(s.obsPort, saved.obsPort));
+  }
+
+  mqttMoved(s: SettingsDto): boolean {
+    const saved = this.settings.value()?.mqtt;
+    return !!saved && !(sameAddress(s.mqtt.host, saved.host) && s.mqtt.port === saved.port && s.mqtt.secure === saved.secure);
+  }
+
+  haMoved(server: HomeAssistantServer): boolean {
+    const saved = this.settings.value()?.homeAssistantServers?.find(o => o.id === server.id);
+    return !!saved && !sameAddress(server.url, saved.url);
   }
 
   /** Replace any still-masked secret with '' so we never round-trip the mask as if it were a new value
@@ -901,8 +924,10 @@ export class SettingsComponent {
       this.toast.show('Settings saved', { kind: 'success' });
       if (openedWindow) this.toast.show('PCPanel opened in its own window', { sub: 'You can close this tab.' });
       return true;
-    } catch {
-      this.toast.show('Could not save settings', { kind: 'error' });
+    } catch (e) {
+      // a rejected value comes with the reason as plain text
+      const reason = e instanceof HttpErrorResponse && e.status === 400 && typeof e.error === 'string' ? e.error : undefined;
+      this.toast.show('Could not save settings', { kind: 'error', sub: reason });
       return false;
     } finally {
       this.saving.set(false);

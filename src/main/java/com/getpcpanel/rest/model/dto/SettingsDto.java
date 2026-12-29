@@ -203,10 +203,11 @@ public class SettingsDto {
         save.setSliderRollingAverage(sliderRollingAverage);
         save.setSendOnlyIfDelta(sendOnlyIfDelta);
         save.setWorkaroundsOnlySliders(workaroundsOnlySliders);
+        var sameObs = SecretMasking.sameAddress(obsAddress, save.getObsAddress()) && SecretMasking.sameAddress(obsPort, save.getObsPort());
         save.setObsEnabled(obsEnabled);
         save.setObsAddress(obsAddress);
         save.setObsPort(obsPort);
-        save.setObsPassword(SecretMasking.unmask(obsPassword, save.getObsPassword()));
+        save.setObsPassword(SecretMasking.unmaskFor(sameObs, obsPassword, save.getObsPassword()));
         save.setVoicemeeterEnabled(voicemeeterEnabled);
         save.setVoicemeeterPath(voicemeeterPath);
         save.setStreamDeckEnabled(streamDeckEnabled);

@@ -476,7 +476,7 @@
             <div class="pc-field">
               <div class="pc-field-label">Password</div>
               <input class="pc-field-input" type="password" [value]="secretValue(s.obsPassword)"
-                     [placeholder]="secretPlaceholder(s.obsPassword)"
+                     [placeholder]="secretPlaceholder(s.obsPassword, '', obsMoved(s))"
                      (input)="patch('obsPassword', $any($event.target).value)">
             </div>
           </div>
@@ -754,13 +754,13 @@
               <div class="pc-field">
                 <div class="pc-field-label">Username</div>
                 <input class="pc-field-input" type="text" [value]="secretValue(s.mqtt.username)"
-                       [placeholder]="secretPlaceholder(s.mqtt.username)"
+                       [placeholder]="secretPlaceholder(s.mqtt.username, '', mqttMoved(s))"
                        (input)="patchMqtt('username', $any($event.target).value)">
               </div>
               <div class="pc-field">
                 <div class="pc-field-label">Password</div>
                 <input class="pc-field-input" type="password" [value]="secretValue(s.mqtt.password)"
-                       [placeholder]="secretPlaceholder(s.mqtt.password)"
+                       [placeholder]="secretPlaceholder(s.mqtt.password, '', mqttMoved(s))"
                        (input)="patchMqtt('password', $any($event.target).value)">
               </div>
             </div>
@@ -843,7 +843,7 @@
                 </div>
                 <div class="pc-field">
                   <div class="pc-field-label">Access token</div>
-                  <input class="pc-field-input mono" type="password" [placeholder]="secretPlaceholder(srv.token, 'long-lived access token')"
+                  <input class="pc-field-input mono" type="password" [placeholder]="secretPlaceholder(srv.token, 'long-lived access token', haMoved(srv))"
                          [value]="secretValue(srv.token)" (input)="patchHaServer($index, 'token', $any($event.target).value)">
                 </div>
               </div>

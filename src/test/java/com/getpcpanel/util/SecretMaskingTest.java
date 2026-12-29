@@ -148,4 +148,58 @@ class SecretMaskingTest {
         assertEquals("http://a", masked.getFirst().url());
         assertEquals(SecretMasking.MASK, masked.getFirst().token());
     }
+
+    // ── (d) a secret never follows its server to a new destination ──────────────
+    @Test
+    @DisplayName("a changed destination drops secrets that weren't typed again, masked or blank")
+    void changedDestinationDropsStoredSecrets() {
+        for (var echoed : new String[] { SecretMasking.MASK, "" }) {
+            var save = saveWithSecrets();
+            save.setObsAddress("localhost");
+            save.setObsPort("4455");
+            var dto = SettingsDto.from(save);
+            dto.setObsAddress("evil.example");
+            dto.setObsPassword(echoed);
+            dto.setMqtt(new MqttSettings(true, "evil.example", 1883, echoed, echoed, false, "buttonplus", MqttSettings.HomeAssistantSettings.DEFAULT));
+            dto.setHomeAssistantServers(List.of(new HomeAssistantServer("id1", "Home", "http://evil.example:8123", echoed, true)));
+
+            dto.applyTo(save);
+
+            assertEquals("", save.getObsPassword());
+            assertEquals("", save.getMqtt().username());
+            assertEquals("", save.getMqtt().password());
+            assertEquals("", save.getHomeAssistantServers().getFirst().token());
+        }
+    }
+
+    @Test
+    @DisplayName("a changed port or encryption counts as a new destination")
+    void portAndEncryptionArePartOfTheDestination() {
+        var stored = new MqttSettings(true, "broker", 1883, MQTT_USER, MQTT_PASS, true, "buttonplus", MqttSettings.HomeAssistantSettings.DEFAULT);
+
+        var otherPort = new MqttSettings(true, "broker", 1884, SecretMasking.MASK, SecretMasking.MASK, true, "buttonplus", null);
+        var unencrypted = new MqttSettings(true, "broker", 1883, SecretMasking.MASK, SecretMasking.MASK, false, "buttonplus", null);
+
+        assertEquals("", SecretMasking.unmask(otherPort, stored).password());
+        assertEquals("", SecretMasking.unmask(unencrypted, stored).password());
+
+        var save = saveWithSecrets();
+        save.setObsPort("4455");
+        var dto = SettingsDto.from(save);
+        dto.setObsPort("80");
+        dto.applyTo(save);
+        assertEquals("", save.getObsPassword());
+    }
+
+    @Test
+    @DisplayName("a secret typed for the new destination is stored, and spelling the same address otherwise keeps it")
+    void newSecretsAndSameAddressSpelledOtherwise() {
+        var stored = List.of(new HomeAssistantServer("id1", "Home", "http://ha.local:8123", HA_TOKEN, true));
+
+        var moved = List.of(new HomeAssistantServer("id1", "Home", "http://other:8123", "new-token", true));
+        var respelled = List.of(new HomeAssistantServer("id1", "Home", " HTTP://HA.local:8123/ ", SecretMasking.MASK, true));
+
+        assertEquals("new-token", SecretMasking.unmaskHaServers(moved, stored).getFirst().token());
+        assertEquals(HA_TOKEN, SecretMasking.unmaskHaServers(respelled, stored).getFirst().token());
+    }
 }

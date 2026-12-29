@@ -2,6 +2,7 @@ package com.getpcpanel.util;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 
 import javax.annotation.Nullable;
 
@@ -26,6 +27,9 @@ import com.getpcpanel.integration.mqtt.dto.MqttSettings;
  *       new, non-blank, non-mask value. This is what stops a normal settings save (which round-trips
  *       the masked GET) from wiping the stored secret.</li>
  * </ul>
+ *
+ * <p>A stored secret belongs to where it is sent ({@link #unmaskFor}): when a save changes the server's address, port or
+ * encryption and brings no new secret, the stored one is dropped instead of being sent to the new destination.
  */
 public final class SecretMasking {
     /** Sentinel emitted by GET endpoints in place of a stored secret. Eight bullet characters — the UI
@@ -48,6 +52,21 @@ public final class SecretMasking {
         return StringUtils.isBlank(incoming) || MASK.equals(incoming) ? stored : incoming;
     }
 
+    /** As {@link #unmask}, but a secret whose destination changed is only what the client newly typed, else empty. */
+    @Nullable
+    public static String unmaskFor(boolean sameDestination, @Nullable String incoming, @Nullable String stored) {
+        return unmask(incoming, sameDestination ? stored : "");
+    }
+
+    /** Whether two host names or addresses name the same destination. */
+    public static boolean sameAddress(@Nullable String a, @Nullable String b) {
+        return StringUtils.equalsIgnoreCase(normalizeAddress(a), normalizeAddress(b));
+    }
+
+    private static String normalizeAddress(@Nullable String address) {
+        return StringUtils.stripEnd(StringUtils.trimToEmpty(address), "/");
+    }
+
     // ── MQTT (username + password) ────────────────────────────────────────────
     @Nullable
     public static MqttSettings mask(@Nullable MqttSettings s) {
@@ -62,9 +81,11 @@ public final class SecretMasking {
         if (incoming == null) {
             return stored;
         }
+        var same = stored != null && sameAddress(incoming.host(), stored.host())
+                && Objects.equals(incoming.port(), stored.port()) && incoming.secure() == stored.secure();
         return new MqttSettings(incoming.enabled(), incoming.host(), incoming.port(),
-                unmask(incoming.username(), stored == null ? null : stored.username()),
-                unmask(incoming.password(), stored == null ? null : stored.password()),
+                unmaskFor(same, incoming.username(), stored == null ? null : stored.username()),
+                unmaskFor(same, incoming.password(), stored == null ? null : stored.password()),
                 incoming.secure(), incoming.baseTopic(), incoming.homeAssistant());
     }
 
@@ -100,16 +121,18 @@ public final class SecretMasking {
         if (incoming == null) {
             return stored;
         }
-        var storedTokens = new HashMap<String, String>();
+        var storedById = new HashMap<String, HomeAssistantServer>();
         if (stored != null) {
             for (var s : stored) {
                 if (s.id() != null) {
-                    storedTokens.put(s.id(), s.token());
+                    storedById.put(s.id(), s);
                 }
             }
         }
-        return incoming.stream()
-                       .map(s -> new HomeAssistantServer(s.id(), s.name(), s.url(), unmask(s.token(), storedTokens.get(s.id())), s.enabled()))
-                       .toList();
+        return incoming.stream().map(s -> {
+            var old = storedById.get(s.id());
+            var token = unmaskFor(old != null && sameAddress(s.url(), old.url()), s.token(), old == null ? null : old.token());
+            return new HomeAssistantServer(s.id(), s.name(), s.url(), token, s.enabled());
+        }).toList();
     }
 }
