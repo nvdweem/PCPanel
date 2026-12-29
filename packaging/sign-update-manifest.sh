@@ -7,6 +7,7 @@
 #
 # UPDATE_SIGNING_KEY holds the private key (PEM, PKCS#8, as `openssl genpkey -algorithm ed25519` writes it). Without
 # it nothing is written and the script warns: such a release can be downloaded, but no install updates itself to it.
+# With REQUIRE_UPDATE_SIGNATURE=true a missing key is an error instead.
 # A key that UpdateSource.java does not trust is an error, because every install would refuse the update.
 #
 # Usage:  bash packaging/sign-update-manifest.sh <directory> <version> <tag>...
@@ -23,6 +24,10 @@ trusted=${TRUSTED_KEYS_FILE:-$here/../src/main/java/com/getpcpanel/util/version/
 manifest=$dir/update-manifest.json
 
 if [ -z "${UPDATE_SIGNING_KEY:-}" ]; then
+  if [ "${REQUIRE_UPDATE_SIGNATURE:-false}" = true ]; then
+    echo "::error::secrets.UPDATE_SIGNING_KEY is not available; no Windows install would update itself to this build." >&2
+    exit 1
+  fi
   echo "::warning::secrets.UPDATE_SIGNING_KEY is not available; this build has no update manifest, so Windows installs will not update themselves to it."
   exit 0
 fi

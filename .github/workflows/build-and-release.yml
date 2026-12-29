@@ -1052,6 +1052,8 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           INSTALLER_SHA256: ${{ needs.buildWindows.outputs.installerSha256 }}
+          # This repository's update channels never publish without the signature; a fork or another branch only warns.
+          REQUIRE_UPDATE_SIGNATURE: ${{ github.repository == 'nvdweem/PCPanel' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) }}
           VERSION: ${{ steps.ver.outputs.version }}
           MIRROR_TAG: ${{ steps.chan.outputs.mirrorToSnapshot == 'true' && steps.chan.outputs.snapshotTag || '' }}
         run: |

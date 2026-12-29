@@ -216,7 +216,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     installer's name, SHA-256 and size) and `update-manifest.json.sig` (Ed25519 over its exact bytes) next to the installer
     (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`). The key is `secrets.UPDATE_SIGNING_KEY` of the
     `release` environment, apart from the code signing certificate; a build without it warns and publishes no manifest,
-    and no install updates itself to such a release. The app accepts the public keys in `UpdateSource.TRUSTED_KEYS`, a
+    and no install updates itself to such a release (in this repository `main`, `releases/**` and `v*` tags fail instead: `REQUIRE_UPDATE_SIGNATURE`). The app accepts the public keys in `UpdateSource.TRUSTED_KEYS`, a
     constant like the repository; to replace the key, first ship a version that lists both. CI refuses a key the app does
     not list. `UpdateManifest` checks the signature, that the tag and version are those of the release it came from, and that
     an update is no step back (reinstall-current may take an older build of a channel). `InstallerFile` hashes the file on
