@@ -438,6 +438,18 @@ static void SessionExpiresWhileItIsAdded() {
     AwaitRelease(*endpoint);
 }
 
+static void SessionWithoutAProcessId() {
+    CComPtr<FakeSession> session(new FakeSession(0, AUDCLNT_E_DEVICE_INVALIDATED));
+    CComPtr<FakeSession> systemSounds(new FakeSession(0));
+    auto endpoint = Plug(L"fake-6", { session, systemSounds });
+    Check(java::SessionCount() == 1, "only the system sounds are known as process 0");
+    ctrl->SetProcessVolume(L"fake-6", 0, 0.5f);
+    Check(session->volumeCalls == 0 && systemSounds->volumeCalls == 1, "a volume for process 0 reaches the system sounds only");
+    ctrl->DeviceRemoved(L"fake-6");
+    AwaitRelease(*endpoint);
+    java::sessions.clear();
+}
+
 static void LocalReferences() {
     auto before = java::LocalCount();
     CComPtr<FakeSession> session(new FakeSession(107));
@@ -466,6 +478,7 @@ int main(int argc, char** argv) {
         { "StaleSessionExpiresAfterARebuild", StaleSessionExpiresAfterARebuild },
         { "SessionExpires", SessionExpires },
         { "SessionExpiresWhileItIsAdded", SessionExpiresWhileItIsAdded },
+        { "SessionWithoutAProcessId", SessionWithoutAProcessId },
         { "LocalReferences", LocalReferences },
     };
     for (auto& test : tests) {

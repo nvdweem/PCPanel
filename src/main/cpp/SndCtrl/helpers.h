@@ -1,6 +1,7 @@
 #pragma once
 #include "pch.h"
 
+// 0 when no window has the focus.
 DWORD   GetFocusProcessId();
 wstring GetProcessName(DWORD procId);
 

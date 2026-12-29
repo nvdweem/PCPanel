@@ -332,6 +332,9 @@ void SndCtrl::SetFocusVolume(float volume) {
         return;
     }
     auto pid = GetFocusProcessId();
+    if (pid == 0) {
+        return; // no window has the focus, and the sessions of process 0 are the system sounds
+    }
     bool found = false;
     for (auto& entry : devices) {
         if (entry.second->IsOutput()) {
@@ -349,6 +352,9 @@ void SndCtrl::SetFocusVolume(float volume) {
 
     // Not found by pid, find by name
     auto name = GetProcessName(pid);
+    if (name.empty()) {
+        return; // may not be opened (an elevated app); sessions without a name are the others that may not
+    }
     for (auto& dEntry : devices) {
         if (!dEntry.second->IsOutput()) {
             continue;

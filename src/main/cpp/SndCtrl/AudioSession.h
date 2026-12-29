@@ -15,6 +15,9 @@ private:
 
     AudioSession(CComPtr<IAudioSessionControl> ctrl);
 public:
+    // The pid of a session Windows does not tell the process of. Not 0, which is the system sounds.
+    static constexpr int UNKNOWN_PID = -1;
+
     // Guarded by g_audioMutex: the session expired before it reached its device's map, so it must not be put there.
     bool expired = false;
 

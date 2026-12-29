@@ -153,6 +153,9 @@ void AudioDevice::SessionAdded(CComPtr<IAudioSessionControl> session) {
     // application code -- so it happens before the mutex is taken. That mutex is the one every volume
     // call needs, and this is a notification callback that may not block.
     auto added = AudioSession::Create(session);
+    if (added->GetPid() == AudioSession::UNKNOWN_PID) {
+        return; // every call names a session by its process, so nothing could reach this one
+    }
     added->Init(*jni, weak_from_this());
     {
         std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);

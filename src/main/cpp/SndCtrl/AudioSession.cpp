@@ -11,17 +11,17 @@ CComPtr<IAudioSessionControl2> GetSession2(IAudioSessionControl& control) {
     return cpSessionControl2;
 }
 
-DWORD GetProcessId(IAudioSessionControl2& control2) {
-    DWORD procID;
-    control2.GetProcessId(&procID);
-    return procID;
+int GetProcessId(IAudioSessionControl2& control2) {
+    DWORD procID = 0;
+    // A success code other than S_OK (AUDCLNT_S_NO_SINGLE_PROCESS) still comes with a process id.
+    return SUCCEEDED(control2.GetProcessId(&procID)) ? (int)procID : AudioSession::UNKNOWN_PID;
 }
 
 AudioSession::AudioSession(CComPtr<IAudioSessionControl> session) :
     cpSession(session),
     cpListener(nullptr),
     cpVolumeControl(session),
-    pid(0),
+    pid(UNKNOWN_PID),
     name() {
     auto cpSession2 = GetSession2(*session);
     NULLRETURN(cpSession2)
