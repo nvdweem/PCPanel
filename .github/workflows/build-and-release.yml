@@ -159,8 +159,19 @@ jobs:
         shell: pwsh
         run: Write-Output "::warning::Native-image metadata generation failed on Windows; the build used committed metadata (possibly stale)."
 
-      - name: Install rcedit
-        run: choco install rcedit --no-progress -y
+      # Pinned and checked like appimagetool in the Linux job: the build fails on any other file. To refresh,
+      # take a release of electron/rcedit and the sha256 of its rcedit-x64.exe.
+      - name: Fetch rcedit
+        shell: pwsh
+        env:
+          RCEDIT_VERSION: '2.0.0'
+          RCEDIT_SHA256: '3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a'
+        run: |
+          New-Item -ItemType Directory -Force -Path target/tools | Out-Null
+          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -OutFile target/tools/rcedit-x64.exe `
+            "https://github.com/electron/rcedit/releases/download/v$env:RCEDIT_VERSION/rcedit-x64.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 target/tools/rcedit-x64.exe).Hash
+          if ($hash -ne $env:RCEDIT_SHA256) { throw "rcedit-x64.exe has SHA-256 $hash instead of $env:RCEDIT_SHA256" }
 
       - name: Build native image (Windows)
         shell: pwsh
@@ -207,7 +218,7 @@ jobs:
           # native-image produces the exe without an icon or version info; embed the app icon so the
           # binary (and the installer's shortcuts, which reference it) show the PCPanel logo, and the
           # version info whose product name the code signing checks.
-          & packaging/windows/stamp-exe.ps1 -ExePath "$dist/PCPanel.exe" -IconPath packaging/icons/app-icon.ico -Version $env:APP_VERSION
+          & packaging/windows/stamp-exe.ps1 -ExePath "$dist/PCPanel.exe" -IconPath packaging/icons/app-icon.ico -Version $env:APP_VERSION -RcEdit target/tools/rcedit-x64.exe
 
       - name: Warn that the build is unsigned
         if: env.SIGNPATH_ENABLED != 'true'
@@ -220,7 +231,10 @@ jobs:
         shell: pwsh
         run: |
           $sig = Get-AuthenticodeSignature src/main/resources/SndCtrl.dll
-          if ($sig.SignerCertificate) { Write-Host "SndCtrl.dll signature: $($sig.Status) by $($sig.SignerCertificate.Subject)" }
+          if ($sig.SignerCertificate) {
+            Write-Host "SndCtrl.dll signature: $($sig.Status) by $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') { Write-Output "::warning::src/main/resources/SndCtrl.dll is signed, but with a certificate Windows does not accept ($($sig.Status)), such as SignPath's test certificate; rebuild it with the 'Build SndCtrl.dll (Windows)' workflow and the release-signing policy." }
+          }
           else { Write-Output "::warning::src/main/resources/SndCtrl.dll is unsigned; rebuild it with the 'Build SndCtrl.dll (Windows)' workflow and commit the signed DLL." }
 
       - name: Upload PCPanel.exe for signing
@@ -332,8 +346,10 @@ jobs:
             throw "Assembled PCPanel.exe quit check failed: $quitFail"
           }
 
+      # The version on GitHub's Windows image, where this installs nothing. Once the image has a newer one, this
+      # puts the pinned version in its place.
       - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
+        run: choco install innosetup --version 6.7.1 --allow-downgrade --no-progress -y
 
       - name: Build installer
         shell: pwsh
@@ -509,23 +525,16 @@ jobs:
             --lenient /api/audio/devices --lenient /api/audio/applications --lenient /api/audio/selftest \
             --quit-check
 
-      # Cache the bundled kdotool build (Apache-2.0) across runs; the key changes only when
-      # build-kdotool.sh (which pins the crate version + sha256) or the runner image changes (the binary
-      # inherits the build host's glibc), so it is compiled once per pin.
-      - name: Cache kdotool
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pcpanel-kdotool
-          key: kdotool-ubuntu-22.04-${{ hashFiles('packaging/linux/build-kdotool.sh') }}
-
-      # Built here, once, so a failure is loud: the .deb / AppImage steps below only warn when they cannot
-      # bundle it. Also handed to the Flatpak job (linux-native), whose container has no Rust toolchain.
+      # Built here, once a run, so a failure is loud: the .deb / AppImage steps below reuse it and only warn when
+      # they cannot bundle it. Also handed to the Flatpak job (linux-native), whose container has no Rust toolchain.
+      # Not kept in the Actions cache: a build is not reproducible, so a binary from there could not be checked,
+      # and compiling the sha256-pinned crate takes about a minute.
       - name: Build kdotool
         run: |
           sudo apt-get install -y libdbus-1-dev pkg-config
           bash packaging/linux/build-kdotool.sh target/kdotool
 
-      # Downloaded once per pin, same pattern as kdotool (see fetch-appimageupdatetool.sh).
+      # Downloaded once per pin; the script checks the cached file's sha256 too (see fetch-appimageupdatetool.sh).
       - name: Cache appimageupdatetool
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -557,13 +566,21 @@ jobs:
           # for appimagetool-x86_64.AppImage, then update both values below.
           APPIMAGETOOL_VERSION: '1.9.1'
           APPIMAGETOOL_SHA256: 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0'
+          # The runtime is the start of our AppImage, the code that runs first. Without one given, appimagetool
+          # takes whatever type2-runtime's rolling `continuous` release holds. Same refresh recipe.
+          APPIMAGE_RUNTIME_VERSION: '20251108'
+          APPIMAGE_RUNTIME_SHA256: '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d'
         run: |
           # Recommended download for immutable distros: single sandbox-free file.
           curl -fsSL --retry 3 -o appimagetool \
             "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
           echo "${APPIMAGETOOL_SHA256}  appimagetool" | sha256sum -c -
           chmod +x appimagetool
+          curl -fsSL --retry 3 -o appimage-runtime \
+            "https://github.com/AppImage/type2-runtime/releases/download/${APPIMAGE_RUNTIME_VERSION}/runtime-x86_64"
+          echo "${APPIMAGE_RUNTIME_SHA256}  appimage-runtime" | sha256sum -c -
           export APPIMAGETOOL="$PWD/appimagetool"
+          export APPIMAGE_RUNTIME="$PWD/appimage-runtime"
           export APPIMAGE_EXTRACT_AND_RUN=1   # CI runners have no FUSE
           export ARCH=x86_64
           export GLIBC_MAX=2.35               # Ubuntu 22.04, see runs-on
@@ -589,6 +606,7 @@ jobs:
           SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}
         run: |
           export APPIMAGETOOL="$PWD/appimagetool"
+          export APPIMAGE_RUNTIME="$PWD/appimage-runtime"
           export APPIMAGE_EXTRACT_AND_RUN=1
           export ARCH=x86_64
           owner="${GITHUB_REPOSITORY%%/*}"
@@ -647,8 +665,10 @@ jobs:
     # contents: write is for pushing the updated OSTree repo to the gh-pages branch (Flatpak updates).
     permissions:
       contents: write
+    # Pinned by digest, as this container signs and publishes the repository. The tag is only there to read; to
+    # refresh: `skopeo inspect --raw docker://ghcr.io/flathub-infra/flatpak-github-actions:gnome-50 | sha256sum`.
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50@sha256:d1aba0d45e41a49284af12dd09ffa98ca7d884a09ffee90cb7a5ff9cfb12b0d2
       options: --privileged
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

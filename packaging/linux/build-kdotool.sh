@@ -24,9 +24,9 @@
 # Installs <dest-dir>/kdotool (executable) and <dest-dir>/kdotool-LICENSE (Apache-2.0 text).
 #
 # Caching: the built binary + license are cached under ${KDOTOOL_CACHE_DIR:-$HOME/.cache/pcpanel-kdotool}
-# per version and reused on later runs, so it is compiled once until the pin changes. In CI, wrap that
-# directory with actions/cache keyed on this script's hash (and the runner image, since the binary
-# inherits the build host's glibc) so the build happens once per pin.
+# per version and reused on later runs, so it is compiled once until the pin changes. SHA256SUMS beside them holds
+# their hashes and that of the crate they were built from, and a build that does not match it is made anew. That
+# catches a damaged or outdated cache, not one somebody else can write, so CI keeps this folder within one run.
 set -euo pipefail
 
 KDOTOOL_VERSION="0.2.3"
@@ -36,7 +36,14 @@ DEST_DIR="${1:?usage: build-kdotool.sh <dest-dir>}"
 
 cache_dir="${KDOTOOL_CACHE_DIR:-$HOME/.cache/pcpanel-kdotool}/${KDOTOOL_VERSION}"
 
-if [ -x "$cache_dir/kdotool" ] && [ -f "$cache_dir/LICENSE" ]; then
+# Whether the cache holds exactly what an earlier run built from the pinned crate.
+cached() {
+    [ -x "$cache_dir/kdotool" ] && [ -f "$cache_dir/LICENSE" ] && [ -f "$cache_dir/SHA256SUMS" ] || return 1
+    grep -qxF "# crate ${KDOTOOL_CRATE_SHA256}" "$cache_dir/SHA256SUMS" || return 1
+    [ "$(cd "$cache_dir" && sha256sum kdotool LICENSE)" = "$(tail -n +2 "$cache_dir/SHA256SUMS")" ]
+}
+
+if cached; then
     echo ">> kdotool ${KDOTOOL_VERSION}: using cached build"
 else
     crate="kdotool-${KDOTOOL_VERSION}.crate"
@@ -59,6 +66,7 @@ else
     mkdir -p "$cache_dir"
     install -m 0755 "$workdir/target/release/kdotool" "$cache_dir/kdotool"
     install -m 0644 "$src/LICENSE" "$cache_dir/LICENSE"
+    { echo "# crate ${KDOTOOL_CRATE_SHA256}"; (cd "$cache_dir" && sha256sum kdotool LICENSE); } > "$cache_dir/SHA256SUMS"
 fi
 
 mkdir -p "$DEST_DIR"
