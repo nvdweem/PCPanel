@@ -39,7 +39,7 @@ class LinuxAutostartTest {
     @Test
     void aBuildThatCannotBeRegisteredRefusesChanges() {
         var autostart = new LinuxAutostart(dir, Optional.empty());
-        assertEquals(new AutostartStateDto(false, false, false), autostart.state());
+        assertEquals(new AutostartStateDto(false, false), autostart.state());
         assertThrows(Autostart.AutostartException.class, () -> autostart.set(true));
         assertFalse(Files.exists(dir));
     }
@@ -48,7 +48,7 @@ class LinuxAutostartTest {
     void enablingCreatesTheFolderAndStartsTheFlatpakQuietly() throws IOException {
         autostart(FLATPAK).set(true);
         assertTrue(Files.readAllLines(entry).contains("Exec=flatpak run com.getpcpanel.PCPanel quiet"));
-        assertEquals(new AutostartStateDto(true, true, false), autostart(FLATPAK).state());
+        assertEquals(new AutostartStateDto(true, true), autostart(FLATPAK).state());
     }
 
     @Test

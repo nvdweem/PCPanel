@@ -84,6 +84,7 @@ export interface AutostartRequestDto {
 
 export interface AutostartStateDto {
     elevatedTask: boolean;
+    elevatedTaskUnsafe: boolean;
     enabled: boolean;
     supported: boolean;
 }

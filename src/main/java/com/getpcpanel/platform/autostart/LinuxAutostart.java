@@ -75,7 +75,7 @@ public class LinuxAutostart implements Autostart {
     @Override
     public AutostartStateDto state() {
         var enabled = launch.isPresent() && (isActive(dir.resolve(FILE_NAME)) || isActive(dir.resolve(HAND_WRITTEN_NAME)));
-        return new AutostartStateDto(launch.isPresent(), enabled, false);
+        return new AutostartStateDto(launch.isPresent(), enabled);
     }
 
     @Override

@@ -18,7 +18,8 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
  * Shows the first-run welcome dialog or the post-install/update dialog once on startup, based on the
  * backend onboarding hint. Both offer the integrations and how PCPanel starts and opens (the update dialog on Linux also force
  * volume, which only new installations have on, and on GNOME the extension that focus volume needs while it does not run), and explain that the app
- * keeps running in the tray. Starting with Windows is left out: the installer asks for it. Closing the welcome dialog with
+ * keeps running in the tray. Starting with Windows is left out, as the installer asks for it, unless an administrator
+ * startup needs correcting. Closing the welcome dialog with
  * starting at login still off asks about it once more; the update dialog never does. Hosted at the app root so it overlays regardless of route.
  */
 @Component({
@@ -54,6 +55,15 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
                 <div class="startup-sub">Your PCPanel works right away, without opening this app first. It waits in the system tray.</div>
               </div>
               <pc-toggle [value]="startsAtLogin()" (valueChange)="setAutostart($event)"></pc-toggle>
+            </div>
+          }
+          @if (autostart.elevatedTaskUnsafe()) {
+            <div class="startup-row">
+              <div class="startup-text">
+                <div class="startup-label">{{ autostart.label() }}</div>
+                <div class="startup-sub warn">PCPanel starts as administrator from a folder that any program can change, so another program could use it to get administrator rights. To keep starting it as administrator, run the installer again and choose <em>Install for all users</em>.</div>
+              </div>
+              <button class="pc-btn" (click)="autostart.set(true)">Start without administrator rights</button>
             </div>
           }
           @if (platform.os() !== 'mac') {
