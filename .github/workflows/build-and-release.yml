@@ -40,6 +40,10 @@ on:
         description: Skip the macOS builds (the release then has no .dmg)
         type: boolean
         default: false
+      skip-publish:
+        description: Build and sign only, publishing no release and no Flatpak repo (the files are the run's artifacts)
+        type: boolean
+        default: false
 
 # One run per rolling release that a build publishes to, so two runs can never race on the same
 # release: every dev-line ref (main, releases/**) publishes to `latest-snapshot` and therefore shares
@@ -834,7 +838,7 @@ jobs:
       # built and attached as a .flatpak bundle but must not take one of them over.
       - name: Publish Flatpak repo to GitHub Pages
         id: publish
-        if: github.repository == 'nvdweem/PCPanel' && steps.chan.outputs.feedsSharedChannel == 'true'
+        if: github.repository == 'nvdweem/PCPanel' && steps.chan.outputs.feedsSharedChannel == 'true' && !inputs.skip-publish
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -1148,9 +1152,19 @@ jobs:
           fi
           bash packaging/sign-update-manifest.sh dist "$VERSION" "$TAG_NAME" ${MIRROR_TAG:+"$MIRROR_TAG"}
 
+      # A run with skip-publish ends here: the manifest and its signature are artifacts like the installers, and
+      # no release, tag or channel is touched.
+      - name: Store the update manifest
+        if: inputs.skip-publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-manifest
+          path: dist/update-manifest.json*
+          if-no-files-found: warn
+
       # Snapshots only: a stable release keeps its permanent tag, so never delete/recreate it.
       - name: Remove existing pre-release for this branch
-        if: env.IS_RELEASE == 'false'
+        if: env.IS_RELEASE == 'false' && !inputs.skip-publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -1163,7 +1177,7 @@ jobs:
             | xargs -r -I '{}' gh api -X DELETE repos/{owner}/{repo}/releases/{}
 
       - name: Remove previous tag
-        if: env.IS_RELEASE == 'false'
+        if: env.IS_RELEASE == 'false' && !inputs.skip-publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -1178,6 +1192,7 @@ jobs:
           git tag -d "$TAG_NAME" 2>/dev/null || true
 
       - name: Create release
+        if: ${{ !inputs.skip-publish }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WIN_GEN: ${{ needs.buildWindows.outputs.genStatus }}
@@ -1223,6 +1238,7 @@ jobs:
           fi
 
       - name: Upload Release Assets
+        if: ${{ !inputs.skip-publish }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -1241,7 +1257,7 @@ jobs:
       # swapped for the copy that bakes `latest-snapshot` — that is what keeps those users on the channel,
       # so the next development build reaches them instead of stranding them on the stable channel.
       - name: Publish the release to the snapshot channel
-        if: steps.chan.outputs.mirrorToSnapshot == 'true'
+        if: steps.chan.outputs.mirrorToSnapshot == 'true' && !inputs.skip-publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}

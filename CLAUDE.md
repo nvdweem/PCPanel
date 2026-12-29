@@ -114,7 +114,8 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   four CI jobs call it; `CiVersionScriptTest` guards it). Two build kinds, keyed off the ref (see
   `docs/superpowers/specs/2026-07-15-release-versioning-strategy-design.md`):
   - **Snapshots** (manual `workflow_dispatch` of any branch; its `skip-macos` input leaves out the
-    costly macOS jobs, and the release then has no `.dmg`) → a rolling **pre-release**, versioned
+    costly macOS jobs, and the release then has no `.dmg`; `skip-publish` builds and signs but publishes no
+    release and no Flatpak repo, leaving the files and the update manifest as the run's artifacts) → a rolling **pre-release**, versioned
     `<baseversion>.<run>` (e.g. `2.0.89.83`), with `pcpanel.version = <baseversion>-SNAPSHOT`. The
     development line (`main`, `releases/**`) publishes to the shared `latest-snapshot` channel; every
     other branch gets its own self-contained `latest-<branch>` so a test build cannot take a channel
