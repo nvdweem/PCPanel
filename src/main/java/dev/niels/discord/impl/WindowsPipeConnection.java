@@ -60,10 +60,7 @@ final class WindowsPipeConnection implements DiscordIpcConnection {
     public Frame readFrame() throws IOException {
         var head = readFully(8).order(ByteOrder.LITTLE_ENDIAN);
         var opcode = head.getInt(0);
-        var len = head.getInt(4);
-        if (len < 0) {
-            throw new IOException("Negative Discord frame length " + len);
-        }
+        var len = DiscordIpcFraming.checkLength(head.getInt(4));
         var body = readFully(len);
         return new Frame(opcode, body.array());
     }
