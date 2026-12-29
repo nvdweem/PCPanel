@@ -40,21 +40,45 @@ void AudioDevice::RebuildSessions() {
     auto cpSessionManager = Activate(*cpDevice);
     NULLRETURN(cpSessionManager)
 
-    unordered_map<int, list<shared_ptr<AudioSession>>> stale;
+    vector<shared_ptr<AudioSession>> stale;
     {
         std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
-        stale.swap(sessions);
+        for (auto& entry : sessions) {
+            stale.insert(stale.end(), entry.second.begin(), entry.second.end());
+        }
     }
 
-    // The fresh handles reach Java before the stale ones leave it: Java keeps an app's session for as long as one of
-    // its handles is registered, so the session stays in place rather than disappearing and coming back.
+    // The fresh handles are in place before the stale ones go. A volume call in between then finds a stale handle, which
+    // makes it wait for a rebuild and try again, rather than no session at all. And Java keeps an app's session for as
+    // long as one of its handles is registered, so it stays there rather than disappearing and coming back.
     AttachSessions(cpSessionManager);
     JThread thread; // attached once for all of them
-    for (auto& entry : stale) {
-        for (auto& session : entry.second) {
+    for (auto& session : stale) {
+        if (Forget(*session)) { // else it expired meanwhile, which told Java
             TellJavaRemoved(*session);
         }
     }
+}
+
+shared_ptr<AudioSession> AudioDevice::Forget(const AudioSession& session) {
+    std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
+    shared_ptr<AudioSession> forgotten;
+    auto entry = sessions.find(session.GetPid());
+    if (entry == sessions.end()) {
+        return forgotten;
+    }
+    auto& list = entry->second;
+    for (auto it = list.begin(); it != list.end(); ++it) {
+        if (it->get() == &session) {
+            forgotten = std::move(*it);
+            list.erase(it);
+            break;
+        }
+    }
+    if (list.empty()) {
+        sessions.erase(entry);
+    }
+    return forgotten;
 }
 
 void AudioDevice::TellJavaRemoved(const AudioSession& session) {
@@ -116,25 +140,10 @@ void AudioDevice::SetDefault(EDataFlow dataFlow, ERole role) {
 }
 
 void AudioDevice::SessionRemoved(AudioSession& session) {
-    auto pid = session.GetPid();
     shared_ptr<AudioSession> removed;
     {
         std::lock_guard<std::recursive_timed_mutex> lock(g_audioMutex);
-
-        auto entry = sessions.find(pid);
-        if (entry != sessions.end()) {
-            auto& list = entry->second;
-            for (auto it = list.begin(); it != list.end(); ++it) {
-                if (it->get() == &session) {
-                    removed = std::move(*it);
-                    list.erase(it);
-                    break;
-                }
-            }
-            if (list.empty()) {
-                sessions.erase(pid);
-            }
-        }
+        removed = Forget(session);
         if (!removed) {
             // Either still on its way in, where SessionAdded finds this and drops it, or replaced by a rebuild, which
             // told Java already.

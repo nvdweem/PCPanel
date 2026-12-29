@@ -205,6 +205,7 @@ public:
     std::atomic<bool> unregistered{ false };
     std::atomic<DWORD> unregisteredOn{ 0 };
     std::atomic<int> volumeCalls{ 0 };
+    std::atomic<bool> invalidated{ false }; // as Windows leaves a handle when the endpoint's format changes
 
     explicit FakeSession(DWORD pid, HRESULT pidResult = S_OK) : pid(pid), pidResult(pidResult) {}
 
@@ -229,7 +230,13 @@ public:
         }
         return pidResult;
     }
-    HRESULT STDMETHODCALLTYPE SetMasterVolume(float, LPCGUID) override { volumeCalls++; return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetMasterVolume(float, LPCGUID) override {
+        if (invalidated) {
+            return AUDCLNT_E_DEVICE_INVALIDATED;
+        }
+        volumeCalls++;
+        return S_OK;
+    }
     HRESULT STDMETHODCALLTYPE GetMasterVolume(float* level) override { *level = 1; return S_OK; }
     HRESULT STDMETHODCALLTYPE SetMute(BOOL, LPCGUID) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE GetMute(BOOL* muted) override { *muted = FALSE; return S_OK; }
@@ -269,6 +276,7 @@ public:
     CComPtr<IAudioSessionNotification> sessionSink;
     CComPtr<IAudioEndpointVolumeCallback> volumeSink;
     std::atomic<int> sessionSinks{ 0 };
+    std::atomic<int> enumerations{ 0 };
     std::atomic<DWORD> releasedOn{ 0 };
 
     FakeEndpoint(wstring id, wstring name) : id(std::move(id)), name(std::move(name)) {}
@@ -301,6 +309,7 @@ public:
     HRESULT STDMETHODCALLTYPE Commit() override { return E_NOTIMPL; }
     // IAudioSessionManager2
     HRESULT STDMETHODCALLTYPE GetSessionEnumerator(IAudioSessionEnumerator** result) override {
+        enumerations++;
         std::lock_guard<std::mutex> lock(mutex);
         *result = new FakeSessions(sessions);
         (*result)->AddRef();
@@ -414,6 +423,40 @@ static void StaleSessionExpiresAfterARebuild() {
     java::sessions.clear();
 }
 
+// The dial turns while the sessions are being read again: the volume has to reach the session, not fall in between.
+static void VolumeDuringARebuild() {
+    CComPtr<FakeSession> stale(new FakeSession(109));
+    CComPtr<FakeSession> fresh(new FakeSession(109));
+    auto endpoint = Plug(L"fake-10", { stale });
+    stale->invalidated = true;
+    {
+        std::lock_guard<std::mutex> lock(endpoint->mutex);
+        endpoint->sessions = { fresh };
+    }
+    std::atomic<bool> reading{ false };
+    std::atomic<bool> readOn{ false };
+    java::onAddSession = [&](jint) {
+        reading = true;
+        WaitFor([&]() { return readOn.load(); });
+    };
+    ctrl->RebuildSessions(L"fake-10");
+    Check(WaitFor([&]() { return reading.load(); }), "the rebuild is under way");
+    std::atomic<bool> done{ false };
+    std::thread dial([&]() {
+        ctrl->SetProcessVolume(L"fake-10", 109, 0.5f);
+        done = true;
+    });
+    WaitFor([&]() { return done.load(); }, std::chrono::milliseconds(300));
+    readOn = true;
+    dial.join();
+    Check(fresh->volumeCalls == 1, "the volume reaches the fresh session");
+    Check(endpoint->enumerations == 2, "it waited for the rebuild under way, without another one");
+    Check(WaitFor([&]() { return stale->unregistered.load() && java::SessionCount() == 1; }), "Java has the fresh session only");
+    java::onAddSession = nullptr;
+    ctrl->DeviceRemoved(L"fake-10");
+    AwaitRelease(*endpoint);
+}
+
 static void SessionExpires() {
     CComPtr<FakeSession> session(new FakeSession(105));
     auto endpoint = Plug(L"fake-4", { session });
@@ -511,6 +554,7 @@ int main(int argc, char** argv) {
         { "EndpointGoesWhileASessionIsAdded", EndpointGoesWhileASessionIsAdded },
         { "NotificationsAfterTheEndpointWent", NotificationsAfterTheEndpointWent },
         { "StaleSessionExpiresAfterARebuild", StaleSessionExpiresAfterARebuild },
+        { "VolumeDuringARebuild", VolumeDuringARebuild },
         { "SessionExpires", SessionExpires },
         { "SessionExpiresWhileItIsAdded", SessionExpiresWhileItIsAdded },
         { "SessionWithoutAProcessId", SessionWithoutAProcessId },

@@ -33,21 +33,44 @@ public:
         return *worker;
     }
 
-    std::future<void> Post(shared_ptr<AudioDevice> device) {
-        std::promise<void> done;
-        auto result = done.get_future();
+    /**
+     * Asks for a rebuild, or joins the one of this device that is still waiting. A call that ran into a stale handle
+     * also joins the one under way (joinRunning), which replaces that handle: the thread it waits on runs every dial and
+     * button. A disconnected session does not, as what is being read now may be from before it.
+     */
+    std::shared_future<void> Post(shared_ptr<AudioDevice> device, bool joinRunning) {
+        std::shared_future<void> result;
         {
             std::lock_guard<std::mutex> lock(mutex);
-            queue.emplace_back(std::move(device), std::move(done));
+            if (joinRunning && running.device == device) {
+                return running.result;
+            }
+            for (auto& job : queue) {
+                if (job.device == device) {
+                    return job.result;
+                }
+            }
+            queue.emplace_back(std::move(device));
+            result = queue.back().result;
         }
         wake.notify_one();
         return result;
     }
 
 private:
+    struct Job {
+        shared_ptr<AudioDevice> device;
+        std::promise<void> done;
+        std::shared_future<void> result;
+
+        Job() {}
+        explicit Job(shared_ptr<AudioDevice> device) : device(std::move(device)), result(done.get_future()) {}
+    };
+
     std::mutex mutex;
     std::condition_variable wake;
-    std::deque<std::pair<shared_ptr<AudioDevice>, std::promise<void>>> queue;
+    std::deque<Job> queue;
+    Job running; // without a device while there is none
 
     SessionRebuildWorker() {
         std::thread([this]() { Run(); }).detach();
@@ -61,12 +84,16 @@ private:
         for (;;) {
             std::unique_lock<std::mutex> lock(mutex);
             wake.wait(lock, [this]() { return !queue.empty(); });
-            auto job = std::move(queue.front());
+            running = std::move(queue.front());
             queue.pop_front();
             lock.unlock();
 
-            job.first->RebuildSessions();
-            job.second.set_value();
+            running.device->RebuildSessions();
+            running.done.set_value();
+            lock.lock();
+            auto finished = std::move(running); // releases the device after the lock
+            running = Job();
+            lock.unlock();
         }
     }
 };
@@ -110,7 +137,7 @@ void SndCtrl::RebuildSessions(const wstring& deviceId) {
         }
         device = found->second;
     }
-    SessionRebuildWorker::Get().Post(std::move(device));
+    SessionRebuildWorker::Get().Post(std::move(device), false);
 }
 
 template<typename Call> void SndCtrl::ApplyToSessions(const char* what, const wstring& deviceId, Call call) {
@@ -130,7 +157,7 @@ template<typename Call> void SndCtrl::ApplyToSessions(const char* what, const ws
 
     // Re-read without the audio lock, which the rebuild takes itself, and bounded like the lock: this is the thread
     // that runs every dial and button.
-    if (SessionRebuildWorker::Get().Post(device).wait_for(AUDIO_LOCK_TIMEOUT) != std::future_status::ready) {
+    if (SessionRebuildWorker::Get().Post(device, true).wait_for(AUDIO_LOCK_TIMEOUT) != std::future_status::ready) {
         cerr << what << ": re-reading the sessions took too long, skipping" << endl;
         return;
     }
@@ -341,7 +368,7 @@ void SndCtrl::SetFocusVolume(float volume) {
             auto result = entry.second->SetProcessVolume(pid, volume);
             if (result == SessionCall::Invalidated) {
                 // Re-read for the next turn of the dial rather than wait here with the audio lock held.
-                SessionRebuildWorker::Get().Post(entry.second);
+                SessionRebuildWorker::Get().Post(entry.second, true);
             }
             found = result != SessionCall::NotFound || found;
         }

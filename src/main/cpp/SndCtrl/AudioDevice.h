@@ -71,6 +71,8 @@ public:
     virtual void SessionDisconnected(AudioSessionDisconnectReason reason) override;
 private:
     void SessionAdded(CComPtr<IAudioSessionControl> cpSession);
+    // Takes the session out of the map and returns it; empty when it isn't there.
+    shared_ptr<AudioSession> Forget(const AudioSession& session);
     void TellJavaRemoved(const AudioSession& session);
     // Listens for new sessions on the manager and adds the ones already there.
     void AttachSessions(CComPtr<IAudioSessionManager2> cpSessionManager);
