@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { HttpClient } from '@angular/common/http';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { AlertEffect, NotificationAlert } from '../../models/generated/backend.types';
-import { AppPickerComponent, ColorPickerComponent, IconComponent, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, SliderComponent } from '../../ui';
+import { AppFieldComponent, AppPickerComponent, ColorPickerComponent, IconComponent, PickerItem, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, SliderComponent } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { IntegrationDataService } from '../commands/integration-data.service';
 import { ListGroup, ListRow, RowListComponent } from '../commands/row-list.component';
@@ -31,7 +31,7 @@ export function effectOf(alert: NotificationAlert, kind: ConditionKind): AlertEf
   selector: 'pc-condition-card',
   standalone: true,
   imports: [
-    OverlayModule, IconComponent, SelectComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, AppPickerComponent, TemplateInputComponent,
+    OverlayModule, IconComponent, SelectComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, AppFieldComponent, AppPickerComponent, TemplateInputComponent,
     RowListComponent, WhenFieldsComponent, ShowsTextComponent, ShowsLevelComponent, LightTargetComponent,
   ],
   templateUrl: './condition-card.component.html',
@@ -85,11 +85,11 @@ export class ConditionCardComponent {
 
   onWhat(row: ListRow): void { this.pickWhat.emit(row as WhenRow); }
 
-  readonly appOptions = computed<SelectOption<string>[]>(() => {
+  readonly appOptions = computed<PickerItem[]>(() => {
     const alert = this.alert();
-    const apps = this.integrations.knownApps().map(p => ({ value: p.key, label: p.label, icon: p.icon }));
-    if (alert.app && !apps.some(a => a.value.toLowerCase() === alert.app!.toLowerCase())) apps.unshift({ value: alert.app, label: alert.app, icon: undefined });
-    return alert.trigger === 'NOTIFICATION' || alert.trigger === 'TASKBAR_FLASH' ? apps : [{ value: '', label: 'Any app' }, ...apps];
+    const apps = [...this.integrations.knownApps()];
+    if (alert.app && !apps.some(a => a.key.toLowerCase() === alert.app!.toLowerCase())) apps.unshift({ key: alert.app, label: alert.app });
+    return alert.trigger === 'NOTIFICATION' || alert.trigger === 'TASKBAR_FLASH' ? apps : [{ key: '', label: 'Any app' }, ...apps];
   });
   readonly processItems = this.integrations.knownApps;
   refreshProcesses(): void { this.integrations.refreshKnownApps(); }

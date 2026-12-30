@@ -32,8 +32,7 @@
     </div>
     <div class="field">
       <span class="lbl">App</span>
-      <pc-select [block]="true" [options]="appOptions()" [value]="a.app ?? ''" [searchable]="true" [allowCustom]="true" placeholder="Choose an app"
-                 (openChange)="$event && refreshProcesses()" (valueChange)="change.emit({ app: $any($event) || undefined })"></pc-select>
+      <pc-app-field [items]="appOptions()" [value]="a.app ?? ''" (opened)="refreshProcesses()" (valueChange)="change.emit({ app: $event || undefined })"></pc-app-field>
     </div>
     @switch (a.trigger) {
       @case ('NOTIFICATION') {

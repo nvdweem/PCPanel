@@ -1,16 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { SelectComponent, SelectOption } from '../../ui';
+import { AppFieldComponent, SelectComponent, SelectOption } from '../../ui';
 import { ListGroup, ListRow, RowListComponent } from '../commands/row-list.component';
 import { ArgFieldComponent } from './arg-field.component';
 import { WEEK } from './describe-value';
-import { ValueOptionsService } from './value-options.service';
+import { asItems, ValueOptionsService } from './value-options.service';
 import { ArgSpec, Op, SEVERAL, severalOf, WHEN_ROWS, WhenChoice } from './value-rows';
 
 /** What a condition is about, and when it is so: the fields of a condition from the list. */
 @Component({
   selector: 'pc-when-fields',
   standalone: true,
-  imports: [SelectComponent, RowListComponent, ArgFieldComponent],
+  imports: [AppFieldComponent, SelectComponent, RowListComponent, ArgFieldComponent],
   template: `
     @let c = choice();
     <div class="fields">
@@ -30,8 +30,13 @@ import { ArgSpec, Op, SEVERAL, severalOf, WHEN_ROWS, WhenChoice } from './value-
         }
         @case ('oneOf') {
           <div class="field"><span class="lbl">Is</span>
-            <pc-select [block]="true" [options]="values()" [value]="c.value ?? ''" [searchable]="values().length > 8" [allowCustom]="$any(form()).custom"
-                       placeholder="Choose one" (openChange)="$event && refresh()" (valueChange)="patch({ value: $any($event) })"></pc-select></div>
+            @if (ofApps()) {
+              <pc-app-field [items]="appItems()" [value]="c.value ?? ''" (opened)="refresh()" (valueChange)="patch({ value: $event })"></pc-app-field>
+            } @else {
+              <pc-select [block]="true" [options]="values()" [value]="c.value ?? ''" [searchable]="values().length > 8" [allowCustom]="$any(form()).custom"
+                         placeholder="Choose one" (openChange)="$event && refresh()" (valueChange)="patch({ value: $any($event) })"></pc-select>
+            }
+          </div>
         }
         @case ('number') {
           <div class="field"><span class="lbl">Is</span>
@@ -113,6 +118,11 @@ export class WhenFieldsComponent {
     const options = this.names.oneOf(row, args, this.serial());
     return !value || options.some(o => o.value === value) ? options : [{ value, label: value }, ...options];
   });
+  readonly ofApps = computed(() => {
+    const { form } = this.choice().row;
+    return form.kind === 'oneOf' && (form.from === 'apps' || form.from === 'players');
+  });
+  readonly appItems = computed(() => asItems(this.values()));
   readonly unit = computed(() => this.names.unitOf(this.choice()));
   readonly times = computed(() => (this.choice().value ?? '22:00-06:00').split('-'));
   readonly days = computed(() => (this.choice().value ?? '').split(',').filter(Boolean));

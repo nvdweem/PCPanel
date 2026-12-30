@@ -17,6 +17,7 @@ export { SplitButtonComponent } from './split-button/split-button.component';
 export type { MenuItem } from './menu/menu.component';
 export { ModalComponent } from './modal/modal.component';
 export { ColorPickerComponent } from './color-picker/color-picker.component';
+export { AppFieldComponent } from './app-field/app-field.component';
 export { AppPickerComponent } from './app-picker/app-picker.component';
 export type { PickerItem } from './app-picker/app-picker.component';
 export { AutofocusDirective } from './autofocus.directive';

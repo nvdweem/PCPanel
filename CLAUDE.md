@@ -386,6 +386,8 @@ null, `""` or `false`.
 The UI loads nothing from other hosts: its fonts are `public/fonts/` (`fonts.css` and the woff2 files, with their OFL
 licenses), so a new weight or family is added there.
 
+An app is chosen from one list everywhere, `pc-app-picker`: behind `pc-app-field` for one app, behind chips (`pc-app-chips`) for several, never a `pc-select`.
+
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every
 `httpResource` is wrapped in `safeResource` (`services/safe-resource.ts`), because a bare `value()` throws while the

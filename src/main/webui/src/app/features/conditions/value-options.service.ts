@@ -20,6 +20,11 @@ export function appKey(name: string): string {
   return (name.split(/[\\/]/).pop() ?? name).replace(/\.exe$/i, '').toLowerCase();
 }
 
+/** Options as the list of apps takes them. */
+export function asItems(options: SelectOption<string>[]): PickerItem[] {
+  return options.map(o => ({ key: o.value, label: o.label, icon: o.icon, group: o.group }));
+}
+
 /** Each app once, by the name a template has for it. */
 function byName(apps: PickerItem[]): SelectOption<string>[] {
   const seen = new Map<string, SelectOption<string>>();

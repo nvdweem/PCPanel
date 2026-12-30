@@ -16,7 +16,7 @@ import { IntegrationDataService, VoiceMeeterParams } from './integration-data.se
 import { appRefLabel } from './app-ref';
 import { CurveDefinition, HomeAssistantEntityDto } from '../../models/generated/backend.types';
 import {
-  AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, SegmentedComponent, SegmentOption,
+  AppFieldComponent, AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, PickerItem, SegmentedComponent, SegmentOption,
   SelectComponent, SelectOption, SliderComponent, ToggleComponent,
 } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
@@ -37,7 +37,7 @@ type Cmd = Record<string, any>;
   selector: 'pc-command-fields',
   standalone: true,
   // Self-referenced (CommandFieldsComponent) so each stepped-switch band can host a nested action editor.
-  imports: [NgTemplateOutlet, OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent, AppChipsComponent],
+  imports: [NgTemplateOutlet, OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppFieldComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent, AppChipsComponent],
   template: `
     @if (mappingOnly()) {
       @if (command()['dialParams']) {
@@ -310,9 +310,8 @@ type Cmd = Record<string, any>;
               @case ('app') {
                 <div class="field-block">
                   <div class="flabel">App</div>
-                  <pc-select [block]="true" [options]="openTargets()" [value]="val('shortcut') || ''" [allowCustom]="true"
-                             [panelWidth]="360" placeholder="Pick an app"
-                             (openChange)="$event && loadOpenTargets()" (valueChange)="pickApp($event ?? '')"></pc-select>
+                  <pc-app-field [items]="openTargets()" [value]="val('shortcut') || ''" placeholder="Pick an app"
+                                (opened)="loadOpenTargets()" (valueChange)="pickApp($event)"></pc-app-field>
                 </div>
                 <div class="field-block">
                   <div class="flabel">When it already runs</div>
@@ -1176,17 +1175,17 @@ export class CommandFieldsComponent {
 
   // ── Open app, file or website ──────────────────────────────────────────────
   /** What "Open" offers: the installed apps (opened by their shortcut, desktop entry or bundle), then the running ones. */
-  readonly openTargets = computed<SelectOption[]>(() => {
+  readonly openTargets = computed<PickerItem[]>(() => {
     const installed = (this.data.installedApps.value() ?? [])
-      .map(a => ({ value: a.target, label: a.name, icon: a.icon ?? null, group: 'Installed apps' }));
+      .map(a => ({ key: a.target, label: a.name, icon: a.icon ?? null, group: 'Installed apps' }));
     // A running app that is also installed is listed once, under Installed apps.
     const seen = new Set((this.data.installedApps.value() ?? []).map(a => exeName(a.exe)));
-    const running: SelectOption[] = [];
+    const running: PickerItem[] = [];
     for (const p of this.data.processes.value() ?? []) {
       // A Store app's program can't be started directly; it is listed under Installed apps instead.
       if (!p.path || seen.has(exeName(p.path)) || /[\\/]WindowsApps[\\/]/i.test(p.path)) continue;
       seen.add(exeName(p.path));
-      running.push({ value: p.path, label: p.name, icon: p.icon ?? null, group: 'Running apps' });
+      running.push({ key: p.path, label: p.name, icon: p.icon ?? null, group: 'Running apps' });
     }
     running.sort((a, b) => a.label.localeCompare(b.label));
     return [...installed, ...running];
@@ -1227,7 +1226,7 @@ export class CommandFieldsComponent {
 
   private openModeOf(shortcut: string | null | undefined, focus: boolean): OpenMode {
     const target = (shortcut ?? '').trim();
-    if (!target || focus || this.openTargets().some(o => o.value === target) || /\.(exe|lnk|desktop|app)$/i.test(target) || /^shell:AppsFolder\\/i.test(target)) return 'app';
+    if (!target || focus || this.openTargets().some(o => o.key === target) || /\.(exe|lnk|desktop|app)$/i.test(target) || /^shell:AppsFolder\\/i.test(target)) return 'app';
     return /^[a-z][a-z0-9+.-]*:/i.test(target) && !/^[a-z]:[\\/]/i.test(target) || /^www\./i.test(target) ? 'website' : 'file';
   }
 
@@ -1242,7 +1241,7 @@ export class CommandFieldsComponent {
   /** The picked app, by the name people know it by. */
   readonly appName = computed(() => {
     const target = (this.val('shortcut') ?? '').trim();
-    const listed = this.openTargets().find(o => o.value === target);
+    const listed = this.openTargets().find(o => o.key === target);
     if (listed) return listed.label;
     return target ? stripExe(target) : 'the app';
   });
