@@ -28,6 +28,11 @@
 - A condition can also use banks, mutes, playing media, the focused app, running apps, who talks on Discord, sensors, the time and more: describe_templates tells all there is, also of what isn't connected now. A value that isn't there reads as no. a || b, a == 'x' && !b and a > 50 all work.
 - A text left standing as {{ ... }} holds something PCPanel doesn't know; the answer of set_output names it, and that of set_conditions a mistake in a condition.
 
+## The overlay
+
+- The overlay is the on-screen volume display; its look is the same for every control (get_settings, set_settings). The name and icon it shows for one control are in set_control_settings.
+- Try a look with show_overlay and look at the picture before you set it. It shows over any app, so text and bar have to be clear on both the dark and the light background: a background that is nearly solid (F0 as the last two digits) does that.
+
 ## Testing
 
 - test_template tries a text or condition before it is on a control: what it gives now, each value in it, and its mistakes.

@@ -134,7 +134,7 @@ public class SaveService {
      * The configuration of a new installation. What it sets differs from the defaults in {@link Save}, which are what an
      * older save file without the property gets.
      */
-    private static Save firstSave() {
+    public static Save firstSave() {
         var result = new Save();
         result.setAppWindow(true);
         result.setForceVolume(Platform.isLinux());

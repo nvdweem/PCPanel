@@ -57,6 +57,7 @@ import com.getpcpanel.profile.dto.CurveMode;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.LightingConfig.LightingMode;
 import com.getpcpanel.rest.EventBroadcaster;
+import com.getpcpanel.rest.SettingsResource;
 import com.getpcpanel.util.io.FileUtil;
 import com.getpcpanel.util.concurrent.Debouncer;
 import com.getpcpanel.profile.setup.SetupService;
@@ -159,6 +160,12 @@ class AgentEditorTest {
         sut.conditions.inspector = mock(TemplateInspector.class);
         sut.conditions.templates = mock(TemplateService.class);
         when(sut.conditions.templates.preview(any(), any())).thenReturn(new TemplateResult("true", List.of(), null));
+        var settingsResource = new SettingsResource();
+        set(settingsResource, "saveService", saves);
+        sut.settings = new AgentSettings();
+        sut.settings.mapper = MAPPER;
+        sut.settings.saveService = saves;
+        sut.settings.resource = settingsResource;
         sut.mediaPlayback = List::of;
         sut.silence = new AgentSilence();
         sut.silence.saveService = saves;
@@ -215,6 +222,51 @@ class AgentEditorTest {
 
     private static String fails(Executable work) {
         return assertThrows(AgentException.class, work).getMessage();
+    }
+
+    @Test
+    void changesSettingsAsOneStepAndLeavesTheRest() {
+        saves.get().setObsPassword("secret");
+        saves.save();
+        sut.setSettings(AGENT, json("{'overlayBackgroundColor':'#15171CF0','overlayWidth':300,'softTakeoverKnobs':true}"));
+        assertEquals("#15171CF0", saves.get().getOverlayBackgroundColor());
+        assertEquals(300, saves.get().getOverlayWidth());
+        assertTrue(saves.get().isSoftTakeoverKnobs());
+        assertEquals("secret", saves.get().getObsPassword());
+
+        sut.setSettings(AGENT, json("{'overlayWidth':null,'overlayShowNumber':null}"));
+        assertEquals(340, saves.get().getOverlayWidth());
+        assertTrue(saves.get().isOverlayShowNumber(), "as in a new installation");
+        sut.undo();
+        assertEquals(300, saves.get().getOverlayWidth());
+        sut.undo();
+        assertFalse(saves.get().isSoftTakeoverKnobs());
+    }
+
+    @Test
+    void refusesSettingsThatAreTheUsersOrWrong() {
+        for (var name : List.of("autoUpdate", "windowTitles", "obsPassword", "voicemeeterPath", "oscEnabled", "mqtt", "homeAssistantServers")) {
+            assertTrue(fails(() -> sut.setSettings(AGENT, json("{'overlayWidth':200,'" + name + "':true}"))).contains("only for the user"), name);
+        }
+        assertEquals(340, saves.get().getOverlayWidth(), "nothing of it was changed");
+        assertTrue(fails(() -> sut.setSettings(AGENT, json("{'overlayWidth':5}"))).contains("120"));
+        assertTrue(fails(() -> sut.setSettings(AGENT, json("{'overlayTextColor':'red'}"))).contains("color"));
+        assertTrue(fails(() -> sut.setSettings(AGENT, json("{'devices':{}}"))).contains("no field"));
+        assertTrue(fails(() -> sut.setSettings(AGENT, json("{}"))).contains("at least one"));
+    }
+
+    @Test
+    void aFocusRuleThatRunsSomethingWaitsForTheUser() {
+        var plain = "{'sources':['steam.exe'],'targets':[{'command':" + VOLUME + "}],'includeSource':true}";
+        assertNull(sut.setSettings(AGENT, json("{'focusVolumeOverrides':[" + plain + "]}")).request());
+        assertEquals(1, saves.get().getFocusVolumeOverrides().size());
+
+        var web = "{'sources':['game.exe'],'targets':[{'command':{'_type':'output.http-request','url':'http://example.com/{{ value }}'}}]}";
+        var asked = sut.setSettings(AGENT, json("{'focusVolumeOverrides':[" + plain + "," + web + "]}"));
+        assertEquals(1, saves.get().getFocusVolumeOverrides().size(), "not before the user agreed");
+        assertTrue(requests.waiting().getFirst().details().getFirst().contains("example.com"));
+        requests.answer(asked.request(), new AgentRequests.Answer(true, false, false, false));
+        assertEquals(2, saves.get().getFocusVolumeOverrides().size());
     }
 
     @Test

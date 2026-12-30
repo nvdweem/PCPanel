@@ -38,6 +38,8 @@ public class ActionCatalog {
     static final String TURNING = "dialParams";
     private static final String TYPE = Command.TYPE_PROPERTY;
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
+    /** With how solid it is, as the overlay reads it. */
+    private static final Pattern ALPHA_COLOR = Pattern.compile("#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?|rgba?\\((?:\\s*\\d{1,3}\\s*,){2}\\s*\\d{1,3}\\s*(?:,\\s*(?:0|1|[01]?\\.\\d{1,6})\\s*)?\\)");
     private static final int MAX_TEXT = 10_000;
     private static final int MAX_LIST = 100;
     private static final int MAX_DEPTH = 4;
@@ -203,6 +205,8 @@ public class ActionCatalog {
                     where + " is one of " + String.join(", ", fieldMap(field.path("options")).keySet()));
             case "color" -> color(value, where);
             case "colors" -> list(value, where).forEach(v -> color(v, where));
+            case "alphaColor" -> must(value.isString() && ALPHA_COLOR.matcher(value.asString("")).matches(), where + " is a color such as #FF8800, or #FF8800CC to see through it a little");
+            case "focusRules" -> list(value, where).forEach(rule -> focusRule(rule, where, depth));
             case "byte" -> must(value.isInt() && value.asInt(0) >= 0 && value.asInt(0) <= 255, where + " is a whole number from 0 to 255");
             case "control" -> must(value.isString() || value.isInt() && value.asInt(0) == -1, where + " is a control's id, or -1 for the control the action is on");
             case "actions" -> actions(value, "turn".equals(field.path("slot").asString("")) ? CommandKind.dial : CommandKind.button, where, depth);
@@ -216,6 +220,19 @@ public class ActionCatalog {
                     where + ": kind is OUTPUT, INPUT, APP or ANY_APP"));
             default -> throw new IllegalStateException("Unknown kind of field at " + where);
         }
+    }
+
+    /** Checks a rule for focus volume: while one of its apps is in front, the actions it has as targets get the level. */
+    private void focusRule(JsonNode rule, String where, int depth) {
+        must(rule.isObject(), where + ": a rule is an object with sources, targets and includeSource");
+        rule.propertyNames().forEach(name -> must(List.of("sources", "targets", "includeSource").contains(name), where + ": a rule has sources, targets and includeSource only"));
+        list(rule.path("sources"), where + ".sources").forEach(app -> text(app, where + ".sources"));
+        must(!rule.path("sources").isEmpty(), where + ": a rule names at least one app in sources");
+        list(rule.path("targets"), where + ".targets").forEach(target -> {
+            must(target.isObject() && target.size() == 1 && target.has("command"), where + ".targets: each is {\"command\": an action for turning}");
+            complete(target.get("command"), CommandKind.dial, depth + 1);
+        });
+        must(!rule.has("includeSource") || rule.get("includeSource").isBoolean(), where + ".includeSource is true or false");
     }
 
     /** Checks a slot's or a nested list of actions: an object of {@code commands} and {@code type}. */

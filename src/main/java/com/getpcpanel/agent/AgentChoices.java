@@ -20,6 +20,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.volume.OverlayResource;
 import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.commands.curve.CurveService;
@@ -74,7 +75,7 @@ public class AgentChoices {
     /** What there is to list; a field's {@code choices} names one. */
     public enum Source {
         apps, audioDevices, outputDevices, inputDevices, profiles, banks, curves, templateVariables, homeAssistantServers, waveLink, streamDeck,
-        displays, brightnessDisplays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels
+        displays, brightnessDisplays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels, fonts
     }
 
     /** What of a choice is about this moment rather than what there is to choose. */
@@ -109,6 +110,7 @@ public class AgentChoices {
     @Inject HomeAssistantResource homeAssistant;
     @Inject StreamDeckResource streamDeck;
     @Inject DisplayResource displays;
+    @Inject OverlayResource overlay;
     @Inject SensorResource sensors;
     @Inject TemplateResource templates;
     @Inject AgentDoor door;
@@ -130,6 +132,7 @@ public class AgentChoices {
             case waveLink -> waveLink.listAllDevices();
             case streamDeck -> streamDeck.deck();
             case displays -> displays.list();
+            case fonts -> overlay.fonts();
             case brightnessDisplays -> displays.brightness();
             case sensors -> sensors.list();
             case notificationSenders -> alerts.notificationSources();

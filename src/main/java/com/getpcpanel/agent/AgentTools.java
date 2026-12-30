@@ -80,6 +80,7 @@ public class AgentTools {
     @Inject AgentChoices choices;
     @Inject AgentLighting lighting;
     @Inject AgentConditions conditions;
+    @Inject AgentSettings settings;
     @Inject AgentTemplates templates;
     @Inject AgentMidi midi;
     @Inject AgentSimulator simulator;
@@ -344,17 +345,18 @@ public class AgentTools {
 
     /** The groups of settings that aren't an action's. */
     public enum Settings {
-        controlSettings, output, conditions, lighting
+        controlSettings, output, conditions, lighting, appSettings
     }
 
     @Tool(name = "describe_settings", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
-            description = "The fields for set_control_settings (controlSettings), set_output (output), set_conditions (conditions) or set_lighting (lighting).")
-    ToolResponse describeSettings(@ToolArg(description = "controlSettings, output, conditions or lighting") Settings of) {
+            description = "The fields for set_control_settings (controlSettings), set_output (output), set_conditions (conditions), set_lighting (lighting) or set_settings (appSettings).")
+    ToolResponse describeSettings(@ToolArg(description = "controlSettings, output, conditions, lighting or appSettings") Settings of) {
         return answer(agent -> {
             var catalog = editor.catalog();
             return switch (of) {
                 case controlSettings -> catalog.group("settings");
                 case output -> catalog.group("output");
+                case appSettings -> catalog.group(AgentSettings.GROUP);
                 case conditions -> mapper.createObjectNode().<ObjectNode>set("each line", mapper.valueToTree(catalog.group("condition")))
                                          .set("show", mapper.valueToTree(catalog.group("conditionsShow")));
                 case lighting -> {
@@ -644,6 +646,26 @@ public class AgentTools {
     ToolResponse setLighting(@ToolArg(description = "The settings to change") Map<String, Object> lighting,
             @ToolArg(description = DEVICE, required = false) String device, @ToolArg(description = PROFILE, required = false) String profile) {
         return answer(agent -> editor.setLighting(device, profile, object(lighting)));
+    }
+
+    @Tool(name = "get_settings", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "The settings of PCPanel itself, for every device and profile: the overlay (the on-screen volume display), how controls and volumes behave, and more. onlyTheUser is what you can't see or change.")
+    ToolResponse getSettings() {
+        return answer(agent -> mapper.createObjectNode().<ObjectNode>set("settings", editor.text().show(settings.now(editor.catalog())))
+                                     .set("onlyTheUser", mapper.valueToTree(AgentSettings.onlyTheUser())));
+    }
+
+    @Tool(name = "set_settings", description = "Changes settings of PCPanel itself (describe_settings appSettings), such as the overlay's look; what you don't name stays as it is. Null puts a setting back to its default. "
+                                              + "For the overlay's look, try it with show_overlay first.")
+    ToolResponse setSettings(@ToolArg(description = "The settings to change") Map<String, Object> settings) {
+        return answer(agent -> editor.setSettings(agent, object(settings)));
+    }
+
+    @Tool(name = "show_overlay", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false),
+            description = "A picture of the overlay with an example in it, at twice its size, on a dark and on a light background. With settings it shows how it would look with those, without changing anything.")
+    ToolResponse showOverlay(@ToolArg(description = "The overlay settings to try, as in set_settings", required = false) Map<String, Object> settings) {
+        return answer(agent -> ToolResponse.success(
+                new ImageContent(Base64.getEncoder().encodeToString(this.settings.overlay(editor.catalog(), object(settings))), "image/png")));
     }
 
     @Tool(name = "save_curve", description = "Adds a response curve to the library, or changes the one with this id for every control using it. list_choices curves gives them.")

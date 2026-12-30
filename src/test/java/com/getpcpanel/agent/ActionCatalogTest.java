@@ -229,7 +229,7 @@ class ActionCatalogTest {
     void everyChoiceSourceExists() {
         var sources = new TreeSet<String>();
         collect(MAPPER.valueToTree(Map.of("a", CATALOG.actions().keySet().stream().map(CATALOG::fieldsOf).toList(),
-                "b", List.of(CATALOG.group("settings"), CATALOG.group("lighting"), CATALOG.group("sensor"), CATALOG.group("condition")))), sources);
+                "b", List.of(CATALOG.group("settings"), CATALOG.group("lighting"), CATALOG.group("sensor"), CATALOG.group("condition"), CATALOG.group(AgentSettings.GROUP)))), sources);
         for (var source : sources) {
             AgentChoices.Source.valueOf(source);
         }

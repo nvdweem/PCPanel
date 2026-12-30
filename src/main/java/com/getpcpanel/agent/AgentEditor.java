@@ -109,6 +109,7 @@ public class AgentEditor {
     @Inject AgentRequests requests;
     @Inject AgentLighting lighting;
     @Inject AgentConditions conditions;
+    @Inject AgentSettings settings;
     @Inject AgentSilence silence;
     @Inject MediaPlayback mediaPlayback;
     @Inject CommandDispatcher dispatcher;
@@ -798,6 +799,32 @@ public class AgentEditor {
             }
             return "Changed the lights of profile " + place.profile().getName();
         });
+    }
+
+    /** Changes settings of PCPanel itself. A rule for focus volume that runs things on this PC waits for the user. */
+    public Change setSettings(String agent, ObjectNode patch) {
+        synchronized (this) {
+            var next = settings.checked(catalog, patch);
+            var rules = settings.now(catalog).path(AgentSettings.FOCUS_RULES);
+            must(!next.has(AgentSettings.FOCUS_RULES) || text.show(rules).findValue(ActionText.HIDDEN) == null,
+                    "A rule in " + AgentSettings.FOCUS_RULES + " holds a password or key you don't see, so only the user can change the rules, in PCPanel");
+            var names = String.join(", ", next.propertyNames());
+            Supplier<Change> apply = () -> changing(() -> {
+                settings.save(next);
+                settingsChanged.fire(new AgentChangedSettingsEvent());
+                return "Changed " + names;
+            });
+            var runs = next.has(AgentSettings.FOCUS_RULES) ? text.addedRuns(rules, next.get(AgentSettings.FOCUS_RULES)) : List.<String>of();
+            if (runs.isEmpty()) {
+                return apply.get();
+            }
+            return new Change(ASKED, requests.hold(agent, door.agentId(), "Change " + names, runs.stream().map(run -> "Focus volume rule: " + run).toList(), () -> {
+                synchronized (this) {
+                    must(settings.now(catalog).path(AgentSettings.FOCUS_RULES).equals(rules), "The rules changed meanwhile, so nothing was done");
+                    return apply.get().result();
+                }
+            }));
+        }
     }
 
     /** Adds a curve to the library, or changes the one of that id for every control using it. */

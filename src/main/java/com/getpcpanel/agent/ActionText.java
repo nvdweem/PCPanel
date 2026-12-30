@@ -62,6 +62,13 @@ public class ActionText {
         return copy;
     }
 
+    /** What an agent sees of stored {@code actions} that belong to no device. */
+    JsonNode show(JsonNode actions) {
+        var copy = actions.deepCopy();
+        tidy(copy);
+        return copy;
+    }
+
     private void tidy(JsonNode node) {
         if (node instanceof ObjectNode object && object.has(TYPE)) {
             object.remove(NOT_FIELDS);
