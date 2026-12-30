@@ -128,6 +128,9 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
         } else {
             var x = context.dial().getValue(this, 0f, 1f); // normalized 0..1, honoring trim/invert/range
             value = ValueInterpolator.translate(x, min, max, formula);
+            if (!Double.isFinite(value)) {
+                return; // the formula has no outcome at this position
+            }
         }
         var yaml = Templates.renderValue(action, TemplateContext.current(), value);
         // A moving dial fires a stream of events; the throttle (configurable on the HA settings page)

@@ -3,6 +3,10 @@ package com.getpcpanel.integration.program;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.io.File;
 import java.util.List;
@@ -10,9 +14,28 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.integration.program.IPlatformCommand.WindowsPlatformCommand;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
+import com.getpcpanel.util.os.ProcessHelper;
 import com.getpcpanel.util.os.WindowsTools;
 
 class WindowsPlatformCommandTest {
+
+    @Test
+    void endsTheFocusedAppButNotPCPanelItself() throws Exception {
+        var sndCtrl = mock(ISndCtrl.class);
+        var processes = mock(ProcessHelper.class);
+        var sut = new WindowsPlatformCommand(sndCtrl, processes);
+
+        when(sndCtrl.getFocusApplication()).thenReturn(ProcessHandle.current().info().command().orElseThrow());
+        sut.kill(IPlatformCommand.FOCUS);
+        when(sndCtrl.getFocusApplication()).thenReturn(null); // nothing in front
+        sut.kill(IPlatformCommand.FOCUS);
+        verifyNoInteractions(processes);
+
+        when(sndCtrl.getFocusApplication()).thenReturn("game.exe");
+        sut.kill(IPlatformCommand.FOCUS);
+        verify(processes).launch(WindowsTools.path("taskkill.exe"), "/IM", "game.exe", "/F");
+    }
 
     @Test
     void realExecutablesLaunchWithoutAShell() {

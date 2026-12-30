@@ -110,6 +110,8 @@
 - Fixed **OSC** staying silent until a restart when the address of a target could not be found at startup, for example before the network was up.
 - Fixed **losing your settings** when the PC crashes, loses power or runs out of disk space while PCPanel saves them.
 - Fixed **push-to-talk staying on** when the device is unplugged while the button is held: its *On release* actions now run then.
+- *End program* on the focused app no longer closes PCPanel when its own window is in front.
+- A **formula** without an outcome at a position, such as `log(x)` at 0, no longer sends `NaN` or `Infinity`; nothing is sent there.
 - One bad message from a device or a connected app no longer stops a panel's input or uses up memory.
 
 ## [2.6.0]

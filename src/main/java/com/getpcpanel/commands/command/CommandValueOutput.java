@@ -59,14 +59,22 @@ public abstract class CommandValueOutput extends Command implements DialAction, 
             return;
         }
         // A moving dial fires a stream of events, so the dial path is rate-limitable (immediate = false).
-        send(ValueInterpolator.translate(context.dial().getValue(this, 0f, 1f), min, max, formula), false);
+        translateAndSend(context.dial().getValue(this, 0f, 1f), false);
     }
 
     @Override
     public void execute() {
         // A button has no dial position; resolve at full scale so {{ value }} renders the configured max,
         // and fire immediately (a single press should not be debounced).
-        send(ValueInterpolator.translate(1d, min, max, formula), true);
+        translateAndSend(1d, true);
+    }
+
+    /** Sends nothing at a position where the formula has no outcome. */
+    private void translateAndSend(double position, boolean immediate) {
+        var value = ValueInterpolator.translate(position, min, max, formula);
+        if (Double.isFinite(value)) {
+            send(value, immediate);
+        }
     }
 
     /**

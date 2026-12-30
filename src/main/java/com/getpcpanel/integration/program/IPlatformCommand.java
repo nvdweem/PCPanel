@@ -25,6 +25,7 @@ import jakarta.inject.Inject;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.platform.process.LinuxProcessHelper;
 import com.getpcpanel.platform.process.OsxProcessHelper;
+import com.getpcpanel.platform.process.OwnProcess;
 import com.getpcpanel.platform.process.RunningApps;
 import com.getpcpanel.platform.process.WebApps;
 import com.getpcpanel.util.LogSafe;
@@ -67,6 +68,7 @@ public abstract class IPlatformCommand {
     /** Opens a website, folder or document in the app the desktop has for it. */
     public abstract void open(String target);
 
+    /** Ends the program called {@code process}, or with {@link #FOCUS} the one in front, unless that is PCPanel itself. */
     public abstract void kill(String process);
 
     /** Whether {@code file} is a program to run rather than a document to open. */
@@ -166,7 +168,7 @@ public abstract class IPlatformCommand {
             }
             try {
                 // the programs are the host's, so the Flatpak has the host end them
-                var pids = (FOCUS.equals(process) ? Stream.of((long) processHelper.getActiveProcessPid()) : RunningApps.pidsOf(process, processHelper.programs()).stream())
+                var pids = (FOCUS.equals(process) ? focusedPid() : RunningApps.pidsOf(process, processHelper.programs()).stream())
                         .filter(pid -> pid > 0).map(String::valueOf).toList();
                 if (!pids.isEmpty()) {
                     processes.launch(FlatpakHost.command(StreamEx.of("kill").append(pids).toArray(String.class)));
@@ -174,6 +176,15 @@ public abstract class IPlatformCommand {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
+        }
+
+        private Stream<Long> focusedPid() {
+            return processHelper.getActiveWindow().filter(w -> !isOwnWindow(w)).map(w -> (long) w.pid()).stream();
+        }
+
+        /** In the Flatpak the window's pid is one of the host's, which says nothing in here; its app id does. */
+        private static boolean isOwnWindow(LinuxProcessHelper.ActiveWindow window) {
+            return FlatpakHost.inSandbox() ? System.getenv("FLATPAK_ID").equals(window.flatpakAppId()) : OwnProcess.isPid(window.pid());
         }
     }
 
@@ -218,7 +229,7 @@ public abstract class IPlatformCommand {
         public void kill(String process) {
             if (FOCUS.equals(process)) {
                 var app = processHelper.getFrontmostApp();
-                if (app != null) {
+                if (app != null && !OwnProcess.isPid(app.pid())) {
                     try {
                         processes.launch("/bin/kill", String.valueOf(app.pid()));
                     } catch (IOException e) {
@@ -303,7 +314,11 @@ public abstract class IPlatformCommand {
 
         @Override
         public void kill(String process) {
-            var toKill = stripFile(FOCUS.equals(process) ? sndCtrl.getFocusApplication() : StringUtils.appendIfMissingIgnoreCase(process, ".exe"));
+            var focused = FOCUS.equals(process) ? sndCtrl.getFocusApplication() : null;
+            if (FOCUS.equals(process) && (StringUtils.isBlank(focused) || OwnProcess.isExecutable(focused))) {
+                return;
+            }
+            var toKill = stripFile(focused != null ? focused : StringUtils.appendIfMissingIgnoreCase(process, ".exe"));
             try {
                 // taskkill.exe is a real executable — run it directly instead of via cmd.exe.
                 processes.launch(WindowsTools.path("taskkill.exe"), "/IM", toKill, "/F");

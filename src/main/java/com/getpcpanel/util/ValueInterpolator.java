@@ -27,11 +27,16 @@ public final class ValueInterpolator {
     private ValueInterpolator() {
     }
 
-    /** Translate the 0..1 position {@code x} via {@code formula} (variable {@code x}) or linearly between min/max. */
+    /**
+     * Translate the 0..1 position {@code x} via {@code formula} (variable {@code x}) or linearly between min/max. Not a
+     * finite number where the formula has no outcome, such as {@code log(x)} or {@code 1/x} at 0; that is not to be sent.
+     */
     public static double translate(double x, @Nullable Double min, @Nullable Double max, @Nullable String formula) {
         if (StringUtils.isNotBlank(formula)) {
             try {
                 return new ExpressionBuilder(formula).variable("x").build().setVariable("x", x).evaluate();
+            } catch (ArithmeticException e) {
+                return Double.NaN; // a division by zero at this position
             } catch (RuntimeException e) {
                 // Fall through to the linear mapping rather than dropping the action on a typo'd formula.
                 return linear(x, min, max);
