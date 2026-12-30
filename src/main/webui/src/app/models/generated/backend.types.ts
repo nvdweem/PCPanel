@@ -650,12 +650,7 @@ export interface ControlBanks {
 
 export interface CopiedLook {
     kind?: string;
-    knob?: SingleKnobLightingConfig;
     lines: NotificationAlert[];
-    logo?: SingleLogoLightingConfig;
-    output?: OutputSetting;
-    slider?: SingleSliderLightingConfig;
-    sliderLabel?: SingleSliderLabelLightingConfig;
 }
 
 export interface CopyActionsRequest {

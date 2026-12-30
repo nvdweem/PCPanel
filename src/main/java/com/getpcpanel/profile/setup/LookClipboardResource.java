@@ -10,7 +10,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-/** What was last copied of what a control shows, in memory for every window of the UI, apart from the copied actions. */
+/** The conditions and notifications copied last, in memory for every window of the UI, apart from the copied actions. */
 @Path("/api/look-clipboard")
 @ApplicationScoped
 public class LookClipboardResource {

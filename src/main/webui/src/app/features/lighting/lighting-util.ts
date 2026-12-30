@@ -1,4 +1,3 @@
-import type { CopiedColor } from '../conditions/look-clipboard.service';
 import { LightingConfig, SensorLightConfig, SingleSliderLabelLightingConfig, SingleSliderLightingConfig } from '../../models/generated/backend.types';
 
 /** A new sensor light: a 0–100 scale (loads are percentages) from green through yellow to red. */
@@ -37,14 +36,4 @@ export function followingLabel(label: SingleSliderLabelLightingConfig, slider: S
   return slider.mode === 'SENSOR'
     ? { ...label, mode: 'SENSOR', sensor: { ...(slider.sensor ?? SENSOR_LIGHT_DEFAULT) }, followSlider: true }
     : { ...label, mode: 'STATIC', color, followSlider: true };
-}
-
-/** A copied color without what only its own kind of control has: a logo's animations are its color. */
-export function lightOf(color: CopiedColor): Pick<SingleSliderLightingConfig, 'mode' | 'color1' | 'color2' | 'audioLevelSource' | 'sensor'> | null {
-  const { logo } = color;
-  if (logo) {
-    return { mode: logo.mode === 'RAINBOW' || logo.mode === 'BREATH' ? 'STATIC' : logo.mode, color1: logo.color, color2: '#000000', audioLevelSource: logo.audioLevelSource, sensor: logo.sensor };
-  }
-  const c = color.slider ?? color.knob;
-  return c ? { mode: c.mode, color1: c.color1, color2: c.color2, audioLevelSource: c.audioLevelSource, sensor: c.sensor } : null;
 }

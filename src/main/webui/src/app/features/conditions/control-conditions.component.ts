@@ -26,7 +26,7 @@ import { ConditionCardComponent, ConditionKind, effectOf, NOTIFICATION_GROUP } f
 import { describeCondition, describeLevel, describeText, OWN_MUTED } from './describe-value';
 import { followed, followedCondition } from './followed-state';
 import { levelDefault } from './level-default';
-import { CopiedColor, LookClipboardService, NEW_COLOR, Pasted, pastedLook } from './look-clipboard.service';
+import { LookClipboardService, NEW_COLOR, pastedLines } from './look-clipboard.service';
 import { ShownLevel, ShowsLevelComponent } from './shows-level.component';
 import { ShowsTextComponent, TextFallback } from './shows-text.component';
 import { conditionOf, readCondition, startOf, WHEN_ROWS, WhenRow, withoutSigns } from './value-rows';
@@ -107,9 +107,6 @@ export class ControlConditionsComponent {
   /** What a display is about without a text: "Fader". */
   readonly nameOf = input<string>('');
   readonly settingChange = output<Partial<OutputSetting>>();
-  /** For a color: it by itself as it is copied, and a copied one for this control. */
-  readonly ownColor = input<CopiedColor | null>(null);
-  readonly colorPaste = output<CopiedColor>();
 
   readonly limits = safeResource(httpResource<PlatformLimitsDto>(() => '/api/platform/limits'));
   private readonly snap = this.state.snapshotFor(this.serial);
@@ -501,11 +498,12 @@ export class ControlConditionsComponent {
   private readonly clipboard = inject(LookClipboardService);
   private readonly copied = signal<CopiedLook | null>(null);
 
-  /** The control has something to copy: over a light for the whole panel only its notifications. */
-  readonly copyable = computed(() => !this.notificationsOnly() || this.shown('every').length + this.shown('own').length > 0);
+  /** Only lines are copied, as pasting adds them. */
+  readonly copyable = computed(() => this.shown('every').length + this.shown('own').length > 0);
 
-  copyLine(a: NotificationAlert): void { this.copy([this.isDefaultMuted(a) ? this.asCondition(a) : a], false, this.title(a)); }
-  /** "Is muted" by itself is copied as a condition about the same thing, which can be changed where it is pasted. */
+  copyLine(a: NotificationAlert): void { this.copy([a], this.title(a)); }
+  copyAll(): void { this.copy([...this.shown('every'), ...this.shown('own')], 'all conditions and notifications'); }
+  /** "Is muted" of the control's action is copied as a condition about the same thing, which can be changed where it is pasted. */
   private asCondition(a: NotificationAlert): NotificationAlert {
     const d = this.outputDefault();
     const i = this.controlIndex();
@@ -514,15 +512,9 @@ export class ControlConditionsComponent {
       : s?.banks?.[i] ? [] : [...s?.dialData?.[i]?.commands ?? [], ...s?.buttonData?.[i]?.commands ?? []];
     return { ...a, trigger: 'CONDITION', condition: followedCondition(actions.filter(c => !!c), d?.follows) };
   }
-  copyOtherwise(): void { this.copy([], true, `Otherwise — ${this.otherwiseTitle()}`); }
-  copyAll(): void { this.copy([...this.shown('every'), ...this.shown('own')], !this.notificationsOnly(), 'everything it shows'); }
 
-  private copy(lines: NotificationAlert[], otherwise: boolean, what: string): void {
-    const look: CopiedLook = {
-      kind: this.kind(), lines,
-      ...(!otherwise ? {} : this.kind() === 'color' ? this.ownColor() ?? {} : { output: this.setting() }),
-    };
-    this.clipboard.copy(look).subscribe({
+  private copy(lines: NotificationAlert[], what: string): void {
+    this.clipboard.copy({ kind: this.kind(), lines: lines.map(a => this.isDefaultMuted(a) ? this.asCondition(a) : a) }).subscribe({
       next: () => this.toast.show(`Copied ${what}`, { sub: 'add condition or add notification → From clipboard', kind: 'success' }),
       error: () => this.toast.show('Could not copy', { kind: 'error' }),
     });
@@ -532,19 +524,16 @@ export class ControlConditionsComponent {
     this.clipboard.read().subscribe({ next: look => this.copied.set(look), error: () => this.copied.set(null) });
   }
 
-  private fitting(block: Block): Pasted | null {
+  private fitting(block: Block): NotificationAlert[] {
     const look = this.copied();
-    return look && pastedLook(look, { kind: this.kind(), own: block === 'own', notificationsOnly: this.notificationsOnly(), hasMuted: this.hasMuted() });
+    return look ? pastedLines(look, { kind: this.kind(), own: block === 'own', notificationsOnly: this.notificationsOnly() }) : [];
   }
 
   /** What was copied, on top of the list a block adds from. */
   readonly pasteRows = computed<Record<Block, ListRow[]>>(() => ({ own: this.pasteRow('own'), every: this.pasteRow('every') }));
   private pasteRow(block: Block): ListRow[] {
-    const p = this.fitting(block);
-    const look = this.copied();
-    const parts = p ? [...p.lines.map(a => this.title(a)), ...(p.muted && !p.color && !p.output ? [this.title(p.muted)] : []), ...(p.color || p.output ? [`${p.lines.length ? 'w' : 'W'}hat it shows otherwise`] : [])] : [];
-    const something = !!look && (look.lines.length > 0 || !!(look.output || look.knob || look.slider || look.logo));
-    const description = parts.length ? parts.join(', ') : something ? 'What you copied goes on another kind of control, or under Only this profile' : 'Copy a condition or notification to add it here';
+    const parts = this.fitting(block).map(a => this.title(a));
+    const description = parts.length ? parts.join(', ') : this.copied()?.lines.length ? 'What you copied goes on another kind of control, or under Only this profile' : 'Copy a condition or notification to add it here';
     return [{ key: PASTE, group: PASTE, name: 'From clipboard', words: 'paste copied', description, tooltip: description, icon: 'clipboard', unsupported: !parts.length }];
   }
 
@@ -553,15 +542,9 @@ export class ControlConditionsComponent {
   }
 
   private paste(block: Block): void {
-    const p = this.fitting(block);
-    if (!p) return;
-    const { lines, muted, color, output } = p;
-    this.step(v => {
-      const list = muted ? v[block].map(a => this.isDefaultMuted(a) ? { ...muted, id: a.id } : a) : v[block];
-      return { ...v, [block]: withLines(list, lines) };
-    });
-    if (color) this.colorPaste.emit(color);
-    if (output) this.settingChange.emit({ text: undefined, condition: undefined, level: undefined, levelValue: undefined, audioSource: undefined, ...output });
+    const lines = this.fitting(block);
+    if (!lines.length) return;
+    this.step(v => ({ ...v, [block]: withLines(v[block], lines) }));
     this.expanded.set(lines.length === 1 ? lines[0].id ?? null : null);
   }
 

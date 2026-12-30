@@ -14,8 +14,6 @@
   <div class="adds">
     <pc-row-list variant="chip" triggerLabel="add condition" note="only this profile" [rows]="rows()" [firstGroup]="notificationGroup" [top]="pasteRows().own" (opened)="readClipboard()" (pick)="pick('own', $event)"></pc-row-list>
     <pc-row-list variant="chip" triggerLabel="add notification" note="every profile" [rows]="rows()" [firstGroup]="notificationGroup" [top]="pasteRows().every" (opened)="readClipboard()" (pick)="pick('every', $event)"></pc-row-list>
-    <span class="grow"></span>
-    <button type="button" class="pc-icon-btn" title="Copy all" aria-label="Copy everything this control shows" [disabled]="!copyable()" (click)="copyAll()"><pc-icon name="copy" [size]="16"></pc-icon></button>
   </div>
 } @else {
   <div class="nh">
@@ -25,7 +23,7 @@
       <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon></button>
     @if (dotShown()) { <span #dot class="dot"></span> }
     <span class="grow"></span>
-    <button type="button" class="pc-icon-btn" title="Copy all" aria-label="Copy everything this control shows" [disabled]="!copyable()" (click)="copyAll()"><pc-icon name="copy" [size]="16"></pc-icon></button>
+    <button type="button" class="pc-icon-btn" title="Copy all" aria-label="Copy all conditions and notifications" [disabled]="!copyable()" (click)="copyAll()"><pc-icon name="copy" [size]="16"></pc-icon></button>
     <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="gear" [cdkConnectedOverlayOpen]="showOpen()"
                  [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                  [cdkConnectedOverlayWidth]="340" [cdkConnectedOverlayOffsetY]="6" (backdropClick)="showOpen.set(false)" (detach)="showOpen.set(false)">
@@ -118,7 +116,7 @@
               <span class="grow"></span>
               @if (otherwiseStatus(); as st) { <ng-container [ngTemplateOutlet]="statusTpl" [ngTemplateOutletContext]="{ $implicit: st }"></ng-container> }
               <pc-icon class="chev" [name]="open ? 'chevron-up' : 'chevron-down'" [size]="14"></pc-icon>
-              <button class="copy" title="Copy" aria-label="Copy" (click)="$event.stopPropagation(); copyOtherwise()"><pc-icon name="copy" [size]="14"></pc-icon></button>
+              <span class="no-del"></span>
               <span class="no-del"></span>
             </div>
             @if (open) {
