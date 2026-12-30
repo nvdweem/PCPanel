@@ -72,6 +72,8 @@ class WindowsKeyboard implements Keyboard {
 
     @Inject
     SndCtrlWindows sndCtrl;
+    /** How long a media action waits for the app it is aimed at. */
+    int appCommandTimeoutMs = 1_000;
 
     @Override
     public void executeKeyStroke(String input) {
@@ -194,7 +196,12 @@ class WindowsKeyboard implements Keyboard {
             var wnd = findAppWindow(app);
             if (wnd != null) {
                 log.debug("Media '{}' → {} via WM_APPCOMMAND", button, app);
-                User32.INSTANCE.SendMessage(wnd, WM_APPCOMMAND, new WinDef.WPARAM(0), new WinDef.LPARAM(appCommand(button)));
+                // With a time limit: actions run one at a time, so an app that hangs would hold up every control.
+                var result = User32.INSTANCE.SendMessageTimeout(wnd, WM_APPCOMMAND, new WinDef.WPARAM(0), new WinDef.LPARAM(appCommand(button)),
+                        WinUser.SMTO_ABORTIFHUNG, appCommandTimeoutMs, null);
+                if (result.longValue() == 0) {
+                    log.warn("{} did not answer the media action '{}'", app, button);
+                }
                 return;
             }
         }

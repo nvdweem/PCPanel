@@ -100,6 +100,8 @@
 - (Windows) Programs that PCPanel starts for you, such as apps installed with **Scoop**, also open when PCPanel itself was just started by its installer or an update. If PCPanel always runs as administrator, this works after its next normal start.
 - Fixed **push-to-talk staying on** for a button that also has a double press action: with a short tap, the *On release* actions ran before the press instead of after it.
 - Fixed a **PCPanel that stopped responding until it was plugged in again** after its USB connection failed for a moment: PCPanel now opens it again by itself.
+- (Windows, macOS) Fixed **profiles not switching to the app in front** when the app was picked from the list, and going back to the main profile when you switch between two windows of the same app.
+- (Windows) Fixed **all knobs and buttons waiting** for an app that hangs when a *Media* action is aimed at it.
 - Fixed **Send only on change** keeping a knob or slider from reaching 0% or 100%.
 - One bad message from a device or a connected app no longer stops a panel's input or uses up memory.
 
