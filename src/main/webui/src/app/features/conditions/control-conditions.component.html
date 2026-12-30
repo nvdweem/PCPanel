@@ -144,23 +144,17 @@
       @if (alone && hasMuted()) {
         <div class="halves">
           <div class="field">
-            <div class="field-head"><span class="lbl">Light while {{ followed().subject }} is {{ followed().state }}</span></div>
+            <span class="lbl">Light while {{ followed().subject }} is {{ followed().state }}</span>
             <pc-select [block]="true" [options]="whileOptions" [value]="whileLight()" (valueChange)="setLights($any($event), otherwiseFixed())"></pc-select>
           </div>
           <div class="field">
-            <div class="field-head"><span class="lbl">Otherwise</span>
-              <button type="button" class="write" title="Write it yourself" aria-label="Write it yourself" (click)="write()"><pc-icon name="split" [size]="14"></pc-icon></button>
-            </div>
+            <span class="lbl">Otherwise</span>
             <pc-select [block]="true" [options]="otherwiseOptions" [value]="otherwiseFixed()" (valueChange)="setLights(whileLight(), $any($event))"></pc-select>
           </div>
         </div>
       } @else {
       <div class="field">
-        <div class="field-head"><span class="lbl">Light</span>
-          @if (alone) {
-            <button type="button" class="write" title="Write it yourself" aria-label="Write it yourself" (click)="write()"><pc-icon name="split" [size]="14"></pc-icon></button>
-          }
-        </div>
+        <span class="lbl">Light</span>
         <pc-select [block]="true" [options]="lightOptions()" [value]="lightValue()" (valueChange)="setLight($any($event))"></pc-select>
       </div>
       }

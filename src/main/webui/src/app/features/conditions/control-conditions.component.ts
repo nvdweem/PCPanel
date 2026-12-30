@@ -565,9 +565,6 @@ export class ControlConditionsComponent {
     this.expanded.set(lines.length === 1 ? lines[0].id ?? null : null);
   }
 
-  /** A light's own condition, written from the simple page. */
-  write(): void { this.add('own', WHEN_ROWS.find(r => r.form.kind === 'own' && !r.trigger)!); }
-
   /** Makes a line about something else, keeping what it shows. */
   setWhat(alert: NotificationAlert, row: WhenRow): void {
     this.startWriting.set(row.form.kind === 'own' && !row.trigger ? alert.id ?? null : null);
