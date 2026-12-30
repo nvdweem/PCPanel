@@ -13,8 +13,8 @@ import java.util.OptionalInt;
  * app list is audio sessions only).
  */
 public interface IProcessHelper {
-    /** A program the user runs: its process's name, and the command it was started with. */
-    record RunningProgram(long pid, String name, String command) {
+    /** A program the user runs: its process's name, the command it was started with, and the process that started it. */
+    record RunningProgram(long pid, long parent, String name, String command) {
     }
 
     /** The programs the user runs, oldest first, where the app list only knows those that play sound (Linux); empty elsewhere. */

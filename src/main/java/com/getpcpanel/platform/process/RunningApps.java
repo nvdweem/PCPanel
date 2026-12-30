@@ -2,6 +2,7 @@ package com.getpcpanel.platform.process;
 
 import java.io.File;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -18,6 +19,8 @@ import com.getpcpanel.util.concurrent.AskedReader;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+
+import one.util.streamex.StreamEx;
 
 /**
  * The names of the programs that run, lower case and without {@code .exe}, and the open web apps by their window class
@@ -73,9 +76,14 @@ public class RunningApps {
         return names(programs.stream().flatMap(RunningApps::commandsOf));
     }
 
-    /** The processes of {@code app}, by the same names {@link #isRunning} knows it by. */
+    /**
+     * The processes to end {@code app} by, known by the same names as {@link #isRunning} does: not the ones another process of the app
+     * started. Those end with it, and an app can crash on losing them first, as Chromium does without its GPU process.
+     */
     public static List<Long> pidsOf(String app, Collection<RunningProgram> programs) {
-        return programs.stream().filter(p -> names(commandsOf(p)).contains(key(app))).map(RunningProgram::pid).toList();
+        var parents = StreamEx.of(programs).toMap(RunningProgram::pid, RunningProgram::parent, (a, b) -> a);
+        var pids = StreamEx.of(programs).filter(p -> names(commandsOf(p)).contains(key(app))).map(RunningProgram::pid).toCollection(LinkedHashSet::new);
+        return StreamEx.of(pids).filter(pid -> StreamEx.iterate(parents.get(pid), Objects::nonNull, parents::get).limit(parents.size()).noneMatch(pids::contains)).toList();
     }
 
     private static Stream<String> commandsOf(RunningProgram program) {

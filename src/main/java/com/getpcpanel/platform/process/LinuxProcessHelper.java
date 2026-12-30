@@ -340,7 +340,7 @@ public class LinuxProcessHelper implements IProcessHelper {
     public List<RunningProgram> programs() {
         try {
             return parsePrograms(run(FlatpakHost.command("ps", "-ww", "-u", System.getProperty("user.name"), "--sort=pid", "-o",
-                    "pid:" + PID_WIDTH + "=,comm:" + NAME_WIDTH + "=,args=")).stdout());
+                    "pid:" + PID_WIDTH + "=,ppid:" + PID_WIDTH + "=,comm:" + NAME_WIDTH + "=,args=")).stdout());
         } catch (Exception e) {
             log.debug("Unable to list the running programs", e);
             return List.of();
@@ -358,10 +358,12 @@ public class LinuxProcessHelper implements IProcessHelper {
 
     /** Reads {@code ps}' columns by width, as a process's name can hold spaces. */
     static List<RunningProgram> parsePrograms(List<String> lines) {
+        var name = 2 * (PID_WIDTH + 1);
+        var command = name + NAME_WIDTH + 1;
         return StreamEx.of(lines)
-                       .filter(l -> l.length() > PID_WIDTH + NAME_WIDTH + 2 && NumberUtils.isDigits(l.substring(0, PID_WIDTH).strip()))
-                       .map(l -> new RunningProgram(Long.parseLong(l.substring(0, PID_WIDTH).strip()), l.substring(PID_WIDTH + 1, PID_WIDTH + 1 + NAME_WIDTH).strip(),
-                               l.substring(PID_WIDTH + NAME_WIDTH + 2).strip()))
+                       .filter(l -> l.length() > command && NumberUtils.isDigits(l.substring(0, PID_WIDTH).strip()) && NumberUtils.isDigits(l.substring(PID_WIDTH + 1, name).strip()))
+                       .map(l -> new RunningProgram(Long.parseLong(l.substring(0, PID_WIDTH).strip()), Long.parseLong(l.substring(PID_WIDTH + 1, name).strip()),
+                               l.substring(name, name + NAME_WIDTH).strip(), l.substring(command).strip()))
                        .toList();
     }
 

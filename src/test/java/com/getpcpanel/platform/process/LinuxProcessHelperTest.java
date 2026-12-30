@@ -265,11 +265,11 @@ class LinuxProcessHelperTest {
     @Test
     void readsProgramsByColumnAsNamesCanHoldSpaces() {
         assertEquals(java.util.List.of(
-                new com.getpcpanel.platform.IProcessHelper.RunningProgram(4399, "firefox", "/snap/firefox/8545/firefox"),
-                new com.getpcpanel.platform.IProcessHelper.RunningProgram(6351, "Privileged Cont", "/snap/firefox/8545/firefox -contentproc")),
+                new com.getpcpanel.platform.IProcessHelper.RunningProgram(4399, 1, "firefox", "/snap/firefox/8545/firefox"),
+                new com.getpcpanel.platform.IProcessHelper.RunningProgram(6351, 4399, "Privileged Cont", "/snap/firefox/8545/firefox -contentproc")),
                 LinuxProcessHelper.parsePrograms(java.util.List.of(
-                        "      4399 firefox         /snap/firefox/8545/firefox",
-                        "      6351 Privileged Cont /snap/firefox/8545/firefox -contentproc",
+                        "      4399          1 firefox         /snap/firefox/8545/firefox",
+                        "      6351       4399 Privileged Cont /snap/firefox/8545/firefox -contentproc",
                         "error: something else went wrong here")));
     }
 }

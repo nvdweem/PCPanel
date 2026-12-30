@@ -15,11 +15,11 @@ import com.getpcpanel.platform.IProcessHelper.RunningProgram;
 
 class AgentChoicesTest {
     private static final List<RunningProgram> PROGRAMS = List.of(
-            new RunningProgram(10, "bash", "/bin/bash /snap/other/1/start.sh"),
-            new RunningProgram(20, "idea", "/snap/intellij-idea/181/bin/idea"),
-            new RunningProgram(30, "java", "/snap/intellij-idea/181/jbr/bin/java -x"),
-            new RunningProgram(40, "gnome-text-edit", "/usr/bin/gnome-text-editor --gapplication-service"),
-            new RunningProgram(50, "MainThread", "/usr/lib/code/code"));
+            new RunningProgram(10, 1, "bash", "/bin/bash /snap/other/1/start.sh"),
+            new RunningProgram(20, 1, "idea", "/snap/intellij-idea/181/bin/idea"),
+            new RunningProgram(30, 1, "java", "/snap/intellij-idea/181/jbr/bin/java -x"),
+            new RunningProgram(40, 1, "gnome-text-edit", "/usr/bin/gnome-text-editor --gapplication-service"),
+            new RunningProgram(50, 1, "MainThread", "/usr/lib/code/code"));
 
     @Test
     void findsTheProcessAProgramRunsAs() {

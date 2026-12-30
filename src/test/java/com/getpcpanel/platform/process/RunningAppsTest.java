@@ -24,17 +24,17 @@ class RunningAppsTest {
     void namesAreTheProgramsWithoutPathOrExe() {
         assertEquals("spotify", RunningApps.key("Spotify.EXE"));
         assertEquals(Set.of("spotify", "idea", "java", "gnome-terminal-server"), RunningApps.ofPrograms(List.of(
-                new RunningProgram(1, "spotify", "/snap/spotify/90/usr/share/spotify/spotify --type=main"),
-                new RunningProgram(2, "idea", "/opt/jbr/bin/java -jar x"),
-                new RunningProgram(3, "gnome-terminal-", "/usr/libexec/gnome-terminal-server"))));
+                new RunningProgram(1, 0, "spotify", "/snap/spotify/90/usr/share/spotify/spotify --type=main"),
+                new RunningProgram(2, 0, "idea", "/opt/jbr/bin/java -jar x"),
+                new RunningProgram(3, 0, "gnome-terminal-", "/usr/libexec/gnome-terminal-server"))));
     }
 
     @Test
     void anAppsProcessesAreFoundByItsWholeName() {
         var programs = List.of(
-                new RunningProgram(1, "code", "/usr/share/code/code --type=renderer"),
-                new RunningProgram(2, "codex", "/usr/bin/codex"),
-                new RunningProgram(3, "Code", "/opt/Code.exe"));
+                new RunningProgram(1, 0, "code", "/usr/share/code/code --type=renderer"),
+                new RunningProgram(2, 0, "codex", "/usr/bin/codex"),
+                new RunningProgram(3, 0, "Code", "/opt/Code.exe"));
 
         assertEquals(List.of(1L, 3L), RunningApps.pidsOf("code", programs));
         assertEquals(List.of(), RunningApps.pidsOf("cod", programs));
@@ -65,5 +65,18 @@ class RunningAppsTest {
         assertTrue(sut.runsNow("msedge-eoficlgicibekocmfdomjbfnjmehnhcd-default"));
         assertFalse(sut.runsNow("crx_eoficlgicibekocmfdomjbfnjmehnhcd"));
         verify(helper, never()).programs();
+    }
+
+    @Test
+    void anAppIsEndedByItsMainProcessNotByTheOnesThatStarted() {
+        var programs = List.of(
+                new RunningProgram(10, 1, "teams", "/snap/teams/teams"),
+                new RunningProgram(11, 10, "teams", "/snap/teams/teams --type=zygote"),
+                new RunningProgram(12, 11, "teams", "/snap/teams/teams --type=gpu-process"),
+                new RunningProgram(13, 10, "sh", "/bin/sh helper"),
+                new RunningProgram(14, 13, "teams", "/snap/teams/teams --type=renderer"),
+                new RunningProgram(20, 1, "teams", "/snap/teams/teams --profile=2"));
+
+        assertEquals(List.of(10L, 20L), RunningApps.pidsOf("teams", programs));
     }
 }
