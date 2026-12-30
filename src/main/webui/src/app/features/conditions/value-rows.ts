@@ -242,6 +242,9 @@ export const SHOW_ROWS: ShowRow[] = [
   show('apps', 'n-count', 'Number of notifications', 'How many are waiting', 'bell', 'Notification', 'Number', 'notification.count'),
   show('apps', 'focused', 'Focused app name', 'The app you are working in', 'focus', 'Focused app', 'Name', 'focusApp.name'),
   show('apps', 'time', 'Time', 'Hours and minutes', 'clock', 'Time', '', 'time.clock', [], { words: 'clock' }),
+  show('apps', 'time-seconds', 'Time with seconds', 'Hours, minutes and seconds', 'clock', 'Time', 'With seconds', 'time.clockWithSeconds', [], { words: 'clock' }),
+  show('apps', 'time-digits', 'Time on a display of digits', 'Hours, minutes and seconds at their places', 'clock', 'Time', 'At its places on a display of digits', 'time.digits', [], { words: 'clock seconds timecode segments' }),
+  show('apps', 'weekday', 'Day of the week', 'Such as Sunday', 'calendar', 'Day of the week', '', 'time.weekday'),
   show('apps', 'date', 'Date', 'Day and month', 'calendar', 'Date', '', 'time.date'),
   show('apps', 'sensor', 'Sensor', 'Load, temperature or fan', 'thermometer', 'Sensor', '', 'sensor.reading.get({sensor}).text', [sensor], { notOnMac: true, words: 'cpu gpu memory' }),
 

@@ -1,7 +1,7 @@
 package com.getpcpanel.device.feedback;
 
 import java.time.Instant;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -67,6 +67,7 @@ import com.getpcpanel.rest.model.dto.OutputDefaultDto.By;
 import com.getpcpanel.sleepdetection.PanelsDarkEvent;
 import com.getpcpanel.template.TemplateResult;
 import com.getpcpanel.template.TemplateScope;
+import com.getpcpanel.template.TimeTemplateNamespace;
 import com.getpcpanel.template.TemplateService;
 import com.getpcpanel.util.concurrent.AppThreads;
 
@@ -101,8 +102,6 @@ public class FeedbackService {
     static final long SETTLE_MILLIS = 350;
     /** How often a meter is told its level again. */
     static final long METER_MILLIS = 100;
-    /** The default of a timecode display: the time of day, as the hours, minutes and seconds of a Mackie timecode. */
-    static final String TIME_FORMAT = " %02d%02d%02d   ";
     /** A segment display this short is blank by default, a longer one shows the time. */
     static final int SHORT_SEGMENTS = 3;
     static final String DEFAULT_DISPLAY = "{{ name }}";
@@ -759,8 +758,8 @@ public class FeedbackService {
                 return "";
             }
             if (output.controlKind() == ControlKind.segmentDisplay) {
-                var now = LocalTime.ofInstant(Instant.ofEpochMilli(wallClock.getAsLong()), ZoneId.systemDefault());
-                return TIME_FORMAT.formatted(now.getHour(), now.getMinute(), now.getSecond());
+                // as {{ time.digits }}, which is what the UI goes on from
+                return TimeTemplateNamespace.digits(LocalDateTime.ofInstant(Instant.ofEpochMilli(wallClock.getAsLong()), ZoneId.systemDefault()));
             }
         }
         var control = attachedControl(out).orElse(output.index());

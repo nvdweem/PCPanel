@@ -19,6 +19,10 @@ describe('searching in Insert value', () => {
     expect(found('round')).toContain('round(0)');
   });
 
+  it('finds the parts of the time', () => {
+    expect(found('time')).toEqual(jasmine.arrayContaining(['time.clock', 'time.digits', 'time.hour', 'time.second', "time.pattern.get('HH:mm:ss')"]));
+  });
+
   it('finds nothing without words or a match', () => {
     expect(found(' ')).toEqual([]);
     expect(found('zzqqxx')).toEqual([]);

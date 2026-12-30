@@ -48,6 +48,10 @@ const VALUES: EditorValue[] = (() => {
     { key: 'raw', group: 'pcpanel', title: 'This control', property: 'position, 0–255', icon: 'gauge', code: 'raw', insert: 'raw', kind: 'value' },
     { key: 'muted', group: 'pcpanel', title: 'This control', property: 'muted', icon: 'volume-x', code: 'muted', insert: 'muted', kind: 'value' },
     { key: 'control.label', group: 'pcpanel', title: 'This control', property: 'place on the device', icon: 'sliders', code: 'control.label', insert: 'control.label', kind: 'value' },
+    { key: 'time.hour', group: 'apps', title: 'Time', property: 'hour', icon: 'clock', code: 'time.hour', insert: 'time.hour', kind: 'value' },
+    { key: 'time.minute', group: 'apps', title: 'Time', property: 'minute', icon: 'clock', code: 'time.minute', insert: 'time.minute', kind: 'value' },
+    { key: 'time.second', group: 'apps', title: 'Time', property: 'second', icon: 'clock', code: 'time.second', insert: 'time.second', kind: 'value' },
+    { key: 'time.pattern', group: 'apps', title: 'Time and date', property: 'your own format', icon: 'clock', code: "time.pattern.get('HH:mm:ss')", insert: "time.pattern.get('HH:mm:ss')", kind: 'value' },
     { key: 'bank.control', group: 'pcpanel', title: 'This control', property: 'bank', icon: 'layers', code: 'bank.control', insert: 'bank.control', kind: 'value' },
   );
   const seen = new Set<string>();

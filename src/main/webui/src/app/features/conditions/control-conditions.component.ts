@@ -236,19 +236,21 @@ export class ControlConditionsComponent {
   }
 
   // ── otherwise ─────────────────────────────────────────────────────────────
-  /** What an output shows by itself, in words. */
+  /** What an output shows by itself, in words, and as the template that gives the same. */
   readonly fallback = computed<TextFallback>(() => {
     const d = this.outputDefault();
     const base = { name: 'As in the base layer', description: 'What the base layer shows here' };
     const kind = this.kind();
     if (kind === 'display') {
       const icon: IconName = 'letters';
+      // an action that names what it acts on: the selected Discord member
+      const named = d?.action ? "{{ discord.selected.name ?: '—' }}" : '';
       switch (d?.by) {
         case 'baseLayer': return { ...base, icon };
-        case 'time': return { name: 'Time', description: 'Hours, minutes and seconds', icon: 'clock' };
+        case 'time': return { name: 'Time', description: 'Hours, minutes and seconds', icon: 'clock', text: '{{ time.digits }}' };
         case 'nothing': return { name: 'Nothing', icon };
-        case 'bank': return { name: 'Bank and name', description: 'The active bank, and what it controls', icon, text: '{{ bank.control }}' };
-        default: return { name: this.nameOf() ? `${this.nameOf()} — Name` : 'Name', description: 'What its action controls', icon, text: '{{ name }}' };
+        case 'bank': return { name: 'Bank and name', description: 'The active bank, and what it controls', icon, text: '{{ bank.control }}' + (named && `\n${named}`) };
+        default: return { name: this.nameOf() ? `${this.nameOf()} — Name` : 'Name', description: 'What its action controls', icon, text: named || '{{ name }}' };
       }
     }
     if (kind === 'meter') return { name: this.nameOf() ? `${this.nameOf()} — Sound` : 'Default output — Sound', description: 'What its action controls', icon: 'volume' };
