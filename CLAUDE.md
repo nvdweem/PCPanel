@@ -65,6 +65,8 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   (the app's design tokens). `download/channel.js` picks the release the download buttons and short links give:
   the development build until a stable release of its `PREVIEW` version (3.0) is out, then the latest stable one. `pages.yml` publishes it on a push to `main`, and the Flatpak job republishes it
   with the OSTree repo; both copy the whole folder. The download files themselves stay on GitHub releases.
+  **beta.pcpanel.app** is the same folder built by `packaging/build-beta-site.sh`: Cloudflare Pages runs it on every push to `main`. Its buttons
+  give the newest development build (`BETA` in `channel.js`), a line on top links to the regular site, and it is not indexed.
 - `package` produces a native executable at `target/*-runner` (Linux) / `target/*-runner.exe` (Windows).
 - CI (`.github/workflows/build-and-release.yml`) builds the native image on Windows, Linux and macOS
   (Apple Silicon and Intel) via `mvn -B package -Pnative`, wraps it in installers (Windows Inno Setup

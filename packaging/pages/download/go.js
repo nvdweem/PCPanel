@@ -87,7 +87,7 @@
   function failed() {
     title.textContent = 'Pick your download';
     lead.innerHTML = 'The latest version could not be looked up right now. Every download is on the <a href="/releases/">releases</a> page.';
-    page.insertAdjacentHTML('beforeend', '<div class="next"><a class="btn btn-primary" href="/releases/">Releases</a><a class="btn btn-ghost" href="/">Back to pcpanel.app</a></div>');
+    page.insertAdjacentHTML('beforeend', '<div class="next"><a class="btn btn-primary" href="/releases/">Releases</a><a class="btn btn-ghost" href="/">Back to ' + location.host + '</a></div>');
   }
   if (!t) { failed(); return; }
 
@@ -104,7 +104,7 @@
       page.insertAdjacentHTML('beforeend',
         '<ol class="steps">' + t[2](a.name).map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
         '<div class="next"><a class="btn btn-ghost" href="/releases/#' + encodeURIComponent(rel.tag_name) + '">What\'s new in ' + esc(version) + '</a>' +
-        '<a class="btn btn-ghost" href="/">Back to pcpanel.app</a></div>' +
+        '<a class="btn btn-ghost" href="/">Back to ' + location.host + '</a></div>' +
         '<p class="help">Stuck? ' + (/^(appimage|deb|flatpak)$/.test(target) ? 'See the <a href="/linux/">Linux guide</a>, or ask' : 'Ask') + ' in the <a href="https://github.com/' + REPO + '/discussions">discussions</a>.</p>');
       // The file downloads, so the page stays. ?nodownload shows the page alone, to check it.
       if (!/[?&]nodownload\b/.test(location.search)) location.href = a.browser_download_url;
