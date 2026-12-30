@@ -35,7 +35,7 @@ import { COMMAND_BY_TYPE, CommandDef } from '../../features/commands/command-cat
 import { CurveEditorComponent } from '../../features/curves/curve-editor.component';
 import { CurveGraphComponent } from '../../features/curves/curve-graph.component';
 import { BUILT_IN_DEFAULTS, isBuiltIn } from '../../features/curves/curve.util';
-import { Autosave } from './autosave';
+import { Autosave, withEdits } from './autosave';
 import { OverlayPreviewRenderer, overlayPreviewStyle } from './overlay-preview';
 import { parseHex, rgbToHex } from '../../ui/color-picker/color-utils';
 import { ConfirmService } from '../../ui/confirm/confirm.service';
@@ -186,6 +186,8 @@ export class SettingsComponent {
   /** Edits anywhere on this page that aren't saved yet. */
   readonly dirty = computed(() => this.mainDirty() || this.wavelinkDirty() || this.sonarDirty() || this.discordDirty() || this.agents.dirty());
 
+  /** The settings the edits started from. */
+  private loaded: SettingsDto | undefined;
   private readonly autosave = new Autosave({ dirty: () => this.dirty(), save: () => this.save(), checkpoint: () => this.history.checkpoint() });
 
   /** The overlay as it shows on the screen, drawn by the backend's own renderer. */
@@ -325,8 +327,10 @@ export class SettingsComponent {
       const v = this.settings.value();
       if (!v) return;
       untracked(() => {
-        if (this.local() && this.mainDirty()) return;
-        this.local.set(structuredClone(v));
+        const edited = this.local();
+        // An edit still to be saved stays, on top of what changed elsewhere, such as by an agent.
+        this.local.set(edited && this.mainDirty() ? withEdits(structuredClone(v), this.loaded ?? v, edited) : structuredClone(v));
+        this.loaded = v;
       });
     });
 

@@ -78,3 +78,12 @@ export class Autosave {
     return this.queue = this.busy ? this.queue.then(run, run) : run();
   }
 }
+
+/** `now` with what `edited` has different from `before`. */
+export function withEdits<T extends object>(now: T, before: T, edited: T): T {
+  const result = { ...now };
+  for (const key of Object.keys(edited) as (keyof T)[]) {
+    if (JSON.stringify(edited[key]) !== JSON.stringify(before[key])) result[key] = edited[key];
+  }
+  return result;
+}

@@ -1,4 +1,4 @@
-import { Autosave } from './autosave';
+import { Autosave, withEdits } from './autosave';
 
 describe('Autosave', () => {
   let log: string[];
@@ -71,5 +71,12 @@ describe('Autosave', () => {
     autosave.reset();
     jasmine.clock().tick(1000);
     expect(log).toEqual([]);
+  });
+});
+
+describe('withEdits', () => {
+  it('keeps an edit on top of what changed elsewhere', () => {
+    const before = { width: 1, color: 'red', apps: ['a'] };
+    expect(withEdits({ width: 1, color: 'blue', apps: ['a', 'b'] }, before, { ...before, width: 2 })).toEqual({ width: 2, color: 'blue', apps: ['a', 'b'] });
   });
 });
