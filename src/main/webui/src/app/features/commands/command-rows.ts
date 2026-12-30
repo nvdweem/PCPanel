@@ -289,10 +289,40 @@ export function commandLabel(cmd: Record<string, any> | null | undefined): strin
 // ── search ───────────────────────────────────────────────────────────────────
 const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
+/** Words for the same thing: a row with one of them is found by the others too. */
+const SAME = [
+  'app application program software', 'apps applications programs', 'mute silence', 'volume loudness', 'microphone mic', 'headset headphones earphones',
+  'monitor screen display', 'light lamp', 'shortcut hotkey keystroke keyboard', 'website webpage url link', 'folder directory', 'song track music', 'picture image',
+].map(words => words.split(' '));
+const alike = (words: string[]) => [...words, ...SAME.filter(group => group.some(w => words.includes(w))).flat()];
+
+/** Letters that may be wrong in a typed word of this length. */
+const slips = (length: number) => length < 5 ? 0 : length < 9 ? 1 : 2;
+
+/** Whether `word` starts as `typed` does but for a few wrong, missing, extra or swapped letters, or `typed` is a longer form of it ("opened" for "open"). */
+function nearly(typed: string, word: string): boolean {
+  if (word.length >= 4 && typed.startsWith(word)) return true;
+  const most = slips(typed.length);
+  if (!most || word.length < typed.length - most) return false;
+  let before: number[] = [];
+  let row = Array.from({ length: word.length + 1 }, (_, i) => i);
+  for (let t = 1; t <= typed.length; t++) {
+    const next = [t];
+    for (let w = 1; w <= word.length; w++) {
+      const same = typed[t - 1] === word[w - 1];
+      next[w] = Math.min(row[w] + 1, next[w - 1] + 1, row[w - 1] + (same ? 0 : 1));
+      if (!same && t > 1 && w > 1 && typed[t - 1] === word[w - 2] && typed[t - 2] === word[w - 1]) next[w] = Math.min(next[w], before[w - 2] + 1);
+    }
+    before = row;
+    row = next;
+  }
+  return Math.min(...row) <= most; // the rest of the word is still to be typed
+}
+
 /** How well a row matches: the name holds what was typed as it is, holds its words, or the words are elsewhere in it. */
 enum Match { phrase, name, text }
 
-function matchOf(row: FindableRow, typed: string[]): Match | null {
+function matchOf(row: FindableRow, typed: string[], loosely: boolean): Match | null {
   const nameWords = wordsOf(row.name);
   const name = nameWords.join(' ');
   // A row that stands in for another one is there for its own name.
@@ -300,20 +330,23 @@ function matchOf(row: FindableRow, typed: string[]): Match | null {
   if (name.includes(typed.join(' '))) return Match.phrase;
   if (typed.every(t => name.includes(t))) return Match.name;
   const words = wordsOf(`${row.description ?? ''} ${ROW_GROUPS.find(g => g.id === row.group)?.label ?? ''} ${row.words ?? ''}`);
-  return typed.every(t => name.includes(t) || words.some(w => w.startsWith(t))) ? Match.text : null;
+  const all = alike([...nameWords, ...words]);
+  return typed.every(t => name.includes(t) || all.some(w => w.startsWith(t) || loosely && nearly(t, w))) ? Match.text : null;
 }
 
 /**
  * The rows that match every word typed: anywhere in the name, or at the start of a word of the explanation, the group or
- * the extra words. The group with the best match comes first, and within a group its best matches do.
+ * the extra words, or of a word that means the same. When none do, words that are nearly the ones typed count too. The group with the best match comes first, and within a group its best matches do.
  */
 export function searchRows<T extends FindableRow>(rows: T[], query: string): T[] {
   const typed = wordsOf(query);
   if (!typed.length) return [];
-  const found = rows.flatMap((row, at) => {
-    const match = matchOf(row, typed);
+  const matching = (loosely: boolean) => rows.flatMap((row, at) => {
+    const match = matchOf(row, typed, loosely);
     return match === null ? [] : [{ row, at, match, group: ROW_GROUPS.findIndex(g => g.id === row.group) }];
   });
+  const exact = matching(false);
+  const found = exact.length ? exact : matching(true);
   const replaced = new Set(found.map(f => f.row.replaces).filter(Boolean));
   const shown = found.filter(f => !replaced.has(f.row.key));
   const best = new Map<number, Match>();
