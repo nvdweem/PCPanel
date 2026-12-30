@@ -50,12 +50,14 @@ class OverlayRendererBarTest {
     }
 
     @Test
-    void theKnobRidesOnTheEndOfTheFillAtBothEnds() {
-        var full = bar(100); // centered on the bar's end, x = 190
-        assertEquals(full.getRGB(BAR_X + BAR_WIDTH - 3, MID), full.getRGB(BAR_X + BAR_WIDTH + 3, MID), "half past the end");
+    void theKnobStaysWithinTheBarAtBothEnds() {
+        var full = bar(100); // 14 wide, up to the bar's end at x = 190
+        assertEquals(full.getRGB(BAR_X + BAR_WIDTH - 3, MID), full.getRGB(BAR_X + BAR_WIDTH - 11, MID), "against the end");
+        assertEquals(0, alpha(full.getRGB(BAR_X + BAR_WIDTH + 1, MID)), "nothing past the end");
 
-        var empty = bar(0); // centered on the bar's start, x = 10
-        assertEquals(empty.getRGB(BAR_X - 3, MID), empty.getRGB(BAR_X + 3, MID), "half before the start");
+        var empty = bar(0); // from the bar's start at x = 10
+        assertEquals(empty.getRGB(BAR_X + 3, MID), empty.getRGB(BAR_X + 11, MID), "against the start");
+        assertEquals(0, alpha(empty.getRGB(BAR_X - 2, MID)), "nothing before the start");
     }
 
     @Test

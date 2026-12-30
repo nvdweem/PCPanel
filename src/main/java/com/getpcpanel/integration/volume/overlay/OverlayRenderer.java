@@ -157,11 +157,6 @@ class OverlayRenderer {
         return Math.max(showIcon ? iconSize : 0, textSize + 4);
     }
 
-    /** How far the knob, or the takeover marker, reaches past the bar's ends at 0% and 100%: half its width. */
-    private int knobHalf() {
-        return Math.max((knobSize + 1) / 2, markerShown ? (markerWidth + 1) / 2 : 0);
-    }
-
     /** How far the bar's knob, or the takeover marker, stands out above and below the bar (none when no taller). */
     private int thumbOverhang() {
         var tallest = Math.max(knobSize, markerShown ? markerHeight : 0);
@@ -253,9 +248,7 @@ class OverlayRenderer {
         }
 
         var barY = rowTop + topRow + elementGap;
-        // The knob sits half past the bar's ends at 0% and 100%: shorten the bar by that half, so the knob keeps the padding.
-        var inset = knobHalf();
-        drawBar(g2, pad + inset, barY, w - 2 * (pad + inset));
+        drawBar(g2, pad, barY, w - 2 * pad);
     }
 
     /** [icon] [bar] [percent] on a single row (compact). */
@@ -270,12 +263,8 @@ class OverlayRenderer {
         applyFont(g2);
         var valueWidth = showNumber ? g2.stringWidth("100%") : 0;
         var barEndX = w - pad - (showNumber ? valueWidth + VALUE_GAP : 0);
-        // The knob sits half past the bar's ends at 0% and 100%: shorten the bar by that half, so the knob keeps the
-        // padding, the gap after the icon and the gap before the number.
-        var leftInset = knobHalf();
-        var rightInset = knobHalf();
         var barY = (h - barHeight) / 2;
-        drawBar(g2, x + leftInset, barY, barEndX - rightInset - x - leftInset);
+        drawBar(g2, x, barY, barEndX - x);
 
         if (showNumber) {
             var label = valueLabel();
@@ -295,10 +284,11 @@ class OverlayRenderer {
 
         g2.fillRoundRect(x, y, barWidth, barHeight, barArc, barTrackColor);
 
-        // The fill runs from the bar's left end to its share of the whole bar, in the bar's own outline; the knob is
-        // centered on the fill's end, so at 0% and 100% it sits half past the bar's ends.
-        var fillEnd = x + barWidth * (value / 100f);
-        if (fillEnd > x) {
+        // The knob stays within the bar, whose ends line up with the icon and the number above it. The fill runs from the
+        // bar's left end to the knob's center, in the bar's own outline, and at 100% to the bar's end.
+        var knobAt = along(x, barWidth, knobSize, value);
+        var fillEnd = value == 100 ? x + barWidth : knobAt;
+        if (value > 0) {
             g2.clip(x, y, fillEnd - x, barHeight);
             g2.fillRoundRect(x, y, barWidth, barHeight, barArc, x, 0, scaleColor(bar, 1.15f), fillEnd, 0, scaleColor(bar, 0.82f));
             g2.resetClip();
@@ -306,15 +296,20 @@ class OverlayRenderer {
 
         // The knob: as solid as the bar so the fill does not show through it.
         if (knobSize > 0) {
-            g2.fillCircle(fillEnd - knobSize / 2f, y + (barHeight - knobSize) / 2f, knobSize, withAlpha(scaleColor(bar, 1.35f), alpha(bar)));
+            g2.fillCircle(knobAt - knobSize / 2f, y + (barHeight - knobSize) / 2f, knobSize, withAlpha(scaleColor(bar, 1.35f), alpha(bar)));
         }
 
         // The soft-takeover point: a line centered on the bar, over the knob so it stays visible.
         if (marker >= 0 && markerWidth > 0) {
-            var markX = x + barWidth * (marker / 100f);
+            var markX = Math.clamp(along(x, barWidth, knobSize, marker), x + markerWidth / 2f, Math.max(x + markerWidth / 2f, x + barWidth - markerWidth / 2f));
             var arc = Math.min(markerRounding, Math.min(markerWidth, markerHeight));
             g2.fillRoundRect(markX - markerWidth / 2f, y + (barHeight - markerHeight) / 2f, markerWidth, markerHeight, arc, markerColor);
         }
+    }
+
+    /** Where the center of a knob of {@code size} stands on a bar at {@code percent}. */
+    private static float along(int x, int barWidth, int size, int percent) {
+        return x + size / 2f + Math.max(0, barWidth - size) * (percent / 100f);
     }
 
     private static String ellipsize(Canvas fm, String text, int maxWidth) {

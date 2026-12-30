@@ -46,6 +46,15 @@ class OverlayRendererPaintedTest {
     }
 
     @Test
+    void theKnobStaysWithinTheBar() {
+        for (var percent : new int[]{0, 100}) {
+            var image = bar(percent, 14, 0);
+            assertEquals(0, image.getRGB(BAR_X - 2, MID) >>> 24, "nothing before the start at " + percent + "%");
+            assertEquals(0, image.getRGB(BAR_X + BAR_WIDTH + 1, MID) >>> 24, "nothing past the end at " + percent + "%");
+        }
+    }
+
+    @Test
     void aRoundingLargerThanTheBarIsAHalfCircle() {
         assertEquals(bar(50, 0, 10).getRGB(BAR_X + 1, 11), bar(50, 0, 40).getRGB(BAR_X + 1, 11));
     }
