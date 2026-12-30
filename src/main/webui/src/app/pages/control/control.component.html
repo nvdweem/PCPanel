@@ -15,9 +15,13 @@
     <div class="control-screen">
       <!-- ── Rail: the lighting row and the device (pick another control) ───────────────────────────── -->
       <aside class="rail" #rail>
-        @if (lighting.hasVisualizer() || hasFunctions()) {
+        @if (lighting.hasVisualizer() || hasFunctions() || profileHasBanks()) {
           <div class="rail-row">
-            @if (lighting.hasVisualizer()) { <pc-lighting-bar class="lighting"></pc-lighting-bar> } @else { <span class="lighting"></span> }
+            @if (lighting.hasVisualizer()) {
+              <pc-lighting-bar class="lighting"><pc-bank-order [serial]="s.serial" (activated)="showBank($event)"></pc-bank-order></pc-lighting-bar>
+            } @else {
+              <span class="lighting"><pc-bank-order [serial]="s.serial" (activated)="showBank($event)"></pc-bank-order></span>
+            }
             <pc-function-switch [serial]="s.serial" (pick)="pickFunction($event)"></pc-function-switch>
           </div>
         }

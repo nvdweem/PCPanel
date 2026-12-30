@@ -19,6 +19,7 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.integration.device.BrightnessService;
 import com.getpcpanel.profile.BankService;
+import com.getpcpanel.profile.BankSwitcher;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.BankChangedEvent;
 import com.getpcpanel.profile.LightingChangedToDefaultEvent;
@@ -67,6 +68,7 @@ import one.util.streamex.StreamEx;
 @Consumes(MediaType.APPLICATION_JSON)
 public class DeviceResource {
     @Inject BankService bankService;
+    @Inject BankSwitcher bankSwitcher;
     @Inject EventBroadcaster broadcaster;
     @Inject DeviceHolder deviceHolder;
     @Inject SaveService saveService;
@@ -517,6 +519,17 @@ public class DeviceResource {
         }
 
         return Response.ok().build();
+    }
+
+    /** The body of a bank switch: the bank's name. */
+    public record ActiveBankDto(String name) {
+    }
+
+    /** Makes a bank of the profile in use the active one; 409 when that profile has no such bank or the device isn't connected. */
+    @PUT
+    @Path("/{serial}/active-bank")
+    public Response activateBank(@PathParam("serial") String serial, ActiveBankDto bank) {
+        return Response.status(bankSwitcher.selectNamed(serial, bank.name()) ? Response.Status.OK : Response.Status.CONFLICT).build();
     }
 
     /** The body of a bank rename: the bank's name and the name it gets. */

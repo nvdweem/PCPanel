@@ -182,6 +182,11 @@ export class DeviceService {
     return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/${seg(profile)}/banks/rename`, { from, to });
   }
 
+  /** Makes a bank of the profile in use the active one. */
+  activateBank(serial: string, name: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/${seg(serial)}/active-bank`, { name });
+  }
+
   /** Puts the profile's banks in this order. */
   orderBanks(serial: string, profile: string, order: string[]): Observable<void> {
     return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/${seg(profile)}/banks/order`, order);

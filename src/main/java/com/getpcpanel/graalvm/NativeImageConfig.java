@@ -589,6 +589,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         NotificationShow.class,
         AlertResource.ControlNotificationsDto.class,
         com.getpcpanel.device.rest.DeviceResource.BankRenameDto.class,
+        com.getpcpanel.device.rest.DeviceResource.ActiveBankDto.class,
         // Pushed over the WebSocket as "alerts_lit"; not reached by the REST or Command walks.
         WsAlertsLitEvent.class,
         WsIntegrationStatusEvent.class,

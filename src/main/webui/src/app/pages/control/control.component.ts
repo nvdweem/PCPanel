@@ -17,7 +17,8 @@ import { OutputDefaultDto, OutputSetting, Bank, Command, Commands, ControlBanks,
 import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
 import { TemplateContext, TemplateService } from '../../services/template.service';
 import { safeResource } from '../../services/safe-resource';
-import { activeBankIndex, activeBankName, missingBank } from '../../services/banks';
+import { activeBankIndex, activeBankName, bankOrders, missingBank } from '../../services/banks';
+import { BankOrderComponent } from '../../features/banks/bank-order.component';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
@@ -119,7 +120,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
     ControlConditionsComponent, MeterStyleComponent, FaderOutputComponent,
     PopupFitDirective,
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
-    AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, LightingParamsComponent,
+    AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, BankOrderComponent, LightingParamsComponent,
     MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent, SegmentedComponent,
     FunctionSwitchComponent, AutofocusDirective,
   ],
@@ -222,6 +223,8 @@ export class ControlComponent {
   /** The profile's active bank when this control lacks it, and so runs its first one. */
   readonly bankInstead = computed(() => this.hasBanks() ? missingBank(this.bankNames(), activeBankName(this.snap())) : null);
   readonly bankLiveText = computed(() => this.bankInstead() ? `Runs now, while ${this.bankInstead()} is active` : 'Active now');
+  /** The device's profile has banks: the button above the device lists them. */
+  readonly profileHasBanks = computed(() => bankOrders(this.snap()).length > 0);
   /** The bank chip whose name is being typed. */
   readonly namingBank = signal<number | null>(null);
   readonly addBankOpen = signal(false);
@@ -325,6 +328,9 @@ export class ControlComponent {
     for (const slot of SLOTS) this.bankSlots[slot].set(clone(bank?.[BANK_DATA[slot]]) ?? emptyCommands());
     this.expanded.set(null);
   }
+
+  /** The cards follow a bank made active from the list above the device. */
+  showBank(name: string): void { if (this.hasBanks()) this.selectBank(activeBankIndex(this.bankData(), name)); }
 
   /** "create bank" or "add bank": the profile's banks to pick from, or at once a new bank to name. */
   addBankClicked(): void {

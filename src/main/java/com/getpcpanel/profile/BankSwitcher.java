@@ -48,9 +48,17 @@ public class BankSwitcher {
             case FIRST -> order.getFirst();
             default -> named(serial, profile, order, target);
         };
-        if (name == null) {
-            return null;
-        }
+        return name == null ? null : activate(serial, profile, name);
+    }
+
+    /** Switches the profile to the bank of exactly this name; false when it has none, or the device isn't connected. */
+    public boolean selectNamed(String serial, String bank) {
+        var profile = devices.getDevice(serial).map(Device::currentProfile).orElse(null);
+        var name = profile == null ? null : named(serial, profile, baseLayer.bankOrder(serial, profile), bank);
+        return name != null && activate(serial, profile, name) != null;
+    }
+
+    private String activate(String serial, Profile profile, String name) {
         banks.setActive(serial, profile.getName(), name);
         eventBus.fire(new BankChangedEvent(serial, profile.getName(), name));
         return name;

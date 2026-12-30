@@ -115,4 +115,15 @@ class BankSwitcherTest {
         assertEquals("Music", switcher.baseLayer.activeBankName(SERIAL, discord));
         assertFalse(switcher.isActive(SERIAL, "Game"));
     }
+
+    @Test
+    void aBankIsChosenByExactlyItsName() {
+        assertTrue(switcher.selectNamed(SERIAL, "Music"));
+        assertTrue(switcher.isActive(SERIAL, "Music"));
+        assertEquals(1, fired.size());
+
+        assertFalse(switcher.selectNamed(SERIAL, "next"), "a step is no name");
+        assertFalse(switcher.selectNamed(SERIAL, "Nope"));
+        assertTrue(switcher.isActive(SERIAL, "Music"));
+    }
 }

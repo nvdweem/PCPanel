@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { activeBankName, bankOrders } from '../../services/banks';
@@ -6,7 +6,7 @@ import { DeviceService } from '../../services/device.service';
 import { DeviceStateService } from '../../services/device-state.service';
 import { IconComponent, PopupFitDirective, ToastService } from '../../ui';
 
-/** The button above the device that shows the profile's banks in the order next and previous go through them, to drag into another. */
+/** The button above the device that shows the profile's banks in the order next and previous go through them, to click on for the active one and drag into another order. */
 @Component({
   selector: 'pc-bank-order',
   standalone: true,
@@ -25,7 +25,9 @@ import { IconComponent, PopupFitDirective, ToastService } from '../../ui';
             @if (o.base) { <span class="from">From the base layer, {{ o.profile }}</span> }
             <div class="list" cdkDropList (cdkDropListDropped)="move(o.profile, o.names, $event)">
               @for (name of o.names; track name) {
-                <div class="bank" cdkDrag [cdkDragDisabled]="o.names.length < 2" [class.active]="isActive(name)">
+                <div class="bank" cdkDrag [cdkDragDisabled]="o.names.length < 2" [class.active]="isActive(name)"
+                     [class.still]="!connected()" role="button" tabindex="0" [attr.aria-pressed]="isActive(name)" [attr.aria-disabled]="!connected()"
+                     (cdkDragStarted)="dragged = true" (cdkDragEnded)="dragEnded()" (click)="activate(name)" (keydown.enter)="activate(name)" (keydown.space)="$event.preventDefault(); activate(name)">
                   <span class="no">{{ o.from + $index }}</span>
                   <pc-icon name="grip" [size]="13"></pc-icon>
                   <span class="name" [title]="name">{{ name }}</span>
@@ -34,7 +36,7 @@ import { IconComponent, PopupFitDirective, ToastService } from '../../ui';
               }
             </div>
           }
-          <span class="hint">Next bank goes down this list and previous bank goes up. Drag to change the order.</span>
+          <span class="hint">Click a bank to make it the active one, drag it to change the order. Next bank goes down this list and previous bank goes up.</span>
         </div>
       </ng-template>
     }
@@ -45,9 +47,12 @@ import { IconComponent, PopupFitDirective, ToastService } from '../../ui';
     .list { display: flex; flex-direction: column; gap: 6px; }
     .bank {
       display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: var(--r-md); background: var(--panel);
-      border: 1px solid var(--line); font-size: 13px; color: var(--text-1); cursor: grab;
+      border: 1px solid var(--line); font-size: 13px; color: var(--text-1); cursor: pointer;
     }
-    .bank.cdk-drag-disabled { cursor: default; }
+    .bank:hover:not(.still), .bank:focus-visible { border-color: var(--accent-border-2); outline: none; }
+    .bank.still { cursor: default; }
+    .bank pc-icon { cursor: grab; }
+    .bank.cdk-drag-disabled pc-icon { cursor: inherit; }
     .bank.active { border-color: var(--accent-border-2); background: var(--accent-tint); }
     .bank pc-icon { color: var(--text-3); }
     .no { width: 14px; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--text-3); }
@@ -65,7 +70,11 @@ export class BankOrderComponent {
   private readonly toast = inject(ToastService);
 
   readonly serial = input.required<string>();
+  /** A bank was made the active one here. */
+  readonly activated = output<string>();
   readonly open = signal(false);
+  /** The click that ends a drag chooses nothing. */
+  protected dragged = false;
   private readonly snap = inject(DeviceStateService).snapshotFor(this.serial);
   /** An order just made here, until the device's own shows it. */
   private readonly moved = signal<Record<string, string[]>>({});
@@ -77,6 +86,7 @@ export class BankOrderComponent {
       return shown;
     });
   });
+  readonly connected = computed(() => !!this.snap()?.connected);
   private readonly active = computed(() => activeBankName(this.snap()));
   private readonly arrived = effect(() => { this.snap(); this.moved.set({}); });
 
@@ -86,6 +96,16 @@ export class BankOrderComponent {
   ];
 
   isActive(name: string): boolean { return name.toLowerCase() === this.active()?.toLowerCase(); }
+
+  dragEnded(): void { setTimeout(() => this.dragged = false); }
+
+  activate(name: string): void {
+    if (this.dragged || !this.connected()) return;
+    this.devices.activateBank(this.serial(), name).subscribe({
+      next: () => this.activated.emit(name),
+      error: () => this.toast.show(`Could not switch to ${name}`, { kind: 'error' }),
+    });
+  }
 
   move(profile: string, names: string[], event: CdkDragDrop<unknown>): void {
     if (event.previousIndex === event.currentIndex) return;
