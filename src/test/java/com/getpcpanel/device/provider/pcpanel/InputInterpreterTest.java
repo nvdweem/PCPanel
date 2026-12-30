@@ -200,6 +200,36 @@ class InputInterpreterTest {
         assertEquals(List.of("double", "release"), events.gestures());
     }
 
+    /** Unplugging the device while a button is held ends push-to-talk, once. */
+    @Test
+    void releaseRunsWhenTheDeviceGoesAwayWhileHeld() throws Exception {
+        var events = new CapturingEventBus();
+        var sut = interpreter(profileWithRelease(), events);
+        sut.onButtonPress(new DeviceCommunicationHandler.ButtonPressEvent(SERIAL, BUTTON, true));
+
+        sut.onDisconnected(new DeviceScanner.DeviceDisconnectedEvent("another"));
+        assertEquals(List.of("press"), events.gestures());
+        sut.onDisconnected(new DeviceScanner.DeviceDisconnectedEvent(SERIAL));
+        sut.onDisconnected(new DeviceScanner.DeviceDisconnectedEvent(SERIAL));
+
+        assertEquals(List.of("press", "release"), events.gestures());
+    }
+
+    /** Nothing ran for a press that had yet to become a hold, so unplugging runs nothing either. */
+    @Test
+    void anUndecidedHoldIsDroppedWhenTheDeviceGoesAway() throws Exception {
+        var events = new CapturingEventBus();
+        var profile = profileWithRelease();
+        profile.setHoldButtonData(BUTTON, mute());
+        var sut = interpreter(profile, events);
+        sut.save.get().setHoldInterval(60_000L);
+
+        sut.onButtonPress(new DeviceCommunicationHandler.ButtonPressEvent(SERIAL, BUTTON, true));
+        sut.onDisconnected(new DeviceScanner.DeviceDisconnectedEvent(SERIAL));
+
+        assertEquals(List.of(), events.gestures());
+    }
+
     private static void awaitReleases(CapturingEventBus events, int count) throws InterruptedException {
         var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (events.releases().size() < count && System.nanoTime() < deadline) {

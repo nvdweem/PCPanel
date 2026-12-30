@@ -894,7 +894,8 @@ half an address would drop the password that belongs to it. Every edit goes thro
 setting's name: a change of another setting closes the undo step. `OverlayLookMigration` gives an overlay with the look of 2.6 and older, colors
 and shape apart, the current default; a new default needs its predecessor there.
 
-**Undo / backups (`profile/SaveService`):** every write keeps the previous file text on an in-memory undo stack
+**Undo / backups (`profile/SaveService`):** `SafeFiles.replace` writes the whole file beside the old one and swaps
+them in one step, so a crash never leaves half a file. Every write keeps the previous file text on an in-memory undo stack
 (30 steps), except a write that only changed `currentProfileName`; undo, redo and backup restore all swap the whole
 `Save` and re-fire `DeviceConnectedEvent` for connected devices so each is rebuilt on its new `DeviceSave`.
 `SaveBackups` keeps rolling file snapshots in `${pcpanel.root}/backups`.

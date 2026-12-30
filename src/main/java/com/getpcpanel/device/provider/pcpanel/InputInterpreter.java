@@ -106,6 +106,30 @@ public final class InputInterpreter {
         scheduleEdgeTimer(id, filter);
     }
 
+    /**
+     * A button held while its device goes away never reports coming up, so its release runs here: without it
+     * push-to-talk would stay on. A press still waiting to become a hold is dropped, as nothing of it has run.
+     */
+    public void onDisconnected(@Observes DeviceScanner.DeviceDisconnectedEvent event) {
+        edgeFilters.forEach((id, filter) -> {
+            if (!id.serialNum().equals(event.serialNum())) {
+                return;
+            }
+            debouncer.cancel(new EdgeKey(id));
+            if (filter.disconnect() && !dropUndecidedHold(id)) {
+                doRelease(id.serialNum(), id.button());
+            }
+        });
+    }
+
+    private synchronized boolean dropUndecidedHold(ClickId id) {
+        if (!holdArmed.remove(id)) {
+            return false;
+        }
+        debouncer.cancel(new HoldKey(id));
+        return true;
+    }
+
     private void onEdgeTimer(ClickId id, ButtonDebouncer filter) {
         applyEdges(id, filter.onTimer());
         scheduleEdgeTimer(id, filter);

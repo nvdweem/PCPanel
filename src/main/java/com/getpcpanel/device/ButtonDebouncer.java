@@ -59,6 +59,15 @@ public final class ButtonDebouncer {
         return out;
     }
 
+    /** Ends the window and any press at once, for a button that is gone; @return whether it was down */
+    public synchronized boolean disconnect() {
+        var down = emitted;
+        windowOpen = false;
+        emitted = false;
+        settled = false;
+        return down;
+    }
+
     /** @return the time at which {@link #onTimer()} should run, or {@link #NO_DEADLINE} */
     public synchronized long nextDeadline() {
         return windowOpen ? windowEnd : NO_DEADLINE;

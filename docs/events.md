@@ -34,7 +34,7 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `DeviceScanner.DeviceConnectedEvent` | `DeviceScanner` | `DeviceHolder` |
-| `DeviceScanner.DeviceDisconnectedEvent` | `DeviceScanner` | `DeviceHolder`, `EventBroadcaster` (→ UI) |
+| `DeviceScanner.DeviceDisconnectedEvent` | `DeviceScanner` | `DeviceHolder`, `InputInterpreter` (runs the release of held buttons), `EventBroadcaster` (→ UI) |
 | `DeviceHolder.DeviceFullyConnectedEvent` | `DeviceHolder` | `EventBroadcaster` (→ UI), `MuteColorService`, `MqttDeviceService`, `FeedbackService` (starts its tick once a device can show something) |
 
 ## Profile & configuration

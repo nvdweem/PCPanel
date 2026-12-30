@@ -38,6 +38,7 @@ import com.getpcpanel.profile.dto.SingleSliderLightingConfig;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.util.concurrent.Debouncer;
 import com.getpcpanel.util.io.FileUtil;
+import com.getpcpanel.util.io.SafeFiles;
 import com.getpcpanel.util.tray.win.WinUser32Ext;
 import com.sun.jna.Platform;
 import com.sun.jna.WString;
@@ -396,7 +397,7 @@ public class SaveService {
         oldVersionEncountered = null; // the file is rewritten below in the current format
         save = restored;
         loadFailed = false;
-        FileUtils.writeStringToFile(fileUtil.getFile(saveFileName), fileText(save), Charset.defaultCharset());
+        SafeFiles.replace(fileUtil.getFile(saveFileName).toPath(), fileText(save), Charset.defaultCharset());
         for (var device : List.copyOf(devices.all())) {
             eventBus.fire(new DeviceScanner.DeviceConnectedEvent(device.getSerialNumber(), device.deviceType(), device.descriptor()));
         }
@@ -551,7 +552,7 @@ public class SaveService {
         try {
             var next = fileText(save);
             recordHistory(saveFile, next);
-            FileUtils.writeStringToFile(saveFile, next, Charset.defaultCharset());
+            SafeFiles.replace(saveFile.toPath(), next, Charset.defaultCharset());
             unwritten = false;
             rewriteOnStart = false;
             loadFailed = false; // The file now holds the in-memory state, so save-on-exit can no longer destroy anything
