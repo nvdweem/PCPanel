@@ -71,7 +71,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   `.exe`, Linux `.deb` / AppImage / Flatpak — see `packaging/`, macOS `.dmg`), and publishes a per-branch
   pre-release. Every build blocks publishing when it fails: Windows, Linux (`.deb`/AppImage and Flatpak,
   including its gh-pages repo) and both macOS legs.
-  `rebuild-macos-dmg.yml` builds one missing `.dmg` for an existing release and adds it. The native image is
+  A published build always includes macOS: `skip-macos` is refused without `skip-publish`. The native image is
   NOT self-contained: it loads companion `*.dll`/`*.so` libraries from its own directory, so every
   artifact must bundle them alongside the executable. **Windows code signing** goes through SignPath
   (SignPath Foundation, free for open source): the Windows job stamps `PCPanel.exe`'s icon + version info
@@ -85,7 +85,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   substitutes them after parsing the XML (so `&#32;` stays literal), so no parameter can carry the
   padding; the signed exe inside it carries the version check. rcedit cannot fix the padding (it strips the
   data Inno appends to the exe). SignPath also refuses requests from a run re-run more than 3 times, so
-  test with a fresh run (`skip-macos` keeps it cheap). The GitHub job needs the SignPath GitHub App
+  test with a fresh run (`skip-macos` with `skip-publish` keeps it cheap). The GitHub job needs the SignPath GitHub App
   installed on the repository. The artifact
   configurations are `packaging/windows/signpath/{app,installer,sndctrl}.xml`, which must be pasted into
   the SignPath project when they change. Only our own binaries may be signed (Foundation rule), so the
@@ -117,24 +117,26 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   four CI jobs call it; `CiVersionScriptTest` guards it). Two build kinds, keyed off the ref (see
   `docs/superpowers/specs/2026-07-15-release-versioning-strategy-design.md`):
   - **Snapshots** (manual `workflow_dispatch` of any branch; its `skip-macos` input leaves out the
-    costly macOS jobs, and the release then has no `.dmg`; `skip-publish` builds and signs but publishes no
-    release and no Flatpak repo, leaving the files and the update manifest as the run's artifacts) → a rolling **pre-release**, versioned
+    costly macOS jobs, only together with `skip-publish` (`checkInputs` stops the run otherwise); `skip-publish` builds and signs but publishes no
+    release and no Flatpak repo, leaving the files and the update manifest as the run's artifacts) → a **pre-release** of its own, versioned
     `<baseversion>.<run>` (e.g. `2.0.89.83`), with `pcpanel.version = <baseversion>-SNAPSHOT`. The
-    development line (`main`, `releases/**`) publishes to the shared `latest-snapshot` channel; every
-    other branch gets its own self-contained `latest-<branch>` so a test build cannot take a channel
-    over. `packaging/ci-channel.sh` decides this, guarded by `CiChannelScriptTest`.
+    development line (`main`, `releases/**`) publishes as `snapshot-<version>`, of which the newest ten stay
+    (`packaging/prune-releases.sh`); every other branch as `test-<branch>-<version>`, of which one stays and which no install
+    updates itself to. `packaging/ci-channel.sh` decides this, guarded by `CiChannelScriptTest`.
   - **Stable releases** (push a **`v<version>` tag**) → a permanent **`v<version>`** release, not a
     pre-release, versioned bare `<version>` (CI passes `-Dproject.baseversion=<version>
     -Dproject.snapshot=`, so `pcpanel.version = <version>` and the app self-reports as final). It is
-    marked *Latest* only when it is the highest released version. That same condition gates everything
-    rolling, so a `2.0.x` patch cut after `2.1` ships claims nothing: not the Latest badge, not the
-    `latest` zsync channel, not the snapshot channel. It publishes under its own permanent tag alone.
-  - **Two self-update channels, ordered by publication:** `latest` (the newest stable release) and
-    `latest-snapshot` (the newest build of the development line). **A stable release publishes to
-    both**, which is what moves a snapshot install onto a final build when one ships while leaving it
-    on the snapshot channel, so the next development build reaches it again. No version comparison is
-    involved anywhere: the post-release bump below keeps a snapshot always ahead of the newest tag, so
-    publication order and SemVer order already coincide.
+    marked *Latest* only when it is the highest released version. That same condition gates the Flatpak refs, so a `2.0.x`
+    patch cut after `2.1` ships claims nothing.
+  - **No tag is ever used again, and nothing published is replaced.** `packaging/publish-release.sh` makes each release a draft, uploads
+    its files, checks it as an install would, and only then publishes it (`PublishReleaseScriptTest`); a published tag is refused, so a run that got
+    that far is not run again but started anew. That is what GitHub's immutable releases need, which lock a release's files and tag (its notes and title stay
+    editable); they are a repository setting. The app picks what to update to from the list of releases (`ReleaseChoice`), by version: a snapshot
+    install moves onto a final build when one ships, and onto the next development build after it, as the post-release bump below
+    keeps a snapshot always ahead of the newest release.
+  - **`latest-snapshot` is only for older installs.** Development builds up to 3.0.192 update from that tag and look for the manifest in two files of the
+    release. The first build with tags of their own is published there as well, with those files, and stays: whenever such an install updates, it gets that
+    build, which finds the newer ones. CI leaves it alone while its notes hold a manifest; delete the release to have the next build take its place.
   - **Why the tag and not a file:** a release that edits `pom.xml` (and the AppStream metainfo) makes
     every forward merge of a maintenance branch into `main` conflict on the version line, because both
     branches edit it from a common ancestor — permanently, not once. Keeping the release version only in
@@ -210,22 +212,26 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   `.deb`, dev/JVM, macOS) the UI links to the release page instead of offering "Update & restart". REST:
   `POST /api/system/update` (latest) and `/api/system/update/reinstall` (the Debug page's
   reinstall-current button — re-runs the real path against the current version to test the flow on any
-  platform, no newer release needed). The version check and the Windows updater only move to releases on an
-  update channel (`Version.onUpdateChannel`, by `tag_name`: `v<version>` or `latest-snapshot`, never a
-  `latest-<branch>` test build, whose title would otherwise outrank the development line). Reinstall-current
+  platform, no newer release needed). The version check and the Windows and AppImage updaters only move to releases on an
+  update channel (`Version.onUpdateChannel`, by `tag_name`: `v<version>` or `snapshot-<version>`, never a
+  `test-<branch>-<version>` build, whose title would otherwise outrank the development line). Reinstall-current
   takes the pre-release holding exactly the running build, a branch's own included, else the newest of the
   channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked, and only runs when
   CI signed it:
   - **Signed updates:** the publish job writes `update-manifest.json` (version, the release tags it is valid for, and the name, SHA-256 and size of
-    the Windows installer and each AppImage) and `update-manifest.json.sig` (Ed25519 over its exact bytes) next to them
-    (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`). It only signs files whose hash the job that built
-    them reported. An AppImage's entry also has the one `tag` it belongs to, as a release's own and its snapshot-channel copy
-    share a name; `UpdateManifest.file` looks up by both, while Windows installs from before that field look up by name alone, so an installer's name stays unique. The key is `secrets.UPDATE_SIGNING_KEY` of the
+    the Windows installer and each AppImage) and `update-manifest.json.sig` (Ed25519 over its exact bytes)
+    (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`), and `packaging/update-notes.py` puts both in the release notes as one HTML
+    comment, `<!-- pcpanel-update-manifest <base64> <base64> -->`, where the app reads them (`UpdateManifest.inNotes`): they are no files of the
+    release, so its download counts are of installers only. **An edit of a release's notes must keep that comment, and its title the version.** CI checks the notes when it writes them and the
+    release before it is published (signature, tag, title, each file's hash as GitHub reports it), and
+    `release-notes-check.yml` puts the comment back when an edit by hand lost it and fails when the title or a file no longer fits. The comment is also in the
+    log of the build (*Write the release notes*). It only signs files whose hash the job that built
+    them reported. The key is `secrets.UPDATE_SIGNING_KEY` of the
     `release` environment, apart from the code signing certificate; a build without it warns and publishes no manifest,
     and no install updates itself to such a release (in this repository `main`, `releases/**` and `v*` tags fail instead: `REQUIRE_UPDATE_SIGNATURE`). The app accepts the public keys in `UpdateSource.TRUSTED_KEYS`, a
     constant like the repository; to replace the key, first ship a version that lists both. CI refuses a key the app does
     not list. `UpdateManifest` checks the signature, that the tag and version are those of the release it came from, and that
-    an update is no step back (reinstall-current may take an older build of a channel). `ReleaseAssets` fetches it for both
+    an update is no step back (reinstall-current may take an older build of a channel). `ReleaseAssets` gets it for both
     updaters. `UpdateFile` hashes the file on disk and, on Windows, keeps it open without sharing writes or deletes until PCPanel exits, so nothing replaces it before it runs,
     also when Setup starts itself again to ask for elevation. The download goes to the temp folder, or, when PCPanel runs as
     administrator from Program Files, to `updates` in the install folder (emptied at a later start and on uninstall).
@@ -283,17 +289,11 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   - **AppImage** (`AppImageUpdater`, `$APPIMAGE` set): copies the AppImage into a new `.pcpanel-update-*`
     folder beside it, runs the bundled `appimageupdatetool -O` on the copy (zsync delta), checks the result against the
     signed manifest, moves it over the AppImage and relaunches via `UpdaterRestart`; whatever fails, the AppImage is
-    untouched. The manifest is that of the release the baked-in tag names, looked up as the tool does
-    (`AppImageUpdateInfo`, `/releases/latest` or `/releases/tags/<tag>`) and checked before anything is downloaded. A
-    `latest-<branch>` build has no manifest, so its AppImage does not update itself. The AppImage carries
-    `gh-releases-zsync` update-info baked at build time (`appimagetool -u`) and the companion `.zsync` is
-    uploaded next to it. `packaging/linux/fetch-appimageupdatetool.sh` pins the tool (MIT) by sha256.
-    CI also pins the AppImage runtime, which appimagetool would otherwise take from a rolling release. The baked tag *is* the channel — `latest` is a magic value in the updater
-    meaning GitHub's newest non-prerelease; anything else is a literal tag. Because it is baked in, a
-    release builds the AppImage **twice**: identical contents, one baking `latest` for the permanent
-    release and one baking `latest-snapshot` for the snapshot channel. Without the second copy the
-    snapshot users it pulls onto the release build would carry `latest` and silently become
-    stable-channel users.
+    untouched. The release is the one `ReleaseChoice` picks, as on Windows, so *Check for pre-release versions* decides about development builds; its
+    manifest is checked before anything is downloaded, and the tool is told its tag (`-u gh-releases-zsync|…|<tag>|…`), which overrules what is baked
+    into the AppImage. The baked-in info (`appimagetool -u`) is for other tools that update AppImages: `latest` in the newest stable release, a build's own
+    tag otherwise. The companion `.zsync` is uploaded next to the AppImage. `packaging/linux/fetch-appimageupdatetool.sh` pins the tool (MIT) by sha256.
+    CI also pins the AppImage runtime, which appimagetool would otherwise take from a rolling release.
   - **Flatpak** (`FlatpakUpdater`, `$FLATPAK_ID` set): `flatpak-spawn --host flatpak update` then relaunch
     on the host. Updates only work for installs from the hosted OSTree repo (the `.flatpakref` adds the
     remote); the one-shot `.flatpak` bundle has none. CI publishes that repo to the **gh-pages** branch /
@@ -884,7 +884,8 @@ by `profile/UnknownEnumDefaults`), so the next new mode needs no such spelling.
 `KnobSetting.buttonDebounce`, clamped to 0..200 ms, 0 = off), in front of press, hold and double-click. `SoftTakeover` drops `LevelReadable` dial
 actions whose target changed elsewhere until the control reaches it (`TakeoverPendingEvent` drives the overlay
 hint); `PanelTestService` swallows all actions of a device under test; a button with *Hold* actions is decided on
-release or after `Save.holdInterval`.
+release or after `Save.holdInterval`. While a press waits for a possible double press its release waits with it, so a
+gesture always ends with its release (push-to-talk), and `CommandDispatcher` runs events in the order they came in.
 
 **The settings page saves by itself** (`pages/settings/autosave.ts`): a click or drag after a pause, typed text only when the field is left, as
 half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the

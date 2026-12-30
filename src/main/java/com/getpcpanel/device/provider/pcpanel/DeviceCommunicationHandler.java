@@ -299,7 +299,7 @@ public class DeviceCommunicationHandler {
         var currentSendValue = o.value();
         if (prevSentValue != null && currentSendValue == prevSentValue) {
             log.trace("Prevent setting same value for {}", o);
-        } else if (applyWorkaround(o.knob()) && prevSentValue != null && delta != null && prevSentValue - delta <= currentSendValue && currentSendValue <= prevSentValue + delta) {
+        } else if (applyWorkaround(o.knob()) && !atEnd(currentSendValue) && prevSentValue != null && delta != null && prevSentValue - delta <= currentSendValue && currentSendValue <= prevSentValue + delta) {
             log.trace("Prevent setting value within delta for {}", o);
         } else {
             prevSent.put(o.knob(), currentSendValue);
@@ -319,6 +319,11 @@ public class DeviceCommunicationHandler {
             return raw;
         }
         return Util.map(raw, spec.sourceMin(), spec.sourceMax(), 0, 255);
+    }
+
+    /** Either end of a control's travel, which always counts: a small last step would otherwise leave it short of 0 or 100%. */
+    private static boolean atEnd(int value) {
+        return value <= 0 || value >= 255;
     }
 
     private boolean applyWorkaround(int knob) {

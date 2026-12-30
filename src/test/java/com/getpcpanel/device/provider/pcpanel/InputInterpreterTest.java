@@ -147,6 +147,66 @@ class InputInterpreterTest {
         assertEquals(2, events.clicks().size());
     }
 
+    /** With a double press set, the press of a tap waits for a second one; its release (push-to-talk off) comes after it. */
+    @Test
+    void releaseOfATapFollowsThePressThatWaited() throws Exception {
+        var events = new CapturingEventBus();
+        var profile = profileWithRelease();
+        profile.setDblButtonData(BUTTON, mute());
+        var sut = interpreter(profile, events);
+        sut.save.get().setDblClickInterval(50L);
+
+        sut.doPress(SERIAL, BUTTON);
+        sut.doRelease(SERIAL, BUTTON);
+        awaitReleases(events, 1);
+
+        assertEquals(List.of("press", "release"), events.gestures());
+    }
+
+    /** Held past the double press interval, the press runs then and the release when the button comes up. */
+    @Test
+    void releaseOfAHeldButtonRunsWhenItComesUp() throws Exception {
+        var events = new CapturingEventBus();
+        var profile = profileWithRelease();
+        profile.setDblButtonData(BUTTON, mute());
+        var sut = interpreter(profile, events);
+        sut.save.get().setDblClickInterval(30L);
+
+        sut.doPress(SERIAL, BUTTON);
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (events.clicks().isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(5);
+        }
+        assertEquals(List.of("press"), events.gestures());
+        sut.doRelease(SERIAL, BUTTON);
+
+        assertEquals(List.of("press", "release"), events.gestures());
+    }
+
+    /** A double press is one gesture: the first tap adds no press or release of its own. */
+    @Test
+    void doublePressHasOneRelease() {
+        var events = new CapturingEventBus();
+        var profile = profileWithRelease();
+        profile.setDblButtonData(BUTTON, mute());
+        var sut = interpreter(profile, events);
+        sut.save.get().setDblClickInterval(60_000L);
+
+        for (var i = 0; i < 2; i++) {
+            sut.doPress(SERIAL, BUTTON);
+            sut.doRelease(SERIAL, BUTTON);
+        }
+
+        assertEquals(List.of("double", "release"), events.gestures());
+    }
+
+    private static void awaitReleases(CapturingEventBus events, int count) throws InterruptedException {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (events.releases().size() < count && System.nanoTime() < deadline) {
+            Thread.sleep(5);
+        }
+    }
+
     private static InputInterpreter interpreter(Profile profile, CapturingEventBus events) {
         var sut = new InputInterpreter();
         sut.save = new FixedSaveService(profile);
@@ -217,6 +277,16 @@ class InputInterpreterTest {
         private List<PCPanelControlEvent> releases() {
             return fired.stream().filter(PCPanelControlEvent.class::isInstance).map(PCPanelControlEvent.class::cast)
                         .filter(e -> e.source() == PCPanelControlEvent.Source.RELEASE).toList();
+        }
+
+        /** Presses, double presses and releases, in the order they were fired. */
+        private List<String> gestures() {
+            return fired.stream().map(e -> {
+                if (e instanceof ButtonClickEvent click) {
+                    return click.dblClick() ? "double" : "press";
+                }
+                return e instanceof PCPanelControlEvent c && c.source() == PCPanelControlEvent.Source.RELEASE ? "release" : "other";
+            }).toList();
         }
 
         private List<PCPanelControlEvent> holds() {

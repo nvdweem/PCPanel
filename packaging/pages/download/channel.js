@@ -4,7 +4,7 @@
 // without a change here.
 (function () {
   var PREVIEW = '3.0';
-  var API = 'https://api.github.com/repos/nvdweem/PCPanel/releases/';
+  var API = 'https://api.github.com/repos/nvdweem/PCPanel/releases';
 
   function get(path) {
     return fetch(API + path).then(function (r) { return r.ok ? r.json() : Promise.reject(); });
@@ -18,15 +18,26 @@
     return false;
   }
 
+  // The newest build of the development line in GitHub's list of releases, or undefined. `latest-snapshot` is the one that
+  // installs from before each build had a tag of its own update to; other pre-releases are test builds of a branch.
+  window.pcpanelDevelopmentBuild = function (rels) {
+    function newest(test) {
+      return rels.filter(function (r) { return !r.draft && test.test(r.tag_name); })
+        .sort(function (a, b) { return (b.published_at || '').localeCompare(a.published_at || ''); })[0];
+    }
+    return newest(/^snapshot-\d/) || newest(/^latest-snapshot$/);
+  };
+
   // Resolves to { rel, dev, version, stable }: the release to download, whether it is a development build, its
   // version to show, and the latest stable release. `asset` (optional) is a file name pattern the release must
   // have: a development build can lack the macOS files, and then the stable release is given. `wantStable`
   // gives the stable release in any case.
   window.pcpanelRelease = function (asset, wantStable) {
-    return get('latest').then(function (stable) {
+    return get('/latest').then(function (stable) {
       var latest = { rel: stable, dev: false, version: stable.tag_name.replace(/^v/, ''), stable: stable };
       if (wantStable || !before(stable.tag_name, PREVIEW)) return latest;
-      return get('tags/latest-snapshot').then(function (rel) {
+      return get('?per_page=50').then(function (rels) {
+        var rel = window.pcpanelDevelopmentBuild(rels) || {};
         var m = /([\d.]+)-SNAPSHOT.*\((\d+)\)/.exec(rel.name || '');
         var usable = m && (rel.assets || []).some(function (a) { return !asset || asset.test(a.name); });
         return usable ? { rel: rel, dev: true, version: m[1] + ' build ' + m[2], stable: stable } : latest;

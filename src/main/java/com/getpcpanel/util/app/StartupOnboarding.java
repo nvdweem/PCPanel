@@ -1,6 +1,5 @@
 package com.getpcpanel.util.app;
 
-import org.apache.commons.lang3.StringUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.profile.SaveService;
@@ -81,14 +80,8 @@ public class StartupOnboarding {
         intent = INTENT_NONE;
     }
 
-    /**
-     * Link to this version's release notes. SNAPSHOT/dev builds map to the rolling
-     * {@code latest-snapshot} pre-release (old snapshots are not kept, so the newest is the relevant
-     * one); a concrete release version links to the releases listing, whose newest entry is that version.
-     */
-    private String changelogUrl() {
-        var base = "https://github.com/" + UpdateSource.GITHUB_REPO + "/releases";
-        var isSnapshot = StringUtils.isBlank(version) || StringUtils.containsIgnoreCase(version, "snapshot") || "dev".equals(version);
-        return isSnapshot ? base + "/tag/latest-snapshot" : base;
+    /** The releases, newest first: right after an install or update that is this version. */
+    private static String changelogUrl() {
+        return "https://github.com/" + UpdateSource.GITHUB_REPO + "/releases";
     }
 }

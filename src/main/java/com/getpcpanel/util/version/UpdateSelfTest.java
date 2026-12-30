@@ -62,7 +62,7 @@ public final class UpdateSelfTest {
         try {
             Files.writeString(path, contents);
             try (var file = UpdateFile.open(path)) {
-                file.require(manifest.file(INSTALLER_NAME, "v0.0.1"));
+                file.require(manifest.file(INSTALLER_NAME));
             }
         } finally {
             Files.deleteIfExists(path);

@@ -29,7 +29,7 @@ import one.util.streamex.StreamEx;
 @CommandMeta(label = "Cycle default device", category = CommandCategory.audio, kinds = {CommandKind.button}, icon = "refresh", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeDefaultDeviceToggle"})
 public class CommandVolumeDefaultDeviceToggle extends CommandVolume implements ButtonAction {
     private final List<String> devices;
-    private int currentIdx; // Used as a fallback for when the current idx cannot be found
+    private int currentIdx = -1; // The device set last (-1: none yet), for when the current one is not in the list
 
     @JsonCreator
     public CommandVolumeDefaultDeviceToggle(@JsonProperty("devices") List<String> devices) {
@@ -38,6 +38,9 @@ public class CommandVolumeDefaultDeviceToggle extends CommandVolume implements B
 
     @Override
     public void execute() {
+        if (devices.isEmpty()) {
+            return;
+        }
         var firstDevice = firstAudioDevice(); // To determine the type (input/output)
         var currentDevice = currentAudioDevice(firstDevice.map(AudioDevice::dataflow).map(df -> df == DataFlow.dfRender).orElse(true));
         currentIdx = (currentDevice.map(AudioDevice::id).map(devices::indexOf).filter(idx -> idx != -1).orElse(currentIdx) + 1) % devices.size();
@@ -52,7 +55,7 @@ public class CommandVolumeDefaultDeviceToggle extends CommandVolume implements B
 
     @Override
     public @Nullable String getOverlayText() {
-        if (!devices.isEmpty()) {
+        if (currentIdx >= 0 && currentIdx < devices.size()) {
             var targetDevice = getSndCtrl().getDevicesMap().get(devices.get(currentIdx));
             if (targetDevice != null) {
                 return targetDevice.name();

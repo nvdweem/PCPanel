@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -76,6 +77,33 @@ class HandlerStopTest {
 
         verify(handler, never()).stopGracefully(anyLong());
         assertTrue(scanner.getConnectedDevice(SERIAL) == handler);
+    }
+
+    @Test
+    void aPanelThatFailsWhileItStaysPluggedInIsOpenedAgain() {
+        connect();
+        scanner.handlerFailed(SERIAL, handler);
+        assertNull(scanner.getConnectedDevice(SERIAL));
+
+        var again = mock(HidDevice.class);
+        when(again.getSerialNumber()).thenReturn(SERIAL);
+        when(again.isVidPidSerial(DeviceType.PCPANEL_PRO.getVid(), DeviceType.PCPANEL_PRO.getPid(), null)).thenReturn(true);
+        when(again.open()).thenReturn(true);
+        assertTrue(scanner.awaitsReopening(SERIAL));
+        scanner.reopen(List.of(again));
+
+        verify(again).open();
+        assertTrue(scanner.getConnectedDevice(SERIAL) == handler);
+        assertFalse(scanner.awaitsReopening(SERIAL));
+    }
+
+    @Test
+    void aPanelThatWasUnpluggedIsNotRetried() {
+        connect();
+        scanner.handlerFailed(SERIAL, handler); // the read fails before the scan notices it is gone
+        scanner.deviceRemoved(SERIAL, device);
+
+        assertFalse(scanner.awaitsReopening(SERIAL));
     }
 
     @Test

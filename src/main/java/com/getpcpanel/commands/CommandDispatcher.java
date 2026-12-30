@@ -1,5 +1,7 @@
 package com.getpcpanel.commands;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -29,7 +31,8 @@ public final class CommandDispatcher {
 
     /** Null only in tests that construct the dispatcher without a container. */
     @Inject @Nullable IntegrationUseNotifier useNotifier;
-    final Map<String, Runnable> map = new ConcurrentHashMap<>();
+    /** What waits to run, in the order it came in: a button's press before its release. Guarded by itself. */
+    final Map<String, Runnable> map = Collections.synchronizedMap(new LinkedHashMap<>());
     /** The events of controls that send steps, waiting to run, by the same key as {@link #map}. */
     private final Map<String, PCPanelControlEvent> pendingSteps = new ConcurrentHashMap<>();
     final HandlerThread handler = new HandlerThread();
@@ -94,7 +97,12 @@ public final class CommandDispatcher {
                 }
             });
         } else {
-            map.put(key, event.buildRunnable());
+            synchronized (map) {
+                if (event.source() != PCPanelControlEvent.Source.DIAL) {
+                    map.remove(key); // to the back, so press, release, press doesn't end with the release
+                }
+                map.put(key, event.buildRunnable());
+            }
         }
         handler.doNotify();
     }
@@ -152,31 +160,39 @@ public final class CommandDispatcher {
 
         @Override
         public void run() {
-            var foundAnyOnPrevSweep = false;
             while (!stopped) {
-                if (!foundAnyOnPrevSweep)
+                var cmd = takeNext();
+                if (cmd == null) {
                     waitForWaiter();
-                foundAnyOnPrevSweep = false;
-                for (var entry : map.entrySet()) {
-                    var cmd = entry.getValue();
-                    if (cmd == null)
-                        continue;
-                    var current = new RunningCommand(entry.getKey(), System.currentTimeMillis());
-                    running = current; // before it leaves the map, so awaitIdle always sees it in one of the two
-                    map.remove(entry.getKey());
-
-                    try {
-                        cmd.run();
-                    } catch (Throwable t) {
-                        log.error("Error running command", t);
-                    } finally {
-                        running = null;
-                        if (reported == current) {
-                            log.warn("Command '{}' returned after {}ms; hardware control is working again.", current.key(), System.currentTimeMillis() - current.startedAtMs());
-                        }
-                    }
-                    foundAnyOnPrevSweep = true;
+                    continue;
                 }
+                var current = running;
+                try {
+                    cmd.run();
+                } catch (Throwable t) {
+                    log.error("Error running command", t);
+                } finally {
+                    running = null;
+                    if (reported == current) {
+                        log.warn("Command '{}' returned after {}ms; hardware control is working again.", current.key(), System.currentTimeMillis() - current.startedAtMs());
+                    }
+                }
+            }
+        }
+
+        /** Takes the command that waited longest and marks it as running, or null when none waits. */
+        @Nullable
+        private Runnable takeNext() {
+            synchronized (map) {
+                var entries = map.entrySet().iterator();
+                if (!entries.hasNext()) {
+                    return null;
+                }
+                var next = entries.next();
+                running = new RunningCommand(next.getKey(), System.currentTimeMillis()); // before it leaves the map, so awaitIdle always sees it in one of the two
+                var cmd = next.getValue();
+                entries.remove();
+                return cmd;
             }
         }
 

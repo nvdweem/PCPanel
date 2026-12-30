@@ -10,6 +10,7 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
@@ -24,7 +25,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * What CI signed about a release's Windows installer and AppImages ({@code packaging/sign-update-manifest.sh}). One is only made by
+ * What CI signed about a release's Windows installer and AppImages ({@code packaging/sign-update-manifest.sh}), kept in its release notes. One is only made by
  * {@link #read}, which checks the signature before it looks at the contents, so holding a manifest means it is ours.
  *
  * @param version the build's version: {@code 3.0} for a release, {@code 3.0.<build>} for a development build
@@ -32,14 +33,26 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Log4j2
 record UpdateManifest(String version, List<String> tags, List<SignedFile> files) {
-    static final String FILE_NAME = "update-manifest.json";
-    static final String SIGNATURE_NAME = FILE_NAME + ".sig";
+    /** The comment {@code packaging/update-notes.py} puts in the release notes: the manifest and its signature, both base64. */
+    private static final Pattern IN_NOTES = Pattern.compile("<!-- pcpanel-update-manifest ([A-Za-z0-9+/=]++) ([A-Za-z0-9+/=]++) -->");
 
-    /**
-     * One file, with its SHA-256 in hex. {@code tag} is the one release that has it, or null when all of {@link #tags} do:
-     * a stable release and the snapshot channel it feeds each carry an AppImage of their own, under the same name.
-     */
-    record SignedFile(String name, String sha256, long size, @Nullable String tag) {
+    /** One file, with its SHA-256 in hex. */
+    record SignedFile(String name, String sha256, long size) {
+    }
+
+    /** The signed manifest in a release's {@code notes}, or null when they hold none. */
+    static @Nullable UpdateManifest inNotes(String notes, List<String> trustedKeys) {
+        var matcher = IN_NOTES.matcher(notes);
+        if (!matcher.find()) {
+            return null;
+        }
+        byte[] json;
+        try {
+            json = Base64.getDecoder().decode(matcher.group(1));
+        } catch (IllegalArgumentException e) {
+            throw new UpdateException("The update's description could not be read, so it was not installed.");
+        }
+        return read(json, matcher.group(2).getBytes(StandardCharsets.US_ASCII), trustedKeys);
     }
 
     /** The manifest in {@code json}, when {@code signature} (base64) over exactly these bytes is by one of {@code trustedKeys}. */
@@ -53,7 +66,7 @@ record UpdateManifest(String version, List<String> tags, List<SignedFile> files)
             root.path("tags").forEach(tag -> tags.add(tag.asString("")));
             var files = new ArrayList<SignedFile>();
             root.path("files").forEach(file -> files.add(new SignedFile(file.path("name").asString(""),
-                    file.path("sha256").asString(""), file.path("size").asLong(-1), file.path("tag").asString(null))));
+                    file.path("sha256").asString(""), file.path("size").asLong(-1))));
             return new UpdateManifest(root.path("version").asString(""), List.copyOf(tags), List.copyOf(files));
         } catch (JacksonException e) {
             log.warn("The signed update manifest is not readable", e);
@@ -98,9 +111,9 @@ record UpdateManifest(String version, List<String> tags, List<SignedFile> files)
         }
     }
 
-    /** The file called {@code name} on the release tagged {@code tag}. */
-    SignedFile file(String name, String tag) {
-        return StreamEx.of(files).findFirst(file -> file.name().equals(name) && (file.tag() == null || file.tag().equals(tag)))
+    /** The file called {@code name}. */
+    SignedFile file(String name) {
+        return StreamEx.of(files).findFirst(file -> file.name().equals(name))
                        .orElseThrow(() -> new UpdateException("The downloaded file is not part of the signed update, so it was not installed."));
     }
 

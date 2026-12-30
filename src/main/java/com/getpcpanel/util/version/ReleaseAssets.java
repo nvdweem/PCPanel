@@ -26,8 +26,6 @@ final class ReleaseAssets {
     static final Set<String> ASSET_HOSTS = Set.of("github.com");
     static final Set<String> DOWNLOAD_HOSTS = Set.of("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com");
     private static final int MAX_REDIRECTS = 5;
-    /** A manifest is a few hundred bytes. */
-    static final int MAX_MANIFEST_BYTES = 64 * 1024;
 
     /** Asks GitHub's API for {@code path} under the repository's {@code /releases} and gives its JSON, or throws when it can't be had. */
     @FunctionalInterface
@@ -68,27 +66,21 @@ final class ReleaseAssets {
     }
 
     /**
-     * The manifest of {@code release}, once its signature is by one of {@code trustedKeys} and it proves to be about this
-     * release and no step back from {@code running} (null to reinstall). The addresses are null when the release has no such file.
+     * The manifest in the {@code notes} of {@code release}, once its signature is by one of {@code trustedKeys} and it proves to
+     * be about this release and no step back from {@code running} (null to reinstall).
      */
-    static UpdateManifest manifest(Version release, @Nullable String manifestUrl, @Nullable String signatureUrl, List<String> trustedKeys, @Nullable SemVer running, Assets assets)
-            throws IOException, InterruptedException {
-        if (manifestUrl == null || signatureUrl == null) {
+    static UpdateManifest manifest(Version release, String notes, List<String> trustedKeys, @Nullable SemVer running) {
+        var manifest = UpdateManifest.inNotes(notes, trustedKeys);
+        if (manifest == null) {
             throw new UpdateException("Release " + release.versionDisplay() + " is not signed for automatic updates. You can download it from the release page.");
         }
-        var manifest = UpdateManifest.read(readSmall(manifestUrl, assets), readSmall(signatureUrl, assets), trustedKeys);
         manifest.requireFor(release, running);
         return manifest;
     }
 
-    private static byte[] readSmall(String url, Assets assets) throws IOException, InterruptedException {
-        try (var in = assets.open(URI.create(url))) {
-            var bytes = in.readNBytes(MAX_MANIFEST_BYTES + 1);
-            if (bytes.length > MAX_MANIFEST_BYTES) {
-                throw new UpdateException("The update's description is too large, so it was not installed.");
-            }
-            return bytes;
-        }
+    /** The release notes of {@code release}, empty when it has none. */
+    static String notes(JsonNode release) {
+        return release.path("body").asString("");
     }
 
     /** The contents of a release's asset. */

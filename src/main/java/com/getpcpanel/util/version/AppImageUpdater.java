@@ -17,6 +17,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.util.os.ProcessHelper;
 import com.getpcpanel.util.version.AutoUpdateService.UpdateException;
 import com.getpcpanel.util.version.Version.SemVer;
@@ -28,8 +29,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Linux AppImage self-update. Copies our own {@code $APPIMAGE} into a new folder beside it and runs the bundled
- * {@code appimageupdatetool} on the copy; the tool reads the zsync update-information baked into the AppImage at build time
- * and pulls only the changed blocks from the release it points at. The result then takes the AppImage's place and is
+ * {@code appimageupdatetool} on the copy, which pulls only the changed blocks from the release that {@link ReleaseChoice} picked,
+ * as on Windows. What was baked into the AppImage at build time is for other tools that update AppImages. The result then takes the AppImage's place and is
  * relaunched.
  *
  * <p>Only an AppImage that CI signed gets that far: the release's {@link UpdateManifest} must carry a signature by one of
@@ -53,6 +54,8 @@ public class AppImageUpdater implements PlatformUpdater {
 
     @Inject ProcessHelper processes;
     @Inject ObjectMapper objectMapper;
+
+    @Inject SaveService save;
 
     @ConfigProperty(name = "pcpanel.version") String version;
     @ConfigProperty(name = "pcpanel.build") int build;
@@ -81,31 +84,32 @@ public class AppImageUpdater implements PlatformUpdater {
         }
 
         var running = onlyWhenChanged ? SemVer.running(version, build) : null;
-        var updated = update(Path.of(appImage), tool, running, UpdateSource.TRUSTED_KEYS, ReleaseAssets::api, ReleaseAssets::open);
+        var target = ReleaseChoice.ask(objectMapper, ReleaseAssets::api, onlyWhenChanged, save.get().isCheckForPreReleases(), version, build);
+        update(Path.of(appImage), tool, target, running, UpdateSource.TRUSTED_KEYS);
 
         // sh -c 'sleep 3; exec "$0"' <appimage> — $0 is the updated file; exec replaces the shell with it.
         UpdaterRestart.relaunchAndExit(processes, List.of("sh", "-c", "sleep 3; exec \"$0\"", appImage));
-        return new AutoUpdateService.UpdateTarget(updated, "");
+        return new AutoUpdateService.UpdateTarget(target.release().versionDisplay(), "");
     }
 
     /**
-     * Puts the newest AppImage of its own channel in the place of {@code appImage} and returns its version for display.
+     * Puts the AppImage of {@code target} in the place of {@code appImage}.
      * {@code running} is the version an update may not go below, or null to reinstall, which also accepts that there is
      * nothing newer. Without {@code trustedKeys} the new file is taken as it comes. When this throws, {@code appImage} is untouched.
      */
-    String update(Path appImage, String tool, @Nullable SemVer running, List<String> trustedKeys, ReleaseAssets.Api api, ReleaseAssets.Assets assets)
+    void update(Path appImage, String tool, ReleaseChoice target, @Nullable SemVer running, List<String> trustedKeys)
             throws IOException, InterruptedException {
         var file = appImage.toRealPath(); // a link to the AppImage stays one
         // First, so an update that would be refused anyway is not downloaded.
-        var expected = trustedKeys.isEmpty() ? null : signedAppImage(AppImageUpdateInfo.read(file), running, trustedKeys, api, assets);
+        var expected = trustedKeys.isEmpty() ? null : signedAppImage(target, running, trustedKeys);
         var staging = createStaging(file.getParent());
         try {
             var copy = staging.resolve(file.getFileName());
             Files.copy(file, copy, StandardCopyOption.COPY_ATTRIBUTES);
             var before = identity(copy);
-            runTool(tool, copy);
+            runTool(tool, copy, target.release().tag_name());
             if (before.equals(identity(copy))) {
-                // Already up to date as far as its zsync channel goes. Relaunching after an update would only have the new
+                // The tool found this very file. Relaunching after an update would only have the new
                 // instance find the same newer release and update again, in a loop.
                 if (running != null) {
                     log.warn("The AppImage updater found nothing newer for {}; not relaunching", file);
@@ -114,42 +118,28 @@ public class AppImageUpdater implements PlatformUpdater {
             } else {
                 if (expected != null) {
                     try (var update = UpdateFile.open(copy)) {
-                        update.require(expected.file());
+                        update.require(expected);
                     }
                 }
                 Files.setPosixFilePermissions(copy, Files.getPosixFilePermissions(file));
                 Files.move(copy, file, StandardCopyOption.ATOMIC_MOVE);
             }
-            return expected == null ? "the latest version" : expected.release().versionDisplay();
         } finally {
             FileUtils.deleteQuietly(staging.toFile());
         }
     }
 
-    private record Expected(Version release, UpdateManifest.SignedFile file) {
+    private static UpdateManifest.SignedFile signedAppImage(ReleaseChoice target, @Nullable SemVer running, List<String> trustedKeys) {
+        var manifest = ReleaseAssets.manifest(target.release(), ReleaseAssets.notes(target.json()), trustedKeys, running);
+        return manifest.file("PCPanel-" + manifest.version() + "-x86_64.AppImage");
     }
 
-    /**
-     * What is signed about the AppImage of the release the tool is about to update from: the one its baked-in tag names,
-     * looked up as the tool does it ({@code latest} is GitHub's newest release that is no pre-release). When a new build is
-     * published between this and the tool's own look, the tool brings another file than this one, and it is refused.
-     */
-    private Expected signedAppImage(AppImageUpdateInfo source, @Nullable SemVer running, List<String> trustedKeys, ReleaseAssets.Api api, ReleaseAssets.Assets assets)
-            throws IOException, InterruptedException {
-        if (!UpdateSource.GITHUB_REPO.equalsIgnoreCase(source.repo())) {
-            throw new UpdateException("This AppImage gets its updates from " + source.repo() + " instead of " + UpdateSource.GITHUB_REPO + ", so it was not updated.");
-        }
-        var json = objectMapper.readTree(api.get("latest".equals(source.tag()) ? "/latest" : "/tags/" + source.tag()));
-        var release = objectMapper.treeToValue(json, Version.class);
-        var manifest = ReleaseAssets.manifest(release, ReleaseAssets.find(json, UpdateManifest.FILE_NAME::equals),
-                ReleaseAssets.find(json, UpdateManifest.SIGNATURE_NAME::equals), trustedKeys, running, assets);
-        return new Expected(release, manifest.file("PCPanel-" + manifest.version() + "-x86_64.AppImage", release.tag_name()));
-    }
-
-    private void runTool(String tool, Path copy) throws IOException, InterruptedException {
+    private void runTool(String tool, Path copy, String tag) throws IOException, InterruptedException {
         log.info("Updating a copy of the AppImage, {}, via {}", copy, tool);
-        // -O overwrites the given file in place (the default writes a new file and leaves it untouched).
-        var result = processes.run(UPDATE_TIMEOUT, Map.of("APPIMAGE_EXTRACT_AND_RUN", "1"), tool, "-O", copy.toString());
+        // -O overwrites the given file in place (the default writes a new file and leaves it untouched). -u names the release
+        // to update from, instead of the one baked into the AppImage.
+        var source = "gh-releases-zsync|" + UpdateSource.GITHUB_REPO.replace('/', '|') + "|" + tag + "|PCPanel-*-x86_64.AppImage.zsync";
+        var result = processes.run(UPDATE_TIMEOUT, Map.of("APPIMAGE_EXTRACT_AND_RUN", "1"), tool, "-O", "-u", source, copy.toString());
         if (result.timedOut()) {
             throw new UpdateException("The AppImage updater did not finish within " + UPDATE_TIMEOUT.toMinutes() + " minutes.");
         }

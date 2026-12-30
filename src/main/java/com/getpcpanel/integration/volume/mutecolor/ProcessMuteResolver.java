@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.Commands;
@@ -11,12 +12,12 @@ import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocusMute;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcess;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
-import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import one.util.streamex.StreamEx;
 
 /**
  * Mute state of a per-application control, incl. "System Sounds". The applications are taken from an
@@ -58,7 +59,11 @@ class ProcessMuteResolver implements MuteStateResolver {
      *  ({@code MuteColorService} recomputes on a focus change). */
     private Optional<Boolean> muteForFocusedApplication() {
         var focused = sndCtrl.getFocusApplication();
-        return StringUtils.isBlank(focused) ? Optional.empty() : muteForProcesses(List.of(focused));
+        if (StringUtils.isBlank(focused)) {
+            return Optional.empty();
+        }
+        // The window's name can differ from that of the app's sound, so its other names are tried too.
+        return muteForProcesses(List.of(focused)).or(() -> Optional.ofNullable(sndCtrl.focusedApp()).flatMap(app -> muteForProcesses(app.names())));
     }
 
     private Optional<Boolean> muteForProcesses(Collection<String> names) {
@@ -74,30 +79,8 @@ class ProcessMuteResolver implements MuteStateResolver {
         return Optional.ofNullable(result);
     }
 
-    private boolean matches(AudioSession session, Collection<String> names) {
-        var exe = session.executable() != null ? session.executable().getName() : null;
-        var title = session.title();
-        for (var name : names) {
-            if (StringUtils.isBlank(name)) {
-                continue;
-            }
-            if (AppRef.parse(name).role() != null) {
-                if (session.matches(name)) {
-                    return true;
-                }
-                continue;
-            }
-            if (StringUtils.equalsIgnoreCase(title, name)) {
-                return true;
-            }
-            if (StringUtils.isNotBlank(exe)
-                    && (StringUtils.equalsIgnoreCase(exe, name) || StringUtils.containsIgnoreCase(name, exe) || StringUtils.containsIgnoreCase(exe, name))) {
-                return true;
-            }
-            if (session.isSystemSounds() && StringUtils.containsIgnoreCase(name, "system")) {
-                return true;
-            }
-        }
-        return false;
+    /** The rule the volume actions use ({@link AudioSession#matches}); the focused app comes as the path of its executable. */
+    private static boolean matches(AudioSession session, Collection<String> names) {
+        return StreamEx.of(names).nonNull().anyMatch(name -> session.matches(name) || session.matches(FilenameUtils.getName(name)));
     }
 }

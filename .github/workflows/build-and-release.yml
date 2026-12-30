@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
     inputs:
       skip-macos:
-        description: Skip the macOS builds (the release then has no .dmg)
+        description: Skip the macOS builds (only together with skip-publish)
         type: boolean
         default: false
       skip-publish:
@@ -45,13 +45,11 @@ on:
         type: boolean
         default: false
 
-# One run per rolling release that a build publishes to, so two runs can never race on the same
-# release: every dev-line ref (main, releases/**) publishes to `latest-snapshot` and therefore shares
-# one group, while any other branch owns its own `latest-<branch>` and is keyed on its ref. A newer
-# run supersedes an in-flight one instead of queueing behind it. A run canceled mid-publish
-# self-heals: the next run's scoped delete+create rebuilds the release cleanly.
+# One run at a time for the development line (main, releases/**), and one per other branch or tag. A newer run supersedes an
+# in-flight one instead of queueing behind it. A run canceled while publishing leaves a draft nobody sees, which the next
+# run of the line deletes.
 concurrency:
-  group: release-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/')) && 'latest-snapshot' || github.ref }}
+  group: release-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/')) && 'snapshot' || github.ref }}
   cancel-in-progress: true
 
 # Each job widens this only by what it needs.
@@ -59,8 +57,22 @@ permissions:
   contents: read
 
 jobs:
+  # Whatever is published has the macOS files too, so this stops such a run before anything is built or signed.
+  checkInputs:
+    name: Check the run's inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Refuse to publish without macOS
+        if: inputs.skip-macos && !inputs.skip-publish
+        run: |
+          echo "::error::skip-macos only goes together with skip-publish: a published build always includes macOS."
+          exit 1
+
   buildWindows:
     name: Windows installer
+    needs: checkInputs
     runs-on: windows-latest
     # The signing secrets live in the `release` environment, which only the development line and release tags may use.
     # Any other ref runs without an environment, so without those secrets, and builds unsigned.
@@ -430,6 +442,7 @@ jobs:
 
   buildLinux:
     name: Linux .deb + AppImage
+    needs: checkInputs
     # The oldest still-supported Ubuntu LTS, not ubuntu-latest: the native binary and the bundled kdotool
     # link against the build host's glibc, so this decides the oldest distro the .deb / AppImage start on
     # (22.04 → glibc 2.35). The AppImage catalog (appimage.github.io) tests on the same release. The
@@ -439,7 +452,6 @@ jobs:
     outputs:
       genStatus: ${{ steps.gen.outcome }}
       appImageSha256: ${{ steps.appImage.outputs.sha256 }}
-      snapshotAppImageSha256: ${{ steps.appImage.outputs.snapshotSha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -590,49 +602,23 @@ jobs:
           export APPIMAGE_EXTRACT_AND_RUN=1   # CI runners have no FUSE
           export ARCH=x86_64
           export GLIBC_MAX=2.35               # Ubuntu 22.04, see runs-on
-          # Bake self-update info so the AppImage can update itself in place (zsync), pointed at the
-          # channel this build's own release belongs to: `latest` for a stable release (a magic value
-          # meaning GitHub's newest non-prerelease), `latest-snapshot` for a development-line build, or
-          # the branch's self-contained pre-release for anything else. appimagetool also emits
-          # PCPanel-*-x86_64.AppImage.zsync next to the output; preRelease uploads it alongside.
+          # PCPanel names the release itself when it updates its AppImage. What is baked in is for other tools: `latest`
+          # (GitHub's newest non-prerelease) for the newest stable release, else this build's own release. appimagetool also
+          # emits PCPanel-*-x86_64.AppImage.zsync next to the output; preRelease uploads it alongside.
           owner="${GITHUB_REPOSITORY%%/*}"
           repo="${GITHUB_REPOSITORY#*/}"
           export UPDATE_INFO="gh-releases-zsync|${owner}|${repo}|${ZSYNC_TAG}|PCPanel-*-x86_64.AppImage.zsync"
           exe=$(ls target/*-runner | head -1)
           bash packaging/linux/appimage/build-appimage.sh "$APP_VERSION" "$exe" target
 
-      # A stable release reaches snapshot installs too, so it is also published to `latest-snapshot`.
-      # The zsync target is baked into the file, which is why that copy has to be built separately: an
-      # identical AppImage that keeps following the snapshot channel, so the users it pulls onto the
-      # final build still receive the next snapshot instead of silently becoming stable-channel users.
-      - name: Build AppImage for the snapshot channel
-        if: steps.chan.outputs.mirrorToSnapshot == 'true'
-        env:
-          APP_VERSION: ${{ steps.ver.outputs.version }}
-          SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}
-        run: |
-          export APPIMAGETOOL="$PWD/appimagetool"
-          export APPIMAGE_RUNTIME="$PWD/appimage-runtime"
-          export APPIMAGE_EXTRACT_AND_RUN=1
-          export ARCH=x86_64
-          owner="${GITHUB_REPOSITORY%%/*}"
-          repo="${GITHUB_REPOSITORY#*/}"
-          export UPDATE_INFO="gh-releases-zsync|${owner}|${repo}|${SNAPSHOT_TAG}|PCPanel-*-x86_64.AppImage.zsync"
-          exe=$(ls target/*-runner | head -1)
-          bash packaging/linux/appimage/build-appimage.sh "$APP_VERSION" "$exe" target/snapshot-channel
-
-      # The publish job signs the update manifest only for exactly these files; without a snapshot-channel copy its
-      # output stays empty.
-      - name: Hash the AppImages
+      # The publish job signs the update manifest only for exactly this file.
+      - name: Hash the AppImage
         id: appImage
         env:
           APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           name="PCPanel-${APP_VERSION}-x86_64.AppImage"
           echo "sha256=$(sha256sum < "target/$name" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          if [ -d target/snapshot-channel ]; then
-            echo "snapshotSha256=$(sha256sum < "target/snapshot-channel/$name" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Store .deb artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -646,14 +632,10 @@ jobs:
         with:
           name: linux-appimage
           # The .zsync control file must ship next to the AppImage on the release, or the bundled
-          # appimageupdatetool cannot find what to pull. The snapshot-channel copy of a release rides
-          # along in its own subdirectory (the two builds share a filename) and is present only on a
-          # release; preRelease publishes it to the rolling snapshot release instead of to this one.
+          # appimageupdatetool cannot find what to pull.
           path: |
             ./target/*.AppImage
             ./target/*.AppImage.zsync
-            ./target/snapshot-channel/*.AppImage
-            ./target/snapshot-channel/*.AppImage.zsync
           if-no-files-found: error
 
       # Hand the native binary + companion .so libraries to the buildFlatpak job, which runs inside
@@ -856,6 +838,7 @@ jobs:
 
   buildMac:
     name: macOS .dmg
+    needs: checkInputs
     # A native image is architecture-specific machine code, so an Apple Silicon (arm64) build does NOT
     # run on Intel Macs (and Rosetta only goes x86_64 -> arm64, not the reverse). We therefore build
     # both architectures:
@@ -1075,47 +1058,55 @@ jobs:
     # The signing secrets live in the `release` environment, which only the development line and release tags may use.
     # Any other ref runs without an environment, so without those secrets, and builds unsigned.
     environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
-    # Every build must succeed: Windows, Linux, the Flatpak and macOS. macOS may be skipped by a manual
-    # run's skip-macos input, but a failed macOS leg blocks the release like any other.
-    if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || needs.buildMac.result == 'skipped') }}
-    # contents: write creates the release with its tag and files, and replaces the rolling ones.
+    # Every build must succeed: Windows, Linux, the Flatpak and macOS. macOS may only be missing
+    # from a run that publishes nothing (skip-macos, see checkInputs).
+    if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || (inputs.skip-publish && needs.buildMac.result == 'skipped')) }}
+    # contents: write creates the release with its tag and files, and deletes the oldest development builds.
     permissions:
       contents: write
     steps:
       - name: Fetch Sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Which self-update channels this build publishes to (see packaging/ci-channel.sh).
+      # What this build is published as (see packaging/ci-channel.sh).
       - name: Compute update channels
         id: chan
         run: |
           git fetch --tags --quiet || true
           bash packaging/ci-channel.sh >> "$GITHUB_OUTPUT"
 
-      # Two publishing modes keyed off the ref:
-      #   tag vX.Y.Z    -> a STABLE release under that exact tag, NOT a pre-release. Marked Latest only
-      #                    when it is the highest released version, so a maintenance patch published
-      #                    after a newer line (2.0.86 once 2.1 is out) cannot steal the Latest badge.
-      #   anything else -> a SNAPSHOT: a rolling pre-release (deleted and recreated each run so it always
-      #                    points at the newest commit) — `latest-snapshot` for the development line,
-      #                    `latest-<branch>` for any other branch.
+      # A stable release is no pre-release, and marked Latest only when it is the highest released version, so a maintenance
+      # patch published after a newer line (2.0.86 once 2.1 is out) cannot steal the badge. Anything else is a pre-release.
       - name: Compute release identity
         env:
-          CHANNEL_IS_RELEASE: ${{ steps.chan.outputs.isRelease }}
-          CHANNEL_IS_NEWEST: ${{ steps.chan.outputs.isNewest }}
-          RELEASE_TAG: ${{ steps.chan.outputs.releaseTag }}
-          SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}
+          IS_RELEASE: ${{ steps.chan.outputs.isRelease }}
+          IS_NEWEST: ${{ steps.chan.outputs.isNewest }}
+          TAG: ${{ steps.chan.outputs.tag }}
         run: |
-          if [ "$CHANNEL_IS_RELEASE" = "true" ]; then
-            echo "IS_RELEASE=true" >> "$GITHUB_ENV"
-            echo "TAG_NAME=${RELEASE_TAG}" >> "$GITHUB_ENV"
-            echo "RELEASE_TITLE=${RELEASE_TAG}" >> "$GITHUB_ENV"
-            echo "IS_NEWEST=${CHANNEL_IS_NEWEST}" >> "$GITHUB_ENV"
+          echo "TAG_NAME=$TAG" >> "$GITHUB_ENV"
+          if [ "$IS_RELEASE" = "true" ]; then
+            echo "RELEASE_TITLE=$TAG" >> "$GITHUB_ENV"
+            if [ "$IS_NEWEST" = "true" ]; then echo "KIND=latest" >> "$GITHUB_ENV"; else echo "KIND=stable" >> "$GITHUB_ENV"; fi
           else
             base=$(grep -oP '(?<=<project\.baseversion>)[^<]+' pom.xml | head -1)
-            echo "IS_RELEASE=false" >> "$GITHUB_ENV"
-            echo "TAG_NAME=${SNAPSHOT_TAG}" >> "$GITHUB_ENV"
             echo "RELEASE_TITLE=v${base}-SNAPSHOT Pre-Release (${GITHUB_RUN_NUMBER})" >> "$GITHUB_ENV"
+            echo "KIND=prerelease" >> "$GITHUB_ENV"
+          fi
+
+      # Installs of a development build up to 3.0.192 only look at the tag `latest-snapshot`, and for a manifest in two files
+      # of its own. So one build is published there as well, with those files, and stays: whenever such an install updates,
+      # it gets that build, which finds the newer ones by itself. To replace it with a newer build, delete that release.
+      - name: See whether older installs have a way over
+        id: bridge
+        if: ${{ !inputs.skip-publish && steps.chan.outputs.tagPrefix == 'snapshot-' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/{owner}/{repo}/releases/tags/latest-snapshot" --jq .body > "$RUNNER_TEMP/bridge.md" \
+            && grep -q '<!-- pcpanel-update-manifest ' "$RUNNER_TEMP/bridge.md"; then
+            echo "latest-snapshot already leads to the newer builds."
+          else
+            echo "tag=latest-snapshot" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Download all build artifacts
@@ -1129,75 +1120,32 @@ jobs:
         run: bash packaging/ci-version.sh >> "$GITHUB_OUTPUT"
 
       # The Windows and AppImage self-updates only install what this signature covers (see packaging/sign-update-manifest.sh).
-      # It is made here, on a runner that never ran the build's dependencies, and before the existing release is
-      # touched, so a wrong key can't leave a channel empty. The hashes come from the jobs that built the files: every
+      # It is made here, on a runner that never ran the build's dependencies. The hashes come from the jobs that built the files: every
       # job's artifacts share the folder, and none of the others may supply an installer or an AppImage.
-      # A release that is mirrored to the snapshot channel has one manifest for both of its tags.
       - name: Sign the update manifest
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           INSTALLER_SHA256: ${{ needs.buildWindows.outputs.installerSha256 }}
           APPIMAGE_SHA256: ${{ needs.buildLinux.outputs.appImageSha256 }}
-          SNAPSHOT_APPIMAGE_SHA256: ${{ needs.buildLinux.outputs.snapshotAppImageSha256 }}
           # This repository's update channels never publish without the signature; a fork or another branch only warns.
           REQUIRE_UPDATE_SIGNATURE: ${{ github.repository == 'nvdweem/PCPanel' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) }}
           VERSION: ${{ steps.ver.outputs.version }}
-          MIRROR_TAG: ${{ steps.chan.outputs.mirrorToSnapshot == 'true' && steps.chan.outputs.snapshotTag || '' }}
+          BRIDGE_TAG: ${{ steps.bridge.outputs.tag }}
         run: |
           # The names sign-update-manifest.sh signs, so nothing else in the folder gets into the manifest.
           echo "$INSTALLER_SHA256  dist/PCPanel-$VERSION-setup.exe" | sha256sum --strict -c -
           echo "$APPIMAGE_SHA256  dist/PCPanel-$VERSION-x86_64.AppImage" | sha256sum --strict -c -
-          if [ -n "$MIRROR_TAG" ]; then
-            echo "$SNAPSHOT_APPIMAGE_SHA256  dist/snapshot-channel/PCPanel-$VERSION-x86_64.AppImage" | sha256sum --strict -c -
-          fi
-          bash packaging/sign-update-manifest.sh dist "$VERSION" "$TAG_NAME" ${MIRROR_TAG:+"$MIRROR_TAG"}
+          bash packaging/sign-update-manifest.sh dist "$VERSION" "$TAG_NAME" ${BRIDGE_TAG:+"$BRIDGE_TAG"}
 
-      # A run with skip-publish ends here: the manifest and its signature are artifacts like the installers, and
-      # no release, tag or channel is touched.
-      - name: Store the update manifest
-        if: inputs.skip-publish
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: update-manifest
-          path: dist/update-manifest.json*
-          if-no-files-found: warn
-
-      # Snapshots only: a stable release keeps its permanent tag, so never delete/recreate it.
-      - name: Remove existing pre-release for this branch
-        if: env.IS_RELEASE == 'false' && !inputs.skip-publish
+      # The notes carry the signed manifest, which is where the app reads it. Notes that installs could not
+      # update from stop the build here.
+      - name: Write the release notes
+        id: notes
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # Only delete THIS branch's snapshot pre-release (tag == $TAG_NAME).
-          # Other branches' snapshots and every stable (non-prerelease) release are
-          # left untouched — deleting all prereleases repo-wide would wipe unrelated
-          # snapshots such as the 1.8 `latest-windows-main` build.
-          gh api repos/{owner}/{repo}/releases \
-            --jq ".[] | select(.tag_name == \"$TAG_NAME\") | .id" \
-            | xargs -r -I '{}' gh api -X DELETE repos/{owner}/{repo}/releases/{}
-
-      - name: Remove previous tag
-        if: env.IS_RELEASE == 'false' && !inputs.skip-publish
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh api /repos/{owner}/{repo}/git/refs/tags/"$TAG_NAME" >/dev/null 2>&1; then
-            gh api --method DELETE -H "Accept: application/vnd.github.v3+json" /repos/{owner}/{repo}/git/refs/tags/"$TAG_NAME"
-            echo "Deleted tag $TAG_NAME"
-          else
-            echo "Tag $TAG_NAME does not exist; skipping delete"
-          fi
-          # "Compute update channels" fetched every tag, including this one; left in the checkout, a tag that is
-          # gone from the remote makes `gh release create` refuse to create it again.
-          git tag -d "$TAG_NAME" 2>/dev/null || true
-
-      - name: Create release
-        if: ${{ !inputs.skip-publish }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WIN_GEN: ${{ needs.buildWindows.outputs.genStatus }}
           LIN_GEN: ${{ needs.buildLinux.outputs.genStatus }}
           WIN_SIGNATURE: ${{ needs.buildWindows.outputs.signature }}
+          BRIDGE_TAG: ${{ steps.bridge.outputs.tag }}
         run: |
           notes="$(sed '/##/Q' CHANGELOG.md)"
           # The gen step is non-blocking, so a build can still succeed while its native-image
@@ -1221,71 +1169,54 @@ jobs:
               notes="${notes}"$'\n\n> [!CAUTION]\n> ❌ This release\'s PCPanel.exe and Windows installer are signed with a test certificate that Windows doesn\'t trust, so Windows shows them as coming from an unknown publisher.\n>\n> Future releases may be signed with a trusted certificate, provided for free by [SignPath.io](https://signpath.io) and [SignPath Foundation](https://signpath.org).' ;;
           esac
           printf '%s' "$notes" > "$RUNNER_TEMP/release-notes.md"
-          # A stable release is NOT a pre-release; a snapshot is a rolling pre-release. "Latest" is
-          # claimed only by the highest released version — a 2.0.x maintenance patch cut after 2.1 is
-          # out must not demote 2.1 on the releases page or in the update check.
-          if [ "$IS_RELEASE" = "true" ]; then
-            gh release create "$TAG_NAME" \
-              --latest="$IS_NEWEST" \
-              --title "$RELEASE_TITLE" \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
-          else
-            gh release create "$TAG_NAME" \
-              --prerelease \
-              --target "$GITHUB_SHA" \
-              --title "$RELEASE_TITLE" \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
-          fi
+          python3 packaging/update-notes.py add "$RUNNER_TEMP/release-notes.md" dist/update-manifest.json "$RELEASE_TITLE" "$TAG_NAME" ${BRIDGE_TAG:+"$BRIDGE_TAG"}
+          if [ -f dist/update-manifest.json ]; then echo "signed=true" >> "$GITHUB_OUTPUT"; fi
 
-      - name: Upload Release Assets
+      # A run with skip-publish ends here: the manifest and its signature are artifacts like the installers, and
+      # no release, tag or channel is touched.
+      - name: Store the update manifest
+        if: inputs.skip-publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-manifest
+          path: dist/update-manifest.json*
+          if-no-files-found: warn
+
+      # linux-native (raw runner + .so + kdotool/) is the buildLinux -> buildFlatpak hand-off, not a release asset, and the
+      # manifest is in the notes.
+      - name: Publish the release
         if: ${{ !inputs.skip-publish }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGNED: ${{ steps.notes.outputs.signed == 'true' }}
         run: |
-          # linux-native (raw runner + .so + kdotool/) is the buildLinux -> buildFlatpak hand-off, not a
-          # release asset; drop it so only the installers/bundles are published.
           rm -f dist/*-runner dist/*.so
           rm -rf dist/kdotool
-          # The snapshot-channel AppImage belongs to the rolling snapshot release, not to this one.
-          if [ -d dist/snapshot-channel ]; then
-            mv dist/snapshot-channel "$RUNNER_TEMP/snapshot-channel"
-          fi
-          gh release upload "$TAG_NAME" dist/*
+          mkdir "$RUNNER_TEMP/manifest"
+          mv dist/update-manifest.json* "$RUNNER_TEMP/manifest/" 2>/dev/null || true
+          bash packaging/publish-release.sh "$KIND" "$SIGNED" "$TAG_NAME" "$RELEASE_TITLE" "$RUNNER_TEMP/release-notes.md" dist/*
 
-      # A release is published to the snapshot channel as well, so an install following `latest-snapshot`
-      # moves onto the final build. It carries the same asset set as the release itself, with the AppImage
-      # swapped for the copy that bakes `latest-snapshot` — that is what keeps those users on the channel,
-      # so the next development build reaches them instead of stranding them on the stable channel.
-      - name: Publish the release to the snapshot channel
-        if: steps.chan.outputs.mirrorToSnapshot == 'true' && !inputs.skip-publish
+      # See "See whether older installs have a way over".
+      - name: Publish the build that older installs move to
+        if: ${{ !inputs.skip-publish && steps.bridge.outputs.tag != '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SNAPSHOT_TAG: ${{ steps.chan.outputs.snapshotTag }}
+          BRIDGE_TAG: ${{ steps.bridge.outputs.tag }}
+          SIGNED: ${{ steps.notes.outputs.signed == 'true' }}
         run: |
-          # Check before deleting anything: publishing the channel without its AppImage would leave
-          # snapshot installs pointing at a release that has nothing for them to pull.
-          if [ ! -d "$RUNNER_TEMP/snapshot-channel" ]; then
-            echo "::error::No snapshot-channel AppImage was built; refusing to replace $SNAPSHOT_TAG."
-            exit 1
+          gh api "repos/{owner}/{repo}/releases?per_page=100" --jq ".[] | select(.tag_name == \"$BRIDGE_TAG\") | .id" \
+            | xargs -r -I '{}' gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/{}"
+          if gh api "repos/{owner}/{repo}/git/refs/tags/$BRIDGE_TAG" >/dev/null 2>&1; then
+            gh api -X DELETE "repos/{owner}/{repo}/git/refs/tags/$BRIDGE_TAG"
           fi
-          gh api repos/{owner}/{repo}/releases \
-            --jq ".[] | select(.tag_name == \"$SNAPSHOT_TAG\") | .id" \
-            | xargs -r -I '{}' gh api -X DELETE repos/{owner}/{repo}/releases/{}
-          if gh api /repos/{owner}/{repo}/git/refs/tags/"$SNAPSHOT_TAG" >/dev/null 2>&1; then
-            gh api --method DELETE -H "Accept: application/vnd.github.v3+json" /repos/{owner}/{repo}/git/refs/tags/"$SNAPSHOT_TAG"
-          fi
-          # Titled exactly like the stable release, so the update check reads it as that final version
-          # rather than as a newer pre-release and offers no phantom update. Still flagged --prerelease
-          # so the rolling tag cannot claim the Latest badge from the release itself.
-          # --target names the commit to create the rolling tag at: it was just deleted above, so it does
-          # not exist on the remote here, and the checkout's local copy of it would otherwise make gh
-          # refuse ("exists locally but has not been pushed") rather than create it.
-          gh release create "$SNAPSHOT_TAG" \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "$RELEASE_TITLE" \
-            --notes-file "$RUNNER_TEMP/release-notes.md"
-          rm -f dist/*.AppImage dist/*.AppImage.zsync
-          cp "$RUNNER_TEMP"/snapshot-channel/* dist/
-          gh release upload "$SNAPSHOT_TAG" dist/*
-          gh release edit "$TAG_NAME" --draft=false
+          shopt -s nullglob
+          bash packaging/publish-release.sh prerelease "$SIGNED" "$BRIDGE_TAG" "$RELEASE_TITLE" "$RUNNER_TEMP/release-notes.md" \
+            dist/* "$RUNNER_TEMP"/manifest/*
+
+      # Ten builds of the development line stay, so an install that is just downloading one can finish; of a branch only the newest.
+      - name: Delete older development builds
+        if: ${{ !inputs.skip-publish && steps.chan.outputs.tagPrefix != '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREFIX: ${{ steps.chan.outputs.tagPrefix }}
+        run: bash packaging/prune-releases.sh "$PREFIX" "$([ "$PREFIX" = snapshot- ] && echo 10 || echo 1)"

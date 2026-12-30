@@ -1,7 +1,5 @@
 package com.getpcpanel.util.version;
 
-import static com.getpcpanel.util.version.Version.SNAPSHOT_POSTFIX;
-
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
@@ -12,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -80,8 +77,8 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     /** Installers that were started, held open until PCPanel exits: Setup starts its file again when it asks for elevation. */
     private final List<UpdateFile> started = new ArrayList<>();
 
-    /** The release to install and the addresses of the files it needs; without a manifest those two are null. */
-    record Download(Version release, String installerUrl, @Nullable String manifestUrl, @Nullable String signatureUrl) {
+    /** The release to install, the address of its installer and its release notes, which hold the signed manifest. */
+    record Download(Version release, String installerUrl, String notes) {
     }
 
     /** Deletes what earlier updates left in the install folder; the temp folder is Windows' own to clean. */
@@ -115,71 +112,17 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
         return performUpdate(resolveTarget(false), null);
     }
 
-    /**
-     * Pick the release to install and its Windows installer asset. {@code latest=true} chooses the newest
-     * release of the matching type (stable for a release build, including pre-releases for a snapshot);
-     * {@code latest=false} chooses the release that matches the currently running version.
-     */
+    /** The release to install and its Windows installer; {@code latest} updates, otherwise the running version is reinstalled. */
     private Download resolveTarget(boolean latest) throws IOException, InterruptedException {
         if (!isSupported()) {
             throw new AutoUpdateService.UpdateException("Automatic updates are only available on an installed Windows build.");
         }
-
-        var root = objectMapper.readTree(ReleaseAssets.api("?per_page=" + UpdateSource.RELEASES_PAGE));
-        var releases = objectMapper.treeToValue(root, Version[].class);
-        var target = chooseTarget(releases, latest, save.get().isCheckForPreReleases(), isSnapshot(), currentSemVer(), build);
-        if (target == null) {
-            throw new AutoUpdateService.UpdateException(latest
-                    ? "No suitable release was found to update to."
-                    : "Could not find a release matching the running version (" + versionDisplay() + ") to reinstall.");
-        }
-
-        var release = StreamEx.of(root.valueStream()).findFirst(node -> node.path("id").asInt(0) == target.id()).orElseThrow();
-        var installerUrl = ReleaseAssets.find(release, name -> SETUP_ASSET.matcher(name).matches());
+        var target = ReleaseChoice.ask(objectMapper, ReleaseAssets::api, latest, save.get().isCheckForPreReleases(), version, build);
+        var installerUrl = ReleaseAssets.find(target.json(), name -> SETUP_ASSET.matcher(name).matches());
         if (installerUrl == null) {
-            throw new AutoUpdateService.UpdateException("Release " + target.versionDisplay() + " has no Windows installer to download.");
+            throw new AutoUpdateService.UpdateException("Release " + target.release().versionDisplay() + " has no Windows installer to download.");
         }
-        return new Download(target, installerUrl, ReleaseAssets.find(release, UpdateManifest.FILE_NAME::equals), ReleaseAssets.find(release, UpdateManifest.SIGNATURE_NAME::equals));
-    }
-
-    /**
-     * Pick the release to install.
-     * <ul>
-     *   <li>{@code latest} — update to the newest available, filtered by {@code includePrereleases} (the
-     *       user's "check for pre-release versions" choice).</li>
-     *   <li>otherwise — reinstall the current version. A release build matches its exact named release. A
-     *       {@code currentIsSnapshot} build takes the pre-release that holds exactly this build, a branch's own
-     *       included; when none does any more (the rolling tags only keep the newest build) it takes the newest
-     *       build of the update channels.</li>
-     * </ul>
-     */
-    static Version chooseTarget(Version[] releases, boolean latest, boolean includePrereleases, boolean currentIsSnapshot, SemVer currentSemVer, int build) {
-        if (latest) {
-            return selectLatest(releases, includePrereleases);
-        }
-        if (currentIsSnapshot) {
-            var same = selectCurrent(releases, currentSemVer, true, build);
-            return same != null ? same : selectLatest(releases, true);
-        }
-        return selectCurrent(StreamEx.of(releases).filter(Version::onUpdateChannel).toArray(Version[]::new), currentSemVer, false, build);
-    }
-
-    /** Newest release of the update channels, optionally including pre-releases (snapshots) rather than stable-only. */
-    static Version selectLatest(Version[] releases, boolean includePrereleases) {
-        return StreamEx.of(releases)
-                       .filter(Version::onUpdateChannel)
-                       .sorted(Comparator.comparing(Version::semVer).reversed())
-                       .filter(v -> includePrereleases || !v.prerelease())
-                       .findFirst()
-                       .orElse(null);
-    }
-
-    /** The release matching the running version (same semver, and same build number for a snapshot). */
-    static Version selectCurrent(Version[] releases, SemVer currentSemVer, boolean snapshot, int build) {
-        return StreamEx.of(releases)
-                       .filter(v -> v.semVer().compareTo(currentSemVer) == 0 && (!snapshot || v.getBuild() == build))
-                       .findFirst()
-                       .orElse(null);
+        return new Download(target.release(), installerUrl, ReleaseAssets.notes(target.json()));
     }
 
     /** {@code running} is the version an update may not go below, or null to reinstall. */
@@ -212,7 +155,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     static UpdateFile fetchInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, Path folder, ReleaseAssets.Assets assets) throws IOException, InterruptedException {
         var url = URI.create(target.installerUrl());
         var path = folder.resolve(installerName(url));
-        var expected = trustedKeys.isEmpty() ? null : signedInstaller(target, trustedKeys, running, path.getFileName().toString(), assets);
+        var expected = trustedKeys.isEmpty() ? null : signedInstaller(target, trustedKeys, running, path.getFileName().toString());
         UpdateFile file = null;
         try {
             try (var in = assets.open(url); var out = Files.newOutputStream(path)) {
@@ -232,10 +175,9 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     }
 
     /** What the release's signed manifest says about the installer called {@code name}. */
-    private static UpdateManifest.SignedFile signedInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, String name, ReleaseAssets.Assets assets)
-            throws IOException, InterruptedException {
-        return ReleaseAssets.manifest(target.release(), target.manifestUrl(), target.signatureUrl(), trustedKeys, running, assets)
-                            .file(name, target.release().tag_name());
+    private static UpdateManifest.SignedFile signedInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, String name) {
+        return ReleaseAssets.manifest(target.release(), target.notes(), trustedKeys, running)
+                            .file(name);
     }
 
     /** The folder of the running executable when it is under Program Files, else null. */
@@ -278,14 +220,6 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
 
     private SemVer currentSemVer() {
         return SemVer.running(version, build);
-    }
-
-    private boolean isSnapshot() {
-        return version.endsWith(SNAPSHOT_POSTFIX);
-    }
-
-    private String versionDisplay() {
-        return isSnapshot() ? version + " (" + build + ")" : version;
     }
 
     @SuppressWarnings("AccessOfSystemProperties")

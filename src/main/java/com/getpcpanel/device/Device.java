@@ -4,6 +4,7 @@ import com.getpcpanel.device.provider.pcpanel.DeviceType;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.IconService;
@@ -54,21 +55,41 @@ public abstract class Device {
     }
 
     public void focusChanged(String from, String to) {
-        if (!StringUtils.equals(from, to) && switchForApplication(to))
-            return;
+        if (StringUtils.equals(from, to) || switchForApplication(to)) {
+            return; // another window of the same app is no change of app
+        }
         switchAwayFromApplication(from);
+    }
+
+    /**
+     * Whether {@code focused}, which is the path of the executable on Windows and macOS, is the app a profile names
+     * {@code configured}: the picker stores only a file name there. Two paths have to be the same one.
+     */
+    static boolean isApp(@Nullable String configured, @Nullable String focused) {
+        if (StringUtils.isBlank(configured) || StringUtils.isBlank(focused)) {
+            return false;
+        }
+        if (StringUtils.equalsIgnoreCase(configured, focused)) {
+            return true;
+        }
+        var name = FilenameUtils.getName(configured);
+        return name.equals(configured) && StringUtils.equalsIgnoreCase(withoutExe(name), withoutExe(FilenameUtils.getName(focused)));
+    }
+
+    private static String withoutExe(String name) {
+        return StringUtils.removeEndIgnoreCase(name, ".exe");
     }
 
     private boolean switchForApplication(String to) {
         var target = StreamEx.of(save.getProfiles())
-                             .findFirst(p -> StreamEx.of(p.getActivateApplications()).anyMatch(a -> StringUtils.equalsIgnoreCase(a, to)));
+                             .findFirst(p -> StreamEx.of(p.getActivateApplications()).anyMatch(a -> isApp(a, to)));
         target.filter(p -> p != currentProfile()).ifPresent(p -> switchProfile(p.getName()));
         return target.isPresent();
     }
 
     private void switchAwayFromApplication(String from) {
         var current = currentProfile();
-        if (!current.isFocusBackOnLost() || StreamEx.of(current.getActivateApplications()).noneMatch(a -> StringUtils.equalsIgnoreCase(a, from))) {
+        if (!current.isFocusBackOnLost() || StreamEx.of(current.getActivateApplications()).noneMatch(a -> isApp(a, from))) {
             return;
         }
         StreamEx.of(save.getProfiles())

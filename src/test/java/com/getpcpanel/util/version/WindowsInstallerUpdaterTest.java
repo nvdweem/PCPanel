@@ -15,7 +15,7 @@ import com.getpcpanel.util.version.Version.SemVer;
 class WindowsInstallerUpdaterTest {
     /** A release as CI tags it: a stable one by its version, a pre-release as the development line's. */
     private static Version release(int id, String name, boolean prerelease) {
-        return release(id, prerelease ? "latest-snapshot" : "v" + name.replaceFirst("^v", ""), name, prerelease);
+        return release(id, prerelease ? "snapshot-3.0." + id : "v" + name.replaceFirst("^v", ""), name, prerelease);
     }
 
     private static Version release(int id, String tag, String name, boolean prerelease) {
@@ -33,19 +33,19 @@ class WindowsInstallerUpdaterTest {
         assertFalse(WindowsInstallerUpdater.SETUP_ASSET.matcher("PCPanel-setup.exe.sha256").matches());
     }
 
-    // Real release shapes from the repo: the rolling snapshot channel is one pre-release whose name
-    // carries the build number, e.g. "v2.0-SNAPSHOT Pre-Release (71)", tagged latest-snapshot.
+    // Real release shapes from the repo: a development build is a pre-release whose name
+    // carries the build number, e.g. "v2.0-SNAPSHOT Pre-Release (71)".
     @Test
     void chooseTargetSnapshotAlwaysTakesNewestPreReleaseEvenWhenRunningANewerBuild() {
         var releases = new Version[] {
-                release(2, "v2.0-SNAPSHOT Pre-Release (71)", true), // published rolling build
+                release(2, "v2.0-SNAPSHOT Pre-Release (71)", true), // newest published build
                 release(1, "v1.7.1", false),
         };
         // Running build 73 (newer than the published 71): reinstall-current must still resolve, to 71,
         // instead of demanding a non-existent "build 73" release.
         var current = SemVer.fromName("2.0-SNAPSHOT").withBuild(73);
-        assertEquals(2, WindowsInstallerUpdater.chooseTarget(releases, false, true, true, current, 73).id());
-        assertEquals(2, WindowsInstallerUpdater.chooseTarget(releases, true, true, true, current, 73).id());
+        assertEquals(2, ReleaseChoice.chooseTarget(releases, false, true, true, current, 73).id());
+        assertEquals(2, ReleaseChoice.chooseTarget(releases, true, true, true, current, 73).id());
     }
 
     @Test
@@ -54,9 +54,9 @@ class WindowsInstallerUpdaterTest {
                 release(3, "v2.1", false),
                 release(2, "v2.0", false),
         };
-        assertEquals(2, WindowsInstallerUpdater.chooseTarget(releases, false, false, false, SemVer.fromName("2.0"), -1).id());
+        assertEquals(2, ReleaseChoice.chooseTarget(releases, false, false, false, SemVer.fromName("2.0"), -1).id());
         // ...but "update to latest" jumps to the newest stable.
-        assertEquals(3, WindowsInstallerUpdater.chooseTarget(releases, true, false, false, SemVer.fromName("2.0"), -1).id());
+        assertEquals(3, ReleaseChoice.chooseTarget(releases, true, false, false, SemVer.fromName("2.0"), -1).id());
     }
 
     @Test
@@ -66,9 +66,9 @@ class WindowsInstallerUpdaterTest {
                 release(2, "v2.0", false),
         };
         // Opted in: update jumps to the newer pre-release.
-        assertEquals(3, WindowsInstallerUpdater.chooseTarget(releases, true, true, false, SemVer.fromName("2.0"), -1).id());
+        assertEquals(3, ReleaseChoice.chooseTarget(releases, true, true, false, SemVer.fromName("2.0"), -1).id());
         // Opted out: only stable is considered, so it stays on 2.0.
-        assertEquals(2, WindowsInstallerUpdater.chooseTarget(releases, true, false, false, SemVer.fromName("2.0"), -1).id());
+        assertEquals(2, ReleaseChoice.chooseTarget(releases, true, false, false, SemVer.fromName("2.0"), -1).id());
     }
 
     @Test
@@ -78,7 +78,7 @@ class WindowsInstallerUpdaterTest {
                 release(2, "2.0", false),
                 release(1, "1.9", false),
         };
-        assertEquals(2, WindowsInstallerUpdater.selectLatest(releases, false).id());
+        assertEquals(2, ReleaseChoice.selectLatest(releases, false).id());
     }
 
     @Test
@@ -87,7 +87,7 @@ class WindowsInstallerUpdaterTest {
                 release(3, "2.1 (30)", true),
                 release(2, "2.0", false),
         };
-        assertEquals(3, WindowsInstallerUpdater.selectLatest(releases, true).id());
+        assertEquals(3, ReleaseChoice.selectLatest(releases, true).id());
     }
 
     @Test
@@ -96,7 +96,7 @@ class WindowsInstallerUpdaterTest {
                 release(2, "2.0", false),
                 release(1, "1.9", false),
         };
-        assertEquals(1, WindowsInstallerUpdater.selectCurrent(releases, SemVer.fromName("1.9"), false, -1).id());
+        assertEquals(1, ReleaseChoice.selectCurrent(releases, SemVer.fromName("1.9"), false, -1).id());
     }
 
     @Test
@@ -105,36 +105,54 @@ class WindowsInstallerUpdaterTest {
                 release(3, "2.0 (31)", true),
                 release(2, "2.0 (30)", true),
         };
-        assertEquals(2, WindowsInstallerUpdater.selectCurrent(releases, SemVer.fromName("2.0").withBuild(30), true, 30).id());
+        assertEquals(2, ReleaseChoice.selectCurrent(releases, SemVer.fromName("2.0").withBuild(30), true, 30).id());
     }
 
     @Test
     void selectCurrentReturnsNullWhenNoReleaseMatches() {
         var releases = new Version[] { release(2, "2.0", false) };
-        assertNull(WindowsInstallerUpdater.selectCurrent(releases, SemVer.fromName("1.5"), false, -1));
+        assertNull(ReleaseChoice.selectCurrent(releases, SemVer.fromName("1.5"), false, -1));
     }
 
     @Test
     void aBranchTestBuildIsNeverAnUpdate() {
         var releases = new Version[] {
-                release(3, "latest-feature-x", "v9.0-SNAPSHOT Pre-Release (99)", true),
-                release(2, "latest-snapshot", "v2.1-SNAPSHOT Pre-Release (10)", true),
+                release(3, "test-feature-x-9.0.99", "v9.0-SNAPSHOT Pre-Release (99)", true),
+                release(2, "snapshot-2.1.10", "v2.1-SNAPSHOT Pre-Release (10)", true),
                 release(1, "v2.0", "v2.0", false),
         };
-        assertEquals(2, WindowsInstallerUpdater.selectLatest(releases, true).id());
-        assertEquals(1, WindowsInstallerUpdater.selectLatest(releases, false).id());
+        assertEquals(2, ReleaseChoice.selectLatest(releases, true).id());
+        assertEquals(1, ReleaseChoice.selectLatest(releases, false).id());
+    }
+
+    /** Where installs from before each build had its own tag move over; the build is also there under that tag. */
+    @Test
+    void theReleaseForOlderInstallsIsNoUpdate() {
+        var releases = new Version[] {
+                release(3, "latest-snapshot", "v2.1-SNAPSHOT Pre-Release (10)", true),
+                release(2, "snapshot-2.1.10", "v2.1-SNAPSHOT Pre-Release (10)", true),
+        };
+        assertEquals(2, ReleaseChoice.selectLatest(releases, true).id());
+    }
+
+    @Test
+    void aStableReleaseReachesThoseOnDevelopmentBuildsAndTheNextBuildAfterIt() {
+        var stable = release(2, "v2.1", "v2.1", false);
+        var releases = new Version[] { release(1, "snapshot-2.1.10", "v2.1-SNAPSHOT Pre-Release (10)", true), stable };
+        assertEquals(2, ReleaseChoice.selectLatest(releases, true).id());
+        assertEquals(3, ReleaseChoice.selectLatest(new Version[] { stable, release(3, "snapshot-2.2.11", "v2.2-SNAPSHOT Pre-Release (11)", true) }, true).id());
     }
 
     @Test
     void reinstallingABranchBuildTakesItsOwnReleaseWhileThatHoldsTheSameBuild() {
         var releases = new Version[] {
-                release(3, "latest-feature-x", "v2.1-SNAPSHOT Pre-Release (12)", true),
-                release(2, "latest-snapshot", "v2.1-SNAPSHOT Pre-Release (10)", true),
+                release(3, "test-feature-x-9.0.99", "v2.1-SNAPSHOT Pre-Release (12)", true),
+                release(2, "snapshot-2.1.10", "v2.1-SNAPSHOT Pre-Release (10)", true),
         };
         var snapshot = SemVer.fromName("2.1-SNAPSHOT");
-        assertEquals(3, WindowsInstallerUpdater.chooseTarget(releases, false, false, true, snapshot.withBuild(12), 12).id());
+        assertEquals(3, ReleaseChoice.chooseTarget(releases, false, false, true, snapshot.withBuild(12), 12).id());
         // the branch has published another build since: the development line's is what is left
-        assertEquals(2, WindowsInstallerUpdater.chooseTarget(releases, false, false, true, snapshot.withBuild(11), 11).id());
+        assertEquals(2, ReleaseChoice.chooseTarget(releases, false, false, true, snapshot.withBuild(11), 11).id());
     }
 
     @Test

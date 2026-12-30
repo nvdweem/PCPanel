@@ -13,6 +13,7 @@ import static com.getpcpanel.commands.Commands.hasCommands;
 import static java.util.Objects.requireNonNullElse;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,8 @@ public final class InputInterpreter {
     private final Set<ClickId> holdArmed = new HashSet<>();
     /** Buttons whose hold actions ran during the current press. */
     private final Set<ClickId> holdFired = new HashSet<>();
+    /** Buttons whose single press waits for a possible second one; true when the button has come up since. */
+    private final Map<ClickId, Boolean> waitingClicks = new HashMap<>();
     /** Contact-bounce filter per button, in front of press, hold and double-click handling. */
     private final Map<ClickId, ButtonDebouncer> edgeFilters = new ConcurrentHashMap<>();
 
@@ -171,6 +174,11 @@ public final class InputInterpreter {
                 doClickAction(serialNum, button);
             }
         }
+        synchronized (this) {
+            if (waitingClicks.replace(id, true) != null) {
+                return; // the release follows the press, or is part of the double press
+            }
+        }
         doReleaseAction(serialNum, button);
     }
 
@@ -254,19 +262,38 @@ public final class InputInterpreter {
         var isDblClick = timeDiff < debounceTime;
 
         if (isDblClick) {
-            debouncer.debounce(clickId, () -> {
-            }, debounceTime, TimeUnit.MILLISECONDS);
+            synchronized (this) {
+                waitingClicks.remove(clickId);
+            }
+            debouncer.cancel(clickId);
             eventBus.fire(new ButtonClickEvent(clickId.serialNum(), clickId.button(), true));
             lastClicks.remove(clickId);
             return;
         }
 
         lastClicks.put(clickId, System.currentTimeMillis());
-        Runnable trigger = () -> eventBus.fire(new ButtonClickEvent(clickId.serialNum(), clickId.button(), false));
         if (save.get().isPreventClickWhenDblClick()) {
-            debouncer.debounce(clickId, trigger, debounceTime, TimeUnit.MILLISECONDS);
+            synchronized (this) {
+                waitingClicks.put(clickId, false);
+            }
+            debouncer.debounce(clickId, () -> onSingleClick(clickId), debounceTime, TimeUnit.MILLISECONDS);
         } else {
-            trigger.run();
+            eventBus.fire(new ButtonClickEvent(clickId.serialNum(), clickId.button(), false));
+        }
+    }
+
+    /**
+     * No second press came: runs the press that waited, and then the release if the button is up already, so
+     * push-to-talk ends off. Under the lock, so a button that comes up right now has its release after the press.
+     */
+    private synchronized void onSingleClick(ClickId id) {
+        var released = waitingClicks.remove(id);
+        if (released == null) {
+            return; // it became a double press in the meantime
+        }
+        eventBus.fire(new ButtonClickEvent(id.serialNum(), id.button(), false));
+        if (released) {
+            doReleaseAction(id.serialNum(), id.button());
         }
     }
 
