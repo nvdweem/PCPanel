@@ -67,6 +67,23 @@ class CommandDispatcherTest {
     }
 
     @Test
+    @DisplayName("actions run in the order their events came in, with a button's latest event last")
+    void keepsOrder() {
+        for (var knob = 0; knob < 20; knob++) { // over many keys, as a hash order can be right by chance
+            var dispatcher = dispatcher();
+            for (var source : List.of(Source.PRESS, Source.RELEASE, Source.PRESS)) {
+                dispatcher.onCommand(event("serial", knob, source, null, new ButtonCommand(() -> {
+                })));
+            }
+            assertEquals(List.of("serial|RELEASE|" + knob, "serial|PRESS|" + knob), List.copyOf(dispatcher.map.keySet()));
+
+            dispatcher.onCommand(event("serial", knob, Source.RELEASE, null, new ButtonCommand(() -> {
+            })));
+            assertEquals(List.of("serial|PRESS|" + knob, "serial|RELEASE|" + knob), List.copyOf(dispatcher.map.keySet()));
+        }
+    }
+
+    @Test
     @DisplayName("steps of a control that sends steps add up while they wait, instead of the latest replacing them")
     void stepsAddUp() {
         var dispatcher = dispatcher();

@@ -2,8 +2,10 @@ package com.getpcpanel.device.provider.pcpanel;
 
 import java.util.Optional;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.commons.lang3.SystemUtils;
@@ -43,7 +45,9 @@ public class DeviceScanner implements HidServicesListener, DeviceProvider {
     // PCPanels that are attached but failed to open (transient on Linux/Flatpak at startup). The reconcile thread
     // keeps retrying these; hid4java will not re-report a device that stays continuously plugged in, so without
     // this retry a failed initial open left the device invisible until the app was restarted.
+    // A panel whose connection failed while it stayed plugged in is retried the same way.
     private final Set<String> failedToOpen = ConcurrentHashMap.newKeySet();
+    private final ReopenBackoff backoff = new ReopenBackoff(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));
     private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
     private static final long HANDLER_JOIN_TIMEOUT_MS = 1000;
     private static final long RECONCILE_INTERVAL_MS = 3000;
@@ -122,14 +126,24 @@ public class DeviceScanner implements HidServicesListener, DeviceProvider {
                 continue;
             }
             try {
-                StreamEx.of(hidServices.getAttachedHidDevices())
-                        .mapToEntry(this::determineType).flatMapValues(Optional::stream)
-                        .filterKeys(d -> !connectedDeviceMap.containsKey(d.getSerialNumber()))
-                        .forKeyValue(this::foundPCPanel);
+                reopen(hidServices.getAttachedHidDevices());
             } catch (Exception e) {
                 log.debug("Device reconciliation scan failed", e);
             }
         }
+    }
+
+    /** Whether the panel is plugged in without a connection, for the reconcile thread to open. */
+    boolean awaitsReopening(String key) {
+        return failedToOpen.contains(key);
+    }
+
+    /** Opens the panels in {@code attached} that have no connection and whose next try is due. */
+    void reopen(Collection<HidDevice> attached) {
+        StreamEx.of(attached)
+                .mapToEntry(this::determineType).flatMapValues(Optional::stream)
+                .filterKeys(d -> !connectedDeviceMap.containsKey(d.getSerialNumber()) && backoff.due(d.getSerialNumber()))
+                .forKeyValue(this::foundPCPanel);
     }
 
     /**
@@ -206,6 +220,7 @@ public class DeviceScanner implements HidServicesListener, DeviceProvider {
         });
         if (created[0] != null) {
             failedToOpen.remove(key);
+            backoff.connected(key);
             log.info("Connected to PCPanel {} ({})", key, deviceType);
             trace.device(key, "connected (" + deviceType + ")");
             created[0].start();
@@ -218,20 +233,34 @@ public class DeviceScanner implements HidServicesListener, DeviceProvider {
             throw new IllegalArgumentException("serialNum or device cannot be null serialNum: " + key + " device: " + device);
         // Stop retrying a panel that has been unplugged (it may never have opened, so it is not in connectedDeviceMap).
         failedToOpen.remove(key);
+        backoff.forget(key);
         var handler = connectedDeviceMap.get(key);
         // Only the handler of this device: a late removal of an earlier connection leaves its replacement alone.
         if (handler != null && handler.isFor(device)) {
-            handlerFailed(key, handler);
+            drop(key, handler);
         }
     }
 
-    /** Removes {@code handler}, whose device failed, unless another connection has replaced it meanwhile. */
+    /**
+     * Removes {@code handler}, whose device failed, and has the reconcile thread open the panel again: hid4java does not
+     * report a panel that stayed plugged in. For one that was unplugged, {@link #deviceRemoved} calls that off.
+     */
     void handlerFailed(String key, DeviceCommunicationHandler handler) {
-        if (connectedDeviceMap.remove(key, handler)) {
-            trace.device(key, "disconnected");
-            fireEvent(new DeviceDisconnectedEvent(key));
-            handler.stopGracefully(HANDLER_JOIN_TIMEOUT_MS);
+        if (drop(key, handler)) {
+            backoff.failed(key);
+            failedToOpen.add(key);
         }
+    }
+
+    /** Ends the connection of {@code handler}, unless another one has replaced it meanwhile; whether it did. */
+    private boolean drop(String key, DeviceCommunicationHandler handler) {
+        if (!connectedDeviceMap.remove(key, handler)) {
+            return false;
+        }
+        trace.device(key, "disconnected");
+        fireEvent(new DeviceDisconnectedEvent(key));
+        handler.stopGracefully(HANDLER_JOIN_TIMEOUT_MS);
+        return true;
     }
 
     private void foundPCPanel(HidDevice newPCPanel, DeviceType deviceType) {

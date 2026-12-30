@@ -881,7 +881,8 @@ by `profile/UnknownEnumDefaults`), so the next new mode needs no such spelling.
 `KnobSetting.buttonDebounce`, clamped to 0..200 ms, 0 = off), in front of press, hold and double-click. `SoftTakeover` drops `LevelReadable` dial
 actions whose target changed elsewhere until the control reaches it (`TakeoverPendingEvent` drives the overlay
 hint); `PanelTestService` swallows all actions of a device under test; a button with *Hold* actions is decided on
-release or after `Save.holdInterval`.
+release or after `Save.holdInterval`. While a press waits for a possible double press its release waits with it, so a
+gesture always ends with its release (push-to-talk), and `CommandDispatcher` runs events in the order they came in.
 
 **The settings page saves by itself** (`pages/settings/autosave.ts`): a click or drag after a pause, typed text only when the field is left, as
 half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the
