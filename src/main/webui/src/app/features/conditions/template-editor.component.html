@@ -66,24 +66,36 @@
 <!-- every value, by group -->
 <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="at" [cdkConnectedOverlayOpen]="browsing()" [cdkConnectedOverlayPositions]="browsePositions"
              [cdkConnectedOverlayViewportMargin]="8" [cdkConnectedOverlayPush]="true" (detach)="browsing.set(false)">
-  <div class="browse" (mousedown)="$event.preventDefault()">
-    <div class="panel groups" role="listbox" aria-label="Groups">
-      @for (g of groups(); track g.id; let i = $index) {
-        <button type="button" class="grp" role="option" tabindex="-1" [id]="listId + '-g' + i" [class.active]="i === group()" [attr.aria-selected]="i === group()"
-                (mouseenter)="showGroup(i)" (click)="showGroup(i)">
-          <span class="tile"><pc-icon [name]="g.icon" [size]="14"></pc-icon></span><span class="grp-name">{{ g.label }}</span><span class="count">{{ g.values.length }}</span><pc-icon name="chevron-right" [size]="12"></pc-icon>
-        </button>
-      }
+  <div #browseBox class="browse" (mousedown)="keepFocus($event)" (focusout)="onFocusOut()">
+    <div class="panel filter">
+      <pc-icon name="search" [size]="13"></pc-icon>
+      <input pcAutofocus class="filter-in" placeholder="Search…" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-autocomplete="list"
+             [attr.aria-controls]="listId + '-values'" [attr.aria-activedescendant]="item() >= 0 ? listId + '-v' + item() : listId + '-g' + group()"
+             [value]="query()" (input)="search($any($event.target).value)" (keydown)="onSearchKey($event)">
     </div>
-    <div class="panel values" role="listbox" aria-label="Values">
-      @for (v of values(); track v.key; let i = $index) {
-        <button type="button" class="opt" role="option" tabindex="-1" [id]="listId + '-v' + i" [class.active]="i === item()" [attr.aria-selected]="i === item()"
-                (mousemove)="item.set(i)" (click)="pickValue(v)">
-          <span class="tile"><pc-icon [name]="v.icon" [size]="14"></pc-icon></span>
-          <span class="main"><span class="name">{{ v.title }}@if (v.property) {<span class="prop"> — {{ v.property }}</span>}</span><span class="code">{{ v.code }}</span></span>
-          @if (nowOf(v); as now) { <span class="val">{{ now }}</span> }
-        </button>
+    <div class="lists">
+      @if (!searching()) {
+        <div class="panel groups" role="listbox" aria-label="Groups">
+          @for (g of groups(); track g.id; let i = $index) {
+            <button type="button" class="grp" role="option" tabindex="-1" [id]="listId + '-g' + i" [class.active]="i === group()" [attr.aria-selected]="i === group()"
+                    (mouseenter)="showGroup(i)" (click)="showGroup(i)">
+              <span class="tile"><pc-icon [name]="g.icon" [size]="14"></pc-icon></span><span class="grp-name">{{ g.label }}</span><span class="count">{{ g.values.length }}</span><pc-icon name="chevron-right" [size]="12"></pc-icon>
+            </button>
+          }
+        </div>
       }
+      <div class="panel values" [class.results]="searching()" role="listbox" [id]="listId + '-values'" aria-label="Values">
+        @for (v of values(); track v.key; let i = $index) {
+          <button type="button" class="opt" role="option" tabindex="-1" [id]="listId + '-v' + i" [class.active]="i === item()" [attr.aria-selected]="i === item()"
+                  (mousemove)="item.set(i)" (click)="pickValue(v)">
+            <span class="tile"><pc-icon [name]="v.icon" [size]="14"></pc-icon></span>
+            <span class="main"><span class="name">{{ v.title }}@if (v.property) {<span class="prop"> — {{ v.property }}</span>}</span><span class="code">{{ v.code }}</span></span>
+            @if (nowOf(v); as now) { <span class="val">{{ now }}</span> }
+          </button>
+        } @empty {
+          @if (searched()) { <div class="none">Nothing matches</div> }
+        }
+      </div>
     </div>
   </div>
 </ng-template>

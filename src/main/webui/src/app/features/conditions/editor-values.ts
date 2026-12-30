@@ -1,5 +1,5 @@
 import type { IconName } from '../../ui';
-import { ROW_GROUPS } from '../commands/command-rows';
+import { ROW_GROUPS, searchRows } from '../commands/command-rows';
 import { ArgSpec, NOTIFICATION_SHOWS, readValue, SHOW_ROWS, ShowRow, WHEN_ROWS } from './value-rows';
 import { lower } from './describe-value';
 
@@ -73,6 +73,14 @@ export function editorGroups(text: boolean, notification: boolean, functions: { 
   groups.push({ id: LOGIC, label: text ? 'If, and, or, not' : 'And, or, not', icon: 'split', values: logic });
   groups.push({ id: CALCULATE, label: 'Calculate and change text', icon: 'sliders-horizontal', values: functions.map(f => functionValue(f)) });
   return groups.filter(g => g.values.length);
+}
+
+/** The values of every group that match the words typed, as the list of actions searches its rows. */
+export function findValues(groups: EditorGroup[], query: string): EditorValue[] {
+  const rows = groups.flatMap(g => g.values.map(value => ({
+    key: value.key, group: value.group, name: `${value.title} ${value.property}`, description: value.row?.description, words: `${g.label} ${value.row?.words ?? ''} ${value.insert}`, value,
+  })));
+  return searchRows(rows, query).map(r => r.value);
 }
 
 export function functionValue(f: { name: string; insert: string; description?: string }): EditorValue {

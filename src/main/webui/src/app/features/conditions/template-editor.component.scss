@@ -56,9 +56,17 @@ textarea::selection { background: rgba(255, 176, 32, .28); color: transparent; }
 
 .panel { background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg); box-shadow: var(--sh-pop); padding: 8px; box-sizing: border-box; overflow-y: auto; }
 .found { width: min(480px, calc(100vw - 32px)); max-height: 316px; }
-.browse { display: flex; align-items: flex-start; gap: 6px; max-width: calc(100vw - 16px); }
-.groups { flex: none; width: 262px; max-height: min(460px, calc(100vh - 32px)); }
-.values { width: 392px; min-width: 0; max-height: min(406px, calc(100vh - 32px)); }
+.browse { display: flex; flex-direction: column; gap: 6px; width: 660px; max-width: calc(100vw - 16px); }
+.filter { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 13px; color: var(--text-3); }
+.filter:focus-within { border-color: var(--accent); }
+.filter-in { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text-1); font: inherit; font-size: 13px; }
+.filter-in::placeholder { color: var(--text-3); }
+.lists { display: flex; align-items: flex-start; gap: 6px; }
+.groups { flex: none; width: 262px; max-height: min(460px, calc(100vh - 76px)); }
+.values { flex: 1; min-width: 0; max-height: min(406px, calc(100vh - 76px)); }
+/* One height whatever it finds, so it stays put while searching. */
+.values.results { height: min(406px, calc(100vh - 76px)); }
+.none { padding: 8px 9px; font-size: 12.5px; color: var(--text-3); }
 .opt .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opt, .grp { display: flex; align-items: center; gap: 10px; width: 100%; border: none; background: transparent; color: var(--text-1); font: inherit; font-size: 13px; text-align: left; cursor: pointer; border-radius: var(--r-sm); }
 .opt { padding: 6px 9px; }

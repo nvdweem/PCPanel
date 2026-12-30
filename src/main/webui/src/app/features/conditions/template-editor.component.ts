@@ -8,13 +8,13 @@ import { TemplateMatchDto, TemplatePreviewDto, TemplateProblemDto, TemplateVaria
 import { HistoryService } from '../../services/history.service';
 import { PlatformService } from '../../services/platform.service';
 import { TemplateContext, TemplateService } from '../../services/template.service';
-import { IconComponent, StatusDotComponent } from '../../ui';
+import { AutofocusDirective, IconComponent, StatusDotComponent } from '../../ui';
 import { ROW_GROUPS } from '../commands/command-rows';
 import { GroupStatusService } from '../commands/group-status.service';
 import { ListRow, RowListComponent } from '../commands/row-list.component';
 import { ArgFieldComponent } from './arg-field.component';
 import { Edit, EditorMode, EditSteps, highlight, insertCondition, insertFunction, insertValue, insertWord, leaveOutSigns, Span, tagAt, Typing, typingAt } from './editor-text';
-import { editorGroups, EditorValue, functionValue, iconOf, integrationOf, wordsFor } from './editor-values';
+import { editorGroups, EditorValue, findValues, functionValue, iconOf, integrationOf, wordsFor } from './editor-values';
 import { Args, ArgSpec, complete, conditionOf, fill, finished, startOf, WHEN_ROWS, WhenChoice, WhenRow } from './value-rows';
 import { WhenFieldsComponent } from './when-fields.component';
 
@@ -34,14 +34,14 @@ function inWords(value: string): string { return value === 'true' ? 'yes' : valu
 /**
  * The field for a text with values in it, `{{ name }}`, for a condition, `obs.streaming && muted`, and for a level (a number
  * from 0 to 100). Values are marked; typing one opens a list at the word that searches everything, "Insert value" opens the
- * same values by group, and what comes out stands below. A mistake is underlined and comes with a fix.
+ * same values by group with a search field of its own, and what comes out stands below. A mistake is underlined and comes with a fix.
  *
  * Ctrl+Z takes back a word or an inserted value; what was typed is one step for the undo of the app.
  */
 @Component({
   selector: 'pc-template-input',
   standalone: true,
-  imports: [OverlayModule, IconComponent, StatusDotComponent, RowListComponent, ArgFieldComponent, WhenFieldsComponent],
+  imports: [OverlayModule, AutofocusDirective, IconComponent, StatusDotComponent, RowListComponent, ArgFieldComponent, WhenFieldsComponent],
   templateUrl: './template-editor.component.html',
   styleUrl: './template-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,6 +113,8 @@ export class TemplateInputComponent implements OnDestroy {
     });
     interval(1000).pipe(takeUntilDestroyed()).subscribe(() => { if (this.live() && !document.hidden) this.previewRequests.next(this.draft()); });
     this.searches.pipe(debounceTime(80), switchMap(t => this.find(t)), takeUntilDestroyed()).subscribe(found => this.showFound(found));
+    this.valueSearches.pipe(debounceTime(80), switchMap(query => this.searchValues(query).pipe(map(found => ({ query, found })))), takeUntilDestroyed())
+      .subscribe(({ query, found }) => this.showSearched(query, found));
     destroy.onDestroy(this.history.registerDraft(() => this.handOver()));
   }
 
@@ -255,7 +257,7 @@ export class TemplateInputComponent implements OnDestroy {
 
   /** Leaving the field ends the edit: it is one step to undo. The lists that belong to the field don't count as leaving. */
   leaveIfLeft(): void {
-    if (this.asking() || this.picking() || this.host.nativeElement.contains(document.activeElement) && document.hasFocus()) return;
+    if (this.asking() || this.picking() || (this.host.nativeElement.contains(document.activeElement) || this.browseBox()?.nativeElement.contains(document.activeElement)) && document.hasFocus()) return;
     this.closeLists();
     this.focused.set(false);
     this.handOver();
@@ -275,7 +277,7 @@ export class TemplateInputComponent implements OnDestroy {
     }
     if (command && event.key === ' ') {
       event.preventDefault();
-      this.browsing() ? this.closeLists() : this.browse();
+      this.toggleBrowse();
       return;
     }
     if (this.browsing()) this.browseKey(event);
@@ -322,15 +324,20 @@ export class TemplateInputComponent implements OnDestroy {
   private find(typing: Typing | null) {
     if (!typing) return of(null);
     const context = this.context();
-    const search = (query: string) => this.templates.search(query.replace(/\W+/g, ' '), context, FOUND).pipe(map(found => found.filter(m => this.status.lists(integrationOf(m.group)))), catchError(() => of<TemplateMatchDto[]>([])));
     const dot = typing.query.lastIndexOf('.');
     const path = dot > 0 && !/\([^)]*$/.test(typing.query) ? typing.query.slice(0, dot) : '';
     return forkJoin({
       typing: of(typing),
-      phrase: typing.phrase ? search(typing.phrase.query) : of<TemplateMatchDto[]>([]),
-      word: search(typing.query),
+      phrase: typing.phrase ? this.searchValues(typing.phrase.query) : of<TemplateMatchDto[]>([]),
+      word: this.searchValues(typing.query),
       under: path ? this.templates.catalog(path, context).pipe(map(c => c.items), catchError(() => of<TemplateVariableDto[]>([]))) : of<TemplateVariableDto[]>([]),
     });
+  }
+
+  /** Values anywhere, those of the integrations that are switched on. */
+  private searchValues(query: string) {
+    return this.templates.search(query.replace(/\W+/g, ' '), this.context(), FOUND)
+      .pipe(map(found => found.filter(m => this.status.lists(integrationOf(m.group)))), catchError(() => of<TemplateMatchDto[]>([])));
   }
 
   private showFound(found: { typing: Typing; phrase: TemplateMatchDto[]; word: TemplateMatchDto[]; under: TemplateVariableDto[] } | null): void {
@@ -411,7 +418,18 @@ export class TemplateInputComponent implements OnDestroy {
   readonly group = signal(0);
   /** The value the arrows or the pointer are on; -1 while they are on the groups. */
   readonly item = signal(-1);
-  readonly values = computed(() => this.groups()[this.group()]?.values ?? []);
+  readonly query = signal('');
+  readonly searching = computed(() => !!this.query().trim());
+  /** What the app found for the query, beyond the values of the groups; null until it answered. */
+  private readonly elsewhere = signal<EditorValue[] | null>(null);
+  readonly searched = computed(() => this.searching() && this.elsewhere() !== null);
+  private readonly valueSearches = new Subject<string>();
+  private readonly browseBox = viewChild<ElementRef<HTMLElement>>('browseBox');
+  readonly values = computed(() => {
+    if (!this.searching()) return this.groups()[this.group()]?.values ?? [];
+    const own = findValues(this.groups(), this.query());
+    return [...own, ...(this.elsewhere() ?? []).filter(v => !own.some(o => o.insert === v.insert))];
+  });
   /** What the values without anything to choose are now, by what is written. */
   private readonly now = signal(new Map<string, string>());
 
@@ -424,6 +442,7 @@ export class TemplateInputComponent implements OnDestroy {
     this.typing = null;
     this.matches.set([]);
     this.group.set(0);
+    this.query.set('');
     this.item.set(-1);
     this.place(this.place_.start);
     this.browsing.set(true);
@@ -450,7 +469,42 @@ export class TemplateInputComponent implements OnDestroy {
     });
   }
 
-  toggleBrowse(): void { this.browsing() ? this.closeLists() : this.browse(); }
+  /** The first match is ready for Enter. */
+  search(query: string): void {
+    this.query.set(query);
+    this.elsewhere.set(null);
+    this.item.set(this.searching() ? 0 : -1);
+    if (this.searching()) this.valueSearches.next(query);
+    this.reveal(`${this.listId}-v0`);
+  }
+
+  private showSearched(query: string, found: TemplateMatchDto[]): void {
+    if (!this.browsing() || query !== this.query()) return;
+    const values = found.filter(m => m.kind === 'value').map(m => this.match(m.insert, m.group, m.title, m.property, m.value));
+    this.now.update(now => new Map([...now, ...values.filter(m => m.live != null).map(m => [m.value.insert, m.live!] as [string, string])]));
+    this.elsewhere.set(values.map(m => m.value));
+    this.readNow();
+  }
+
+  onSearchKey(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key === ' ') {
+      event.preventDefault();
+      this.leaveBrowse();
+    } else this.browseKey(event);
+  }
+
+  /** A click in the list leaves the focus where it is, except one in its search field. */
+  keepFocus(event: MouseEvent): void { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); }
+
+  /** Closes the list and goes on in the text where it was. */
+  private leaveBrowse(): void {
+    this.closeLists();
+    const area = this.area().nativeElement;
+    area.focus();
+    area.setSelectionRange(this.place_.start, this.place_.end);
+  }
+
+  toggleBrowse(): void { this.browsing() ? this.leaveBrowse() : this.browse(); }
 
   showGroup(index: number): void {
     if (this.group() !== index) {
@@ -462,6 +516,7 @@ export class TemplateInputComponent implements OnDestroy {
 
   private browseKey(event: KeyboardEvent): void {
     const inValues = this.item() >= 0;
+    if (this.searching() && (!this.values().length && event.key !== 'Escape' || event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
     switch (event.key) {
       case 'ArrowDown': case 'ArrowUp': {
         const by = event.key === 'ArrowDown' ? 1 : -1;
@@ -472,7 +527,7 @@ export class TemplateInputComponent implements OnDestroy {
       case 'ArrowRight': if (inValues) return; this.item.set(0); break;
       case 'ArrowLeft': if (!inValues) return; this.item.set(-1); break;
       case 'Enter': case 'Tab': inValues ? this.pickValue(this.values()[this.item()]) : this.item.set(0); break;
-      case 'Escape': this.closeLists(); break;
+      case 'Escape': this.leaveBrowse(); break;
       default: return;
     }
     event.preventDefault();
@@ -565,8 +620,10 @@ export class TemplateInputComponent implements OnDestroy {
     area.setSelectionRange(this.place_.start, this.place_.end);
     if (value) {
       const group = this.group();
+      const query = this.query();
       this.browse();
       this.group.set(group);
+      this.search(query);
     }
   }
 
