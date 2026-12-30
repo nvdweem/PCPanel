@@ -20,6 +20,11 @@ class OverlayPlaceTest {
     }
 
     @Test
+    void thePaddingGrowsWithTheScreensScaling() {
+        assertEquals(new Rect(1013, 113, 250, 63), new OverlayPlace(OverlayPosition.topLeft, 10).scaled(1.25f).in(FREE, 250, 63));
+    }
+
+    @Test
     void theMiddleHasNoPadding() {
         assertEquals(new Rect(1300, 375, 200, 50), at(OverlayPosition.middleMiddle));
         assertEquals(new Rect(1300, 110, 200, 50), at(OverlayPosition.topMiddle));

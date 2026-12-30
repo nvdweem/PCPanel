@@ -8,6 +8,11 @@ record OverlayPlace(OverlayPosition position, int padding) {
     record Rect(int x, int y, int width, int height) {
     }
 
+    /** The same place on a screen measured in pixels, with this many to each unit. */
+    OverlayPlace scaled(float scale) {
+        return new OverlayPlace(position, Math.round(padding * scale));
+    }
+
     /** The overlay's place, of the given size, in the free part of a screen. */
     Rect in(Rect free, int width, int height) {
         var x = switch (position) {

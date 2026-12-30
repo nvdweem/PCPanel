@@ -31,8 +31,8 @@ final class FakeXServer implements AutoCloseable {
     private final ServerSocketChannel server;
     private final byte[] key;
     private final List<X11Monitor> monitors;
-    /** The root window's properties; an atom is the place in the list, counted from {@link #FIRST_ATOM}. */
-    final Map<String, int[]> properties = Collections.synchronizedMap(new LinkedHashMap<>());
+    /** The root window's properties, each an {@code int[]} or a text; an atom is the place in the list, counted from {@link #FIRST_ATOM}. */
+    final Map<String, Object> properties = Collections.synchronizedMap(new LinkedHashMap<>());
     private volatile SocketChannel client;
 
     FakeXServer(Path socket, byte[] key, List<X11Monitor> monitors) throws IOException {
@@ -102,7 +102,13 @@ final class FakeXServer implements AutoCloseable {
             var name = monitors.get(request.getInt(4) - FIRST_MONITOR_NAME).name().getBytes(StandardCharsets.ISO_8859_1);
             send(reply(sequence, X11Client.padded(name.length)).putShort(8, (short) name.length).put(32, name));
         } else if (code == 20) { // GetProperty
-            var values = List.copyOf(properties.values()).get(request.getInt(8) - FIRST_ATOM);
+            var value = List.copyOf(properties.values()).get(request.getInt(8) - FIRST_ATOM);
+            if (value instanceof String text) {
+                var bytes = text.getBytes(StandardCharsets.ISO_8859_1);
+                send(reply(sequence, X11Client.padded(bytes.length)).put(1, (byte) 8).putInt(8, 31).putInt(16, bytes.length).put(32, bytes));
+                return;
+            }
+            var values = (int[]) value;
             var reply = reply(sequence, values.length * 4).put(1, (byte) (values.length == 0 ? 0 : 32)).putInt(8, 6).putInt(16, values.length);
             for (var i = 0; i < values.length; i++) {
                 reply.putInt(32 + i * 4, values[i]);

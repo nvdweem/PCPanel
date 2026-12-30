@@ -66,6 +66,17 @@ class X11ClientTest {
         }
     }
 
+    @Test
+    void tellsTheDesktopsScaling() throws X11Exception {
+        try (var client = connect()) {
+            assertEquals(1, client.scale(), "nobody tells");
+            server.properties.put("RESOURCE_MANAGER", "Xcursor.size:\t24\nXft.dpi:\t120\nXft.hinting:\t1\n");
+            assertEquals(1.25f, client.scale());
+            server.properties.put("RESOURCE_MANAGER", "Xft.dpi:\tnone\n");
+            assertEquals(1, client.scale());
+        }
+    }
+
     private X11Monitor freeOf(X11Monitor monitor) throws X11Exception {
         try (var client = connect()) {
             return client.freeOfPanels(monitor);

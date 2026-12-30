@@ -34,7 +34,11 @@ public final class X11Client implements AutoCloseable {
     private static final Pattern LOCAL_DISPLAY = Pattern.compile("(?:unix/?)?:(\\d+)(?:\\.\\d+)?");
     private static final int TRUE_COLOR = 4;
     private static final int CARDINAL = 6;
+    private static final int STRING = 31;
     private static final int MAX_NUMBERS = 1024;
+    private static final int MAX_TEXT = 1 << 16;
+    private static final Pattern DPI = Pattern.compile("^Xft\\.dpi:\\s*(\\d+(?:\\.\\d+)?)\\s*$", Pattern.MULTILINE);
+    private static final float UNSCALED_DPI = 96;
     private static final int EXPOSE = 12;
     private static final int GENERIC_EVENT = 35;
 
@@ -249,6 +253,12 @@ public final class X11Client implements AutoCloseable {
         return best;
     }
 
+    /** How many pixels the desktop has programs draw for each unit, as it tells through {@code Xft.dpi}: 1.25 at 125%, 1 when it doesn't tell. */
+    public float scale() throws X11Exception {
+        var dpi = DPI.matcher(text("RESOURCE_MANAGER"));
+        return dpi.find() ? Math.clamp(Float.parseFloat(dpi.group(1)) / UNSCALED_DPI, 1, 4) : 1;
+    }
+
     private String atomName(int atom) throws X11Exception {
         var answer = ask(request(17, 0, 8).putInt(atom), "a name");
         var name = new byte[answer.getShort(8) & 0xFFFF];
@@ -258,17 +268,29 @@ public final class X11Client implements AutoCloseable {
 
     /** The numbers a property of the root window holds; none without it. */
     private int[] numbers(String property) throws X11Exception {
-        var name = property.getBytes(StandardCharsets.ISO_8859_1);
-        var atom = ask(request(16, 1, 8 + padded(name.length)).putShort((short) name.length).putShort((short) 0).put(name), property).getInt(8);
-        if (atom == 0) {
-            return new int[0]; // no program ever named it
-        }
-        var answer = ask(request(20, 0, 24).putInt(root).putInt(atom).putInt(CARDINAL).putInt(0).putInt(MAX_NUMBERS), property);
-        var numbers = new int[answer.get(1) == 32 ? answer.getInt(16) : 0];
+        var answer = property(property, CARDINAL, MAX_NUMBERS);
+        var numbers = new int[answer != null && answer.get(1) == 32 ? answer.getInt(16) : 0];
         for (var i = 0; i < numbers.length; i++) {
             numbers[i] = answer.getInt(32 + i * 4);
         }
         return numbers;
+    }
+
+    /** The text a property of the root window holds; empty without it. */
+    private String text(String property) throws X11Exception {
+        var answer = property(property, STRING, MAX_TEXT / 4);
+        var text = new byte[answer != null && answer.get(1) == 8 ? answer.getInt(16) : 0];
+        if (text.length > 0) {
+            answer.get(32, text);
+        }
+        return new String(text, StandardCharsets.ISO_8859_1);
+    }
+
+    /** The server's answer about a property of the root window; null when no program ever named it. */
+    private ByteBuffer property(String property, int type, int maxWords) throws X11Exception {
+        var name = property.getBytes(StandardCharsets.ISO_8859_1);
+        var atom = ask(request(16, 1, 8 + padded(name.length)).putShort((short) name.length).putShort((short) 0).put(name), property).getInt(8);
+        return atom == 0 ? null : ask(request(20, 0, 24).putInt(root).putInt(atom).putInt(type).putInt(0).putInt(maxWords), property);
     }
 
     /** A window for pictures; see {@link X11PictureWindow}. */
