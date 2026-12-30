@@ -196,10 +196,7 @@ class WindowsKeyboard implements Keyboard {
             var wnd = findAppWindow(app);
             if (wnd != null) {
                 log.debug("Media '{}' → {} via WM_APPCOMMAND", button, app);
-                // With a time limit: actions run one at a time, so an app that hangs would hold up every control.
-                var result = User32.INSTANCE.SendMessageTimeout(wnd, WM_APPCOMMAND, new WinDef.WPARAM(0), new WinDef.LPARAM(appCommand(button)),
-                        WinUser.SMTO_ABORTIFHUNG, appCommandTimeoutMs, null);
-                if (result.longValue() == 0) {
+                if (!sendAppCommand(wnd, button)) {
                     log.warn("{} did not answer the media action '{}'", app, button);
                 }
                 return;
@@ -207,6 +204,16 @@ class WindowsKeyboard implements Keyboard {
         }
         // No preferred app running (or none configured) — let Windows route the global media key.
         sendGlobalMediaKey(button);
+    }
+
+    /**
+     * Sends the media command to a window and tells whether it answered. With a time limit: actions run one at a
+     * time, so an app that hangs would hold up every control.
+     */
+    boolean sendAppCommand(WinDef.HWND wnd, VolumeButton button) {
+        var result = User32.INSTANCE.SendMessageTimeout(wnd, WM_APPCOMMAND, new WinDef.WPARAM(0), new WinDef.LPARAM(appCommand(button)),
+                WinUser.SMTO_ABORTIFHUNG, appCommandTimeoutMs, null);
+        return result.longValue() != 0;
     }
 
     /** Posts the global multimedia virtual key (routed by Windows to the foreground media session). */

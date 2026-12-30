@@ -1,24 +1,21 @@
 package com.getpcpanel.integration.keyboard.platform.windows;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
-import java.io.File;
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 import com.getpcpanel.integration.keyboard.command.CommandMedia.VolumeButton;
-import com.getpcpanel.integration.volume.platform.ISndCtrl;
-import com.getpcpanel.integration.volume.platform.windows.SndCtrlWindows;
 import com.sun.jna.platform.win32.User32;
+import com.sun.jna.platform.win32.WinDef;
 import com.sun.jna.platform.win32.WinUser;
 
 /** A media action aimed at an app that hangs: a real window whose thread handles no messages. */
@@ -28,11 +25,13 @@ class WindowsMediaKeyHungAppTest {
     void doesNotWaitForAnAppThatHangs() throws Exception {
         var shown = new CountDownLatch(1);
         var done = new CountDownLatch(1);
+        var hung = new AtomicReference<WinDef.HWND>();
         var app = new Thread(() -> {
             var window = User32.INSTANCE.CreateWindowEx(0, "STATIC", "Hung app", WinUser.WS_POPUP | WinUser.WS_VISIBLE,
                     0, 0, 10, 10, null, null, null, null);
             try {
                 if (window != null) {
+                    hung.set(window);
                     shown.countDown();
                 }
                 done.await(30, TimeUnit.SECONDS);
@@ -49,11 +48,9 @@ class WindowsMediaKeyHungAppTest {
             assertTrue(shown.await(10, TimeUnit.SECONDS), "no window could be made");
             var keyboard = new WindowsKeyboard();
             keyboard.appCommandTimeoutMs = 50;
-            keyboard.sndCtrl = mock(SndCtrlWindows.class);
-            var self = (int) ProcessHandle.current().pid();
-            when(keyboard.sndCtrl.getRunningApplications()).thenReturn(List.of(new ISndCtrl.RunningApplication(self, new File("hung.exe"), "Hung app")));
 
-            assertTimeoutPreemptively(Duration.ofSeconds(10), () -> keyboard.sendMediaKey(VolumeButton.playPause, List.of("hung.exe")));
+            var answered = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> keyboard.sendAppCommand(hung.get(), VolumeButton.playPause));
+            assertFalse(answered, "the hung app answered");
         } finally {
             done.countDown();
             app.join(5_000);
