@@ -38,6 +38,8 @@ public class AlsaMidiTransport implements MidiTransport {
 
     /** Our own sequencer clients, never listed as devices. */
     private final Set<Integer> ownClients = ConcurrentHashMap.newKeySet();
+    /** The connections that are open, to end one whose device was plugged in again. */
+    private final Set<AlsaConnection> connections = ConcurrentHashMap.newKeySet();
     private volatile boolean unavailableLogged;
 
     private record AlsaPort(String id, String name, int client, int port, boolean input, boolean output) {
@@ -46,13 +48,29 @@ public class AlsaMidiTransport implements MidiTransport {
     @Override
     public List<MidiPortInfo> listPorts() {
         try {
-            return ports().stream().map(p -> new MidiPortInfo(p.id(), p.name(), p.input(), p.output())).toList();
+            var ports = ports();
+            endReplaced(ports);
+            return ports.stream().map(p -> new MidiPortInfo(p.id(), p.name(), p.input(), p.output())).toList();
         } catch (Throwable t) {
             if (!unavailableLogged) {
                 unavailableLogged = true;
                 log.info("MIDI unavailable (ALSA sequencer): {}", t.toString());
             }
             return List.of();
+        }
+    }
+
+    /**
+     * Ends each connection to a device that went away and came back since the last look (a mode switch on the device, a
+     * quick replug). A sound card keeps its client number, so only its lost subscription tells.
+     */
+    private void endReplaced(List<AlsaPort> ports) {
+        for (var connection : connections) {
+            var port = ports.stream().filter(p -> p.id().equals(connection.id)).findFirst().orElse(null);
+            if (port != null && connection.lost(port)) {
+                connection.listener.onError(new IllegalStateException("the device was connected again"));
+                connection.close();
+            }
         }
     }
 
@@ -145,19 +163,27 @@ public class AlsaMidiTransport implements MidiTransport {
             }
             throw e;
         }
-        return new AlsaConnection(id, input, output);
+        var connection = new AlsaConnection(id, listener, input, output);
+        connections.add(connection);
+        return connection;
     }
 
     private final class AlsaConnection implements MidiConnection {
         private final String id;
+        private final MidiListener listener;
         @Nullable private final Input input;
         @Nullable private final Output output;
         private volatile boolean open = true;
 
-        private AlsaConnection(String id, @Nullable Input input, @Nullable Output output) {
+        private AlsaConnection(String id, MidiListener listener, @Nullable Input input, @Nullable Output output) {
             this.id = id;
+            this.listener = listener;
             this.input = input;
             this.output = output;
+        }
+
+        private synchronized boolean lost(AlsaPort port) {
+            return open && (output != null ? output.lost(port) : input != null && input.lost(port));
         }
 
         @Override
@@ -195,6 +221,7 @@ public class AlsaMidiTransport implements MidiTransport {
                 return;
             }
             open = false;
+            connections.remove(this);
             if (input != null) {
                 input.close();
             }
@@ -211,6 +238,7 @@ public class AlsaMidiTransport implements MidiTransport {
         private final MidiByteParser parser;
         private final MidiListener listener;
         private final Thread thread;
+        private final int ownPort;
         private volatile boolean running = true;
 
         Input(AlsaPort port, MidiListener listener) {
@@ -218,8 +246,8 @@ public class AlsaMidiTransport implements MidiTransport {
             this.listener = listener;
             parser = new MidiByteParser(listener);
             seq = openSeq(AlsaSeq.SND_SEQ_OPEN_INPUT, AlsaSeq.SND_SEQ_NONBLOCK);
-            var own = alsa.snd_seq_create_simple_port(seq, CLIENT_NAME + " in", AlsaSeq.CAP_WRITE | AlsaSeq.CAP_SUBS_WRITE, AlsaSeq.TYPE_MIDI_GENERIC | AlsaSeq.TYPE_APPLICATION);
-            var connected = own < 0 ? own : alsa.snd_seq_connect_from(seq, own, port.client(), port.port());
+            ownPort = alsa.snd_seq_create_simple_port(seq, CLIENT_NAME + " in", AlsaSeq.CAP_WRITE | AlsaSeq.CAP_SUBS_WRITE, AlsaSeq.TYPE_MIDI_GENERIC | AlsaSeq.TYPE_APPLICATION);
+            var connected = ownPort < 0 ? ownPort : alsa.snd_seq_connect_from(seq, ownPort, port.client(), port.port());
             if (connected < 0) {
                 closeSeq(seq);
                 throw new IllegalStateException("Cannot connect from MIDI device " + port.id() + ": error " + connected);
@@ -265,6 +293,11 @@ public class AlsaMidiTransport implements MidiTransport {
             }
         }
 
+        /** Whether the subscription to {@code port} was gone: ALSA refuses one that still exists. */
+        boolean lost(AlsaPort port) {
+            return AlsaSeq.INSTANCE.snd_seq_connect_from(seq, ownPort, port.client(), port.port()) >= 0;
+        }
+
         void close() {
             running = false;
             try {
@@ -295,6 +328,11 @@ public class AlsaMidiTransport implements MidiTransport {
             var dev = new PointerByReference();
             alsa.snd_midi_event_new(BUFFER_SIZE, dev);
             encoder = dev.getValue();
+        }
+
+        /** Whether the subscription to {@code port} was gone: ALSA refuses one that still exists. */
+        synchronized boolean lost(AlsaPort port) {
+            return !closed && AlsaSeq.INSTANCE.snd_seq_connect_to(seq, ownPort, port.client(), port.port()) >= 0;
         }
 
         synchronized void send(byte[] data) {

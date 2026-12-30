@@ -45,15 +45,19 @@ class AlsaMidiTransportLoopbackTest {
         assertEquals(0, ALSA.snd_seq_open(handle, "default", AlsaSeq.SND_SEQ_OPEN_DUPLEX, 0));
         seq = handle.getValue();
         ALSA.snd_seq_set_client_name(seq, DEVICE);
-        port = ALSA.snd_seq_create_simple_port(seq, DEVICE,
-                AlsaSeq.CAP_READ | AlsaSeq.CAP_WRITE | AlsaSeq.CAP_SUBS_READ | AlsaSeq.CAP_SUBS_WRITE,
-                AlsaSeq.TYPE_MIDI_GENERIC | AlsaSeq.TYPE_APPLICATION);
+        port = createPort();
         var dev = new PointerByReference();
         ALSA.snd_midi_event_new(65536, dev);
         encoder = dev.getValue();
         ALSA.snd_midi_event_new(65536, dev);
         decoder = dev.getValue();
         ALSA.snd_midi_event_no_status(decoder, 1);
+    }
+
+    private static int createPort() {
+        return ALSA.snd_seq_create_simple_port(seq, DEVICE,
+                AlsaSeq.CAP_READ | AlsaSeq.CAP_WRITE | AlsaSeq.CAP_SUBS_READ | AlsaSeq.CAP_SUBS_WRITE,
+                AlsaSeq.TYPE_MIDI_GENERIC | AlsaSeq.TYPE_APPLICATION);
     }
 
     @AfterAll
@@ -144,6 +148,31 @@ class AlsaMidiTransportLoopbackTest {
 
             assertArrayEquals(new byte[] { (byte) 0x90, 60, 127 }, readFromDevice(3));
             assertArrayEquals(sysex, readFromDevice(sysex.length));
+        }
+    }
+
+    @Test
+    void endsAConnectionWhoseDeviceCameBackUnderTheSameNumber() {
+        var errors = new java.util.concurrent.atomic.AtomicInteger();
+        try (var connection = transport.open(deviceId(), new MidiListener() {
+            @Override
+            public void onShort(MidiMessage message) {
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                errors.incrementAndGet();
+            }
+        })) {
+            transport.listPorts();
+            assertTrue(connection.isOpen(), "a device that stayed keeps its connection");
+
+            assertEquals(0, ALSA.snd_seq_delete_simple_port(seq, port));
+            assertEquals(port, createPort(), "the same address as before");
+            transport.listPorts();
+
+            assertFalse(connection.isOpen());
+            assertEquals(1, errors.get());
         }
     }
 
