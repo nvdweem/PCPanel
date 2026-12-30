@@ -10,13 +10,17 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
+import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.platform.IProcessHelper;
 import com.getpcpanel.platform.IProcessHelper.RunningProgram;
 import com.getpcpanel.util.concurrent.AskedReader;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
@@ -33,7 +37,14 @@ public class RunningApps {
     private static final int SHORT_NAME = 15;
 
     @Inject Instance<IProcessHelper> processes;
-    private final AskedReader<Set<String>> names = new AskedReader<>("running-apps", EVERY_MS, Set.of(), this::readAll);
+    @Inject @Nullable Event<StateChangedEvent> changed;
+    private final AskedReader<Set<String>> names = new AskedReader<>("running-apps", EVERY_MS, Set.of(), this::readAll, this::fireChanged);
+
+    private void fireChanged() {
+        if (changed != null) {
+            changed.fire(new StateChangedEvent(Source.apps));
+        }
+    }
 
     public Set<String> names() {
         return names.get();

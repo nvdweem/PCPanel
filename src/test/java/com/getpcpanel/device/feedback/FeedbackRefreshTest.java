@@ -22,6 +22,7 @@ import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRot
 import com.getpcpanel.integration.IntegrationStateChanged.Source;
 import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.integration.discord.DiscordChangedEvent;
+import com.getpcpanel.integration.discord.DiscordSpeakingEvent;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.dto.LightingConfig;
@@ -138,6 +139,25 @@ class FeedbackRefreshTest {
         assertEquals(5, outputs.strip.size());
         time.advanceMillis(2);
         assertEquals(6, outputs.strip.size(), "the device took no fader position while it moved");
+    }
+
+    @Test
+    void aControlNoLongerMovedRefreshesOnceMore() {
+        service.onKnobRotate(new KnobRotateEvent(SERIAL, 0, 5, false, null));
+        time.advanceMillis(FeedbackService.SETTLE_MILLIS + 1);
+        var settled = outputs.strip.size();
+
+        time.advanceMillis(MovedControls.MOVED_MS - FeedbackService.SETTLE_MILLIS + 1);
+        assertTrue(outputs.strip.size() > settled, "panel.….moved is no now");
+    }
+
+    @Test
+    void someoneTalkingRefreshes() {
+        state = "talking";
+        service.onStateChanged(new DiscordSpeakingEvent());
+        time.advanceMillis(0);
+
+        assertEquals(List.of("talking"), outputs.strip);
     }
 
     @Test

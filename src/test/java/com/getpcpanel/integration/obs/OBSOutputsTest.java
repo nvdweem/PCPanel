@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,5 +41,21 @@ class OBSOutputsTest {
 
         obs.outputsTold(Map.of(output, ObsOutput.State.OFF));
         assertEquals(List.of(CHANGED, CHANGED), fired);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void anotherSceneOrVolumeIsToldOnce() {
+        var obs = new OBS();
+        obs.stateEvent = mock(Event.class);
+        obs.sceneTold("Game");
+        obs.sceneTold("Game");
+        verify(obs.stateEvent, times(1)).fire(CHANGED);
+
+        obs.volumeTold("Mic", 40);
+        obs.volumeTold("Mic", 40);
+        verify(obs.stateEvent, times(2)).fire(CHANGED);
+        obs.volumeTold("Mic", 41);
+        verify(obs.stateEvent, times(3)).fire(CHANGED);
     }
 }

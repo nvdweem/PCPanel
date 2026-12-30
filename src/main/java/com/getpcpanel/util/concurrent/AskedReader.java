@@ -18,6 +18,7 @@ public class AskedReader<T> {
     private final T nothing;
     private final Callable<T> read;
     private final LongSupplier clock;
+    private final Runnable changed;
     private T value;
     private boolean fresh;
     private boolean started;
@@ -25,15 +26,22 @@ public class AskedReader<T> {
 
     /** @param nothing what it gives before the first read, and after a read that failed */
     public AskedReader(String name, long everyMs, T nothing, Callable<T> read) {
-        this(name, everyMs, nothing, read, System::currentTimeMillis);
+        this(name, everyMs, nothing, read, () -> {
+        });
     }
 
-    AskedReader(String name, long everyMs, T nothing, Callable<T> read, LongSupplier clock) {
+    /** @param changed run on the reading thread after a read that gave something else than the one before */
+    public AskedReader(String name, long everyMs, T nothing, Callable<T> read, Runnable changed) {
+        this(name, everyMs, nothing, read, System::currentTimeMillis, changed);
+    }
+
+    AskedReader(String name, long everyMs, T nothing, Callable<T> read, LongSupplier clock, Runnable changed) {
         this.name = name;
         this.everyMs = everyMs;
         this.nothing = nothing;
         this.read = read;
         this.clock = clock;
+        this.changed = changed;
         value = nothing;
     }
 
@@ -94,6 +102,14 @@ public class AskedReader<T> {
         }
     }
 
+    private void tellChanged() {
+        try {
+            changed.run();
+        } catch (RuntimeException e) {
+            log.debug("Telling that {} changed failed", name, e);
+        }
+    }
+
     /** Reads once; false, letting go of what was read, when nothing asked lately. */
     boolean step() {
         synchronized (this) {
@@ -110,10 +126,16 @@ public class AskedReader<T> {
             log.debug("{} can't be read", name, e);
             now = nothing;
         }
+        boolean differs;
         synchronized (this) {
+            var before = value;
             value = now == null ? nothing : now;
+            differs = !value.equals(before);
             fresh = true;
             notifyAll();
+        }
+        if (differs) {
+            tellChanged();
         }
         return true;
     }

@@ -31,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Connects automatically when {@code obsEnabled=true} in the user's settings.
  * Reconnects within 30 s if the connection is lost, and at once when OBS comes to the front or a control uses it.
- * Fires {@link OBSConnectEvent} and {@link OBSMuteEvent} CDI events, and {@link StateChangedEvent} when an output starts or stops.
+ * Fires {@link OBSConnectEvent} and {@link OBSMuteEvent} CDI events, and {@link StateChangedEvent} for its outputs, scenes and volumes.
  */
 @Log4j2
 @ApplicationScoped
@@ -91,7 +91,7 @@ public final class OBS implements IntegrationConnection {
             client.disconnect();
             client = null;
             if (wasConnected) { // closed from here, OBS' client reports no lost connection
-                stateEvent.fire(new StateChangedEvent(Source.obs));
+                fireChanged();
             }
         }
         backoff.onSuccess(); // clear the gate so the new settings connect immediately
@@ -165,8 +165,8 @@ public final class OBS implements IntegrationConnection {
                 outputsTold(Map.of(output, state));
                 CompletableFuture.runAsync(() -> readRunTime(c, output));
             });
-            c.onSceneChange(name -> scene = name, () -> CompletableFuture.runAsync(() -> readScenes(c)));
-            c.onVolumeChange(volumes::put);
+            c.onSceneChange(this::sceneTold, () -> CompletableFuture.runAsync(() -> readScenes(c)));
+            c.onVolumeChange(this::volumeTold);
             client.connect(host, port, CONNECT_TIMEOUT_MS);
             log.debug("OBS: connecting to {}:{}", host, port);
         } catch (Exception e) {
@@ -190,7 +190,10 @@ public final class OBS implements IntegrationConnection {
                     readRunTime(c, ObsOutput.stream);
                 });
                 CompletableFuture.runAsync(() -> readScenes(c));
-                CompletableFuture.runAsync(() -> c.getSourceVolumes().forEach(volumes::putIfAbsent)); // a change pushed meanwhile is newer
+                CompletableFuture.runAsync(() -> {
+                    c.getSourceVolumes().forEach(volumes::putIfAbsent); // a change pushed meanwhile is newer
+                    fireChanged();
+                });
             }
         } else {
             muteStateCache.clear();
@@ -207,6 +210,7 @@ public final class OBS implements IntegrationConnection {
         if (state != null) {
             scene = state.current();
             scenes = state.all();
+            fireChanged();
         }
     }
 
@@ -220,6 +224,7 @@ public final class OBS implements IntegrationConnection {
         } else {
             runTimes.put(output, new ObsRunTime(millis, System.currentTimeMillis(), !output(output).paused()));
         }
+        fireChanged();
     }
 
     /** Takes in what OBS told of its outputs. */
@@ -230,8 +235,27 @@ public final class OBS implements IntegrationConnection {
             changed |= !entry.getValue().equals(before == null ? ObsOutput.State.OFF : before);
         }
         if (changed) {
-            stateEvent.fire(new StateChangedEvent(Source.obs));
+            fireChanged();
         }
+    }
+
+    void sceneTold(String name) {
+        var before = scene;
+        scene = name;
+        if (!name.equals(before)) {
+            fireChanged();
+        }
+    }
+
+    void volumeTold(String source, int volume) {
+        var before = volumes.put(source, volume);
+        if (before == null || before != volume) {
+            fireChanged();
+        }
+    }
+
+    private void fireChanged() {
+        stateEvent.fire(new StateChangedEvent(Source.obs));
     }
 
     /** One-time initial mute-state snapshot after connect; then InputMuteStateChanged keeps the cache fresh. */

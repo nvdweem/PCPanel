@@ -2,8 +2,11 @@ package com.getpcpanel.sensors;
 
 import java.util.Map;
 
+import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.sensors.dto.Sensor;
 import com.getpcpanel.template.LazyMap;
 import com.getpcpanel.template.TemplateDoc;
@@ -14,6 +17,7 @@ import com.getpcpanel.util.concurrent.AskedReader;
 import io.quarkus.qute.TemplateData;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 /** {@code {{ sensor.… }}}: the hardware readings a Sensor light can show, read about once a second while a text or condition asks. */
@@ -23,7 +27,14 @@ public class SensorTemplateNamespace implements TemplateNamespace {
     private static final long FIRST_MS = 2_000;
 
     @Inject SensorService sensors;
-    private final AskedReader<Map<String, Sensor>> readings = new AskedReader<>("sensor-values", EVERY_MS, Map.of(), () -> sensors.current());
+    @Inject @Nullable Event<StateChangedEvent> changed;
+    private final AskedReader<Map<String, Sensor>> readings = new AskedReader<>("sensor-values", EVERY_MS, Map.of(), () -> sensors.current(), this::fireChanged);
+
+    private void fireChanged() {
+        if (changed != null) {
+            changed.fire(new StateChangedEvent(Source.sensors));
+        }
+    }
 
     @Override
     public String name() {

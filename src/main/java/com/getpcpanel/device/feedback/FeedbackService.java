@@ -354,6 +354,7 @@ public class FeedbackService {
         var left = settledAtNanos - nanoTime.getAsLong();
         if (left <= 0) {
             requestRefresh();
+            later(this::requestRefresh, MovedControls.MOVED_MS - SETTLE_MILLIS + 1); // no longer counts as being moved
         } else if (settlePending.compareAndSet(false, true)
                    && !later(this::settle, TimeUnit.NANOSECONDS.toMillis(left) + 1)) { // moved again meanwhile
             settlePending.set(false);

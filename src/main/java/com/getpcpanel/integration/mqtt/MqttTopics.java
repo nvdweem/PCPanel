@@ -10,10 +10,13 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.util.concurrent.AskedReader;
 
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 
@@ -24,6 +27,7 @@ public class MqttTopics {
     private static final long NEW_MS = 1_000;
 
     @Inject MqttService mqtt;
+    @Inject @Nullable Event<StateChangedEvent> changed;
     LongSupplier clock = System::currentTimeMillis;
     private final Map<String, Topic> topics = new ConcurrentHashMap<>();
 
@@ -55,9 +59,21 @@ public class MqttTopics {
     }
 
     private void received(Topic topic, byte[] payload) {
+        var message = new String(payload, StandardCharsets.UTF_8);
+        boolean differs;
         synchronized (this) {
-            topic.message = new String(payload, StandardCharsets.UTF_8);
+            differs = !message.equals(topic.message);
+            topic.message = message;
             notifyAll();
+        }
+        if (differs) {
+            fireChanged();
+        }
+    }
+
+    private void fireChanged() {
+        if (changed != null) {
+            changed.fire(new StateChangedEvent(Source.mqtt));
         }
     }
 

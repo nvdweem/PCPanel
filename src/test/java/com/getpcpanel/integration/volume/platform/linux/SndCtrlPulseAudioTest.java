@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import com.getpcpanel.integration.IntegrationStateChanged;
 import com.getpcpanel.integration.IntegrationStateChanged.Source;
 import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.platform.process.LinuxProcessHelper.ActiveWindow;
@@ -327,7 +328,7 @@ class SndCtrlPulseAudioTest {
     }
 
     @Test
-    void aStreamThatReadsDifferentlyIsToldWithoutASessionEvent() {
+    void aStreamThatReadsDifferentlyIsToldOnce() {
         var fired = new ArrayList<Object>();
         var cmd = new StubWrapper();
         cmd.sessions = List.of(stream("0"));
@@ -341,7 +342,7 @@ class SndCtrlPulseAudioTest {
 
         cmd.sessions = List.of(stream("65536"));
         sut.initSessions(null);
-        assertEquals(List.of(AUDIO_CHANGED), fired);
+        assertEquals(List.of(Source.audio), fired.stream().map(e -> ((IntegrationStateChanged) e).source()).toList());
     }
 
     private static PulseAudioTarget stream(String volume) {

@@ -2,6 +2,9 @@ package com.getpcpanel.integration.mqtt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,8 +17,12 @@ import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.getpcpanel.integration.IntegrationStateChanged.Source;
+import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.template.TestTemplates;
 import com.getpcpanel.util.concurrent.AskedReader;
+
+import jakarta.enterprise.event.Event;
 
 class MqttTopicsTest {
     private final Map<String, Consumer<byte[]>> watched = new HashMap<>();
@@ -54,6 +61,19 @@ class MqttTopicsTest {
         now.addAndGet(1);
         topics.letGo();
         assertEquals(Map.of(), watched, "nothing asked for a minute");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void anotherMessageIsToldOnce() {
+        topics.changed = mock(Event.class);
+        topics.message("home/temp");
+        watched.get("home/temp").accept("21".getBytes());
+        watched.get("home/temp").accept("21".getBytes());
+        verify(topics.changed, times(1)).fire(new StateChangedEvent(Source.mqtt));
+
+        watched.get("home/temp").accept("22".getBytes());
+        verify(topics.changed, times(2)).fire(new StateChangedEvent(Source.mqtt));
     }
 
     @Test

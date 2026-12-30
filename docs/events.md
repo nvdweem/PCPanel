@@ -50,7 +50,7 @@ up to date when you add or remove an event or an observer.
 | `EventBroadcaster.OutputChangedEvent` | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `OutputLevelsChangedEvent` | `MidiProvider.MidiDevice` (a level output sent a new value) | `EventBroadcaster` (→ UI, and the snapshot) |
 | `FollowingOutputsChangedEvent` | `FeedbackService` (which outputs follow something changed: a light's condition template or actions' state, a ring's level, a meter) | `EventBroadcaster` (→ UI, and the snapshot) |
-| `DiscordSpeakingEvent` | `DiscordService` (someone in your voice channel starts or stops talking) | `FeedbackService`, `AlertService` (conditions, at once) |
+| `DiscordSpeakingEvent` | `DiscordService` (someone in your voice channel starts or stops talking) | `AlertService` (conditions, at once); as `IntegrationStateChanged` |
 | `DiscordSelectionChangedEvent` | `DiscordSelection` (*Select a member*) | `FeedbackService` |
 | `LightingChangedEvent` (`EventBroadcaster.LightingChangedEvent`) | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `LightingChangedToDefaultEvent` | `Device`, `DeviceResource` | `MuteColorService`, `VoiceMeeterMuteService` |
@@ -74,8 +74,8 @@ up to date when you add or remove an event or an observer.
 ## Integrations
 
 `IntegrationStateChanged` is the one type to observe for "something an integration knows changed", whichever it is: an
-interface whose `source()` names the integration (`audio`, `discord`, `homeAssistant`, `media`, `mqtt`, `obs`, `sonar`,
-`streamDeck`, `voicemeeter`, `waveLink`). The events below marked *as `IntegrationStateChanged`* implement it, and
+interface whose `source()` names the integration (`apps`, `audio`, `discord`, `homeAssistant`, `media`, `mqtt`, `obs`,
+`sensors`, `sonar`, `streamDeck`, `voicemeeter`, `waveLink`). The events below marked *as `IntegrationStateChanged`* implement it, and
 `StateChangedEvent` is its plain form for every other change. It is fired once the new state can be read (a
 `StateChangedEvent` only when it differs), on the source's own thread and often in bursts, so an observer queues its work and returns. A new
 integration whose state templates, lights or levels read must fire it.
@@ -83,7 +83,7 @@ integration whose state templates, lights or levels read must fire it.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `IntegrationStateChanged` (interface) | every source below, `AudioDevice`/`AudioSession` | `FeedbackService` (refreshes MIDI devices, at most every 50 ms) |
-| `StateChangedEvent` | `HomeAssistantStates` (a followed entity changed, or the connection was lost), `PolledMediaPlayback` (the players differ), `OBS` (an output started or stopped, or a connection closed from here), `MqttService` (connected or not), `VoiceMeeterMuteService` (after a `VoiceMeeterDirtyEvent`, once the mute states are read), `Voicemeeter` (connection lost), `SonarService` (a level written here), `StreamDeckStates` (the deck differs), `SndCtrlWindows`/`SndCtrlPulseAudio`/`SndCtrlOsx` (another default device; on Linux also the device list, a stream volume written here and other stream changes) | as `IntegrationStateChanged` |
+| `StateChangedEvent` | `HomeAssistantStates` (a followed entity changed, or the connection was lost), `PolledMediaPlayback` (the players differ), `OBS` (an output, a scene or a source's volume changed, or a connection closed from here), `MqttService` (connected or not), `MqttTopics` (another message on a followed topic), `PlayingApps`, `RunningApps` and `SensorTemplateNamespace` (what they read while something asks differs), `VoiceMeeterMuteService` (after a `VoiceMeeterDirtyEvent`, once the mute states are read), `Voicemeeter` (connection lost), `SonarService` (a level written here), `StreamDeckStates` (the deck differs), `SndCtrlWindows`/`SndCtrlPulseAudio`/`SndCtrlOsx` (another default device; on Linux also the device list, a stream volume written here and other stream changes) | as `IntegrationStateChanged` |
 | `OBSConnectEvent` | `OBS` | `MuteColorService`, `ObsConnectedVolumeService`; as `IntegrationStateChanged` |
 | `OBSMuteEvent` | `OBS` (from the websocket client callback) | `MuteColorService`; as `IntegrationStateChanged` |
 | `IntegrationStatusChangedEvent` | `IntegrationStatusService` (an integration connected or lost its connection) | `EventBroadcaster` (→ UI `integration_status`, replayed to clients that connect later) |

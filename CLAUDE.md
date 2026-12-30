@@ -507,7 +507,7 @@ device's fader, a timecode display the time). It refreshes on `IntegrationStateC
 fires it or an event of its own that implements it, once the new state is readable; `StateChangedEvent` only when it differs), on a turned
 control, and on input, profile, bank, focus, save, notification and dark events. Changes go through a throttle on the feedback
 thread, never a debounce: the first shows at once, a stream of them every 50 ms, and the last always lands. A second refresh
-follows 350 ms after a control was last moved, since the device leaves it alone for 300 ms. One tick a second, set anew each time for
+follows 350 ms after a control was last moved, since the device leaves it alone for 300 ms, and one after a second, when it no longer counts as being moved. One tick a second, set anew each time for
 just after the second changes, is the clock of a timecode display and catches what no event told; it also keeps what is asked for
 followed (Home Assistant and Stream Deck stop after 60 s without a question, VoiceMeeter's 100 ms check after 5 s). It starts
 only once such a device connects and stops after 5 s without one. A meter showing a value above 0 is told it again every 100 ms, without
@@ -1290,7 +1290,7 @@ condition or a level. `POST /api/templates/preview` gives the result, each part'
 and the search (`TemplateSearch`) finds a value by any words of its name, integrations included.
 
 Further namespaces: `time`, `panel` (this and other controls), `sensor`, `apps` and `media`. What costs a read of its own is read on a thread
-only while a template asks (`util/concurrent/AskedReader`; MQTT topics are subscribed per owner with `MqttService.watch`/`unwatch`).
+only while a template asks (`util/concurrent/AskedReader`; MQTT topics are subscribed per owner with `MqttService.watch`/`unwatch`); it tells that what it read differs, so its owner fires `StateChangedEvent`.
 A comparison goes through the `compare:` functions: text holding a number counts as that number, and a value that isn't there compares as no.
 A list renders as "a, b" (`ListText`).
 

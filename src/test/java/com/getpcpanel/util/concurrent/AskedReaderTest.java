@@ -14,15 +14,17 @@ class AskedReaderTest {
     private final AtomicLong now = new AtomicLong(1_000_000);
     private AtomicInteger reads;
     private int started;
+    private int changes;
 
     @BeforeEach
     void setUp() {
         reads = new AtomicInteger();
         started = 0;
+        changes = 0;
     }
 
     private AskedReader<Integer> reader(java.util.concurrent.Callable<Integer> read) {
-        return new AskedReader<>("test", 1_000, -1, read, now::get) {
+        return new AskedReader<>("test", 1_000, -1, read, now::get, () -> changes++) {
             @Override
             protected void start(Runnable reading) {
                 started++;
@@ -47,6 +49,20 @@ class AskedReaderTest {
         assertTrue(reader.step());
         assertEquals(2, reader.get());
         assertEquals(1, started, "the same thread goes on");
+    }
+
+    @Test
+    void tellsWhenAReadGivesSomethingElse() {
+        var next = new AtomicInteger(5);
+        var reader = reader(next::get);
+        reader.get();
+        reader.step();
+        reader.step();
+        assertEquals(1, changes, "the second read gave the same");
+
+        next.set(6);
+        reader.step();
+        assertEquals(2, changes);
     }
 
     @Test
