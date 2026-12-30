@@ -47,10 +47,11 @@ class OverlayPresenterTest {
             if (fails) {
                 throw new IllegalStateException("on purpose");
             }
-            if (takes) {
+            var shows = takes; // once: the test changes it as soon as it has the event
+            if (shows) {
                 events.add(name + " shows " + frame.content().name());
             }
-            return takes;
+            return shows;
         }
 
         @Override
