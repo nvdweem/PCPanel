@@ -1228,6 +1228,13 @@ public class MidiProvider implements DeviceProvider {
             return lights;
         }
 
+        @Override
+        @Nullable
+        public ShownText asShown(int index, String text) {
+            return template.controls().stream().filter(c -> Integer.valueOf(index).equals(templateIndex.get(c.id())) && MidiTemplateCodec.textLines(c) != null).findFirst()
+                           .map(c -> codec.shownText(c.id(), text)).orElse(null);
+        }
+
         /** What each display shows, by index. */
         private Map<Integer, ShownText> shownTexts() {
             var texts = new HashMap<Integer, ShownText>();

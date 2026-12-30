@@ -311,10 +311,16 @@
                   <label class="field small" [class.text]="textFields.has(f)"><span>{{ fieldLabels[f] }}</span>
                     <input class="pc-input" [class.mono]="textFields.has(f)" [type]="textFields.has(f) ? 'text' : 'number'" [value]="value(o, f)"
                            [placeholder]="f === 'timeFormat' ? 'HH:mm:ss' : ''" [attr.title]="f === 'timeFormat' ? 'How a time is written; spaces around it give it a fixed place among the digits' : null"
-                           (change)="setOutput(i, f, $any($event.target).value)">
+                           (input)="f === 'timeFormat' && setOutput(i, f, $any($event.target).value)" (change)="setOutput(i, f, $any($event.target).value)">
                   </label>
                 }
               </div>
+              @if (timePlaces(o); as places) {
+                <div class="places mono" role="img" [attr.aria-label]="'The digits: ' + places.join(' ')">
+                  @for (p of places; track $index) { <span [class.time]="!!p">{{ p }}</span> }
+                </div>
+                <div class="hint">{{ keepsPlace(o) ? 'A time in the text always stands here, with the rest of the text to its left and right. A space moves it one digit.' : 'Spaces before or after it give a time a fixed place.' }}</div>
+              }
             </div>
           }
           <button class="pc-chip dashed add-output" (click)="addOutput()"><pc-icon name="plus" [size]="12"></pc-icon> add output</button>

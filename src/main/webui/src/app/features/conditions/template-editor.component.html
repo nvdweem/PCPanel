@@ -41,7 +41,10 @@
     @for (p of preview()!.parts; track p.expression) { <span class="part">{{ p.label }} <b>{{ inWords(p.value) }}</b></span> }</div>
 } @else if (mode() !== 'condition' && outcome() !== null) {
   <div class="below"><span class="now">NOW</span>
-    <span [class]="onDisplay() ? 'display' : 'result'">{{ outcome() }}@if (mode() === 'level' && outcome()) { %}</span></div>
+    @if (onDisplay() && digits(); as d) {
+      <span class="display"><svg class="digits" [attr.viewBox]="d.box" [style.width.px]="d.width" role="img" [attr.aria-label]="outcome()"><path class="unlit" [attr.d]="d.unlit"></path><path [attr.d]="d.lit"></path></svg></span>
+    } @else {
+    <span [class]="onDisplay() ? 'display' : 'result'">{{ outcome() }}@if (mode() === 'level' && outcome()) { %}</span>}</div>
 }
 @if (hint(); as h) {
   <div class="below"><span>{{ h.message }}</span>

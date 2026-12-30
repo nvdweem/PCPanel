@@ -1501,6 +1501,7 @@ export interface TemplatePartDto {
 }
 
 export interface TemplatePreviewDto {
+    digits?: number[];
     error?: string;
     literalTags: string[];
     output: string;

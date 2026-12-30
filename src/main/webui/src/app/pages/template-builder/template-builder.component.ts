@@ -15,7 +15,7 @@ import {
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MACKIE_TIME, MAX_PICTURE_LENGTH,
-  OutputField, OutputJson, PICTURE_URL, RECIPES, SCREEN_COLORS, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl,
+  OutputField, OutputJson, PICTURE_URL, RECIPES, SCREEN_COLORS, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
   showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect,
 } from '../../features/template-builder/template-model';
 
@@ -76,6 +76,8 @@ export class TemplateBuilderComponent {
   });
   readonly fieldLabels = FIELD_LABELS;
   readonly textFields = TEXT_FIELDS;
+  readonly timePlaces = timePlaces;
+  keepsPlace(o: OutputJson): boolean { return !!o.timeFormat && o.timeFormat !== o.timeFormat.trim(); }
   readonly screenColors = SCREEN_COLORS;
   readonly channels: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: `Channel ${i + 1}` }));
 
@@ -547,7 +549,7 @@ export class TemplateBuilderComponent {
     this.editSelected(c => {
       const out = c.outputs[index] as unknown as Record<string, unknown>;
       out[field] = TEXT_FIELDS.has(field) ? value || undefined : value === '' ? undefined : Number(value);
-    });
+    }, field === 'timeFormat' ? 'timeFormat' : undefined);
   }
 
   removeOutput(index: number): void {

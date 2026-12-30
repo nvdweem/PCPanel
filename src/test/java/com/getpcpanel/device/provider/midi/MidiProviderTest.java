@@ -352,6 +352,18 @@ class MidiProviderTest {
 
     // ── feedback outputs ─────────────────────────────────────────────────────
 
+    @Test
+    void tellsWhatADisplayWouldShow() {
+        provider.templates = new com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry("midi-templates", userTemplates);
+        var id = startAndOpenOne();
+        provider.setTemplate(id, "behringer-x-touch-one-mc");
+        var outputs = provider.feedbackOutputs(id).orElseThrow();
+        var time = outputs.asShown(indexOf(outputs, "timecode"), "12:34:56");
+        assertEquals(10, time.digits().size());
+        assertEquals(List.of(0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0, 0, 0), time.digits().subList(1, 10));
+        org.junit.jupiter.api.Assertions.assertNull(outputs.asShown(indexOf(outputs, "fader"), "12"));
+    }
+
     private FeedbackOutputs templateOutputs() {
         var id = startAndOpenOne();
         provider.setTemplate(id, "feedback");

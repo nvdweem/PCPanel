@@ -67,6 +67,12 @@ public interface FeedbackOutputs {
         return null;
     }
 
+    /** What the display at {@code index} shows for {@code text}; null when it shows no text. */
+    @Nullable
+    default ShownText asShown(int index, String text) {
+        return null;
+    }
+
     /** The index of the control a meter follows, or -1. */
     default int followedIndex(int index) {
         return -1;

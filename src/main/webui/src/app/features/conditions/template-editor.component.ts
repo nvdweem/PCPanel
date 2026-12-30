@@ -7,6 +7,7 @@ import { catchError, debounceTime, forkJoin, interval, map, of, Subject, switchM
 import { TemplateMatchDto, TemplatePreviewDto, TemplateProblemDto, TemplateVariableDto } from '../../models/generated/backend.types';
 import { HistoryService } from '../../services/history.service';
 import { PlatformService } from '../../services/platform.service';
+import { DIGIT_HEIGHT, DIGIT_WIDTH, digitPaths } from '../../devices/visual/segment-digits';
 import { TemplateContext, TemplateService } from '../../services/template.service';
 import { AutofocusDirective, IconComponent, StatusDotComponent } from '../../ui';
 import { ROW_GROUPS } from '../commands/command-rows';
@@ -150,6 +151,11 @@ export class TemplateInputComponent implements OnDestroy {
     const p = this.preview();
     if (!p || !this.showPreview() || p.error || this.mistakes().length) return null;
     return p.output;
+  });
+  /** A display of digits' text, as it stands there. */
+  readonly digits = computed(() => {
+    const digits = this.preview()?.digits;
+    return digits?.length ? { box: `0 0 ${digits.length * DIGIT_WIDTH} ${DIGIT_HEIGHT}`, width: digits.length * 16, ...digitPaths(digits) } : null;
   });
   readonly verdict = computed(() => this.mode() === 'condition' && this.preview() && !this.mistakes().length && this.draft().trim() ? this.preview()!.verdict !== 'off' : null);
   readonly error = computed<{ message: string; problem?: TemplateProblemDto } | null>(() => {

@@ -17,6 +17,7 @@ import com.getpcpanel.commands.DialValue;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.feedback.FeedbackService;
+import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.profile.dto.NotificationAlert.AlertEffect;
@@ -80,7 +81,20 @@ public class TemplateResource {
         }
         var result = forNotification(request.slot(), () -> templates.preview(StringUtils.defaultString(request.source()), scope));
         return new TemplatePreviewDto(result.output(), result.literalTags(), result.error(), null, List.of(),
-                inspector.problems(StringUtils.defaultString(request.source()), scope, isRead(request.slot())));
+                inspector.problems(StringUtils.defaultString(request.source()), scope, isRead(request.slot())), digits(request, result.output()));
+    }
+
+    /** {@code text} on the digits of the display it is for; null when it is for no such display. */
+    @Nullable
+    private List<Integer> digits(TemplatePreviewRequestDto request, String text) {
+        if (StringUtils.isBlank(request.serial()) || !isDisplay(request.slot())) {
+            return null;
+        }
+        return feedback.outputsOf(request.serial()).map(out -> out.asShown(request.control(), text)).map(ShownText::digits).filter(d -> !d.isEmpty()).orElse(null);
+    }
+
+    private static boolean isDisplay(@Nullable String slot) {
+        return slot != null && (slot.equals("display") || slot.startsWith(NOTIFICATION_SLOT));
     }
 
     /** The mistakes in a text or condition, without what it or anything in it is now. */
@@ -98,7 +112,7 @@ public class TemplateResource {
 
     /** Whether people read the text as it comes out, on a display or in the overlay, rather than another program. */
     private static boolean isRead(@Nullable String slot) {
-        return slot != null && (slot.equals("display") || slot.equals("overlay") || slot.startsWith(NOTIFICATION_SLOT));
+        return "overlay".equals(slot) || isDisplay(slot);
     }
 
     private TemplatePreviewDto condition(String source, TemplateScope scope) {
@@ -153,7 +167,7 @@ public class TemplateResource {
             return devices.getDevice(serial).map(d -> conditions.scope(d, index < 0 ? "logo" : "control:" + index)).orElse(TemplateScope.EMPTY);
         }
         // a display's text, the notification's too, renders for the control it belongs with, as a dial
-        var display = "display".equals(slot) || slot != null && slot.startsWith(NOTIFICATION_SLOT);
+        var display = isDisplay(slot);
         var control = display ? feedback.displayControl(serial, index) : index;
         var kind = display ? "rotate" : StringUtils.defaultIfBlank(slot, "rotate");
         var button = kind.equals("press") || kind.equals("dblpress") || kind.equals("release") || kind.equals("hold");

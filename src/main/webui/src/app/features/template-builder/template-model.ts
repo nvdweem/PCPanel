@@ -272,3 +272,18 @@ export function showsLevel(c: ControlJson): boolean {
   return c.outputs.some(o => o.recipe === 'mackieRing'
     || (analog && (o.recipe === 'sameAsInput' || o.recipe === 'sysex' || (o.recipe === 'ccValue' && o.on == null))));
 }
+
+/**
+ * The digits of a display with where `timeFormat` puts a time among them, left to right: H, m, s, what stands between them,
+ * or nothing. Null for an output that isn't 7-segment digits.
+ */
+export function timePlaces(o: OutputJson): string[] | null {
+  const width = o.recipe === 'mackieTimecode' ? o.width ?? 10 : o.recipe === 'sysex' ? Number(o.pattern?.match(/\{segments:(\d+)}/)?.[1] ?? 0) : 0;
+  if (!width) return null;
+  const cells: string[] = [];
+  for (const c of o.timeFormat ?? '') {
+    if (c === '.' && cells.length) cells[cells.length - 1] += '.'; // a point goes with the digit before it
+    else cells.push(c.trim());
+  }
+  return [...Array<string>(Math.max(0, width - cells.length)).fill(''), ...cells].slice(-width);
+}
