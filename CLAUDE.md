@@ -71,7 +71,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   `.exe`, Linux `.deb` / AppImage / Flatpak — see `packaging/`, macOS `.dmg`), and publishes a per-branch
   pre-release. Every build blocks publishing when it fails: Windows, Linux (`.deb`/AppImage and Flatpak,
   including its gh-pages repo) and both macOS legs.
-  `rebuild-macos-dmg.yml` builds one missing `.dmg` for an existing release and adds it. The native image is
+  A published build always includes macOS: `skip-macos` is refused without `skip-publish`. The native image is
   NOT self-contained: it loads companion `*.dll`/`*.so` libraries from its own directory, so every
   artifact must bundle them alongside the executable. **Windows code signing** goes through SignPath
   (SignPath Foundation, free for open source): the Windows job stamps `PCPanel.exe`'s icon + version info
@@ -85,7 +85,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   substitutes them after parsing the XML (so `&#32;` stays literal), so no parameter can carry the
   padding; the signed exe inside it carries the version check. rcedit cannot fix the padding (it strips the
   data Inno appends to the exe). SignPath also refuses requests from a run re-run more than 3 times, so
-  test with a fresh run (`skip-macos` keeps it cheap). The GitHub job needs the SignPath GitHub App
+  test with a fresh run (`skip-macos` with `skip-publish` keeps it cheap). The GitHub job needs the SignPath GitHub App
   installed on the repository. The artifact
   configurations are `packaging/windows/signpath/{app,installer,sndctrl}.xml`, which must be pasted into
   the SignPath project when they change. Only our own binaries may be signed (Foundation rule), so the
@@ -117,7 +117,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   four CI jobs call it; `CiVersionScriptTest` guards it). Two build kinds, keyed off the ref (see
   `docs/superpowers/specs/2026-07-15-release-versioning-strategy-design.md`):
   - **Snapshots** (manual `workflow_dispatch` of any branch; its `skip-macos` input leaves out the
-    costly macOS jobs, and the release then has no `.dmg`; `skip-publish` builds and signs but publishes no
+    costly macOS jobs, only together with `skip-publish` (`checkInputs` stops the run otherwise); `skip-publish` builds and signs but publishes no
     release and no Flatpak repo, leaving the files and the update manifest as the run's artifacts) → a rolling **pre-release**, versioned
     `<baseversion>.<run>` (e.g. `2.0.89.83`), with `pcpanel.version = <baseversion>-SNAPSHOT`. The
     development line (`main`, `releases/**`) publishes to the shared `latest-snapshot` channel; every

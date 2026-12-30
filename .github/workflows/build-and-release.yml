@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
     inputs:
       skip-macos:
-        description: Skip the macOS builds (the release then has no .dmg)
+        description: Skip the macOS builds (only together with skip-publish)
         type: boolean
         default: false
       skip-publish:
@@ -59,8 +59,22 @@ permissions:
   contents: read
 
 jobs:
+  # Whatever is published has the macOS files too, so this stops such a run before anything is built or signed.
+  checkInputs:
+    name: Check the run's inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Refuse to publish without macOS
+        if: inputs.skip-macos && !inputs.skip-publish
+        run: |
+          echo "::error::skip-macos only goes together with skip-publish: a published build always includes macOS."
+          exit 1
+
   buildWindows:
     name: Windows installer
+    needs: checkInputs
     runs-on: windows-latest
     # The signing secrets live in the `release` environment, which only the development line and release tags may use.
     # Any other ref runs without an environment, so without those secrets, and builds unsigned.
@@ -430,6 +444,7 @@ jobs:
 
   buildLinux:
     name: Linux .deb + AppImage
+    needs: checkInputs
     # The oldest still-supported Ubuntu LTS, not ubuntu-latest: the native binary and the bundled kdotool
     # link against the build host's glibc, so this decides the oldest distro the .deb / AppImage start on
     # (22.04 → glibc 2.35). The AppImage catalog (appimage.github.io) tests on the same release. The
@@ -856,6 +871,7 @@ jobs:
 
   buildMac:
     name: macOS .dmg
+    needs: checkInputs
     # A native image is architecture-specific machine code, so an Apple Silicon (arm64) build does NOT
     # run on Intel Macs (and Rosetta only goes x86_64 -> arm64, not the reverse). We therefore build
     # both architectures:
@@ -1075,9 +1091,9 @@ jobs:
     # The signing secrets live in the `release` environment, which only the development line and release tags may use.
     # Any other ref runs without an environment, so without those secrets, and builds unsigned.
     environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
-    # Every build must succeed: Windows, Linux, the Flatpak and macOS. macOS may be skipped by a manual
-    # run's skip-macos input, but a failed macOS leg blocks the release like any other.
-    if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || needs.buildMac.result == 'skipped') }}
+    # Every build must succeed: Windows, Linux, the Flatpak and macOS. macOS may only be missing
+    # from a run that publishes nothing (skip-macos, see checkInputs).
+    if: ${{ !cancelled() && needs.buildWindows.result == 'success' && needs.buildLinux.result == 'success' && needs.buildFlatpak.result == 'success' && (needs.buildMac.result == 'success' || (inputs.skip-publish && needs.buildMac.result == 'skipped')) }}
     # contents: write creates the release with its tag and files, and replaces the rolling ones.
     permissions:
       contents: write
