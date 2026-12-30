@@ -6,7 +6,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
 
 /**
  * The row above the device on Home and the control page: the music visualizer button on the left and the LIGHTING
- * select on the right, each opening its own popup. Edits the page's {@link LightingEditor}.
+ * select on the right, each opening its own popup. What a page puts inside comes after the music button. Edits the page's {@link LightingEditor}.
  */
 @Component({
   selector: 'pc-lighting-bar',
@@ -33,6 +33,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
             </div>
           </ng-template>
         }
+        <ng-content></ng-content>
         <span class="spacer"></span>
         @if (editor.hasGlobalLighting()) {
           <button type="button" class="trigger" role="combobox" [attr.aria-expanded]="modeOpen()" title="Lighting"

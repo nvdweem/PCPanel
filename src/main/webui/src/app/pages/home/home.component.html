@@ -59,9 +59,13 @@
     } @else if (selected()) {
       <div class="device-row">
         <div class="device-col">
-          @if (hasLighting() || hasFunctions()) {
+          @if (hasLighting() || hasFunctions() || hasBanks()) {
             <div #bar class="light-row">
-              @if (hasLighting()) { <pc-lighting-bar class="lighting"></pc-lighting-bar> } @else { <span class="lighting"></span> }
+              @if (hasLighting()) {
+                <pc-lighting-bar class="lighting"><pc-bank-order [serial]="selected()!.serial"></pc-bank-order></pc-lighting-bar>
+              } @else {
+                <span class="lighting"><pc-bank-order [serial]="selected()!.serial"></pc-bank-order></span>
+              }
               <pc-function-switch [serial]="selected()!.serial" (pick)="showFunction($event)"></pc-function-switch>
             </div>
           }

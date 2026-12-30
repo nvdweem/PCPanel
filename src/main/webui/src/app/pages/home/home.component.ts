@@ -3,6 +3,8 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { PanelAccessDto, PanelAllowDto } from '../../models/generated/backend.types';
 import { safeResource } from '../../services/safe-resource';
+import { bankOrders } from '../../services/banks';
+import { BankOrderComponent } from '../../features/banks/bank-order.component';
 import { DeviceStateService } from '../../services/device-state.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
 import { MidiStatusService } from '../../features/midi-device/midi-status.service';
@@ -34,7 +36,7 @@ const LINUX_ACCESS_COMMAND = `echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|04
   selector: 'app-home',
   standalone: true,
   imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent,
-    FunctionSwitchComponent],
+    FunctionSwitchComponent, BankOrderComponent],
   providers: [LightingEditor],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
@@ -90,6 +92,8 @@ export class HomeComponent {
 
   /** A device whose template has a second function (Master, Layer B): the switch above it picks which one is drawn. */
   readonly hasFunctions = computed(() => !!this.selected()?.descriptor?.layout?.functions?.length);
+  /** The profile has banks: the button above the device shows their order. */
+  readonly hasBanks = computed(() => bankOrders(this.selected()).length > 0);
   private readonly midiStatus = inject(MidiStatusService);
   /** A MIDI device without controls, also while it is away: they are added in the template editor. */
   readonly emptyTemplate = computed(() => {
@@ -127,6 +131,7 @@ export class HomeComponent {
       this.selected()?.descriptor;
       this.hasLighting();
       this.hasFunctions();
+      this.hasBanks();
       this.showAssignments();
       if (stage && device) untracked(() => this.fitNow(stage, device));
     });

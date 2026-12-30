@@ -25,6 +25,21 @@ export function activeBankName(s: DeviceSnapshotDto | null | undefined): string 
   return s?.activeBank ?? s?.currentProfileSnapshot?.bankOrder?.[0] ?? s?.baseLayerSnapshot?.bankOrder?.[0] ?? null;
 }
 
+/**
+ * The banks of the device's profile in the order next and previous go through them: the profile's own, then those only the
+ * base layer has, each in the order of the profile that holds them.
+ */
+export function bankOrders(s: DeviceSnapshotDto | null | undefined): { profile: string; base: boolean; names: string[] }[] {
+  const own = s?.currentProfileSnapshot;
+  const base = s?.baseLayerSnapshot;
+  const orders = own ? [{ profile: own.name, base: false, names: own.bankOrder ?? [] }] : [];
+  if (base && base.name !== own?.name) {
+    const has = new Set((own?.bankOrder ?? []).map(n => n.toLowerCase()));
+    orders.push({ profile: base.name, base: true, names: (base.bankOrder ?? []).filter(n => !has.has(n.toLowerCase())) });
+  }
+  return orders.filter(o => o.names.length);
+}
+
 /** The active bank's name when a control with the banks `names` lacks it, else null. */
 export function missingBank(names: string[], active: string | null): string | null {
   return active && names.length && !names.some(n => n.toLowerCase() === active.toLowerCase()) ? active : null;
