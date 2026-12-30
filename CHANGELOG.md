@@ -103,6 +103,9 @@
 - (Windows, macOS) Fixed **profiles not switching to the app in front** when the app was picked from the list, and going back to the main profile when you switch between two windows of the same app.
 - (Windows) Fixed **all knobs and buttons waiting** for an app that hangs when a *Media* action is aimed at it.
 - Fixed **Send only on change** keeping a knob or slider from reaching 0% or 100%.
+- Fixed a **muted color** following another app whose name contains the chosen one, such as *Steam* and *steamwebhelper*.
+- Fixed **Cycle default device** skipping the first device in its list when the current device is not in the list.
+- Fixed **OSC** staying silent until a restart when the address of a target could not be found at startup, for example before the network was up.
 - One bad message from a device or a connected app no longer stops a panel's input or uses up memory.
 
 ## [2.6.0]

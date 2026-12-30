@@ -3,7 +3,9 @@ package com.getpcpanel.integration.osc;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,6 +28,7 @@ import com.illposed.osc.OSCPacketListener;
 import com.illposed.osc.transport.OSCPortIn;
 import com.illposed.osc.transport.OSCPortOut;
 
+import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -41,7 +44,9 @@ public class OSCService {
     @Inject
     SaveService saveService;
     private OSCPortIn portIn;
-    private List<OSCPortOut> ports = List.of();
+    private volatile List<OSCPortOut> ports = List.of();
+    /** The send targets whose host is not found (yet), looked up again by {@link #findHosts}. */
+    private volatile List<OSCConnectionInfo> hostsNotFound = List.of();
     private Integer prevListenPort;
     private List<OSCConnectionInfo> prevOscConnections;
     @Getter private boolean listening;
@@ -61,18 +66,43 @@ public class OSCService {
         initListen();
     }
 
-    private void initSend() {
+    /** Looks up the hosts that were not found before, such as when the network was not up yet as the app started. */
+    @Scheduled(every = "10s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    void findHosts() {
+        var missing = hostsNotFound;
+        if (missing.isEmpty()) {
+            return;
+        }
+        var found = StreamEx.of(missing).mapToEntry(this::buildPort).flatMapValues(Optional::stream).toMap(); // outside the lock, as a lookup can take seconds
+        synchronized (this) {
+            //noinspection ObjectEquality
+            if (hostsNotFound != missing || found.isEmpty()) {
+                return; // the settings changed meanwhile
+            }
+            hostsNotFound = StreamEx.of(missing).remove(found::containsKey).toList();
+            ports = StreamEx.of(ports).append(found.values()).toList();
+            log.info("Found the OSC targets {}", found.keySet());
+        }
+    }
+
+    private synchronized void initSend() {
         // When OSC is disabled, drop any send targets so dial/button events never go out.
         if (!isEnabled()) {
             prevOscConnections = null;
             ports = List.of();
+            hostsNotFound = List.of();
             return;
         }
         if (Objects.equals(prevOscConnections, saveService.get().getOscConnections()) || saveService.get().getOscConnections() == null) {
             return;
         }
         prevOscConnections = saveService.get().getOscConnections();
-        ports = StreamEx.of(prevOscConnections).mapPartial(this::buildPort).toList();
+        var found = StreamEx.of(prevOscConnections).distinct().mapToEntry(this::buildPort).toCustomMap(LinkedHashMap::new);
+        ports = StreamEx.ofValues(found).flatMap(Optional::stream).toList();
+        hostsNotFound = StreamEx.ofKeys(found, Optional::isEmpty).toList();
+        if (!hostsNotFound.isEmpty()) {
+            log.warn("Unable to find the OSC targets {}; trying again every 10 seconds", hostsNotFound);
+        }
     }
 
     private void initListen() {
@@ -220,11 +250,15 @@ public class OSCService {
         }
     }
 
+    InetAddress lookUp(String host) throws UnknownHostException {
+        return InetAddress.getByName(host);
+    }
+
     private Optional<OSCPortOut> buildPort(OSCConnectionInfo oscConnectionInfo) {
         try {
-            return Optional.of(new OSCPortOut(InetAddress.getByName(oscConnectionInfo.host()), oscConnectionInfo.port()));
+            return Optional.of(new OSCPortOut(lookUp(oscConnectionInfo.host()), oscConnectionInfo.port()));
         } catch (Exception e) {
-            log.error("Failed to build OSC port", e);
+            log.debug("Failed to build OSC port", e);
             return Optional.empty();
         }
     }

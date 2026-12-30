@@ -20,6 +20,7 @@ import com.getpcpanel.integration.volume.command.CommandVolumeDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeDeviceMute;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocusMute;
 import com.getpcpanel.integration.volume.command.CommandVolumeProcessMute;
+import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.AudioDevice;
 import com.getpcpanel.integration.volume.platform.AudioSession;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
@@ -108,6 +109,36 @@ class VolumeMuteResolverTest {
         assertEquals(true, muted.get());
     }
 
+    @Test
+    void anAppWhoseNameContainsTheChosenOneIsAnotherApp() {
+        var resolver = new ProcessMuteResolver();
+        resolver.sndCtrl = new FakeSndCtrl().withSession("steam.exe", false).withSession("steamwebhelper.exe", true);
+
+        assertEquals(false, resolver.resolve(commands(new CommandVolumeProcessMute(Set.of("steam.exe"), MuteType.toggle)), MuteStateResolver.FOLLOW).orElseThrow());
+        assertEquals(false, resolver.resolve(commands(), "app:steam").orElseThrow(), "the extension is optional");
+        assertEquals(true, resolver.resolve(commands(), "app:steamwebhelper.exe").orElseThrow());
+        assertTrue(resolver.resolve(commands(), "app:team").isEmpty());
+    }
+
+    @Test
+    void theFocusedApplicationIsFoundByItsPath() {
+        var resolver = new ProcessMuteResolver();
+        resolver.sndCtrl = new FakeSndCtrl().withSession("steam.exe", true).withSession("steamwebhelper.exe", false)
+                                            .withFocusApplication("C:\\apps\\steam.exe");
+
+        assertEquals(true, resolver.resolve(commands(new CommandVolumeFocusMute(MuteType.toggle)), MuteStateResolver.FOLLOW).orElseThrow());
+    }
+
+    @Test
+    void theFocusedApplicationIsFoundByItsOtherNames() {
+        var resolver = new ProcessMuteResolver();
+        var snd = new FakeSndCtrl().withSession("chrome", true).withFocusApplication("google-chrome");
+        snd.focusedApp = new ISndCtrl.FocusedApp(new AudioApp("chrome", "Chrome", true), Set.of("chrome", "google-chrome"));
+        resolver.sndCtrl = snd;
+
+        assertEquals(true, resolver.resolve(commands(new CommandVolumeFocusMute(MuteType.toggle)), MuteStateResolver.FOLLOW).orElseThrow());
+    }
+
     // ── test doubles ────────────────────────────────────────────────────────────
     private static final class MutableDevice extends AudioDevice {
         MutableDevice(String name, String id, boolean muted) {
@@ -133,6 +164,11 @@ class VolumeMuteResolverTest {
         private final List<AudioSession> sessions = new ArrayList<>();
         private String defaultDevice = "";
         private String focusApplication;
+        private FocusedApp focusedApp;
+
+        @Override public FocusedApp focusedApp() {
+            return focusedApp == null ? ISndCtrl.super.focusedApp() : focusedApp;
+        }
 
         FakeSndCtrl withDevice(String id, String name, boolean muted) {
             devices.add(new MutableDevice(name, id, muted));

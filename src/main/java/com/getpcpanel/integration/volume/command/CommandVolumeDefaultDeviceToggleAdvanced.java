@@ -68,7 +68,7 @@ public class CommandVolumeDefaultDeviceToggleAdvanced extends CommandVolume impl
                         (currentMediaRecord == null || StringUtils.containsIgnoreCase(currentMediaRecord, d.mediaRecord())) &&
                         (currentCommunicationPlayback == null || StringUtils.containsIgnoreCase(currentCommunicationPlayback, d.communicationPlayback())) &&
                         (currentCommunicationRecord == null || StringUtils.containsIgnoreCase(currentCommunicationRecord, d.communicationRecord()))
-        ).keys().findFirst().orElse(0);
+        ).keys().findFirst().orElse(-1);
     }
 
     private @Nullable String getDefaultDeviceName(SndCtrlWindows.DefaultFor defaultFor) {
