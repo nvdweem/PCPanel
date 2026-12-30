@@ -24,7 +24,7 @@ import { IntegrationDataService } from '../commands/integration-data.service';
 import { ListRow, RowListComponent } from '../commands/row-list.component';
 import { ConditionCardComponent, ConditionKind, effectOf, NOTIFICATION_GROUP } from './condition-card.component';
 import { describeCondition, describeLevel, describeText, OWN_MUTED } from './describe-value';
-import { followed } from './followed-state';
+import { followed, followedCondition } from './followed-state';
 import { levelDefault } from './level-default';
 import { CopiedColor, LookClipboardService, NEW_COLOR, Pasted, pastedLook } from './look-clipboard.service';
 import { ShownLevel, ShowsLevelComponent } from './shows-level.component';
@@ -504,7 +504,16 @@ export class ControlConditionsComponent {
   /** The control has something to copy: over a light for the whole panel only its notifications. */
   readonly copyable = computed(() => !this.notificationsOnly() || this.shown('every').length + this.shown('own').length > 0);
 
-  copyLine(a: NotificationAlert): void { this.copy([a], false, this.title(a)); }
+  copyLine(a: NotificationAlert): void { this.copy([this.isDefaultMuted(a) ? this.asCondition(a) : a], false, this.title(a)); }
+  /** "Is muted" by itself is copied as a condition about the same thing, which can be changed where it is pasted. */
+  private asCondition(a: NotificationAlert): NotificationAlert {
+    const d = this.outputDefault();
+    const i = this.controlIndex();
+    const s = this.profileSnapshot();
+    const actions = this.kind() === 'onoff' ? [d?.action]
+      : s?.banks?.[i] ? [] : [...s?.dialData?.[i]?.commands ?? [], ...s?.buttonData?.[i]?.commands ?? []];
+    return { ...a, trigger: 'CONDITION', condition: followedCondition(actions.filter(c => !!c), d?.follows) };
+  }
   copyOtherwise(): void { this.copy([], true, `Otherwise — ${this.otherwiseTitle()}`); }
   copyAll(): void { this.copy([...this.shown('every'), ...this.shown('own')], !this.notificationsOnly(), 'everything it shows'); }
 
