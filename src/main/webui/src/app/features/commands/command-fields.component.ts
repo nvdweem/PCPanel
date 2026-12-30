@@ -1230,12 +1230,12 @@ export class CommandFieldsComponent {
     return /^[a-z][a-z0-9+.-]*:/i.test(target) && !/^[a-z]:[\\/]/i.test(target) || /^www\./i.test(target) ? 'website' : 'file';
   }
 
-  /** Switching kind starts over: the target and the window options belong to one kind. */
+  /** Switching kind starts over: the target and the window options belong to one kind. A running app comes to the front, as in a new action. */
   setOpenMode(value: string | undefined): void {
     const mode = value as OpenMode;
     if (!mode || mode === this.openMode()) return;
     this.pickedOpenMode.set({ mode, target: '' });
-    this.command.update(c => ({ ...c, shortcut: '', focusApp: '', focusIfRunning: false, minimizeIfFocused: false, leaveIfRunning: false, program: '' }));
+    this.command.update(c => ({ ...c, shortcut: '', focusApp: '', focusIfRunning: mode === 'app', minimizeIfFocused: false, leaveIfRunning: false, program: '' }));
   }
 
   /** The picked app, by the name people know it by. */

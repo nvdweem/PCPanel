@@ -156,7 +156,7 @@
       "about": "Opens an app, file, folder or website, or brings the app to the front",
       "fields": {
         "shortcut": {"is": "text", "about": "Path or web address", "default": ""},
-        "focusIfRunning": {"is": "yesNo", "about": "Bring the app to the front if it already runs", "default": false},
+        "focusIfRunning": {"is": "yesNo", "about": "Bring the app to the front if it already runs. Turn it on for an app unless the user wants it started again; leave it off for a website, file or folder.", "default": false},
         "minimizeIfFocused": {"is": "yesNo", "about": "Minimize it if it is already in front", "default": false},
         "focusApp": {"is": "text", "about": "Executable name of the window to bring to the front, when it differs from the shortcut's", "default": ""},
         "leaveIfRunning": {"is": "yesNo", "about": "Do nothing if the app already runs, not even bring it to the front", "default": false},

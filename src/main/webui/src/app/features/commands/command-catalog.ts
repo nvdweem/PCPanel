@@ -293,7 +293,7 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: P + 'CommandShortcut',
-    buildEmpty: () => ({ _type: P + 'CommandShortcut', shortcut: '', focusApp: '', focusIfRunning: false, minimizeIfFocused: false, leaveIfRunning: false, program: '', overlayText: '' }),
+    buildEmpty: () => ({ _type: P + 'CommandShortcut', shortcut: '', focusApp: '', focusIfRunning: true, minimizeIfFocused: false, leaveIfRunning: false, program: '', overlayText: '' }),
     fields: [{ kind: 'open-or-focus' }],
   },
   {
