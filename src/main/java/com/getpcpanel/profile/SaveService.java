@@ -138,6 +138,7 @@ public class SaveService {
         var result = new Save();
         result.setAppWindow(true);
         result.setForceVolume(Platform.isLinux());
+        result.setOverlayShowNumber(true);
         return result;
     }
 
@@ -169,11 +170,12 @@ public class SaveService {
         var migratedMuteTargets = migrateMuteOverrideFollow(read);
         var movedAlerts = NotificationMigration.moveLegacy(read);
         var movedConditions = ConditionMigration.move(read);
+        var movedLook = OverlayLookMigration.apply(read);
         if (migratedProviderIds || migratedMuteTargets || movedAlerts || movedConditions) {
             // These rewrite values an older file spells differently. Treat any as an old-version
             // read so the existing backup(.bak) + one-time rewrite path persists the migration.
             encounterOldVersion("2.0");
-        } else if (migratedTemplates) {
+        } else if (migratedTemplates || movedLook) {
             encounterOldVersion("2.1");
         }
         return read;

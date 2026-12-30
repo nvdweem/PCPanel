@@ -192,7 +192,7 @@ class OverlayRenderer {
         // ── Background pill + glass shimmer ──────────────────────────
         g2.fillRoundRect(0, 0, w, h, windowArc, backgroundColor);
         g2.fillRoundRect(0, 0, w, h / 2f, windowArc,
-                0, 0, withAlpha(WHITE, Math.clamp(alpha(backgroundColor) / 4, 18, 60)),
+                0, 0, withAlpha(WHITE, alpha(backgroundColor) / 12),
                 0, h / 2f, withAlpha(WHITE, 0));
 
         if (!hasValue) {
@@ -407,11 +407,19 @@ class OverlayRenderer {
         return clampChannel(alpha) << 24 | color & 0xFFFFFF;
     }
 
+    /** Darker or lighter in the same hue: what a channel can't take anymore goes towards white. */
     private static int scaleColor(int color, float factor) {
+        var brightest = Math.max(1, Math.max(color >> 16 & 0xFF, Math.max(color >> 8 & 0xFF, color & 0xFF)));
+        var scale = Math.min(factor, 255f / brightest);
+        var white = Math.clamp(factor - scale, 0, 1);
         return argb(
-                Math.round((color >> 16 & 0xFF) * factor),
-                Math.round((color >> 8 & 0xFF) * factor),
-                Math.round((color & 0xFF) * factor),
+                lighter((color >> 16 & 0xFF) * scale, white),
+                lighter((color >> 8 & 0xFF) * scale, white),
+                lighter((color & 0xFF) * scale, white),
                 alpha(color));
+    }
+
+    private static int lighter(float channel, float white) {
+        return Math.round(channel + (255 - channel) * white);
     }
 }

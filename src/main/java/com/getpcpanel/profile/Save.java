@@ -32,18 +32,20 @@ import lombok.extern.log4j.Log4j2;
 @Data
 @Log4j2
 public class Save {
-    public static final String DEFAULT_OVERLAY_BG_COLOR = "rgba(255, 255, 255, 0.5)";
-    public static final String DEFAULT_OVERLAY_TEXT_COLOR = "rgba(0, 0, 0, 1)";
-    public static final String DEFAULT_OVERLAY_BAR_COLOR = "rgb(0, 148, 197)";
-    public static final String DEFAULT_OVERLAY_BAR_BACKGROUND_COLOR = "rgb(249, 249, 249)";
-    public static final int DEFAULT_OVERLAY_BAR_HEIGHT = 18;
+    public static final String DEFAULT_OVERLAY_BG_COLOR = "rgba(21, 23, 28, 0.94)";
+    public static final String DEFAULT_OVERLAY_TEXT_COLOR = "rgb(233, 235, 240)";
+    public static final String DEFAULT_OVERLAY_BAR_COLOR = "rgb(255, 176, 32)";
+    public static final String DEFAULT_OVERLAY_BAR_BACKGROUND_COLOR = "rgb(58, 63, 74)";
+    public static final int DEFAULT_OVERLAY_BAR_HEIGHT = 11;
+    public static final int DEFAULT_OVERLAY_BAR_ROUNDING = 20;
+    public static final int DEFAULT_OVERLAY_WINDOW_ROUNDING = 30;
     /** Diameter of the overlay bar's knob, in pixels; 0 is no knob. */
-    public static final int DEFAULT_OVERLAY_KNOB_SIZE = 24;
+    public static final int DEFAULT_OVERLAY_KNOB_SIZE = 20;
     public static final int DEFAULT_OVERLAY_PADDING = 10;
     /** Width of the line that marks the soft-takeover point on the overlay's bar, in pixels; 0 is no line. */
     public static final int DEFAULT_OVERLAY_TAKEOVER_MARKER_WIDTH = 3;
-    public static final String DEFAULT_OVERLAY_TAKEOVER_MARKER_COLOR = "rgb(255, 128, 0)";
-    /** Height of that line, in pixels: the knob's default size. */
+    public static final String DEFAULT_OVERLAY_TAKEOVER_MARKER_COLOR = "rgb(255, 255, 255)";
+    /** Height of that line, in pixels: a little taller than the knob. */
     public static final int DEFAULT_OVERLAY_TAKEOVER_MARKER_HEIGHT = 24;
     public static final int DEFAULT_OVERLAY_TEXT_SIZE = 14;
     public static final int DEFAULT_OVERLAY_ICON_SIZE = 32;
@@ -149,9 +151,9 @@ public class Save {
     private String overlayTextColor = DEFAULT_OVERLAY_TEXT_COLOR;
     private String overlayBarColor = DEFAULT_OVERLAY_BAR_COLOR;
     private String overlayBarBackgroundColor = DEFAULT_OVERLAY_BAR_BACKGROUND_COLOR;
-    private int overlayWindowCornerRounding;
+    private int overlayWindowCornerRounding = DEFAULT_OVERLAY_WINDOW_ROUNDING;
     @Nullable private Integer overlayBarHeight = DEFAULT_OVERLAY_BAR_HEIGHT;
-    @Nullable private Integer overlayBarCornerRounding = 0;
+    @Nullable private Integer overlayBarCornerRounding = DEFAULT_OVERLAY_BAR_ROUNDING;
     /** Diameter of the knob on the overlay's bar, in pixels; 0 hides it. */
     @Nullable private Integer overlayKnobSize = DEFAULT_OVERLAY_KNOB_SIZE;
     /** Width of the line on the overlay's bar that marks where a control waiting for soft takeover takes over; 0 hides it. */
@@ -182,7 +184,7 @@ public class Save {
     /** Overlay text font family; null/blank = the default ("Segoe UI"). Must be a family the JVM has. */
     @Nullable private String overlayFontFamily;
     /** Render the overlay text bold. */
-    private boolean overlayFontBold = true;
+    private boolean overlayFontBold;
     /** Show what a button action did ("Spotify · Muted", the new default device, the profile switched to). */
     private boolean overlayButtonFeedback = true;
 
@@ -239,7 +241,7 @@ public class Save {
     }
 
     public int getOverlayBarCornerRounding() {
-        return overlayBarCornerRounding == null ? 0 : overlayBarCornerRounding;
+        return overlayBarCornerRounding == null ? DEFAULT_OVERLAY_BAR_ROUNDING : overlayBarCornerRounding;
     }
 
     public OverlayPosition getOverlayPosition() {
