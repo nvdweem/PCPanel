@@ -73,6 +73,21 @@ class XTouchOneMidiRelTemplateTest {
     }
 
     @Test
+    void aTimeStandsAtItsPlacesHoweverItIsWritten() {
+        var inPlace = hex(codec.encodeText("timecode", " 123456   "));
+        assertEquals(inPlace, hex(codec.encodeText("timecode", "12:34:56")));
+        assertEquals(hex(codec.encodeText("timecode", " 1234     ")), hex(codec.encodeText("timecode", "12:34")));
+        assertEquals(hex(codec.encodeText("timecode", " 90507   ")), hex(codec.encodeText("timecode", "9:05:07")));
+        assertEquals(hex(codec.encodeText("timecode", "sun 1234")), hex(codec.encodeText("timecode", "sun 12:34")), "a colon takes no digit");
+    }
+
+    @Test
+    void aTimeStandsAtItsPlacesInMackieModeToo() {
+        var mackie = new MidiTemplateCodec(template("behringer-x-touch-one-mc"));
+        assertEquals(hex(mackie.encodeText("timecode", " 123456   ")), hex(mackie.encodeText("timecode", "12:34:56")));
+    }
+
+    @Test
     void theMeterTakesAMessagePerLitLed() {
         assertEquals("b05a00", hex(codec.encodeMeterLeds("meter", 0)));
         assertEquals("b05a10 b05a20 b05a30 b05a40", hex(codec.encodeMeterLeds("meter", 128)));

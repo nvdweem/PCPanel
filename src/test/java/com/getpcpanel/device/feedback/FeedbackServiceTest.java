@@ -507,7 +507,7 @@ class FeedbackServiceTest {
     void segmentDisplayDefaultsToTheTime() {
         service.refresh();
 
-        assertTrue(outputs.texts.get(TIME).matches(" \\d{6}   "), outputs.texts.get(TIME));
+        assertTrue(outputs.texts.get(TIME).matches("\\d{2}:\\d{2}:\\d{2}"), outputs.texts.get(TIME));
     }
 
     @Test

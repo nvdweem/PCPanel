@@ -15,6 +15,8 @@ import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.provider.midi.MidiProtocol;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
@@ -42,6 +44,9 @@ public final class MidiTemplateCodec {
     private static final int SCRIBBLE_LINE_OFFSET = 0x38;
     private static final int TIMECODE_FIRST_CC = 0x40;
     private static final int TIMECODE_WIDTH = 10;
+    /** The digits of hours, minutes, seconds and frames. */
+    private static final int TIME_WIDTH = 9;
+    private static final Pattern TIME = Pattern.compile("(\\d{1,2}):(\\d{2})(?::(\\d{2}))?");
     private static final int MACKIE_RING_FILL = 0x20;
     /** A Mackie meter's top level; above it are the codes that set ({@code 0xE}) and clear ({@code 0xF}) its clip light. */
     private static final int MACKIE_METER_TOP = 12;
@@ -520,10 +525,24 @@ public final class MidiTemplateCodec {
         return bytes.toByteArray();
     }
 
+    /**
+     * A text as a group of 7-segment digits shows it. Digits have no colon, so it takes no room; a text that is only a time
+     * stands where a timecode has its hours, minutes and seconds: before the last three digits, which are its frames.
+     */
+    private static String onDigits(String text, int width) {
+        var time = TIME.matcher(text.strip());
+        if (width < TIME_WIDTH || !time.matches()) {
+            return text.replace(":", "");
+        }
+        var seconds = time.group(3) == null ? "  " : time.group(3);
+        return StringUtils.leftPad(time.group(1), 2) + time.group(2) + seconds + "   ";
+    }
+
     private static List<byte[]> timecode(OutputBinding output, String text) {
         var width = output.width() == null ? TIMECODE_WIDTH : output.width();
         var digits = new ArrayList<Integer>();
-        var ascii = ascii(text, text.length());
+        var onDigits = onDigits(text, width);
+        var ascii = ascii(onDigits, onDigits.length());
         for (var b : ascii) {
             if (b == '.' && !digits.isEmpty()) {
                 digits.set(digits.size() - 1, digits.getLast() | 0x40);
@@ -590,7 +609,8 @@ public final class MidiTemplateCodec {
     private static byte[] segments(String text, int width, List<Boolean> dots) {
         var digits = new ArrayList<Integer>();
         var points = new ArrayList<Boolean>();
-        for (var c : ascii(text, text.length())) {
+        var onDigits = onDigits(text, width);
+        for (var c : ascii(onDigits, onDigits.length())) {
             if (c == '.' && !points.isEmpty() && !points.getLast()) {
                 points.set(points.size() - 1, true);
             } else {

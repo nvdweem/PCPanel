@@ -7,6 +7,6 @@ A template is text in which each `{{ ... }}` is replaced by a value: `{{ name }}
 - Compare with `== != > >= < <=`, and combine with `&& || !` and parentheses: `percent > 50 && !muted`
 - Parts of a text: `{{#if muted}}Muted{{#else}}{{ percent }}%{{/if}}`
 - Each of a list: `{{#for m in discord.user.values}}{{ m.name }} {{/for}}`
-- The time and date your way: `{{ time.pattern.get('EEE d MMM HH:mm') }}`. A time display of digits shows `{{ time.digits }}` by itself; other text ends at its last digit.
+- The time and date your way: `{{ time.pattern.get('EEE d MMM HH:mm') }}`. A time display of digits puts a text that is only a time (`{{ time.clock }}`, `{{ time.clockWithSeconds }}`, its default) at its hours, minutes and seconds; other text ends at its last digit, and a colon takes no digit.
 - A function comes after a value: `{{ name.upper.truncate(8) }}`; a sum is written with spaces: `{{ percent * 2 }}`
 - Text of another program, such as Home Assistant's own `{{ ... }}`, stays as it is.

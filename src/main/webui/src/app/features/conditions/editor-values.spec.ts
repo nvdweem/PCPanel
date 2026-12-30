@@ -20,7 +20,7 @@ describe('searching in Insert value', () => {
   });
 
   it('finds the parts of the time', () => {
-    expect(found('time')).toEqual(jasmine.arrayContaining(['time.clock', 'time.digits', 'time.hour', 'time.second', "time.pattern.get('HH:mm:ss')"]));
+    expect(found('time')).toEqual(jasmine.arrayContaining(['time.clock', 'time.clockWithSeconds', 'time.hour', 'time.second', "time.pattern.get('HH:mm:ss')"]));
   });
 
   it('finds nothing without words or a match', () => {

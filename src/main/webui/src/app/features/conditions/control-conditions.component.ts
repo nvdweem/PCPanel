@@ -247,7 +247,7 @@ export class ControlConditionsComponent {
       const named = d?.action ? "{{ discord.selected.name ?: '—' }}" : '';
       switch (d?.by) {
         case 'baseLayer': return { ...base, icon };
-        case 'time': return { name: 'Time', description: 'Hours, minutes and seconds', icon: 'clock', text: '{{ time.digits }}' };
+        case 'time': return { name: 'Time — With seconds', description: 'Hours, minutes and seconds', icon: 'clock', text: '{{ time.clockWithSeconds }}' };
         case 'nothing': return { name: 'Nothing', icon };
         case 'bank': return { name: 'Bank and name', description: 'The active bank, and what it controls', icon, text: '{{ bank.control }}' + (named && `\n${named}`) };
         default: return { name: this.nameOf() ? `${this.nameOf()} — Name` : 'Name', description: 'What its action controls', icon, text: named || '{{ name }}' };

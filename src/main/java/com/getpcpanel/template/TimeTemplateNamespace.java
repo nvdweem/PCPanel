@@ -27,7 +27,6 @@ public class TimeTemplateNamespace implements TemplateNamespace {
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH");
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("mm");
     private static final DateTimeFormatter SECOND = DateTimeFormatter.ofPattern("ss");
-    private static final DateTimeFormatter DIGITS = DateTimeFormatter.ofPattern(" HHmmss   ");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
     private static final DateTimeFormatter TYPED = DateTimeFormatter.ofPattern("H:mm");
 
@@ -46,9 +45,9 @@ public class TimeTemplateNamespace implements TemplateNamespace {
         return new Root(Clock.systemDefaultZone());
     }
 
-    /** The time as the digits of a time display such as a Mackie timecode, whose last three digits are for frames. */
-    public static String digits(LocalDateTime now) {
-        return DIGITS.format(now);
+    /** {@code {{ time.clockWithSeconds }}}. */
+    public static String clockWithSeconds(LocalDateTime now) {
+        return CLOCK_WITH_SECONDS.format(now);
     }
 
     static String day(DayOfWeek day) {
@@ -72,7 +71,7 @@ public class TimeTemplateNamespace implements TemplateNamespace {
 
         @TemplateDoc("The time with seconds, such as 22:15:30")
         public String getClockWithSeconds() {
-            return CLOCK_WITH_SECONDS.format(now);
+            return clockWithSeconds(now);
         }
 
         @TemplateDoc("The hour in two digits, such as 07")
@@ -88,11 +87,6 @@ public class TimeTemplateNamespace implements TemplateNamespace {
         @TemplateDoc("The second in two digits, such as 09")
         public String getSecond() {
             return SECOND.format(now);
-        }
-
-        @TemplateDoc("Hours, minutes and seconds at their places on a time display of digits, which shows this by itself")
-        public String getDigits() {
-            return digits(now);
         }
 
         @TemplateDoc("The time or date your way, such as get('HH:mm:ss') or get('EEE d MMM yyyy')")

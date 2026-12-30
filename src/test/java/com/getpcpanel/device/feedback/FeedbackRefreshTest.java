@@ -181,7 +181,7 @@ class FeedbackRefreshTest {
     void theClockShowsEverySecondRightAfterItChanges() {
         time.advanceMillis(4_000);
 
-        assertEquals(List.of(" 135958   ", " 135959   ", " 140000   ", " 140001   "), outputs.times.stream().map(Shown::value).toList());
+        assertEquals(List.of("13:59:58", "13:59:59", "14:00:00", "14:00:01"), outputs.times.stream().map(Shown::value).toList());
         for (var shown : outputs.times) {
             assertTrue(shown.atMillis() % 1_000 <= 20, "late by " + shown.atMillis() % 1_000 + " ms");
         }

@@ -758,8 +758,8 @@ public class FeedbackService {
                 return "";
             }
             if (output.controlKind() == ControlKind.segmentDisplay) {
-                // as {{ time.digits }}, which is what the UI goes on from
-                return TimeTemplateNamespace.digits(LocalDateTime.ofInstant(Instant.ofEpochMilli(wallClock.getAsLong()), ZoneId.systemDefault()));
+                // as {{ time.clockWithSeconds }}, which is what the UI goes on from
+                return TimeTemplateNamespace.clockWithSeconds(LocalDateTime.ofInstant(Instant.ofEpochMilli(wallClock.getAsLong()), ZoneId.systemDefault()));
             }
         }
         var control = attachedControl(out).orElse(output.index());
