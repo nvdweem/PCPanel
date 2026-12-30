@@ -21,7 +21,7 @@ Channels count from 0 (channel 1 on the device is 0), numbers are 0-127. Colors 
 - outputs: what it can show (see below); leave it out for a control that shows nothing.
 - icon: shown on a button instead of its label: <icons>.
 - hideLabel: true draws the button without label or icon.
-- buttonColor: the control's own color, unlit. lightColor: the color its light has when lit.
+- buttonColor: the control's own color, unlit. lightColor: the color its light has when lit. Of a display they are its background and its text.
 - ringLeds (3-32): the LEDs in the ring around a knob, encoder or wheel; 11 without it.
 - segments (2-32): a meter's LEDs; 8 without it. follows: the id of the control whose level a meter shows, usually its fader.
 - switchesTo, worksIn: only for a device that by itself switches its controls to a second function (Layer A and B). A button that switches to a second function has its own id in switchesTo, one that switches back has "normal". A control that is there in one function only has that id, or "normal", in worksIn; two such controls can share a place.

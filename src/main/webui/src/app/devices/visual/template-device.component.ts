@@ -385,10 +385,11 @@ function ringLayout(count: number): RingLed[] {
     }
     .wheel-dimple { position: absolute; width: 14%; height: 14%; left: 63%; top: 18%; border-radius: 50%; background: #0C0D11; }
     .screen {
-      width: 100%; height: 100%; box-sizing: border-box; border-radius: 4px; background: #0A1A12; border: 1px solid #1E2A22; color: #B9F5D0;
+      width: 100%; height: 100%; box-sizing: border-box; border-radius: 4px; --screen: var(--cap, #0A1A12); --ink: var(--light, #B9F5D0);
+      background: var(--screen); border: 1px solid color-mix(in srgb, var(--screen) 90%, #fff); color: var(--ink);
       display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
     }
-    .screen.segments { background: #160C08; border-color: #2A1A12; color: #FF5A3D; }
+    .screen.segments { --screen: var(--cap, #160C08); --ink: var(--light, #FF5A3D); }
     .screen .line { font-family: var(--font-mono); line-height: 1.15; letter-spacing: 0; white-space: pre; }
     .digits { width: 100%; height: 100%; padding: 4px 5px; box-sizing: border-box; fill: currentColor; }
     .digits .unlit { opacity: .09; }

@@ -83,7 +83,8 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
      * {@code push}: what pressing a knob, encoder or wheel sends; the press runs the control's press actions, as a PCPanel
      * knob's does. {@code hideLabel}: the picture shows the control's shape without its name or icon. {@code ringLeds}: how
      * many LEDs the picture draws in a knob's, encoder's or wheel's ring (11 without it). {@code buttonColor}: the color of the
-     * control itself, as it looks unlit; {@code lightColor}: the color its light shows when lit (both {@code #RRGGBB}).
+     * control itself, as it looks unlit; {@code lightColor}: the color its light shows when lit (both {@code #RRGGBB}); of a display
+     * they are its background and its text.
      * A meter has {@code segments} LEDs (else 8) and {@code follows} names the control whose actions it meters by default.
      *
      * <p>A device can switch its controls to a second function by itself (the X-TOUCH ONE's Master, Layer A and B). A button

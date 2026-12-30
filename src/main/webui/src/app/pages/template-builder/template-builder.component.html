@@ -213,6 +213,20 @@
               </div>
             </div>
           }
+          @if (screenColors[c.kind]; as screen) {
+            <div class="field"><span>Background color</span>
+              <div class="color-row">
+                <input class="color" type="color" aria-label="Background color" [value]="c.buttonColor ?? screen.background" (input)="setButtonColor($any($event.target).value)">
+                <button type="button" class="pc-btn ghost" [disabled]="!c.buttonColor" (click)="setButtonColor(null)">Default</button>
+              </div>
+            </div>
+            <div class="field"><span>Text color</span>
+              <div class="color-row">
+                <input class="color" type="color" aria-label="Text color" [value]="c.lightColor ?? screen.text" (input)="setLightColor($any($event.target).value)">
+                <button type="button" class="pc-btn ghost" [disabled]="!c.lightColor" (click)="setLightColor(null)">Default</button>
+              </div>
+            </div>
+          }
           @if (c.kind === 'meter') {
             <label class="field"><span>LEDs</span>
               <input class="pc-input" type="number" min="2" max="32" placeholder="8" [value]="c.segments ?? ''" (change)="setSegments($any($event.target).value)">

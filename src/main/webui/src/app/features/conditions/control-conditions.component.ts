@@ -18,6 +18,7 @@ import { PlatformService } from '../../services/platform.service';
 import { safeResource } from '../../services/safe-resource';
 import { SettingsService } from '../../services/settings.service';
 import { TemplateContext, TemplateService } from '../../services/template.service';
+import { ControlKind, SCREEN_COLORS } from '../template-builder/template-model';
 import { GroupStatusService } from '../commands/group-status.service';
 import { commandTitle } from '../commands/describe-command';
 import { IntegrationDataService } from '../commands/integration-data.service';
@@ -73,6 +74,7 @@ const TRIGGER_WORDS: Partial<Record<AlertTrigger, string>> = {
   ],
   templateUrl: './control-conditions.component.html',
   styleUrl: './control-conditions.component.scss',
+  host: { '[style.--display-background]': 'screen()?.background', '[style.--display-text]': 'screen()?.text' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ControlConditionsComponent {
@@ -107,6 +109,13 @@ export class ControlConditionsComponent {
   /** What a display is about without a text: "Fader". */
   readonly nameOf = input<string>('');
   readonly settingChange = output<Partial<OutputSetting>>();
+
+  /** The colors of the display itself, which a text shown as it stands there takes. */
+  readonly screen = computed(() => {
+    const item = this.kind() === 'display' ? this.snap()?.descriptor?.layout?.items.find(i => `control:${i.index}` === this.control()) : undefined;
+    const own = item && SCREEN_COLORS[item.kind as ControlKind];
+    return own ? { background: item.buttonColor || own.background, text: item.lightColor || own.text } : null;
+  });
 
   readonly limits = safeResource(httpResource<PlatformLimitsDto>(() => '/api/platform/limits'));
   private readonly snap = this.state.snapshotFor(this.serial);

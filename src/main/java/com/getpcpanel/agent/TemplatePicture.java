@@ -145,8 +145,8 @@ final class TemplatePicture {
                 painter.stroke(box.inside(0, 0, side, side), side, px(1), LINE);
                 painter.fill(box.inside(side * 0.2, -side * 0.25, side * 0.14, side * 0.14), side, 0xFF0C0D11);
             }
-            case display -> screen(box, 0xFF0A1A12, 0xFF1E2A22);
-            case segmentDisplay -> screen(box, 0xFF160C08, 0xFF2A1A12);
+            case display -> screen(box, color(c.buttonColor(), 0xFF0A1A12));
+            case segmentDisplay -> screen(box, color(c.buttonColor(), 0xFF160C08));
             case led -> {
                 var side = Math.min(box.width(), box.height()) * 0.6;
                 painter.fill(box.inside(0, 0, side, side), side, color(c.lightColor(), 0xFF2A2E37));
@@ -185,9 +185,9 @@ final class TemplatePicture {
         painter.fill(box.inside(0, -size * 0.3, Math.max(1.5, size * 0.06), size * 0.26), size, 0xFFE8EAED);
     }
 
-    private void screen(Box box, int fill, int line) {
+    private void screen(Box box, int fill) {
         painter.fill(box, px(4), fill);
-        painter.stroke(box, px(4), px(1), line);
+        painter.stroke(box, px(4), px(1), mixed(fill, 0xFFFFFFFF, 0.9));
     }
 
     /** With half its segments lit: green, then amber, then red at the top. */

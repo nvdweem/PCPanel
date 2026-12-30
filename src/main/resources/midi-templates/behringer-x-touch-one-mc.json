@@ -239,6 +239,8 @@
       "id": "display",
       "kind": "display",
       "label": "Display",
+      "buttonColor": "#1D3FCB",
+      "lightColor": "#F2F6FF",
       "outputs": [
         {
           "recipe": "mackieScribble",

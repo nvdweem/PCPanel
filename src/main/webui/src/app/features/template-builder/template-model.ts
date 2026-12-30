@@ -73,9 +73,9 @@ export interface ControlJson {
   hideLabel?: boolean;
   /** How many LEDs the picture draws in a knob's, encoder's or wheel's ring (11 without it). */
   ringLeds?: number;
-  /** The control's own color as it looks unlit (#RRGGBB). */
+  /** The control's own color as it looks unlit, a display's background (#RRGGBB). */
   buttonColor?: string;
-  /** The color its light shows when lit (#RRGGBB). */
+  /** The color its light shows when lit, a display's text (#RRGGBB). */
   lightColor?: string;
   /** A meter's LEDs (8 without it). */
   segments?: number;
@@ -260,6 +260,12 @@ export function defaultSize(kind: ControlKind, layout: { width: number }): { w: 
 export function showsLight(c: ControlJson): boolean {
   return c.outputs.some(o => o.recipe === 'noteLed' || (o.recipe === 'ccValue' && o.on != null));
 }
+
+/** What a display has without colors of its own: its background and its text. */
+export const SCREEN_COLORS: Partial<Record<ControlKind, { background: string; text: string }>> = {
+  display: { background: '#0A1A12', text: '#B9F5D0' },
+  segmentDisplay: { background: '#160C08', text: '#FF5A3D' },
+};
 
 export function showsLevel(c: ControlJson): boolean {
   const analog = c.kind === 'fader' || c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel';
