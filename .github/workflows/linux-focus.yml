@@ -10,9 +10,8 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 5 3 * *'
-  push:
-    branches: [main]
-    paths: &paths
+  pull_request:
+    paths:
       - 'src/main/resources/gnome-extension/**'
       - 'src/main/java/com/getpcpanel/platform/process/*'
       - 'src/main/resources/kwin/**'
@@ -20,8 +19,6 @@ on:
       - 'src/test/gnome/**'
       - 'src/test/kde/**'
       - '.github/workflows/linux-focus.yml'
-  pull_request:
-    paths: *paths
 
 permissions:
   contents: read
