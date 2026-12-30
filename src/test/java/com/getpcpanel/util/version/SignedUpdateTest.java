@@ -38,7 +38,7 @@ class SignedUpdateTest {
     private static final String BASE = "https://github.com/o/r/releases/download/x/";
     private static final String NAME = "PCPanel-3.0.12-setup.exe";
     private static final byte[] INSTALLER = "the installer".getBytes(StandardCharsets.UTF_8);
-    private static final Version SNAPSHOT = new Version(1, "latest-snapshot", "", "v3.0-SNAPSHOT Pre-Release (12)", true);
+    private static final Version SNAPSHOT = new Version(1, "snapshot-3.0.12", "", "v3.0-SNAPSHOT Pre-Release (12)", true);
     private static final SemVer OLDER = SemVer.fromName("3.0-SNAPSHOT").withBuild(11);
 
     @TempDir Path folder;
@@ -51,7 +51,7 @@ class SignedUpdateTest {
         key = newKey();
         assets = new HashMap<>();
         assets.put(NAME, INSTALLER);
-        sign(manifest("3.0.12", "latest-snapshot", NAME, INSTALLER));
+        sign(manifest("3.0.12", "snapshot-3.0.12", NAME, INSTALLER));
     }
 
     @Test
@@ -104,22 +104,22 @@ class SignedUpdateTest {
         assertRefused("damaged or was changed", SNAPSHOT, OLDER);
         // the size counts on its own
         assets.put(NAME, INSTALLER);
-        sign(manifest("3.0.12", "latest-snapshot", NAME, INSTALLER).replace("\"size\": 13", "\"size\": 14"));
+        sign(manifest("3.0.12", "snapshot-3.0.12", NAME, INSTALLER).replace("\"size\": 13", "\"size\": 14"));
         assertRefused("damaged or was changed", SNAPSHOT, OLDER);
     }
 
     @Test
     void anUnlistedInstallerIsRefused() throws Exception {
-        sign(manifest("3.0.12", "latest-snapshot", "PCPanel-3.0.11-setup.exe", INSTALLER));
+        sign(manifest("3.0.12", "snapshot-3.0.12", "PCPanel-3.0.11-setup.exe", INSTALLER));
         assertRefused("not part of the signed update", SNAPSHOT, OLDER);
     }
 
     @Test
     void theManifestOfAnotherReleaseIsRefused() throws Exception {
-        sign(manifest("3.0.12", "latest-feature", NAME, INSTALLER));
+        sign(manifest("3.0.12", "test-feature-3.0.12", NAME, INSTALLER));
         assertRefused("another release", SNAPSHOT, OLDER);
-        // an earlier build of the same channel, published as a newer one
-        sign(manifest("3.0.9", "latest-snapshot", NAME, INSTALLER));
+        // an earlier build, published as a newer one
+        sign(manifest("3.0.9", "snapshot-3.0.12", NAME, INSTALLER));
         assertRefused("another release", SNAPSHOT, OLDER);
     }
 
@@ -136,13 +136,20 @@ class SignedUpdateTest {
     }
 
     @Test
-    void aReleaseIsSignedForItsOwnTagAndTheSnapshotChannel() throws Exception {
-        sign(manifest("3.0.12", "v3.0.12\", \"latest-snapshot", NAME, INSTALLER));
+    void aReleaseIsToldFromADevelopmentBuildByItsTag() throws Exception {
+        sign(manifest("3.0.12", "v3.0.12", NAME, INSTALLER));
         fetch(new Version(1, "v3.0.12", "", "v3.0.12", false), OLDER, publicKey(key)).close();
-        fetch(new Version(2, "latest-snapshot", "", "v3.0.12", true), SemVer.fromName("3.0.12-SNAPSHOT").withBuild(99), publicKey(key)).close();
         Files.delete(folder.resolve(NAME));
         // 3.0.12 is the release here, not build 12 of 3.0
-        assertRefused("another release", SNAPSHOT, OLDER);
+        assertRefused("another release", new Version(1, "v3.0.12", "", "v3.0-SNAPSHOT Pre-Release (12)", true), OLDER);
+    }
+
+    /** Installs that only know {@code latest-snapshot} get a build there that is signed for it as well. */
+    @Test
+    void oneBuildCanBeSignedForTwoTags() throws Exception {
+        sign(manifest("3.0.12", "snapshot-3.0.12\", \"latest-snapshot", NAME, INSTALLER));
+        fetch(SNAPSHOT, OLDER, publicKey(key)).close();
+        fetch(new Version(2, "latest-snapshot", "", "v3.0-SNAPSHOT Pre-Release (12)", true), OLDER, publicKey(key)).close();
     }
 
     @Test

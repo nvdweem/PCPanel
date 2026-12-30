@@ -22,7 +22,7 @@ jobs:
   check:
     name: Check ${{ github.event.release.tag_name }}
     # Only releases on an update channel are signed.
-    if: ${{ github.repository == 'nvdweem/PCPanel' && !github.event.release.draft && (github.event.release.tag_name == 'latest-snapshot' || startsWith(github.event.release.tag_name, 'v')) }}
+    if: ${{ github.repository == 'nvdweem/PCPanel' && !github.event.release.draft && (github.event.release.tag_name == 'latest-snapshot' || startsWith(github.event.release.tag_name, 'snapshot-') || startsWith(github.event.release.tag_name, 'v')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

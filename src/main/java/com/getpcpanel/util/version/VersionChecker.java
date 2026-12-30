@@ -170,7 +170,7 @@ public class VersionChecker extends Thread {
     // Whether to consider pre-release (snapshot) builds is now an explicit user setting, not derived from
     // the running build's own snapshot-ness (currentIsSnapshot is only used to compare build numbers).
     private Version getVersionOfCorrectType(Version[] versions) {
-        var latest = WindowsInstallerUpdater.selectLatest(versions, save.get().isCheckForPreReleases());
+        var latest = ReleaseChoice.selectLatest(versions, save.get().isCheckForPreReleases());
         if (latest == null) {
             throw new AutoUpdateService.UpdateException("Unable to find release");
         }

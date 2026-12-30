@@ -28,7 +28,7 @@ TRUSTED = os.environ.get("TRUSTED_KEYS_FILE") or os.path.join(HERE, "../src/main
 BLOCK = re.compile(r"<!-- pcpanel-update-manifest ([A-Za-z0-9+/=]+) ([A-Za-z0-9+/=]+) -->")
 # Also what is left of a block that was cut into, as long as its end is there.
 REMAINS = re.compile(r"\s*<!--\s*pcpanel-update-manifest\b[^>]*-->")
-# GitHub refuses longer notes, and an update channel's old release is gone by then.
+# GitHub refuses longer notes.
 MAX_NOTES = 125_000
 
 
@@ -98,8 +98,6 @@ def check_release(release):
     check_title(manifest, release.get("name") or "")
     assets = {asset["name"]: asset for asset in release["assets"]}
     for file in manifest["files"]:
-        if file.get("tag", tag) != tag:
-            continue
         asset = assets.get(file["name"])
         if asset is None:
             raise Problem(f"{file['name']} is missing from the release")

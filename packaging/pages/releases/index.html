@@ -116,11 +116,10 @@
   </div>
 </footer>
 
+<script src="/download/channel.js"></script>
 <script>
 (function () {
   var REPO = 'nvdweem/PCPanel';
-  // The development line's rolling pre-release; other pre-releases are per-branch test builds.
-  var DEV_TAG = 'latest-snapshot';
 
   // ---- A small Markdown renderer for release notes ---------------------------------------------------
   // The notes come from CHANGELOG.md: paragraphs, nested lists, headings, quotes, GitHub alerts, code, and
@@ -251,8 +250,8 @@
       '</div>';
   }
 
-  function version(rel) {
-    if (rel.tag_name === DEV_TAG) {
+  function version(rel, dev) {
+    if (dev) {
       var m = /([\d.]+)-SNAPSHOT.*\((\d+)\)/.exec(rel.name || '');
       return m ? m[1] + ' build ' + m[2] : (rel.name || 'Development build');
     }
@@ -260,16 +259,15 @@
   }
 
   // The latest release shows its notes in full; the development build and older releases show their start.
-  function entry(rel, latest) {
-    var dev = rel.tag_name === DEV_TAG;
+  function entry(rel, latest, dev) {
     var date = rel.published_at ? new Date(rel.published_at) : null;
     var pills = dev ? '<span class="pill">Development build</span>' : latest ? '<span class="pill ok">Latest</span>' : '';
     var caution = dev ? '<p class="dev-note">Newest work, tested less than a release. It may be unstable; your feedback helps find what breaks.</p>' : '';
     var notes = '<div class="notes' + (latest ? '' : ' clamp') + '">' + (render(rel.body) || '<p>No notes for this version.</p>') + '</div>' +
       (latest ? '' : '<button type="button" class="more-toggle" data-more>Show more</button>');
-    var id = esc(rel.tag_name);
+    var id = dev ? 'development' : esc(rel.tag_name);
     return '<article class="rel' + (dev ? ' dev' : '') + '" id="' + id + '">' +
-      '<aside><h2><a href="#' + id + '">' + esc(version(rel)) + '</a></h2>' +
+      '<aside><h2><a href="#' + id + '">' + esc(version(rel, dev)) + '</a></h2>' +
       (date ? '<time datetime="' + esc(rel.published_at) + '">' + date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) + '</time>' : '') +
       (pills ? '<div class="pills">' + pills + '</div>' : '') + caution + '</aside>' +
       '<div>' + notes + files(rel, latest) + '</div></article>';
@@ -279,10 +277,12 @@
 
   function show(releases) {
     var stable = releases.filter(function (r) { return !r.prerelease && !r.draft; });
-    var dev = releases.filter(function (r) { return r.tag_name === DEV_TAG; })[0];
+    var dev = window.pcpanelDevelopmentBuild(releases);
+    // Once a release is out, the builds that led to it are old news.
+    if (dev && stable.length && (dev.published_at || '') < stable[0].published_at) dev = null;
     // The development build and the latest release show; older releases wait behind a button.
     var older = stable.slice(1);
-    var html = (dev ? entry(dev, false) : '') + (stable.length ? entry(stable[0], true) : '') +
+    var html = (dev ? entry(dev, false, true) : '') + (stable.length ? entry(stable[0], true) : '') +
       (older.length ? '<div class="older-wrap"><button type="button" class="btn btn-ghost" data-older>Show older releases</button></div>' +
         '<div class="older" hidden>' + older.map(function (r) { return entry(r, false); }).join('') + '</div>' : '');
     listEl.innerHTML = html || '<p class="state">No releases yet.</p>';
@@ -323,7 +323,7 @@
   });
 
   function goToHash() {
-    var id = decodeURIComponent(location.hash.slice(1));
+    var id = decodeURIComponent(location.hash.slice(1)).replace(/^(latest-snapshot|snapshot-.*)$/, 'development');
     var el = id && document.getElementById(id);
     if (!el) return;
     if (el.closest('.older')) showOlder();

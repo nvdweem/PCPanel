@@ -3,9 +3,7 @@
 # tell our files from anything else that ends up on a GitHub release (WindowsInstallerUpdater, AppImageUpdater,
 # UpdateManifest).
 #
-#   update-manifest.json       version, the release tags it may be published under, and the files' SHA-256 and size. An
-#                              AppImage also has the one tag it belongs to: a release's own and its copy for the
-#                              snapshot channel share a name.
+#   update-manifest.json       version, the release tags it may be published under, and the files' SHA-256 and size
 #   update-manifest.json.sig   the Ed25519 signature over the exact bytes of the manifest, base64
 #
 # update-notes.py puts both in the release's notes, where the app reads them; they are no downloads of the release.
@@ -15,16 +13,16 @@
 # With REQUIRE_UPDATE_SIGNATURE=true a missing key is an error instead.
 # A key that UpdateSource.java does not trust is an error, because every install would refuse the update.
 #
-# Usage:  bash packaging/sign-update-manifest.sh <directory> <version> <tag> [<snapshot channel tag>]
+# Usage:  bash packaging/sign-update-manifest.sh <directory> <version> <tag>...
 #         <directory> receives the two files and holds the final PCPanel-<version>-setup.exe and
-#         PCPanel-<version>-x86_64.AppImage; with a second tag, snapshot-channel/ in it holds that tag's AppImage.
+#         PCPanel-<version>-x86_64.AppImage.
 #         Only files of exactly these names are signed. Needs OpenSSL 3.
 set -euo pipefail
 
-dir=${1:?usage: sign-update-manifest.sh <directory> <version> <tag> [<snapshot channel tag>]}
+dir=${1:?usage: sign-update-manifest.sh <directory> <version> <tag>...}
 version=${2:?version missing}
 shift 2
-[ $# -eq 1 ] || [ $# -eq 2 ] || { echo "error: one or two release tags expected" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "error: a release tag is expected" >&2; exit 2; }
 
 here=$(cd "$(dirname "$0")" && pwd)
 trusted=${TRUSTED_KEYS_FILE:-$here/../src/main/java/com/getpcpanel/util/version/UpdateSource.java}
@@ -67,20 +65,17 @@ for tag in "$@"; do
   tags="${tags:+$tags, }$name"
 done
 files=
-# add <file> [<the only tag it belongs to>]
 add() {
-  local name sha256 size tag=
+  local name sha256 size
   [ -f "$1" ] || { echo "error: $1 is missing" >&2; exit 1; }
   name=$(plain "$(basename "$1")")
-  if [ $# -gt 1 ]; then tag=", \"tag\": $(plain "$2")"; fi
   sha256=$(openssl dgst -sha256 -r "$1" | cut -c1-64)
   size=$(wc -c < "$1" | tr -d ' ')
   files="${files:+$files,
-}    {\"name\": $name, \"sha256\": \"$sha256\", \"size\": $size$tag}"
+}    {\"name\": $name, \"sha256\": \"$sha256\", \"size\": $size}"
 }
 add "$dir/PCPanel-$version-setup.exe"
-add "$dir/PCPanel-$version-x86_64.AppImage" "$1"
-if [ $# -eq 2 ]; then add "$dir/snapshot-channel/PCPanel-$version-x86_64.AppImage" "$2"; fi
+add "$dir/PCPanel-$version-x86_64.AppImage"
 
 printf '{\n  "version": %s,\n  "tags": [%s],\n  "files": [\n%s\n  ]\n}\n' "$json_version" "$tags" "$files" > "$work/manifest.json"
 openssl pkeyutl -sign -rawin -inkey "$work/key.pem" -in "$work/manifest.json" -out "$work/signature"

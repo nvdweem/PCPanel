@@ -3,7 +3,6 @@ package com.getpcpanel.util.version;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -39,7 +38,7 @@ class SignUpdateManifestScriptTest {
     private static final String NOTES_SCRIPT = "packaging/update-notes.py";
     private static final String MANIFEST = "update-manifest.json";
     private static final String SIGNATURE = MANIFEST + ".sig";
-    private static final String TAG = "latest-snapshot";
+    private static final String TAG = "snapshot-3.0.12";
     private static final String TITLE = "v3.0-SNAPSHOT Pre-Release (12)";
     private static final String NOTES = "# PCPanel\n\n- A change\n";
     private static final String NAME = "PCPanel-3.0.12-setup.exe";
@@ -81,60 +80,48 @@ class SignUpdateManifestScriptTest {
 
     @Test
     void theAppAcceptsWhatTheScriptSigns() throws Exception {
-        var result = sign(privateKey, "3.0.12", "latest-snapshot");
+        var result = sign(privateKey, "3.0.12", TAG);
         assertEquals(0, result.exitCode(), result.output());
 
         var manifest = readManifest();
-        assertEquals(new UpdateManifest("3.0.12", List.of("latest-snapshot"), manifest.files()), manifest);
-        manifest.requireFor(new Version(1, "latest-snapshot", "", "v3.0-SNAPSHOT Pre-Release (12)", true), null);
+        assertEquals(new UpdateManifest("3.0.12", List.of(TAG), manifest.files()), manifest);
+        manifest.requireFor(new Version(1, TAG, "", "v3.0-SNAPSHOT Pre-Release (12)", true), null);
         try (var file = UpdateFile.open(folder.resolve(NAME))) {
-            file.require(manifest.file(NAME, "latest-snapshot"));
+            file.require(manifest.file(NAME));
         }
     }
 
     @Test
-    void aReleaseIsSignedForBothItsTags() throws Exception {
-        addSnapshotCopy();
-        var result = sign(privateKey, "3.0.12", "v3.0.12", "latest-snapshot");
-        assertEquals(0, result.exitCode(), result.output());
-        assertEquals(List.of("v3.0.12", "latest-snapshot"), readManifest().tags());
+    void aBuildCanBeSignedForTwoTags() throws Exception {
+        assertPasses(sign(privateKey, "3.0.12", TAG, "latest-snapshot"));
+        assertEquals(List.of(TAG, "latest-snapshot"), readManifest().tags());
+        assertPasses(add(TITLE, TAG, "latest-snapshot"));
+        var notes = Files.readString(folder.resolve("notes.md"));
+        for (var tag : List.of(TAG, "latest-snapshot")) {
+            assertPasses(check(tag, notes, TITLE, assets()));
+        }
+        assertFails("not for v3.0.12", check("v3.0.12", notes, TITLE, assets()));
+    }
+
+    @Test
+    void aReleaseIsSignedForItsTag() throws Exception {
+        assertPasses(sign(privateKey, "3.0.12", "v3.0.12"));
         assertEquals(Version.SemVer.fromName("3.0.12"), readManifest().semVer());
-    }
-
-    @Test
-    void eachChannelHasAnAppImageOfItsOwn() throws Exception {
-        addSnapshotCopy();
-        assertEquals(0, sign(privateKey, "3.0.12", "v3.0.12", "latest-snapshot").exitCode());
-
-        var manifest = readManifest();
-        assertEquals(3, manifest.files().size());
-        try (var own = UpdateFile.open(folder.resolve(APP_IMAGE)); var copy = UpdateFile.open(folder.resolve("snapshot-channel").resolve(APP_IMAGE))) {
-            own.require(manifest.file(APP_IMAGE, "v3.0.12"));
-            copy.require(manifest.file(APP_IMAGE, "latest-snapshot"));
-        }
-        assertEquals(manifest.file(NAME, "v3.0.12"), manifest.file(NAME, "latest-snapshot"));
-    }
-
-    /** Installs of 3.0 look a file up by its name alone and know no {@code tag}. */
-    @Test
-    void theInstallerIsTheOnlyFileOfItsName() throws Exception {
-        assertEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode());
-        var installers = readManifest().files().stream().filter(file -> file.name().equals(NAME)).toList();
-        assertEquals(1, installers.size());
-        assertNull(installers.getFirst().tag());
+        assertPasses(add("v3.0.12", "v3.0.12"));
+        assertPasses(check("v3.0.12", Files.readString(folder.resolve("notes.md")), "v3.0.12", assets()));
     }
 
     @Test
     void onlyTheFilesOfThisVersionAreSigned() throws Exception {
         Files.writeString(folder.resolve("PCPanel-3.0.12-extra-setup.exe"), "something else");
         Files.writeString(folder.resolve("PCPanel-3.0.11-x86_64.AppImage"), "something else");
-        assertEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode());
+        assertEquals(0, sign(privateKey, "3.0.12", TAG).exitCode());
         assertEquals(List.of(NAME, APP_IMAGE), readManifest().files().stream().map(UpdateManifest.SignedFile::name).toList());
     }
 
     @Test
     void theKeyIsNeitherPrintedNorLeftBehind() throws Exception {
-        var result = sign(privateKey, "3.0.12", "latest-snapshot");
+        var result = sign(privateKey, "3.0.12", TAG);
         assertFalse(result.output().contains(privateKey.lines().toList().get(1)));
         try (var files = Files.list(folder)) {
             assertEquals(List.of(NAME, APP_IMAGE, "trusted", MANIFEST, SIGNATURE),
@@ -153,18 +140,17 @@ class SignUpdateManifestScriptTest {
     @Test
     void aKeyTheAppDoesNotTrustStopsTheBuild() throws Exception {
         Files.writeString(folder.resolve("trusted"), "\"another key\"");
-        assertNotEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode());
+        assertNotEquals(0, sign(privateKey, "3.0.12", TAG).exitCode());
         assertFalse(Files.exists(folder.resolve(MANIFEST)));
     }
 
     @Test
     void anUnusableVersionOrAMissingFileStopsTheBuild() throws Exception {
-        assertNotEquals(0, sign(privateKey, "3.0\"", "latest-snapshot").exitCode());
-        assertNotEquals(0, sign(privateKey, "3.0.12", "v3.0.12", "latest-snapshot").exitCode(), "no AppImage for the snapshot channel");
+        assertNotEquals(0, sign(privateKey, "3.0\"", TAG).exitCode());
         for (var name : List.of(NAME, APP_IMAGE)) {
             var contents = Files.readString(folder.resolve(name));
             Files.delete(folder.resolve(name));
-            assertNotEquals(0, sign(privateKey, "3.0.12", "latest-snapshot").exitCode(), name);
+            assertNotEquals(0, sign(privateKey, "3.0.12", TAG).exitCode(), name);
             Files.writeString(folder.resolve(name), contents);
         }
         assertFalse(Files.exists(folder.resolve(MANIFEST)));
@@ -178,17 +164,6 @@ class SignUpdateManifestScriptTest {
         // GitHub's own editor saves line endings like these
         assertEquals(readManifest(), UpdateManifest.inNotes(notes.replace("\n", "\r\n"), List.of(publicKey)));
         assertPasses(check(notes, TITLE, assets()));
-    }
-
-    @Test
-    void aReleaseAndItsSnapshotCopyShareTheirNotes() throws Exception {
-        addSnapshotCopy();
-        assertPasses(sign(privateKey, "3.0.12", "v3.0.12", TAG));
-        assertPasses(add("v3.0.12", "v3.0.12", TAG));
-        var notes = Files.readString(folder.resolve("notes.md"));
-        assertPasses(check("v3.0.12", notes, "v3.0.12", assets()));
-        assertFails("another file", check(TAG, notes, "v3.0.12", assets()));
-        assertPasses(check(TAG, notes, "v3.0.12", asset(folder.resolve(NAME)) + "," + asset(folder.resolve("snapshot-channel").resolve(APP_IMAGE))));
     }
 
     @Test
@@ -309,10 +284,6 @@ class SignUpdateManifestScriptTest {
     private static void assertFails(String reason, Result result) {
         assertNotEquals(0, result.exitCode(), result.output());
         assertTrue(result.output().contains(reason), result.output());
-    }
-
-    private void addSnapshotCopy() throws IOException {
-        Files.writeString(Files.createDirectory(folder.resolve("snapshot-channel")).resolve(APP_IMAGE), "the AppImage of the snapshot channel");
     }
 
     private UpdateManifest readManifest() throws IOException {

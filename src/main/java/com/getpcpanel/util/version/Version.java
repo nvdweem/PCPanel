@@ -16,8 +16,7 @@ public record Version(int id,
                       SemVer semVer) {
     static final String SNAPSHOT_POSTFIX = "-SNAPSHOT";
     private static final Pattern versionPattern = Pattern.compile("v?([\\d.]+)(-\\S*)?");
-    private static final String SNAPSHOT_CHANNEL = "latest-snapshot";
-    private static final Pattern releaseTag = Pattern.compile("v\\d.*");
+    private static final Pattern channelTag = Pattern.compile("(v|snapshot-)\\d.*");
     private static final Pattern buildPattern = Pattern.compile("\\((\\d+)\\)");
 
     public Version {
@@ -32,12 +31,12 @@ public record Version(int id,
     }
 
     /**
-     * Whether an update may move to this release: a stable release ({@code v<version>}) or the development line's
-     * rolling pre-release. A branch's test build ({@code latest-<branch>}, see {@code packaging/ci-channel.sh}) is
+     * Whether an update may move to this release: a stable release ({@code v<version>}) or a build of the
+     * development line ({@code snapshot-<version>}). A branch's test build ({@code test-<branch>-<version>}, see {@code packaging/ci-channel.sh}) is
      * named like a newer development build and is for those who download it.
      */
     public boolean onUpdateChannel() {
-        return tag_name != null && (SNAPSHOT_CHANNEL.equals(tag_name) || releaseTag.matcher(tag_name).matches());
+        return tag_name != null && channelTag.matcher(tag_name).matches();
     }
 
     public String getRawVersion() {

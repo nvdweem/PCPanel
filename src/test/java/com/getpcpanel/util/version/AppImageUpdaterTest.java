@@ -6,8 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,9 +15,7 @@ import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.Signature;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -38,8 +34,7 @@ import com.getpcpanel.util.version.AutoUpdateService.UpdateException;
 import com.getpcpanel.util.version.Version.SemVer;
 
 import jakarta.enterprise.inject.Vetoed;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 /** The AppImage the user has is only ever replaced by one that was signed for its channel's release. */
 @DisabledOnOs(OS.WINDOWS)
@@ -54,39 +49,45 @@ class AppImageUpdaterTest {
     private byte[] old;
     private KeyPair key;
     private String notes;
-    private Map<String, String> releases;
-    private List<String> asked;
+    private Version release;
     private FakeTool tool;
     private AppImageUpdater updater;
 
     @BeforeEach
     void install() throws Exception {
         key = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-        releases = new HashMap<>();
-        asked = new ArrayList<>();
         appImage = folder.resolve("My PCPanel.AppImage");
-        installFrom("latest-snapshot");
-        releases.put("/tags/latest-snapshot", release("latest-snapshot", "v3.0-SNAPSHOT Pre-Release (12)", true));
-        sign(manifest("3.0.12", "latest-snapshot", file("latest-snapshot", NEW)));
+        install("the old AppImage");
+        release = new Version(1, "snapshot-3.0.12", "", "v3.0-SNAPSHOT Pre-Release (12)", true);
+        sign(manifest("3.0.12", "snapshot-3.0.12", file(NAME, NEW)));
         tool = new FakeTool();
         updater = new AppImageUpdater();
         updater.processes = tool;
-        updater.objectMapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     }
 
     @Test
     void aSignedAppImageTakesThePlaceOfTheOldOne() throws Exception {
         tool.brings = NEW;
-        assertEquals("3.0-SNAPSHOT-12", update(OLDER));
+        update(OLDER);
         assertInstalled(NEW);
         assertEquals("rwxr-x--x", PosixFilePermissions.toString(Files.getPosixFilePermissions(appImage)));
+    }
+
+    @Test
+    void theToolIsToldWhichReleaseToUpdateFrom() throws Exception {
+        tool.brings = NEW;
+        release = new Version(2, "v3.0.12", "", "v3.0.12", false);
+        sign(manifest("3.0.12", "v3.0.12", file(NAME, NEW)));
+        update(OLDER);
+        assertInstalled(NEW);
+        assertEquals("gh-releases-zsync|nvdweem|PCPanel|v3.0.12|PCPanel-*-x86_64.AppImage.zsync", tool.source);
     }
 
     @Test
     void aLinkToTheAppImageStaysOne() throws Exception {
         tool.brings = NEW;
         var link = Files.createSymbolicLink(Files.createDirectory(folder.resolve("bin")).resolve("pcpanel"), appImage);
-        updater.update(link, TOOL, OLDER, trusted(), this::api);
+        updater.update(link, TOOL, target(), OLDER, trusted());
         assertTrue(Files.isSymbolicLink(link));
         assertInstalled(NEW);
     }
@@ -115,37 +116,16 @@ class AppImageUpdaterTest {
         assertRefused("older than", SemVer.fromName("3.0-SNAPSHOT").withBuild(13));
 
         // an earlier build of the channel, published as a newer one
-        sign(manifest("3.0.9", "latest-snapshot", file("latest-snapshot", NEW)));
+        sign(manifest("3.0.9", "snapshot-3.0.12", file(NAME, NEW)));
         assertRefused("another release", OLDER);
-        // the stable channel's AppImage would take the user off the snapshot channel
-        sign(manifest("3.0.12", "latest-snapshot", file("v3.0.12", NEW)));
+        sign(manifest("3.0.12", "snapshot-3.0.12", file("PCPanel-3.0.11-x86_64.AppImage", NEW)));
         assertRefused("not part of the signed update", OLDER);
 
         notes = notes.replaceFirst("manifest \\S+", "manifest " + Base64.getEncoder().encodeToString("{}".getBytes(StandardCharsets.UTF_8)));
         assertRefused("not signed by PCPanel", OLDER);
-        releases.put("/tags/latest-snapshot", "{\"id\": 1, \"tag_name\": \"latest-snapshot\", \"name\": \"v3.0-SNAPSHOT Pre-Release (12)\", \"prerelease\": true, \"body\": null}");
+        notes = "";
         assertRefused("not signed for automatic updates", OLDER);
         assertEquals(0, tool.runs);
-    }
-
-    @Test
-    void eachChannelIsLookedUpAsTheToolDoes() throws Exception {
-        tool.brings = NEW;
-        installFrom("latest");
-        releases.put("/latest", release("v3.0.12", "v3.0.12", false));
-        sign(manifest("3.0.12", "v3.0.12\", \"latest-snapshot", file("latest-snapshot", "another".getBytes(StandardCharsets.UTF_8)) + ", " + file("v3.0.12", NEW)));
-        assertEquals("3.0.12", update(OLDER));
-        assertInstalled(NEW);
-        assertEquals(List.of("/latest"), asked);
-    }
-
-    @Test
-    void anAppImageOfAnotherRepositoryIsNotUpdated() throws Exception {
-        write("gh-releases-zsync|someone|PCPanel|latest|PCPanel-*-x86_64.AppImage.zsync");
-        assertRefused("someone/PCPanel", OLDER);
-        write("zsync|https://example.com/PCPanel.zsync");
-        assertRefused("does not say where", OLDER);
-        assertEquals(List.of(), asked);
     }
 
     @Test
@@ -165,9 +145,8 @@ class AppImageUpdaterTest {
     @Test
     void withoutTrustedKeysNothingIsChecked() throws Exception {
         tool.brings = "anything".getBytes(StandardCharsets.UTF_8);
-        updater.update(appImage, TOOL, OLDER, List.of(), this::api);
+        updater.update(appImage, TOOL, target(), OLDER, List.of());
         assertInstalled(tool.brings);
-        assertEquals(List.of(), asked);
     }
 
     @Test
@@ -178,16 +157,8 @@ class AppImageUpdaterTest {
         assertInstalled(NEW);
     }
 
-    @Test
-    void aFileThatIsNoAppImageHasNoSource() throws Exception {
-        Files.writeString(appImage, "x".repeat(100));
-        assertThrows(UpdateException.class, () -> AppImageUpdateInfo.read(appImage));
-        Files.writeString(appImage, "x");
-        assertThrows(IOException.class, () -> AppImageUpdateInfo.read(appImage));
-    }
-
-    private String update(@Nullable SemVer running) throws Exception {
-        return updater.update(appImage, TOOL, running, trusted(), this::api);
+    private void update(@Nullable SemVer running) throws Exception {
+        updater.update(appImage, TOOL, target(), running, trusted());
     }
 
     private List<String> trusted() {
@@ -212,35 +183,14 @@ class AppImageUpdaterTest {
         }
     }
 
-    private String api(String path) {
-        asked.add(path);
-        return releases.get(path).replace("NOTES", notes);
+    private ReleaseChoice target() {
+        return new ReleaseChoice(release, JsonNodeFactory.instance.objectNode().put("body", notes));
     }
 
-    private void installFrom(String tag) throws IOException {
-        write("gh-releases-zsync|nvdweem|PCPanel|" + tag + "|PCPanel-*-x86_64.AppImage.zsync");
-    }
-
-    /** An ELF file with nothing but the section that holds {@code updateInfo}. */
-    private void write(String updateInfo) throws IOException {
-        var names = "\0.upd_info\0.shstrtab\0".getBytes(StandardCharsets.US_ASCII);
-        var info = updateInfo.getBytes(StandardCharsets.US_ASCII);
-        var elf = ByteBuffer.allocate(64 + 3 * 64 + names.length + 1024).order(ByteOrder.LITTLE_ENDIAN);
-        elf.put(new byte[] { 0x7F, 'E', 'L', 'F', 2, 1 });
-        elf.putLong(40, 64).putShort(58, (short) 64).putShort(60, (short) 3).putShort(62, (short) 2);
-        var namesAt = 64 + 3 * 64;
-        elf.putInt(128, 1).putLong(128 + 24, namesAt + names.length).putLong(128 + 32, 1024);
-        elf.putInt(192, 11).putLong(192 + 24, namesAt).putLong(192 + 32, names.length);
-        elf.put(namesAt, names).put(namesAt + names.length, info);
-        old = elf.array();
+    private void install(String contents) throws IOException {
+        old = contents.getBytes(StandardCharsets.UTF_8);
         Files.write(appImage, old);
         Files.setPosixFilePermissions(appImage, PosixFilePermissions.fromString("rwxr-x--x"));
-    }
-
-    private String release(String tag, String name, boolean prerelease) {
-        return """
-                {"id": 1, "tag_name": "%s", "name": "%s", "prerelease": %s, "html_url": "", "assets": [], "body": "NOTES"}
-                """.formatted(tag, name, prerelease);
     }
 
     private void sign(String manifest) throws Exception {
@@ -255,9 +205,9 @@ class AppImageUpdaterTest {
         return "{\"version\": \"%s\", \"tags\": [\"%s\"], \"files\": [%s]}".formatted(version, tags, files);
     }
 
-    private static String file(String tag, byte[] contents) throws Exception {
+    private static String file(String name, byte[] contents) throws Exception {
         var sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents));
-        return "{\"name\": \"%s\", \"sha256\": \"%s\", \"size\": %d, \"tag\": \"%s\"}".formatted(NAME, sha256, contents.length, tag);
+        return "{\"name\": \"%s\", \"sha256\": \"%s\", \"size\": %d}".formatted(name, sha256, contents.length);
     }
 
     /** appimageupdatetool: puts another file in the place of the one it is given, leaving the old one and its download beside it. */
@@ -267,12 +217,14 @@ class AppImageUpdaterTest {
         private int exitCode;
         private boolean timesOut;
         private int runs;
+        private String source;
 
         @Override
         public Result run(Duration timeout, Map<String, String> env, String... command) {
             runs++;
-            assertEquals(List.of(TOOL, "-O"), List.of(command).subList(0, 2));
-            var file = Path.of(command[2]);
+            assertEquals(List.of(TOOL, "-O", "-u"), List.of(command).subList(0, 3));
+            source = command[3];
+            var file = Path.of(command[4]);
             try {
                 assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.getParent())));
                 if (brings != null) {
