@@ -5,6 +5,7 @@ import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-
 import { RouterLink } from '@angular/router';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE, defaultFocusApp, FieldDef, isLevelReadable, LiveSource, StepReading } from './command-catalog';
+import { AppChipsComponent } from './app-chips.component';
 import { CommandPickerComponent } from './command-picker.component';
 import { commandIcon } from './command-rows';
 import { commandTitle } from './describe-command';
@@ -36,7 +37,7 @@ type Cmd = Record<string, any>;
   selector: 'pc-command-fields',
   standalone: true,
   // Self-referenced (CommandFieldsComponent) so each stepped-switch band can host a nested action editor.
-  imports: [NgTemplateOutlet, OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent],
+  imports: [NgTemplateOutlet, OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent, AppChipsComponent],
   template: `
     @if (mappingOnly()) {
       @if (command()['dialParams']) {
@@ -313,11 +314,11 @@ type Cmd = Record<string, any>;
                              [panelWidth]="360" placeholder="Pick an app"
                              (openChange)="$event && loadOpenTargets()" (valueChange)="pickApp($event ?? '')"></pc-select>
                 </div>
-                <div class="row-between">
-                  <span class="rlabel">Don't start it twice</span>
-                  <pc-toggle [value]="!!val('focusIfRunning')" (valueChange)="setFocusIfRunning($event)"></pc-toggle>
+                <div class="field-block">
+                  <div class="flabel">When it already runs</div>
+                  <pc-segmented [options]="runningModes" [value]="runningMode()" (valueChange)="setRunningMode($event!)"></pc-segmented>
+                  <div class="bands-hint focus-hint">{{ runningHint() }}</div>
                 </div>
-                <div class="bands-hint focus-hint">When {{ appName() }} is already running, a press brings its window to the front instead of starting it again.</div>
                 <div class="row-between">
                   <span class="rlabel">Minimize when in front</span>
                   <pc-toggle [value]="!!val('minimizeIfFocused')" [disabled]="!val('focusIfRunning')"
@@ -341,6 +342,17 @@ type Cmd = Record<string, any>;
                   <div class="bands-hint focus-hint">A folder opens in your file manager, a file in the app that opens that kind of file.</div>
                 </div>
               }
+            }
+          }
+          @case ('end-program') {
+            <div class="field-block">
+              <pc-segmented [options]="endModes" [value]="!!val('specific')" (valueChange)="set('specific', !!$event)"></pc-segmented>
+            </div>
+            @if (val('specific')) {
+              <div class="field-block">
+                <div class="flabel">Apps</div>
+                <pc-app-chips [value]="asArray('apps')" (valueChange)="set('apps', $event)"></pc-app-chips>
+              </div>
             }
           }
           @case ('analog-bands') {
@@ -1204,7 +1216,7 @@ export class CommandFieldsComponent {
   readonly openMode = computed<OpenMode>(() => {
     const picked = this.pickedOpenMode();
     const target = this.val('shortcut') ?? '';
-    return picked && picked.target === target ? picked.mode : this.openModeOf(target, !!this.val('focusIfRunning'));
+    return picked && picked.target === target ? picked.mode : this.openModeOf(target, !!this.val('focusIfRunning') || !!this.val('leaveIfRunning'));
   });
 
   /** Sets a typed target, keeping the kind it was typed under. */
@@ -1224,7 +1236,7 @@ export class CommandFieldsComponent {
     const mode = value as OpenMode;
     if (!mode || mode === this.openMode()) return;
     this.pickedOpenMode.set({ mode, target: '' });
-    this.command.update(c => ({ ...c, shortcut: '', focusApp: '', focusIfRunning: false, minimizeIfFocused: false }));
+    this.command.update(c => ({ ...c, shortcut: '', focusApp: '', focusIfRunning: false, minimizeIfFocused: false, leaveIfRunning: false, program: '' }));
   }
 
   /** The picked app, by the name people know it by. */
@@ -1238,12 +1250,31 @@ export class CommandFieldsComponent {
   /** Picks the app; its window is the one a press brings to the front. */
   pickApp(shortcut: string): void {
     this.pickedOpenMode.set({ mode: 'app', target: shortcut });
-    this.command.update(c => ({ ...c, shortcut, focusApp: this.focusAppOf(shortcut) ?? '' }));
+    this.command.update(c => ({ ...c, shortcut, focusApp: this.focusAppOf(shortcut) ?? '', program: this.programOf(shortcut) }));
   }
 
-  setFocusIfRunning(on: boolean): void {
-    this.command.update(c => ({ ...c, focusIfRunning: on, focusApp: this.focusAppOf(c['shortcut']) ?? '', ...(on ? {} : { minimizeIfFocused: false }) }));
+  /** The program a listed app runs as, which can differ from what its windows go by. */
+  private programOf(shortcut: string | null | undefined): string {
+    const target = (shortcut ?? '').trim().toLowerCase();
+    return target && (this.data.installedApps.value() ?? []).find(a => a.target.toLowerCase() === target)?.program || this.focusAppOf(shortcut) || '';
   }
+
+  readonly runningModes: SegmentOption<RunningMode>[] = [{ value: 'start', label: 'Start again' }, { value: 'front', label: 'Bring to front' }, { value: 'leave', label: 'Do nothing' }];
+  readonly runningMode = computed<RunningMode>(() => this.val('focusIfRunning') ? 'front' : this.val('leaveIfRunning') ? 'leave' : 'start');
+  readonly runningHint = computed(() => ({
+    start: `A press always starts ${this.appName()}, also when it already runs.`,
+    front: `While ${this.appName()} runs, a press brings its window to the front.`,
+    leave: `A press starts ${this.appName()} only when it isn't running yet, also in the background.`,
+  })[this.runningMode()]);
+
+  setRunningMode(mode: RunningMode): void {
+    this.command.update(c => ({
+      ...c, focusIfRunning: mode === 'front', leaveIfRunning: mode === 'leave', focusApp: this.focusAppOf(c['shortcut']) ?? '', program: this.programOf(c['shortcut']),
+      ...(mode === 'front' ? {} : { minimizeIfFocused: false }),
+    }));
+  }
+
+  readonly endModes: SegmentOption<boolean>[] = [{ value: true, label: 'Apps you choose' }, { value: false, label: 'The app you are working in' }];
 
   /** A web address without a scheme would open as a file: give it https://. */
   normaliseWebsite(): void {
@@ -1259,6 +1290,7 @@ export class CommandFieldsComponent {
 }
 
 type OpenMode = 'app' | 'website' | 'file';
+type RunningMode = 'start' | 'front' | 'leave';
 type VolumeMute = 'leave' | 'unmute' | 'atZero';
 
 /** The file name of a path, lower-cased. */

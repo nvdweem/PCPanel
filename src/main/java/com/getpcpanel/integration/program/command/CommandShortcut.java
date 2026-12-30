@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.program.command;
 
 import java.util.Locale;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -17,6 +18,7 @@ import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.getpcpanel.integration.program.IPlatformCommand;
 import com.getpcpanel.integration.program.WindowFocuser;
+import com.getpcpanel.platform.process.RunningApps;
 import com.getpcpanel.util.CdiHelper;
 
 import lombok.Getter;
@@ -26,7 +28,7 @@ import lombok.extern.log4j.Log4j2;
 /**
  * Button action that opens a program, shortcut, folder, document or website. With {@link #focusIfRunning} a running
  * app is brought to the front instead of being started again, and with {@link #minimizeIfFocused} an app already in
- * front is minimized.
+ * front is minimized. With {@link #leaveIfRunning} a running app is left as it is.
  */
 @Getter
 @Log4j2
@@ -41,14 +43,24 @@ public class CommandShortcut extends Command implements ButtonAction {
     @Nullable private final String focusApp;
     private final boolean focusIfRunning;
     private final boolean minimizeIfFocused;
+    private final boolean leaveIfRunning;
+    /** The program the app runs as, for {@link #leaveIfRunning}; blank uses the app whose window is brought to the front. */
+    @Nullable private final String program;
+
+    public CommandShortcut(String shortcut, @Nullable String focusApp, boolean focusIfRunning, boolean minimizeIfFocused) {
+        this(shortcut, focusApp, focusIfRunning, minimizeIfFocused, false, null);
+    }
 
     @JsonCreator
     public CommandShortcut(@JsonProperty("shortcut") String shortcut, @JsonProperty("focusApp") @Nullable String focusApp,
-            @JsonProperty("focusIfRunning") boolean focusIfRunning, @JsonProperty("minimizeIfFocused") boolean minimizeIfFocused) {
+            @JsonProperty("focusIfRunning") boolean focusIfRunning, @JsonProperty("minimizeIfFocused") boolean minimizeIfFocused,
+            @JsonProperty("leaveIfRunning") boolean leaveIfRunning, @JsonProperty("program") @Nullable String program) {
         this.shortcut = shortcut;
         this.focusApp = StringUtils.trimToNull(focusApp);
         this.focusIfRunning = focusIfRunning;
         this.minimizeIfFocused = minimizeIfFocused;
+        this.leaveIfRunning = leaveIfRunning;
+        this.program = StringUtils.trimToNull(program);
     }
 
     /** The file name of {@code shortcut} when it is an {@code .exe}, else null. The UI applies the same rule. */
@@ -59,15 +71,17 @@ public class CommandShortcut extends Command implements ButtonAction {
 
     @Override
     public void execute() {
-        execute(CdiHelper.getBean(WindowFocuser.class), CdiHelper.getBean(IPlatformCommand.class));
+        execute(CdiHelper.getBean(WindowFocuser.class), CdiHelper.getBean(IPlatformCommand.class), app -> CdiHelper.getBean(RunningApps.class).runsNow(app));
     }
 
-    void execute(WindowFocuser focuser, IPlatformCommand platform) {
-        if (focusIfRunning) {
-            var app = focusApp == null ? defaultFocusApp(shortcut) : focusApp;
-            if (app != null && focuser.focusOrMinimize(app, minimizeIfFocused) != WindowFocuser.Result.NOT_RUNNING) {
-                return;
-            }
+    void execute(WindowFocuser focuser, IPlatformCommand platform, Predicate<String> runs) {
+        var app = focusApp == null ? defaultFocusApp(shortcut) : focusApp;
+        if (focusIfRunning && app != null && focuser.focusOrMinimize(app, minimizeIfFocused) != WindowFocuser.Result.NOT_RUNNING) {
+            return;
+        }
+        var process = program == null ? app : program;
+        if (leaveIfRunning && process != null && runs.test(process)) {
+            return;
         }
         platform.openOrRun(shortcut);
     }

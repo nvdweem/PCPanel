@@ -4,7 +4,7 @@ import { Sensor, StreamDeckActionDto, TemplateVariableDto } from '../../models/g
 import { DeviceStateService } from '../../services/device-state.service';
 import { safeResource } from '../../services/safe-resource';
 import { TemplateService } from '../../services/template.service';
-import { SelectOption } from '../../ui';
+import { PickerItem, SelectOption } from '../../ui';
 import { IntegrationDataService } from '../commands/integration-data.service';
 import { formatReading } from '../lighting/sensor-light-field.component';
 import { Args, ArgSpec, fill, OneOf, WhenChoice, WhenRow } from './value-rows';
@@ -43,6 +43,8 @@ export class ValueOptionsService {
     }
     return [...seen.values()];
   });
+
+  readonly appItems = computed<PickerItem[]>(() => this.apps().map(a => ({ key: a.value, label: a.label, icon: a.icon })));
 
   /** A list is about to show: what may have changed is read again. */
   refresh(spec: ArgSpec | OneOf, args: Args, specs: ArgSpec[], serial: string): void {

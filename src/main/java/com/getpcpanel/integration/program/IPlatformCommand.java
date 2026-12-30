@@ -3,6 +3,7 @@ package com.getpcpanel.integration.program;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -24,6 +25,7 @@ import jakarta.inject.Inject;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.platform.process.LinuxProcessHelper;
 import com.getpcpanel.platform.process.OsxProcessHelper;
+import com.getpcpanel.platform.process.RunningApps;
 import com.getpcpanel.util.LogSafe;
 import com.getpcpanel.util.Util;
 import com.getpcpanel.util.os.FlatpakHost;
@@ -34,6 +36,7 @@ import com.sun.jna.platform.win32.WinUser;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import one.util.streamex.StreamEx;
 
 @Log4j2
 public abstract class IPlatformCommand {
@@ -155,10 +158,11 @@ public abstract class IPlatformCommand {
         @Override
         public void kill(String process) {
             try {
-                if (FOCUS.equals(process)) {
-                    processes.launch("kill", String.valueOf(processHelper.getActiveProcessPid()));
-                } else {
-                    processes.launch("pkill", process);
+                // the programs are the host's, so the Flatpak has the host end them
+                var pids = (FOCUS.equals(process) ? Stream.of((long) processHelper.getActiveProcessPid()) : RunningApps.pidsOf(process, processHelper.programs()).stream())
+                        .filter(pid -> pid > 0).map(String::valueOf).toList();
+                if (!pids.isEmpty()) {
+                    processes.launch(FlatpakHost.command(StreamEx.of("kill").append(pids).toArray(String.class)));
                 }
             } catch (IOException e) {
                 throw new RuntimeException(e);
@@ -292,7 +296,7 @@ public abstract class IPlatformCommand {
 
         @Override
         public void kill(String process) {
-            var toKill = stripFile(FOCUS.equals(process) ? sndCtrl.getFocusApplication() : process);
+            var toKill = stripFile(FOCUS.equals(process) ? sndCtrl.getFocusApplication() : StringUtils.appendIfMissingIgnoreCase(process, ".exe"));
             try {
                 // taskkill.exe is a real executable — run it directly instead of via cmd.exe.
                 processes.launch(WindowsTools.path("taskkill.exe"), "/IM", toKill, "/F");

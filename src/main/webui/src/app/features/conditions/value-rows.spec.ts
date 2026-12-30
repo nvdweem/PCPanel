@@ -45,3 +45,27 @@ describe('values of the list', () => {
     expect(runsOverLines('{{#if muted}}a{{/if}}\nb')).toBeFalse();
   });
 });
+
+describe('a condition about several apps', () => {
+  const row = WHEN_ROWS.find(r => r.key === 'apps.running')!;
+  const both = { app: "slack\nit's" };
+  for (const [choice, text] of [
+    [{ any: false }, "apps.running.get('slack') && apps.running.get('it\\'s')"],
+    [{ any: true }, "apps.running.get('slack') || apps.running.get('it\\'s')"],
+    [{ not: true, any: false }, "!apps.running.get('slack') && !apps.running.get('it\\'s')"],
+    [{ not: true, any: true }, "!apps.running.get('slack') || !apps.running.get('it\\'s')"],
+  ] as const) {
+    it(`is read back: ${text}`, () => {
+      expect(conditionOf({ ...startOf(row), ...choice, args: both })).toBe(text);
+      const read = readCondition(text);
+      expect(read?.args).toEqual(both);
+      expect(read && conditionOf(read)).toBe(text);
+    });
+  }
+
+  it('stays text when the parts differ', () => {
+    expect(readCondition("apps.running.get('a') && !apps.running.get('b')")).toBeNull();
+    expect(readCondition("apps.running.get('a') && apps.running.get('b') || apps.running.get('c')")).toBeNull();
+    expect(readCondition('obs.streaming && obs.recording')).toBeNull();
+  });
+});

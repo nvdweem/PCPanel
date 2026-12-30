@@ -153,7 +153,7 @@ const PRESS_ROWS: CommandRow[] = [
   row('apps', 'keyboard.keystroke', 'Presses a shortcut or types text', 'hotkey shortcut key macro type'),
   row('apps', 'program.shortcut', 'Opens it, or brings the app to the front', 'launch start url link folder browser'),
   row('apps', 'program.run', 'Runs a command or program', 'script execute cmd terminal shell'),
-  row('apps', 'program.end-program', 'Closes a program, or the app you are working in', 'kill quit stop close'),
+  row('apps', 'program.end-program', 'Closes the apps you choose, or the one you are working in', 'kill quit stop close'),
   row('apps', 'clipboard.set', 'Puts text on the clipboard', 'copy paste'),
   row('apps', 'display.off', 'Switches off all monitors, or the ones you choose', 'screen monitor sleep'),
 

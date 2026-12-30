@@ -274,7 +274,8 @@ export interface CommandDisplaysOff extends Command, ButtonAction {
 
 export interface CommandEndProgram extends Command, ButtonAction {
     _type: "program.end-program";
-    name: string;
+    apps?: string[];
+    name?: string;
     specific: boolean;
 }
 
@@ -409,7 +410,9 @@ export interface CommandShortcut extends Command, ButtonAction {
     _type: "program.shortcut";
     focusApp?: string;
     focusIfRunning: boolean;
+    leaveIfRunning: boolean;
     minimizeIfFocused: boolean;
+    program?: string;
     shortcut: string;
 }
 

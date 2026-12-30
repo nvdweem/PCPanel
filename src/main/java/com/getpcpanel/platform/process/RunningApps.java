@@ -37,6 +37,11 @@ public class RunningApps {
         return names.get().contains(key(app));
     }
 
+    /** Reads the programs at once, for an action that is about to start one. */
+    public boolean runsNow(String app) {
+        return read().contains(key(app));
+    }
+
     public boolean awaitFirst(long millis) {
         return names.awaitFirst(millis);
     }
@@ -52,12 +57,19 @@ public class RunningApps {
 
     /** By the command each was started with, and by a name of its own (an app that set one). */
     static Set<String> ofPrograms(Collection<RunningProgram> programs) {
-        return names(programs.stream().flatMap(p -> {
-            var command = StringUtils.substringBefore(p.command(), ' ');
-            var file = new File(command).getName();
-            var cut = p.name().length() >= SHORT_NAME && file.startsWith(p.name());
-            return cut ? Stream.of(command) : Stream.of(command, p.name());
-        }));
+        return names(programs.stream().flatMap(RunningApps::commandsOf));
+    }
+
+    /** The processes of {@code app}, by the same names {@link #isRunning} knows it by. */
+    public static List<Long> pidsOf(String app, Collection<RunningProgram> programs) {
+        return programs.stream().filter(p -> names(commandsOf(p)).contains(key(app))).map(RunningProgram::pid).toList();
+    }
+
+    private static Stream<String> commandsOf(RunningProgram program) {
+        var command = StringUtils.substringBefore(program.command(), ' ');
+        var file = new File(command).getName();
+        var cut = program.name().length() >= SHORT_NAME && file.startsWith(program.name());
+        return cut ? Stream.of(command) : Stream.of(command, program.name());
     }
 
     private static Set<String> names(Stream<String> commands) {

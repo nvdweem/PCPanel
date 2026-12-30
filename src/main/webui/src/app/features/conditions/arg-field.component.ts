@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { IconComponent, SelectComponent } from '../../ui';
+import { AppChipsComponent } from '../commands/app-chips.component';
 import { ControlPointerService } from './control-pointer.service';
-import { Args, ArgSpec } from './value-rows';
+import { Args, ArgSpec, severalOf } from './value-rows';
 import { ValueOptionsService } from './value-options.service';
 
 /** One part of a condition or value to choose: the app, the channel, the sensor; a control is chosen by pointing at it. */
 @Component({
   selector: 'pc-arg-field',
   standalone: true,
-  imports: [SelectComponent, IconComponent],
+  imports: [NgTemplateOutlet, SelectComponent, IconComponent, AppChipsComponent],
   template: `
     @if (label()) { <span class="lbl">{{ label() }}</span> }
     @switch (spec().from) {
@@ -25,11 +27,17 @@ import { ValueOptionsService } from './value-options.service';
       @case ('topic') {
         <input class="pc-input mono" type="text" placeholder="home/desk/temperature" spellcheck="false" [value]="args()[spec().id] ?? ''" (change)="pick.emit($any($event.target).value.trim())">
       }
-      @default {
+      @case ('apps') {
+        @if (spec().many) {
+          <pc-app-chips [value]="chosenMany()" [items]="appItems()" (valueChange)="pick.emit($event.join('\n'))"></pc-app-chips>
+        } @else { <ng-container [ngTemplateOutlet]="list"></ng-container> }
+      }
+      @default { <ng-container [ngTemplateOutlet]="list"></ng-container> }
+    }
+    <ng-template #list>
         <pc-select [block]="true" [options]="options()" [value]="args()[spec().id] ?? ''" [searchable]="true" [allowCustom]="spec().from === 'apps'"
                    [placeholder]="'Choose ' + noun()" (openChange)="$event && refresh()" (valueChange)="pick.emit($any($event))"></pc-select>
-      }
-    }
+    </ng-template>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -60,6 +68,8 @@ export class ArgFieldComponent {
 
   readonly noun = computed(() => /^which$/i.test(this.spec().label) ? 'one' : (/^[aeiou]/i.test(this.spec().label) ? 'an ' : 'a ') + this.spec().label.toLowerCase());
   readonly options = computed(() => this.names.argOptions(this.spec(), this.args(), this.specs(), this.serial()));
+  readonly chosenMany = computed(() => severalOf({ args: this.specs() }, this.args()));
+  readonly appItems = computed(() => this.names.appItems());
   readonly chosen = computed(() => this.names.argLabel(this.spec(), this.args(), this.specs(), this.serial()));
   readonly pointing = computed(() => this.pointer.isOwner(this));
 

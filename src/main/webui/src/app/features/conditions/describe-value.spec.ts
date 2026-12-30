@@ -20,6 +20,10 @@ describe('a condition in words', () => {
     ["bank.name == 'a && b'", 'Bank — Is a && b'],
     ['media.playing && raw >= 12', 'Media is playing and raw >= 12'],
     ['raw >= 12', 'raw >= 12'],
+    ["apps.running.get('spotify') && apps.running.get('slack')", 'Spotify and slack — Are running'],
+    ["apps.running.get('spotify') || apps.running.get('slack')", 'Spotify or slack — Is running'],
+    ["!apps.running.get('spotify') && !apps.running.get('slack')", 'Spotify and slack — Are not running'],
+    ["!apps.running.get('spotify') || !apps.running.get('slack')", 'Spotify or slack — Is not running'],
     ['true', 'Always'],
     ['', 'Own condition'],
   ];

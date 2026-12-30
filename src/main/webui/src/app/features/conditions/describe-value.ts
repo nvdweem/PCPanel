@@ -1,11 +1,16 @@
-import { APP_ITSELF, ShowRow, Args, readable, readCondition, readLine, readValue, LEVEL_ROWS, WhenChoice, WhenRow, withoutSigns, runsOverLines } from './value-rows';
+import { APP_ITSELF, ShowRow, Args, readable, readCondition, readLine, readValue, LEVEL_ROWS, severalOf, split, WhenChoice, WhenRow, withoutSigns, runsOverLines } from './value-rows';
 import { ValueOptionsService } from './value-options.service';
 
 const DAYS: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
 export const WEEK = Object.entries(DAYS).map(([value, label]) => ({ value, label }));
 
 /** What a chosen row is about: "Spotify", "Music in Stream Mix", else the row's own subject. */
-export function subjectOf(row: WhenRow | ShowRow, args: Args, names: ValueOptionsService, serial: string): string {
+export function subjectOf(row: WhenRow | ShowRow, args: Args, names: ValueOptionsService, serial: string, any = false): string {
+  const several = severalOf(row, args);
+  if (several.length > 1) {
+    const labels = several.map(v => names.argLabel(row.args[0], { ...args, [row.args[0].id]: v }, row.args, serial));
+    return `${labels.slice(0, -1).join(', ')} ${any ? 'or' : 'and'} ${labels.at(-1)}`;
+  }
   const parts = row.args.map(a => names.argLabel(a, args, row.args, serial)).filter(Boolean);
   return parts.length ? parts.join(row.args[1]?.id === 'mix' ? ' in ' : ' ') : row.subject;
 }
@@ -14,13 +19,14 @@ export function subjectOf(row: WhenRow | ShowRow, args: Args, names: ValueOption
 export function describeChoice(c: WhenChoice, names: ValueOptionsService, serial: string): string {
   const { row } = c;
   const form = row.form;
-  const subject = subjectOf(row, c.args, names, serial);
+  const subject = subjectOf(row, c.args, names, serial, c.any);
   switch (form.kind) {
     case 'own': return 'Own condition';
     case 'state': {
       if (row.args.some(a => !c.args[a.id])) return row.subject === 'App' ? row.name : row.subject;
       const state = form.states[c.state ?? 0];
       const text = c.not ? state.not : state.is;
+      if (!c.any && severalOf(row, c.args).length > 1) return `${subject} — Are ${lower(text)}`;
       if (row.key === 'apps.on-dial') return `${row.subject} — Is ${c.not ? 'not ' : ''}on ${subject}`;
       return `${subject} — ${/^(Replay|Virtual)/.test(text) ? text : 'Is ' + lower(text)}`;
     }
@@ -90,27 +96,6 @@ function sentence(text: string, names: ValueOptionsService, serial: string, self
   if (!part) return bare;
   const [subject, ...rest] = part.split(' — ');
   return rest.length ? `${subject} ${lower(rest.join(' — '))}` : lower(part);
-}
-
-/** `text` cut at each `sign` that stands outside quotes and brackets. */
-function split(text: string, sign: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let from = 0;
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted && ch === '\\') i++;
-    else if (ch === "'") quoted = !quoted;
-    else if (!quoted && ch === '(') depth++;
-    else if (!quoted && ch === ')') depth--;
-    else if (!quoted && depth === 0 && text.startsWith(sign, i)) {
-      parts.push(text.slice(from, i).trim());
-      from = i + sign.length;
-      i = from - 1;
-    }
-  }
-  return [...parts, text.slice(from).trim()];
 }
 
 /** Whether the brackets in `text` match by themselves, so that ones around it belong together. */

@@ -158,14 +158,16 @@
         "shortcut": {"is": "text", "about": "Path or web address", "default": ""},
         "focusIfRunning": {"is": "yesNo", "about": "Bring the app to the front if it already runs", "default": false},
         "minimizeIfFocused": {"is": "yesNo", "about": "Minimize it if it is already in front", "default": false},
-        "focusApp": {"is": "text", "about": "Executable name of the window to bring to the front, when it differs from the shortcut's", "default": ""}
+        "focusApp": {"is": "text", "about": "Executable name of the window to bring to the front, when it differs from the shortcut's", "default": ""},
+        "leaveIfRunning": {"is": "yesNo", "about": "Do nothing if the app already runs, not even bring it to the front", "default": false},
+        "program": {"is": "text", "about": "Executable name of the program that runs, for leaveIfRunning; empty uses focusApp", "default": "", "choices": "apps"}
       }
     },
     "program.end-program": {
-      "about": "Closes a program",
+      "about": "Closes one or more programs",
       "fields": {
-        "name": {"is": "text", "about": "Executable name of the program, for when specific is on", "default": ""},
-        "specific": {"is": "yesNo", "about": "On closes the program in name, off the app the user is working in", "default": false}
+        "specific": {"is": "yesNo", "about": "On closes the programs in apps, off the app the user is working in", "default": true},
+        "apps": {"is": "texts", "about": "The programs to close, by executable name, for when specific is on", "default": [], "choices": "apps"}
       }
     },
     "keyboard.keystroke": {

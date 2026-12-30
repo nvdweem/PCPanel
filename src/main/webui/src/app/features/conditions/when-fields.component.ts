@@ -4,7 +4,7 @@ import { ListGroup, ListRow, RowListComponent } from '../commands/row-list.compo
 import { ArgFieldComponent } from './arg-field.component';
 import { WEEK } from './describe-value';
 import { ValueOptionsService } from './value-options.service';
-import { ArgSpec, Op, WHEN_ROWS, WhenChoice } from './value-rows';
+import { ArgSpec, Op, SEVERAL, severalOf, WHEN_ROWS, WhenChoice } from './value-rows';
 
 /** What a condition is about, and when it is so: the fields of a condition from the list. */
 @Component({
@@ -21,11 +21,11 @@ import { ArgSpec, Op, WHEN_ROWS, WhenChoice } from './value-rows';
         </div>
       }
       @for (a of c.row.args; track a.id) {
-        <pc-arg-field class="field" [label]="a.label" [spec]="a" [specs]="c.row.args" [args]="c.args" [serial]="serial()" (pick)="setArg(a, $event)"></pc-arg-field>
+        <pc-arg-field class="field" [class.wide]="a.many" [label]="a.label" [spec]="a" [specs]="c.row.args" [args]="c.args" [serial]="serial()" (pick)="setArg(a, $event)"></pc-arg-field>
       }
       @switch (form().kind) {
         @case ('state') {
-          <div class="field"><span class="lbl">Is</span>
+          <div class="field" [class.wide]="several()"><span class="lbl">{{ several() ? 'Running' : 'Is' }}</span>
             <pc-select [block]="true" [options]="states()" [value]="stateKey()" (valueChange)="setState($any($event))"></pc-select></div>
         }
         @case ('oneOf') {
@@ -98,11 +98,16 @@ export class WhenFieldsComponent {
     const { row } = this.choice();
     return row.args.length ? [row] : WHEN_ROWS.filter(r => r.group === row.group && r.subject === row.subject && !r.args.length && r.form.kind === 'state');
   });
+  readonly several = computed(() => severalOf(this.choice().row, this.choice().args).length > 1);
   readonly states = computed<SelectOption<string>[]>(() => {
+    if (this.several()) {
+      const key = `${this.choice().row.key}|${this.choice().state ?? 0}`;
+      return [{ value: `${key}||`, label: SEVERAL.all }, { value: `${key}||any`, label: SEVERAL.any }, { value: `${key}|!|`, label: SEVERAL.none }, { value: `${key}|!|any`, label: SEVERAL.notAll }];
+    }
     const all = this.stateRows().flatMap(r => r.form.kind === 'state' ? r.form.states.map((s, i) => ({ r, s, i })) : []);
-    return [...all.map(({ r, s, i }) => ({ value: `${r.key}|${i}|`, label: s.is })), ...all.map(({ r, s, i }) => ({ value: `${r.key}|${i}|!`, label: s.not }))];
+    return [...all.map(({ r, s, i }) => ({ value: `${r.key}|${i}||`, label: s.is })), ...all.map(({ r, s, i }) => ({ value: `${r.key}|${i}|!|`, label: s.not }))];
   });
-  readonly stateKey = computed(() => `${this.choice().row.key}|${this.choice().state ?? 0}|${this.choice().not ? '!' : ''}`);
+  readonly stateKey = computed(() => `${this.choice().row.key}|${this.choice().state ?? 0}|${this.choice().not ? '!' : ''}|${this.several() && this.choice().any ? 'any' : ''}`);
   readonly values = computed(() => {
     const { row, args, value } = this.choice();
     const options = this.names.oneOf(row, args, this.serial());
@@ -129,8 +134,8 @@ export class WhenFieldsComponent {
   }
 
   setState(key: string): void {
-    const [row, state, not] = key.split('|');
-    this.patch({ row: this.stateRows().find(r => r.key === row)!, state: +state, not: not === '!' });
+    const [row, state, not, any] = key.split('|');
+    this.patch({ row: this.stateRows().find(r => r.key === row)!, state: +state, not: not === '!', any: !!any });
   }
 
   setNumber(input: HTMLInputElement): void {

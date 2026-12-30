@@ -84,6 +84,12 @@ function commandLine(command: string): string {
   return (program.includes('{{') ? program : baseName(program)) + (rest ?? '');
 }
 
+/** A program by the name of the app it belongs to. */
+function programLabel(program: string, data: IntegrationDataService): string {
+  const key = baseName(program).toLowerCase();
+  return (data.knownApps().find(a => a.key.toLowerCase() === key)?.label ?? baseName(program)).replace(/\.exe$/i, '');
+}
+
 /** What an *Open* action opens: an installed app by its name, a website without its scheme, anything else by its file name. */
 function openTarget(target: string, data: IntegrationDataService): string {
   const installed = (data.installedApps.value() ?? []).find(a => a.target.toLowerCase() === target.toLowerCase());
@@ -185,7 +191,7 @@ const DESCRIBE: Record<string, Describe | null> = {
   },
   'program.shortcut': (c, data) => c['shortcut'] ? `Open ${openTarget(c['shortcut'], data)}` : '',
   'program.run': c => c['command']?.trim() ? `Run ${commandLine(c['command'])}` : '',
-  'program.end-program': c => c['specific'] ? (c['name'] ? `End ${baseName(c['name'])}` : '') : 'End focused app',
+  'program.end-program': (c, data) => !c['specific'] ? 'End focused app' : c['apps']?.length ? `End ${(c['apps'] as string[]).map(a => programLabel(a, data)).join(', ')}` : '',
   // Copied text can be a password too.
   'clipboard.set': null,
   'display.off': (c, data) => {

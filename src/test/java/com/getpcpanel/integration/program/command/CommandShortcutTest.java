@@ -83,7 +83,7 @@ class CommandShortcutTest {
 
     @Test
     void aRunningAppIsBroughtToTheFrontInsteadOfLaunched() {
-        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", true, false).execute(focuser(Result.FOCUSED), platform);
+        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", true, false).execute(focuser(Result.FOCUSED), platform, app -> false);
 
         assertEquals(List.of("Spotify.exe minimize=false"), focusRequests);
         assertEquals(List.of(), platform.opened);
@@ -91,7 +91,7 @@ class CommandShortcutTest {
 
     @Test
     void aMinimisedAppIsNotLaunchedEither() {
-        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", true, true).execute(focuser(Result.MINIMIZED), platform);
+        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", true, true).execute(focuser(Result.MINIMIZED), platform, app -> false);
 
         assertEquals(List.of("Spotify.exe minimize=true"), focusRequests);
         assertEquals(List.of(), platform.opened);
@@ -99,7 +99,7 @@ class CommandShortcutTest {
 
     @Test
     void anAppThatIsNotRunningIsLaunched() {
-        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", true, false).execute(focuser(Result.NOT_RUNNING), platform);
+        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", true, false).execute(focuser(Result.NOT_RUNNING), platform, app -> false);
 
         assertEquals(List.of("Spotify.exe minimize=false"), focusRequests);
         assertEquals(List.of("C:\\Apps\\Spotify.exe"), platform.opened);
@@ -107,7 +107,7 @@ class CommandShortcutTest {
 
     @Test
     void withoutTheToggleTheFocuserIsNeverAsked() {
-        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", false, true).execute(focuser(Result.FOCUSED), platform);
+        new CommandShortcut("C:\\Apps\\Spotify.exe", "Spotify.exe", false, true).execute(focuser(Result.FOCUSED), platform, app -> false);
 
         assertEquals(List.of(), focusRequests);
         assertEquals(List.of("C:\\Apps\\Spotify.exe"), platform.opened);
@@ -115,9 +115,35 @@ class CommandShortcutTest {
 
     @Test
     void aBlankAppFallsBackToTheExecutableOfThePath() {
-        new CommandShortcut("C:\\Apps\\Spotify.exe", " ", true, false).execute(focuser(Result.FOCUSED), platform);
+        new CommandShortcut("C:\\Apps\\Spotify.exe", " ", true, false).execute(focuser(Result.FOCUSED), platform, app -> false);
 
         assertEquals(List.of("Spotify.exe minimize=false"), focusRequests);
+    }
+
+    @Test
+    void aRunningAppCanBeLeftAsItIs() {
+        var command = new CommandShortcut("/usr/share/applications/slack.desktop", "Slack-window", false, false, true, "slack");
+
+        command.execute(focuser(Result.FOCUSED), platform, "slack"::equals);
+        assertEquals(List.of(), platform.opened);
+        command.execute(focuser(Result.FOCUSED), platform, app -> false);
+
+        assertEquals(List.of(), focusRequests);
+        assertEquals(List.of("/usr/share/applications/slack.desktop"), platform.opened);
+    }
+
+    @Test
+    void endProgramEndsEveryAppChosenAndReadsAnOlderSave() throws Exception {
+        assertEquals(List.of("slack", "teams"), ended("{\"_type\":\"program.end-program\",\"specific\":true,\"apps\":[\"slack\",\"teams\"]}"));
+        assertEquals(List.of("spotify"), ended("{\"_type\":\"program.end-program\",\"specific\":true,\"name\":\"spotify\"}"));
+        assertEquals(List.of(IPlatformCommand.FOCUS), ended("{\"_type\":\"program.end-program\",\"specific\":false,\"name\":\"spotify\"}"));
+        assertEquals(List.of(), ended("{\"_type\":\"program.end-program\",\"specific\":true,\"name\":\"\"}"));
+    }
+
+    private List<String> ended(String json) throws Exception {
+        platform.killed.clear();
+        assertInstanceOf(CommandEndProgram.class, mapper.readValue(json, Command.class)).execute(platform);
+        return List.copyOf(platform.killed);
     }
 
     private WindowFocuser focuser(Result result) {
@@ -129,6 +155,7 @@ class CommandShortcutTest {
 
     private static final class RecordingPlatform extends IPlatformCommand {
         final List<String> opened = new ArrayList<>();
+        final List<String> killed = new ArrayList<>();
 
         @Override
         public void exec(List<TemplateSegment> command) {
@@ -147,6 +174,7 @@ class CommandShortcutTest {
 
         @Override
         public void kill(String process) {
+            killed.add(process);
         }
 
         @Override

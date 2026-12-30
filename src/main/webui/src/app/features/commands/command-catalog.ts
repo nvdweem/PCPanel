@@ -50,7 +50,8 @@ export type FieldDef = (
   // dial: it has to be a dial or slider, so a button without one gets no -1 and asks for a choice
   | { kind: 'control'; key: string; label: string; defaultLabel: string; dial?: boolean }
   | { kind: 'keystroke' }                       // CommandKeystroke: KEY/TEXT toggle + combo/text
-  | { kind: 'open-or-focus' }                   // CommandShortcut: App / Website / File or folder; for an app, don't-start-twice and minimize toggles
+  | { kind: 'open-or-focus' }                   // CommandShortcut: App / Website / File or folder; for an app, what a press does while it runs
+  | { kind: 'end-program' }                    // CommandEndProgram: the apps to end, or the focused one
   | { kind: 'wavelink-target' }                 // id1 (+id2 for Mix), with the source driven by commandType
   | { kind: 'ha-help'; withValue?: boolean }    // links to HA's action builder + server config (+ {{ value }} hint)
   | { kind: 'devices-list'; key: string; label: string }  // cycle list of device ids
@@ -292,16 +293,13 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: P + 'CommandShortcut',
-    buildEmpty: () => ({ _type: P + 'CommandShortcut', shortcut: '', focusApp: '', focusIfRunning: false, minimizeIfFocused: false, overlayText: '' }),
+    buildEmpty: () => ({ _type: P + 'CommandShortcut', shortcut: '', focusApp: '', focusIfRunning: false, minimizeIfFocused: false, leaveIfRunning: false, program: '', overlayText: '' }),
     fields: [{ kind: 'open-or-focus' }],
   },
   {
     type: P + 'CommandEndProgram',
-    buildEmpty: () => ({ _type: P + 'CommandEndProgram', name: '', specific: false, overlayText: '' }),
-    fields: [
-      { kind: 'text', key: 'name', label: 'Process name', placeholder: 'leave blank for focused app' },
-      { kind: 'toggle', key: 'specific', label: 'Match this exact process only' },
-    ],
+    buildEmpty: () => ({ _type: P + 'CommandEndProgram', specific: true, apps: [], overlayText: '' }),
+    fields: [{ kind: 'end-program' }],
   },
   {
     type: P + 'CommandKeystroke',

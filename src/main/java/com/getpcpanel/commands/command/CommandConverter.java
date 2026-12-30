@@ -77,7 +77,7 @@ public final class CommandConverter {
             }
             case "shortcut" -> new CommandShortcut(data[1], null, false, false);
             case "media" -> VolumeButton.tryValueOf(data[1]).map(v -> new CommandMedia(v, List.of(), false)).map(Command.class::cast).orElse(NOOP);
-            case "end_program" -> new CommandEndProgram(StringUtils.equals("specific", data[1]), data[2]);
+            case "end_program" -> new CommandEndProgram(StringUtils.equals("specific", data[1]), data[2], null);
             case "sound_device" -> new CommandVolumeDefaultDevice(data[1]);
             case "toggle_device" -> new CommandVolumeDefaultDeviceToggle(List.of(data[1].split("\\|")));
             case "mute_app" -> new CommandVolumeProcessMute(Set.of(data[1]), MuteType.valueOf(data[2]));

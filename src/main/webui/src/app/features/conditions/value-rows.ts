@@ -13,6 +13,8 @@ export interface ArgSpec {
   from: { catalog: string } | 'apps' | 'controls' | 'sensors' | 'topic';
   /** Its place in a list (`get(0)`) rather than a name (`get('music')`). */
   number?: boolean;
+  /** More than one can be chosen, kept in one argument with a line each. */
+  many?: boolean;
 }
 
 interface BaseRow {
@@ -32,6 +34,8 @@ export type ValueGroupId = 'notifications' | RowGroupId;
 
 /** One thing that is so or not. */
 export interface State { is: string; not: string; expr: string; }
+/** What is chosen of a row with more than one: all of them, any, none, or not all. */
+export const SEVERAL = { all: 'All of them', any: 'One or more of them', none: 'None of them', notAll: 'Not all of them' };
 
 export type WhenForm =
   | { kind: 'state'; states: State[] }
@@ -130,7 +134,7 @@ export const WHEN_ROWS: WhenRow[] = [
   when('apps', 'focused', 'Focused app is', 'The app you are working in', 'focus', 'Focused app', oneOf('focusApp.name', 'apps', true), [], { words: 'front window' }),
   when('apps', 'on-dial', 'Focused app is on a dial', 'One dial or any dial controls it', 'focus', 'Focused app', so('On this dial', 'Not on this dial', 'focusApp.onDial.get({dial})'),
     [{ id: 'dial', label: 'Dial', from: { catalog: 'focusApp.onDial' } }], { property: 'on dial' }),
-  when('apps', 'running', 'An app is running', 'Also in the background', 'window', 'App', so('Running', 'Not running', 'apps.running.get({app})'), [app], { words: 'open started process' }),
+  when('apps', 'running', 'An app is running', 'One or more apps, also in the background', 'window', 'App', so('Running', 'Not running', 'apps.running.get({app})'), [{ ...app, label: 'Apps', many: true }], { words: 'open started process' }),
   when('apps', 'sensor', 'Sensor', 'Load, temperature or fan, above or below', 'thermometer', 'Sensor', number('sensor.reading.get({sensor}).value', 'unit'), [sensor], { notOnMac: true, words: 'cpu gpu memory' }),
   when('apps', 'time', 'Time', 'Between two times', 'clock', 'Time', { kind: 'time' }, [], { words: 'clock hour night' }),
   when('apps', 'day', 'Day of the week', 'One or more days', 'calendar', 'Day', { kind: 'days' }, [], { words: 'weekend monday' }),
@@ -315,6 +319,8 @@ export interface WhenChoice {
   /** Which of the row's states, and whether it must not be so. */
   state?: number;
   not?: boolean;
+  /** With several chosen: one of them is enough, rather than all. */
+  any?: boolean;
   op?: Op;
   value?: string;
 }
@@ -327,6 +333,12 @@ const isNumber = (text: string | undefined): text is string => !!text && /^-?\d+
 /** `expr` with the arguments filled in; one still to be chosen is written empty, so what is saved keeps the row. */
 export function fill(expr: string, args: Args, specs: ArgSpec[]): string {
   return expr.replace(/\{(\w+)}/g, (_, id: string) => specs.find(s => s.id === id)?.number ? args[id] || '-1' : quote(args[id] ?? ''));
+}
+
+/** What is chosen of a row that takes more than one, else nothing. */
+export function severalOf(row: { args: ArgSpec[] }, args: Args): string[] {
+  const spec = row.args[0];
+  return spec?.many ? (args[spec.id] ?? '').split('\n').filter(Boolean) : [];
 }
 
 /** Whether everything the choice is about has been chosen. */
@@ -357,7 +369,11 @@ function expressionOf(c: WhenChoice): string {
   const form = c.row.form;
   const filled = (expr: string) => fill(expr, c.args, c.row.args);
   switch (form.kind) {
-    case 'state': return (c.not ? '!' : '') + filled(form.states[c.state ?? 0].expr);
+    case 'state': {
+      const one = (args: Args) => (c.not ? '!' : '') + fill(form.states[c.state ?? 0].expr, args, c.row.args);
+      const several = severalOf(c.row, c.args);
+      return several.length > 1 ? several.map(v => one({ ...c.args, [c.row.args[0].id]: v })).join(c.any ? ' || ' : ' && ') : one(c.args);
+    }
     case 'number': return `${filled(form.expr)} ${c.op === '<' ? '<' : '>'} ${isNumber(c.value) ? c.value.trim() : form.start}`;
     case 'oneOf': return `${filled(form.expr)} == ${form.from === 'deck-states' ? c.value || '-1' : quote(c.value ?? '')}`;
     case 'compare':
@@ -423,10 +439,27 @@ function argsIn(text: string, expr: string, specs: ArgSpec[]): Args | null {
   return args;
 }
 
+/** "Slack runs and Teams runs": the same state of several, all of them or any. */
+function readSeveral(text: string): WhenChoice | null {
+  for (const sign of ['||', '&&']) {
+    const parts = split(text, sign);
+    if (parts.length < 2) continue;
+    const choices = parts.map(readCondition);
+    const first = choices[0];
+    const spec = first?.row.args[0];
+    if (!first || !spec?.many || choices.some(c => !c || c.row !== first.row || c.state !== first.state || c.not !== first.not || c.any !== undefined)) return null;
+    const args = { [spec.id]: [...new Set(choices.map(c => c!.args[spec.id]))].join('\n') };
+    return { ...first, args, any: sign === '||' };
+  }
+  return null;
+}
+
 /** The choice a written condition is; null when it is more than the list can show. */
 export function readCondition(condition: string): WhenChoice | null {
   const text = readable(withoutSigns(condition).trim());
   if (!text) return null;
+  const several = readSeveral(text);
+  if (several) return several;
   const between = /^time\.between\.get\('(\d\d:\d\d-\d\d:\d\d)'\)$/.exec(text);
   if (between) return { row: rowOf('time'), args: {}, value: between[1] };
   const days = /^time\.on\.get\('([a-z,]*)'\)$/.exec(text);
@@ -451,6 +484,27 @@ export function readCondition(condition: string): WhenChoice | null {
     }
   }
   return null;
+}
+
+/** `text` cut at each `sign` that stands outside quotes and brackets. */
+export function split(text: string, sign: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let from = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted && ch === '\\') i++;
+    else if (ch === "'") quoted = !quoted;
+    else if (!quoted && ch === '(') depth++;
+    else if (!quoted && ch === ')') depth--;
+    else if (!quoted && depth === 0 && text.startsWith(sign, i)) {
+      parts.push(text.slice(from, i).trim());
+      from = i + sign.length;
+      i = from - 1;
+    }
+  }
+  return [...parts, text.slice(from).trim()];
 }
 
 function rowOf(kind: 'time' | 'days'): WhenRow { return WHEN_ROWS.find(r => r.form.kind === kind)!; }

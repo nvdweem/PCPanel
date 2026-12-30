@@ -29,6 +29,12 @@ export interface PickerItem {
         }
       </div>
       <div class="list">
+        @if (typed(); as name) {
+          <button type="button" class="row" (click)="toggle(name); query.set('')">
+            <span class="tile"><pc-icon name="plus" [size]="13"></pc-icon></span>
+            <span class="name">Add “{{ name }}”</span>
+          </button>
+        }
         @for (it of filtered(); track it.key) {
           <button type="button" class="row" [class.sel]="isSel(it.key)" (click)="toggle(it.key)">
             <span class="tile" [style.background]="tileBg(it)">
@@ -78,6 +84,8 @@ export class AppPickerComponent {
   readonly multi = input<boolean>(false);
   readonly value = model<string[]>([]);
   readonly placeholder = input<string>('Search apps & devices…');
+  /** What is typed can be added too, when it is no item. */
+  readonly allowCustom = input<boolean>(false);
   readonly emptyText = input<string>('Nothing found');
   /** Fires after a single-select pick (consumer can close a popover). */
   readonly picked = output<string>();
@@ -89,6 +97,13 @@ export class AppPickerComponent {
     const list = this.items();
     if (!q) return list;
     return list.filter(i => i.label.toLowerCase().includes(q) || i.key.toLowerCase().includes(q));
+  });
+
+  /** The typed text to offer: one that no item goes by. */
+  readonly typed = computed(() => {
+    const q = this.query().trim();
+    const known = (text: string) => text.toLowerCase() === q.toLowerCase();
+    return this.allowCustom() && q && !this.items().some(i => known(i.key) || known(i.label)) && !this.value().some(known) ? q : '';
   });
 
   isSel(key: string): boolean { return this.value().includes(key); }

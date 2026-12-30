@@ -1,5 +1,6 @@
 package com.getpcpanel.profile.setup;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -57,8 +58,9 @@ public final class RunsThings {
         return switch (id) {
             case "program.run" -> "runs " + field.apply("command");
             case "program.shortcut" -> "opens " + field.apply("shortcut")
-                                       + (command.path("focusIfRunning").asBoolean(false) ? part(", or brings forward ", field.apply("focusApp")) : "");
-            case "program.end-program" -> "ends " + (command.path("specific").asBoolean(false) ? field.apply("name") : "the app you are working in");
+                                       + (command.path("focusIfRunning").asBoolean(false) ? part(", or brings forward ", field.apply("focusApp")) : "")
+                                       + (command.path("leaveIfRunning").asBoolean(false) ? part(", unless this runs: ", StringUtils.firstNonBlank(field.apply("program"), field.apply("focusApp"), "its program")) : "");
+            case "program.end-program" -> "ends " + (command.path("specific").asBoolean(false) ? endedBy(command) : "the app you are working in");
             case "keyboard.keystroke" -> "TEXT".equals(command.path("type").asString("")) ? "types " + exact.apply("text") : "presses " + field.apply("keystroke");
             case "output.http-request" -> "sends " + field.apply("method") + " " + field.apply("url") + " " + field.apply("body")
                                           + part(" with headers ", field.apply("headers")) + part(" and reads ", field.apply("readUrl"))
@@ -83,6 +85,14 @@ public final class RunsThings {
                                           + part(" and reads ", field.apply("readEntity")) + part(" attribute ", field.apply("readAttribute")) + values(field);
             default -> "runs Home Assistant " + field.apply("action") + part(" on server ", field.apply("server"));
         };
+    }
+
+    /** Every program an End program action names, the one of an older save included. */
+    private static String endedBy(ObjectNode command) {
+        var apps = new ArrayList<String>();
+        command.path("apps").forEach(app -> apps.add(visible(app.asString("").strip())));
+        apps.removeIf(String::isEmpty);
+        return apps.isEmpty() ? visible(value(command, "name").strip()) : String.join(", ", apps);
     }
 
     /** How an action that takes a value works it out from the dial's position. */
