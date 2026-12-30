@@ -1152,6 +1152,41 @@ jobs:
           fi
           bash packaging/sign-update-manifest.sh dist "$VERSION" "$TAG_NAME" ${MIRROR_TAG:+"$MIRROR_TAG"}
 
+      # The notes carry the signed manifest, which is where the app reads it. They are written and checked before the
+      # existing release is touched, so notes that installs could not update from stop the build with the channel intact.
+      - name: Write the release notes
+        id: notes
+        env:
+          WIN_GEN: ${{ needs.buildWindows.outputs.genStatus }}
+          LIN_GEN: ${{ needs.buildLinux.outputs.genStatus }}
+          WIN_SIGNATURE: ${{ needs.buildWindows.outputs.signature }}
+          MIRROR_TAG: ${{ steps.chan.outputs.mirrorToSnapshot == 'true' && steps.chan.outputs.snapshotTag || '' }}
+        run: |
+          notes="$(sed '/##/Q' CHANGELOG.md)"
+          # The gen step is non-blocking, so a build can still succeed while its native-image
+          # metadata silently fell back to the committed (possibly stale) union. Flag that here
+          # so a degraded build is visible on the release page, not just buried in the run log.
+          warnings=""
+          if [ "$WIN_GEN" = "failure" ]; then
+            warnings="${warnings}- ⚠️ Windows: native-image metadata generation failed; built with committed metadata (possibly stale)."$'\n'
+          fi
+          if [ "$LIN_GEN" = "failure" ]; then
+            warnings="${warnings}- ⚠️ Linux: native-image metadata generation failed; built with committed metadata (possibly stale)."$'\n'
+          fi
+          if [ -n "$warnings" ]; then
+            notes="${notes}"$'\n\n'"### ⚠️ Build warnings"$'\n'"${warnings}"
+          fi
+          # How the Windows build is signed, as a footer on every release rather than a changelog entry.
+          case "$WIN_SIGNATURE" in
+            trusted)
+              notes="${notes}"$'\n\n> [!TIP]\n> ✅ This release\'s PCPanel.exe and Windows installer are signed with a trusted certificate.\n>\n> Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).' ;;
+            test)
+              notes="${notes}"$'\n\n> [!CAUTION]\n> ❌ This release\'s PCPanel.exe and Windows installer are signed with a test certificate that Windows doesn\'t trust, so Windows shows them as coming from an unknown publisher.\n>\n> Future releases may be signed with a trusted certificate, provided for free by [SignPath.io](https://signpath.io) and [SignPath Foundation](https://signpath.org).' ;;
+          esac
+          printf '%s' "$notes" > "$RUNNER_TEMP/release-notes.md"
+          python3 packaging/update-notes.py add "$RUNNER_TEMP/release-notes.md" dist/update-manifest.json "$RELEASE_TITLE" "$TAG_NAME" ${MIRROR_TAG:+"$MIRROR_TAG"}
+          if [ -f dist/update-manifest.json ]; then echo "signed=true" >> "$GITHUB_OUTPUT"; fi
+
       # A run with skip-publish ends here: the manifest and its signature are artifacts like the installers, and
       # no release, tag or channel is touched.
       - name: Store the update manifest
@@ -1161,6 +1196,21 @@ jobs:
           name: update-manifest
           path: dist/update-manifest.json*
           if-no-files-found: warn
+
+      # The manifest is no download of its own. Development builds up to 3.0.192 look for it as two files, so the one
+      # build that replaces such a release still has them; from there installs read the notes.
+      - name: Leave the manifest's files out of the release
+        if: ${{ !inputs.skip-publish }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$TAG_NAME" = latest-snapshot ] \
+            && body=$(gh api "repos/{owner}/{repo}/releases/tags/$TAG_NAME" --jq .body) \
+            && ! grep -q '<!-- pcpanel-update-manifest ' <<< "$body"; then
+            echo "The release this replaces has no manifest in its notes; publishing the files once more."
+          else
+            rm -f dist/update-manifest.json dist/update-manifest.json.sig
+          fi
 
       # Snapshots only: a stable release keeps its permanent tag, so never delete/recreate it.
       - name: Remove existing pre-release for this branch
@@ -1195,32 +1245,7 @@ jobs:
         if: ${{ !inputs.skip-publish }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WIN_GEN: ${{ needs.buildWindows.outputs.genStatus }}
-          LIN_GEN: ${{ needs.buildLinux.outputs.genStatus }}
-          WIN_SIGNATURE: ${{ needs.buildWindows.outputs.signature }}
         run: |
-          notes="$(sed '/##/Q' CHANGELOG.md)"
-          # The gen step is non-blocking, so a build can still succeed while its native-image
-          # metadata silently fell back to the committed (possibly stale) union. Flag that here
-          # so a degraded build is visible on the release page, not just buried in the run log.
-          warnings=""
-          if [ "$WIN_GEN" = "failure" ]; then
-            warnings="${warnings}- ⚠️ Windows: native-image metadata generation failed; built with committed metadata (possibly stale)."$'\n'
-          fi
-          if [ "$LIN_GEN" = "failure" ]; then
-            warnings="${warnings}- ⚠️ Linux: native-image metadata generation failed; built with committed metadata (possibly stale)."$'\n'
-          fi
-          if [ -n "$warnings" ]; then
-            notes="${notes}"$'\n\n'"### ⚠️ Build warnings"$'\n'"${warnings}"
-          fi
-          # How the Windows build is signed, as a footer on every release rather than a changelog entry.
-          case "$WIN_SIGNATURE" in
-            trusted)
-              notes="${notes}"$'\n\n> [!TIP]\n> ✅ This release\'s PCPanel.exe and Windows installer are signed with a trusted certificate.\n>\n> Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).' ;;
-            test)
-              notes="${notes}"$'\n\n> [!CAUTION]\n> ❌ This release\'s PCPanel.exe and Windows installer are signed with a test certificate that Windows doesn\'t trust, so Windows shows them as coming from an unknown publisher.\n>\n> Future releases may be signed with a trusted certificate, provided for free by [SignPath.io](https://signpath.io) and [SignPath Foundation](https://signpath.org).' ;;
-          esac
-          printf '%s' "$notes" > "$RUNNER_TEMP/release-notes.md"
           # A stable release is NOT a pre-release; a snapshot is a rolling pre-release. "Latest" is
           # claimed only by the highest released version — a 2.0.x maintenance patch cut after 2.1 is
           # out must not demote 2.1 on the releases page or in the update check.
@@ -1289,3 +1314,15 @@ jobs:
           cp "$RUNNER_TEMP"/snapshot-channel/* dist/
           gh release upload "$SNAPSHOT_TAG" dist/*
           gh release edit "$TAG_NAME" --draft=false
+
+      # What GitHub now serves, looked at as an install does: the manifest in the notes, the title and the files' hashes.
+      - name: Check that installs can update to the release
+        if: ${{ !inputs.skip-publish && steps.notes.outputs.signed == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MIRROR_TAG: ${{ steps.chan.outputs.mirrorToSnapshot == 'true' && steps.chan.outputs.snapshotTag || '' }}
+        run: |
+          for tag in "$TAG_NAME" ${MIRROR_TAG:+"$MIRROR_TAG"}; do
+            gh api "repos/{owner}/{repo}/releases/tags/$tag" > "$RUNNER_TEMP/release.json"
+            python3 packaging/update-notes.py check "$RUNNER_TEMP/release.json"
+          done

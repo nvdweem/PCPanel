@@ -44,6 +44,7 @@ class SignedUpdateTest {
     @TempDir Path folder;
     private KeyPair key;
     private Map<String, byte[]> assets;
+    private String notes;
 
     @BeforeEach
     void publish() throws Exception {
@@ -73,17 +74,20 @@ class SignedUpdateTest {
 
     @Test
     void anAlteredManifestIsRefused() {
-        var manifest = new String(assets.get(UpdateManifest.FILE_NAME), StandardCharsets.UTF_8);
-        assets.put(UpdateManifest.FILE_NAME, (manifest + " ").getBytes(StandardCharsets.UTF_8));
+        var parts = notes.split(" ");
+        var manifest = new String(Base64.getDecoder().decode(parts[parts.length - 3]), StandardCharsets.UTF_8);
+        notes = notes(manifest + " ", parts[parts.length - 2]);
         assertRefused("not signed by PCPanel", SNAPSHOT, OLDER);
     }
 
     @Test
     void anUnusableSignatureIsRefused() {
-        for (var signature : new String[] { "", "not base64!", "AAAA" }) {
-            assets.put(UpdateManifest.SIGNATURE_NAME, signature.getBytes(StandardCharsets.UTF_8));
+        for (var signature : new String[] { "=", "A", "AAAA" }) {
+            notes = notes("{}", signature);
             assertRefused("not signed by PCPanel", SNAPSHOT, OLDER);
         }
+        notes = "<!-- pcpanel-update-manifest A AAAA -->";
+        assertRefused("could not be read", SNAPSHOT, OLDER);
     }
 
     @Test
@@ -143,21 +147,21 @@ class SignedUpdateTest {
 
     @Test
     void aReleaseWithoutAManifestIsRefused() {
-        var unsigned = new Download(SNAPSHOT, BASE + NAME, null, null);
-        var refusal = assertThrows(UpdateException.class, () -> WindowsInstallerUpdater.fetchInstaller(unsigned, List.of(publicKey(key)), OLDER, folder, this::open));
-        assertTrue(refusal.getMessage().contains("not signed for automatic updates"), refusal.getMessage());
+        for (var without : new String[] { "", "Only the changes", "<!-- pcpanel-update-manifest -->", notes.replace(" -->", "") }) {
+            notes = without;
+            assertRefused("not signed for automatic updates", SNAPSHOT, OLDER);
+        }
     }
 
     @Test
-    void anOversizedManifestIsRefused() throws Exception {
-        sign(manifest("3.0.12", "latest-snapshot", NAME, INSTALLER) + " ".repeat(ReleaseAssets.MAX_MANIFEST_BYTES));
-        assertRefused("too large", SNAPSHOT, OLDER);
+    void theManifestIsFoundWhereverItIsInTheNotes() throws Exception {
+        notes = notes.replace("\n", "\r\n") + "\r\n\r\nA line added by hand";
+        fetch(SNAPSHOT, OLDER, publicKey(key)).close();
     }
 
     @Test
     void withoutTrustedKeysNothingIsChecked() throws Exception {
-        assets.remove(UpdateManifest.FILE_NAME);
-        WindowsInstallerUpdater.fetchInstaller(new Download(SNAPSHOT, BASE + NAME, null, null), List.of(), OLDER, folder, this::open).close();
+        WindowsInstallerUpdater.fetchInstaller(new Download(SNAPSHOT, BASE + NAME, ""), List.of(), OLDER, folder, this::open).close();
         assertTrue(Files.exists(folder.resolve(NAME)));
     }
 
@@ -199,7 +203,7 @@ class SignedUpdateTest {
     }
 
     private UpdateFile fetch(Version release, SemVer running, String... trusted) throws IOException, InterruptedException {
-        var download = new Download(release, BASE + NAME, BASE + UpdateManifest.FILE_NAME, BASE + UpdateManifest.SIGNATURE_NAME);
+        var download = new Download(release, BASE + NAME, notes);
         return WindowsInstallerUpdater.fetchInstaller(download, List.of(trusted), running, folder, this::open);
     }
 
@@ -212,8 +216,11 @@ class SignedUpdateTest {
         var signer = Signature.getInstance("Ed25519");
         signer.initSign(key.getPrivate());
         signer.update(bytes);
-        assets.put(UpdateManifest.FILE_NAME, bytes);
-        assets.put(UpdateManifest.SIGNATURE_NAME, Base64.getEncoder().encode(signer.sign()));
+        notes = notes(manifest, Base64.getEncoder().encodeToString(signer.sign()));
+    }
+
+    private static String notes(String manifest, String signature) {
+        return "# Changes\n\n- One\n\n<!-- pcpanel-update-manifest " + Base64.getEncoder().encodeToString(manifest.getBytes(StandardCharsets.UTF_8)) + " " + signature + " -->";
     }
 
     private static String manifest(String version, String tag, String name, byte[] installer) throws Exception {

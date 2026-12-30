@@ -217,15 +217,20 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked, and only runs when
   CI signed it:
   - **Signed updates:** the publish job writes `update-manifest.json` (version, the release tags it is valid for, and the name, SHA-256 and size of
-    the Windows installer and each AppImage) and `update-manifest.json.sig` (Ed25519 over its exact bytes) next to them
-    (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`). It only signs files whose hash the job that built
+    the Windows installer and each AppImage) and `update-manifest.json.sig` (Ed25519 over its exact bytes)
+    (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`), and `packaging/update-notes.py` puts both in the release notes as one HTML
+    comment, `<!-- pcpanel-update-manifest <base64> <base64> -->`, where the app reads them (`UpdateManifest.inNotes`): they are no files of the
+    release, so its download counts are of installers only. **An edit of a release's notes must keep that comment, and its title the version.** CI checks the notes before it
+    touches the existing release and the published release after it (signature, tag, title, each file's hash as GitHub reports it), and
+    `release-notes-check.yml` puts the comment back when an edit by hand lost it and fails when the title or a file no longer fits. The comment is also in the
+    log of the build (*Write the release notes*). GitHub's immutable releases can't be switched on for the repository: they never let a tag be used again, which `latest-snapshot` is. It only signs files whose hash the job that built
     them reported. An AppImage's entry also has the one `tag` it belongs to, as a release's own and its snapshot-channel copy
     share a name; `UpdateManifest.file` looks up by both, while Windows installs from before that field look up by name alone, so an installer's name stays unique. The key is `secrets.UPDATE_SIGNING_KEY` of the
     `release` environment, apart from the code signing certificate; a build without it warns and publishes no manifest,
     and no install updates itself to such a release (in this repository `main`, `releases/**` and `v*` tags fail instead: `REQUIRE_UPDATE_SIGNATURE`). The app accepts the public keys in `UpdateSource.TRUSTED_KEYS`, a
     constant like the repository; to replace the key, first ship a version that lists both. CI refuses a key the app does
     not list. `UpdateManifest` checks the signature, that the tag and version are those of the release it came from, and that
-    an update is no step back (reinstall-current may take an older build of a channel). `ReleaseAssets` fetches it for both
+    an update is no step back (reinstall-current may take an older build of a channel). `ReleaseAssets` gets it for both
     updaters. `UpdateFile` hashes the file on disk and, on Windows, keeps it open without sharing writes or deletes until PCPanel exits, so nothing replaces it before it runs,
     also when Setup starts itself again to ask for elevation. The download goes to the temp folder, or, when PCPanel runs as
     administrator from Program Files, to `updates` in the install folder (emptied at a later start and on uninstall).

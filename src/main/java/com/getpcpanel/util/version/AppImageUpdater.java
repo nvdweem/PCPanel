@@ -81,7 +81,7 @@ public class AppImageUpdater implements PlatformUpdater {
         }
 
         var running = onlyWhenChanged ? SemVer.running(version, build) : null;
-        var updated = update(Path.of(appImage), tool, running, UpdateSource.TRUSTED_KEYS, ReleaseAssets::api, ReleaseAssets::open);
+        var updated = update(Path.of(appImage), tool, running, UpdateSource.TRUSTED_KEYS, ReleaseAssets::api);
 
         // sh -c 'sleep 3; exec "$0"' <appimage> — $0 is the updated file; exec replaces the shell with it.
         UpdaterRestart.relaunchAndExit(processes, List.of("sh", "-c", "sleep 3; exec \"$0\"", appImage));
@@ -93,11 +93,11 @@ public class AppImageUpdater implements PlatformUpdater {
      * {@code running} is the version an update may not go below, or null to reinstall, which also accepts that there is
      * nothing newer. Without {@code trustedKeys} the new file is taken as it comes. When this throws, {@code appImage} is untouched.
      */
-    String update(Path appImage, String tool, @Nullable SemVer running, List<String> trustedKeys, ReleaseAssets.Api api, ReleaseAssets.Assets assets)
+    String update(Path appImage, String tool, @Nullable SemVer running, List<String> trustedKeys, ReleaseAssets.Api api)
             throws IOException, InterruptedException {
         var file = appImage.toRealPath(); // a link to the AppImage stays one
         // First, so an update that would be refused anyway is not downloaded.
-        var expected = trustedKeys.isEmpty() ? null : signedAppImage(AppImageUpdateInfo.read(file), running, trustedKeys, api, assets);
+        var expected = trustedKeys.isEmpty() ? null : signedAppImage(AppImageUpdateInfo.read(file), running, trustedKeys, api);
         var staging = createStaging(file.getParent());
         try {
             var copy = staging.resolve(file.getFileName());
@@ -134,15 +134,14 @@ public class AppImageUpdater implements PlatformUpdater {
      * looked up as the tool does it ({@code latest} is GitHub's newest release that is no pre-release). When a new build is
      * published between this and the tool's own look, the tool brings another file than this one, and it is refused.
      */
-    private Expected signedAppImage(AppImageUpdateInfo source, @Nullable SemVer running, List<String> trustedKeys, ReleaseAssets.Api api, ReleaseAssets.Assets assets)
+    private Expected signedAppImage(AppImageUpdateInfo source, @Nullable SemVer running, List<String> trustedKeys, ReleaseAssets.Api api)
             throws IOException, InterruptedException {
         if (!UpdateSource.GITHUB_REPO.equalsIgnoreCase(source.repo())) {
             throw new UpdateException("This AppImage gets its updates from " + source.repo() + " instead of " + UpdateSource.GITHUB_REPO + ", so it was not updated.");
         }
         var json = objectMapper.readTree(api.get("latest".equals(source.tag()) ? "/latest" : "/tags/" + source.tag()));
         var release = objectMapper.treeToValue(json, Version.class);
-        var manifest = ReleaseAssets.manifest(release, ReleaseAssets.find(json, UpdateManifest.FILE_NAME::equals),
-                ReleaseAssets.find(json, UpdateManifest.SIGNATURE_NAME::equals), trustedKeys, running, assets);
+        var manifest = ReleaseAssets.manifest(release, ReleaseAssets.notes(json), trustedKeys, running);
         return new Expected(release, manifest.file("PCPanel-" + manifest.version() + "-x86_64.AppImage", release.tag_name()));
     }
 

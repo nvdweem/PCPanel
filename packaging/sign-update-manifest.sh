@@ -8,6 +8,8 @@
 #                              snapshot channel share a name.
 #   update-manifest.json.sig   the Ed25519 signature over the exact bytes of the manifest, base64
 #
+# update-notes.py puts both in the release's notes, where the app reads them; they are no downloads of the release.
+#
 # UPDATE_SIGNING_KEY holds the private key (PEM, PKCS#8, as `openssl genpkey -algorithm ed25519` writes it). Without
 # it nothing is written and the script warns: such a release can be downloaded, but no install updates itself to it.
 # With REQUIRE_UPDATE_SIGNATURE=true a missing key is an error instead.

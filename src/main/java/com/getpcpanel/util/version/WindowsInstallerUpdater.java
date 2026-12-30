@@ -80,8 +80,8 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     /** Installers that were started, held open until PCPanel exits: Setup starts its file again when it asks for elevation. */
     private final List<UpdateFile> started = new ArrayList<>();
 
-    /** The release to install and the addresses of the files it needs; without a manifest those two are null. */
-    record Download(Version release, String installerUrl, @Nullable String manifestUrl, @Nullable String signatureUrl) {
+    /** The release to install, the address of its installer and its release notes, which hold the signed manifest. */
+    record Download(Version release, String installerUrl, String notes) {
     }
 
     /** Deletes what earlier updates left in the install folder; the temp folder is Windows' own to clean. */
@@ -139,7 +139,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
         if (installerUrl == null) {
             throw new AutoUpdateService.UpdateException("Release " + target.versionDisplay() + " has no Windows installer to download.");
         }
-        return new Download(target, installerUrl, ReleaseAssets.find(release, UpdateManifest.FILE_NAME::equals), ReleaseAssets.find(release, UpdateManifest.SIGNATURE_NAME::equals));
+        return new Download(target, installerUrl, ReleaseAssets.notes(release));
     }
 
     /**
@@ -212,7 +212,7 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     static UpdateFile fetchInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, Path folder, ReleaseAssets.Assets assets) throws IOException, InterruptedException {
         var url = URI.create(target.installerUrl());
         var path = folder.resolve(installerName(url));
-        var expected = trustedKeys.isEmpty() ? null : signedInstaller(target, trustedKeys, running, path.getFileName().toString(), assets);
+        var expected = trustedKeys.isEmpty() ? null : signedInstaller(target, trustedKeys, running, path.getFileName().toString());
         UpdateFile file = null;
         try {
             try (var in = assets.open(url); var out = Files.newOutputStream(path)) {
@@ -232,9 +232,8 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     }
 
     /** What the release's signed manifest says about the installer called {@code name}. */
-    private static UpdateManifest.SignedFile signedInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, String name, ReleaseAssets.Assets assets)
-            throws IOException, InterruptedException {
-        return ReleaseAssets.manifest(target.release(), target.manifestUrl(), target.signatureUrl(), trustedKeys, running, assets)
+    private static UpdateManifest.SignedFile signedInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, String name) {
+        return ReleaseAssets.manifest(target.release(), target.notes(), trustedKeys, running)
                             .file(name, target.release().tag_name());
     }
 

@@ -1,0 +1,54 @@
+# A release's notes hold the signed manifest that lets installs update themselves to it, in a comment nobody sees while
+# editing them. When an edit by hand loses it, this puts it back from the notes before the edit. It also fails, which
+# mails whoever made the edit, when the title or a file no longer matches what was signed.
+#
+# GitHub doesn't start this for what a workflow does with its own token: neither for the releases CI publishes, which
+# build-and-release.yml checks itself, nor for the repair below.
+
+name: Check edited release
+on:
+  release:
+    types: [edited]
+
+permissions:
+  contents: read
+
+# One at a time, so each repair is done before the next edit is looked at.
+concurrency:
+  group: release-notes-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check ${{ github.event.release.tag_name }}
+    # Only releases on an update channel are signed.
+    if: ${{ github.repository == 'nvdweem/PCPanel' && !github.event.release.draft && (github.event.release.tag_name == 'latest-snapshot' || startsWith(github.event.release.tag_name, 'v')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # put the manifest back in the notes
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE: repos/${{ github.repository }}/releases/${{ github.event.release.id }}
+    steps:
+      # The release's own commit, so its manifest is checked against the keys that version trusts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      # A release from before its notes held a manifest has no such script.
+      - name: Put a lost update manifest back
+        if: hashFiles('packaging/update-notes.py') != ''
+        run: |
+          gh api "$RELEASE" > "$RUNNER_TEMP/release.json"
+          python3 packaging/update-notes.py restore "$RUNNER_TEMP/release.json" "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/notes.md"
+          if [ -f "$RUNNER_TEMP/notes.md" ]; then
+            gh api -X PATCH "$RELEASE" -F "body=@$RUNNER_TEMP/notes.md" --silent
+          fi
+
+      - name: Check the release
+        if: hashFiles('packaging/update-notes.py') != ''
+        run: |
+          gh api "$RELEASE" > "$RUNNER_TEMP/release.json"
+          python3 packaging/update-notes.py check "$RUNNER_TEMP/release.json"

@@ -5,9 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -46,7 +44,6 @@ import tools.jackson.databind.json.JsonMapper;
 /** The AppImage the user has is only ever replaced by one that was signed for its channel's release. */
 @DisabledOnOs(OS.WINDOWS)
 class AppImageUpdaterTest {
-    private static final String BASE = "https://github.com/o/r/releases/download/x/";
     private static final String TOOL = "/tool/appimageupdatetool";
     private static final String NAME = "PCPanel-3.0.12-x86_64.AppImage";
     private static final byte[] NEW = "the new AppImage".getBytes(StandardCharsets.UTF_8);
@@ -56,7 +53,7 @@ class AppImageUpdaterTest {
     private Path appImage;
     private byte[] old;
     private KeyPair key;
-    private Map<String, byte[]> assets;
+    private String notes;
     private Map<String, String> releases;
     private List<String> asked;
     private FakeTool tool;
@@ -65,7 +62,6 @@ class AppImageUpdaterTest {
     @BeforeEach
     void install() throws Exception {
         key = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-        assets = new HashMap<>();
         releases = new HashMap<>();
         asked = new ArrayList<>();
         appImage = folder.resolve("My PCPanel.AppImage");
@@ -90,7 +86,7 @@ class AppImageUpdaterTest {
     void aLinkToTheAppImageStaysOne() throws Exception {
         tool.brings = NEW;
         var link = Files.createSymbolicLink(Files.createDirectory(folder.resolve("bin")).resolve("pcpanel"), appImage);
-        updater.update(link, TOOL, OLDER, trusted(), this::api, this::open);
+        updater.update(link, TOOL, OLDER, trusted(), this::api);
         assertTrue(Files.isSymbolicLink(link));
         assertInstalled(NEW);
     }
@@ -125,10 +121,9 @@ class AppImageUpdaterTest {
         sign(manifest("3.0.12", "latest-snapshot", file("v3.0.12", NEW)));
         assertRefused("not part of the signed update", OLDER);
 
-        var manifest = assets.get(UpdateManifest.FILE_NAME);
-        assets.put(UpdateManifest.FILE_NAME, (new String(manifest, StandardCharsets.UTF_8) + " ").getBytes(StandardCharsets.UTF_8));
+        notes = notes.replaceFirst("manifest \\S+", "manifest " + Base64.getEncoder().encodeToString("{}".getBytes(StandardCharsets.UTF_8)));
         assertRefused("not signed by PCPanel", OLDER);
-        releases.put("/tags/latest-snapshot", "{\"id\": 1, \"tag_name\": \"latest-snapshot\", \"name\": \"v3.0-SNAPSHOT Pre-Release (12)\", \"prerelease\": true, \"assets\": []}");
+        releases.put("/tags/latest-snapshot", "{\"id\": 1, \"tag_name\": \"latest-snapshot\", \"name\": \"v3.0-SNAPSHOT Pre-Release (12)\", \"prerelease\": true, \"body\": null}");
         assertRefused("not signed for automatic updates", OLDER);
         assertEquals(0, tool.runs);
     }
@@ -170,7 +165,7 @@ class AppImageUpdaterTest {
     @Test
     void withoutTrustedKeysNothingIsChecked() throws Exception {
         tool.brings = "anything".getBytes(StandardCharsets.UTF_8);
-        updater.update(appImage, TOOL, OLDER, List.of(), this::api, this::open);
+        updater.update(appImage, TOOL, OLDER, List.of(), this::api);
         assertInstalled(tool.brings);
         assertEquals(List.of(), asked);
     }
@@ -192,7 +187,7 @@ class AppImageUpdaterTest {
     }
 
     private String update(@Nullable SemVer running) throws Exception {
-        return updater.update(appImage, TOOL, running, trusted(), this::api, this::open);
+        return updater.update(appImage, TOOL, running, trusted(), this::api);
     }
 
     private List<String> trusted() {
@@ -219,11 +214,7 @@ class AppImageUpdaterTest {
 
     private String api(String path) {
         asked.add(path);
-        return releases.get(path);
-    }
-
-    private ByteArrayInputStream open(URI url) {
-        return new ByteArrayInputStream(assets.get(url.toString().substring(BASE.length())));
+        return releases.get(path).replace("NOTES", notes);
     }
 
     private void installFrom(String tag) throws IOException {
@@ -248,9 +239,8 @@ class AppImageUpdaterTest {
 
     private String release(String tag, String name, boolean prerelease) {
         return """
-                {"id": 1, "tag_name": "%s", "name": "%s", "prerelease": %s, "html_url": "", "assets": [
-                  {"name": "%s", "browser_download_url": "%s"}, {"name": "%s", "browser_download_url": "%s"}]}
-                """.formatted(tag, name, prerelease, UpdateManifest.FILE_NAME, BASE + UpdateManifest.FILE_NAME, UpdateManifest.SIGNATURE_NAME, BASE + UpdateManifest.SIGNATURE_NAME);
+                {"id": 1, "tag_name": "%s", "name": "%s", "prerelease": %s, "html_url": "", "assets": [], "body": "NOTES"}
+                """.formatted(tag, name, prerelease);
     }
 
     private void sign(String manifest) throws Exception {
@@ -258,8 +248,7 @@ class AppImageUpdaterTest {
         var signer = Signature.getInstance("Ed25519");
         signer.initSign(key.getPrivate());
         signer.update(bytes);
-        assets.put(UpdateManifest.FILE_NAME, bytes);
-        assets.put(UpdateManifest.SIGNATURE_NAME, Base64.getEncoder().encode(signer.sign()));
+        notes = "Changes <!-- pcpanel-update-manifest " + Base64.getEncoder().encodeToString(bytes) + " " + Base64.getEncoder().encodeToString(signer.sign()) + " -->";
     }
 
     private static String manifest(String version, String tags, String files) {
