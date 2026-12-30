@@ -119,7 +119,7 @@ public final class ConditionMigration {
     }
 
     /**
-     * Has light {@code index} decided by {@code condition} alone, a template or a fixed on, off or blink; blank gives it
+     * Has light {@code index} decided by {@code condition} alone, a template or a fixed on, off, blink or pressed; blank gives it
      * back to its action. The notifications of the control stay.
      */
     public static void setLight(Profile profile, int index, @Nullable String condition) {

@@ -145,7 +145,7 @@ export class ControlConditionsComponent {
   }
   /** Nothing but "Is muted" as it comes, or for a light with a choice of its own: the control shows its own settings, without a list. */
   readonly simple = computed(() => !this.notificationsOnly() && this.value().every.length === 0
-    && this.value().own.every(a => isMuted(a) && !a.source && (this.kind() === 'onoff' ? !a.disabled || !!this.setting().condition : effectOf(a, this.kind()) === 'STEADY' && a.brightness == null)));
+    && this.value().own.every(a => isMuted(a) && !a.source && (this.kind() === 'onoff' ? !a.disabled || !!this.setting().condition && this.setting().condition !== PRESSED.value : effectOf(a, this.kind()) === 'STEADY' && a.brightness == null)));
 
   private withMuted(v: Lines): Lines {
     return !this.hasMuted() || v.own.some(isMuted) ? v : { ...v, own: [...v.own, this.defaultMuted()] };
@@ -260,11 +260,16 @@ export class ControlConditionsComponent {
 
   readonly lightOptions = computed<SelectOption<string>[]>(() => {
     const d = this.outputDefault();
-    const label = d?.by === 'baseLayer' ? 'As in the base layer' : d?.by === 'action' ? 'Off' : 'On while you press the button';
+    const label = d?.by === 'baseLayer' ? 'As in the base layer' : d?.by === 'action' ? 'Off' : PRESSED.label;
     return [{ value: '', label, tag: 'DEFAULT', light: d?.by === 'action' ? 'off' : 'on' },
-      { value: 'on', label: 'On', light: 'on' }, { value: 'off', label: 'Off', light: 'off' }, { value: 'blink', label: 'Blinks', light: 'blink' }];
+      { value: 'on', label: 'On', light: 'on' }, { value: 'off', label: 'Off', light: 'off' }, { value: 'blink', label: 'Blinks', light: 'blink' },
+      ...(this.pressedByDefault() ? [] : [PRESSED])];
   });
-  readonly lightValue = computed(() => this.setting().condition ?? '');
+  private readonly pressedByDefault = computed(() => { const by = this.outputDefault()?.by; return by !== 'action' && by !== 'baseLayer'; });
+  readonly lightValue = computed(() => {
+    const condition = this.setting().condition ?? '';
+    return condition === PRESSED.value && this.pressedByDefault() ? '' : condition;
+  });
 
   /** A light with a fixed state no longer follows its action, until it is back to its default. */
   setLight(value: string): void {
@@ -274,13 +279,13 @@ export class ControlConditionsComponent {
 
   /** Without a list, a light that follows its action: what it does while that is so, and what otherwise. */
   readonly whileOptions = lightStates('on');
-  readonly otherwiseOptions = lightStates('off');
-  readonly otherwiseFixed = computed(() => (this.setting().condition || 'off') as LightState);
+  readonly otherwiseOptions: SelectOption<Otherwise>[] = [...lightStates('off'), PRESSED];
+  readonly otherwiseFixed = computed(() => (this.setting().condition || 'off') as Otherwise);
   readonly whileLight = computed<LightState>(() => {
     const muted = this.muted();
-    return !muted ? 'on' : muted.disabled ? this.otherwiseFixed() : this.light(muted);
+    return !muted ? 'on' : muted.disabled ? this.otherwiseFixed() as LightState : this.light(muted);
   });
-  setLights(whileSo: LightState, otherwise: LightState): void {
+  setLights(whileSo: LightState, otherwise: Otherwise): void {
     const effect = whileSo === 'on' ? 'STEADY' : whileSo === 'off' ? 'OFF' : 'BLINK';
     if (otherwise !== this.otherwiseFixed()) this.settingChange.emit({ condition: otherwise === 'off' ? undefined : otherwise });
     this.update(v => ({ ...v, own: v.own.map(a => this.isDefaultMuted(a) ? { ...a, effect, blink: effect === 'BLINK', disabled: false } : a) }));
@@ -606,6 +611,9 @@ export class ControlConditionsComponent {
 }
 
 type LightState = 'on' | 'off' | 'blink';
+type Otherwise = LightState | 'pressed';
+/** What a light without a state to follow does by itself, and any light can do otherwise. */
+const PRESSED: SelectOption<'pressed'> = { value: 'pressed', label: 'On while you press the button', light: 'on' };
 function lightStates(byDefault: LightState): SelectOption<LightState>[] {
   const all: SelectOption<LightState>[] = [{ value: 'on', label: 'On', light: 'on' }, { value: 'off', label: 'Off', light: 'off' }, { value: 'blink', label: 'Blinks', light: 'blink' }];
   return all.map(o => o.value === byDefault ? { ...o, tag: 'DEFAULT' } : o);

@@ -345,6 +345,20 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void aLightThatFollowsItsActionCanOtherwiseBeOnWhilePressed() {
+        profile.setButtonData(PLAY, commands(new StateCommand(false)));
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "pressed"));
+        service.onButton(new ButtonPressEvent(SERIAL, PLAY, true));
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+        service.onButton(new ButtonPressEvent(SERIAL, PLAY, false));
+        assertEquals(LightState.off, outputs.lights.get(PLAY));
+
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+        service.refresh();
+        assertEquals(LightState.on, outputs.lights.get(PLAY), "its action's state still counts");
+    }
+
+    @Test
     void withoutALineThatCountsALightIsAsSetOtherwise() {
         profile.setButtonData(PLAY, commands(new StateCommand(true)));
         shows(PLAY, null);

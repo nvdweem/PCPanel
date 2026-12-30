@@ -25,6 +25,9 @@ public final class ConditionText {
     private static final Set<String> YES_OR_NO = Set.of("muted", "on", "connected", "deafened", "active", "streaming", "recording", "paused", "playing",
             "stopped", "isMuted", "talking", "selected", "virtualCam", "replayBuffer", "held", "moved", "running", "soloed", "mono");
 
+    /** What a light does otherwise, besides on, off and blink: it is on while its button is held. */
+    public static final String PRESSED = "pressed";
+
     private ConditionText() {
     }
 
@@ -50,13 +53,16 @@ public final class ConditionText {
     public record Branch(String condition, AlertEffect effect) {
     }
 
-    /** A light's template as conditions in order, and what it does otherwise: on, blink, or null for off. */
+    /** A light's template as conditions in order, and what it does otherwise: on, blink, pressed, or null for off. */
     public record Split(List<Branch> branches, @Nullable String otherwise) {
     }
 
     /** Takes a light's template apart; what can't be said as conditions stays one condition holding the whole template. */
     public static Split split(String template) {
         var text = template.strip();
+        if (PRESSED.equals(text)) {
+            return new Split(List.of(), PRESSED);
+        }
         if (!text.contains("{{")) {
             var fixed = verdict(text);
             return new Split(List.of(), fixed == null ? "off" : fixed == AlertEffect.BLINK ? "blink" : "on");

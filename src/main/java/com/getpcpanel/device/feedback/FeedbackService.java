@@ -667,12 +667,16 @@ public class FeedbackService {
             }
         }
         var setting = outputSetting(serial, profile, index);
+        var held = pressed.contains(serial + ":" + index);
+        if (setting != null && ConditionText.PRESSED.equals(setting.getCondition())) {
+            return held ? LightState.on : LightState.off;
+        }
         if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
             var verdict = ConditionText.verdict(setting.getCondition());
             return verdict == null ? LightState.off : verdict == AlertEffect.BLINK ? LightState.blink : LightState.on;
         }
         var commands = baseLayer.effectiveButton(serial, profile, index);
-        return pressed.contains(serial + ":" + index) && actionState(serial, index, commands) == null ? LightState.on : LightState.off;
+        return held && actionState(serial, index, commands) == null ? LightState.on : LightState.off;
     }
 
     /** Whether a light's list has its own say in when it follows its action. */
@@ -923,7 +927,7 @@ public class FeedbackService {
             case light -> {
                 var commands = baseLayer.effectiveButton(serial, profile, index);
                 if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {
-                    yield "no condition is so, and otherwise it is " + setting.getCondition();
+                    yield "no condition is so, and otherwise it is " + (ConditionText.PRESSED.equals(setting.getCondition()) ? "on while the button is held" : setting.getCondition());
                 }
                 yield actionState(serial, index, commands) != null && followsAction(serial, profile, index) ? "the state of its press action" : "it is on while the button is held";
             }
