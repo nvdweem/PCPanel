@@ -613,7 +613,7 @@ export class ControlConditionsComponent {
 type LightState = 'on' | 'off' | 'blink';
 type Otherwise = LightState | 'pressed';
 /** What a light without a state to follow does by itself, and any light can do otherwise. */
-const PRESSED: SelectOption<'pressed'> = { value: 'pressed', label: 'On while you press the button', light: 'on' };
+const PRESSED: SelectOption<'pressed'> = { value: 'pressed', label: 'On while pressed', light: 'on' };
 function lightStates(byDefault: LightState): SelectOption<LightState>[] {
   const all: SelectOption<LightState>[] = [{ value: 'on', label: 'On', light: 'on' }, { value: 'off', label: 'Off', light: 'off' }, { value: 'blink', label: 'Blinks', light: 'blink' }];
   return all.map(o => o.value === byDefault ? { ...o, tag: 'DEFAULT' } : o);
