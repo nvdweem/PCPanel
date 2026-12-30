@@ -4,6 +4,8 @@
 // without a change here.
 (function () {
   var PREVIEW = '3.0';
+  // On beta.pcpanel.app (packaging/build-beta-site.sh) the development build is given whenever it is newer than the release.
+  var BETA = false;
   var API = 'https://api.github.com/repos/nvdweem/PCPanel/releases';
 
   function get(path) {
@@ -35,11 +37,11 @@
   window.pcpanelRelease = function (asset, wantStable) {
     return get('/latest').then(function (stable) {
       var latest = { rel: stable, dev: false, version: stable.tag_name.replace(/^v/, ''), stable: stable };
-      if (wantStable || !before(stable.tag_name, PREVIEW)) return latest;
+      if (wantStable || !(BETA || before(stable.tag_name, PREVIEW))) return latest;
       return get('?per_page=50').then(function (rels) {
         var rel = window.pcpanelDevelopmentBuild(rels) || {};
         var m = /([\d.]+)-SNAPSHOT.*\((\d+)\)/.exec(rel.name || '');
-        var usable = m && (rel.assets || []).some(function (a) { return !asset || asset.test(a.name); });
+        var usable = m && (!BETA || rel.published_at > stable.published_at) && (rel.assets || []).some(function (a) { return !asset || asset.test(a.name); });
         return usable ? { rel: rel, dev: true, version: m[1] + ' build ' + m[2], stable: stable } : latest;
       }).catch(function () { return latest; });
     });

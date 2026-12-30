@@ -41,6 +41,7 @@ section { padding:96px 0; }
 [hidden] { display:none !important; }
 
 /* Header */
+.beta-note { padding:9px 24px; text-align:center; font-size:14px; line-height:1.4; color:var(--text-soft); background:var(--accent-tint); border-bottom:1px solid var(--accent-border); }
 header.top { position:sticky; top:0; z-index:10; background:rgba(11,12,15,.78); backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px); border-bottom:1px solid var(--line); }
 header.top .wrap { display:flex; align-items:center; gap:28px; height:64px; }
 .brand { display:flex; align-items:center; gap:10px; color:var(--text-1); font:700 17px/1 var(--font-display); }
