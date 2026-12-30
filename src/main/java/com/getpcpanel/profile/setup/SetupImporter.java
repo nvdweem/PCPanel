@@ -278,7 +278,7 @@ public class SetupImporter {
     }
 
     /** An agent's copy of a setup names what it lacks: that stays empty, the text to type or copy included. */
-    private static void blankHidden(JsonNode node) {
+    static void blankHidden(JsonNode node) {
         if (node instanceof ObjectNode object && object.has("_type")) {
             var hidden = object.remove(SetupExporter.HIDDEN);
             if (hidden != null && !object.has("text") && hidden.valueStream().anyMatch(name -> "text".equals(name.asString("")))) {

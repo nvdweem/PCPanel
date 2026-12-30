@@ -13,15 +13,16 @@ import { sameValue, SentValues } from '../../services/sent-values';
 import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
-import { OutputDefaultDto, OutputSetting, Bank, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
-import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { OutputDefaultDto, OutputSetting, PastedActions, Bank, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
+import { AppPickerComponent, ConfirmService, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
 import { TemplateContext, TemplateService } from '../../services/template.service';
+import { refusal } from '../../services/setup.service';
 import { safeResource } from '../../services/safe-resource';
 import { activeBankIndex, activeBankName, missingBank } from '../../services/banks';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
-import { ActionClipboardService, copyOf } from '../../features/commands/action-clipboard.service';
+import { ActionClipboardService, addPasted, fits } from '../../features/commands/action-clipboard.service';
 import { CommandFieldsComponent } from '../../features/commands/command-fields.component';
 import { CommandPickerComponent, OtherSlot } from '../../features/commands/command-picker.component';
 import { commandIcon } from '../../features/commands/command-rows';
@@ -144,7 +145,8 @@ export class ControlComponent {
   readonly views = inject(ControlViewService);
   private readonly templates = inject(TemplateService);
   private readonly pointer = inject(ControlPointerService);
-  readonly clipboard = inject(ActionClipboardService);
+  private readonly clipboard = inject(ActionClipboardService);
+  private readonly confirm = inject(ConfirmService);
 
   readonly serial = input.required<string>();
   /** The analog index as a string, "b<index>" for a standalone button, or "logo". */
@@ -885,7 +887,7 @@ export class ControlComponent {
     this.endEdit();
     const sig = this.sig(slot);
     const commands = [...sig().commands];
-    commands.splice(i + 1, 0, copyOf(commands[i]));
+    commands.splice(i + 1, 0, clone(commands[i])!);
     sig.set({ ...sig(), commands });
     this.expanded.set(`${slot}:${i + 1}`);
     this.save();
@@ -910,27 +912,42 @@ export class ControlComponent {
   }
 
   /** Copies the slot's selected actions, or all of them when none is selected. */
-  copyActions(slot: Slot): void {
+  async copyActions(slot: Slot): Promise<void> {
     const selected = this.selectedIn(slot);
     const { type, commands } = this.sig(slot)();
     const copied = selected.length ? selected : commands;
-    this.clipboard.copy(this.serial(), type, copied);
+    try {
+      await this.clipboard.copy(this.serial(), { type, commands: copied });
+    } catch {
+      this.toast.show('Could not copy the actions', { kind: 'error' });
+      return;
+    }
     this.selected.set(new Set());
     this.toast.show(`Copied ${actionCount(copied.length)}`, { kind: 'success' });
   }
 
-  pasteTitle(slot: Slot): string {
-    const n = this.clipboard.fitting(this.kindOf(slot));
-    if (n) return `Paste ${actionCount(n)}`;
-    if (!this.clipboard.count()) return 'Paste: copy actions first';
-    return slot === 'rotate' ? 'Paste: the copied actions work when you press a button' : 'Paste: the copied actions work when you turn a knob or move a slider';
-  }
-
-  pasteActions(slot: Slot): void {
+  async pasteActions(slot: Slot): Promise<void> {
+    const kind = this.kindOf(slot);
+    const place = () => `${this.loadedKey}:${this.editBank()}`;
+    const asked = place();
+    let pasted: PastedActions;
+    try {
+      pasted = await this.clipboard.read(this.serial());
+    } catch (e) {
+      this.toast.show(refusal(e, 'Could not paste the actions'), { kind: 'error' });
+      return;
+    }
+    if (!pasted.actions.commands.some(c => fits(c, kind))) {
+      this.toast.show(kind === 'dial' ? 'The copied actions work when you press a button' : 'The copied actions work when you turn a knob or move a slider', { kind: 'warn' });
+      return;
+    }
+    if (pasted.runs.length && !await this.confirm.ask({ title: 'Paste these actions?', message: 'They were not copied from this PCPanel since it started. On this PC, they:', lines: pasted.runs, ok: 'Paste' })) return;
+    if (place() !== asked) return; // the page moved on to another control or bank meanwhile
     this.endEdit();
     const sig = this.sig(slot);
-    sig.set(this.clipboard.pasteInto(sig(), this.kindOf(slot), this.serial()));
+    sig.set(addPasted(sig(), pasted.actions, kind));
     this.save();
+    if (pasted.incomplete) this.toast.show('Passwords and typed texts were left out of these actions', { sub: 'Fill them in again.', kind: 'warn', timeout: 8000 });
   }
 
   updateCommand(slot: Slot, i: number, cmd: Record<string, any>): void {

@@ -134,6 +134,10 @@ import com.getpcpanel.rest.model.ws.WsAgentRequestsEvent;
 import com.getpcpanel.rest.model.ws.WsSettingsChangedEvent;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
 import com.getpcpanel.rest.model.ws.WsIntegrationStatusEvent;
+import com.getpcpanel.profile.setup.dto.CopiedActions;
+import com.getpcpanel.profile.setup.dto.CopyActionsRequest;
+import com.getpcpanel.profile.setup.dto.PasteActionsRequest;
+import com.getpcpanel.profile.setup.dto.PastedActions;
 import com.getpcpanel.profile.setup.dto.SetupExport;
 import com.getpcpanel.rest.model.dto.LearnedSourceDto;
 import com.getpcpanel.profile.setup.dto.SetupExportRequest;
@@ -605,6 +609,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         WsBrightnessOwnerEvent.class,
         WsBanksChangedEvent.class,
         WsDeviceRemovedEvent.class,
+        CopiedActions.class,
+        CopyActionsRequest.class,
+        PasteActionsRequest.class,
+        PastedActions.class,
         SetupExport.class,
         ShareLinkDto.class,
         LearnedSourceDto.class,

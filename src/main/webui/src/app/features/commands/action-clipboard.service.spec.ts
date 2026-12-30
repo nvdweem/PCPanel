@@ -1,44 +1,33 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 import { Command, Commands } from '../../models/generated/backend.types';
-import { ActionClipboardService } from './action-clipboard.service';
+import { ActionClipboardService, addPasted } from './action-clipboard.service';
 import { COMMANDS } from './command-catalog';
 
-describe('ActionClipboardService', () => {
-  const make = (type: string, more = {}) => ({ ...COMMANDS.find(c => c.type === type)!.buildEmpty(), ...more }) as unknown as Command;
-  const slot = (...commands: Command[]): Commands => ({ type: 'allAtOnce', commands });
-  const only = (kind: 'dial' | 'button') => make(COMMANDS.find(c => c.kinds.length === 1 && c.kinds[0] === kind)!.type);
-  const controlOf = (c: Command) => (c as unknown as { control: number }).control;
-  let clipboard: ActionClipboardService;
-  beforeEach(() => clipboard = new ActionClipboardService());
+describe('action clipboard', () => {
+  const only = (kind: 'dial' | 'button') => COMMANDS.find(c => c.kinds.length === 1 && c.kinds[0] === kind)!.buildEmpty() as unknown as Command;
+  const slot = (type: Commands['type'], ...commands: Command[]): Commands => ({ type, commands });
 
-  it('adds the copied actions after the ones there, apart from the originals', () => {
-    const original = make('volume.focus-to-dial', { control: 2 });
-    clipboard.copy('a', 'sequential', [original]);
-    (original as unknown as { control: number }).control = 5;
+  it('adds the pasted actions that fit after the ones there', () => {
     const there = only('button');
-    const result = clipboard.pasteInto(slot(there), 'button', 'a');
-    expect(result.type).toBe('allAtOnce');
-    expect(result.commands[0]).toBe(there);
-    expect(controlOf(result.commands[1])).toBe(2);
-    expect(clipboard.pasteInto(slot(), 'button', 'a').commands[0]).not.toBe(result.commands[1]);
+    const result = addPasted(slot('allAtOnce', there), slot('sequential', only('dial'), only('button')), 'button');
+    expect(result).toEqual(slot('allAtOnce', there, only('button')));
   });
 
   it('gives an empty slot the way the actions ran', () => {
-    clipboard.copy('a', 'sequential', [only('button'), only('button')]);
-    expect(clipboard.pasteInto(slot(), 'button', 'a').type).toBe('sequential');
+    expect(addPasted(slot('allAtOnce'), slot('sequential', only('button')), 'button').type).toBe('sequential');
   });
 
-  it('pastes only what fits the slot', () => {
-    clipboard.copy('a', 'allAtOnce', [only('dial'), only('button')]);
-    expect(clipboard.count()).toBe(2);
-    expect(clipboard.fitting('dial')).toBe(1);
-    expect(clipboard.pasteInto(slot(), 'dial', 'a').commands).toEqual([only('dial')]);
-  });
-
-  it('forgets a chosen control on another device, in nested actions too', () => {
-    const nested = make('volume.focus-to-dial', { control: 2 });
-    clipboard.copy('a', 'allAtOnce', [nested, { ...only('button'), commands: slot(nested) } as unknown as Command]);
-    const [plain, outer] = clipboard.pasteInto(slot(), 'button', 'b').commands;
-    expect(controlOf(plain)).toBe(-1);
-    expect(controlOf((outer as unknown as { commands: Commands }).commands.commands[0])).toBe(-1);
+  it('asks for the actions last copied when the clipboard can\'t be read', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    spyOn(navigator.clipboard, 'readText').and.rejectWith(new Error('refused'));
+    const answer = { actions: slot('allAtOnce'), runs: [], incomplete: false };
+    const read = TestBed.inject(ActionClipboardService).read('a');
+    await new Promise(resolve => setTimeout(resolve));
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/action-clipboard/paste');
+    expect(request.request.body).toEqual({ serial: 'a', text: undefined });
+    request.flush(answer);
+    expect(await read).toEqual(answer);
   });
 });

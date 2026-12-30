@@ -1,57 +1,45 @@
-import { computed, Injectable, signal } from '@angular/core';
-import { Command, Commands } from '../../models/generated/backend.types';
+import { inject, Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { Command, Commands, CopiedActions, PastedActions } from '../../models/generated/backend.types';
+import { copyText } from '../../services/copy-text';
 import { COMMAND_BY_TYPE, CommandKind } from './command-catalog';
 
-interface CopiedActions {
-  /** The device they were copied from. */
-  serial: string;
-  type: Commands['type'];
-  commands: Command[];
-}
-
 /**
- * The actions last copied on a control page, to paste on another slot, control, profile or device. Kept in memory only:
- * an action can hold a password, which the system's clipboard would show to every other program.
+ * Copies and pastes actions through the system's clipboard. The text there lacks passwords; the backend keeps the whole
+ * actions and gives them back for that text, so a paste is complete also after the originals were deleted.
  */
 @Injectable({ providedIn: 'root' })
 export class ActionClipboardService {
-  private readonly copied = signal<CopiedActions | null>(null);
-  readonly count = computed(() => this.copied()?.commands.length ?? 0);
+  private readonly http = inject(HttpClient);
 
-  copy(serial: string, type: Commands['type'], commands: Command[]): void {
-    this.copied.set({ serial, type, commands: copyOf(commands) });
+  /** Where the system's clipboard refuses the text, the actions can still be pasted in PCPanel. */
+  async copy(serial: string, actions: Commands): Promise<void> {
+    const { text } = await firstValueFrom(this.http.post<CopiedActions>('/api/action-clipboard/copy', { serial, actions }));
+    await copyText(text).catch(() => undefined);
   }
 
-  /** How many of the copied actions a slot of this kind takes. */
-  fitting(kind: CommandKind): number {
-    return this.copied()?.commands.filter(c => fits(c, kind)).length ?? 0;
-  }
-
-  /** The slot's actions with the copied ones that fit it added; an empty slot also runs them the way they ran. */
-  pasteInto(slot: Commands, kind: CommandKind, serial: string): Commands {
-    const copied = this.copied();
-    if (!copied) return slot;
-    const added = copyOf(copied.commands.filter(c => fits(c, kind)));
-    if (copied.serial !== serial) forgetControls(added);
-    return { ...slot, type: slot.commands.length ? slot.type : copied.type, commands: [...slot.commands, ...added] };
+  /** The actions on the clipboard, else the ones last copied in PCPanel. */
+  async read(serial: string): Promise<PastedActions> {
+    const text = await clipboardText();
+    return firstValueFrom(this.http.post<PastedActions>('/api/action-clipboard/paste', { serial, text }));
   }
 }
 
-export function copyOf<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
+async function clipboardText(): Promise<string | undefined> {
+  try {
+    return await navigator.clipboard.readText();
+  } catch {
+    return undefined; // refused, or not offered by this browser
+  }
 }
 
-function fits(command: Command, kind: CommandKind): boolean {
+/** The slot's actions with the pasted ones that fit it added; an empty slot also runs them the way they ran. */
+export function addPasted(slot: Commands, pasted: Commands, kind: CommandKind): Commands {
+  const added = pasted.commands.filter(c => fits(c, kind));
+  return { ...slot, type: slot.commands.length ? slot.type : pasted.type, commands: [...slot.commands, ...added] };
+}
+
+export function fits(command: Command, kind: CommandKind): boolean {
   return !!COMMAND_BY_TYPE.get(command._type)?.kinds.includes(kind);
-}
-
-/** A control chosen in an action is a number on its own device, so on another device the choice is the default again; nested actions included. */
-function forgetControls(value: unknown): void {
-  if (!value || typeof value !== 'object') return;
-  const object = value as Record<string, unknown>;
-  const def = typeof object['_type'] === 'string' ? COMMAND_BY_TYPE.get(object['_type']) : undefined;
-  for (const field of def?.fields ?? []) {
-    if (field.kind === 'control') object[field.key] = def!.buildEmpty()[field.key];
-  }
-  Object.values(object).forEach(forgetControls);
 }

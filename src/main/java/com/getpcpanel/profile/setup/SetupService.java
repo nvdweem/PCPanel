@@ -51,6 +51,15 @@ public class SetupService {
     @Inject MidiTemplateRegistry templates;
 
     private volatile ControlReferences references;
+    private ActionClipboard clipboard;
+
+    /** The copied actions, kept while the app runs. */
+    synchronized ActionClipboard clipboard() {
+        if (clipboard == null) {
+            clipboard = new ActionClipboard(mapper, references());
+        }
+        return clipboard;
+    }
 
     private ControlReferences references() {
         if (references == null) {

@@ -206,7 +206,7 @@
                     }
                     <button class="pc-icon-btn" [class.accent]="selectedIn(slot).length" [disabled]="!cmds.length" [title]="copyTitle(slot)" [attr.aria-label]="copyTitle(slot)"
                             (click)="copyActions(slot)"><pc-icon name="copy" [size]="16"></pc-icon></button>
-                    <button class="pc-icon-btn" [disabled]="!clipboard.fitting(kindOf(slot))" [title]="pasteTitle(slot)" [attr.aria-label]="pasteTitle(slot)"
+                    <button class="pc-icon-btn" title="Paste actions" aria-label="Paste actions"
                             (click)="pasteActions(slot)"><pc-icon name="clipboard" [size]="16"></pc-icon></button>
                     <pc-command-picker [kind]="kindOf(slot)" variant="chip" triggerLabel="add action" [other]="otherSlot(slot)" [elsewhere]="elsewhere(slot)"
                                        (pick)="addCommand(slot, $event)" (pickOther)="addToOther(slot, $event)"></pc-command-picker>

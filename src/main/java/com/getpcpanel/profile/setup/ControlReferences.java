@@ -99,6 +99,14 @@ public final class ControlReferences {
         return unresolved;
     }
 
+    /** Sets every control reference in {@code tree} to -1, the action's own control: an index means another control elsewhere. */
+    public void toDefaults(JsonNode tree) {
+        walk(tree, (command, field) -> {
+            command.put(field, -1);
+            return true;
+        });
+    }
+
     private interface FieldVisitor {
         /** False removes the command from the list it is in. */
         boolean visit(ObjectNode command, String field);
