@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
@@ -78,7 +80,15 @@ class XTouchOneMidiRelTemplateTest {
         assertEquals(inPlace, hex(codec.encodeText("timecode", "12:34:56")));
         assertEquals(hex(codec.encodeText("timecode", " 1234     ")), hex(codec.encodeText("timecode", "12:34")));
         assertEquals(hex(codec.encodeText("timecode", " 90507   ")), hex(codec.encodeText("timecode", "9:05:07")));
-        assertEquals(hex(codec.encodeText("timecode", "sun 1234")), hex(codec.encodeText("timecode", "sun 12:34")), "a colon takes no digit");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "12:34:56|   123456   ", "12:34:56123|   123456123", "1112:34:56123| 11123456123", "11 12:34:56123|11 123456123", "11 12:34:56|11 123456   ",
+            "11 12:34|11 1234     ", "12:34 A|   1234 A   ", "12:34:56 12345|   123456 12", "123456 12:34:56|56 123456   ", "12:34:56.7|   123456.7  " })
+    void theTimeStaysInPlaceWhateverIsAroundIt(String text, String digits) {
+        assertEquals(hex(codec.encodeText("timecode", digits)), hex(codec.encodeText("timecode", text)));
+        assertEquals(codec.shownText("timecode", digits), codec.shownText("timecode", text));
     }
 
     @Test

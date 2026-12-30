@@ -47,7 +47,7 @@ public final class MidiTemplateCodec {
     private static final int TIMECODE_WIDTH = 10;
     private static final Pattern TIME = Pattern.compile("(\\d{1,2}):(\\d{2})(?::(\\d{2}))?");
     /** The seconds of a time format, with what stands before them. */
-    private static final Pattern NO_SECONDS = Pattern.compile("([ .:-]*)ss");
+    private static final Pattern SECONDS = Pattern.compile("[ .:-]*ss");
     /** A colon among a segment display's digits, beside the bits of the segments (0–6) and the decimal point (7). */
     private static final int COLON = 0x100;
     private static final int MACKIE_RING_FILL = 0x20;
@@ -532,18 +532,46 @@ public final class MidiTemplateCodec {
     }
 
     /**
-     * {@code text} for one line of an output: a text that is only a time as its {@link OutputBinding#timeFormat} has it, any
-     * other as it is. 7-segment digits get no colon unless that format has one, as most have none.
+     * {@code text} for one line of an output, with a time in it written as its {@link OutputBinding#timeFormat} has it. On
+     * 7-segment digits, spaces around that format give the time a place: it always stands there, and what is before and
+     * after it goes on from there to the left and right, cut where the digits end. Digits get no colon unless the format has
+     * one, as most have none.
      */
     private static String asShown(OutputBinding output, @Nullable String text, boolean digits) {
         var line = text == null ? "" : text;
         var format = output.timeFormat() == null ? "" : output.timeFormat();
-        var time = TIME.matcher(line.strip());
-        if (!format.isEmpty() && time.matches()) {
-            var shown = time.group(3) == null ? NO_SECONDS.matcher(format).replaceFirst(m -> " ".repeat(m.group(1).replace(".", "").length()) + "  ") : format;
-            return shown.replace("HH", StringUtils.leftPad(time.group(1), 2)).replace("mm", time.group(2)).replace("ss", Objects.toString(time.group(3), ""));
+        var colons = !digits || format.contains(":");
+        var time = TIME.matcher(line);
+        if (format.isEmpty() || !time.find()) {
+            return colons ? line : line.replace(":", "");
         }
-        return digits && !format.contains(":") ? line.replace(":", "") : line;
+        var written = format.strip();
+        if (time.group(3) == null) {
+            written = SECONDS.matcher(written).replaceFirst("");
+        }
+        written = written.replace("HH", digits ? StringUtils.leftPad(time.group(1), 2) : time.group(1)).replace("mm", time.group(2))
+                         .replace("ss", Objects.toString(time.group(3), ""));
+        var before = line.substring(0, time.start());
+        var after = line.substring(time.end());
+        if (!colons) {
+            before = before.replace(":", "");
+            after = after.replace(":", "");
+        }
+        var placed = digits && !format.equals(format.strip());
+        return before + (placed ? onDigits(written + after, digitCount(format.stripLeading())) : written + after);
+    }
+
+    /** {@code text} cut or filled up to {@code count} digits; a point goes with the digit before it. */
+    private static String onDigits(String text, int count) {
+        var end = text.length();
+        while (digitCount(text.substring(0, end)) > count) {
+            end--;
+        }
+        return text.substring(0, end) + " ".repeat(count - digitCount(text.substring(0, end)));
+    }
+
+    private static int digitCount(String text) {
+        return (int) text.chars().filter(c -> c != '.').count();
     }
 
     private static List<byte[]> timecode(OutputBinding output, String text) {

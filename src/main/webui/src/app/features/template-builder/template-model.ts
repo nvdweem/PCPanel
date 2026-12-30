@@ -54,7 +54,7 @@ export interface OutputJson {
   recipe: Recipe;
   channel?: number; number?: number; on?: number; off?: number; blink?: number;
   deviceId?: number; line?: number; offset?: number; width?: number; pattern?: string;
-  /** How a display shows a text that is only a time: HH, mm and ss at their places, a space for a digit left empty. */
+  /** How a display writes a time in its text; spaces around it give it a fixed place among 7-segment digits. */
   timeFormat?: string;
 }
 

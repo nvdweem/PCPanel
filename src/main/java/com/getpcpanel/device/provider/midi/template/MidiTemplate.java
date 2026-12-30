@@ -142,9 +142,9 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
     }
 
     /**
-     * What a control accepts; which fields apply depends on the recipe. {@code timeFormat} is how a display shows a text that is
-     * only a time: {@code HH}, {@code mm} and {@code ss} at their places, a space for a digit left empty, and colons or points
-     * where the display has them ({@code HH:mm:ss}).
+     * What a control accepts; which fields apply depends on the recipe. {@code timeFormat} is how a display writes a time in
+     * its text: {@code HH}, {@code mm} and {@code ss}, with colons or points where the display has them ({@code HH:mm:ss}).
+     * Spaces around it are 7-segment digits, which give the time a fixed place among them.
      */
     public record OutputBinding(OutputRecipe recipe, @Nullable Integer channel, @Nullable Integer number,
             @Nullable Integer on, @Nullable Integer off, @Nullable Integer blink, @Nullable Integer deviceId,

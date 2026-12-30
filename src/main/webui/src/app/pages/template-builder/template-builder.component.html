@@ -310,7 +310,7 @@
                 @for (f of fieldsOf(o); track f) {
                   <label class="field small" [class.text]="textFields.has(f)"><span>{{ fieldLabels[f] }}</span>
                     <input class="pc-input" [class.mono]="textFields.has(f)" [type]="textFields.has(f) ? 'text' : 'number'" [value]="value(o, f)"
-                           [placeholder]="f === 'timeFormat' ? 'HH:mm:ss' : ''" [attr.title]="f === 'timeFormat' ? 'Where a time has its hours, minutes and seconds; a space leaves a digit empty' : null"
+                           [placeholder]="f === 'timeFormat' ? 'HH:mm:ss' : ''" [attr.title]="f === 'timeFormat' ? 'How a time is written; spaces around it give it a fixed place among the digits' : null"
                            (change)="setOutput(i, f, $any($event.target).value)">
                   </label>
                 }

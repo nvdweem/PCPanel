@@ -340,10 +340,10 @@ class MidiTemplateCodecTest {
         assertEquals("123456   ", timecode("HHmmss   ", "12:34:56"));
         assertEquals("1234     ", timecode("HHmmss   ", "12:34"), "a time without seconds leaves their digits empty");
         assertEquals("12:34:56", timecode("HH:mm:ss", "12:34:56"));
-        assertEquals("12:34   ", timecode("HH:mm:ss", "12:34"));
+        assertEquals("12:34", timecode("HH:mm:ss", "12:34"));
         assertEquals("12:34", timecode("HH:mm", "12:34:56"));
         assertEquals("sun 12:34", timecode("HH:mm:ss", "sun 12:34"), "another text is as it is");
-        assertEquals("sun 1234", timecode("HHmmss   ", "sun 12:34"), "digits without a colon give it no room");
+        assertEquals("12", timecode("HHmmss   ", "1:2"), "digits without a colon give it no room");
         assertEquals("123456", timecode(null, "12:34:56"));
     }
 
