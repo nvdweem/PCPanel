@@ -223,7 +223,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     release, so its download counts are of installers only. **An edit of a release's notes must keep that comment, and its title the version.** CI checks the notes before it
     touches the existing release and the published release after it (signature, tag, title, each file's hash as GitHub reports it), and
     `release-notes-check.yml` puts the comment back when an edit by hand lost it and fails when the title or a file no longer fits. The comment is also in the
-    log of the build (*Write the release notes*). GitHub's immutable releases can't be switched on for the repository: they never let a tag be used again, which `latest-snapshot` is. It only signs files whose hash the job that built
+    log of the build (*Write the release notes*). GitHub's immutable releases are off: they lock a release's files and tag for good (its notes stay editable), so a rolling tag such as `latest-snapshot` can't be used with them. It only signs files whose hash the job that built
     them reported. An AppImage's entry also has the one `tag` it belongs to, as a release's own and its snapshot-channel copy
     share a name; `UpdateManifest.file` looks up by both, while Windows installs from before that field look up by name alone, so an installer's name stays unique. The key is `secrets.UPDATE_SIGNING_KEY` of the
     `release` environment, apart from the code signing certificate; a build without it warns and publishes no manifest,
