@@ -118,6 +118,7 @@ class OverlayPresenterTest {
         presenter.setStyles(save);
         presenter.show(content("d"));
         assertEquals("desktop shows d", nextEvent());
+        assertEquals("own hides", nextEvent());
     }
 
     @Test
