@@ -17,10 +17,13 @@ import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import javax.annotation.Nullable;
+
 import lombok.extern.log4j.Log4j2;
 
 @Log4j2
 public class FileChecker implements Runnable {
+    private static final long POLL_MS = 1_000;
     private static final AtomicBoolean started = new AtomicBoolean(false);
     @SuppressWarnings("StaticNonFinalField") // The instance that holds the single-instance lock, retained across the two lifecycle phases.
     private static volatile FileChecker instance;
@@ -108,14 +111,7 @@ public class FileChecker implements Runnable {
             return;
         }
         checker.stopped = true;
-        var service = checker.watcher;
-        if (service != null) {
-            try {
-                service.close();
-            } catch (IOException e) {
-                log.debug("Unable to close the relaunch watcher", e);
-            }
-        }
+        closeQuietly(checker.watcher);
     }
 
     public FileChecker() {
@@ -190,23 +186,20 @@ public class FileChecker implements Runnable {
     @Override
     public void run() {
         log.info("File checker started");
-        WatchService watcher;
+        WatchKey watchkey;
+        WatchService watcher = null;
         try {
             watcher = FileSystems.getDefault().newWatchService();
-        } catch (IOException e) {
-            log.error("Unable to start watch service", e);
+            watchkey = reopenFile().getParentFile().toPath().register(watcher, StandardWatchEventKinds.ENTRY_CREATE);
+        } catch (IOException e) { // Linux gives a user a limited number of them, which other programs can have used up
+            log.info("Looking for a second start every second, as the system can't tell about it: {}", e.getMessage());
+            closeQuietly(watcher);
+            pollForReopen();
             return;
         }
         this.watcher = watcher;
         if (stopped) { // stopWatching() ran before the service existed
             stopWatching();
-        }
-        var folder = reopenFile().getParentFile().toPath();
-        WatchKey watchkey = null;
-        try {
-            watchkey = folder.register(watcher, StandardWatchEventKinds.ENTRY_CREATE);
-        } catch (IOException e) {
-            log.error("Unable to register for event in file checker", e);
         }
         while (started.get() && !stopped) {
             try {
@@ -217,13 +210,7 @@ public class FileChecker implements Runnable {
                 for (var event : watchkey.pollEvents()) {
                     var file = (Path) event.context();
                     if (file.toString().equals(reopenFile().getName())) {
-                        if (!reopenFile().delete()) {
-                            log.trace("Unable to delete {}", file);
-                        }
-                        // INFO, not DEBUG: together with StartupOnboarding's line this is the only record
-                        // that the app itself opened the browser, and shipped builds log at INFO.
-                        log.info("Showing the UI because the user started a second instance");
-                        AppEvents.fire(new ShowMainEvent());
+                        showForSecondStart();
                     }
                 }
             } catch (ClosedWatchServiceException e) {
@@ -233,5 +220,39 @@ public class FileChecker implements Runnable {
             }
         }
         log.info("File Checker ended");
+    }
+
+    private void pollForReopen() {
+        while (started.get() && !stopped) {
+            if (reopenFile().exists()) {
+                showForSecondStart();
+            }
+            try {
+                Thread.sleep(POLL_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    private static void showForSecondStart() {
+        if (!reopenFile().delete()) {
+            log.trace("Unable to delete {}", reopenFile());
+        }
+        // INFO, not DEBUG: together with StartupOnboarding's line this is the only record
+        // that the app itself opened the browser, and shipped builds log at INFO.
+        log.info("Showing the UI because the user started a second instance");
+        AppEvents.fire(new ShowMainEvent());
+    }
+
+    private static void closeQuietly(@Nullable WatchService service) {
+        if (service != null) {
+            try {
+                service.close();
+            } catch (IOException e) {
+                log.debug("Unable to close the relaunch watcher", e);
+            }
+        }
     }
 }
