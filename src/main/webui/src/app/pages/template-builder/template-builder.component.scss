@@ -51,7 +51,7 @@
   background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-md); box-shadow: var(--sh-menu);
   .opt { display: flex; align-items: center; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-soft);
     cursor: pointer; font-family: var(--font-ui); font-size: 13px; padding: 9px 11px; border-radius: 7px; }
-  .opt:hover { background: var(--panel); }
+  .opt:hover { background: var(--row-hover); }
   .opt-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty { padding: 9px 11px; color: var(--text-3); font-size: 12.5px; }
 }

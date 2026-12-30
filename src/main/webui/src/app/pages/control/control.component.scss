@@ -159,7 +159,7 @@
     display: flex; align-items: center; width: 100%; text-align: left; border: none; background: transparent;
     color: var(--text-soft); cursor: pointer; font-family: var(--font-ui); font-size: 13px; padding: 9px 11px; border-radius: 7px;
   }
-  .opt:hover { background: var(--panel); }
+  .opt:hover { background: var(--row-hover); }
   .opt.footer { color: var(--accent); }
   .opt-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

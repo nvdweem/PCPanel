@@ -54,7 +54,7 @@ import { IconComponent } from '../icon/icon.component';
       border: none; background: transparent; color: var(--text-soft); cursor: pointer;
       font-family: var(--font-ui); font-size: 13px; padding: 0 11px; border-radius: 7px;
     }
-    .opt:hover, .opt:focus-visible { background: var(--panel); color: var(--text-1); }
+    .opt:hover, .opt:focus-visible { background: var(--row-hover); color: var(--text-1); }
     .opt-label { text-box: trim-both cap alphabetic; white-space: nowrap; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -386,6 +386,8 @@ null, `""` or `false`.
 The UI loads nothing from other hosts: its fonts are `public/fonts/` (`fonts.css` and the woff2 files, with their OFL
 licenses), so a new weight or family is added there.
 
+In every list to choose from, a gray row (`--row-hover`) is where the pointer or the arrow keys are, and only that; what is chosen has amber text and a check.
+
 An app is chosen from one list everywhere, `pc-app-picker`: behind `pc-app-field` for one app, behind chips (`pc-app-chips`) for several, never a `pc-select`.
 
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it

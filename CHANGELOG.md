@@ -90,6 +90,7 @@
 - **Linux: easier first setup.** When your PCPanel doesn't show up, the start page says whether it isn't seen or is blocked by Linux, with a button that gives you access to it after Linux asked for your password, and the download page now lists every step from installing to starting.
 - **Linux: starting PCPanel again always shows its window**, also when other programs use up what the system has for watching files.
 - **New installations open PCPanel in its own window** instead of a browser tab. Existing installations keep their choice; it is in the welcome screen, Settings → General and the tray menu.
+- **Lists to choose from are clearer**: the row under your mouse lights up, and what is chosen now has a check.
 - The welcome and update dialogs are shorter: *Open when PCPanel starts* is now only in Settings → General.
 - (Linux) **Firefox no longer jumps to 100%** now and then when you skip in a video. It sets every new sound to 100% itself, and PCPanel sometimes missed that, also with **Force volume** on.
 - An app with **more than one control** keeps its volume when it starts a new sound: it stays at the level it was last given, instead of jumping to where another of its controls stands.

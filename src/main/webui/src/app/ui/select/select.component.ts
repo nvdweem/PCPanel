@@ -63,7 +63,7 @@ class ManagedOption<T> implements Highlightable {
                  role="combobox" aria-controls="pc-select-list" [attr.aria-activedescendant]="keyManager.activeItem?.id"
                  (input)="setFilter($event)" (keydown)="onKey($event)" (focus)="$any($event.target).select()" />
         }
-        <div class="opts" id="pc-select-list" role="listbox">
+        <div class="opts" id="pc-select-list" role="listbox" (mouseleave)="lit.set(false)">
           @for (item of items(); track item.id; let i = $index) {
             @if (item.opt.group && item.opt.group !== items()[i - 1]?.opt?.group) {
               <div class="group">{{ item.opt.group }}</div>
@@ -71,9 +71,9 @@ class ManagedOption<T> implements Highlightable {
               <div class="divider"></div>
             }
             <button type="button" class="opt" role="option" [attr.id]="item.id"
-                    [class.selected]="item.opt.value === value()" [class.active]="item.active"
+                    [class.selected]="item.opt.value === value()" [class.active]="item.active && lit()"
                     [attr.aria-selected]="item.opt.value === value()" [disabled]="item.disabled"
-                    (click)="pick(item.opt)" (mouseenter)="setActive(i)">
+                    (click)="pick(item.opt)" (mousemove)="setActive(i)">
               @if (item.opt.status) { <pc-status-dot [kind]="item.opt.status" [size]="7"></pc-status-dot> }
               @if (item.opt.icon) { <img class="ico" [class.drawing]="iconSize() > 18" [src]="item.opt.icon" alt="" [style.width.px]="iconSize()" [style.height.px]="iconSize()"> }
               @if (item.opt.glyph) { <pc-icon class="glyph" [name]="item.opt.glyph" [size]="14"></pc-icon> }
@@ -82,6 +82,7 @@ class ManagedOption<T> implements Highlightable {
               @if (item.opt.hint) { <span class="hint">{{ item.opt.hint }}</span> }
               @if (item.opt.tag) { <span class="pc-tag">{{ item.opt.tag }}</span> }
               @if (item.opt.badge) { <span class="badge">{{ item.opt.badge }}</span> }
+              <span class="check">@if (item.opt.value === value()) { <pc-icon name="check" [size]="14" [strokeWidth]="3"></pc-icon> }</span>
             </button>
           }
           @if (items().length === 0) {
@@ -135,8 +136,11 @@ class ManagedOption<T> implements Highlightable {
       border: none; background: transparent; color: var(--text-soft); cursor: pointer;
       font-family: var(--font-ui); font-size: 13px; padding: 9px 11px; border-radius: 7px;
     }
-    .opt.active:not(:disabled) { background: var(--panel); }
-    .opt.selected { background: var(--accent-tint); color: var(--accent-text); }
+    .opt.active:not(:disabled), .opt.footer:hover { background: var(--row-hover); color: var(--text-1); }
+    .opt.selected, .opt.selected.active:not(:disabled) { color: var(--accent-text); }
+    /* Every row keeps the room for it, so what stands before it lines up. */
+    .check { flex: none; width: 14px; display: inline-flex; }
+    .check pc-icon { color: var(--accent); }
     .opt:disabled { opacity: .4; cursor: not-allowed; }
     .opt-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hint { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
@@ -145,7 +149,7 @@ class ManagedOption<T> implements Highlightable {
       font-family: var(--font-mono); font-size: 9.5px; color: var(--accent-ink);
       background: var(--accent); padding: 2px 6px; border-radius: var(--r-pill); font-weight: 600;
     }
-    .opt.footer { color: var(--accent); }
+    .opt.footer, .opt.footer:hover { color: var(--accent); }
     .divider { height: 1px; background: var(--line); margin: 4px 8px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -180,6 +184,8 @@ export class SelectComponent<T = string> {
 
   readonly open = model<boolean>(false);
   readonly filter = signal('');
+  /** The row that is active shows it: once the pointer or a key is on it, not just because the list opened. */
+  readonly lit = signal(false);
 
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
@@ -253,6 +259,7 @@ export class SelectComponent<T = string> {
 
   private openPanel(): void {
     this.filter.set('');
+    this.lit.set(false);
     this.open.set(true);
     // Highlight the currently-selected option (or the first enabled one).
     const sel = this.items().find(i => i.opt.value === this.value());
@@ -264,10 +271,13 @@ export class SelectComponent<T = string> {
     this.filter.set((e.target as HTMLInputElement).value);
     // Highlight the best remaining match, so Enter commits what the narrowed list is showing.
     this.keyManager.setFirstItemActive();
+    this.lit.set(true);
   }
 
   setActive(i: number): void {
+    if (this.lit() && this.keyManager.activeItemIndex === i) return;
     this.keyManager.setActiveItem(i);
+    this.lit.set(true);
     this.cdr.markForCheck();
   }
 
@@ -280,12 +290,17 @@ export class SelectComponent<T = string> {
     if (e.key === 'Enter') {
       e.preventDefault();
       const active = this.keyManager.activeItem;
-      if (active) this.pick(active.opt);
+      if (active && this.lit()) this.pick(active.opt);
+      else this.open.set(false);
       return;
     }
     if (e.key === 'Escape') { e.preventDefault(); this.open.set(false); return; }
     // ↑/↓/Home/End — let the CDK manager drive (it preventDefaults the keys it handles).
-    this.keyManager.onKeydown(e);
+    const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+    // the first arrow goes on from the chosen row, or shows where the arrows start
+    if (arrow && !this.lit() && this.keyManager.activeItem && this.keyManager.activeItem.opt.value !== this.value()) e.preventDefault();
+    else this.keyManager.onKeydown(e);
+    if (arrow || e.key === 'Home' || e.key === 'End') this.lit.set(true);
     this.cdr.markForCheck();
     queueMicrotask(() => document.querySelector('.pc-select-panel .opt.active')?.scrollIntoView({ block: 'nearest' }));
   }

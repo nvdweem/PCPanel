@@ -73,7 +73,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
 
           <label class="field">
             <span class="field-label">Template</span>
-            <pc-select [block]="true" [options]="templateOptions()" [(value)]="templateId" [panelWidth]="320"></pc-select>
+            <pc-select [block]="true" [options]="templateOptions()" [(value)]="templateId" [panelWidth]="400"></pc-select>
           </label>
         } @else {
         <label class="field">

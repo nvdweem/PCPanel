@@ -50,8 +50,8 @@ export interface MenuItem {
       border: none; background: transparent; color: var(--text-soft); cursor: pointer;
       font-family: var(--font-ui); font-size: 12.5px; padding: 7px 10px; border-radius: var(--r-sm);
     }
-    .item:hover { background: var(--line); color: var(--text-1); }
-    .item.active { background: var(--line); color: var(--text-1); }
+    .item:hover { background: var(--row-hover); color: var(--text-1); }
+    .item.active { color: var(--accent-text); }
     .item.danger, .item.danger pc-icon { color: var(--err-text); }
     .item pc-icon { color: var(--text-2); }
     .item:disabled { opacity: .5; cursor: default; background: transparent; color: var(--text-4); }

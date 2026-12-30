@@ -78,7 +78,7 @@ import { MidiStatusService } from './midi-status.service';
       border: none; background: transparent; color: var(--text-soft); cursor: pointer;
       font-family: var(--font-ui); font-size: 13px; padding: 0 11px; border-radius: 7px;
     }
-    button.opt:hover, button.opt:focus-visible { background: var(--panel); color: var(--text-1); }
+    button.opt:hover, button.opt:focus-visible { background: var(--row-hover); color: var(--text-1); }
     .split { display: flex; align-items: center; gap: 6px; padding-right: 11px; }
     .split .opt { flex: 1; }
     .opt-label { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }

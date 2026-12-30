@@ -48,6 +48,7 @@ import { SetupImportDialogComponent } from '../../features/setups/setup-import-d
               <span class="opt-label" [attr.title]="p">{{ p }}</span>
               @if (p === mainProfile()) { <span class="tag mono">MAIN</span> }
               @if (p === baseLayer()) { <span class="tag mono">BASE LAYER</span> }
+              <span class="check">@if (p === current()) { <pc-icon name="check" [size]="14" [strokeWidth]="3"></pc-icon> }</span>
               <button type="button" class="opt-gear" [class.accent]="customized(p)" title="Profile settings" aria-label="Profile settings"
                       (click)="$event.stopPropagation(); openSettings(p)">
                 <pc-icon name="settings" [size]="14" [strokeWidth]="1.8"></pc-icon>
@@ -185,7 +186,9 @@ import { SetupImportDialogComponent } from '../../features/setups/setup-import-d
       border: none; background: transparent; color: var(--text-soft); cursor: pointer;
       font-family: var(--font-ui); font-size: 13px; padding: 7px 8px 7px 6px; border-radius: 7px;
     }
-    .opt:hover { background: var(--panel); }
+    .opt:hover { background: var(--row-hover); }
+    .check { flex: none; width: 14px; display: inline-flex; }
+    .check pc-icon { color: var(--accent); }
     .opt.selected { color: var(--accent-text); }
     .opt.cdk-drag-preview { background: var(--raised); box-shadow: 0 8px 20px rgba(0,0,0,0.5); cursor: grabbing; color: var(--text-1); }
     .opt.cdk-drag-placeholder { opacity: 0; }
@@ -198,7 +201,7 @@ import { SetupImportDialogComponent } from '../../features/setups/setup-import-d
     }
     .opt-gear { display: inline-flex; padding: 3px; border-radius: 6px; border: none; background: transparent; color: var(--text-3); cursor: pointer; }
     /* Raised and outlined: the row under it already has a hover background of its own. */
-    .opt-gear:hover { color: var(--text-1); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-2); }
+    .opt-gear:hover { color: var(--text-1); background: rgba(255,255,255,0.08); box-shadow: inset 0 0 0 1px var(--line-2); }
     .opt-gear.accent:hover { color: var(--accent-text); }
     .opt-gear.accent { color: var(--accent-text); }
     .divider { height: 1px; background: var(--line-hair); margin: 6px 4px; }

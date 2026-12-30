@@ -74,7 +74,7 @@ textarea::selection { background: rgba(255, 176, 32, .28); color: transparent; }
 .grp > pc-icon { color: var(--text-2); }
 .grp-name { flex: 1; min-width: 0; }
 .count { font-family: var(--font-mono, monospace); font-size: 12px; color: var(--text-2); }
-.opt.active, .grp.active { background: var(--raised, var(--line)); }
+.opt.active, .grp.active { background: var(--row-hover); }
 .tile { width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--accent-tint-strong); display: flex; align-items: center; justify-content: center; color: var(--accent); }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .name { min-width: 0; }

@@ -16,7 +16,7 @@ import { midiTemplateOptions, NEW_TEMPLATE } from './midi-templates';
       <div class="body">
         <label class="field">
           <span class="field-label">Template</span>
-          <pc-select [block]="true" [options]="options()" [value]="choice()" [panelWidth]="320" (valueChange)="choice.set($event)"></pc-select>
+          <pc-select [block]="true" [options]="options()" [value]="choice()" [panelWidth]="400" (valueChange)="choice.set($event)"></pc-select>
         </label>
         <div class="actions">
           <button class="pc-btn ghost" (click)="dismiss.emit()">Cancel</button>

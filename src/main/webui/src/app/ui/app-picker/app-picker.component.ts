@@ -30,16 +30,16 @@ export interface PickerItem {
           <span class="count">{{ value().length }} selected</span>
         }
       </div>
-      <div class="list">
+      <div class="list" (mouseleave)="lit.set(false)">
         @if (typed(); as name) {
-          <button type="button" class="row" [class.active]="active() === 0" (click)="toggle(name); query.set('')">
+          <button type="button" class="row" [class.active]="lit() && active() === 0" (mousemove)="point(0)" (click)="toggle(name); query.set('')">
             <span class="tile"><pc-icon name="plus" [size]="13"></pc-icon></span>
             <span class="name">{{ multi() ? 'Add' : 'Use' }} “{{ name }}”</span>
           </button>
         }
         @for (it of filtered(); track it.key; let i = $index) {
           @if (it.group && it.group !== filtered()[i - 1]?.group) { <div class="group">{{ it.group }}</div> }
-          <button type="button" class="row" [class.sel]="isSel(it.key)" [class.active]="active() === i + (typed() ? 1 : 0)" (click)="toggle(it.key)">
+          <button type="button" class="row" [class.sel]="isSel(it.key)" [attr.data-at]="i + (typed() ? 1 : 0)" [class.active]="lit() && active() === i + (typed() ? 1 : 0)" (mousemove)="point(i + (typed() ? 1 : 0))" (click)="toggle(it.key)">
             <span class="tile" [style.background]="tileBg(it)">
               @if (it.icon) { <img [src]="it.icon" alt=""> } @else { {{ letter(it.label) }} }
             </span>
@@ -69,9 +69,8 @@ export interface PickerItem {
     .count { font-family: var(--font-mono); font-size: 10px; color: var(--accent); background: var(--accent-tint); padding: 3px 8px; border-radius: var(--r-pill); }
     .list { max-height: 260px; overflow-y: auto; }
     .row { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-1); cursor: pointer; padding: 10px 13px; }
-    .row:hover { background: rgba(255,255,255,0.02); }
-    .row.active { background: rgba(255,255,255,0.05); }
-    .row.sel { background: var(--accent-tint-soft); }
+    .row.active { background: var(--row-hover); }
+    .row.sel { color: var(--accent-text); }
     .tile { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: #fff; flex: none; overflow: hidden; }
     .tile img { width: 100%; height: 100%; object-fit: contain; }
     .name { font-size: 13.5px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -117,11 +116,13 @@ export class AppPickerComponent {
     if (this.query().trim()) return this.filtered().length ? offset : 0;
     return this.multi() ? 0 : Math.max(0, this.filtered().findIndex(i => this.isSel(i.key)));
   });
+  /** The row ↑/↓ are on shows it: while searching, and once the pointer or a key is on it. */
+  readonly lit = linkedSignal(() => !!this.query().trim());
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
   constructor() {
-    afterNextRender(() => { if (!this.multi()) this.reveal('center'); });
+    afterNextRender(() => { if (!this.multi()) this.host.nativeElement.querySelector(`[data-at="${this.active()}"]`)?.scrollIntoView({ block: 'center' }); });
   }
 
   onKey(e: KeyboardEvent): void {
@@ -132,12 +133,20 @@ export class AppPickerComponent {
       this.host.nativeElement.querySelector<HTMLElement>('.row.active')?.click();
       return;
     }
-    this.active.set((this.active() + (e.key === 'ArrowDown' ? 1 : rows - 1)) % rows);
+    // the first arrow goes on from the chosen row, or shows where the arrows start
+    const chosen = !this.multi() && this.value().length > 0 && !this.typed() && this.isSel(this.filtered()[this.active()]?.key ?? '');
+    if (this.lit() || chosen) this.active.set((this.active() + (e.key === 'ArrowDown' ? 1 : rows - 1)) % rows);
+    this.lit.set(true);
     afterNextRender(() => this.reveal('nearest'), { injector: this.injector });
   }
 
   private reveal(block: ScrollLogicalPosition): void {
     this.host.nativeElement.querySelector('.row.active')?.scrollIntoView({ block });
+  }
+
+  point(at: number): void {
+    this.active.set(at);
+    this.lit.set(true);
   }
 
   isSel(key: string): boolean { return this.value().includes(key); }

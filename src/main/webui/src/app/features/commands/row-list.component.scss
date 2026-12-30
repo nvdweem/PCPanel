@@ -21,9 +21,10 @@
   display: flex; align-items: center; gap: 9px; width: 100%; height: 26px; padding: 0 9px;
   border: none; border-radius: var(--r-sm); background: transparent; color: var(--text-soft); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
 }
-.grp:hover { background: var(--accent-tint-soft); }
+.grp:hover { background: var(--row-hover); }
 .grp.offline { color: var(--text-3); }
 .grp.on { background: var(--accent-tint); color: var(--accent-text); }
+.grp.on:hover { background: var(--accent-tint-strong); }
 .grp:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .grp-icon { flex: none; width: 14px; display: inline-flex; justify-content: center; }
 .grp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -39,7 +40,7 @@
 }
 .row.offline { color: var(--text-3); }
 .row.offline .tile { opacity: .5; }
-.row.active { background: var(--accent-tint-soft); color: var(--accent-text); }
+.row.active { background: var(--row-hover); color: var(--text-1); }
 .row:disabled { cursor: not-allowed; }
 .tile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-tint-strong); color: var(--accent); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
