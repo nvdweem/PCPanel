@@ -12,10 +12,12 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import lombok.extern.log4j.Log4j2;
@@ -48,16 +50,17 @@ public class OverlayResource {
     /**
      * The real overlay rendered to a PNG using the posted (possibly unsaved) settings, so the settings
      * page can show a pixel-identical live preview instead of a hand-maintained CSS mock. 204 when
-     * it can't be drawn. The body is the same SettingsDto the settings form edits.
+     * it can't be drawn. The body is the same SettingsDto the settings form edits,
+     * {@code scale} the pixels the browser has for each of the page's.
      */
     @POST
     @Path("/preview")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces("image/png")
-    public Response preview(SettingsDto settings) {
+    public Response preview(@QueryParam("scale") @DefaultValue("1") float scale, SettingsDto settings) {
         var save = new Save();
         settings.applyTo(save);
-        var png = OverlayPreviewRenderer.renderPng(save, 65, "Microsoft Edge");
+        var png = OverlayPreviewRenderer.renderPng(save, 65, "Microsoft Edge", scale);
         if (png == null) {
             return Response.noContent().build();
         }

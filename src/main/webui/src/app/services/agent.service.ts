@@ -27,8 +27,9 @@ export class AgentService {
 
   /** Saves the switch; rejects when that fails, and then keeps the edit. */
   async save(): Promise<void> {
-    this.state.set(await firstValueFrom(this.http.put<AgentStateDto>('/api/agents', { enabled: this.enabled() })));
-    this.edit.set(null);
+    const enabled = this.enabled();
+    this.state.set(await firstValueFrom(this.http.put<AgentStateDto>('/api/agents', { enabled })));
+    if (this.edit() === enabled) this.edit.set(null);
   }
 
   async setPermissions(id: string, permissions: Pick<AgentStateDto['agents'][number], 'runActions' | 'readValues'>): Promise<void> {

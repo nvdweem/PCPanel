@@ -6,7 +6,15 @@ export interface HSV { h: number; s: number; v: number; } // h 0..360, s/v 0..1
 function clamp(v: number, lo: number, hi: number): number { return Math.max(lo, Math.min(hi, v)); }
 function hex2(n: number): string { return clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0'); }
 
+const CSS_RGB = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i;
+
+/** Reads `#RGB`, `#RGBA`, `#RRGGBB` and `#RRGGBBAA`, and `rgb(…)` and `rgba(…)` with numbers; amber for anything else. */
 export function parseHex(hex: string): { rgb: RGB; a: number } {
+  const css = CSS_RGB.exec((hex || '').trim());
+  if (css) {
+    const [r, g, b] = css.slice(1, 4).map(n => clamp(+n, 0, 255));
+    return { rgb: { r, g, b }, a: css[4] === undefined ? 1 : clamp(+css[4] || 0, 0, 1) };
+  }
   let h = (hex || '').trim().replace(/^#/, '');
   if (h.length === 3) h = h.split('').map(c => c + c).join('');
   if (h.length === 4) h = h.split('').map(c => c + c).join('');

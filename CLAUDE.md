@@ -882,6 +882,11 @@ actions whose target changed elsewhere until the control reaches it (`TakeoverPe
 hint); `PanelTestService` swallows all actions of a device under test; a button with *Hold* actions is decided on
 release or after `Save.holdInterval`.
 
+**The settings page saves by itself** (`pages/settings/autosave.ts`): a click or drag after a pause, typed text only when the field is left, as
+half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the
+setting's name: a change of another setting closes the undo step. `OverlayLookMigration` gives an overlay with the look of 2.6 and older, colors
+and shape apart, the current default; a new default needs its predecessor there.
+
 **Undo / backups (`profile/SaveService`):** every write keeps the previous file text on an in-memory undo stack
 (30 steps), except a write that only changed `currentProfileName`; undo, redo and backup restore all swap the whole
 `Save` and re-fire `DeviceConnectedEvent` for connected devices so each is rebuilt on its new `DeviceSave`.
@@ -1175,7 +1180,7 @@ process). Through XWayland it works on GNOME, Plasma 6 and sway, over full-scree
 place themselves, which Wayland's own may not; KWin 5 on Wayland gives it the clicks meant for what lies under it, so it isn't
 used there. The macOS one is an AppKit window, used only on the process's
 first thread: `util/tray/mac/MacMainThread` hands it work through the main dispatch queue, which the menu bar icon's event loop
-serves, so there is no overlay without that icon. A Retina screen has two pixels to a point: a surface asks for
+serves, so there is no overlay without that icon. A Retina screen has two pixels to a point, and X11 measures in pixels whatever scaling the desktop has (`X11Client.scale`, from `Xft.dpi`): a surface asks for
 `frame.picture(scale)`, and the renderer keeps measuring in units. `MacOverlayDesktopTest` (`-Dpcpanel.overlaytest=true`, in the
 macOS native tests workflow) shows the real overlay on a Mac's desktop and looks at the screen. `Canvas` is `GdiCanvas` on Windows (**GDI+** over JNA, `util/gdiplus/`, shared with the picker window) and
 `PaintedCanvas` elsewhere (plain Java, `Painter`; text from Pango through `util/pango/PangoText` on Linux and from CoreText through `util/coretext/CoreText` on macOS); `SystemCanvas` picks. Hold a

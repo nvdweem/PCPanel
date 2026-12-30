@@ -6,7 +6,7 @@ import { IconComponent, SpinnerComponent, ToastService, ToggleComponent } from '
 import { copyText } from '../../services/copy-text';
 
 /**
- * Settings → Agents (MCP): the switch, saved with the page's Save button, the agents PCPanel can connect to with a click,
+ * Settings → Agents (MCP): the switch, which the page saves, the agents PCPanel can connect to with a click,
  * and the agents the user let in, both applied at once.
  */
 @Component({

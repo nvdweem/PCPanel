@@ -25,16 +25,6 @@
         </a>
       }
     </nav>
-
-    <span class="spacer"></span>
-
-    <button class="pc-btn primary save-btn" (click)="save()" [disabled]="saving() || !s || !dirty()">
-      @if (saving()) {
-        <pc-spinner [size]="13" [thickness]="2"></pc-spinner> Saving…
-      } @else {
-        Save
-      }
-    </button>
   </aside>
 
   <!-- ── Right content ──────────────────────────────────────────────────────── -->
@@ -481,7 +471,7 @@
             <div class="pc-field">
               <div class="pc-field-label">Password</div>
               <input class="pc-field-input" type="password" [value]="secretValue(s.obsPassword)"
-                     [placeholder]="secretPlaceholder(s.obsPassword, '', obsMoved(s))"
+                     [placeholder]="secretPlaceholder(s.obsPassword, '', obsMoved(s), 'obs')"
                      (input)="patch('obsPassword', $any($event.target).value)">
             </div>
           </div>
@@ -759,13 +749,13 @@
               <div class="pc-field">
                 <div class="pc-field-label">Username</div>
                 <input class="pc-field-input" type="text" [value]="secretValue(s.mqtt.username)"
-                       [placeholder]="secretPlaceholder(s.mqtt.username, '', mqttMoved(s))"
+                       [placeholder]="secretPlaceholder(s.mqtt.username, '', mqttMoved(s), 'mqtt')"
                        (input)="patchMqtt('username', $any($event.target).value)">
               </div>
               <div class="pc-field">
                 <div class="pc-field-label">Password</div>
                 <input class="pc-field-input" type="password" [value]="secretValue(s.mqtt.password)"
-                       [placeholder]="secretPlaceholder(s.mqtt.password, '', mqttMoved(s))"
+                       [placeholder]="secretPlaceholder(s.mqtt.password, '', mqttMoved(s), 'mqtt')"
                        (input)="patchMqtt('password', $any($event.target).value)">
               </div>
             </div>
@@ -848,7 +838,7 @@
                 </div>
                 <div class="pc-field">
                   <div class="pc-field-label">Access token</div>
-                  <input class="pc-field-input mono" type="password" [placeholder]="secretPlaceholder(srv.token, 'long-lived access token', haMoved(srv))"
+                  <input class="pc-field-input mono" type="password" [placeholder]="secretPlaceholder(srv.token, 'long-lived access token', haMoved(srv), srv.id)"
                          [value]="secretValue(srv.token)" (input)="patchHaServer($index, 'token', $any($event.target).value)">
                 </div>
               </div>
@@ -882,7 +872,7 @@
             </div>
           </div>
           <p class="page-sub">Create a long-lived access token in Home Assistant under your profile →
-            Security → Long-lived access tokens. Connection status updates after you save.</p>
+            Security → Long-lived access tokens.</p>
         }
 
         <!-- ── SONAR ───────────────────────────────────────────────────────── -->
@@ -1091,8 +1081,8 @@
                              (valueChange)="patch('overlayBarCornerRounding', $event)" (changeEnd)="patch('overlayBarCornerRounding', $event)"></pc-slider>
                 </div>
                 <div class="slider-row">
-                  <div class="sr-head"><span class="sr-label">Knob size</span><span class="sr-val mono">{{ (s.overlayKnobSize ?? 24) === 0 ? 'off' : (s.overlayKnobSize ?? 24) + 'px' }}</span></div>
-                  <pc-slider [value]="s.overlayKnobSize ?? 24" [min]="0" [max]="60" [disabled]="!overlayStylingSupported()"
+                  <div class="sr-head"><span class="sr-label">Knob size</span><span class="sr-val mono">{{ (s.overlayKnobSize ?? 20) === 0 ? 'off' : (s.overlayKnobSize ?? 20) + 'px' }}</span></div>
+                  <pc-slider [value]="s.overlayKnobSize ?? 20" [min]="0" [max]="60" [disabled]="!overlayStylingSupported()"
                              (valueChange)="patch('overlayKnobSize', $event)" (changeEnd)="patch('overlayKnobSize', $event)"></pc-slider>
                 </div>
               </div>
@@ -1121,7 +1111,7 @@
                   <pc-slider [value]="s.overlayTakeoverMarkerRounding ?? 0" [min]="0" [max]="10" [disabled]="!overlayStylingSupported() || !(s.softTakeoverKnobs || s.softTakeoverSliders) || (s.overlayTakeoverMarkerWidth ?? 3) === 0"
                              (valueChange)="patch('overlayTakeoverMarkerRounding', $event)" (changeEnd)="patch('overlayTakeoverMarkerRounding', $event)"></pc-slider>
                 </div>
-                <pc-color-picker label="Marker color" [value]="s.overlayTakeoverMarkerColor ?? 'rgb(255, 128, 0)'"
+                <pc-color-picker label="Marker color" [value]="s.overlayTakeoverMarkerColor ?? 'rgb(255, 255, 255)'"
                                  [disabled]="!overlayStylingSupported() || !(s.softTakeoverKnobs || s.softTakeoverSliders) || (s.overlayTakeoverMarkerWidth ?? 3) === 0"
                                  (valueChange)="patch('overlayTakeoverMarkerColor', $event)"></pc-color-picker>
               </div>
@@ -1151,6 +1141,11 @@
                                  (valueChange)="patch('overlayBarBackgroundColor', $event)"></pc-color-picker>
               </div>
               <div class="pc-card pad stack" [class.disabled-block]="!overlayStylingSupported()">
+                <div class="slider-row">
+                  <div class="sr-head"><span class="sr-label">Background opacity</span><span class="sr-val mono">{{ overlayOpacity() }}%</span></div>
+                  <pc-slider [value]="overlayOpacity()" [min]="0" [max]="100" [disabled]="!overlayStylingSupported()"
+                             (valueChange)="setOverlayOpacity($event)" (changeEnd)="setOverlayOpacity($event)"></pc-slider>
+                </div>
                 <div class="row">
                   <div class="row-text"><div class="row-label">Bar follows control light</div><div class="row-sub">use the dial's current light color as the bar; falls back to the Bar color above when the light is off or animated</div></div>
                   <pc-toggle [value]="s.overlayBarFollowsLight" [disabled]="!overlayStylingSupported()" (valueChange)="patch('overlayBarFollowsLight', $event)"></pc-toggle>
@@ -1164,28 +1159,12 @@
               @if (!overlayStylingSupported()) {
                 <div class="pc-hint platform-note">KDE Plasma draws the overlay in its own style.</div>
               }
-              <div class="preview-pane">
-                <div class="preview-pane-label">Saved</div>
-                <div class="desktop" [class.disabled-block]="!overlayStylingSupported()">
-                  @if (savedOverlayPreview.url(); as url) {
-                    <img class="ov-img" [src]="url" [style]="savedOverlayPreviewStyle()" alt="saved overlay preview" />
-                  } @else if (overlayStylingSupported()) {
-                    <div class="pc-hint preview-loading">Rendering preview…</div>
-                  }
-                </div>
-              </div>
-              <div class="preview-pane">
-                <div class="preview-pane-label">
-                  Edited
-                  @if (mainDirty()) { <span class="preview-pane-badge">unsaved</span> }
-                </div>
-                <div class="desktop" [class.disabled-block]="!overlayStylingSupported()">
-                  @if (editedOverlayPreview.url(); as url) {
-                    <img class="ov-img" [src]="url" [style]="editedOverlayPreviewStyle()" alt="edited overlay preview" />
-                  } @else if (overlayStylingSupported()) {
-                    <div class="pc-hint preview-loading">Rendering preview…</div>
-                  }
-                </div>
+              <div class="desktop" [class.disabled-block]="!overlayStylingSupported()">
+                @if (overlayPreview.url(); as url) {
+                  <img class="ov-img" [src]="url" [style]="overlayPreviewStyle()" alt="overlay preview" />
+                } @else if (overlayStylingSupported()) {
+                  <div class="pc-hint preview-loading">Rendering preview…</div>
+                }
               </div>
             </div>
           </div>
@@ -1294,17 +1273,6 @@
       }
     }
   </main>
-
-  <pc-modal [open]="confirmLeaveOpen()" heading="Unsaved changes" [width]="440" (dismiss)="stayHere()">
-    <div class="leave-body">
-      <p class="leave-msg">You have unsaved changes. What would you like to do?</p>
-      <div class="leave-actions">
-        <button class="pc-btn ghost" (click)="stayHere()">Stay here</button>
-        <button class="pc-btn danger" (click)="leaveWithoutSaving()">Proceed without saving</button>
-        <button class="pc-btn primary" [disabled]="saving()" (click)="saveAndLeave()">Save &amp; proceed</button>
-      </div>
-    </div>
-  </pc-modal>
 
   <pc-modal [open]="curvePendingDelete() !== null" heading="Delete curve?" [width]="440"
             (dismiss)="curvePendingDelete.set(null)">

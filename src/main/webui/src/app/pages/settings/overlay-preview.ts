@@ -22,7 +22,7 @@ export class OverlayPreviewRenderer {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.request?.unsubscribe();
-      this.request = this.http.post('/api/overlay/preview', s, { responseType: 'blob' }).subscribe({
+      this.request = this.http.post(`/api/overlay/preview?scale=${window.devicePixelRatio}`, s, { responseType: 'blob' }).subscribe({
         next: blob => this.setUrl(blob.size ? URL.createObjectURL(blob) : null),
         error: () => this.setUrl(null),
       });
@@ -42,11 +42,11 @@ export class OverlayPreviewRenderer {
   }
 }
 
-/** Position a preview image inside its mock desktop per overlayPosition + (scaled) edge padding. */
+/** Places a preview image inside its mock desktop as the overlay sits on the screen, at its real size. */
 export function overlayPreviewStyle(s: SettingsDto | null | undefined): Record<string, string> {
   const pos = s?.overlayPosition ?? 'bottomRight';
-  const pad = Math.max(6, Math.min(36, Math.round((s?.overlayPadding ?? 16) * 0.6))) + 'px';
-  const st: Record<string, string> = {};
+  const pad = (s?.overlayPadding ?? 10) + 'px';
+  const st: Record<string, string> = { width: Math.max(120, Math.min(800, s?.overlayWidth ?? 340)) + 'px' };
   const tf: string[] = [];
   if (pos.startsWith('top')) st['top'] = pad;
   else if (pos.startsWith('bottom')) st['bottom'] = pad;

@@ -24,6 +24,11 @@ export class SettingsService {
     });
   }
 
+  /** The settings as the server has them now. */
+  read(): Observable<SettingsDto> {
+    return this.http.get<SettingsDto>(this.base);
+  }
+
   updateSettings(settings: SettingsDto): Observable<void> {
     return this.http.put<void>(this.base, settings);
   }

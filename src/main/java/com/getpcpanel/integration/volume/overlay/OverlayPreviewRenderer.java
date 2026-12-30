@@ -8,6 +8,7 @@ import com.getpcpanel.profile.Save;
 import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.PngEncoder;
 import com.getpcpanel.util.image.SystemCanvas;
+import com.sun.jna.Platform;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -21,9 +22,9 @@ public final class OverlayPreviewRenderer {
     private OverlayPreviewRenderer() {
     }
 
-    /** Null when it can't be drawn. */
+    /** With {@code scale} pixels to a unit, for a screen that shows it that way; null when it can't be drawn. */
     @Nullable
-    public static byte[] renderPng(Save save, int valuePercent, String name) {
+    public static byte[] renderPng(Save save, int valuePercent, String name, float scale) {
         try {
             var renderer = new OverlayRenderer();
             var h = renderer.setStyles(save);
@@ -36,7 +37,7 @@ public final class OverlayPreviewRenderer {
             }
             renderer.setIcon(sampleIcon(save.getOverlayIconSize()));
 
-            try (var canvas = SystemCanvas.create(w, h)) {
+            try (var canvas = SystemCanvas.create(w, h, Platform.isWindows() ? 1 : Math.clamp(scale, 1, 4))) {
                 renderer.render(canvas);
                 return PngEncoder.encode(canvas.toImage());
             }

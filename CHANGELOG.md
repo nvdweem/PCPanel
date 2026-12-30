@@ -63,6 +63,9 @@
 - **Shorter names by themselves**: the overlay, a display and `{{ name }}` now all give a dial the same short name, that of what it controls: *Spotify* instead of `[Spotify.exe]`, *Headphones* instead of *Specific*, *Music* instead of *Music — Wave Link*, *Desk lamp* instead of *HA: action: light.turn_on*. A text of your own with `{{ name }}` in it changes along.
 - An integration connects within seconds of its app coming to the front (OBS, Wave Link, Discord, SteelSeries Sonar), and the sidebar, the settings and the list of actions follow each connection as it comes and goes.
 - The sidebar's *Integrations* list also shows Discord, Home Assistant, SteelSeries Sonar and Stream Deck while they are switched on, and *Agents (MCP)*, with whether an agent is connected.
+- **Settings are saved as you change them**, without a Save button: a switch or slider right away, and what you type once you leave the field. The undo arrow at the top takes a change back, one setting at a time.
+- **A new look for the overlay**: dark and well readable on any background, with an amber bar. An overlay whose look you never changed gets it by itself; colors and sizes you chose stay. *Settings → Overlay* has a **Background opacity** slider, one preview that shows the overlay at its real size, and color pickers that open on the color in use.
+- (Linux) The overlay grows with the scaling of your desktop, so at 125% it is as large as in the preview.
 - The overlay stays clear of the taskbar, so one at the bottom of the screen now sits just above it; on macOS and Linux it stays clear of the menu bar, the Dock and panels too.
 - The overlay shows just what a button did, without a bar at 0%, when the button set no level.
 - The start page keeps the device you picked when the page reloads.

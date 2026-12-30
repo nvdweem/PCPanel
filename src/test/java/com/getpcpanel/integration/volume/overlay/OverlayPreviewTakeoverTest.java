@@ -18,7 +18,7 @@ class OverlayPreviewTakeoverTest {
         save.setSoftTakeoverSliders(softTakeover);
         save.setOverlayTakeoverMarkerWidth(4);
         save.setOverlayTakeoverMarkerColor("#00FF00");
-        var png = OverlayPreviewRenderer.renderPng(save, 65, "Microsoft Edge");
+        var png = OverlayPreviewRenderer.renderPng(save, 65, "Microsoft Edge", 1);
         assertNotNull(png);
         var image = PngDecoder.decode(png);
         assertNotNull(image);

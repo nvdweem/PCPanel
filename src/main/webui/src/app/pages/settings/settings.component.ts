@@ -35,7 +35,10 @@ import { COMMAND_BY_TYPE, CommandDef } from '../../features/commands/command-cat
 import { CurveEditorComponent } from '../../features/curves/curve-editor.component';
 import { CurveGraphComponent } from '../../features/curves/curve-graph.component';
 import { BUILT_IN_DEFAULTS, isBuiltIn } from '../../features/curves/curve.util';
+import { Autosave } from './autosave';
 import { OverlayPreviewRenderer, overlayPreviewStyle } from './overlay-preview';
+import { parseHex, rgbToHex } from '../../ui/color-picker/color-utils';
+import { ConfirmService } from '../../ui/confirm/confirm.service';
 import { PanelTestComponent } from '../../features/panel-test/panel-test.component';
 import { AgentSettingsComponent } from '../../features/agents/agent-settings.component';
 import { safeResource } from '../../services/safe-resource';
@@ -48,6 +51,9 @@ const SONAR_MIN_RATE = 6;
 const SONAR_MAX_RATE = 25;
 /** Above this rate the Update rate row warns about SteelSeries GG's CPU use. */
 const SONAR_HIGH_CPU_RATE = 20;
+
+/** Tabs whose settings change nothing about a connection. */
+const NO_INTEGRATION: TabId[] = ['general', 'curves', 'focusoverride', 'overlay', 'debug'];
 
 type TabId = 'general' | 'curves' | 'focusoverride' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'streamdeck' | 'agents' | 'overlay' | 'debug';
 interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter' | 'wavelink'; supported?: boolean; }
@@ -76,6 +82,7 @@ export class SettingsComponent {
   private readonly integrations = inject(IntegrationDataService);
   private readonly integrationSetup = inject(IntegrationSetupService);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
   private readonly report = inject(ReportService);
   private readonly http = inject(HttpClient);
   readonly platform = inject(PlatformService);
@@ -122,9 +129,13 @@ export class SettingsComponent {
     return v === this.SECRET_MASK;
   }
 
+  /** Servers ('obs', 'mqtt' or a Home Assistant server's id) whose secret was dropped as their address changed. */
+  private readonly addressMoved = signal<ReadonlySet<string>>(new Set());
+
   /** Placeholder for a secret input: a "configured" hint when a value is stored, else the given default. A stored
    *  secret is dropped when its server's address changes ({@code moved}), so it has to be typed again. */
-  secretPlaceholder(v: string | null | undefined, fallback = '', moved = false): string {
+  secretPlaceholder(v: string | null | undefined, fallback = '', moved = false, server?: string): string {
+    if (!v && server && this.addressMoved().has(server)) return 'Enter again for the new address';
     if (!this.secretConfigured(v)) return fallback;
     return moved ? 'Enter again for the new address' : 'Saved — leave blank to keep';
   }
@@ -145,6 +156,15 @@ export class SettingsComponent {
     return !!saved && !sameAddress(server.url, saved.url);
   }
 
+  /** The servers in {@code dto} that lose their stored secret when it is saved. */
+  private secretsLeftBehind(dto: SettingsDto): string[] {
+    return [
+      ...(this.obsMoved(dto) && this.secretConfigured(dto.obsPassword) ? ['obs'] : []),
+      ...(this.mqttMoved(dto) && (this.secretConfigured(dto.mqtt.username) || this.secretConfigured(dto.mqtt.password)) ? ['mqtt'] : []),
+      ...(dto.homeAssistantServers ?? []).filter(o => this.haMoved(o) && this.secretConfigured(o.token)).map(o => o.id!),
+    ];
+  }
+
   /** Replace any still-masked secret with '' so we never round-trip the mask as if it were a new value
    *  (the backend treats blank as "keep the stored secret", identical to sending the mask). */
   private stripSecretMask(v: string | null | undefined): string {
@@ -154,8 +174,6 @@ export class SettingsComponent {
   /** The tab in the url: /settings/obs. */
   readonly tab = input<string>();
   readonly activeTab = computed<TabId>(() => this.allTabs.find(t => t.id === this.tab())?.id ?? 'general');
-  readonly saving = signal(false);
-  readonly confirmLeaveOpen = signal(false);
 
   readonly quitConfirmOpen = signal(false);
   /** Drives the Quit button and the post-shutdown overlay: idle → quitting → stopped. */
@@ -165,15 +183,13 @@ export class SettingsComponent {
   readonly local = signal<SettingsDto | null>(null);
   /** Unsaved edits in {@link local}. */
   readonly mainDirty = signal(false);
-  /** Unsaved edits anywhere on this page; Save saves them all. */
+  /** Edits anywhere on this page that aren't saved yet. */
   readonly dirty = computed(() => this.mainDirty() || this.wavelinkDirty() || this.sonarDirty() || this.discordDirty() || this.agents.dirty());
 
-  /**
-   * Backend-rendered overlay previews (the real renderer → PNG): the saved settings next to the local,
-   * possibly unsaved, edits so a style change can be compared against what is currently in effect.
-   */
-  readonly savedOverlayPreview = new OverlayPreviewRenderer(this.http);
-  readonly editedOverlayPreview = new OverlayPreviewRenderer(this.http);
+  private readonly autosave = new Autosave({ dirty: () => this.dirty(), save: () => this.save(), checkpoint: () => this.history.checkpoint() });
+
+  /** The overlay as it shows on the screen, drawn by the backend's own renderer. */
+  readonly overlayPreview = new OverlayPreviewRenderer(this.http);
 
   // OSC add-form fields
   readonly oscHost = signal('');
@@ -294,8 +310,13 @@ export class SettingsComponent {
     return [this.platform.os() === 'linux' ? { value: '', label: 'Default' } : { value: '', label: 'Default (Segoe UI)', font: 'Segoe UI' }, ...fonts.map(f => ({ value: f, label: f, font: f }))];
   });
 
-  readonly savedOverlayPreviewStyle = computed(() => overlayPreviewStyle(this.settings.value()));
-  readonly editedOverlayPreviewStyle = computed(() => overlayPreviewStyle(this.local()));
+  readonly overlayPreviewStyle = computed(() => overlayPreviewStyle(this.local()));
+
+  /** How solid the overlay's background is, in percent: the alpha of its color. */
+  readonly overlayOpacity = computed(() => Math.round(parseHex(this.local()?.overlayBackgroundColor ?? '').a * 100));
+  setOverlayOpacity(percent: number): void {
+    this.patch('overlayBackgroundColor', rgbToHex(parseHex(this.local()?.overlayBackgroundColor ?? '').rgb, percent / 100));
+  }
 
   constructor() {
     // Seed the editable copy the first time real settings arrive, or whenever the
@@ -313,9 +334,23 @@ export class SettingsComponent {
     effect(() => {
       if (!this.history.applied()) return;
       untracked(() => {
+        if (!this.dirty()) this.autosave.reset();
+        this.addressMoved.set(new Set());
         if (!this.mainDirty()) this.settings.reload();
+        [this.wavelinkSettings, this.sonarSettings, this.discordSettings].forEach(r => r.reload());
         this.backups.reload();
       });
+    });
+
+    // An undo saves the edit in progress first, so that is what it takes back.
+    inject(DestroyRef).onDestroy(this.history.registerPending(async () => {
+      const edited = this.dirty();
+      return await this.autosave.flush() && edited;
+    }));
+
+    // The agents' switch is set on their own part of the page.
+    effect(() => {
+      if (this.agents.dirty()) untracked(() => this.autosave.edit('agents'));
     });
 
     // An integration was switched in the welcome or update dialog, shown over this page.
@@ -336,17 +371,13 @@ export class SettingsComponent {
       });
     });
 
-    // Live overlay previews: render the real overlay on the backend, debounced so dragging a slider
-    // doesn't fire a request per tick. Guarantees the previews can't drift from what the on-screen
-    // overlay actually draws. The saved pane only re-renders when the server snapshot changes.
+    // Live overlay preview: render the real overlay on the backend, debounced so dragging a slider
+    // doesn't fire a request per tick. Guarantees the preview can't drift from what the on-screen
+    // overlay actually draws.
     const overlayPreviewActive = computed(() => this.activeTab() === 'overlay' && this.overlayStylingSupported());
     effect(() => {
-      const s = this.settings.value();
-      if (s && overlayPreviewActive()) untracked(() => this.savedOverlayPreview.schedule(s));
-    });
-    effect(() => {
       const s = this.local();
-      if (s && overlayPreviewActive()) untracked(() => this.editedOverlayPreview.schedule(s));
+      if (s && overlayPreviewActive()) untracked(() => this.overlayPreview.schedule(s));
     });
     // The backend finds Sonar on a one-second poll, so while its tab is open the status is re-read every
     // couple of seconds: switching Sonar on, or starting and stopping GG, shows up without leaving the tab.
@@ -376,8 +407,7 @@ export class SettingsComponent {
       onCleanup(() => clearInterval(timer));
     });
     inject(DestroyRef).onDestroy(() => {
-      this.savedOverlayPreview.dispose();
-      this.editedOverlayPreview.dispose();
+      this.overlayPreview.dispose();
       stopSonarRefresh();
     });
   }
@@ -385,10 +415,20 @@ export class SettingsComponent {
   /** What this desktop can't detect (screens off, locking, notifications), shown next to the options that rely on it. */
   readonly limits = safeResource(httpResource<PlatformLimitsDto>(() => '/api/platform/limits'));
 
-  /** Browser refresh / tab close: warn if there are unsaved edits (leaving for another page asks through canLeave()). */
+  @HostListener('input', ['$event.target'])
+  onTyping(field: EventTarget | null): void {
+    if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type !== 'range')) this.autosave.typed();
+  }
+
+  @HostListener('change')
+  @HostListener('focusout')
+  onTypingDone(): void { this.autosave.typingDone(); }
+
+  /** Browser refresh / tab close: save what is left, and warn as that may not make it (leaving for another page asks through canLeave()). */
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(e: BeforeUnloadEvent): void {
     if (this.dirty()) {
+      void this.autosave.flush();
       e.preventDefault();
       e.returnValue = '';
     }
@@ -437,11 +477,16 @@ export class SettingsComponent {
   }
 
   // ── generic field updates (immutable) ───────────────────────────────────────
+  private change(setting: string, next: SettingsDto): void {
+    this.autosave.edit(setting);
+    this.local.set(next);
+    this.mainDirty.set(true);
+  }
+
   patch<K extends keyof SettingsDto>(key: K, value: SettingsDto[K]): void {
     const cur = this.local();
     if (!cur) return;
-    this.local.set({ ...cur, [key]: value });
-    this.mainDirty.set(true);
+    this.change(key, { ...cur, [key]: value });
   }
 
   /** Coerce a raw input string to a number, falling back to a default. */
@@ -462,8 +507,7 @@ export class SettingsComponent {
   patchMqtt<K extends keyof SettingsDto['mqtt']>(key: K, value: SettingsDto['mqtt'][K]): void {
     const cur = this.local();
     if (!cur) return;
-    this.local.set({ ...cur, mqtt: { ...cur.mqtt, [key]: value } });
-    this.mainDirty.set(true);
+    this.change(`mqtt.${key}`, { ...cur, mqtt: { ...cur.mqtt, [key]: value } });
   }
 
   patchMqttNum<K extends keyof SettingsDto['mqtt']>(key: K, raw: string, fallback = 0): void {
@@ -475,11 +519,10 @@ export class SettingsComponent {
   ): void {
     const cur = this.local();
     if (!cur) return;
-    this.local.set({
+    this.change(`mqtt.homeAssistant.${key}`, {
       ...cur,
       mqtt: { ...cur.mqtt, homeAssistant: { ...cur.mqtt.homeAssistant, [key]: value } },
     });
-    this.mainDirty.set(true);
   }
 
   // ── OSC send targets ────────────────────────────────────────────────────────
@@ -489,8 +532,7 @@ export class SettingsComponent {
     const host = this.oscHost().trim();
     const port = this.num(this.oscPort());
     if (!host || port <= 0) return;
-    this.local.set({ ...cur, oscConnections: [...(cur.oscConnections ?? []), { host, port }] });
-    this.mainDirty.set(true);
+    this.change('oscConnections', { ...cur, oscConnections: [...(cur.oscConnections ?? []), { host, port }] });
     this.oscHost.set('');
     this.oscPort.set('');
   }
@@ -498,8 +540,7 @@ export class SettingsComponent {
   removeOscTarget(i: number): void {
     const cur = this.local();
     if (!cur) return;
-    this.local.set({ ...cur, oscConnections: (cur.oscConnections ?? []).filter((_, k) => k !== i) });
-    this.mainDirty.set(true);
+    this.change('oscConnections', { ...cur, oscConnections: (cur.oscConnections ?? []).filter((_, k) => k !== i) });
   }
 
   // ── Home Assistant servers ───────────────────────────────────────────────────
@@ -515,8 +556,7 @@ export class SettingsComponent {
     const url = this.haUrl().trim();
     if (!name || !url) return;
     const server = { id: this.newServerId(), name, url, token: this.haToken().trim(), enabled: true };
-    this.local.set({ ...cur, homeAssistantServers: [...(cur.homeAssistantServers ?? []), server] });
-    this.mainDirty.set(true);
+    this.change('homeAssistantServers', { ...cur, homeAssistantServers: [...(cur.homeAssistantServers ?? []), server] });
     this.haName.set('');
     this.haUrl.set('');
     this.haToken.set('');
@@ -538,16 +578,14 @@ export class SettingsComponent {
   removeHaServer(i: number): void {
     const cur = this.local();
     if (!cur) return;
-    this.local.set({ ...cur, homeAssistantServers: (cur.homeAssistantServers ?? []).filter((_, k) => k !== i) });
-    this.mainDirty.set(true);
+    this.change('homeAssistantServers', { ...cur, homeAssistantServers: (cur.homeAssistantServers ?? []).filter((_, k) => k !== i) });
   }
 
   patchHaServer<K extends 'name' | 'url' | 'token' | 'enabled'>(i: number, key: K, value: HomeAssistantServer[K]): void {
     const cur = this.local();
     if (!cur) return;
     const list = (cur.homeAssistantServers ?? []).map((s, k) => (k === i ? { ...s, [key]: value } : s));
-    this.local.set({ ...cur, homeAssistantServers: list });
-    this.mainDirty.set(true);
+    this.change(`homeAssistantServers.${i}.${key}`, { ...cur, homeAssistantServers: list });
   }
 
   /** Live connection state for a saved server, from the status endpoint (null while unsaved/unknown). */
@@ -556,26 +594,34 @@ export class SettingsComponent {
   }
 
   // ── Wave Link settings ──────────────────────────────────────────────────────
-  patchWavelink(patch: Partial<WaveLinkSettings>): void { this.wavelinkEdits.update(edits => ({ ...edits, ...patch })); }
+  patchWavelink(patch: Partial<WaveLinkSettings>): void {
+    this.autosave.edit(`wavelink.${Object.keys(patch)}`);
+    this.wavelinkEdits.update(edits => ({ ...edits, ...patch }));
+  }
   setWavelinkControlledPercent(pct: number): void {
     this.patchWavelink({ controlledVolumePercent: Math.max(0, Math.min(100, Math.round(pct || 0))) });
   }
 
   private async saveWavelink(): Promise<void> {
     const next = this.wavelink();
+    const edits = this.wavelinkEdits();
     await firstValueFrom(this.http.put<void>('/api/settings/wavelink', next));
     this.wavelinkSettings.set(next);
-    this.wavelinkEdits.set({});
+    this.wavelinkEdits.update(now => now === edits ? {} : now);
   }
 
   // ── Sonar settings ──────────────────────────────────────────────────────────
-  patchSonar(patch: Partial<SonarSettings>): void { this.sonarEdits.update(edits => ({ ...edits, ...patch })); }
+  patchSonar(patch: Partial<SonarSettings>): void {
+    this.autosave.edit(`sonar.${Object.keys(patch)}`);
+    this.sonarEdits.update(edits => ({ ...edits, ...patch }));
+  }
 
   private async saveSonar(): Promise<void> {
     const next = this.sonar();
+    const edits = this.sonarEdits();
     await firstValueFrom(this.http.put<void>('/api/settings/sonar', next));
     this.sonarSettings.set(next);
-    this.sonarEdits.set({});
+    this.sonarEdits.update(now => now === edits ? {} : now);
   }
 
   /** User-facing name for a Sonar mode id ('stream'/'classic' as reported by the status endpoint). */
@@ -587,6 +633,7 @@ export class SettingsComponent {
   patchDiscord<K extends keyof DiscordSettings>(key: K, value: DiscordSettings[K]): void {
     const cur = this.discordDraft();
     if (!cur) return;
+    this.autosave.edit(`discord.${key}`);
     this.discordDraft.set({ ...cur, [key]: value });
     this.discordDirty.set(true);
   }
@@ -595,6 +642,7 @@ export class SettingsComponent {
     const dto = this.discordDraft();
     if (!dto) return;
     await firstValueFrom(this.http.put<void>('/api/settings/discord', { ...dto, clientSecret: this.stripSecretMask(dto.clientSecret) }));
+    if (this.discordDraft() !== dto) return; // changed meanwhile
     this.discordDirty.set(false);
     this.discordSettings.reload();
   }
@@ -603,7 +651,9 @@ export class SettingsComponent {
    * Persist the credentials and start the authorize flow. The backend returns immediately (the flow waits
    * for you to approve a consent popup inside Discord), so we poll the status until it reports authenticated.
    */
-  authorizeDiscord(): void {
+  async authorizeDiscord(): Promise<void> {
+    if (this.discordAuthorizing()) return;
+    await this.autosave.flush();
     const cur = this.discordDraft();
     if (!cur || this.discordAuthorizing()) return;
     // Authorizing implies enabling — persisting the token fires a settings event, and leaving Discord
@@ -901,26 +951,29 @@ export class SettingsComponent {
   }
 
   private async saveMain(dto: SettingsDto): Promise<void> {
+    const moved = this.secretsLeftBehind(dto);
     await firstValueFrom(this.settingsService.updateSettings(this.sanitizeSecrets(dto)));
+    if (moved.length) this.addressMoved.update(now => new Set([...now, ...moved]));
+    const saved = await firstValueFrom(this.settingsService.read()).catch(() => null);
+    if (this.local() !== dto) return; // changed meanwhile
     this.mainDirty.set(false);
-    this.settings.reload();
+    if (saved) this.settings.set(saved);
+    else this.settings.reload();
   }
 
   /** Saves what was changed, one part after the other; a part that fails keeps its edits, and those after it theirs. Tells whether all is saved. */
-  async save(): Promise<boolean> {
+  private async save(): Promise<boolean> {
     const dto = this.local();
-    if (!dto || this.saving()) return false;
-    this.saving.set(true);
-    const openedWindow = dto.appWindow && !this.settings.value()?.appWindow;
+    if (!dto) return false;
+    const openedWindow = this.mainDirty() && dto.appWindow && !this.settings.value()?.appWindow;
+    const integration = !NO_INTEGRATION.includes(this.activeTab());
     try {
       if (this.mainDirty()) await this.saveMain(dto);
       if (this.wavelinkDirty()) await this.saveWavelink();
       if (this.sonarDirty()) await this.saveSonar();
       if (this.discordDirty()) await this.saveDiscord();
       if (this.agents.dirty()) await this.agents.save();
-      this.history.checkpoint(); // a saved settings form is one undo step
       this.history.refreshSoon();
-      this.toast.show('Settings saved', { kind: 'success' });
       if (openedWindow) this.toast.show('PCPanel opened in its own window', { sub: 'You can close this tab.' });
       return true;
     } catch (e) {
@@ -929,48 +982,29 @@ export class SettingsComponent {
       this.toast.show('Could not save settings', { kind: 'error', sub: reason });
       return false;
     } finally {
-      this.saving.set(false);
-      this.integrations.reload();
+      if (integration) this.integrations.reload();
     }
   }
 
   // ── leave guard ──────────────────────────────────────────────────────────────
-  /** Continues, or calls off, the navigation waiting on the unsaved changes dialog. */
-  private answerLeave: ((leave: boolean) => void) | null = null;
-
-  canLeave(): boolean | Promise<boolean> {
+  async canLeave(): Promise<boolean> {
     if (!this.dirty()) return true;
-    this.answerLeave?.(false);
-    this.confirmLeaveOpen.set(true);
-    return new Promise(resolve => this.answerLeave = resolve);
-  }
-
-  private closeLeave(leave: boolean): void {
-    this.confirmLeaveOpen.set(false);
-    this.answerLeave?.(leave);
-    this.answerLeave = null;
+    if (await this.autosave.flush() && !this.dirty()) return true;
+    return this.confirm.ask({
+      title: 'Leave without saving?', message: 'Your last change could not be saved.', ok: 'Leave', cancel: 'Stay here', danger: true, stayDefault: true,
+    });
   }
 
   openReport(): void { this.report.open(); }
 
-  async saveAndLeave(): Promise<void> {
-    if (await this.save()) this.closeLeave(true);
-  }
-
-  leaveWithoutSaving(): void {
-    this.discardEdits();
-    this.closeLeave(true);
-  }
-
   private discardEdits(): void {
+    this.autosave.reset();
     this.mainDirty.set(false);
     this.wavelinkEdits.set({});
     this.sonarEdits.set({});
     this.discordDirty.set(false);
     this.agents.edit.set(null);
   }
-
-  stayHere(): void { this.closeLeave(false); }
 
   // ── quit ──────────────────────────────────────────────────────────────────────
   /** Ask the backend to shut down. The server stops right after replying, so a completed POST and a

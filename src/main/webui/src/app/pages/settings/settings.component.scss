@@ -22,7 +22,6 @@
 .tab-label { flex: 1; }
 
 .spacer { flex: 1; }
-.save-btn { width: 100%; justify-content: center; gap: 8px; margin-top: 10px; }
 
 /* ── Right content ──────────────────────────────────────────────────────────── */
 .content { flex: 1; padding: 30px 36px; overflow: auto; min-width: 0; }
@@ -98,6 +97,7 @@
 /* ── Overlay tab ───────────────────────────────────────────────────────────── */
 .overlay-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
 .overlay-controls { min-width: 0; }
+.color-grid + .pc-card { margin-top: 12px; }
 .overlay-preview-col { position: sticky; top: 0; }
 
 /* Position 3x3 grid */
@@ -155,8 +155,8 @@
 .desktop {
   position: relative; height: 280px; border-radius: var(--r-lg); overflow: hidden;
   border: 1px solid var(--line);
-  background-image: repeating-linear-gradient(
-    45deg, #0E0F12, #0E0F12 10px, #121419 10px, #121419 20px);
+  /* From dark to light, as the overlay shows over both. */
+  background-image: linear-gradient(115deg, #10131A, #3F5E7E 45%, #DCE5EE);
   display: flex; align-items: center; justify-content: center; padding: 22px;
 }
 .ov-card {
@@ -173,15 +173,7 @@
 .ov-bar-track { width: 100%; overflow: hidden; }
 .ov-bar-fill { height: 100%; }
 // Backend-rendered overlay preview (the real OverlayRenderer → PNG), positioned by overlayPreviewStyle().
-.ov-img { position: absolute; max-width: calc(100% - 24px); height: auto; box-shadow: var(--sh-pop); }
-// Saved vs. edited previews, stacked so each keeps the full column width.
-.preview-pane { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-.preview-pane .desktop { height: 220px; }
-.preview-pane-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text-soft); }
-.preview-pane-badge {
-  font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
-  border: 1px solid var(--accent); border-radius: 4px; padding: 1px 5px;
-}
+.ov-img { position: absolute; max-width: calc(100% - 24px); height: auto; }
 .preview-loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
 // Discord: Save + Connect & Authorize buttons side by side.
