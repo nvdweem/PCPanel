@@ -10,7 +10,7 @@ import {
   ColorPickerComponent, IconComponent, IconName, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, StatusDotComponent,
   ToastService, ToggleComponent,
 } from '../../ui';
-import { AlertTrigger, NotificationAlert, NotificationShow, OutputDefaultDto, OutputSetting, PlatformLimitsDto } from '../../models/generated/backend.types';
+import { AlertTrigger, CopiedLook, NotificationAlert, NotificationShow, OutputDefaultDto, OutputSetting, PlatformLimitsDto } from '../../models/generated/backend.types';
 import { DeviceStateService } from '../../services/device-state.service';
 import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { HistoryService } from '../../services/history.service';
@@ -26,6 +26,7 @@ import { ConditionCardComponent, ConditionKind, effectOf, NOTIFICATION_GROUP } f
 import { describeCondition, describeLevel, describeText, OWN_MUTED } from './describe-value';
 import { followed } from './followed-state';
 import { levelDefault } from './level-default';
+import { CopiedColor, LookClipboardService, NEW_COLOR, Pasted, pastedLook } from './look-clipboard.service';
 import { ShownLevel, ShowsLevelComponent } from './shows-level.component';
 import { ShowsTextComponent, TextFallback } from './shows-text.component';
 import { conditionOf, readCondition, startOf, WHEN_ROWS, WhenRow, withoutSigns } from './value-rows';
@@ -50,6 +51,7 @@ const DEFAULT_TURN_SECONDS = 2;
 const FLOW_MS = 800;
 const MUTED_COLOR = '#FF0000';
 const OTHERWISE = 'otherwise';
+const PASTE = 'clipboard';
 
 const TRIGGER_WORDS: Partial<Record<AlertTrigger, string>> = {
   NOTIFICATION: 'Shows a notification', TASKBAR_FLASH: 'Flashes in the taskbar', WINDOW_TITLE: 'Window title contains', MIC_IN_USE: 'Uses the microphone',
@@ -105,6 +107,9 @@ export class ControlConditionsComponent {
   /** What a display is about without a text: "Fader". */
   readonly nameOf = input<string>('');
   readonly settingChange = output<Partial<OutputSetting>>();
+  /** For a color: it by itself as it is copied, and a copied one for this control. */
+  readonly ownColor = input<CopiedColor | null>(null);
+  readonly colorPaste = output<CopiedColor>();
 
   readonly limits = safeResource(httpResource<PlatformLimitsDto>(() => '/api/platform/limits'));
   private readonly snap = this.state.snapshotFor(this.serial);
@@ -470,16 +475,70 @@ export class ControlConditionsComponent {
     const mic = row.trigger === 'MIC_IN_USE';
     const blinks = !!row.trigger && !(mic && this.kind() !== 'onoff');
     const alert: NotificationAlert = {
-      id, color: mic ? '#FF1A1A' : '#8A5CFF', effect: blinks ? 'BLINK' : 'STEADY', blink: blinks, disabled: false, stopAfterSeconds: 0, ...about(row),
+      id, color: mic ? '#FF1A1A' : NEW_COLOR, effect: blinks ? 'BLINK' : 'STEADY', blink: blinks, disabled: false, stopAfterSeconds: 0, ...about(row),
     };
     this.startWriting.set(row.form.kind === 'own' && !row.trigger ? id : null);
-    this.step(v => {
-      // a new line goes on top of what it would otherwise be hidden by: "Is muted"
-      const list = v[block];
-      const muted = list.findIndex(isMuted);
-      return { ...v, [block]: muted < 0 ? [...list, alert] : [...list.slice(0, muted), alert, ...list.slice(muted)] };
-    });
+    this.step(v => ({ ...v, [block]: withLines(v[block], [alert]) }));
     this.expanded.set(id);
+  }
+
+  // ── copy and paste ────────────────────────────────────────────────────────
+  private readonly clipboard = inject(LookClipboardService);
+  private readonly copied = signal<CopiedLook | null>(null);
+
+  /** The control has something to copy: over a light for the whole panel only its notifications. */
+  readonly copyable = computed(() => !this.notificationsOnly() || this.shown('every').length + this.shown('own').length > 0);
+
+  copyLine(a: NotificationAlert): void { this.copy([a], false, this.title(a)); }
+  copyOtherwise(): void { this.copy([], true, `Otherwise — ${this.otherwiseTitle()}`); }
+  copyAll(): void { this.copy([...this.shown('every'), ...this.shown('own')], !this.notificationsOnly(), 'everything it shows'); }
+
+  private copy(lines: NotificationAlert[], otherwise: boolean, what: string): void {
+    const look: CopiedLook = {
+      kind: this.kind(), lines,
+      ...(!otherwise ? {} : this.kind() === 'color' ? this.ownColor() ?? {} : { output: this.setting() }),
+    };
+    this.clipboard.copy(look).subscribe({
+      next: () => this.toast.show(`Copied ${what}`, { sub: 'add condition or add notification → From clipboard', kind: 'success' }),
+      error: () => this.toast.show('Could not copy', { kind: 'error' }),
+    });
+  }
+
+  readClipboard(): void {
+    this.clipboard.read().subscribe({ next: look => this.copied.set(look), error: () => this.copied.set(null) });
+  }
+
+  private fitting(block: Block): Pasted | null {
+    const look = this.copied();
+    return look && pastedLook(look, { kind: this.kind(), own: block === 'own', notificationsOnly: this.notificationsOnly(), hasMuted: this.hasMuted() });
+  }
+
+  /** What was copied, on top of the list a block adds from. */
+  readonly pasteRows = computed<Record<Block, ListRow[]>>(() => ({ own: this.pasteRow('own'), every: this.pasteRow('every') }));
+  private pasteRow(block: Block): ListRow[] {
+    const p = this.fitting(block);
+    const look = this.copied();
+    const parts = p ? [...p.lines.map(a => this.title(a)), ...(p.muted && !p.color && !p.output ? [this.title(p.muted)] : []), ...(p.color || p.output ? [`${p.lines.length ? 'w' : 'W'}hat it shows otherwise`] : [])] : [];
+    const something = !!look && (look.lines.length > 0 || !!(look.output || look.knob || look.slider || look.logo));
+    const description = parts.length ? parts.join(', ') : something ? 'What you copied goes on another kind of control, or under Only this profile' : 'Copy a condition or notification to add it here';
+    return [{ key: PASTE, group: PASTE, name: 'From clipboard', words: 'paste copied', description, tooltip: description, icon: 'clipboard', unsupported: !parts.length }];
+  }
+
+  pick(block: Block, row: ListRow): void {
+    if (row.key === PASTE) this.paste(block); else this.add(block, row);
+  }
+
+  private paste(block: Block): void {
+    const p = this.fitting(block);
+    if (!p) return;
+    const { lines, muted, color, output } = p;
+    this.step(v => {
+      const list = muted ? v[block].map(a => this.isDefaultMuted(a) ? { ...muted, id: a.id } : a) : v[block];
+      return { ...v, [block]: withLines(list, lines) };
+    });
+    if (color) this.colorPaste.emit(color);
+    if (output) this.settingChange.emit({ text: undefined, condition: undefined, level: undefined, levelValue: undefined, audioSource: undefined, ...output });
+    this.expanded.set(lines.length === 1 ? lines[0].id ?? null : null);
   }
 
   /** A light's own condition, written from the simple page. */
@@ -537,6 +596,11 @@ export class ControlConditionsComponent {
 }
 
 function isMuted(a: NotificationAlert): boolean { return a.trigger === 'MUTED'; }
+/** The list with new lines on top of what would otherwise hide them: "Is muted". */
+function withLines(list: NotificationAlert[], added: NotificationAlert[]): NotificationAlert[] {
+  const muted = list.findIndex(isMuted);
+  return muted < 0 ? [...list, ...added] : [...list.slice(0, muted), ...added, ...list.slice(muted)];
+}
 function isNotification(a: NotificationAlert): boolean { return a.trigger !== 'MUTED' && a.trigger !== 'CONDITION'; }
 
 function about(row: WhenRow): Pick<NotificationAlert, 'trigger' | 'condition'> {

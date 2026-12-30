@@ -48,6 +48,8 @@
 .status.showing { color: var(--text-2); }
 .chev { color: var(--text-2); }
 .card.open .chev { color: var(--accent); }
+.copy { border: none; background: transparent; color: var(--text-2); cursor: pointer; display: flex; padding: 4px; border-radius: 6px; }
+.copy:hover { color: var(--text-1); background: var(--line); }
 .del { border: none; background: transparent; color: var(--err-text); cursor: pointer; display: flex; padding: 4px; border-radius: 6px; }
 .del:hover { background: rgba(255, 90, 90, .12); }
 .no-del { width: 22px; flex: none; }

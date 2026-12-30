@@ -42,6 +42,7 @@ import { clickKindOf } from '../../devices/visual/template-device.component';
 import { KINDS } from '../../features/template-builder/template-model';
 import { analogPct, overlayIconImageSrc } from '../../devices/visual/device-visual.util';
 import { ControlView, ControlViewService } from './control-view.service';
+import { CopiedColor } from '../../features/conditions/look-clipboard.service';
 import { ConditionKind, ControlConditionsComponent, OtherwiseColor } from '../../features/conditions/control-conditions.component';
 import { ControlPointerService } from '../../features/conditions/control-pointer.service';
 import { FaderOutputComponent } from '../../features/conditions/fader-output.component';
@@ -557,6 +558,18 @@ export class ControlComponent {
     }
     return color(this.lighting.knobUiMode(this.idx()), KNOB_MODES, this.lighting.knobAt(this.idx()).color1, this.lighting.knobAt(this.idx()).color2);
   });
+
+  /** The control's place among those of its kind that have a color. */
+  private readonly colorIndex = computed(() => this.isSlider() ? this.sliderNum() : this.idx());
+  /** The control's color by itself, to copy. */
+  readonly copyableColor = computed(() => {
+    const kind = this.lightingKind();
+    return kind && this.lighting.config() ? this.lighting.copyColor(kind, this.colorIndex()) : null;
+  });
+  pasteColor(color: CopiedColor): void {
+    const kind = this.lightingKind();
+    if (kind) this.lighting.pasteColor(kind, this.colorIndex(), color);
+  }
 
   /** The overlay icon whose picker is open. */
   readonly iconPickerOpen = signal<OverlayIconKey | null>(null);

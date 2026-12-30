@@ -359,6 +359,11 @@ light that follows something (a bulb, top left): a condition template, or its ac
 it (`FollowingOutputsChangedEvent`, the snapshot's `outputFollowing`, which also lists rings showing a level and meters); a
 fixed value doesn't count. Popups (`PopupFitDirective`) end above the bottom bar.
 
+What a control shows is copied the same way, apart from the actions (`LookClipboardResource`, `/api/look-clipboard`, `CopiedLook`): one condition, *Otherwise* (the
+control's own color or output setting), or all of it, added with *From clipboard* on top of both lists' add buttons. `pastedLook` (`look-clipboard.service.ts`) decides
+what fits: on another kind of control a line keeps what it is about, not how it looks; *Otherwise* and *Is muted* only go with the profile's own list.
+`LightingEditor.pasteColor` turns a knob's, slider's or logo's color into the other's.
+
 **The list of actions** behind every *add action* button is `features/commands/command-picker.component.ts` (drawn by `row-list.component.ts`, which the
 lists of conditions and values use too; `GroupStatusService` tells which groups to list, leaving out integrations that are switched off); what it lists is
 `features/commands/command-rows.ts`: each function of a command as a row of its own (group, name, one-line explanation,

@@ -313,7 +313,7 @@
       <pc-control-conditions [serial]="serial()" [control]="cp.key" [profile]="targetProfile()" [kind]="cp.kind" [controlIndex]="idx()" [lines]="cp.lines"
                              [notificationsOnly]="cp.kind === 'color' && lightingMode() !== 'CUSTOM'" [body]="colorBlock" [color]="ownColor()"
                              [setting]="outputSetting()" [outputDefault]="outputDefault(cp.kind === 'display' ? 'text' : cp.kind === 'onoff' ? 'light' : 'level')"
-                             [nameOf]="outputName()" (settingChange)="setOutputs($event)"></pc-control-conditions>
+                             [nameOf]="outputName()" [ownColor]="copyableColor()" (colorPaste)="pasteColor($event)" (settingChange)="setOutputs($event)"></pc-control-conditions>
     }
   }
 </ng-template>

@@ -51,7 +51,7 @@ export interface PickerItem {
             }
           </button>
         }
-        @if (!filtered().length) {
+        @if (!filtered().length && !typed()) {
           <div class="empty">{{ emptyText() }}</div>
         }
       </div>

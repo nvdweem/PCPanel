@@ -8,7 +8,8 @@ import { sameValue, SentValues } from '../../services/sent-values';
 import { SettingsService } from '../../services/settings.service';
 import { SelectOption, ToastService } from '../../ui';
 import { LINEAR_ID } from '../curves/curve.util';
-import { followingLabel, labelFollows, normalizeLogo, SENSOR_LIGHT_DEFAULT } from './lighting-util';
+import type { CopiedColor } from '../conditions/look-clipboard.service';
+import { followingLabel, labelFollows, lightOf, normalizeLogo, SENSOR_LIGHT_DEFAULT } from './lighting-util';
 import {
   LightingConfig, LightingMode, SingleKnobLightingConfig, SingleLogoLightingConfig,
   SingleSliderLabelLightingConfig, SingleSliderLightingConfig, SINGLE_LOGO_MODE, VisualizerConfig,
@@ -22,6 +23,9 @@ const LOGO_DEFAULT: SingleLogoLightingConfig = { mode: 'NONE', color: '#FFB020',
 const BLACK = '#000000';
 export const EDIT_CURVES = '__edit-curves__';
 const isBlackHex = (c: string | undefined): boolean => !c || /^#?0{3,8}$/i.test(c.trim());
+
+/** The kinds of control with a color. */
+export type LightKind = 'dial' | 'slider' | 'logo';
 
 export interface ModeChip { value: LightingMode; label: string; swatch: 'solid' | 'rainbow' | 'wave' | 'breath' | 'custom'; span2?: boolean; }
 
@@ -357,6 +361,41 @@ export class LightingEditor {
   setLogo<K extends keyof SingleLogoLightingConfig>(key: K, value: SingleLogoLightingConfig[K]): void {
     const cur = this.config()?.logoConfig ?? LOGO_DEFAULT;
     this.patch({ logoConfig: { ...cur, [key]: value } });
+  }
+
+  // ── copying a control's color ───────────────────────────────────────────────────
+  /** The color of a control by itself; `i` counts among the controls of its kind. */
+  copyColor(kind: LightKind, i: number): CopiedColor {
+    if (kind === 'logo') return { logo: this.logo() };
+    if (kind === 'dial') return { knob: this.knobAt(i) };
+    return { slider: this.sliderAt(i), sliderLabel: { ...this.sliderLabelAt(i), followSlider: this.sliderLabelUiMode(i) === 'follow' } };
+  }
+
+  /** Gives a control a copied color, in the nearest way its kind of control shows it. */
+  pasteColor(kind: LightKind, i: number, color: CopiedColor): void {
+    const light = lightOf(color);
+    if (!light) return;
+    if (kind === 'logo') {
+      const cur = this.logo();
+      const mode: SINGLE_LOGO_MODE = light.mode === 'VOLUME_GRADIENT' || light.mode === 'STATIC_GRADIENT' ? 'STATIC' : light.mode;
+      this.patch({ logoConfig: color.logo ?? { ...cur, mode, color: light.color1, audioLevelSource: light.audioLevelSource, sensor: light.sensor, brightness: cur.brightness || -1 } });
+    } else if (kind === 'dial') {
+      const arr = this.padKnobs(i + 1);
+      arr[i] = { ...arr[i], ...light, mode: light.mode === 'STATIC_GRADIENT' ? 'STATIC' : light.mode };
+      this.patch({ knobConfigs: arr });
+    } else {
+      const arr = this.padSliders(i + 1);
+      const old = arr[i];
+      arr[i] = { ...old, ...light };
+      const part = this.withFollowingLabel({ sliderConfigs: arr }, i, old, arr[i]);
+      const label = color.sliderLabel;
+      if (label && this.isPro()) {
+        const labels = part.sliderLabelConfigs ?? this.padSliderLabels(i + 1);
+        labels[i] = label.followSlider ? this.copyOf(label, arr[i]) : label;
+        part.sliderLabelConfigs = labels;
+      }
+      this.patch(part);
+    }
   }
 
   // ── persistence ─────────────────────────────────────────────────────────────────

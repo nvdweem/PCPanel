@@ -12,8 +12,10 @@
     }
   </section>
   <div class="adds">
-    <pc-row-list variant="chip" triggerLabel="add condition" note="only this profile" [rows]="rows()" [firstGroup]="notificationGroup" (pick)="add('own', $event)"></pc-row-list>
-    <pc-row-list variant="chip" triggerLabel="add notification" note="every profile" [rows]="rows()" [firstGroup]="notificationGroup" (pick)="add('every', $event)"></pc-row-list>
+    <pc-row-list variant="chip" triggerLabel="add condition" note="only this profile" [rows]="rows()" [firstGroup]="notificationGroup" [top]="pasteRows().own" (opened)="readClipboard()" (pick)="pick('own', $event)"></pc-row-list>
+    <pc-row-list variant="chip" triggerLabel="add notification" note="every profile" [rows]="rows()" [firstGroup]="notificationGroup" [top]="pasteRows().every" (opened)="readClipboard()" (pick)="pick('every', $event)"></pc-row-list>
+    <span class="grow"></span>
+    <button type="button" class="pc-icon-btn" title="Copy all" aria-label="Copy everything this control shows" [disabled]="!copyable()" (click)="copyAll()"><pc-icon name="copy" [size]="16"></pc-icon></button>
   </div>
 } @else {
   <div class="nh">
@@ -22,6 +24,8 @@
             cdkOverlayOrigin #gear="cdkOverlayOrigin" (click)="showOpen.set(!showOpen())">
       <pc-icon name="settings" [size]="17" [strokeWidth]="1.8"></pc-icon></button>
     @if (dotShown()) { <span #dot class="dot"></span> }
+    <span class="grow"></span>
+    <button type="button" class="pc-icon-btn" title="Copy all" aria-label="Copy everything this control shows" [disabled]="!copyable()" (click)="copyAll()"><pc-icon name="copy" [size]="16"></pc-icon></button>
     <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="gear" [cdkConnectedOverlayOpen]="showOpen()"
                  [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                  [cdkConnectedOverlayWidth]="340" [cdkConnectedOverlayOffsetY]="6" (backdropClick)="showOpen.set(false)" (detach)="showOpen.set(false)">
@@ -60,7 +64,7 @@
           </span>
           <span class="grow"></span>
           <pc-row-list variant="chip" side="end" [triggerLabel]="block === 'own' && !notificationsOnly() ? 'add condition' : 'add notification'"
-                       [rows]="rows()" [firstGroup]="notificationGroup" (pick)="add(block, $event)"></pc-row-list>
+                       [rows]="rows()" [firstGroup]="notificationGroup" [top]="pasteRows()[block]" (opened)="readClipboard()" (pick)="pick(block, $event)"></pc-row-list>
         </div>
 
         <div class="cards" cdkDropList [cdkDropListData]="block" [cdkDropListEnterPredicate]="takes" (cdkDropListDropped)="drop($event)">
@@ -85,6 +89,7 @@
                 @if (st) { <ng-container [ngTemplateOutlet]="statusTpl" [ngTemplateOutletContext]="{ $implicit: st }"></ng-container> }
                 <pc-toggle [value]="!alert.disabled" title="On / off" (click)="$event.stopPropagation()" (valueChange)="patch(alert, { disabled: !$event })"></pc-toggle>
                 <pc-icon class="chev" [name]="open ? 'chevron-up' : 'chevron-down'" [size]="14"></pc-icon>
+                <button class="copy" title="Copy" aria-label="Copy" (click)="$event.stopPropagation(); copyLine(alert)"><pc-icon name="copy" [size]="14"></pc-icon></button>
                 @if (default) { <span class="no-del"></span> } @else {
                   <button class="del" title="Remove" aria-label="Remove" (click)="$event.stopPropagation(); remove(alert)"><pc-icon name="trash" [size]="14"></pc-icon></button>
                 }
@@ -113,6 +118,7 @@
               <span class="grow"></span>
               @if (otherwiseStatus(); as st) { <ng-container [ngTemplateOutlet]="statusTpl" [ngTemplateOutletContext]="{ $implicit: st }"></ng-container> }
               <pc-icon class="chev" [name]="open ? 'chevron-up' : 'chevron-down'" [size]="14"></pc-icon>
+              <button class="copy" title="Copy" aria-label="Copy" (click)="$event.stopPropagation(); copyOtherwise()"><pc-icon name="copy" [size]="14"></pc-icon></button>
               <span class="no-del"></span>
             </div>
             @if (open) {
