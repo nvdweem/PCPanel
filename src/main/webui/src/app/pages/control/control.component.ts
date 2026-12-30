@@ -21,6 +21,7 @@ import { activeBankIndex, activeBankName, missingBank } from '../../services/ban
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
+import { ActionClipboardService, copyOf } from '../../features/commands/action-clipboard.service';
 import { CommandFieldsComponent } from '../../features/commands/command-fields.component';
 import { CommandPickerComponent, OtherSlot } from '../../features/commands/command-picker.component';
 import { commandIcon } from '../../features/commands/command-rows';
@@ -143,6 +144,7 @@ export class ControlComponent {
   readonly views = inject(ControlViewService);
   private readonly templates = inject(TemplateService);
   private readonly pointer = inject(ControlPointerService);
+  readonly clipboard = inject(ActionClipboardService);
 
   readonly serial = input.required<string>();
   /** The analog index as a string, "b<index>" for a standalone button, or "logo". */
@@ -824,7 +826,7 @@ export class ControlComponent {
   templateContext(slot: Slot): TemplateContext { return { serial: this.serial(), control: this.idx(), slot }; }
   countLabel(slot: Slot): string {
     const n = this.sig(slot)().commands.length;
-    return n === 0 ? 'No actions' : n === 1 ? '1 action' : `${n} actions`;
+    return n === 0 ? 'No actions' : actionCount(n);
   }
 
   /** A slot's own overlay; null on a slider, whose only overlay is the control's default. */
@@ -878,9 +880,63 @@ export class ControlComponent {
     this.save();
   }
 
+  /** Adds a copy of an action right below it, opened to change what differs. */
+  duplicateCommand(slot: Slot, i: number): void {
+    this.endEdit();
+    const sig = this.sig(slot);
+    const commands = [...sig().commands];
+    commands.splice(i + 1, 0, copyOf(commands[i]));
+    sig.set({ ...sig(), commands });
+    this.expanded.set(`${slot}:${i + 1}`);
+    this.save();
+  }
+
+  // ── copy and paste ────────────────────────────────────────────────────────
+  /** The actions marked to copy. An action that is removed or replaced from elsewhere is no longer in a slot, and so not selected. */
+  readonly selected = signal<ReadonlySet<Command>>(new Set());
+
+  toggleSelected(cmd: Command): void {
+    if (this.dragging) return;
+    const next = new Set(this.selected());
+    if (!next.delete(cmd)) next.add(cmd);
+    this.selected.set(next);
+  }
+
+  selectedIn(slot: Slot): Command[] { return this.sig(slot)().commands.filter(c => this.selected().has(c)); }
+
+  copyTitle(slot: Slot): string {
+    const n = this.selectedIn(slot).length;
+    return n ? `Copy ${actionCount(n)} (selected)` : 'Copy all actions; click the icon of an action to select it';
+  }
+
+  /** Copies the slot's selected actions, or all of them when none is selected. */
+  copyActions(slot: Slot): void {
+    const selected = this.selectedIn(slot);
+    const { type, commands } = this.sig(slot)();
+    const copied = selected.length ? selected : commands;
+    this.clipboard.copy(this.serial(), type, copied);
+    this.selected.set(new Set());
+    this.toast.show(`Copied ${actionCount(copied.length)}`, { kind: 'success' });
+  }
+
+  pasteTitle(slot: Slot): string {
+    const n = this.clipboard.fitting(this.kindOf(slot));
+    if (n) return `Paste ${actionCount(n)}`;
+    if (!this.clipboard.count()) return 'Paste: copy actions first';
+    return slot === 'rotate' ? 'Paste: the copied actions work when you press a button' : 'Paste: the copied actions work when you turn a knob or move a slider';
+  }
+
+  pasteActions(slot: Slot): void {
+    this.endEdit();
+    const sig = this.sig(slot);
+    sig.set(this.clipboard.pasteInto(sig(), this.kindOf(slot), this.serial()));
+    this.save();
+  }
+
   updateCommand(slot: Slot, i: number, cmd: Record<string, any>): void {
     const sig = this.sig(slot);
     const cmds = [...sig().commands];
+    if (this.selected().has(cmds[i])) this.selected.update(s => new Set([...s, cmd as unknown as Command]));
     cmds[i] = cmd as unknown as Command;
     sig.set({ ...sig(), commands: cmds });
     this.save();
@@ -1182,6 +1238,10 @@ export class ControlComponent {
       banks: this.bankData() ?? undefined,
     }).subscribe({ next: () => then?.(), error: () => { this.toast.show('Could not save assignment', { kind: 'error' }); failed?.(); } });
   }
+}
+
+function actionCount(n: number): string {
+  return n === 1 ? '1 action' : `${n} actions`;
 }
 
 function emptyCommands(): Commands {

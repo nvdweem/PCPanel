@@ -371,6 +371,8 @@ from the same rows (`commandIcon`). A row with `replaces`
 only shows while searching, in place of the row it is a variant of. On a control with both a dial and a press, searching
 also shows the other slot's rows in a frame (`other`, `pickOther`); on a control with one kind of slot that frame names what the device's other controls can do, to look at only (`elsewhere`). The list is as wide as the nearest `data-picker-room`
 allows. Actions drag between a control's press slots (each slot card is a drop list), never to or from Rotate.
+They are copied and pasted between slots, controls, profiles and devices through `ActionClipboardService`, which stays in memory and never uses the
+system's clipboard, as an action can hold a password; on another device a control chosen in an action is the default again.
 The control page tells its own saves coming back over the socket from changes made elsewhere by comparing values
 (`sameValue`, `SentValues` in `services/sent-values.ts`; `LightingEditor` does the same), so a page never writes back what
 an agent or another window has since replaced, and a command's `buildEmpty` must hold every value the backend writes for it that isn't
