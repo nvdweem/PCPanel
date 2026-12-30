@@ -12,12 +12,16 @@ function bar([x, y, across]: [number, number, boolean], left: number): string {
     : `M${left + x} ${y + 4}l4 -4l4 4v28l-4 4l-4 -4z`;
 }
 
-/** The SVG paths of the lit and the unlit segments of a row of digits, each in a cell `cell` wide; bit 7 of a digit is its decimal point. */
+/** The SVG paths of the lit and the unlit segments of a row of digits, each in a cell `cell` wide; bit 7 of a digit is its decimal point, and bit 8 a colon in its place. */
 export function digitPaths(digits: readonly number[], cell = DIGIT_WIDTH): { lit: string; unlit: string } {
   let lit = '';
   let unlit = '';
   digits.forEach((digit, i) => {
     const left = i * cell + (cell - DIGIT_WIDTH) / 2;
+    if (digit & 0x100) {
+      lit += `M${left + 32} 28h8v8h-8zM${left + 32} 64h8v8h-8z`;
+      return;
+    }
     BARS.forEach((b, bit) => {
       if (digit & (1 << bit)) lit += bar(b, left);
       else unlit += bar(b, left);

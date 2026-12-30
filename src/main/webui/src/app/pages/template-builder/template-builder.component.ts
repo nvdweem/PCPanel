@@ -14,8 +14,8 @@ import {
 } from '../../ui';
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
-  ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MAX_PICTURE_LENGTH,
-  OutputField, OutputJson, PICTURE_URL, RECIPES, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl,
+  ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MACKIE_TIME, MAX_PICTURE_LENGTH,
+  OutputField, OutputJson, PICTURE_URL, RECIPES, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl,
   showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect,
 } from '../../features/template-builder/template-model';
 
@@ -75,6 +75,7 @@ export class TemplateBuilderComponent {
       ? [...this.kindOptions, { value: PRESS_OF_KNOB, label: 'Press of a knob' }] : this.kindOptions;
   });
   readonly fieldLabels = FIELD_LABELS;
+  readonly textFields = TEXT_FIELDS;
   readonly channels: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: `Channel ${i + 1}` }));
 
   readonly template = signal<TemplateJson>(emptyTemplate());
@@ -538,13 +539,13 @@ export class TemplateBuilderComponent {
   }
 
   setRecipe(index: number, recipe: string): void {
-    this.editSelected(c => { c.outputs[index] = { recipe: recipe as Recipe }; });
+    this.editSelected(c => { c.outputs[index] = { recipe: recipe as Recipe, ...(recipe === 'mackieTimecode' ? { timeFormat: MACKIE_TIME } : {}) }; });
   }
 
   setOutput(index: number, field: OutputField, value: string): void {
     this.editSelected(c => {
       const out = c.outputs[index] as unknown as Record<string, unknown>;
-      out[field] = field === 'pattern' ? value || undefined : value === '' ? undefined : Number(value);
+      out[field] = TEXT_FIELDS.has(field) ? value || undefined : value === '' ? undefined : Number(value);
     });
   }
 

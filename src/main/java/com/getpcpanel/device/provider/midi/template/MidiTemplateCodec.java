@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -44,9 +45,11 @@ public final class MidiTemplateCodec {
     private static final int SCRIBBLE_LINE_OFFSET = 0x38;
     private static final int TIMECODE_FIRST_CC = 0x40;
     private static final int TIMECODE_WIDTH = 10;
-    /** The digits of hours, minutes, seconds and frames. */
-    private static final int TIME_WIDTH = 9;
     private static final Pattern TIME = Pattern.compile("(\\d{1,2}):(\\d{2})(?::(\\d{2}))?");
+    /** The seconds of a time format, with what stands before them. */
+    private static final Pattern NO_SECONDS = Pattern.compile("([ .:-]*)ss");
+    /** A colon among a segment display's digits, beside the bits of the segments (0–6) and the decimal point (7). */
+    private static final int COLON = 0x100;
     private static final int MACKIE_RING_FILL = 0x20;
     /** A Mackie meter's top level; above it are the codes that set ({@code 0xE}) and clear ({@code 0xF}) its clip light. */
     private static final int MACKIE_METER_TOP = 12;
@@ -246,7 +249,7 @@ public final class MidiTemplateCodec {
                     }
                 }
                 case mackieRing -> out.add(shortMessage(0xB0, channel(output, control), number(output, control), MACKIE_RING_FILL | ringPosition(v)));
-                case sysex -> out.add(sysex(output.pattern(), List.of(), v));
+                case sysex -> out.add(sysex(output, List.of(), v));
                 default -> {
                 }
             }
@@ -297,7 +300,7 @@ public final class MidiTemplateCodec {
                     }
                 }
                 case ccValue -> out.add(shortMessage(0xB0, channel(output, control), number(output, control), scale7(v)));
-                case sysex -> out.add(sysex(output.pattern(), List.of(), v));
+                case sysex -> out.add(sysex(output, List.of(), v));
                 default -> {
                 }
             }
@@ -345,7 +348,7 @@ public final class MidiTemplateCodec {
                 case mackieTimecode -> out.addAll(timecode(output, shown));
                 case sysex -> {
                     var taken = Math.max(1, textSlots(output).size());
-                    out.add(sysex(output.pattern(), lines.length <= line ? List.of() : List.of(lines).subList(line, Math.min(lines.length, line + taken)), 0));
+                    out.add(sysex(output, lines.length <= line ? List.of() : List.of(lines).subList(line, Math.min(lines.length, line + taken)), 0));
                     line += taken - 1;
                 }
                 default -> {
@@ -367,13 +370,13 @@ public final class MidiTemplateCodec {
             for (var output : control.outputs()) {
                 switch (output.recipe()) {
                     case mackieScribble -> lines.add(shownLine(given.poll(), output.width() == null ? SCRIBBLE_WIDTH : output.width()));
-                    case mackieTimecode -> digits.addAll(shownDigits(given.poll(), output.width() == null ? TIMECODE_WIDTH : output.width()));
+                    case mackieTimecode -> digits.addAll(shownDigits(asShown(output, given.poll(), true), output.width() == null ? TIMECODE_WIDTH : output.width(), COLON));
                     case sysex -> {
                         for (var slot : textSlots(output)) {
                             if ("segments".equals(slot.name())) {
-                                digits.addAll(shownDigits(given.poll(), slot.size()));
+                                digits.addAll(shownDigits(asShown(output, given.poll(), true), slot.size(), 0));
                             } else {
-                                lines.add(shownLine(given.poll(), slot.size()));
+                                lines.add(shownLine(asShown(output, given.poll(), false), slot.size()));
                             }
                         }
                     }
@@ -389,10 +392,13 @@ public final class MidiTemplateCodec {
         return new String(ascii(text, width), StandardCharsets.US_ASCII);
     }
 
-    private static List<Integer> shownDigits(@Nullable String text, int width) {
+    /** The digits of {@code text}; {@code colon} is what one with a colon shows, 0 on a display that is sent segments, of which a colon has none. */
+    private static List<Integer> shownDigits(String text, int width, int colon) {
         var dots = new ArrayList<Boolean>();
-        var segments = segments(text == null ? "" : text, width, dots);
-        return IntStream.range(0, width).mapToObj(i -> segments[i] | (dots.get(i) ? 0x80 : 0)).toList();
+        var segments = segments(text, width, dots);
+        var characters = StringUtils.leftPad(new String(ascii(text, text.length()), StandardCharsets.US_ASCII).replaceAll("(?<=[^.])\\.", ""), width);
+        var first = characters.length() - width;
+        return IntStream.range(0, width).mapToObj(i -> segments[i] | (dots.get(i) ? 0x80 : 0) | (characters.charAt(first + i) == ':' ? colon : 0)).toList();
     }
 
     /** The characters a control's text output holds: a 7-segment group's digits, else 0 (a display's own width). */
@@ -526,23 +532,25 @@ public final class MidiTemplateCodec {
     }
 
     /**
-     * A text as a group of 7-segment digits shows it. Digits have no colon, so it takes no room; a text that is only a time
-     * stands where a timecode has its hours, minutes and seconds: before the last three digits, which are its frames.
+     * {@code text} for one line of an output: a text that is only a time as its {@link OutputBinding#timeFormat} has it, any
+     * other as it is. 7-segment digits get no colon unless that format has one, as most have none.
      */
-    private static String onDigits(String text, int width) {
-        var time = TIME.matcher(text.strip());
-        if (width < TIME_WIDTH || !time.matches()) {
-            return text.replace(":", "");
+    private static String asShown(OutputBinding output, @Nullable String text, boolean digits) {
+        var line = text == null ? "" : text;
+        var format = output.timeFormat() == null ? "" : output.timeFormat();
+        var time = TIME.matcher(line.strip());
+        if (!format.isEmpty() && time.matches()) {
+            var shown = time.group(3) == null ? NO_SECONDS.matcher(format).replaceFirst(m -> " ".repeat(m.group(1).replace(".", "").length()) + "  ") : format;
+            return shown.replace("HH", StringUtils.leftPad(time.group(1), 2)).replace("mm", time.group(2)).replace("ss", Objects.toString(time.group(3), ""));
         }
-        var seconds = time.group(3) == null ? "  " : time.group(3);
-        return StringUtils.leftPad(time.group(1), 2) + time.group(2) + seconds + "   ";
+        return digits && !format.contains(":") ? line.replace(":", "") : line;
     }
 
     private static List<byte[]> timecode(OutputBinding output, String text) {
         var width = output.width() == null ? TIMECODE_WIDTH : output.width();
         var digits = new ArrayList<Integer>();
-        var onDigits = onDigits(text, width);
-        var ascii = ascii(onDigits, onDigits.length());
+        var shown = asShown(output, text, true);
+        var ascii = ascii(shown, shown.length());
         for (var b : ascii) {
             if (b == '.' && !digits.isEmpty()) {
                 digits.set(digits.size() - 1, digits.getLast() | 0x40);
@@ -573,17 +581,17 @@ public final class MidiTemplateCodec {
      * The pattern's message: each {@code {text:N}} and {@code {segments:N}} shows the next line. {@code segments} is a byte of
      * segments per digit, and {@code {dots:N}} a byte with the decimal points of the next N of all those digits.
      */
-    private static byte[] sysex(String pattern, List<String> lines, int value) {
+    private static byte[] sysex(OutputBinding output, List<String> lines, int value) {
         var bytes = new ByteArrayOutputStream();
-        var slots = SLOT.matcher(pattern).results().toList();
+        var slots = SLOT.matcher(output.pattern()).results().toList();
         var dots = new ArrayList<Boolean>();
         var shown = new ArrayDeque<>(lines);
         var texts = new ArrayDeque<byte[]>();
         for (var slot : slots) { // the texts first: a pattern may have its dots before its digits
             if ("text".equals(slot.group(1))) {
-                texts.add(ascii(shown.isEmpty() ? "" : shown.poll(), Integer.parseInt(slot.group(2))));
+                texts.add(ascii(asShown(output, shown.poll(), false), Integer.parseInt(slot.group(2))));
             } else if ("segments".equals(slot.group(1))) {
-                texts.add(segments(shown.isEmpty() ? "" : shown.poll(), Integer.parseInt(slot.group(2)), dots));
+                texts.add(segments(asShown(output, shown.poll(), true), Integer.parseInt(slot.group(2)), dots));
             }
         }
         var digit = 0;
@@ -609,8 +617,7 @@ public final class MidiTemplateCodec {
     private static byte[] segments(String text, int width, List<Boolean> dots) {
         var digits = new ArrayList<Integer>();
         var points = new ArrayList<Boolean>();
-        var onDigits = onDigits(text, width);
-        for (var c : ascii(onDigits, onDigits.length())) {
+        for (var c : ascii(text, text.length())) {
             if (c == '.' && !points.isEmpty() && !points.getLast()) {
                 points.set(points.size() - 1, true);
             } else {

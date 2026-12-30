@@ -51,6 +51,7 @@ Two controls can't listen to the same message.
 - ccMeter: a meter of which the device lights one LED at a time through control change number; PCPanel sends the lit ones in turn, so it looks like a bar. ccValue on such a meter lights one LED.
 - mackieScribble: a Mackie text display; line 0 or 1, offset is its first character on that line, width how many it has (7), deviceId 20 for most devices.
 - mackieTimecode: a Mackie time display; width is its digits.
+- timeFormat, on any output of a display: how it shows a text that is only a time, which other texts are not touched by. HH, mm and ss at their places, a space for a digit left empty. "HHmmss   " for a Mackie time display (its last three digits are frames), "HH:mm:ss" for one with colons. 7-segment digits get a colon only when this has one.
 - sysex: pattern is the bytes in hex from F0 to F7, with {text:7} for seven characters of text or {value7} for a level, such as "F0 00 20 32 {text:7} F7". Each further {text:N} takes the next line of the text. {segments:12} is twelve 7-segment digits, a byte per digit with bit 0 for segment a, and {dots:7} a byte with the decimal points of the next seven of them. Only use one from the device's documentation.
 
 A display with several text outputs shows one line on each.

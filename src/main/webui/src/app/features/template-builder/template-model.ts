@@ -54,6 +54,8 @@ export interface OutputJson {
   recipe: Recipe;
   channel?: number; number?: number; on?: number; off?: number; blink?: number;
   deviceId?: number; line?: number; offset?: number; width?: number; pattern?: string;
+  /** How a display shows a text that is only a time: HH, mm and ss at their places, a space for a digit left empty. */
+  timeFormat?: string;
 }
 
 export interface ControlJson {
@@ -123,7 +125,8 @@ export const ENCODINGS: { value: RelativeEncoding; label: string }[] = [
   { value: 'binaryOffset', label: 'Offset from 64 (65 / 63)' },
 ];
 
-export type OutputField = 'channel' | 'number' | 'on' | 'off' | 'blink' | 'deviceId' | 'line' | 'offset' | 'width' | 'pattern';
+export type OutputField = 'channel' | 'number' | 'on' | 'off' | 'blink' | 'deviceId' | 'line' | 'offset' | 'width' | 'pattern' | 'timeFormat';
+export const TEXT_FIELDS: ReadonlySet<OutputField> = new Set(['pattern', 'timeFormat']);
 
 /** The outputs offered, by what they do; each lists the fields it takes. */
 export const RECIPES: { value: Recipe; label: string; fields: OutputField[]; advanced?: boolean }[] = [
@@ -131,16 +134,19 @@ export const RECIPES: { value: Recipe; label: string; fields: OutputField[]; adv
   { value: 'noteLed', label: 'Light: on, off or blinking', fields: ['channel', 'number', 'on', 'off', 'blink'] },
   { value: 'ccValue', label: 'Level as a control change', fields: ['channel', 'number'] },
   { value: 'mackieRing', label: 'LED ring (Mackie)', fields: ['number'] },
-  { value: 'mackieScribble', label: 'Text display (Mackie)', fields: ['line', 'offset', 'width', 'deviceId'] },
-  { value: 'mackieTimecode', label: 'Timecode display (Mackie)', fields: ['width'] },
+  { value: 'mackieScribble', label: 'Text display (Mackie)', fields: ['line', 'offset', 'width', 'deviceId', 'timeFormat'] },
+  { value: 'mackieTimecode', label: 'Timecode display (Mackie)', fields: ['width', 'timeFormat'] },
   { value: 'mackieMeter', label: 'Meter (Mackie)', fields: ['channel', 'number'] },
   { value: 'ccMeter', label: 'Meter lit one LED at a time (control change)', fields: ['channel', 'number'] },
-  { value: 'sysex', label: 'Custom SysEx', fields: ['pattern'], advanced: true },
+  { value: 'sysex', label: 'Custom SysEx', fields: ['pattern', 'timeFormat'], advanced: true },
 ];
+
+/** A Mackie time display: its last three digits are frames. */
+export const MACKIE_TIME = 'HHmmss   ';
 
 export const FIELD_LABELS: Record<OutputField, string> = {
   channel: 'Channel', number: 'Number', on: 'On value', off: 'Off value', blink: 'Blink value',
-  deviceId: 'SysEx device id', line: 'Line', offset: 'Start', width: 'Characters', pattern: 'Pattern',
+  deviceId: 'SysEx device id', line: 'Line', offset: 'Start', width: 'Characters', pattern: 'Pattern', timeFormat: 'Time as',
 };
 
 /** Where a binding's messages come from, as learning names it (`cc:0:7`); null when it can't receive. */

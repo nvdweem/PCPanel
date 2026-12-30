@@ -1,6 +1,7 @@
 package com.getpcpanel.device.provider.midi.template;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -182,5 +183,14 @@ class MidiTemplateValidatorTest {
 
         assertTrue(result.contains("step"), result);
         assertTrue(result.contains("300"), result);
+    }
+
+    @Test
+    void aTimeFormatHasHoursAndMinutes() {
+        var display = "{\"id\": \"d\", \"kind\": \"segmentDisplay\", \"outputs\": [{\"recipe\": \"mackieTimecode\", \"timeFormat\": \"%s\"}], " + RECT + "}";
+        assertTrue(problems(template(display.formatted("HHmmss   "))).isEmpty());
+        assertTrue(problems(template(display.formatted("HH:mm"))).isEmpty());
+        assertFalse(problems(template(display.formatted("hh:mm"))).isEmpty());
+        assertFalse(problems(template(display.formatted("ss"))).isEmpty());
     }
 }

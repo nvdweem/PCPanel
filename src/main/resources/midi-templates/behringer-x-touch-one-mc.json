@@ -351,7 +351,8 @@
       "outputs": [
         {
           "recipe": "mackieTimecode",
-          "width": 10
+          "width": 10,
+          "timeFormat": "HHmmss   "
         }
       ],
       "rect": {

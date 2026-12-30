@@ -35,6 +35,7 @@ public final class MidiTemplateValidator {
     private static final Pattern IMAGE = Pattern.compile("data:image/(?:png|jpeg|webp|svg\\+xml);base64,[A-Za-z0-9+/]+={0,2}");
     private static final Pattern COLOR = Pattern.compile("#[0-9A-Fa-f]{6}");
     private static final Set<String> ALIGNS = Set.of("start", "center", "end");
+    private static final Pattern TIME_FORMAT = Pattern.compile("[ .:-]{0,16}HH[ .:-]{0,4}mm(?:[ .:-]{0,4}ss)?[ .:-]{0,16}");
     private static final Pattern SYSEX_PATTERN = Pattern.compile("(?:\\s*(?:[0-9A-Fa-f]{2}|\\{text:\\d{1,3}}|\\{segments:\\d{1,2}}|\\{dots:[1-7]}|\\{value7}))*\\s*");
 
     private MidiTemplateValidator() {
@@ -235,6 +236,9 @@ public final class MidiTemplateValidator {
                 } else if (!wholeSysex(pattern)) {
                     problems.add("Control " + name + " has a SysEx pattern that must start with F0, end with F7 and hold bytes up to 7F between them");
                 }
+            }
+            if (output.timeFormat() != null && !TIME_FORMAT.matcher(output.timeFormat()).matches()) {
+                problems.add("Control " + name + " has a time format that is not HH, mm and ss with spaces, colons, points or dashes around them");
             }
             if (output.channel() != null && (output.channel() < 0 || output.channel() > 15)) {
                 problems.add("Control " + name + " has an output channel " + output.channel() + ", not 0–15");

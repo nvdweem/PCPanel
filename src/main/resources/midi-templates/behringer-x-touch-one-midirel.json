@@ -308,7 +308,8 @@
       "outputs": [
         {
           "recipe": "sysex",
-          "pattern": "F0 00 20 32 41 37 {segments:12} {dots:7} {dots:5} F7"
+          "pattern": "F0 00 20 32 41 37 {segments:12} {dots:7} {dots:5} F7",
+          "timeFormat": "HHmmss   "
         }
       ],
       "rect": {

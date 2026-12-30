@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+
+import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -330,6 +333,49 @@ class MidiTemplateCodecTest {
         var out = codec.encodeText("time", "A.");
 
         assertArrayEquals(bytes(0xB0, 0x40, 0x01 + 0x40), out.get(0));
+    }
+
+    @Test
+    void aTimeIsShownAsTheDisplaysTemplateHasIt() {
+        assertEquals("123456   ", timecode("HHmmss   ", "12:34:56"));
+        assertEquals("1234     ", timecode("HHmmss   ", "12:34"), "a time without seconds leaves their digits empty");
+        assertEquals("12:34:56", timecode("HH:mm:ss", "12:34:56"));
+        assertEquals("12:34   ", timecode("HH:mm:ss", "12:34"));
+        assertEquals("12:34", timecode("HH:mm", "12:34:56"));
+        assertEquals("sun 12:34", timecode("HH:mm:ss", "sun 12:34"), "another text is as it is");
+        assertEquals("sun 1234", timecode("HHmmss   ", "sun 12:34"), "digits without a colon give it no room");
+        assertEquals("123456", timecode(null, "12:34:56"));
+    }
+
+    @Test
+    void aDisplayOfCharactersTakesATimeAsItsTemplateHasIt() {
+        var output = "{\"recipe\": \"sysex\", \"pattern\": \"F0 {text:8} F7\"%s}";
+        assertEquals("12:34:56", characters(display(output.formatted("")).encodeText("d", "12:34:56").getFirst()));
+        assertEquals("12-34-56", characters(display(output.formatted(", \"timeFormat\": \"HH-mm-ss\"")).encodeText("d", "12:34:56").getFirst()));
+    }
+
+    @Test
+    void theDrawingShowsAColonWhereTheDisplayHasOne() {
+        var output = "{\"recipe\": \"mackieTimecode\", \"width\": 5, \"timeFormat\": \"HH:mm\"}";
+        assertEquals(List.of(0x06, 0x5B, 0x100, 0x4F, 0x66), display(output).shownText("d", "12:34").digits());
+    }
+
+    private static String timecode(@Nullable String format, String text) {
+        var output = "{\"recipe\": \"mackieTimecode\", \"width\": 12" + (format == null ? "" : ", \"timeFormat\": \"" + format + "\"") + "}";
+        var sent = display(output).encodeText("d", text);
+        var shown = new StringBuilder();
+        sent.forEach(m -> shown.insert(0, (char) (m[2] < 0x20 ? m[2] + 0x60 : m[2])));
+        return shown.toString().stripLeading();
+    }
+
+    private static String characters(byte[] sysex) {
+        return new String(sysex, 1, sysex.length - 2, StandardCharsets.US_ASCII);
+    }
+
+    private static MidiTemplateCodec display(String output) {
+        return new MidiTemplateCodec(MidiTemplate.read("""
+                { "formatVersion": 1, "id": "t", "name": "T", "layout": { "width": 10, "height": 10 }, "controls": [
+                  { "id": "d", "kind": "segmentDisplay", "outputs": [ %s ], "rect": { "x": 0, "y": 0, "w": 1, "h": 1 } } ] }""".formatted(output)));
     }
 
     @Test
