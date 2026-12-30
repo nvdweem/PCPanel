@@ -15,7 +15,12 @@
   }
 } @else if (a.trigger === 'MUTED') {
   <div class="grid">
-    <pc-light-target label="What" [followLabel]="mutedLabel()" followTag="DEFAULT" [states]="true" [value]="a.source" (valueChange)="change.emit({ source: $event || undefined })"></pc-light-target>
+    @if (a.source) {
+      <pc-light-target label="What" [followLabel]="mutedLabel()" followTag="DEFAULT" [states]="true" [value]="a.source" (valueChange)="change.emit({ source: $event || undefined })"></pc-light-target>
+    } @else {
+      <!-- what the control's action controls: anything else is a condition of its own -->
+      <div class="field"><span class="lbl">What</span><span class="fixed">{{ mutedLabel() }}</span></div>
+    }
     <div class="field"><span class="lbl">Is</span><span class="fixed">{{ a.source ? 'Muted' : mutedState() }}</span></div>
   </div>
 } @else {
