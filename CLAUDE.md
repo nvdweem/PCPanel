@@ -371,10 +371,9 @@ from the same rows (`commandIcon`). A row with `replaces`
 only shows while searching, in place of the row it is a variant of. On a control with both a dial and a press, searching
 also shows the other slot's rows in a frame (`other`, `pickOther`); on a control with one kind of slot that frame names what the device's other controls can do, to look at only (`elsewhere`). The list is as wide as the nearest `data-picker-room`
 allows. Actions drag between a control's press slots (each slot card is a drop list), never to or from Rotate.
-They are copied and pasted through the system's clipboard (`ActionClipboard`, `/api/action-clipboard`): the text there lacks what
-`CommandSecrets` hides, while the backend keeps the whole actions of the last 20 copies in memory and gives them back for that exact text, so
-a paste is complete also after the originals were deleted. Any other text (someone else's, edited, from before a restart) is untrusted as a
-setup is: known actions only, what `RunsThings` lists is confirmed first. On another device a control chosen in an action is the default again.
+Copied actions (one, or all of a slot) are kept by the backend, in memory (`ActionClipboard`, `/api/action-clipboard`), and added with *From clipboard*
+on top of the list of actions. It is PCPanel's own clipboard on purpose: actions can hold passwords, reading the system's one means reading what other
+programs put there, and Klipper on KDE only takes text, not a type of our own. On another device a control chosen in an action is the default again.
 The control page tells its own saves coming back over the socket from changes made elsewhere by comparing values
 (`sameValue`, `SentValues` in `services/sent-values.ts`; `LightingEditor` does the same), so a page never writes back what
 an agent or another window has since replaced, and a command's `buildEmpty` must hold every value the backend writes for it that isn't

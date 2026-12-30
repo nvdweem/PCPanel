@@ -204,12 +204,10 @@
                         </div>
                       </ng-template>
                     }
-                    <button class="pc-icon-btn" [class.accent]="selectedIn(slot).length" [disabled]="!cmds.length" [title]="copyTitle(slot)" [attr.aria-label]="copyTitle(slot)"
-                            (click)="copyActions(slot)"><pc-icon name="copy" [size]="16"></pc-icon></button>
-                    <button class="pc-icon-btn" title="Paste actions" aria-label="Paste actions"
-                            (click)="pasteActions(slot)"><pc-icon name="clipboard" [size]="16"></pc-icon></button>
+                    <button class="pc-icon-btn" [disabled]="!cmds.length" title="Copy all actions" aria-label="Copy all actions"
+                            (click)="copyActions(slot, cmds)"><pc-icon name="copy" [size]="16"></pc-icon></button>
                     <pc-command-picker [kind]="kindOf(slot)" variant="chip" triggerLabel="add action" [other]="otherSlot(slot)" [elsewhere]="elsewhere(slot)"
-                                       (pick)="addCommand(slot, $event)" (pickOther)="addToOther(slot, $event)"></pc-command-picker>
+                                       [pasteOn]="serial()" (paste)="pasteActions(slot, $event)" (pick)="addCommand(slot, $event)" (pickOther)="addToOther(slot, $event)"></pc-command-picker>
                   </div>
                 </div>
 
@@ -219,11 +217,7 @@
                        (cdkDragStarted)="onDragStarted()" (cdkDragEnded)="onDragEnded()">
                     <div class="ai-head" cdkDragHandle (click)="onHeadClick(slot, i)">
                       <span class="grip" title="Drag to reorder"><pc-icon name="grip" [size]="14"></pc-icon></span>
-                      <button type="button" class="ai-icon" role="checkbox" [class.selected]="selected().has(cmd)" [attr.aria-checked]="selected().has(cmd)"
-                              title="Select to copy" [attr.aria-label]="'Select ' + labelFor(cmd)" (click)="$event.stopPropagation(); toggleSelected(cmd)">
-                        <pc-icon class="what" [name]="iconFor(cmd)" [size]="14"></pc-icon>
-                        <span class="box"><pc-icon name="check" [size]="11" [strokeWidth]="3"></pc-icon></span>
-                      </button>
+                      <span class="ai-icon"><pc-icon [name]="iconFor(cmd)" [size]="14"></pc-icon></span>
                       @if (!sendsSteps() && mapParams(slot, cmd); as mp) {
                         <span class="map-wrap" (click)="$event.stopPropagation()">
                           <button type="button" class="map-btn" title="Input mapping" aria-label="Input mapping"
@@ -245,7 +239,7 @@
                       }
                       <span class="ai-name">{{ labelFor(cmd) }}</span>
                       <pc-icon [name]="expanded() === key ? 'chevron-up' : 'chevron-down'" [size]="14" [strokeWidth]="2.5" class="chev"></pc-icon>
-                      <button class="dup" title="Duplicate" aria-label="Duplicate this action" (click)="$event.stopPropagation(); duplicateCommand(slot, i)"><pc-icon name="copy" [size]="14"></pc-icon></button>
+                      <button class="copy" title="Copy" aria-label="Copy this action" (click)="$event.stopPropagation(); copyActions(slot, [cmd])"><pc-icon name="copy" [size]="14"></pc-icon></button>
                       <button class="del" title="Remove" aria-label="Remove this action" (click)="$event.stopPropagation(); removeCommand(slot, i)"><pc-icon name="trash" [size]="14"></pc-icon></button>
                     </div>
                     @if (expanded() !== key && gnomeFocus.problemFor(cmd._type)) {

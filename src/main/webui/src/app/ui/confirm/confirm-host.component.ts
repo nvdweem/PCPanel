@@ -1,18 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ModalComponent } from '../modal/modal.component';
 import { AutofocusDirective } from '../autofocus.directive';
-import { RunListComponent } from '../run-list/run-list.component';
 import { ConfirmService } from './confirm.service';
 
 /** Shows the question {@link ConfirmService} asks; mounted once at the app root. */
 @Component({
   selector: 'pc-confirm-host',
-  imports: [ModalComponent, AutofocusDirective, RunListComponent],
+  imports: [ModalComponent, AutofocusDirective],
   template: `
     @if (confirm.pending(); as q) {
       <pc-modal [open]="true" [heading]="q.title" [width]="400" (dismiss)="q.mustChoose || confirm.answer(false)">
         @if (q.message) { <p class="msg">{{ q.message }}</p> }
-        @if (q.lines; as lines) { <pc-run-list [lines]="lines" /> }
         <div class="actions">
           @if (q.stayDefault) {
             <button class="pc-btn ghost quiet-danger" (click)="confirm.answer(true)">{{ q.ok }}</button>

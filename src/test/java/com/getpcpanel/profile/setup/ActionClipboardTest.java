@@ -1,9 +1,6 @@
 package com.getpcpanel.profile.setup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -38,67 +35,28 @@ class ActionClipboardTest {
     }
 
     @Test
-    void theTextLacksThePasswordAndPastingItHere_givesItBack() {
-        var text = clipboard.copy("a", actions(TYPED));
-        assertFalse(text.contains("hunter2"), text);
-
-        var pasted = clipboard.paste("a", text.replace("\n", "\r\n"));
-
-        assertEquals("hunter2", first(pasted.actions()).path("text").asString(""));
-        assertEquals("sequential", pasted.actions().getType().name());
-        assertEquals(List.of(), pasted.runs());
-        assertFalse(pasted.incomplete());
+    void nothingIsThereBeforeACopy() {
+        assertEquals(List.of(), clipboard.read("a").getCommands());
     }
 
     @Test
-    void anEarlierCopyIsStillWhole() {
-        var text = clipboard.copy("a", actions(TYPED));
+    void whatIsCopiedComesBackWhole_asOftenAsAsked() {
         clipboard.copy("a", actions(ON_DIAL));
-
-        assertEquals("hunter2", first(clipboard.paste("a", text).actions()).path("text").asString(""));
-    }
-
-    @Test
-    void withoutCopiedActionsOnTheClipboardTheLastOnesCopiedCount() {
-        assertThrows(SetupException.class, () -> clipboard.paste("a", null));
         clipboard.copy("a", actions(TYPED));
 
-        assertEquals("hunter2", first(clipboard.paste("a", null).actions()).path("text").asString(""));
-        assertEquals("hunter2", first(clipboard.paste("a", "https://example.com").actions()).path("text").asString(""));
+        for (var i = 0; i < 2; i++) {
+            var read = clipboard.read("a");
+            assertEquals(1, read.getCommands().size());
+            assertEquals("hunter2", first(read).path("text").asString(""));
+            assertEquals("sequential", read.getType().name());
+        }
     }
 
     @Test
     void aControlIsKeptOnItsOwnDeviceOnly() {
-        var text = clipboard.copy("a", actions(ON_DIAL));
+        clipboard.copy("a", actions(ON_DIAL));
 
-        assertEquals(2, first(clipboard.paste("a", text).actions()).path("control").asInt(0));
-        assertEquals(-1, first(clipboard.paste("b", text).actions()).path("control").asInt(0));
-    }
-
-    @Test
-    void textFromElsewhereNamesWhatItRunsAndMissesThePassword() {
-        var text = new ActionClipboard(MAPPER, REFS).copy("a", actions(TYPED, "{\"_type\":\"program.run\",\"command\":\"backup.sh\"}"));
-
-        var pasted = clipboard.paste("a", text);
-
-        assertTrue(pasted.incomplete());
-        assertEquals(2, pasted.actions().getCommands().size());
-        assertTrue(pasted.runs().contains("runs backup.sh"), pasted.runs().toString());
-    }
-
-    @Test
-    void anEditedCopyCountsAsTextFromElsewhere() {
-        var text = clipboard.copy("a", actions("{\"_type\":\"program.run\",\"command\":\"backup.sh\"}"));
-
-        var pasted = clipboard.paste("a", text.replace("backup.sh", "other.sh"));
-
-        assertEquals(List.of("runs other.sh"), pasted.runs());
-    }
-
-    @Test
-    void anUnknownActionIsRefused() {
-        assertThrows(SetupException.class,
-                () -> clipboard.paste("a", "{\"pcpanelActions\":1,\"actions\":{\"commands\":[{\"_type\":\"java.lang.Runtime\"}]}}"));
-        assertThrows(SetupException.class, () -> clipboard.paste("a", "{\"pcpanelActions\":2}"));
+        assertEquals(-1, first(clipboard.read("b")).path("control").asInt(0));
+        assertEquals(2, first(clipboard.read("a")).path("control").asInt(0));
     }
 }

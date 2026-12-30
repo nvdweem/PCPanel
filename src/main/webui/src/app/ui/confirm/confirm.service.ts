@@ -3,8 +3,6 @@ import { Injectable, signal } from '@angular/core';
 export interface ConfirmRequest {
   title: string;
   message?: string;
-  /** Entries shown in full under the message, such as what actions run. */
-  lines?: string[];
   /** The button that goes ahead. */
   ok: string;
   /** The button that stays. */

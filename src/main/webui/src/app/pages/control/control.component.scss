@@ -80,14 +80,6 @@
 .action-item.expanded .ai-head { background: var(--accent-tint-soft); border-bottom: 1px solid var(--line); }
 .grip { color: var(--text-3); cursor: grab; display: flex; }
 .ai-icon { width: 26px; height: 26px; border-radius: 7px; background: var(--accent-tint-strong); display: flex; align-items: center; justify-content: center; color: var(--accent); flex: none; }
-/* Pointing at the icon turns it into the checkbox that selects the action. */
-button.ai-icon { padding: 0; border: none; cursor: pointer; }
-.ai-icon .box {
-  display: none; width: 16px; height: 16px; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 4px;
-  align-items: center; justify-content: center; color: transparent;
-}
-.ai-icon:is(:hover, :focus-visible, .selected) { .what { display: none; } .box { display: flex; } }
-.ai-icon.selected .box { background: var(--accent); color: var(--panel); }
 .ai-name { font-size: 14px; font-weight: 500; flex: 1; }
 .map-wrap { position: relative; display: inline-flex; }
 .map-btn { display: flex; padding: 0; border: none; background: transparent; border-radius: 4px; cursor: pointer; }
@@ -96,8 +88,8 @@ button.ai-icon { padding: 0; border: none; cursor: pointer; }
 .ai-map { flex: none; display: flex; }
 .chev { color: var(--text-2); }
 .action-item.expanded .chev { color: var(--accent); }
-.dup { border: none; background: transparent; color: var(--text-2); cursor: pointer; display: flex; padding: 4px; border-radius: 6px; }
-.dup:hover { color: var(--text-1); background: var(--line); }
+.copy { border: none; background: transparent; color: var(--text-2); cursor: pointer; display: flex; padding: 4px; border-radius: 6px; }
+.copy:hover { color: var(--text-1); background: var(--line); }
 .del { border: none; background: transparent; color: var(--err-text); cursor: pointer; display: flex; padding: 4px; border-radius: 6px; }
 .del:hover { background: rgba(255,90,90,0.12); }
 .ai-body { padding: 16px; }

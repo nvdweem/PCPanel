@@ -1,10 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { Commands } from '../../models/generated/backend.types';
+import { ActionClipboardService, fitting } from './action-clipboard.service';
+import { commandTitle } from './describe-command';
 import { CommandDef, CommandKind } from './command-catalog';
 import { COMMAND_ROWS, CommandRow } from './command-rows';
 import { PlatformService } from '../../services/platform.service';
 import { GroupStatusService } from './group-status.service';
 import { IntegrationDataService } from './integration-data.service';
 import { ListFrame, ListRow, RowListComponent } from './row-list.component';
+
+/** The key of the row that adds the copied actions. */
+const PASTE = 'paste';
 
 /** Another slot of the same control, for actions of the other kind: found by searching, added there. */
 export interface OtherSlot {
@@ -20,15 +26,16 @@ export interface OtherSlot {
 /**
  * The list of actions behind every "add action" button ({@link COMMAND_ROWS}). Searching also shows, with {@link other},
  * the actions that only fit the control's other slot in a frame, which {@link pickOther} emits. On a control with one kind
- * of slot that frame names what other controls of the device can do ({@link elsewhere}), to look at only.
+ * of slot that frame names what other controls of the device can do ({@link elsewhere}), to look at only. With
+ * {@link pasteOn} the first row adds the actions last copied, which {@link paste} emits.
  */
 @Component({
   selector: 'pc-command-picker',
   standalone: true,
   imports: [RowListComponent],
   template: `
-    <pc-row-list [rows]="rows()" [framed]="otherRows()" [frame]="frame()" [triggerLabel]="triggerLabel()" [variant]="variant()"
-                 [side]="variant() === 'chip' ? 'end' : 'start'" (opened)="onOpen()" (pick)="pick.emit(def($event))" (pickFramed)="pickOther.emit(def($event))"></pc-row-list>
+    <pc-row-list [rows]="rows()" [top]="pasteRow()" [framed]="otherRows()" [frame]="frame()" [triggerLabel]="triggerLabel()" [variant]="variant()"
+                 [side]="variant() === 'chip' ? 'end' : 'start'" (opened)="onOpen()" (pick)="onPick($event)" (pickFramed)="pickOther.emit(def($event))"></pc-row-list>
   `,
   styles: [':host { display: block; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +44,7 @@ export class CommandPickerComponent {
   private readonly integrations = inject(IntegrationDataService);
   private readonly status = inject(GroupStatusService);
   private readonly platform = inject(PlatformService);
+  private readonly clipboard = inject(ActionClipboardService);
 
   /** Which control slot the picker is choosing for: 'dial' (rotate) or 'button' (press / nested action). */
   readonly kind = input.required<CommandKind>();
@@ -50,12 +58,35 @@ export class CommandPickerComponent {
   readonly other = input<OtherSlot | null>(null);
   /** Without an {@link other} slot: the device has controls for actions of the other kind, which searching then names. */
   readonly elsewhere = input<boolean>(false);
+  /** The device to paste copied actions on; null leaves that row out. */
+  readonly pasteOn = input<string | null>(null);
   readonly pick = output<CommandDef>();
+  /** The copied actions were picked. */
+  readonly paste = output<Commands>();
   /** An action for the {@link other} slot. */
   readonly pickOther = output<CommandDef>();
 
+  /** What was last copied, read whenever the list opens. */
+  readonly copied = signal<Commands | null>(null);
+  readonly pasteRow = computed<ListRow[]>(() => {
+    if (!this.pasteOn()) return [];
+    const copied = this.copied();
+    const fit = copied ? fitting(copied, this.kind()) : [];
+    const description = fit.length ? fit.map(c => commandTitle(c, this.integrations)).join(', ')
+      : !copied?.commands.length ? 'Copy an action to add it here'
+      : this.kind() === 'dial' ? 'The copied actions work when you press a button' : 'The copied actions work when you turn a knob or move a slider';
+    return [{ key: PASTE, group: PASTE, name: 'From clipboard', words: 'paste copied', description, tooltip: description, icon: 'clipboard', unsupported: !fit.length }];
+  });
+
+  onPick(row: ListRow): void {
+    if (row.key === PASTE) this.paste.emit(this.copied()!);
+    else this.pick.emit(this.def(row));
+  }
+
   /** Reads what is on Stream Deck's MCP Deck whenever a list with button actions shows. */
   onOpen(): void {
+    const serial = this.pasteOn();
+    if (serial) this.clipboard.read(serial).subscribe({ next: c => this.copied.set(c), error: () => this.copied.set(null) });
     if (this.kind() === 'button' || this.other() || this.elsewhere()) this.integrations.refreshStreamDeck();
   }
 

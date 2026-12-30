@@ -645,10 +645,6 @@ export interface ControlBanks {
     firstName?: string;
 }
 
-export interface CopiedActions {
-    text: string;
-}
-
 export interface CopyActionsRequest {
     actions: Commands;
     serial: string;
@@ -1180,17 +1176,6 @@ export interface PanelAccessDto {
 
 export interface PanelAllowDto {
     outcome: Outcome;
-}
-
-export interface PasteActionsRequest {
-    serial: string;
-    text?: string;
-}
-
-export interface PastedActions {
-    actions: Commands;
-    incomplete: boolean;
-    runs: string[];
 }
 
 export interface PlatformLimitsDto {
