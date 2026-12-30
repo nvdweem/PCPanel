@@ -22,7 +22,7 @@ public final class UpdateSource {
      * a key of its own.
      */
     static final List<String> TRUSTED_KEYS = List.of(
-            "MCowBQYDK2VwAyEAr5PRho9GjBfPXVG1NFEWs6C1vDhczrgCEftoZRMcuuo=");
+            "MCowBQYDK2VwAyEAnArfj6QjhgBAlp32ofN4UlbqtyO7L+D1+kJmGSoU8iE=");
 
     /** Releases asked for at once: enough that branches' test builds don't push the update channels off the list. */
     static final int RELEASES_PAGE = 50;
