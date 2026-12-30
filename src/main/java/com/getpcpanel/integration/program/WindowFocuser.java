@@ -21,4 +21,8 @@ public interface WindowFocuser {
      * @param minimizeIfFocused minimize the app instead when one of its windows is already in front
      */
     Result focusOrMinimize(String exe, boolean minimizeIfFocused);
+
+    /** Asks the windows of exactly this window class to close, as their close button does. */
+    default void close(String windowClass) {
+    }
 }

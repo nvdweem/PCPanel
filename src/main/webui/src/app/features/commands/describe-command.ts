@@ -87,7 +87,7 @@ function commandLine(command: string): string {
 /** A program by the name of the app it belongs to. */
 function programLabel(program: string, data: IntegrationDataService): string {
   const key = baseName(program).toLowerCase();
-  return (data.knownApps().find(a => a.key.toLowerCase() === key)?.label ?? baseName(program)).replace(/\.exe$/i, '');
+  return (data.runnableApps().find(a => a.key.toLowerCase() === key)?.label ?? baseName(program)).replace(/\.exe$/i, '');
 }
 
 /** What an *Open* action opens: an installed app by its name, a website without its scheme, anything else by its file name. */

@@ -88,4 +88,14 @@ class DesktopEntryTest {
                 "/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=spotify --file-forwarding com.spotify.Client @@u %U @@"));
         assertEquals("org.gnome.Calculator", DesktopEntry.windowClass("/usr/bin/flatpak run --branch=stable --arch=x86_64 org.gnome.Calculator"));
     }
+
+    @Test
+    void aWebAppGoesByItsWindowNotByItsBrowser() {
+        var app = DesktopEntry.parse(PATH, List.of("[Desktop Entry]", "Name=Outlook (PWA)",
+                "Exec=/opt/microsoft/msedge/microsoft-edge --profile-directory=Default --app-id=eoficlgicibekocmfdomjbfnjmehnhcd %U",
+                "StartupWMClass=msedge-eoficlgicibekocmfdomjbfnjmehnhcd-Default"));
+
+        assertEquals("msedge-eoficlgicibekocmfdomjbfnjmehnhcd-Default", app.program());
+        assertEquals(app.program(), app.exe());
+    }
 }

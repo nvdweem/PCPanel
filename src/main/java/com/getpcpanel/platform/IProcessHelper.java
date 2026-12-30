@@ -22,6 +22,11 @@ public interface IProcessHelper {
         return List.of();
     }
 
+    /** The window classes of the open web apps ({@link com.getpcpanel.platform.process.WebApps}), where windows tell them apart from their browser. */
+    default List<String> openWebApps() {
+        return List.of();
+    }
+
     /** PID of the process owning the currently focused / foreground window, or empty if it can't be resolved. */
     OptionalInt foregroundPid();
 

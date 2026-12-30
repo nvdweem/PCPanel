@@ -147,4 +147,24 @@ class LinuxWindowFocuserTest {
     private void answer(String commandLine, String output) {
         answers.put(commandLine, output);
     }
+
+    @Test
+    void closesEveryWindowOfExactlyThatClass() {
+        answer("/opt/pcpanel/kdotool search --class ^[aA]-1$", "{a}\n{b}\n");
+        sut.close(KDOTOOL, "a-1");
+        assertEquals(List.of("/opt/pcpanel/kdotool search --class ^[aA]-1$", "/opt/pcpanel/kdotool windowclose {a}", "/opt/pcpanel/kdotool windowclose {b}"), issued);
+    }
+
+    @Test
+    void xdotoolAsksTheWindowToCloseRatherThanDestroyingIt() {
+        answer("xdotool search --class ^[aA]-1$", "5\n");
+        sut.close(XDOTOOL, "a-1");
+        assertEquals(List.of("xdotool search --class ^[aA]-1$", "xdotool windowquit 5"), issued);
+    }
+
+    @Test
+    void noOtherWindowIsClosedWhenNoneHasTheClass() {
+        sut.close(KDOTOOL, "a-1");
+        assertEquals(1, issued.size());
+    }
 }

@@ -171,7 +171,7 @@ export class IntegrationDataService {
     // of apps that run one program (Steam and its games), the one named after it gives the name
     const named = (a: InstalledAppDto) => a.name.toLowerCase().includes(programKey(a.program)) ? 0 : 1;
     const taken = new Set<string>();
-    for (const a of [...this.installedApps.value() ?? []].sort((x, y) => named(x) - named(y))) {
+    for (const a of (this.installedApps.value() ?? []).filter(i => !i.webApp).sort((x, y) => named(x) - named(y))) {
       const program = programKey(a.program);
       if (!program || taken.has(program)) continue;
       taken.add(program);
@@ -180,6 +180,11 @@ export class IntegrationDataService {
     }
     return [...byProgram.values()].sort((a, b) => a.label.localeCompare(b.label));
   });
+
+  /** Every app that can run, be started or be closed: {@link knownApps}, and the websites installed as apps, whose sound and notifications are their browser's. */
+  readonly runnableApps = computed<PickerItem[]>(() =>
+    [...this.knownApps(), ...(this.installedApps.value() ?? []).filter(a => a.webApp).map(a => ({ key: a.program, label: a.name, icon: a.icon ?? null }))]
+      .sort((a, b) => a.label.localeCompare(b.label)));
 
   /** Reads {@link knownApps} again, for a list that is about to show. */
   refreshKnownApps(): void {

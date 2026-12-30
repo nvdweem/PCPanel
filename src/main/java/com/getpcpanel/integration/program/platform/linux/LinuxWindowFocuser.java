@@ -90,6 +90,25 @@ class LinuxWindowFocuser implements WindowFocuser {
         return Result.NOT_RUNNING;
     }
 
+    @Override
+    public void close(String windowClass) {
+        close(linuxProcesses.windowTool(), windowClass);
+    }
+
+    void close(WindowTool tool, String windowClass) {
+        var name = SCRIPT_CHARACTERS.matcher(windowClass).replaceAll("");
+        if (name.isEmpty()) {
+            return;
+        }
+        if (tool.kind() == WindowTool.Kind.HYPRCTL) {
+            run(tool, "dispatch", "closewindow", "class:(?i)^" + literal(name) + "$");
+            return;
+        }
+        // xdotool's own windowclose destroys the window, windowquit asks it to close
+        var close = tool.kind() == WindowTool.Kind.KDOTOOL ? "windowclose" : "windowquit";
+        search(tool, "^" + caseless(name) + "$").forEach(window -> run(tool, close, window));
+    }
+
     private boolean hyprlandFocus(WindowTool tool, String classRegex) {
         var answer = run(tool, "dispatch", "focuswindow", "class:" + classRegex);
         return answer != null && answer.stdout().contains("ok");

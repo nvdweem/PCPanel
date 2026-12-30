@@ -44,6 +44,8 @@ import com.getpcpanel.integration.wavelink.WaveLinkService;
 import com.getpcpanel.integration.wavelink.rest.WaveLinkResource;
 import com.getpcpanel.platform.IProcessHelper;
 import com.getpcpanel.platform.IProcessHelper.RunningProgram;
+import com.getpcpanel.platform.process.RunningApps;
+import com.getpcpanel.platform.process.WebApps;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileBanks;
 import com.getpcpanel.profile.SaveService;
@@ -81,6 +83,8 @@ public class AgentChoices {
     /** What the library Linux desktops play their notification and event sounds with calls itself. */
     private static final String DESKTOP_SOUNDS = "libcanberra";
 
+    private static final String WEB_APP = "A website installed as an app: for opening, closing and apps.running; its sound and focus are its browser's";
+
     private static final String NO_SINGLE_DISPLAYS = "No monitor can be chosen on its own on this PC; leave displays empty, which switches all of them off";
 
     @Nullable private CompletableFuture<Boolean> singleDisplays;
@@ -89,6 +93,7 @@ public class AgentChoices {
     @Inject ObjectMapper mapper;
     @Inject ISndCtrl sndCtrl;
     @Inject IProcessHelper processes;
+    @Inject RunningApps running;
     @Inject SaveService saveService;
     @Inject InstalledAppScanner scanner;
     @Inject OBS obsApp;
@@ -251,6 +256,12 @@ public class AgentChoices {
         for (var installed : installedApps) {
             var executable = FilenameUtils.getName(installed.program());
             if (StringUtils.isNotBlank(executable) && names.putIfAbsent(executable, installed.name()) == null) {
+                if (WebApps.isWebApp(executable)) {
+                    var webApp = app(executable, installed.name(), running.runsNow(executable));
+                    webApp.put("note", WEB_APP);
+                    result.add(webApp);
+                    continue;
+                }
                 var process = processOf(executable, programs);
                 result.add(process == null ? app(executable, installed.name(), false) : runningApp(executable, installed.name(), process, focused));
             }

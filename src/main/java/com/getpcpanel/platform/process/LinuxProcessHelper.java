@@ -54,6 +54,8 @@ public class LinuxProcessHelper implements IProcessHelper {
     GnomeExtension gnomeExtension;
     @Inject
     KwinFocus kwin;
+    @Inject
+    DesktopWindows desktopWindows;
 
     @Override
     public OptionalInt foregroundPid() {
@@ -343,6 +345,15 @@ public class LinuxProcessHelper implements IProcessHelper {
             log.debug("Unable to list the running programs", e);
             return List.of();
         }
+    }
+
+    @Override
+    public List<String> openWebApps() {
+        return desktopWindows.list().map(LinuxProcessHelper::webApps).orElse(List.of());
+    }
+
+    static List<String> webApps(List<DesktopWindows.DesktopWindow> windows) {
+        return StreamEx.of(windows).map(DesktopWindows.DesktopWindow::windowClass).filter(WebApps::isWebApp).distinct().toList();
     }
 
     /** Reads {@code ps}' columns by width, as a process's name can hold spaces. */

@@ -959,6 +959,7 @@ export interface InstalledAppDto {
     name: string;
     program: string;
     target: string;
+    webApp: boolean;
 }
 
 export interface Item {

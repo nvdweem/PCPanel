@@ -19,7 +19,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-/** The names of the programs that run, lower case and without {@code .exe}, read every few seconds while something asks. */
+/**
+ * The names of the programs that run, lower case and without {@code .exe}, and the open web apps by their window class
+ * ({@link WebApps}), read every few seconds while something asks.
+ */
 @ApplicationScoped
 public class RunningApps {
     private static final long EVERY_MS = 3_000;
@@ -27,7 +30,7 @@ public class RunningApps {
     private static final int SHORT_NAME = 15;
 
     @Inject Instance<IProcessHelper> processes;
-    private final AskedReader<Set<String>> names = new AskedReader<>("running-apps", EVERY_MS, Set.of(), this::read);
+    private final AskedReader<Set<String>> names = new AskedReader<>("running-apps", EVERY_MS, Set.of(), this::readAll);
 
     public Set<String> names() {
         return names.get();
@@ -39,7 +42,7 @@ public class RunningApps {
 
     /** Reads the programs at once, for an action that is about to start one. */
     public boolean runsNow(String app) {
-        return read().contains(key(app));
+        return (WebApps.isWebApp(app) ? webApps() : read()).contains(key(app));
     }
 
     public boolean awaitFirst(long millis) {
@@ -48,6 +51,16 @@ public class RunningApps {
 
     static String key(String app) {
         return StringUtils.removeEnd(StringUtils.trimToEmpty(app).toLowerCase(Locale.ROOT), ".exe");
+    }
+
+    private Set<String> readAll() {
+        var result = new TreeSet<>(read());
+        result.addAll(webApps());
+        return result;
+    }
+
+    private Set<String> webApps() {
+        return processes.isResolvable() ? names(processes.get().openWebApps().stream()) : Set.of();
     }
 
     private Set<String> read() {

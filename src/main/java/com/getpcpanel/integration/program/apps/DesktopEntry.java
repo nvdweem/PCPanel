@@ -9,6 +9,8 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.platform.process.WebApps;
+
 /** Reads a freedesktop {@code .desktop} file as an {@link InstalledApp}. */
 public final class DesktopEntry {
     private static final Pattern APP_ID = Pattern.compile("[a-z][\\w-]*(?:\\.[\\w-]+){2,}");
@@ -47,6 +49,9 @@ public final class DesktopEntry {
             return null;
         }
         var windowClass = StringUtils.defaultIfBlank(keys.get("StartupWMClass"), windowClass(exec));
+        if (WebApps.isWebApp(windowClass)) {
+            return new InstalledApp(name, path, windowClass, path, windowClass);
+        }
         var command = windowClass(exec);
         // a launch script (Zen's launch-script.sh) says nothing about the program it starts, the window class does
         var started = StringUtils.endsWith(command, ".sh") ? windowClass : command;

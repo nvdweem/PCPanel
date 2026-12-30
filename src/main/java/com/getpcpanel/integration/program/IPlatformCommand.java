@@ -26,6 +26,7 @@ import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.platform.process.LinuxProcessHelper;
 import com.getpcpanel.platform.process.OsxProcessHelper;
 import com.getpcpanel.platform.process.RunningApps;
+import com.getpcpanel.platform.process.WebApps;
 import com.getpcpanel.util.LogSafe;
 import com.getpcpanel.util.Util;
 import com.getpcpanel.util.os.FlatpakHost;
@@ -96,6 +97,8 @@ public abstract class IPlatformCommand {
         LinuxProcessHelper processHelper;
         @Inject
         ProcessHelper processes;
+        @Inject
+        WindowFocuser windows;
 
         private static final String DESKTOP_ENTRY_LAUNCH = "gio launch \"$1\" 2>/dev/null || gtk-launch \"$(basename \"$1\" .desktop)\"";
 
@@ -157,6 +160,10 @@ public abstract class IPlatformCommand {
 
         @Override
         public void kill(String process) {
+            if (WebApps.isWebApp(process)) {
+                windows.close(process); // its process is the whole browser's
+                return;
+            }
             try {
                 // the programs are the host's, so the Flatpak has the host end them
                 var pids = (FOCUS.equals(process) ? Stream.of((long) processHelper.getActiveProcessPid()) : RunningApps.pidsOf(process, processHelper.programs()).stream())

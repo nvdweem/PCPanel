@@ -20,6 +20,16 @@ export function appKey(name: string): string {
   return (name.split(/[\\/]/).pop() ?? name).replace(/\.exe$/i, '').toLowerCase();
 }
 
+/** Each app once, by the name a template has for it. */
+function byName(apps: PickerItem[]): SelectOption<string>[] {
+  const seen = new Map<string, SelectOption<string>>();
+  for (const p of apps) {
+    const key = appKey(p.key);
+    if (!seen.has(key)) seen.set(key, { value: key, label: p.label.replace(/\.exe$/i, ''), icon: p.icon });
+  }
+  return [...seen.values()];
+}
+
 /**
  * What can be chosen for the parts of a condition or value, and what a choice is called. Lists are read when something
  * first asks for them, so a name shows as its id for a moment.
@@ -35,16 +45,10 @@ export class ValueOptionsService {
   private readonly sensorList = safeResource(httpResource<Sensor[]>(() => this.sensorsWanted() ? '/api/sensors' : undefined));
 
   /** The apps that run or are installed, by the name a template has for them. */
-  private readonly apps = computed(() => {
-    const seen = new Map<string, SelectOption<string>>();
-    for (const p of this.data.knownApps()) {
-      const key = appKey(p.key);
-      if (!seen.has(key)) seen.set(key, { value: key, label: p.label.replace(/\.exe$/i, ''), icon: p.icon });
-    }
-    return [...seen.values()];
-  });
+  private readonly apps = computed(() => byName(this.data.knownApps()));
+  private readonly runnable = computed(() => byName(this.data.runnableApps()));
 
-  readonly appItems = computed<PickerItem[]>(() => this.apps().map(a => ({ key: a.value, label: a.label, icon: a.icon })));
+  readonly appItems = computed<PickerItem[]>(() => this.runnable().map(a => ({ key: a.value, label: a.label, icon: a.icon })));
 
   /** A list is about to show: what may have changed is read again. */
   refresh(spec: ArgSpec | OneOf, args: Args, specs: ArgSpec[], serial: string): void {
@@ -72,7 +76,7 @@ export class ValueOptionsService {
 
   private listed(spec: ArgSpec, args: Args, specs: ArgSpec[], serial: string): SelectOption<string>[] {
     switch (spec.from) {
-      case 'apps': return this.apps();
+      case 'apps': return spec.many ? this.runnable() : this.apps();
       case 'topic': return [];
       case 'sensors': return this.sensors().map(s => ({ value: s.id, label: s.name, group: s.group, hint: formatReading(s) }));
       case 'controls': return this.controls(serial).map(c => ({ value: c.id, label: c.label }));
