@@ -53,7 +53,7 @@ const SHORT_LABEL = 4;
                 <span class="dev-type">{{ typeLine(d) }}</span>
               </span>
             </button>
-            @if (geared) { <pc-device-gear class="dev-gear" [device]="d" [anchor]="row"></pc-device-gear> }
+            @if (isMidi(d)) { <pc-device-gear class="dev-gear" [device]="d" [anchor]="row" [showGear]="geared"></pc-device-gear> }
             </div>
           }
           @if (!devices().length) {
@@ -64,6 +64,7 @@ const SHORT_LABEL = 4;
         <div class="dev-head rail-head"></div>
         <div class="dev-list rail-list">
           @for (d of devices(); track d.serial) {
+            <div class="dev-item" cdkOverlayOrigin #row="cdkOverlayOrigin">
             <button class="dev-row tile" [class.active]="d.serial === selectedSerial()" [class.offline]="!d.connected" (click)="select(d.serial)"
                     [attr.title]="d.displayName + (d.connected ? ' · Connected' : ' · Not connected')" [attr.aria-label]="d.displayName">
               <span class="dev-icon tile-icon">
@@ -71,6 +72,8 @@ const SHORT_LABEL = 4;
                 <span class="tile-dot"><pc-status-dot [kind]="d.connected ? 'ok' : 'idle'" [size]="7"></pc-status-dot></span>
               </span>
             </button>
+            @if (isMidi(d)) { <pc-device-gear [device]="d" [anchor]="row" [showGear]="false"></pc-device-gear> }
+            </div>
           }
         </div>
       }

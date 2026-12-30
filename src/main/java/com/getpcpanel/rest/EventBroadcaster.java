@@ -133,19 +133,16 @@ public class EventBroadcaster {
 
     /** The device's full state for the UI, as sent when it connects and to every client that connects later. */
     public DeviceSnapshotDto snapshot(Device device, DeviceSave save) {
+        var shown = outputLevels.getOrDefault(device.getSerialNumber(), new OutputLevelsChangedEvent(device.getSerialNumber(), Map.of()));
         return DeviceSnapshotDto.from(device, save, proVisualColorsService, brightnessService.owner(device.getSerialNumber()).orElse(null),
                 baseLayer.activeBankName(device.getSerialNumber(), device.currentProfile()),
-                shown(device).levels(), shown(device).lights(), following.getOrDefault(device.getSerialNumber(), Set.of()));
-    }
-
-    private OutputLevelsChangedEvent shown(Device device) {
-        return outputLevels.getOrDefault(device.getSerialNumber(), new OutputLevelsChangedEvent(device.getSerialNumber(), Map.of()));
+                shown, following.getOrDefault(device.getSerialNumber(), Set.of()));
     }
 
     /** Kept for the snapshot a client gets when it connects later. */
     void onOutputLevels(@Observes OutputLevelsChangedEvent event) {
         outputLevels.put(event.serial(), event);
-        broadcast(new WsOutputLevelsEvent(event.serial(), event.levels(), event.lights()));
+        broadcast(new WsOutputLevelsEvent(event.serial(), event.levels(), event.lights(), event.texts()));
     }
 
     void onFollowingOutputs(@Observes FollowingOutputsChangedEvent event) {

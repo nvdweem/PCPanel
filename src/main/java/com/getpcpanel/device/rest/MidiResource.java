@@ -129,6 +129,17 @@ public class MidiResource {
         return Response.noContent().build();
     }
 
+    /** Closes a MIDI device and opens it again; 409 when it doesn't open. */
+    @POST
+    @Path("/devices/{id}/reconnect")
+    public Response reconnect(@PathParam("id") String id) {
+        try {
+            return midi().reconnect(id) ? Response.noContent().build() : Response.status(Response.Status.CONFLICT).build();
+        } catch (IllegalArgumentException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+    }
+
     /** Has a meter that lights one LED at a time show one steady light, or a bar. */
     @PUT
     @Path("/devices/{id}/meters/{control}/one-light")

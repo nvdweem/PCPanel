@@ -100,6 +100,7 @@ import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantValu
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantEntityDto;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServerStatus;
+import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.device.descriptor.AnalogOutputSpec;
@@ -621,6 +622,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         StarterSetupDto[].class,
         WsOutputChangedEvent.class,
         WsOutputLevelsEvent.class,
+        ShownText.class,
         WsOutputFollowingEvent.class,
         WsBankChangedEvent.class,
         BrightnessOwner.class,

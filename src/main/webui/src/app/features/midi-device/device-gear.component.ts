@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { CdkOverlayOrigin, ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { Router } from '@angular/router';
 import { DeviceSnapshotDto, MidiTemplateInfoDto } from '../../models/generated/backend.types';
@@ -9,17 +9,19 @@ import { MidiStatusService } from './midi-status.service';
 
 /**
  * The gear of a MIDI device's row in the sidebar: the template it runs (to edit or change), letting go of the device so
- * another program can use it, and removing it.
+ * another program can use it, connecting it again, and removing it. A right-click on the row opens the same popup.
  */
 @Component({
   selector: 'pc-device-gear',
   standalone: true,
   imports: [OverlayModule, IconComponent, ChangeTemplateDialogComponent],
   template: `
+    @if (showGear()) {
     <button type="button" class="gear" [class.open]="open()" title="Device settings" aria-label="Device settings"
             (click)="toggle($event)">
       <pc-icon name="settings" [size]="15" [strokeWidth]="1.8"></pc-icon>
     </button>
+    }
     <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="anchor()" [cdkConnectedOverlayOpen]="open()"
                  [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
                  [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayWidth]="290"
@@ -43,9 +45,14 @@ import { MidiStatusService } from './midi-status.service';
             <span class="ico"><pc-icon name="plug-zap" [size]="15" [strokeWidth]="1.8"></pc-icon></span><span class="opt-label">Connect</span>
           </button>
         } @else {
-          <button type="button" class="opt" role="menuitem" (click)="setConnected(false)">
-            <span class="ico"><pc-icon name="unplug" [size]="15" [strokeWidth]="1.8"></pc-icon></span><span class="opt-label">Disconnect</span>
-          </button>
+          <div class="split">
+            <button type="button" class="opt" role="menuitem" (click)="setConnected(false)">
+              <span class="ico"><pc-icon name="unplug" [size]="15" [strokeWidth]="1.8"></pc-icon></span><span class="opt-label">Disconnect</span>
+            </button>
+            <button type="button" class="pc-icon-btn" role="menuitem" title="Reconnect" aria-label="Reconnect" (click)="reconnect()">
+              <pc-icon name="rotate-cw" [size]="16" [strokeWidth]="1.8"></pc-icon>
+            </button>
+          </div>
         }
         <button type="button" class="opt danger" role="menuitem" (click)="remove()">
           <span class="ico"><pc-icon name="trash" [size]="15" [strokeWidth]="1.8"></pc-icon></span><span class="opt-label">Remove device</span>
@@ -72,6 +79,8 @@ import { MidiStatusService } from './midi-status.service';
       font-family: var(--font-ui); font-size: 13px; padding: 0 11px; border-radius: 7px;
     }
     button.opt:hover, button.opt:focus-visible { background: var(--panel); color: var(--text-1); }
+    .split { display: flex; align-items: center; gap: 6px; padding-right: 11px; }
+    .split .opt { flex: 1; }
     .opt-label { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
     .ico { display: inline-flex; color: var(--text-3); }
     .danger, .danger .ico { color: var(--err-text); }
@@ -93,6 +102,8 @@ export class DeviceGearComponent {
   readonly device = input.required<DeviceSnapshotDto>();
   /** What the popup opens under: the device's row. */
   readonly anchor = input.required<CdkOverlayOrigin>();
+  /** Without the gear only a right-click on the row opens the popup. */
+  readonly showGear = input(true);
   readonly open = signal(false);
   readonly changing = signal(false);
   private readonly templates = signal<MidiTemplateInfoDto[]>([]);
@@ -112,11 +123,26 @@ export class DeviceGearComponent {
 
   toggle(event: Event): void {
     event.stopPropagation();
-    if (!this.open()) {
-      this.statuses.refresh();
-      this.api.listMidiTemplates().subscribe({ next: t => this.templates.set(t), error: () => {} });
-    }
-    this.open.set(!this.open());
+    if (this.open()) this.open.set(false);
+    else this.show();
+  }
+
+  constructor() {
+    effect(onCleanup => {
+      const row: HTMLElement = this.anchor().elementRef.nativeElement;
+      const menu = (event: Event) => {
+        event.preventDefault(); // this popup in place of the browser's menu
+        this.show();
+      };
+      row.addEventListener('contextmenu', menu);
+      onCleanup(() => row.removeEventListener('contextmenu', menu));
+    });
+  }
+
+  private show(): void {
+    this.statuses.refresh();
+    this.api.listMidiTemplates().subscribe({ next: t => this.templates.set(t), error: () => {} });
+    this.open.set(true);
   }
 
   edit(): void {
@@ -134,6 +160,17 @@ export class DeviceGearComponent {
     this.api.setMidiConnected(this.device().serial, on).subscribe({
       next: () => this.statuses.refresh(),
       error: () => this.toast.show(on ? 'Could not connect the device' : 'Could not disconnect the device', { kind: 'error' }),
+    });
+  }
+
+  reconnect(): void {
+    this.open.set(false);
+    this.api.reconnectMidi(this.device().serial).subscribe({
+      next: () => {
+        this.statuses.refresh();
+        this.toast.show('Device reconnected', { kind: 'success' });
+      },
+      error: () => this.toast.show('Could not reconnect the device', { kind: 'error' }),
     });
   }
 

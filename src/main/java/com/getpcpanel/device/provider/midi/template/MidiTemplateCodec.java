@@ -1,6 +1,7 @@
 package com.getpcpanel.device.provider.midi.template;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.provider.midi.MidiProtocol;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiMessage;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
@@ -348,6 +350,44 @@ public final class MidiTemplateCodec {
             line++;
         }
         return out;
+    }
+
+    /** What the control's display shows for {@code text}, as {@link #encodeText} sends it: cut to its width, a 7-segment display's text at the right. */
+    public ShownText shownText(String controlId, String text) {
+        var control = byId.get(controlId);
+        var lines = new ArrayList<String>();
+        var digits = new ArrayList<Integer>();
+        if (control != null) {
+            var given = new ArrayDeque<>(List.of(text.split("\n", -1)));
+            for (var output : control.outputs()) {
+                switch (output.recipe()) {
+                    case mackieScribble -> lines.add(shownLine(given.poll(), output.width() == null ? SCRIBBLE_WIDTH : output.width()));
+                    case mackieTimecode -> digits.addAll(shownDigits(given.poll(), output.width() == null ? TIMECODE_WIDTH : output.width()));
+                    case sysex -> {
+                        for (var slot : textSlots(output)) {
+                            if ("segments".equals(slot.name())) {
+                                digits.addAll(shownDigits(given.poll(), slot.size()));
+                            } else {
+                                lines.add(shownLine(given.poll(), slot.size()));
+                            }
+                        }
+                    }
+                    default -> {
+                    }
+                }
+            }
+        }
+        return new ShownText(lines, digits);
+    }
+
+    private static String shownLine(@Nullable String text, int width) {
+        return new String(ascii(text, width), StandardCharsets.US_ASCII);
+    }
+
+    private static List<Integer> shownDigits(@Nullable String text, int width) {
+        var dots = new ArrayList<Boolean>();
+        var segments = segments(text == null ? "" : text, width, dots);
+        return IntStream.range(0, width).mapToObj(i -> segments[i] | (dots.get(i) ? 0x80 : 0)).toList();
     }
 
     /** The characters a control's text output holds: a 7-segment group's digits, else 0 (a display's own width). */

@@ -12,6 +12,8 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.LightGroupKind;
+import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
+import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
@@ -54,6 +56,8 @@ public record DeviceSnapshotDto(
         Map<Integer, Integer> outputLevels,
         // Which lights the device was last told to show, by output index: on or blink (an unlit light is absent).
         Map<Integer, String> outputLights,
+        // What each display shows, by output index.
+        Map<Integer, ShownText> outputTexts,
         // Which lights follow a condition or their actions' state, by output index.
         Set<Integer> outputFollowing,
         List<String> dialColors,
@@ -76,7 +80,7 @@ public record DeviceSnapshotDto(
     }
 
     public static DeviceSnapshotDto from(Device device, DeviceSave deviceSave, ProVisualColorsService proVisualColorsService,
-            @Nullable BrightnessOwner brightnessOwner, @Nullable String activeBank, Map<Integer, Integer> outputLevels, Map<Integer, String> outputLights,
+            @Nullable BrightnessOwner brightnessOwner, @Nullable String activeBank, OutputLevelsChangedEvent shown,
             Set<Integer> outputFollowing) {
         var dt = device.deviceType();
         var descriptor = device.descriptor();
@@ -112,8 +116,9 @@ public record DeviceSnapshotDto(
                 baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
                 activeBank,
                 knobValues,
-                outputLevels,
-                outputLights,
+                shown.levels(),
+                shown.lights(),
+                shown.texts(),
                 outputFollowing,
                 visualColors.dialColors(),
                 visualColors.sliderLabelColors(),
@@ -158,6 +163,7 @@ public record DeviceSnapshotDto(
                 baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
                 null,
                 IntStream.range(0, size).mapToObj(i -> 0).toList(),
+                Map.of(),
                 Map.of(),
                 Map.of(),
                 Set.of(),

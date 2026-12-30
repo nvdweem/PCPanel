@@ -48,7 +48,7 @@ up to date when you add or remove an event or an observer.
 | `FeedbackRefreshEvent` | `MidiProvider.testOutput` (an output test ended), `AlertService` (a control shows another notification, or that one's count, title or text changed) | `FeedbackService` (shows the device's whole state again, focus-dependent controls included) |
 | `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen, or the focused app put, into a running bank) | `EventBroadcaster` (→ UI) |
 | `EventBroadcaster.OutputChangedEvent` | `DeviceResource` | `EventBroadcaster` (→ UI) |
-| `OutputLevelsChangedEvent` | `MidiProvider.MidiDevice` (a level output sent a new value) | `EventBroadcaster` (→ UI, and the snapshot) |
+| `OutputLevelsChangedEvent` | `MidiProvider.MidiDevice` (a level output, light or display was sent something new) | `EventBroadcaster` (→ UI, and the snapshot) |
 | `FollowingOutputsChangedEvent` | `FeedbackService` (which outputs follow something changed: a light's condition template or actions' state, a ring's level, a meter) | `EventBroadcaster` (→ UI, and the snapshot) |
 | `DiscordSpeakingEvent` | `DiscordService` (someone in your voice channel starts or stops talking) | `AlertService` (conditions, at once); as `IntegrationStateChanged` |
 | `DiscordSelectionChangedEvent` | `DiscordSelection` (*Select a member*) | `FeedbackService` |

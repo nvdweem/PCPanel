@@ -434,12 +434,13 @@ go through `MidiByteParser`. Their loopback tests run with `-Dpcpanel.miditest=t
 through the teVirtualMIDI driver that loopMIDI installs; Linux: a desktop Linux with the ALSA sequencer, since neither
 WSL's kernel nor GitHub's Linux runners have sound support) or, on macOS, in the `macOS native tests` and `macOS MIDI tests` workflows. With Windows MIDI Services an opened input
 starts receiving a moment after it opens. CoreMIDI tells a connection nothing when its device is
-plugged in again between two scans, so `OsxMidiTransport.listPorts` ends a connection whose device now has other endpoints.
+plugged in again between two scans, so `OsxMidiTransport.listPorts` ends a connection whose device now has other endpoints. On Linux a sound card keeps its
+ALSA client number, so `AlsaMidiTransport.listPorts` ends a connection whose subscription is gone (as after switching the device's mode).
 
 **MIDI devices are opened only once added** (`MidiProvider.add`, `POST /api/midi/devices/{id}/add`, which makes a
 `DeviceSave`; `wanted()` skips the others and those with `midi.disconnected`), and are removed with
-`DELETE /api/midi/devices/{id}`. The sidebar's gear (`features/midi-device/device-gear.component.ts`) switches the
-connection, changes the template (`null` gives the device a new, empty one: `newTemplate`, which `PUT …/template` returns)
+`DELETE /api/midi/devices/{id}`. The sidebar's gear, or a right-click on the device (`features/midi-device/device-gear.component.ts`), switches the
+connection, reconnects (`POST …/reconnect`, which sends the device everything it shows again), changes the template (`null` gives the device a new, empty one: `newTemplate`, which `PUT …/template` returns)
 and removes the device; `GET /api/midi/status` gives each device's template and flags. Controls are added only in the
 template editor: a message no control of the template sends does nothing. A device added without a template gets an empty
 one named after its port (`TemplateLearning.empty`), and opens in the editor with `?learn=1`, learning from the device (also
@@ -463,7 +464,7 @@ a Mackie meter falls by itself. With its output setting's `level` at `value` a m
 template, as an LED ring's), which `FeedbackService` renders on its tick and `AudioMeters` leaves alone. A knob, encoder or wheel may name its `push` (a note or button CC): the press shares the knob's index, so the knob
 has rotate and press actions on one control page, as a PCPanel knob does (`AnalogInputSpec.hasButton`). A layout can also hold *decorations*
 (`Layout.decorations`: text, image), what is printed on the device around its controls, drawn under them and
-never picked; a control can hide its name and icon (`hideLabel`), and a knob, encoder or wheel sets its ring's LED count (`ringLeds`, 3–32, else 11); a control's `buttonColor` is how it looks unlit and `lightColor` what its light shows lit (`#RRGGBB`); the drawing lights it while the device was told to (`OutputLevelsChangedEvent.lights`, the snapshot's `outputLights`). A picture is a `data:image/(png|jpeg|webp|svg+xml);base64,`
+never picked; a control can hide its name and icon (`hideLabel`), and a knob, encoder or wheel sets its ring's LED count (`ringLeds`, 3–32, else 11); a control's `buttonColor` is how it looks unlit and `lightColor` what its light shows lit (`#RRGGBB`); the drawing lights it while the device was told to (`OutputLevelsChangedEvent.lights`, the snapshot's `outputLights`), and shows on its displays what the device shows (`texts`/`outputTexts`: `MidiTemplateCodec.shownText`, lines cut to the display's width or the segments of each digit). A picture is a `data:image/(png|jpeg|webp|svg+xml);base64,`
 URL inside the template (never a link: the validator refuses anything else, and the drawing binds only that form, always as
 an `<img>`, where an SVG runs nothing). A device's `DeviceLayout` (which `DeviceSave.capabilities` keeps in `profiles.json`)
 carries no picture bytes, only each decoration's place in the template's list and a fingerprint; the drawing loads the

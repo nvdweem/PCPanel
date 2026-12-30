@@ -759,6 +759,7 @@ export interface DeviceSnapshotDto extends WsEvent {
     outputFollowing: number[];
     outputLevels: { [index: string]: number };
     outputLights: { [index: string]: string };
+    outputTexts: { [index: string]: ShownText };
     profiles: string[];
     serial: string;
     sliderColors: string[][];
@@ -1373,6 +1374,11 @@ export interface ShareRequest {
     title: string;
 }
 
+export interface ShownText {
+    digits: number[];
+    lines: string[];
+}
+
 export interface SingleKnobLightingConfig {
     audioLevelSource?: string;
     color1: string;
@@ -1747,6 +1753,7 @@ export interface WsOutputLevelsEvent extends WsEvent {
     levels: { [index: string]: number };
     lights: { [index: string]: string };
     serial: string;
+    texts: { [index: string]: ShownText };
     type: "output_levels";
 }
 

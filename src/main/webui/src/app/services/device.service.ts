@@ -55,6 +55,11 @@ export class DeviceService {
     return this.http.put<void>(`/api/midi/devices/${seg(id)}/connected`, { on });
   }
 
+  /** Closes the device and opens it again, so it is sent everything it shows. */
+  reconnectMidi(id: string): Observable<void> {
+    return this.http.post<void>(`/api/midi/devices/${seg(id)}/reconnect`, {});
+  }
+
   /** Has a meter that lights one LED at a time show one steady light, or a bar. */
   setMeterOneLight(id: string, control: string, on: boolean): Observable<void> {
     return this.http.put<void>(`/api/midi/devices/${seg(id)}/meters/${seg(control)}/one-light`, { on });

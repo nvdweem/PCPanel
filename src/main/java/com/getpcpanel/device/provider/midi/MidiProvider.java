@@ -28,6 +28,7 @@ import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
+import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
 import com.getpcpanel.device.provider.DeviceProvider;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiConnection;
@@ -496,6 +497,20 @@ public class MidiProvider implements DeviceProvider {
         }
     }
 
+    /**
+     * Closes device {@code deviceId} and opens it again, so it is sent everything it shows anew: for a device that was
+     * switched to another mode. Returns whether it is open now.
+     */
+    public synchronized boolean reconnect(String deviceId) {
+        updateConfig(deviceId, cfg -> cfg.remove(CFG_DISCONNECTED));
+        var device = devices.remove(deviceId);
+        if (device != null) {
+            device.close();
+        }
+        rescan();
+        return devices.containsKey(deviceId);
+    }
+
     /** Removes device {@code deviceId} with its actions; it is not opened again until it is added again. Its template stays. */
     public synchronized void remove(String deviceId) {
         var device = devices.remove(deviceId);
@@ -899,14 +914,14 @@ public class MidiProvider implements DeviceProvider {
             device.startSample(id);
             try {
                 if (MidiTemplateCodec.showsLevel(control)) {
-                    device.sample(id, codec.encodeLevel(id, 64), true);
+                    device.sampleLevel(id, codec.encodeLevel(id, 64));
                     testPause.accept(700);
-                    device.sample(id, codec.encodeLevel(id, 191), true);
+                    device.sampleLevel(id, codec.encodeLevel(id, 191));
                 }
                 if (MidiTemplateCodec.showsLight(control)) {
-                    device.sampleLight(id, codec.encodeLight(id, MidiTemplateCodec.LightState.on), MidiTemplateCodec.LightState.on);
+                    device.sampleShown(id, codec.encodeLight(id, MidiTemplateCodec.LightState.on), MidiTemplateCodec.LightState.on);
                     testPause.accept(700);
-                    device.sampleLight(id, codec.encodeLight(id, MidiTemplateCodec.LightState.off), MidiTemplateCodec.LightState.off);
+                    device.sampleShown(id, codec.encodeLight(id, MidiTemplateCodec.LightState.off), MidiTemplateCodec.LightState.off);
                 }
                 if (MidiTemplateCodec.showsMeter(control)) {
                     for (var step = 1; step <= METER_TEST_STEPS; step++) { // sent again and again: a meter falls by itself
@@ -916,9 +931,9 @@ public class MidiProvider implements DeviceProvider {
                     device.sendMeter(codec, id, 0);
                 }
                 if (MidiTemplateCodec.showsText(control)) {
-                    device.sample(id, codec.encodeText(id, "PCPanel"), false);
+                    device.sampleShown(id, codec.encodeText(id, "PCPanel"), "PCPanel");
                     testPause.accept(1500);
-                    device.sample(id, codec.encodeText(id, ""), false);
+                    device.sampleShown(id, codec.encodeText(id, ""), "");
                 }
             } catch (RuntimeException e) {
                 log.warn("Could not try an output of {}: {}", device.name, e.getMessage());
@@ -1198,7 +1213,7 @@ public class MidiProvider implements DeviceProvider {
 
         /** Reports what the outputs show. */
         private void fireShown() {
-            eventBus.fire(new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights()));
+            eventBus.fire(new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights(), shownTexts()));
         }
 
         /** Which lights were last told to show, by index: on or blink. */
@@ -1211,6 +1226,18 @@ public class MidiProvider implements DeviceProvider {
                 }
             }
             return lights;
+        }
+
+        /** What each display shows, by index. */
+        private Map<Integer, ShownText> shownTexts() {
+            var texts = new HashMap<Integer, ShownText>();
+            for (var control : template.controls()) {
+                var idx = templateIndex.get(control.id());
+                if (idx != null && shown.get(control.id()) instanceof String text) {
+                    texts.put(idx, codec.shownText(control.id(), text));
+                }
+            }
+            return texts;
         }
 
         /** What each level output was last sent, by index. */
@@ -1247,6 +1274,7 @@ public class MidiProvider implements DeviceProvider {
             }
             send(codec.encodeText(control.id(), text));
             shown.put(control.id(), text);
+            fireShown();
         }
 
         @Override
@@ -1468,14 +1496,12 @@ public class MidiProvider implements DeviceProvider {
         }
 
         /**
-         * Sends a sample of {@code controlId}'s output. What the device shows of it is no longer known, so the next refresh
-         * sends its real state again; a level sample counts as one the fader may echo.
+         * Sends a sample of {@code controlId}'s level, which the fader may echo. What the device shows of it is no longer
+         * known, so the next refresh sends its real state again.
          */
-        synchronized void sample(String controlId, List<byte[]> messages, boolean level) {
+        synchronized void sampleLevel(String controlId, List<byte[]> messages) {
             send(messages);
-            if (level) {
-                levelSentAt.put(controlId, clock.getAsLong());
-            }
+            levelSentAt.put(controlId, clock.getAsLong());
         }
 
         /** Holds a control for an output test: feedback leaves it alone until {@link #endSample}. */
@@ -1486,15 +1512,16 @@ public class MidiProvider implements DeviceProvider {
         /** Ends an output test; what the device showed of the control is no longer known, so the next refresh sends it. */
         synchronized void endSample(String controlId) {
             sampling.remove(controlId);
-            if (shown.remove(controlId) instanceof MidiTemplateCodec.LightState) {
+            var tested = shown.remove(controlId);
+            if (tested instanceof MidiTemplateCodec.LightState || tested instanceof String) {
                 fireShown();
             }
         }
 
-        /** Lights a control's light for an output test, shown in the drawing as it is on the device. */
-        synchronized void sampleLight(String controlId, List<byte[]> messages, MidiTemplateCodec.LightState state) {
+        /** Shows a light's state or a display's text for an output test, in the drawing too. */
+        synchronized void sampleShown(String controlId, List<byte[]> messages, Object value) {
             send(messages);
-            shown.put(controlId, state);
+            shown.put(controlId, value);
             fireShown();
         }
 

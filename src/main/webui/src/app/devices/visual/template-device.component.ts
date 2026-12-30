@@ -12,7 +12,8 @@ import { analogPct } from './device-visual.util';
 import { AssignmentChipsService } from './assignment-chips.service';
 import { banksText, controlBanks } from '../../services/banks';
 import { ControlClick, ControlKind } from './control-click';
-import { DeviceLayout } from '../../models/generated/backend.types';
+import { DeviceLayout, ShownText } from '../../models/generated/backend.types';
+import { DIGIT_HEIGHT, DIGIT_WIDTH, digitPaths } from './segment-digits';
 import { DeviceFunctionService, NORMAL, shownIn } from './device-functions';
 
 /**
@@ -40,6 +41,8 @@ interface ItemVM {
   litLeds: number;
   /** A meter's segments, from the bottom (or left) up. */
   meterSegments: { tone: 'low' | 'mid' | 'high'; on: boolean }[];
+  /** What a display shows now, as the device was last told; null while it is blank. */
+  screen: ScreenVM | null;
   /** The ring's LEDs: where each sits and how large it is drawn. */
   leds: RingLed[];
   icon: IconName | null;
@@ -74,6 +77,13 @@ interface ItemVM {
   pressed: boolean;
   /** Stays clear while a function is pointed at in the switch above the device, which dims the rest. */
   lifted: boolean;
+}
+
+/** What a display shows: lines of characters, or the digits of a 7-segment display. */
+interface ScreenVM {
+  lines: string[];
+  fontSize: number;
+  digits: { box: string; lit: string; unlit: string } | null;
 }
 
 /** Something printed on the device around its controls, placed in pixels. */
@@ -137,6 +147,22 @@ function meterSegments(count: number, level: number): { tone: 'low' | 'mid' | 'h
   const n = Math.max(2, Math.min(32, count));
   const lit = Math.round(level / 255 * n);
   return Array.from({ length: n }, (_, i) => ({ tone: i === n - 1 ? 'high' : i >= n - 3 ? 'mid' : 'low', on: i < lit }));
+}
+
+/** What a display of `width` × `height` pixels shows, its text as large as fits all its lines and characters. */
+function screenOf(text: ShownText | undefined, width: number, height: number): ScreenVM | null {
+  if (!text) return null;
+  const lines = text.lines ?? [];
+  const digits = text.digits ?? [];
+  // the digits spread over the display's width, as on the device; 12 and 10 px are the padding and border around them
+  const cell = Math.max(DIGIT_WIDTH, (width - 12) / (height - 10) * DIGIT_HEIGHT / Math.max(1, digits.length));
+  const columns = Math.max(1, ...lines.map(l => l.length));
+  return {
+    lines,
+    // a character of the mono font is 0.6 em wide; the display keeps 4 px free on each side
+    fontSize: Math.min((height - 6) / Math.max(1, lines.length) / 1.15, (width - 8) / (columns * 0.61)),
+    digits: digits.length ? { box: `0 0 ${digits.length * cell} ${DIGIT_HEIGHT}`, ...digitPaths(digits, cell) } : null,
+  };
 }
 
 function hexOrNull(color: string | undefined | null): string | null {
@@ -218,8 +244,8 @@ function ringLayout(count: number): RingLed[] {
                 @case ('knob') { <ng-container *ngTemplateOutlet="dial; context: { $implicit: it }"></ng-container> }
                 @case ('encoder') { <ng-container *ngTemplateOutlet="dial; context: { $implicit: it }"></ng-container> }
                 @case ('wheel') { <div class="wheel" [style.transform]="'rotate(' + it.turn + 'deg)'"><div class="wheel-dimple"></div></div> }
-                @case ('display') { <div class="screen mono"></div> }
-                @case ('segmentDisplay') { <div class="screen segments mono"></div> }
+                @case ('display') { <ng-container *ngTemplateOutlet="screen; context: { $implicit: it }"></ng-container> }
+                @case ('segmentDisplay') { <ng-container *ngTemplateOutlet="screen; context: { $implicit: it }"></ng-container> }
                 @case ('led') { <div class="led"></div> }
                 @case ('meter') {
                   <div class="meter" [class.across]="it.width > it.height">
@@ -242,6 +268,20 @@ function ringLayout(count: number): RingLed[] {
         </div>
       </div>
     }
+
+    <ng-template #screen let-it>
+      <div class="screen mono" [class.segments]="it.kind === 'segmentDisplay'">
+        @if (it.screen; as s) {
+          @if (s.digits) {
+            <svg class="digits" [attr.viewBox]="s.digits.box" aria-hidden="true">
+              <path class="unlit" [attr.d]="s.digits.unlit"></path>
+              <path [attr.d]="s.digits.lit"></path>
+            </svg>
+          }
+          @for (line of s.lines; track $index) { <div class="line" [style.font-size.px]="s.fontSize">{{ line }}</div> }
+        }
+      </div>
+    </ng-template>
 
     <!-- A knob or encoder has no light of its own; one with an LED ring shows the ring's LEDs around it. -->
     <ng-template #dial let-it>
@@ -344,8 +384,14 @@ function ringLayout(count: number): RingLed[] {
       background: radial-gradient(circle at 50% 40%, #2A2E37, #15171C 70%); border: 1px solid var(--raised-line);
     }
     .wheel-dimple { position: absolute; width: 14%; height: 14%; left: 63%; top: 18%; border-radius: 50%; background: #0C0D11; }
-    .screen { width: 100%; height: 100%; border-radius: 4px; background: #0A1A12; border: 1px solid #1E2A22; }
-    .screen.segments { background: #160C08; border-color: #2A1A12; }
+    .screen {
+      width: 100%; height: 100%; box-sizing: border-box; border-radius: 4px; background: #0A1A12; border: 1px solid #1E2A22; color: #B9F5D0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .screen.segments { background: #160C08; border-color: #2A1A12; color: #FF5A3D; }
+    .screen .line { font-family: var(--font-mono); line-height: 1.15; letter-spacing: 0; white-space: pre; }
+    .digits { width: 100%; height: 100%; padding: 4px 5px; box-sizing: border-box; fill: currentColor; }
+    .digits .unlit { opacity: .09; }
     .led { width: 60%; height: 60%; border-radius: 50%; background: #2A2E37; }
     /* A meter: segments from the bottom up (left to right when wider than tall), green, then amber, then red at the top. */
     .meter { width: 100%; height: 100%; display: flex; flex-direction: column-reverse; gap: 1px; }
@@ -534,6 +580,7 @@ export class TemplateDeviceComponent {
         litLeds: litLeds(s?.outputLevels?.[it.index] ?? 0, ledCount(it.ringLeds)),
         leds: ringLayout(ledCount(it.ringLeds)),
         meterSegments: it.kind === 'meter' ? meterSegments(it.segments ?? 8, s?.outputLevels?.[it.index] ?? values?.[it.index] ?? 0) : [],
+        screen: it.kind === 'display' || it.kind === 'segmentDisplay' ? screenOf(s?.outputTexts?.[it.index], it.w * scale, it.h * scale) : null,
         clickKind,
         selected: !!clickKind && clickKind === this.selectedKind() && it.index === this.selectedIndex(),
         assigned: !!clickKind && clickKind !== 'output' && this.assigned().has(it.index),

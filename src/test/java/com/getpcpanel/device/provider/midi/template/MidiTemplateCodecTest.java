@@ -356,6 +356,19 @@ class MidiTemplateCodecTest {
     }
 
     @Test
+    void whatADisplayShowsIsCutAndPaddedAsItIsSent() {
+        assertEquals(List.of("Abc", "D "), codec.shownText("twoLines", "Abcd\nD").lines());
+        assertEquals(List.of("Discord"), codec.shownText("strip", "Discord music").lines());
+        assertTrue(codec.shownText("strip", "x").digits().isEmpty());
+    }
+
+    @Test
+    void whatASegmentDisplayShowsAreItsDigitsAtTheRight() {
+        assertEquals(List.of(0, 0, 0, 0, 0, 0, 0x86, 0x5B, 0xCF), codec.shownText("digits", "1.23.").digits());
+        assertEquals(List.of(0, 0, 0, 0, 0, 0, 0, 0, 0x06, 0x5B), codec.shownText("time", "12").digits());
+    }
+
+    @Test
     void aReportedPositionComesBackAsItWasSent() {
         for (var sent = 0; sent <= 127; sent++) {
             var position = ((Analog) decode(0xB0, 7, sent).getFirst()).value();

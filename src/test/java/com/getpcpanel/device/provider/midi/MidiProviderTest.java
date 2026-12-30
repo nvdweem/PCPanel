@@ -551,6 +551,19 @@ class MidiProviderTest {
     }
 
     @Test
+    void aDisplayReportsItsTextAsTheDeviceShowsIt() {
+        var outputs = templateOutputs();
+        var display = outputs.outputs().stream().filter(o -> o.kind() == FeedbackOutputs.Kind.text).findFirst().orElseThrow().index();
+        events.clear();
+
+        outputs.writeText(display, "Caf\u00e9");
+        outputs.writeText(display, "Caf\u00e9"); // unchanged: nothing new to report
+
+        assertEquals("Cafe   ", lastShown().texts().get(display).lines().getFirst());
+        assertEquals(1, events.all(com.getpcpanel.device.feedback.OutputLevelsChangedEvent.class).size());
+    }
+
+    @Test
     void aTestedLightShowsInTheDrawingWhileItIsLit() {
         var outputs = templateOutputs();
         provider.testRunner = Runnable::run;
@@ -838,6 +851,26 @@ class MidiProviderTest {
 
         provider.setConnected(id, true);
         assertNotNull(events.first(DeviceConnectedEvent.class));
+    }
+
+    @Test
+    void reconnectingClosesTheDeviceAndOpensItAgain() {
+        var id = startAndOpenOne();
+        events.clear();
+
+        assertTrue(provider.reconnect(id));
+
+        assertNotNull(events.first(DeviceDisconnectedEvent.class));
+        assertNotNull(events.first(DeviceConnectedEvent.class));
+    }
+
+    @Test
+    void reconnectingOpensADeviceThatWasLetGoOf() {
+        var id = startAndOpenOne();
+        provider.setConnected(id, false);
+
+        assertTrue(provider.reconnect(id));
+        assertFalse(provider.statuses().get(id).disconnected());
     }
 
     @Test
