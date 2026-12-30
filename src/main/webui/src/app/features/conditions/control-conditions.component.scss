@@ -56,6 +56,7 @@
 .card-body { padding: 16px; }
 
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .field.off .lbl { opacity: .5; }
 .field-head { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
 .lbl { font-size: 12px; color: var(--text-2); }

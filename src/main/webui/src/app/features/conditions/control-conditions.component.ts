@@ -143,9 +143,9 @@ export class ControlConditionsComponent {
     const list = this.value()[block];
     return this.notificationsOnly() ? list.filter(isNotification) : list;
   }
-  /** Nothing but "Is muted" as it comes: the control shows its own settings, without a list. */
+  /** Nothing but "Is muted" as it comes, or for a light with a choice of its own: the control shows its own settings, without a list. */
   readonly simple = computed(() => !this.notificationsOnly() && this.value().every.length === 0
-    && this.value().own.every(a => isMuted(a) && !a.source && effectOf(a, this.kind()) === 'STEADY' && a.brightness == null && (this.kind() !== 'onoff' || !a.disabled || !!this.setting().condition)));
+    && this.value().own.every(a => isMuted(a) && !a.source && (this.kind() === 'onoff' ? !a.disabled || !!this.setting().condition : effectOf(a, this.kind()) === 'STEADY' && a.brightness == null)));
 
   private withMuted(v: Lines): Lines {
     return !this.hasMuted() || v.own.some(isMuted) ? v : { ...v, own: [...v.own, this.defaultMuted()] };
@@ -260,10 +260,8 @@ export class ControlConditionsComponent {
 
   readonly lightOptions = computed<SelectOption<string>[]>(() => {
     const d = this.outputDefault();
-    const { subject, state } = this.followed();
-    const list = !this.simple();
-    const label = d?.by === 'baseLayer' ? 'As in the base layer' : d?.by === 'action' ? (list ? 'Off' : `On while ${subject} is ${state}`) : 'On while you press the button';
-    return [{ value: '', label, tag: 'DEFAULT', light: list && d?.by === 'action' ? 'off' : 'on' },
+    const label = d?.by === 'baseLayer' ? 'As in the base layer' : d?.by === 'action' ? 'Off' : 'On while you press the button';
+    return [{ value: '', label, tag: 'DEFAULT', light: d?.by === 'action' ? 'off' : 'on' },
       { value: 'on', label: 'On', light: 'on' }, { value: 'off', label: 'Off', light: 'off' }, { value: 'blink', label: 'Blinks', light: 'blink' }];
   });
   readonly lightValue = computed(() => this.setting().condition ?? '');
@@ -271,9 +269,21 @@ export class ControlConditionsComponent {
   /** A light with a fixed state no longer follows its action, until it is back to its default. */
   setLight(value: string): void {
     this.settingChange.emit({ condition: value || undefined });
-    if (this.simple() || !value) {
-      this.update(v => ({ ...v, own: v.own.map(a => this.isDefaultMuted(a) ? { ...a, disabled: !!value } : a) }));
-    }
+    if (!value) this.update(v => ({ ...v, own: v.own.map(a => this.isDefaultMuted(a) ? { ...a, disabled: false } : a) }));
+  }
+
+  /** Without a list, a light that follows its action: what it does while that is so, and what otherwise. */
+  readonly whileOptions = lightStates('on');
+  readonly otherwiseOptions = lightStates('off');
+  readonly otherwiseFixed = computed(() => (this.setting().condition || 'off') as LightState);
+  readonly whileLight = computed<LightState>(() => {
+    const muted = this.muted();
+    return !muted ? 'on' : muted.disabled ? this.otherwiseFixed() : this.light(muted);
+  });
+  setLights(whileSo: LightState, otherwise: LightState): void {
+    const effect = whileSo === 'on' ? 'STEADY' : whileSo === 'off' ? 'OFF' : 'BLINK';
+    if (otherwise !== this.otherwiseFixed()) this.settingChange.emit({ condition: otherwise === 'off' ? undefined : otherwise });
+    this.update(v => ({ ...v, own: v.own.map(a => this.isDefaultMuted(a) ? { ...a, effect, blink: effect === 'BLINK', disabled: false } : a) }));
   }
 
   readonly displayContext = computed<TemplateContext>(() => ({ serial: this.serial(), control: this.controlIndex(), slot: 'display' }));
@@ -593,6 +603,12 @@ export class ControlConditionsComponent {
       error: () => this.toast.show('Could not show it', { kind: 'error' }),
     });
   }
+}
+
+type LightState = 'on' | 'off' | 'blink';
+function lightStates(byDefault: LightState): SelectOption<LightState>[] {
+  const all: SelectOption<LightState>[] = [{ value: 'on', label: 'On', light: 'on' }, { value: 'off', label: 'Off', light: 'off' }, { value: 'blink', label: 'Blinks', light: 'blink' }];
+  return all.map(o => o.value === byDefault ? { ...o, tag: 'DEFAULT' } : o);
 }
 
 function isMuted(a: NotificationAlert): boolean { return a.trigger === 'MUTED'; }

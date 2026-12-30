@@ -332,6 +332,19 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void aLightCanBeOffWhileMutedAndOnOtherwise() {
+        profile.setButtonData(PLAY, commands(new StateCommand(true)));
+        profile.getOutputData().put(PLAY, new OutputSetting(null, "on"));
+        shows(PLAY, NotificationAlert.builder().trigger(AlertTrigger.MUTED).effect(AlertEffect.OFF).build());
+        service.refresh();
+        assertEquals(LightState.off, outputs.lights.get(PLAY));
+
+        shows(PLAY, null);
+        service.refresh();
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+    }
+
+    @Test
     void withoutALineThatCountsALightIsAsSetOtherwise() {
         profile.setButtonData(PLAY, commands(new StateCommand(true)));
         shows(PLAY, null);

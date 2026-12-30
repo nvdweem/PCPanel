@@ -25,6 +25,8 @@ import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
@@ -334,6 +336,22 @@ class AlertServiceTest {
         sut.onSpeaking(new DiscordSpeakingEvent());
         sut.tick(10_020);
         verify(sut.conditionStates, times(2)).lit(any(), eq(AlertTrigger.CONDITION));
+    }
+
+    /** A light that is off while muted and on otherwise: its "Is muted" line turns it off. */
+    @ParameterizedTest
+    @EnumSource(value = AlertEffect.class, names = { "OFF", "BLINK" })
+    void aMutedLineSaysWhatTheLightDoesWhileMuted(AlertEffect effect) {
+        place(save, List.of(NotificationAlert.builder().trigger(AlertTrigger.MUTED).target("control:3").effect(effect).build()));
+        when(sut.conditionStates.lit(any(), eq(AlertTrigger.MUTED))).thenReturn(Map.of(0, AlertEffect.STEADY));
+        sut.tick(0);
+        assertTrue(sut.hasList("pro", 3));
+        assertEquals(effect, sut.showingOn("pro", 3).orElseThrow().effect());
+
+        when(sut.conditionStates.lit(any(), eq(AlertTrigger.MUTED))).thenReturn(Map.of());
+        sut.statesChanged();
+        sut.tick(1);
+        assertTrue(sut.showingOn("pro", 3).isEmpty(), "otherwise the light is as set");
     }
 
     /** A display shows the count, title and text of the notification, so those changing is a change of what it shows. */
