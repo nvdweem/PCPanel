@@ -55,7 +55,7 @@ class SecurityHeadersTest {
             var headers = get(path).headers();
 
             assertEquals(List.of("DENY"), headers.allValues("X-Frame-Options"), path);
-            assertEquals(List.of("frame-ancestors 'none'"), headers.allValues("Content-Security-Policy"), path);
+            assertEquals(List.of(SecurityHeaders.POLICY), headers.allValues("Content-Security-Policy"), path);
             assertEquals(List.of("nosniff"), headers.allValues("X-Content-Type-Options"), path);
             assertEquals(List.of("no-referrer"), headers.allValues("Referrer-Policy"), path);
         }

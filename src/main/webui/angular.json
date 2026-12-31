@@ -61,7 +61,12 @@
             "optimization": {
               "fonts": {
                 "inline": false
-              }
+              },
+              "styles": {
+                "minify": true,
+                "inlineCritical": false
+              },
+              "scripts": true
             }
           },
           "configurations": {

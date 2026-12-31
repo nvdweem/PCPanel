@@ -233,6 +233,17 @@ class SetupImporterTest {
     }
 
     @Test
+    void aNotificationsColorIsAColor() throws Exception {
+        var options = new SetupExporter.Options("Lights", null, null, false, List.of(), Map.of("knob:1", List.of(alert(AlertTrigger.NOTIFICATION, "x", "a"))));
+        var export = new SetupExporter(MAPPER, REFS).export(PRO, new Profile("Mine", () -> LightingConfig.createAllColor("#000000")), options, Map.<String, String>of()::get);
+        var text = export.json().replace("#FF0000", "url(https://example.com/p.png)");
+
+        var e = assertThrows(SetupException.class, () -> IMPORTER.preview(PRO, text));
+
+        assertTrue(e.getMessage().contains("color"), e.getMessage());
+    }
+
+    @Test
     void aTemplateDevicesNotificationsAreNamedByControlId() {
         var layout = new DeviceLayout(10, 10, List.of(new DeviceLayout.Item("mute", "button", 3, 0, 0, 1, 1, 0d, "Mute")));
         var device = new DeviceDescriptor("midi", "midi-template:x", "X", List.of(), List.of(), List.of(), List.of(), null, layout);

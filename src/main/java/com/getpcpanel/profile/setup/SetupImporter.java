@@ -67,6 +67,7 @@ public class SetupImporter {
         runsThings = new RunsThings(references, mapper);
     }
 
+    private static final java.util.regex.Pattern COLOR = java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
     private static final int MAX_BANKS = 64;
 
     private record Parsed(SetupPreview preview, ObjectNode controls, ControlIds ids, List<CurveDefinition> curves,
@@ -234,6 +235,8 @@ public class SetupImporter {
                 try {
                     var alert = mapper.treeToValue(element, NotificationAlert.class);
                     if (alert != null && alert.trigger() != null) {
+                        requireColor(alert.color());
+                        requireColor(alert.blinkColor());
                         alerts.add(alert.withId(null).withTarget(null));
                     }
                 } catch (JacksonException | IllegalArgumentException e) {
@@ -245,6 +248,13 @@ public class SetupImporter {
             }
         });
         return result;
+    }
+
+    /** A color is {@code #RRGGBB} or absent: the UI shows it as written, where other text could be more than a color. */
+    private static void requireColor(@Nullable String color) {
+        if (StringUtils.isNotEmpty(color) && !COLOR.matcher(color).matches()) {
+            throw new SetupException("This setup has a color that isn't one: " + StringUtils.abbreviate(RunsThings.visible(color), 40));
+        }
     }
 
     /** The response curves a setup carries: at most {@value #MAX_CURVES}, each with an id and at most {@value #MAX_CURVE_POINTS} points. */
