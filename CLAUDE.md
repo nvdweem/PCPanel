@@ -171,9 +171,9 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     that top (unversioned) section in the same PR, in the group it belongs to, written for users not developers, or it ships with
     release notes that omit it. The section describes what changed **since the last stable release**: a fix
     for something that only broke during development gets no bullet, and new bullets go where they fit, the
-    biggest news first, not on top. The section reads as a page, on GitHub and on pcpanel.app/releases alike: an
-    introduction whose bold first sentence is the headline; a `###` part per big feature, its screenshot on the first line and a
-    few sentences on what it gives you; a list of smaller news; what to know before updating; and under *Everything that changed* all
+    biggest news first, not on top. The section reads as a page, on GitHub and on pcpanel.app/releases alike: the
+    headline as the file's `#` title (back to `# PCPanel` once the version is cut) with an introduction; a `###` part per big feature, a
+    few sentences on what it gives you and then its screenshot, as an `<img>` line with a `width` (GitHub fills the page with one without); a list of smaller news; what to know before updating; and under *Everything that changed* all
     changes, short, in a `<details>` group per subject. A new change gets a line in its group, and only big news a part of its own. Screenshots are
     `packaging/pages/releases/<version>/*.webp`, linked as `https://pcpanel.app/releases/<version>/…` (the page shows no others) and
     never replaced once that version is out; `releases/index.html` renders just the Markdown these notes use. Internal-only changes (native config, build plumbing, refactors with no

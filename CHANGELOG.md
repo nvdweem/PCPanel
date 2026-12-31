@@ -1,12 +1,10 @@
-# PCPanel
+# PCPanel 3.0 opens up to the controller you already have
 
 <!-- Releasenotes without version are included in releases -->
 
-**PCPanel 3.0 opens up to the controller you already have.** Plug in a MIDI controller and its motor faders move, its buttons light up and its displays tell you what they do. Lights react to whatever you choose, one fader can do the work of ten, and the whole app has a fresh look, in light and dark.
+Plug in a MIDI controller and its motor faders move, its buttons light up and its displays tell you what they do. Lights react to whatever you choose, one fader can do the work of ten, and the whole app has a fresh look, in light and dark.
 
 ### Your MIDI controller comes alive
-
-![A Behringer X-TOUCH ONE drawn in PCPanel, with its fader, displays and lit buttons](https://pcpanel.app/releases/3.0/x-touch-one.webp)
 
 Change Spotify's volume on your PC and the fader on your desk moves along. Mute your mic and its button lights up. Displays show what you are controlling, and meters and LED rings follow the sound.
 
@@ -14,41 +12,43 @@ Change Spotify's volume on your PC and the fader on your desk moves along. Mute 
 - Any other MIDI controller works with a template of your own
 - Works in the installed app on Windows, Linux and macOS
 
-### Draw your own controller
+<img src="https://pcpanel.app/releases/3.0/x-touch-one.webp" width="560" alt="A Behringer X-TOUCH ONE drawn in PCPanel, with its fader, displays and lit buttons">
 
-![The template builder with a controller being laid out](https://pcpanel.app/releases/3.0/template-builder.webp)
+### Draw your own controller
 
 No need to know MIDI. Press *Learn from device*, move every knob and press every button, and PCPanel adds them for you. Then drag them to where they sit on the real thing, add printed labels and pictures, and try the lights and faders while you build. Share the result with others when you're done.
 
-### A fresh look, light or dark
+<img src="https://pcpanel.app/releases/3.0/template-builder.webp" width="680" alt="The template builder with a controller being laid out">
 
-![PCPanel's main window in light and in dark](https://pcpanel.app/releases/3.0/light-and-dark.webp)
+### A fresh look, light or dark
 
 Everything about a device is now in one place: its picture, its lighting and its profiles. Click a control to see all it does on one page, from turning to pressing, double pressing, holding and letting go. PCPanel follows the light or dark mode of your computer, or stays the way you set it.
 
-### Lights that tell you something
+<img src="https://pcpanel.app/releases/3.0/light-and-dark.webp" width="680" alt="PCPanel's main window in light and in dark">
 
-![A knob's list of conditions, each with its own color](https://pcpanel.app/releases/3.0/conditions.webp)
+### Lights that tell you something
 
 Red when you're muted. Green while someone talks on Discord. Blinking when a message comes in. Every light, display and meter now has one simple list of what it shows and when, and the top line that applies wins. It can react to apps, audio, media, notifications, sensors, the time, OBS, Home Assistant and more.
 
-### Find any action in seconds
+<img src="https://pcpanel.app/releases/3.0/conditions.webp" width="560" alt="A knob's list of conditions, each with its own color">
 
-![The list of actions, grouped by what they work on](https://pcpanel.app/releases/3.0/actions.webp)
+### Find any action in seconds
 
 *Next track*, *Start recording*, *Light brightness*: actions are now listed by what they do, ready to use. Type a word and you have it, even with a typo or another name for the same thing. Copy actions from one control to another, or drag them from a single press to a double press.
 
-### One fader, many jobs
+<img src="https://pcpanel.app/releases/3.0/actions.webp" width="680" alt="The list of actions, grouped by what they work on">
 
-![A fader with two banks](https://pcpanel.app/releases/3.0/banks.webp)
+### One fader, many jobs
 
 With **banks** a control has several sets of actions, and one button switches between them. Press F1 and the fader is Spotify, F2 makes it Discord and F3 your game, and the *Mute* button follows along. So do the lights and displays.
 
+<img src="https://pcpanel.app/releases/3.0/banks.webp" width="680" alt="A fader with two banks">
+
 ### Let an AI agent set it up
 
-![The settings page where agents are connected](https://pcpanel.app/releases/3.0/agents.webp)
-
 *"Put Spotify on the third knob and make a gaming profile with red lights."* Connect Claude Code, Codex, Gemini CLI, GitHub Copilot or another agent on your computer, and just ask. You decide what it may do: PCPanel asks you before an agent sets up anything that runs on your PC, never shows it your passwords, and *Undo* takes its changes back.
+
+<img src="https://pcpanel.app/releases/3.0/agents.webp" width="680" alt="The settings page where agents are connected">
 
 ### And there is more to play with
 
