@@ -199,9 +199,13 @@ With **banks** a control has several sets of actions, and one button switches be
 
 - A page from another program's web server on your computer can no longer control PCPanel. PCPanel now opens at `127.0.0.1`; bookmarks to `localhost` keep working.
 - Updates on Windows and of the AppImage are only installed when PCPanel signed them.
-- Bug reports and logs leave out passwords and keys from your actions, shorten serial numbers and leave out the arguments of commands.
+- Bug reports and logs leave out passwords and keys from your actions, also a key in the path of a web address such as a webhook's, shorten serial numbers and leave out the arguments of commands.
+- The overlay and a display never show the text an action types or copies, nor the arguments of a command it runs.
 - (Linux, macOS) PCPanel's settings folder can only be opened by your own account.
+- (Linux) Only programs of your own account can connect to PCPanel, and a serial mixer's library is no longer loaded from the temp folder all accounts share.
 - What a template puts into a **Run command** reaches the program as text: it cannot add arguments or start other commands.
+- What a template puts into a Home Assistant action only fills in its own place: a song's title or a message cannot turn it into another action.
+- PCPanel's pages only run and load what PCPanel itself serves.
 - Changing the address of OBS, MQTT or Home Assistant asks for its password or token again. PCPanel only connects to your own user's Discord, and the Voicemeeter folder has to be on this computer.
 - The app's fonts come with PCPanel, so opening it no longer contacts Google.
 

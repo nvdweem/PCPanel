@@ -64,7 +64,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   read from GitHub's releases API in the browser) and the `/download/<target>/` short links, sharing `site.css`
   (the app's design tokens). `download/channel.js` picks the release the download buttons and short links give:
   the development build until a stable release of its `PREVIEW` version (3.0) is out, then the latest stable one. `pages.yml` publishes it on a push to `main`, and the Flatpak job republishes it
-  with the OSTree repo; both copy the whole folder. The download files themselves stay on GitHub releases.
+  with the OSTree repo; both copy the whole folder, the Flatpak job only when it builds `main` (a build of a maintenance branch or a tag keeps the published pages). The download files themselves stay on GitHub releases.
   **beta.pcpanel.app** is the same folder built by `packaging/build-beta-site.sh`: Cloudflare Pages runs it on every push to `main`. Its buttons
   give the newest development build (`BETA` in `channel.js`), a line on top links to the regular site, and it is not indexed.
 - `package` produces a native executable at `target/*-runner` (Linux) / `target/*-runner.exe` (Windows).
@@ -280,6 +280,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     file (error 5), so `RestartForAllUsers` goes through `cmd.exe`; and a child of Setup inherits RedirectionGuard for
     good (it cannot follow folder links such as Scoop's `current`), so `[Run]` has Explorer open the `{app}\start-*`
     shortcuts. The exception is an update that was started elevated: Explorer would drop those rights.
+    CI installs Inno Setup from its makers' release, checked against a sha256 in the workflow.
     Compile a change to the script before committing it (Inno Setup 6 runs under Wine): a `[Code]` line that starts
     with `[` is taken for a section.
     **What remains:** the app started that way still reads the user's own `~/.pcpanel` (Run commands included) and
@@ -575,7 +576,9 @@ Home Assistant server ids, writes Windows endpoint ids as the device's name, and
 channel unless they are kept (a blank Discord target means "yourself"). `SetupImporter` treats a setup as untrusted: 512 KiB,
 format and target checked, every `_type` must be a registered command (Jackson alone tolerates unknown ones), controls the
 device lacks skipped, and actions that run things on the PC (`RunsThings`) listed, with what they send, type or run, for a
-confirm (`?confirmed=true`). What an action runs is never cut short, there or in an agent's request (`RunsThings.describe`, shown by `pc-run-list`). An agent's export (`SetupService.exportForAgent`) also lacks what `CommandSecrets` hides, review lines included, each such action naming the fields in `hidden`; the importer drops `hidden`, leaving those values empty (the user's own export keeps them). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
+confirm (`?confirmed=true`). What an action runs is never cut short, there or in an agent's request (`RunsThings.describe`, shown by `pc-run-list`, whose
+`read` output holds back agreeing until all of it was on screen). `describe` words the action **as it is read** (the JSON through the mapper and back), never
+as it was written: a choice can be written by its number and yes as text, and the list must say what then runs. A notification's color in a setup must be `#RRGGBB`. An agent's export (`SetupService.exportForAgent`) also lacks what `CommandSecrets` hides, review lines included, each such action naming the fields in `hidden`; the importer drops `hidden`, leaving those values empty (the user's own export keeps them). Actions are recognized by class (`ControlReferences.typeOf`), so an older id of a risky action
 is still one; a bare class name is no action id and is refused. Of a control's overlay icons only an inline PNG, a
 bundled picture or an app's name is kept (`SetupIcons`): a path or address means nothing here. Audio devices named in a setup become the id of the
 connected device of that name on apply. A relative control of kind `wheel` turns endlessly (its position wraps) unless it was
@@ -645,6 +648,8 @@ A button action that needs to know its device implements `DeviceAction` instead 
 `{{ name }}`: what the first action with a known target controls (`Command.buildLabel()`: for a dial action the bare name,
 blank when it isn't known now), else the first action's own name.
 A command that runs other commands implements `NestedCommands`, so `IntegrationUseNotifier` reaches them.
+`buildLabel()` never holds text an action types or copies, nor a command's arguments: it shows on a display, in the overlay
+and as `{{ name }}`, which an agent can read.
 
 **Response curves (`commands/curve/`):** how far a control moves → how much output, applied by
 `DialValueCalculator` **before** trim and invert. A `Curve` maps 0..1 → 0..1 and comes in two shapes:
@@ -1072,7 +1077,12 @@ then strips from the URL. Two rules to keep:
 layers guard it — a *network-origin* layer and an *authentication* layer.
 
 Every response also refuses to be framed or content-sniffed and sends no referrer (`rest/SecurityHeaders`, which leaves a
-header a resource set itself).
+header a resource set itself). Its content security policy keeps the UI to what PCPanel serves: scripts only from its own
+files, pictures from itself or held in the page (`data:`, `blob:`), connections only to itself. So the UI has **no inline
+script and no inline event handler** (`index.html` loads `public/theme-init.js`; `angular.json` has `inlineCritical` off,
+which would write an `onload`), and a value from outside that reaches a page (a setup's color in a `[style.background]`)
+can make it neither run nor fetch anything. Dev mode sends only `frame-ancestors`, as Angular's dev server writes scripts
+into the page.
 
 *Input from outside (setups, requests, settings):* a network path is refused as text before any file-system call
 (`util/LocalPaths`: looking at `\\host\share` signs Windows in to that host), so overlay icons and `/api/icons` take local
@@ -1089,7 +1099,15 @@ WebSocket hijacking from a website the user visits. `EventWebSocket.onOpen` re-c
 same `LocalHttpGuard.allowed`. An `Origin` must be `http`, a loopback host **and** `quarkus.http.port`:
 cookies and `SameSite` ignore the port, so the browser sends the session cookie along with what a page of any
 other local web server asks for. `pcpanel.http.allowed-origin-ports` adds ports (`%dev`: the Angular dev
-server's 4200). An absent `Origin` is allowed (non-browser clients, agents included) with the `Host` check as the backstop. Toggle
+server's 4200). On Linux a connection made by a program of **another account** is refused (`SameUserConnections`: `/proc/net/tcp`
+names the user that owns each socket; a connection that isn't listed, or an unreadable table, is let through; `pcpanel.http.same-user-only`).
+Loopback is shared by every account, and without this another account could redeem the bootstrap link, whose address is on
+`xdg-open`'s command line, or be sent the session cookie by the browser, which sends a cookie to every port of a host. **Accepted on
+Windows and macOS, where the owner of a connection isn't known:** a program of another account that listens on a loopback port and
+gets the user's browser there receives the session cookie, and on macOS it can read the bootstrap link from `open`'s command line
+(Windows shows a standard user no other account's command lines). Binding the session to the port would touch every request,
+the websocket, the app window and dev mode for little gain.
+An absent `Origin` is allowed (non-browser clients, agents included) with the `Host` check as the backstop. Toggle
 with `pcpanel.http.local-only` (default true). Note this layer allows an *absent* `Origin`, so it is
 mutating-`@GET`s that a website could reach — today safe only because every state-changing endpoint is
 POST/PUT (forces an `Origin`); the session layer below closes that latent CSRF-via-GET trap permanently.
@@ -1163,7 +1181,8 @@ the agent on the login page it opens.
   for the user together); it covers every tool that changes one control, a bank or the lights (`AgentTools.TOGETHER`), not `set_settings`, which belongs to no profile. `export_setup`/`import_setup` move a profile between devices or PCPanels as a setup.
 - `use_control` (`AgentSimulator`) presses, holds or turns a control through the device's own input events, so banks, the base
   layer, hold and double press count, and answers with the actions that started. It needs *Run actions* too, and a control
-  whose actions are in `RunsThings` waits for the user (`AgentRequests.run`), then runs in the profile and bank in use when the
+  whose actions are in `RunsThings` waits for the user (`AgentRequests.run`): for a button that is every way of pressing it
+  (press, double press, hold, release), as the time settings an agent may change decide which a press counts as. It then runs in the profile and bank in use when the
   agent asked, else not at all. The user can let one agent do exactly the same again (the actions whole, the device, profile,
   bank, control and level) until PCPanel closes (`AgentRequests.Grant`, in memory). Requests belong to an agent's id, never
   its name. `AgentSilence` adds, there and for `run_action`, which
@@ -1196,7 +1215,8 @@ the agent on the login page it opens.
   it is made only if the slot is still as it was. A new command that runs or sends something belongs in `RunsThings.IDS`,
   with a description that says every id and field that decides what happens (a name an agent can set only beside it).
   `RunsThings.visible` keeps blank space, line breaks and unseen characters from pushing any of it out of sight.
-- **Agents never see credentials:** `CommandSecrets.hide` blanks them per action (as setups do, and text a keystroke or the
+- **Agents never see credentials:** `CommandSecrets.hide` blanks them per action, a key in the path of a web address included
+  (after `webhook`, `key`, `token`, …, or a part that reads as a generated key: `SetupExporter.cleanPath`) (as setups do, and text a keystroke or the
   clipboard holds), names the fields in `hidden`, and such a field can't be changed; `export_setup` hides the same. Settings of integrations have no tool.
 - `AgentSettings` gives agents PCPanel's own settings (`get_settings`, `set_settings`), saved the way the settings page does. A new setting needs a decision: described
   under `appSettings` in `fields.json`, or in `ONLY_THE_USER` (connections with their addresses and passwords, updates, window titles); `AgentSettingsTest` fails without one.
@@ -1286,7 +1306,9 @@ configured server (the UI also auto-selects it). **Actions are authored as paste
 links out to that page on the configured server. `HaActionYaml` (snakeyaml, `SafeConstructor`) parses
 the YAML into the `domain.service` + flat body the REST API wants. The dial command additionally maps
 the 0..1 dial position to a number via min/max or an `exp4j` formula (variable `x`) and substitutes it
-for the `{{ value }}` token in the YAML before sending.
+for the `{{ value }}` token in the YAML before sending. The template is rendered to text before it is read as YAML, so
+`HaActionYaml.filledIn` compares it with the same YAML holding a fixed word where each tag stood: a value (a song's title,
+a payload) may only change the place of its tag, and one that adds keys or becomes a list or map means nothing is sent.
 
 **Stream Deck actions (`integration/streamdeck/`):** the *Stream Deck action* button command presses an action through the
 MCP server the Stream Deck app ships since 8.0 (`streamdeck-mcp.exe`, JSON-RPC over stdio), so Stream Deck itself runs the
@@ -1463,8 +1485,10 @@ Key constraints baked into those args, change with care:
   `--link-at-build-time` (we never run on Android). It also can't self-extract its bundled native lib
   in a native image (it locates the jar via `CodeSource`, null there), so the Windows lib is placed
   next to the runner exe via `maven-dependency-plugin` (os-windows profile) and loaded from
-  `java.library.path` — the same companion-DLL model as `SndCtrl.dll`. Linux/macOS would need their
-  `.so`/`.jnilib` next to the binary too.
+  `java.library.path` — the same companion-DLL model as `SndCtrl.dll`. On Linux and macOS `JSerialCommArchFix` writes the
+  bundled library into a folder of this run's own and names it in `jSerialComm.library.path` (and gives
+  `fazecast.jSerialComm.appid` a random value): by itself jSerialComm first loads whatever
+  `jSerialComm/2.10.2/libjSerialComm.so` it finds in the temp folder, which every account shares.
 - **MIDI does not use `javax.sound.midi`**, which enumerates no devices in a native image; the JNA transports above
   replace it. `WinMM`, `AlsaSeq` (+ `$LibC`) and `CoreMidi` (+ `$MIDIReadProc`, `$RunLoop`) are `--initialize-at-run-time`.
 
