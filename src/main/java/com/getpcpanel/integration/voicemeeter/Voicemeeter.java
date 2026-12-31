@@ -5,6 +5,7 @@ import static com.getpcpanel.util.Util.map;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -81,7 +82,7 @@ public final class Voicemeeter {
         }
 
         public String getName() {
-            return name().charAt(0) + name().substring(1).toLowerCase();
+            return name().charAt(0) + name().substring(1).toLowerCase(Locale.ROOT);
         }
 
         public String toString() {
@@ -90,7 +91,7 @@ public final class Voicemeeter {
 
         @Nullable
         public static ControlType fromDn(@Nonnull String in) {
-            return switch (in.toLowerCase()) {
+            return switch (in.toLowerCase(Locale.ROOT)) {
                 case "input" -> STRIP;
                 case "output" -> BUS;
                 default -> null;

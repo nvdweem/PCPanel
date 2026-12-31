@@ -108,6 +108,7 @@
 - Fixed **Send only on change** keeping a knob or slider from reaching 0% or 100%.
 - Fixed a **muted color** following another app whose name contains the chosen one, such as *Steam* and *steamwebhelper*.
 - Fixed **Cycle default device** skipping the first device in its list when the current device is not in the list.
+- (Windows) Fixed **Voicemeeter strips not responding** on a PC set to Turkish.
 - Fixed **OSC** staying silent until a restart when the address of a target could not be found at startup, for example before the network was up.
 - Fixed **losing your settings** when the PC crashes, loses power or runs out of disk space while PCPanel saves them.
 - Fixed **push-to-talk staying on** when the device is unplugged while the button is held: its *On release* actions now run then.

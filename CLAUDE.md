@@ -45,7 +45,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
                                       # are shared by all its tests, so create per-test state in @BeforeEach)
                                       # Test classes run concurrently (the tests of one class in order). A test that
                                       # uses a JVM-wide global takes a lock: @ResourceLock("cdi") for FakeCdi/StubBeans,
-                                      # @Isolated for one that counts child processes or measures a deadline.
+                                      # @Isolated for one that counts child processes, measures a deadline or sets the default locale.
                                       # A test never depends on how fast the machine is (CI's Intel Mac takes seconds to
                                       # start a process): answer from a fake (CannedProcessHelper) and move a fake clock
                                       # (HomeAssistantStatesTest) instead of sleeping or waiting a number of seconds.

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -22,6 +23,7 @@ import com.getpcpanel.integration.keyboard.KeystrokeTokens.Modifier;
 import com.getpcpanel.integration.keyboard.KeystrokeTokens.Wheel;
 
 /** Functional tests for the keystroke token vocabulary shared by the three platform backends. */
+@Isolated("changes the default locale")
 @DisplayName("Keystroke token canonicalization")
 class KeystrokeTokensTest {
 

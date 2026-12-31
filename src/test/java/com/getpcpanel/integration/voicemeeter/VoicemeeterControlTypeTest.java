@@ -3,8 +3,11 @@ package com.getpcpanel.integration.voicemeeter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.Locale;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -15,6 +18,7 @@ import com.getpcpanel.integration.voicemeeter.Voicemeeter.ControlType;
  * name parsing/formatting is the part of the Voicemeeter feature that has no dependency on the
  * Voicemeeter DLL, so it is unit-testable without the native library.
  */
+@Isolated("changes the default locale")
 @DisplayName("Voicemeeter ControlType parsing")
 class VoicemeeterControlTypeTest {
 
@@ -44,6 +48,19 @@ class VoicemeeterControlTypeTest {
     void getNameTitleCases() {
         assertEquals("Strip", ControlType.STRIP.getName());
         assertEquals("Bus", ControlType.BUS.getName());
+    }
+
+    @Test
+    @DisplayName("names are the same in a language with its own case rules, as Voicemeeter gets them")
+    void turkishNames() {
+        var original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            assertEquals("Strip", ControlType.STRIP.getName());
+            assertEquals(ControlType.STRIP, ControlType.fromDn("INPUT"));
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 
     @Test
