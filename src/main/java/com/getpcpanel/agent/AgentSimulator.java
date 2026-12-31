@@ -40,6 +40,8 @@ public class AgentSimulator {
     private static final int EDGE_MILLIS = 230;
     private static final int MARGIN_MILLIS = 100;
 
+    private static final List<Slot> BUTTON_SLOTS = List.of(Slot.press, Slot.doublePress, Slot.hold, Slot.release);
+
     /** What is done with a control. */
     public enum Use {
         press("Press", Slot.press, Slot.release),
@@ -91,7 +93,7 @@ public class AgentSimulator {
         var index = place.control(control);
         var connected = devices.getDevice(place.serial()).orElseThrow(() -> new AgentException("This device isn't connected"));
         check(place, index, use, connected.sendsSteps(index), level, steps);
-        var actions = actions(place.serial(), place, index, use);
+        var actions = guarded(place.serial(), place, index, use);
         var none = editor.text().stored(null);
         var runs = actions.stream().flatMap(a -> editor.text().addedRuns(none, a).stream()).toList();
         var profile = place.profile().getName();
@@ -110,7 +112,7 @@ public class AgentSimulator {
                 throw new AgentException("Another profile than " + profile + " is in use now, so nothing was done");
             }
             return inBank(place.serial(), profile, bank, () -> {
-                if (!actions(place.serial(), places.find(place.serial(), null), index, use).equals(actions)) {
+                if (!guarded(place.serial(), places.find(place.serial(), null), index, use).equals(actions)) {
                     throw new AgentException("What this control does changed meanwhile, so nothing was done");
                 }
                 return perform(agent, name, connected, index, use, level, steps);
@@ -151,10 +153,19 @@ public class AgentSimulator {
         }
     }
 
-    /** The actions the control may run now, in the bank it runs and with the base layer's where it has none. */
-    private List<ObjectNode> actions(String serial, Place place, int index, Use use) {
+    /**
+     * The actions the user is asked about before {@code use}. For a button that is every way of pressing it: whether a press
+     * counts as held or as the second of two depends on how long it takes and on what was pressed before, which the time
+     * settings and an earlier press decide, not the agent's word for it.
+     */
+    private List<ObjectNode> guarded(String serial, Place place, int index, Use use) {
+        return actions(serial, place, index, use == Use.turn ? use.slots : BUTTON_SLOTS);
+    }
+
+    /** The actions of the control's {@code slots} now, in the bank it runs and with the base layer's where it has none. */
+    private List<ObjectNode> actions(String serial, Place place, int index, List<Slot> slots) {
         var profile = place.profile();
-        return use.slots.stream().map(slot -> editor.text().stored(switch (slot) {
+        return slots.stream().map(slot -> editor.text().stored(switch (slot) {
             case turn -> baseLayer.effectiveDial(serial, profile, index);
             case press -> baseLayer.effectiveButton(serial, profile, index);
             case doublePress -> baseLayer.effectiveDblButton(serial, profile, index);

@@ -773,6 +773,20 @@ class AgentEditorTest {
     }
 
     @Test
+    void aPressIsAskedForWhatHoldingOrPressingTwiceWouldRun() {
+        for (var slot : List.of(Slot.hold, Slot.doublePress)) {
+            requests.answer(sut.addAction(AGENT, at("knob1", slot), json(RUN), null).request(), new AgentRequests.Answer(true, false, false, false));
+        }
+        var simulator = simulator();
+        used.clear();
+
+        simulator.use(AGENT, AGENT, "pro", "knob1", AgentSimulator.Use.press, null, null);
+
+        assertEquals(0, used.size(), "how long a press takes decides whether it counts as held, so the user is asked first");
+        assertEquals(2, requests.waiting().getFirst().details().size());
+    }
+
+    @Test
     void aControlIsUsedInTheBankItWasInWhenTheAgentAsked() {
         requests.answer(sut.addAction(AGENT, at("knob0", Slot.press), json(RUN), null).request(), new AgentRequests.Answer(true, false, false, false));
         sut.addBank("pro", "Main", "knob0", "Music", "Alerts");
