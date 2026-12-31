@@ -7,7 +7,7 @@ import java.util.Locale;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Works around a jSerialComm 2.10.2 native-loader bug on Windows.
+ * Decides where jSerialComm 2.10.2 loads its native library from, and works around its native-loader bug on Windows.
  *
  * <p>When jSerialComm self-extracts its bundled native lib (the plain-JVM path - dev mode and any
  * non-native run), its Windows code tries a hardcoded architecture order
@@ -21,6 +21,9 @@ import lombok.extern.log4j.Log4j2;
  * loads a companion {@code jSerialComm.dll} placed next to the runner via {@code java.library.path}
  * (see the {@code os-windows} packaging profile). This fix therefore targets only the plain-JVM path.
  *
+ * <p>On Linux and macOS it also keeps jSerialComm from loading a library out of the shared temp folder
+ * ({@link #loadFromOwnFolder}).
+ *
  * <p>The fix: extract the {@code os.arch}-correct DLL ourselves and point jSerialComm at it via its
  * {@code jSerialComm.library.path} property, whose flat-file fallback loads it directly and bypasses
  * the broken arch probing. Must run before {@code SerialPort} is first referenced (its static
@@ -30,25 +33,26 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 final class JSerialCommArchFix {
     private static final String LIBRARY_PATH_PROPERTY = "jSerialComm.library.path";
+    /** Part of the name of the folder jSerialComm extracts to and looks in. */
+    private static final String APP_ID_PROPERTY = "fazecast.jSerialComm.appid";
 
     private JSerialCommArchFix() {
     }
 
     static void apply() {
         try {
-            // Native image: companion-DLL model handles loading; never self-extracts. Leave it alone.
-            if (System.getProperty("org.graalvm.nativeimage.imagecode") != null) {
-                return;
-            }
             // Respect an explicit override.
             var existing = System.getProperty(LIBRARY_PATH_PROPERTY);
             if (existing != null && !existing.isBlank()) {
                 return;
             }
             var osName = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-            // The bad arch ordering is in jSerialComm's Windows branch. The Linux branch already probes
-            // x86_64 first, so it is not affected; macOS is best-effort and untested here.
             if (!osName.contains("win")) {
+                loadFromOwnFolder(osName);
+                return;
+            }
+            // Native image: companion-DLL model handles loading; never self-extracts. Leave it alone.
+            if (System.getProperty("org.graalvm.nativeimage.imagecode") != null) {
                 return;
             }
             var arch = windowsArchSubdir(System.getProperty("os.arch", ""));
@@ -81,6 +85,43 @@ final class JSerialCommArchFix {
             // Never let the workaround break startup; jSerialComm falls back to its own (buggy) loader.
             log.warn("Could not pin jSerialComm architecture, falling back to its bundled loader: {}", t.getMessage());
         }
+    }
+
+    /**
+     * Linux and macOS: has jSerialComm load its library from a folder made for this run that only this user can write.
+     * By itself it first loads whatever {@code jSerialComm/<version>/libjSerialComm.so} it finds in the temp folder, which
+     * on these systems every account shares, so another account could leave a library of its own there to be run as this
+     * user. Its own folder name there gets a random part too, for when the bundled library can't be staged.
+     */
+    private static void loadFromOwnFolder(String osName) throws java.io.IOException {
+        if (System.getProperty(APP_ID_PROPERTY, "").isBlank()) {
+            System.setProperty(APP_ID_PROPERTY, java.util.UUID.randomUUID().toString());
+        }
+        var mac = osName.contains("mac");
+        var file = mac ? "libjSerialComm.jnilib" : "libjSerialComm.so";
+        var resource = "/" + (mac ? "OSX" : "Linux") + "/" + unixArchSubdir(System.getProperty("os.arch", ""), mac) + "/" + file;
+        try (var in = JSerialCommArchFix.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                log.warn("jSerialComm native {} is not bundled; leaving jSerialComm to its own loader", resource);
+                return;
+            }
+            var dir = Files.createTempDirectory("pcpanel-serial-"); // owner-only where the file system has permissions
+            var library = dir.resolve(file);
+            Files.copy(in, library);
+            dir.toFile().deleteOnExit(); // registered before the file, so deleted after it
+            library.toFile().deleteOnExit();
+            System.setProperty(LIBRARY_PATH_PROPERTY, dir.toString());
+            log.debug("jSerialComm loads its library from {}", library);
+        }
+    }
+
+    /** Maps {@code os.arch} to jSerialComm's Linux or macOS native sub-directory name. */
+    static String unixArchSubdir(String osArch, boolean mac) {
+        var arch = osArch.toLowerCase(Locale.ROOT);
+        if (arch.contains("aarch64") || arch.contains("arm64")) {
+            return mac ? "aarch64" : "armv8_64";
+        }
+        return "x86_64";
     }
 
     /** Maps {@code os.arch} to jSerialComm's Windows native sub-directory name. */
