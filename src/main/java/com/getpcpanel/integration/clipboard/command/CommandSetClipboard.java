@@ -39,6 +39,7 @@ public class CommandSetClipboard extends Command implements ButtonAction {
 
     @Override
     public String buildLabel() {
-        return StringUtils.abbreviate(StringUtils.defaultString(text), 20);
+        // never the text it copies, which is often a password
+        return StringUtils.isEmpty(text) ? "" : "Copy text";
     }
 }

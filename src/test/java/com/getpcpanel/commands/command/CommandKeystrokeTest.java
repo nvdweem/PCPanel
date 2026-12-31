@@ -34,13 +34,13 @@ class CommandKeystrokeTest {
     }
 
     @Test
-    @DisplayName("a TEXT keystroke round-trips through JSON and labels with its text")
+    @DisplayName("a TEXT keystroke round-trips through JSON and labels without its text")
     void textModeRoundTrips() throws Exception {
         var original = new CommandKeystroke(KeystrokeType.TEXT, null, "hello world");
         var restored = (CommandKeystroke) mapper.readValue(mapper.writeValueAsString(original), Command.class);
         assertEquals(KeystrokeType.TEXT, restored.getType());
         assertEquals("hello world", restored.getText());
-        assertEquals("hello world", restored.buildLabel());
+        assertEquals("Type text", restored.buildLabel());
     }
 
     @Test

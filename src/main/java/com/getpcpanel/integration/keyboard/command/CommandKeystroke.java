@@ -65,6 +65,7 @@ public class CommandKeystroke extends Command implements ButtonAction {
 
     @Override
     public String buildLabel() {
-        return type == KeystrokeType.TEXT ? StringUtils.defaultString(text) : StringUtils.defaultString(keystroke);
+        // never the text it types: a label shows on screen, on a display and to agents, and the text is often a password
+        return type == KeystrokeType.TEXT ? StringUtils.isEmpty(text) ? "" : "Type text" : StringUtils.defaultString(keystroke);
     }
 }

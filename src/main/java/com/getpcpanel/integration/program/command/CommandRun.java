@@ -9,6 +9,7 @@ import com.getpcpanel.commands.meta.CommandKind;
 import com.getpcpanel.commands.meta.CommandMeta;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.getpcpanel.util.CdiHelper;
+import com.getpcpanel.util.LogSafe;
 import com.getpcpanel.integration.program.IPlatformCommand;
 import com.getpcpanel.template.TemplateContext;
 
@@ -40,6 +41,7 @@ public class CommandRun extends Command implements ButtonAction {
 
     @Override
     public String buildLabel() {
-        return command;
+        // only the program: its arguments can hold a password
+        return LogSafe.program(command);
     }
 }
