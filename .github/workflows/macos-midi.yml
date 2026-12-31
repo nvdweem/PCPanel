@@ -1,6 +1,6 @@
 # Tests the MIDI support on GitHub's macOS images without a MIDI device: the CoreMIDI transport, then the app itself
 # (its native executable in an app bundle) next to a virtual device that behaves like a Behringer X-TOUCH ONE.
-# See OsxMidiTransportMacTest and MidiAppMacTest. Manual only: macOS runners are the expensive ones.
+# It also presses global shortcuts of that app. See OsxMidiTransportMacTest, MidiAppMacTest and ShortcutAppMacTest. Manual only: macOS runners are the expensive ones.
 
 name: macOS MIDI tests
 env:
@@ -92,13 +92,19 @@ jobs:
           codesign --force --sign - PCPanel.app
           ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.midi.app="$PWD/PCPanel.app/Contents/MacOS/PCPanel" -Dtest=MidiAppMacTest
 
+      - name: Shortcuts in the app
+        if: always()
+        run: ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.shortcut.app="$PWD/PCPanel.app/Contents/MacOS/PCPanel" -Dtest=ShortcutAppMacTest
+
       - name: The app's log
         if: failure()
-        run: tail -n 150 target/midi-app/app-*.log
+        run: tail -n 150 target/midi-app/app-*.log target/shortcut-app/app-*.log
 
       - name: Keep the app's logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: midi-app-${{ matrix.runner }}
-          path: target/midi-app
+          path: |
+            target/midi-app
+            target/shortcut-app

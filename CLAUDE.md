@@ -936,7 +936,7 @@ keys are held, and always gets its release, with the actions and device it had w
 Windows `RegisterHotKey` (which tells no release, so its thread looks whether the key is still down), macOS Carbon hot keys (no permission needed, but the event loop of `MacMainThread`), and `LinuxShortcutKeys`, which takes
 X11 key grabs (`X11KeyGrabs`) in an X11 session and the desktop portal on Wayland (`PortalShortcutKeys`). The portal takes shortcuts once per session and asks the user about each new set, so PCPanel only asks after a click on *Allow in …*, and at a start for
 what was allowed before (`shortcuts-allowed.txt`; GNOME then asks again unless the user has logged in anew). KDE keeps the keys of a name it knows, also none after a canceled dialog, so other keys and a new question after a cancel give a shortcut another name there. Outside the Flatpak the portal wants the app's id and an
-installed `.desktop` file (`PortalRegistry`, `LinuxAppEntry`). `OsxShortcutDesktopTest` (`-Dpcpanel.shortcuttest=true`, in the macOS native tests workflow) presses real keys. Agents can't change shortcuts.
+installed `.desktop` file (`PortalRegistry`, `LinuxAppEntry`). `OsxShortcutDesktopTest` (`-Dpcpanel.shortcuttest=true`, in the macOS native tests workflow) presses real keys, and `ShortcutAppMacTest` (macOS MIDI tests workflow) does so for the native app. Agents can't change shortcuts.
 
 **The settings page saves by itself** (`pages/settings/autosave.ts`): a click or drag after a pause, typed text only when the field is left, as
 half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the
