@@ -1368,7 +1368,8 @@ two `additional-build-args` lists drift apart (the per-OS `${native.platform.lin
 ignored since it is an identical reference in both).
 `src/main/resources` has `<filtering>true</filtering>`, which is what makes that substitution work.
 The `--initialize-at-run-time` classes are in neither: they are the `Args` of
-`META-INF/native-image/com.getpcpanel/pcpanel/native-image.properties`, which native-image reads from the jar.
+`META-INF/native-image/com.getpcpanel/pcpanel/native-image.properties`, which native-image reads from the jar. It also names
+`LoggingLockFeature`, which puts a free lock in the image for the logging's own: taken by a thread of the build at that moment, it fails the build by chance.
 Quarkus starts `native-image.cmd` on Windows and `cmd.exe` takes at most 8191 characters, so keep long lists off the
 command line.
 Key constraints baked into those args, change with care:

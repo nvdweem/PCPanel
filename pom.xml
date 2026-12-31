@@ -105,6 +105,12 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- for LoggingLockFeature, which runs in the native image builder only -->
+        <dependency>
+            <groupId>org.graalvm.sdk</groupId>
+            <artifactId>nativeimage</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- Quarkus Core -->
         <dependency>
             <groupId>io.quarkus</groupId>
