@@ -11,6 +11,11 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.commands.command.Command;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Which actions run things on this PC or beyond it, so someone else's (a setup's, an agent's) are confirmed first. */
@@ -26,10 +31,12 @@ public final class RunsThings {
             "streamdeck.action");
 
     private final ControlReferences references;
+    private final ObjectMapper mapper;
     private final Map<Class<?>, String> byType = new HashMap<>();
 
-    public RunsThings(ControlReferences references) {
+    public RunsThings(ControlReferences references, ObjectMapper mapper) {
         this.references = references;
+        this.mapper = mapper;
         IDS.forEach(id -> {
             var type = references.typeOf(id);
             if (type != null) {
@@ -47,11 +54,12 @@ public final class RunsThings {
 
     /** What {@code command} runs, in full: a part left out could be the part that does the harm. Null when it doesn't run things. */
     @Nullable
-    public String describe(ObjectNode command) {
-        var id = idOf(command);
+    public String describe(ObjectNode written) {
+        var id = idOf(written);
         if (id == null) {
             return null;
         }
+        var command = asRead(written);
         UnaryOperator<String> field = name -> visible(value(command, name).strip());
         // what is typed or copied keeps its ends, as a line break there presses Enter
         UnaryOperator<String> exact = name -> visible(value(command, name));
@@ -73,7 +81,7 @@ public final class RunsThings {
             case "discord.join-voice" -> "joins the Discord voice channel " + field.apply("channelId") + part(" named ", field.apply("channelName"));
             case "discord.screen-share" -> "shares on Discord " + switch (command.path("mode").asString("")) {
                 case "FOCUS" -> "the app you are working in";
-                case "PROCESS" -> "the app " + visible(command.path("processName").path(0).asString("").strip());
+                case "PROCESS" -> "the app " + firstNamed(command.path("processName"));
                 default -> "a screen or app you pick in Discord";
             };
             case "discord.toggle-video" -> "turns your Discord camera on or off";
@@ -87,12 +95,39 @@ public final class RunsThings {
         };
     }
 
+    /**
+     * {@code written} as the action it becomes: a value can be written in more ways than the one it is saved in (a choice
+     * by its number, yes as text), and what counts is what the action then holds.
+     */
+    private ObjectNode asRead(ObjectNode written) {
+        try {
+            return mapper.valueToTree(mapper.treeToValue(written, Command.class)) instanceof ObjectNode read ? read : unreadable();
+        } catch (JacksonException | IllegalArgumentException e) {
+            throw new SetupException("An action can't be read: " + e.getMessage());
+        }
+    }
+
+    private static ObjectNode unreadable() {
+        throw new SetupException("An action can't be read");
+    }
+
     /** Every program an End program action names, the one of an older save included. */
     private static String endedBy(ObjectNode command) {
         var apps = new ArrayList<String>();
         command.path("apps").forEach(app -> apps.add(visible(app.asString("").strip())));
         apps.removeIf(String::isEmpty);
         return apps.isEmpty() ? visible(value(command, "name").strip()) : String.join(", ", apps);
+    }
+
+    /** The first of {@code names} that isn't blank, which is the one that counts. */
+    private static String firstNamed(JsonNode names) {
+        for (var name : names) {
+            var text = visible(name.asString("").strip());
+            if (!text.isEmpty()) {
+                return text;
+            }
+        }
+        return "";
     }
 
     /** How an action that takes a value works it out from the dial's position. */

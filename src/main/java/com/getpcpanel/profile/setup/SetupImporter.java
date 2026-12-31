@@ -64,7 +64,7 @@ public class SetupImporter {
         this.mapper = mapper;
         this.references = references;
         this.endpointIdForName = endpointIdForName;
-        runsThings = new RunsThings(references);
+        runsThings = new RunsThings(references, mapper);
     }
 
     private static final int MAX_BANKS = 64;

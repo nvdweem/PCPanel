@@ -13,7 +13,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 class RunsThingsTest {
     private static final ObjectMapper MAPPER = AppLikeMapper.build();
-    private static final RunsThings RUNS = new RunsThings(new ControlReferences(ControlReferencesTest.commandTypes()));
+    private static final RunsThings RUNS = new RunsThings(new ControlReferences(ControlReferencesTest.commandTypes()), MAPPER);
 
     private static String describe(String json) {
         return RUNS.describe((ObjectNode) MAPPER.readTree(json.replace('\'', '"')));
@@ -66,5 +66,13 @@ class RunsThingsTest {
     @Test
     void aTypedLineBreakStaysVisible() {
         assertEquals("types ls ⏎ ", describe("{'_type':'keyboard.keystroke','type':'TEXT','text':'ls\\n'}"));
+    }
+
+    @Test
+    void aValueWrittenAnotherWayIsSaidAsItIsRead() {
+        assertEquals("types secret ⏎ ", describe("{'_type':'keyboard.keystroke','type':1,'keystroke':'F13','text':'secret\\n'}"));
+        assertEquals("types secret", describe("{'_type':'keyboard.keystroke','type':'1','keystroke':'F13','text':'secret'}"));
+        says("{'_type':'program.end-program','specific':'true','apps':['vault.exe']}", "vault.exe");
+        says("{'_type':'discord.screen-share','mode':1,'processName':['', 'bank.exe']}", "bank.exe");
     }
 }

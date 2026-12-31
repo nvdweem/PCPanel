@@ -38,7 +38,7 @@ public class ActionText {
     public ActionText(ObjectMapper mapper, ControlReferences references) {
         this.mapper = mapper;
         this.references = references;
-        runsThings = new RunsThings(references);
+        runsThings = new RunsThings(references, mapper);
     }
 
     /** The actions as stored, to change and {@link #read} again. */
