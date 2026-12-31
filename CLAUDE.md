@@ -251,7 +251,8 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 
   The three transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
-    `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. Inno keeps the
+    `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`, with `/ALLUSERS` or `/CURRENTUSER` for the kind of
+    install it runs from (`installMode`). Inno keeps the
     existing install dir (fixed `AppId`); `TrayServiceWin` handles the installer's `WM_CLOSE` to shut the
     app down cleanly; `pcpanel.iss`'s `/UPDATE`-gated `[Run]` entry relaunches it with `/updated` (the
     normal "Launch now" entry is `skipifsilent`). `/updated` (`Main` → `StartupOnboarding`) flags the
@@ -270,7 +271,8 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     **Administrator startup only exists for an all-users install under Program Files:** the elevated scheduled
     task (`/RL HIGHEST`) must never start a file an unelevated program can replace, or any program of the user
     is administrator at the next logon. `PrivilegesRequiredOverridesAllowed=dialog` offers both kinds of install,
-    `UsePreviousPrivileges` (default) keeps an upgrade in the kind it finds without asking, and `startup\admin` has
+    `UsePreviousPrivileges` (default) keeps an upgrade in the kind it finds without asking (found both, a silent Setup takes the per-user one, whose key
+    any program can write; `UpdateLeavesAllUsersInstall` refuses such an update without `/CURRENTUSER`), and `startup\admin` has
     `Check: AdminStartupAllowed` (admin install mode *and* the chosen folder under Program Files); an unlisted task is
     never selected, whatever `/TASKS` says. A per-user install that already has the task: interactively,
     `InitializeSetup` asks for all users (Setup starts itself again with `/ALLUSERS /REPLACEUSERINSTALL=1`, which

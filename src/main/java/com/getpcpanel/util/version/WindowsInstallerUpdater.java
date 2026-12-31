@@ -20,12 +20,15 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemUtils;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.util.os.ProcessHelper;
 import com.getpcpanel.util.os.ProgramFiles;
 import com.getpcpanel.util.version.Version.SemVer;
+import com.sun.jna.platform.win32.Advapi32Util;
+import com.sun.jna.platform.win32.WinReg;
 
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -58,6 +61,11 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     // switch that tells the script to relaunch the app after a silent update (its [Run] "Launch now"
     // entry is skipifsilent and would otherwise not fire).
     private static final String[] SILENT_INSTALL_ARGS = { "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1" };
+    /**
+     * The installer's record of an install for all users, which only administrators can write. Keep the GUID in sync with
+     * the {@code AppId} in {@code packaging/windows/pcpanel.iss}.
+     */
+    private static final String UNINSTALL_KEY = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{9421bff0-3840-414c-8563-407fbcd1d04d}_is1";
     // The Windows installer asset produced by CI is named "PCPanel-<version>-setup.exe".
     static final Pattern SETUP_ASSET = Pattern.compile("(?i)^pcpanel-.*setup\\.exe$");
 
@@ -134,7 +142,8 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
             installer = fetchInstaller(target, UpdateSource.TRUSTED_KEYS, running, folder, ReleaseAssets::open);
             log.info("Update {} downloaded to {}; launching the silent installer", target.release().versionDisplay(), installer.path());
 
-            var command = StreamEx.of(installer.path().toString()).append(SILENT_INSTALL_ARGS).toList();
+            var mode = installMode(ProcessHandle.current().info().command().orElse(""), ProgramFiles.folders(), allUsersFolder());
+            var command = installCommand(installer.path(), mode);
             // Start detached: the installer must outlive this process, which it closes (WM_CLOSE) and then
             // relaunches. We do not wait for it.
             processes.launch(folder.toFile(), command.toArray(String[]::new));
@@ -178,6 +187,26 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
     private static UpdateManifest.SignedFile signedInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, String name) {
         return ReleaseAssets.manifest(target.release(), target.notes(), trustedKeys, running)
                             .file(name);
+    }
+
+    static List<String> installCommand(Path installer, String mode) {
+        return StreamEx.of(installer.toString()).append(SILENT_INSTALL_ARGS).append(mode).toList();
+    }
+
+    /**
+     * The kind of install {@code exe} is part of, as the installer's switch for it. Left to find out by itself, the installer
+     * goes by a registry key of the user, where any program can make an install for all users look like the user's own, in a
+     * folder of its choice.
+     */
+    static String installMode(String exe, List<String> programFiles, @Nullable String allUsersFolder) {
+        var allUsers = ProgramFiles.contains(programFiles, exe) || StringUtils.isNotBlank(allUsersFolder) && ProgramFiles.contains(List.of(allUsersFolder), exe);
+        return allUsers ? "/ALLUSERS" : "/CURRENTUSER";
+    }
+
+    /** Where PCPanel is installed for all users, or null when it isn't. */
+    private static @Nullable String allUsersFolder() {
+        return Advapi32Util.registryValueExists(WinReg.HKEY_LOCAL_MACHINE, UNINSTALL_KEY, "InstallLocation")
+                ? Advapi32Util.registryGetStringValue(WinReg.HKEY_LOCAL_MACHINE, UNINSTALL_KEY, "InstallLocation") : null;
     }
 
     /** The folder of the running executable when it is under Program Files, else null. */

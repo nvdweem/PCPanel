@@ -437,14 +437,36 @@ begin
     '" /ALLUSERS /REPLACEUSERINSTALL=1"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
+function CurrentUserGivenOnCommandLine: Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 1 to ParamCount do
+    if CompareText(ParamStr(i), '/CURRENTUSER') = 0 then
+      Result := True;
+end;
+
+// An update that would install for this user only, next to an install for all users. Inno settles on that
+// when it finds both in the registry and can't ask, and any program can write the key of a per-user
+// install, with a folder of its choice for PCPanel to be put in and started from. A per-user PCPanel that
+// updates itself says so with /CURRENTUSER.
+function UpdateLeavesAllUsersInstall: Boolean;
+begin
+  Result := WantsUpdateRelaunch and not IsAdminInstallMode and RegKeyExists(HKLM, UninstallKey) and
+    not CurrentUserGivenOnCommandLine;
+end;
+
 // A per-user install whose scheduled task starts it as administrator can't stay that way. Its owner
 // chooses: move to an all-users install, which keeps the administrator startup, or start normally (the
 // task is removed in SettleAdminTask). Setup's install mode is fixed by now, so moving means starting it
 // again with /ALLUSERS. Not asked when Setup itself runs elevated, see RemovePerUserInstall.
 function InitializeSetup: Boolean;
 begin
-  Result := True;
-  if IsAdminInstallMode or IsAdmin or WizardSilent or not UnsafeStartupTaskExists then
+  Result := not UpdateLeavesAllUsersInstall;
+  if not Result then
+    Log('Not updating: PCPanel is installed for all users, and this update would install it for one.');
+  if not Result or IsAdminInstallMode or IsAdmin or WizardSilent or not UnsafeStartupTaskExists then
     Exit;
   case TaskDialogMsgBox('PCPanel starts as administrator',
       'That needs an installation for all users, in Program Files, where other programs can''t change PCPanel''s files.',
