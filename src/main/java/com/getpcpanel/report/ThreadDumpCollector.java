@@ -53,14 +53,19 @@ public class ThreadDumpCollector {
         out.append('\n');
 
         stacks.entrySet().stream()
-              .sorted(Comparator.comparing(e -> e.getKey().getName(), String.CASE_INSENSITIVE_ORDER))
-              .forEach(entry -> appendThread(out, entry.getKey(), entry.getValue(), locks));
+              .map(e -> new NamedStack(e.getKey().getName(), e.getKey(), e.getValue()))
+              .sorted(Comparator.comparing(NamedStack::name, String.CASE_INSENSITIVE_ORDER))
+              .forEach(entry -> appendThread(out, entry.name, entry.thread, entry.stack, locks));
 
         return out.toString();
     }
 
-    private static void appendThread(StringBuilder out, Thread thread, StackTraceElement[] stack, @Nullable Map<Long, LockInfo> locks) {
-        out.append('"').append(thread.getName()).append('"')
+    /** The name is read once: a thread can change its own while the dump is made. */
+    private record NamedStack(String name, Thread thread, StackTraceElement[] stack) {
+    }
+
+    private static void appendThread(StringBuilder out, String name, Thread thread, StackTraceElement[] stack, @Nullable Map<Long, LockInfo> locks) {
+        out.append('"').append(name).append('"')
            .append(" id=").append(thread.threadId())
            .append(' ').append(thread.getState());
         if (thread.isDaemon()) {
