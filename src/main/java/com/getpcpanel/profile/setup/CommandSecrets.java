@@ -12,7 +12,10 @@ import tools.jackson.databind.node.ObjectNode;
 public final class CommandSecrets {
     private static final Pattern WEB_ADDRESS = Pattern.compile("(?i)https?://\\S+");
     /** A credential in a command line: after -u, a password-like option or variable, or an authorization scheme. */
-    private static final Pattern IN_COMMAND = Pattern.compile("(?i)((?:^|\\s)(?:-u|--user)[=\\s]+|[\\w-]*(?:password|passwd|secret|token|api[_-]?key|credential)[\\w-]*\\s*[=:\\s]\\s*|\\b(?:bearer|basic)\\s+(?=[a-z0-9+/=._~-]{12}))(\"[^\"]*\"|'[^']*'|[^\\s\"']+)");
+    private static final Pattern IN_COMMAND = Pattern.compile("(?i)((?:^|\\s)(?:-u|--user)[=\\s]+|(?:^|\\s)sshpass\\s+-p\\s*|[\\w-]*(?:password|passwd|secret|token|api[_-]?key|credential)[\\w-]*\\s*[=:\\s]\\s*|\\b(?:bearer|basic)\\s+(?=[a-z0-9+/=._~-]{12}))(\"[^\"]*\"|'[^']*'|[^\\s\"']+)");
+
+    /** The code of an alarm panel or lock in a Home Assistant action. */
+    private static final Pattern YAML_CODE = Pattern.compile("(?im)^(\\s*(?:code|pin)\\s*:[ \\t]*)\\S.*$");
 
     private CommandSecrets() {
     }
@@ -38,6 +41,11 @@ public final class CommandSecrets {
             case "keyboard.keystroke", "clipboard.set" -> {
                 if (!command.path("text").asString("").isEmpty()) {
                     command.remove("text");
+                }
+            }
+            case "homeassistant.action", "homeassistant.value" -> {
+                if (command.path("action").isString()) {
+                    command.put("action", YAML_CODE.matcher(command.path("action").asString("")).replaceAll("$1"));
                 }
             }
             default -> {

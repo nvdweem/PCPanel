@@ -22,6 +22,7 @@ import com.getpcpanel.profile.setup.dto.SetupExport;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class SetupExporterTest {
     private static final ObjectMapper MAPPER = AppLikeMapper.build();
@@ -191,5 +192,36 @@ class SetupExporterTest {
         var back = MAPPER.writeValueAsString(imported.getButtonData().get(0));
         assertTrue(back.contains("\"text\":\"\""), back);
         assertFalse(back.contains("hidden"), back);
+    }
+
+    @Test
+    void keysInThePathOfAnAddressAreRemoved() {
+        assertEquals("https://discord.com/api/webhooks//", SetupExporter.cleanUrl("https://discord.com/api/webhooks/1234567890/AbC-dEf_123456789012345678"));
+        assertEquals("https://api.telegram.org//sendMessage?chat_id=5", SetupExporter.cleanUrl("https://api.telegram.org/bot123456:AAH-abc_DEF/sendMessage?chat_id=5"));
+        assertEquals("https://maker.ifttt.com/trigger/lamp/with/key/", SetupExporter.cleanUrl("https://maker.ifttt.com/trigger/lamp/with/key/dQw4w9WgXcQ"));
+        assertEquals("http://ha.local:8123/api/webhook/", SetupExporter.cleanUrl("http://ha.local:8123/api/webhook/desk-lamp"));
+        assertEquals("https://hooks.slack.com/services/T0001/B0001/", SetupExporter.cleanUrl("https://hooks.slack.com/services/T0001/B0001/aB3dE6gH9jK2mN5pQ8sT1vW4"));
+        assertEquals("https://example.com/x/?a=1", SetupExporter.cleanUrl("https://example.com/x/0123456789abcdef0123456789abcdef?a=1"));
+    }
+
+    @Test
+    void anOrdinaryPathStaysAsItIs() {
+        for (var url : List.of("http://192.168.1.20/api/lights/living-room-ceiling-lamp-2/state", "https://example.com/api/webhook/{{ name }}",
+                "https://example.com/a/{{ value }}/b?x=1#top", "https://example.com", "http://nas.local:8080/")) {
+            assertEquals(url, SetupExporter.cleanUrl(url));
+        }
+    }
+
+    @Test
+    void theCodeOfAnAlarmAndAPasswordOnACommandLineAreHidden() {
+        var alarm = (ObjectNode) MAPPER.readTree("{\"_type\":\"homeassistant.action\",\"action\":\"action: alarm_control_panel.alarm_disarm\\ndata:\\n  code: 1234\\n\"}");
+        var run = (ObjectNode) MAPPER.readTree("{\"_type\":\"program.run\",\"command\":\"sshpass -p hunter2 ssh nas reboot\"}");
+
+        assertEquals(List.of("action"), CommandSecrets.hide(alarm));
+        assertEquals(List.of("command"), CommandSecrets.hide(run));
+
+        assertFalse(alarm.toString().contains("1234"));
+        assertTrue(alarm.path("action").asString("").contains("alarm_disarm"));
+        assertEquals("sshpass -p  ssh nas reboot", run.path("command").asString(""));
     }
 }

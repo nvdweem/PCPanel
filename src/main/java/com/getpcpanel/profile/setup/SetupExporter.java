@@ -51,6 +51,13 @@ public class SetupExporter {
     private static final Set<String> DISCORD_PERSONAL = Set.of("username", "target", "userId", "channelId", "channelName", "guildId", "guildName");
     private static final Pattern ENDPOINT_ID = Pattern.compile("\\{0\\.0\\.[01]\\.00000000}\\.\\{[0-9a-fA-F-]{36}}");
     private static final Pattern SECRET_PARAM = Pattern.compile("(?i).*(password|passwd|secret|token|key|auth|sig|signature|session|credential).*");
+    /** A web address up to its query: what comes before the path, and the path. */
+    private static final Pattern ADDRESS = Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*)(/[^?#]*)");
+    /** A part of a path after which keys follow. */
+    private static final Pattern KEY_NAME = Pattern.compile("(?i)(webhooks?|hooks?|keys?|tokens?|secrets?|api[_-]?keys?)");
+    /** A part of a path that reads as a generated key: a bot token, a UUID, long hex, or 20 or more mixed letters and digits. */
+    private static final Pattern KEY_PART = Pattern.compile("bot\\d+:[\\w-]+|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|[0-9a-fA-F]{32,}"
+                                                            + "|(?=[\\w-]*[a-z])(?=[\\w-]*[A-Z])(?=[\\w-]*\\d)[\\w-]{20,}");
     private static final Pattern USER_INFO = Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@?#]*@");
     /** A JSON string field: group 1 is the name with its colon, group 2 the bare name. */
     private static final Pattern JSON_SECRET = Pattern.compile("(\"([^\"\\\\]+)\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"");
@@ -341,7 +348,7 @@ public class SetupExporter {
     }
 
     static String cleanUrl(String url) {
-        url = USER_INFO.matcher(url).replaceFirst("$1");
+        url = cleanPath(USER_INFO.matcher(url).replaceFirst("$1"));
         var query = url.indexOf('?');
         if (query < 0) {
             return url;
@@ -349,6 +356,27 @@ public class SetupExporter {
         var fragment = url.indexOf('#', query);
         var end = fragment < 0 ? url.length() : fragment;
         return url.substring(0, query + 1) + cleanParams(url.substring(query + 1, end)) + url.substring(end);
+    }
+
+    /**
+     * A web address with the keys in its path removed: every part after one that names a key (a webhook's id and token, the
+     * key of {@code /with/key/…}), and a part that reads as a generated key. A {@code {{ }}} tag stays.
+     */
+    private static String cleanPath(String url) {
+        var address = ADDRESS.matcher(url);
+        if (!address.find()) {
+            return url;
+        }
+        var parts = address.group(2).split("/", -1);
+        var afterKeyName = false;
+        for (var i = 0; i < parts.length; i++) {
+            var tag = parts[i].contains("{{");
+            if (!tag && (afterKeyName || KEY_PART.matcher(parts[i]).matches())) {
+                parts[i] = "";
+            }
+            afterKeyName |= KEY_NAME.matcher(parts[i]).matches();
+        }
+        return address.group(1) + String.join("/", parts) + url.substring(address.end());
     }
 
     private static String cleanParams(String query) {
