@@ -88,6 +88,7 @@ public class SettingsDto {
     private boolean overlayTakeoverText;
     @Nullable private OverlayPosition overlayPosition;
     @Nullable private Integer overlayPadding;
+    @Nullable private Integer overlaySeconds;
     private boolean overlayShowAppName;
     @Nullable private Integer overlayTextSize;
     @Nullable private Integer overlayIconSize;
@@ -163,6 +164,7 @@ public class SettingsDto {
         dto.overlayTakeoverText = save.isOverlayTakeoverText();
         dto.overlayPosition = save.getOverlayPosition();
         dto.overlayPadding = save.getOverlayPadding();
+        dto.overlaySeconds = save.getOverlaySeconds();
         dto.overlayShowAppName = save.isOverlayShowAppName();
         dto.overlayTextSize = save.getOverlayTextSize();
         dto.overlayIconSize = save.getOverlayIconSize();
@@ -238,6 +240,7 @@ public class SettingsDto {
         save.setOverlayTakeoverText(overlayTakeoverText);
         save.setOverlayPosition(overlayPosition);
         save.setOverlayPadding(overlayPadding);
+        save.setOverlaySeconds(overlaySeconds);
         save.setOverlayShowAppName(overlayShowAppName);
         save.setOverlayTextSize(overlayTextSize);
         save.setOverlayIconSize(overlayIconSize);

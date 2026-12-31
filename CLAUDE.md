@@ -909,7 +909,7 @@ stored resolved. Everything that asks whether an action is for a session goes th
 every output.
 
 **How long the overlay shows:** `KnobSetting.overlaySeconds` and one per action slot (`turnOverlaySeconds`, …): null falls back from
-the slot to the control and then to `OverlayPresenter.VISIBLE`, 0 shows no overlay (soft-takeover hints and button feedback
+the slot to the control and then to `Save.overlaySeconds` (*Settings → Overlay → Show for*), 0 shows no overlay (soft-takeover hints and button feedback
 included). An overlay the desktop draws itself (`KdeOsdSurface`) hides by the desktop's own time.
 
 **Undo / backups (`profile/SaveService`):** `SafeFiles.replace` writes the whole file beside the old one and swaps

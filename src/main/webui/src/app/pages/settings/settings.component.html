@@ -990,6 +990,12 @@
                   <div class="row-text"><div class="row-label">Show for button actions</div><div class="row-sub">what a button did: an app muted, the new default device, the profile switched to</div></div>
                   <pc-toggle [value]="s.overlayButtonFeedback" (valueChange)="patch('overlayButtonFeedback', $event)"></pc-toggle>
                 </div>
+                <div class="slider-row">
+                  <div class="sr-head"><span class="sr-label">Show for</span><span class="sr-val mono">{{ s.overlaySeconds ?? 2 }} {{ (s.overlaySeconds ?? 2) === 1 ? 'second' : 'seconds' }}</span></div>
+                  <pc-slider [value]="s.overlaySeconds ?? 2" [min]="1" [max]="10" [step]="1" [disabled]="!overlayStylingSupported()"
+                             (valueChange)="patch('overlaySeconds', $event)" (changeEnd)="patch('overlaySeconds', $event)"></pc-slider>
+                  <div class="row-sub">A control can have a time of its own, under Overlay in its settings.</div>
+                </div>
                 @if (desktopHasOverlay()) {
                   <div class="row">
                     <div class="row-text"><div class="row-label">Use KDE Plasma's volume display</div><div class="row-sub">the overlay in Plasma's own look and place</div></div>
@@ -1095,8 +1101,17 @@
               </div>
 
               <div class="micro-label section-label">SOFT TAKEOVER</div>
+              <div class="pc-card pad stack">
+                <div class="row">
+                  <div class="row-text"><div class="row-label">No volume jumps on knobs</div><div class="row-sub">After a volume was changed elsewhere, a knob takes over only once it reaches that volume. Until then the bar follows the knob.</div></div>
+                  <pc-toggle [value]="s.softTakeoverKnobs" (valueChange)="patch('softTakeoverKnobs', $event)"></pc-toggle>
+                </div>
+                <div class="row">
+                  <div class="row-text"><div class="row-label">No volume jumps on sliders</div><div class="row-sub">The same for sliders. Both switches are also under General.</div></div>
+                  <pc-toggle [value]="s.softTakeoverSliders" (valueChange)="patch('softTakeoverSliders', $event)"></pc-toggle>
+                </div>
+              </div>
               <div class="pc-card pad stack" [class.disabled-block]="!(s.softTakeoverKnobs || s.softTakeoverSliders)">
-                <div class="row-sub">While a control waits to take over (<em>No volume jumps</em>, under General), the bar follows the control.</div>
                 <div class="row">
                   <div class="row-text"><div class="row-label">Say where to move</div><div class="row-sub">Adds "move to 40% to take over" to the name.</div></div>
                   <pc-toggle [value]="s.overlayTakeoverText ?? true" [disabled]="!(s.softTakeoverKnobs || s.softTakeoverSliders)"

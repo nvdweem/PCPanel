@@ -74,9 +74,7 @@ type OverlayIconKey = 'overlayIcon' | 'turnOverlayIcon' | 'pressOverlayIcon' | '
 type OverlayNameKey = 'overlayName' | 'turnOverlayName' | 'pressOverlayName' | 'dblPressOverlayName' | 'holdOverlayName' | 'releaseOverlayName';
 
 type OverlaySecondsKey = 'overlaySeconds' | 'turnOverlaySeconds' | 'pressOverlaySeconds' | 'dblPressOverlaySeconds' | 'holdOverlaySeconds' | 'releaseOverlaySeconds';
-/** How long the overlay shows when nothing else is chosen (OverlayPresenter.VISIBLE). */
-const OVERLAY_SECONDS = 2;
-/** The choice of a slot that shows it as long as the control's default. */
+/** The choice that shows it as long as the default: a slot's is its control's, a control's the one in Settings. */
 const SAME_SECONDS = -1;
 
 /** One overlay icon, name and time: the control's default, or an action slot's own. */
@@ -1006,20 +1004,21 @@ export class ControlComponent {
     return overlayIconImageSrc(k[field] || k.overlayIcon) ?? null;
   }
 
-  /** How long the overlay shows: a slot's own time, or the control's; the usual time is the control's when none is chosen. */
+  /** How long the overlay shows for a slot or the control, or SAME_SECONDS without a time of its own. */
   overlaySeconds(field: OverlaySecondsKey): number {
-    return this.knob()[field] ?? (field === 'overlaySeconds' ? OVERLAY_SECONDS : SAME_SECONDS);
+    return this.knob()[field] ?? SAME_SECONDS;
   }
 
   overlaySecondsOptions(field: OverlaySecondsKey): SelectOption<number>[] {
     const label = (n: number) => n === 0 ? 'Off' : n === 1 ? '1 second' : `${n} seconds`;
     const times = [...new Set([0, 1, 2, 3, 5, 10, Math.max(0, this.overlaySeconds(field))])].sort((a, b) => a - b);
-    const same = field === 'overlaySeconds' ? [] : [{ value: SAME_SECONDS, label: `Default (${label(this.overlaySeconds('overlaySeconds')).toLowerCase()})` }];
-    return [...same, ...times.map(value => ({ value, label: label(value) }))];
+    const general = this.settings.current()?.overlaySeconds ?? 2;
+    const inherited = field === 'overlaySeconds' ? general : this.knob().overlaySeconds ?? general;
+    return [{ value: SAME_SECONDS, label: `Default (${label(inherited).toLowerCase()})` }, ...times.map(value => ({ value, label: label(value) }))];
   }
 
   setOverlaySeconds(field: OverlaySecondsKey, seconds: number | undefined): void {
-    this.setKnob(field, seconds === undefined || seconds === (field === 'overlaySeconds' ? OVERLAY_SECONDS : SAME_SECONDS) ? undefined : seconds);
+    this.setKnob(field, seconds === undefined || seconds === SAME_SECONDS ? undefined : seconds);
   }
 
   private overlayContext(slot: string): TemplateContext {

@@ -1319,6 +1319,7 @@ export interface SettingsDto {
     overlayKnobSize?: number;
     overlayPadding?: number;
     overlayPosition?: OverlayPosition;
+    overlaySeconds?: number;
     overlayShowAppName: boolean;
     overlayShowIcon: boolean;
     overlayShowNumber: boolean;

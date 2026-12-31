@@ -4641,6 +4641,7 @@
   "overlayTakeoverText" : true,
   "overlayPosition" : "middleMiddle",
   "overlayPadding" : 21,
+  "overlaySeconds" : 4,
   "overlayShowAppName" : true,
   "overlayTextSize" : 82,
   "overlayIconSize" : 81,

@@ -24,11 +24,11 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 class OverlayPresenter {
-    private static final Duration VISIBLE = Duration.ofSeconds(2);
     private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(16);
 
     private final List<OverlaySurface> surfaces;
-    private final long visibleNanos;
+    /** The time for content without one of its own, in place of the setting. */
+    @Nullable private final Duration visible;
     private final AtomicReference<OverlayContent> next = new AtomicReference<>();
     private volatile Save styles = new Save();
     @Nullable private Thread thread;
@@ -40,12 +40,12 @@ class OverlayPresenter {
     private boolean failed;
 
     OverlayPresenter(List<OverlaySurface> surfaces) {
-        this(surfaces, VISIBLE);
+        this(surfaces, null);
     }
 
-    OverlayPresenter(List<OverlaySurface> surfaces, Duration visible) {
+    OverlayPresenter(List<OverlaySurface> surfaces, @Nullable Duration visible) {
         this.surfaces = surfaces;
-        visibleNanos = visible.toNanos();
+        this.visible = visible;
     }
 
     /** With the surfaces of this system. */
@@ -126,10 +126,18 @@ class OverlayPresenter {
                 hide();
                 showing = taker;
             }
-            hideAt = System.nanoTime() + (content.seconds() == null ? visibleNanos : TimeUnit.SECONDS.toNanos(content.seconds()));
+            hideAt = System.nanoTime() + visibleFor(content, save).toNanos();
         } catch (Throwable t) { // NOSONAR - a frame that fails is skipped; the overlay must never end the app or this thread
             failed(t);
         }
+    }
+
+    /** The content's own time, else the one in the settings. */
+    Duration visibleFor(OverlayContent content, Save save) {
+        if (content.seconds() != null) {
+            return Duration.ofSeconds(content.seconds());
+        }
+        return visible != null ? visible : Duration.ofSeconds(save.getOverlaySeconds());
     }
 
     private boolean takes(OverlaySurface surface, OverlayFrame frame) {

@@ -28,7 +28,7 @@ public class KnobSetting {
     private String overlayIcon;
     /** Replaces the name the overlay derives from this control's actions. Blank keeps the derived name. */
     private String overlayName;
-    /** How long the overlay shows for this control, in seconds: 0 is not at all, null the usual time. */
+    /** How long the overlay shows for this control, in seconds: 0 is not at all, null the time in the settings ({@code Save.overlaySeconds}). */
     @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) private Integer overlaySeconds;
     /*
      * The overlay icon, name and seconds per action slot. Blank or null falls back to those above, the default for

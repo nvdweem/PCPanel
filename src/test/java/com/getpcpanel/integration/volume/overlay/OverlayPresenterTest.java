@@ -104,6 +104,16 @@ class OverlayPresenterTest {
     }
 
     @Test
+    void theTimeInTheSettingsIsForContentWithoutOneOfItsOwn() {
+        var presenter = new OverlayPresenter(List.of());
+        var save = new Save();
+        assertEquals(Duration.ofSeconds(2), presenter.visibleFor(content("a"), save));
+        save.setOverlaySeconds(5);
+        assertEquals(Duration.ofSeconds(5), presenter.visibleFor(content("a"), save));
+        assertEquals(Duration.ofSeconds(1), presenter.visibleFor(new OverlayContent(0.5f, 0.5f, null, "a", null, -1, 1), save));
+    }
+
+    @Test
     void theDesktopsOwnDisplayIsOnlyPreferredWhenChosen() throws InterruptedException {
         events.clear();
         var own = new Surface("own");
