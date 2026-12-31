@@ -126,7 +126,7 @@ class OverlayPresenter {
                 hide();
                 showing = taker;
             }
-            hideAt = System.nanoTime() + visibleNanos;
+            hideAt = System.nanoTime() + (content.seconds() == null ? visibleNanos : TimeUnit.SECONDS.toNanos(content.seconds()));
         } catch (Throwable t) { // NOSONAR - a frame that fails is skipped; the overlay must never end the app or this thread
             failed(t);
         }

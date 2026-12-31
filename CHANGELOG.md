@@ -55,6 +55,9 @@
 - A **Deej** mixer shows in your devices as soon as you add it, also before it sends anything, so one added on the wrong serial port can be removed again. Its sliders appear once it reports.
 - **Device volume** and **Device mute** can be set to *Default microphone*: they then always control whichever microphone is the default one.
 - **Mute at 0**: a volume action has a **Mute** choice: *Leave alone*, *Unmute on change* (the earlier *Unmute on volume change*) or *Mute at 0*, which mutes at 0% and unmutes above it. Useful where 0% is very quiet rather than silent, as in Voicemeeter. It is there for apps, audio devices, focus volume, Wave Link, SteelSeries Sonar, Discord, OBS and the gain of a Voicemeeter strip or bus.
+- **App volume** and **App mute** can follow the *Default output*: under *Audio device* they then only change an app on the device that is your default at that moment, and leave its volume on your other devices alone.
+- **Choose how long the overlay shows, per press**: under *Overlay* in the settings of *Rotate*, *Single press* and the others, *Show for* sets it from 1 to 10 seconds, or *Off* for no overlay there. The settings of the knob or slider itself hold the default.
+- **Undo with the keyboard**: Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes a change on the start page, a control's page and in Settings. In a text field they still undo your typing.
 - **Wave Link**: changing a volume no longer makes PCPanel forget whether it is muted, so mute buttons, their lights and muted colors keep working.
 - **Wave Link** volume now follows every small movement: with a logarithmic curve, the lower part of a fader often left the sound where it was.
 - *No volume jumps* now also works for Discord, Wave Link and SteelSeries Sonar volume dials.

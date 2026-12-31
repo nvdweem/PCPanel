@@ -2,6 +2,7 @@ package com.getpcpanel.integration.volume.overlay;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -49,6 +50,20 @@ class OverlayNameOverrideTest {
     @Test
     void fallsBackToTheDetectedNameWithoutSettings() {
         assertEquals("Spotify", Overlay.overlayName(null, OverlaySlot.TURN, DETECTED));
+    }
+
+    @Test
+    void aSlotShowsForItsOwnTimeElseForTheControlsDefault() {
+        var setting = new KnobSetting();
+        assertNull(OverlaySlot.seconds(setting, OverlaySlot.PRESS));
+
+        setting.setOverlaySeconds(5);
+        setting.setPressOverlaySeconds(0);
+
+        assertEquals(0, OverlaySlot.seconds(setting, OverlaySlot.PRESS));
+        assertEquals(5, OverlaySlot.seconds(setting, OverlaySlot.HOLD));
+        assertEquals(5, OverlaySlot.seconds(setting, null));
+        assertNull(OverlaySlot.seconds(null, OverlaySlot.TURN));
     }
 
     @Test

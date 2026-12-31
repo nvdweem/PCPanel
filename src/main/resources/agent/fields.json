@@ -4,7 +4,7 @@
       "about": "Volume of one or more apps. An app that is silent now gets the control's level when it starts to play, if the setting 'New apps start at their control's level' is on, as it is by default on Linux",
       "fields": {
         "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
-        "device": {"is": "text", "about": "Only on this output device; empty is all of them", "choices": "outputDevices", "default": ""},
+        "device": {"is": "text", "about": "Only on this output device; empty is all of them, 'default' the one that is the default output at that moment", "choices": "outputDevices", "default": ""},
         "unMuteOnVolumeChange": {"is": "yesNo", "about": "Unmute when the volume changes", "default": false},
         "muteAtZero": {"is": "yesNo", "about": "Mute at 0% and unmute above it, whatever the unmute switch says; for real silence where 0 is only very quiet (Wave Link, Voicemeeter)", "default": false}
       }
@@ -14,7 +14,7 @@
       "lights": "On while the app is muted",
       "fields": {
         "processName": {"is": "texts", "about": "The apps, by executable name", "default": [], "choices": "apps"},
-        "device": {"is": "text", "about": "Only on this output device; empty is all of them", "choices": "outputDevices", "default": ""},
+        "device": {"is": "text", "about": "Only on this output device; empty is all of them, 'default' the one that is the default output at that moment", "choices": "outputDevices", "default": ""},
         "muteType": {"is": "option", "about": "What it does to the mute", "options": {"toggle": "Toggle", "mute": "Mute", "unmute": "Unmute"}, "default": "toggle"}
       }
     },
@@ -485,16 +485,22 @@
     "buttonDebounce": {"is": "number", "about": "Ignore a second press within so many ms", "min": 0, "max": 200},
     "overlayName": {"is": "text", "about": "Name in the on-screen volume display, for every slot without its own. May hold {{ }} variables (describe_templates)."},
     "overlayIcon": {"is": "text", "about": "Icon in the on-screen volume display: path of an image or program, for every slot without its own"},
+    "overlaySeconds": {"is": "number", "about": "How many seconds the on-screen display stays for every slot without its own; without one it is 2; 0 shows none", "min": 0, "max": 60},
     "turnOverlayName": {"is": "text", "about": "Name on screen when turning. May hold {{ }} variables (describe_templates)."},
     "turnOverlayIcon": {"is": "text", "about": "Icon on screen when turning"},
+    "turnOverlaySeconds": {"is": "number", "about": "How many seconds the on-screen display stays when turning; 0 shows none", "min": 0, "max": 60},
     "pressOverlayName": {"is": "text", "about": "Name on screen when pressing. May hold {{ }} variables (describe_templates)."},
     "pressOverlayIcon": {"is": "text", "about": "Icon on screen when pressing"},
+    "pressOverlaySeconds": {"is": "number", "about": "How many seconds the on-screen display stays when pressing; 0 shows none", "min": 0, "max": 60},
     "dblPressOverlayName": {"is": "text", "about": "Name on screen when double pressing. May hold {{ }} variables (describe_templates)."},
     "dblPressOverlayIcon": {"is": "text", "about": "Icon on screen when double pressing"},
+    "dblPressOverlaySeconds": {"is": "number", "about": "How many seconds the on-screen display stays when double pressing; 0 shows none", "min": 0, "max": 60},
     "holdOverlayName": {"is": "text", "about": "Name on screen when holding. May hold {{ }} variables (describe_templates)."},
     "holdOverlayIcon": {"is": "text", "about": "Icon on screen when holding"},
+    "holdOverlaySeconds": {"is": "number", "about": "How many seconds the on-screen display stays when holding; 0 shows none", "min": 0, "max": 60},
     "releaseOverlayName": {"is": "text", "about": "Name on screen when releasing. May hold {{ }} variables (describe_templates)."},
-    "releaseOverlayIcon": {"is": "text", "about": "Icon on screen when releasing"}
+    "releaseOverlayIcon": {"is": "text", "about": "Icon on screen when releasing"},
+    "releaseOverlaySeconds": {"is": "number", "about": "How many seconds the on-screen display stays when releasing; 0 shows none", "min": 0, "max": 60}
   },
   "output": {
     "text": {"is": "text", "about": "What a display shows while none of its conditions (set_conditions) is so; \\n starts its next line (get_overview says how much text fits). May hold {{ }} variables (describe_templates), such as {{ audio.target.volume }}. Keep it to the plain case: what it shows while muted, in a bank and so on is a line of set_conditions each, which the user can read and change. audio.target is what the control's actions are about in the bank it runs. In a display {{ percent }} and {{ name }} are about the device's fader: percent is the volume its action sets, or else where the fader stands."},

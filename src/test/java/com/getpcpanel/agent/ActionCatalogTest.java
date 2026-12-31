@@ -149,7 +149,14 @@ class ActionCatalogTest {
 
     @Test
     void theSettingsAreDescribed() {
-        assertDescribed("settings", new KnobSetting().setCurve("x"), Set.of("logarithmic"));
+        var settings = new KnobSetting().setCurve("x");
+        settings.setOverlaySeconds(1);
+        settings.setTurnOverlaySeconds(1);
+        settings.setPressOverlaySeconds(1);
+        settings.setDblPressOverlaySeconds(1);
+        settings.setHoldOverlaySeconds(1);
+        settings.setReleaseOverlaySeconds(1);
+        assertDescribed("settings", settings, Set.of("logarithmic"));
         var output = new OutputSetting("t", "c");
         output.setLevel(OutputSetting.LevelSource.value);
         output.setLevelValue("1");

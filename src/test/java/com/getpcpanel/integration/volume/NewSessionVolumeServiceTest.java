@@ -65,6 +65,23 @@ class NewSessionVolumeServiceTest {
     }
 
     @Test
+    void theDefaultOutputIsWhicheverIsTheDefaultNow() {
+        var snd = mock(ISndCtrl.class);
+        when(snd.defaultPlayer()).thenReturn("speakers", "headset", null);
+        sut.sndCtrl = snd;
+        var onHeadset = new AudioSessionEvent(new AudioSession(null, 1, new File("zen"), "Zen", null, 1f, false) {
+            @Override
+            public String deviceId() {
+                return "headset";
+            }
+        }, EventType.ADDED);
+
+        assertFalse(sut.isProcessAndDevice(onHeadset, binding(ISndCtrl.DEFAULT_OUTPUT, "zen")));
+        assertTrue(sut.isProcessAndDevice(onHeadset, binding(ISndCtrl.DEFAULT_OUTPUT, "zen")));
+        assertFalse(sut.isProcessAndDevice(onHeadset, binding(ISndCtrl.DEFAULT_OUTPUT, "zen")));
+    }
+
+    @Test
     void ignoresTrailingExe() {
         var game = event("deadlock.exe", "deadlock.exe");
 
@@ -272,7 +289,7 @@ class NewSessionVolumeServiceTest {
     }
 
     private List<String> focusTargets(AudioSessionEvent event) {
-        return StreamEx.of(sut.levels.restoring(event.session(), AppLevels.Level::focus)).map(AppLevels.Level::app).toList();
+        return StreamEx.of(sut.levels.restoring(event.session(), sut.sndCtrl, AppLevels.Level::focus)).map(AppLevels.Level::app).toList();
     }
 
     /** What reached the audio backend, as "app@level"; {@code replays} counts the dials that were run again instead. */

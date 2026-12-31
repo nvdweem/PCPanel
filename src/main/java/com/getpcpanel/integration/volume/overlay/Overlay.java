@@ -135,8 +135,11 @@ public class Overlay {
             }
             var takeover = barValue(new DialValue(vol.settings(), event.position()), event.control().cmd());
             var cai = determineIconImage(event.control());
+            if (cai.off()) {
+                return;
+            }
             var name = takeoverName(cai.name, takeover, save.get().isOverlayTakeoverText());
-            overlay.show(new OverlayContent(barValue(vol, event.control().cmd()), position(vol, event.control().cmd()), cai.icon, name, cai.barColorCss, takeover));
+            overlay.show(new OverlayContent(barValue(vol, event.control().cmd()), position(vol, event.control().cmd()), cai.icon, name, cai.barColorCss, takeover, cai.seconds));
         } catch (Throwable t) {
             log.warn("Overlay failed to show a takeover hint; ignoring (hardware control is unaffected)", t);
         }
@@ -168,13 +171,15 @@ public class Overlay {
             var profile = save.getProfile(event.serial()).orElse(null);
             var setting = profile == null ? null : baseLayer.effectiveKnobSetting(event.serial(), profile, event.button());
             var slot = profile == null ? null : slotOf(event.serial(), profile, event.button(), commands);
-            if (hasTypedOverlayText(commands) || OverlaySlot.hasOwnName(setting, slot)) {
+            var seconds = OverlaySlot.seconds(setting, slot);
+            if (isOff(seconds) || hasTypedOverlayText(commands) || OverlaySlot.hasOwnName(setting, slot)) {
                 return;
             }
             var icon = feedbackIcon(event, commands, OverlaySlot.icon(setting, slot));
             var name = overlayName(setting, slot, event::text,
                     (template, derived) -> templates.render(template, TemplateContext.current().withName(derived), () -> template));
-            overlay.show(new OverlayContent(event.level() == null ? -1 : event.level(), icon, name, null));
+            var level = event.level() == null ? -1 : event.level();
+            overlay.show(new OverlayContent(level, level, icon, name, null, -1, seconds));
         } catch (Throwable t) {
             log.warn("Overlay failed to show button feedback; ignoring (hardware control is unaffected)", t);
         }
@@ -207,13 +212,18 @@ public class Overlay {
                         && !(c instanceof CommandVolumeDefaultDevice) && !(c instanceof CommandVolumeDefaultDeviceToggle));
     }
 
+    /** Whether the overlay is switched off for a control or slot whose time is {@code seconds}. */
+    private static boolean isOff(@Nullable Integer seconds) {
+        return seconds != null && seconds <= 0;
+    }
+
     private void showDebounced(float value, float position, Supplier<CommandAndIcon> pre, Predicate<Commands> pred) {
         if (!save.get().isOverlayEnabled()) {
             return;
         }
         var cai = pre.get();
-        if ((hasOverlay(cai.command) || cai.named && Commands.hasCommands(cai.command)) && pred.test(cai.command)) {
-            overlay.show(new OverlayContent(value, position, cai.icon, cai.name, cai.barColorCss, -1));
+        if (!cai.off() && (hasOverlay(cai.command) || cai.named && Commands.hasCommands(cai.command)) && pred.test(cai.command)) {
+            overlay.show(new OverlayContent(value, position, cai.icon, cai.name, cai.barColorCss, -1, cai.seconds));
         }
     }
 
@@ -252,7 +262,8 @@ public class Overlay {
                 var percent = event.vol() == null ? null : stepped != null ? Math.round(stepped * 100f) : Math.round(event.vol().shown(data, 0f, 100f));
                 return templates.render(template, scope.withValue(percent), () -> template);
             });
-            return new CommandAndIcon(data, icon, name, OverlaySlot.hasOwnName(setting, slot), barColorFromLight(event));
+            return new CommandAndIcon(data, icon, name, OverlaySlot.hasOwnName(setting, slot), barColorFromLight(event),
+                    OverlaySlot.seconds(setting, slot));
         }).orElse(CommandAndIcon.DEFAULT);
     }
 
@@ -374,7 +385,12 @@ public class Overlay {
     }
 
     /** {@code named}: the name is one the user typed for the control, which shows the overlay on its own. */
-    private record CommandAndIcon(Commands command, ArgbImage icon, String name, boolean named, @Nullable String barColorCss) {
-        static final CommandAndIcon DEFAULT = new CommandAndIcon(Commands.EMPTY, null, "", false, null);
+    private record CommandAndIcon(Commands command, ArgbImage icon, String name, boolean named, @Nullable String barColorCss,
+            @Nullable Integer seconds) {
+        static final CommandAndIcon DEFAULT = new CommandAndIcon(Commands.EMPTY, null, "", false, null, null);
+
+        boolean off() {
+            return isOff(seconds);
+        }
     }
 }
