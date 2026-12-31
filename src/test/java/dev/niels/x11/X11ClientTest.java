@@ -175,6 +175,7 @@ class X11ClientTest {
     void onlyTakesTheMouseWhenAskedTo() throws IOException {
         try (var client = connect()) {
             var window = client.createPictureWindow("test");
+            client.monitors(); // the server has seen all before it once it answers
             var id = server.requests(1).getFirst().getInt(4);
             window.takePointer(true);
             window.show(new int[6], 3, 2, 0, 0);
