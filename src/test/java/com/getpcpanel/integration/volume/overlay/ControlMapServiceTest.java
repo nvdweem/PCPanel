@@ -187,6 +187,14 @@ class ControlMapServiceTest {
     }
 
     @Test
+    void aShortPressOfAShortcutLeavesNothingBehind() {
+        sut.onShortcut(new ShortcutPressEvent(SERIAL, true));
+        sut.onShortcut(new ShortcutPressEvent(SERIAL, false));
+        sut.toggle(SERIAL, PCPanelControlEvent.SHORTCUT, true, 1f, TEN);
+        verify(overlay, never()).showMap(any(), org.mockito.ArgumentMatchers.anyFloat(), any());
+    }
+
+    @Test
     void aButtonThatIsUpAlreadyShowsItForAWhile() {
         sut.toggle(SERIAL, 1, true, 1f, TEN);
         verify(overlay).showMap(any(), org.mockito.ArgumentMatchers.eq(1f), org.mockito.ArgumentMatchers.eq(TEN));

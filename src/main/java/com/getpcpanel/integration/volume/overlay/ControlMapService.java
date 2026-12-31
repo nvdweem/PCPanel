@@ -83,12 +83,16 @@ public class ControlMapService {
      * Shows the device, or hides it when it shows already.
      *
      * @param whileHeld until the button comes up. A press that is only decided once the button is up (it has a hold or
-     *                  double press action too) shows it for {@code visible} instead
+     *                  double press action too) shows it for {@code visible} instead; keys that are up already show nothing
      * @param size      how large, compared to usual
      * @param visible   how long; null for until the next press
      */
     public void toggle(String serial, int button, boolean whileHeld, float size, @Nullable Duration visible) {
+        var pressed = new Button(serial, button);
         synchronized (this) {
+            if (whileHeld && button == PCPanelControlEvent.SHORTCUT && !down.contains(pressed)) {
+                return; // a short press is told together with its release
+            }
             if (!whileHeld && serial.equals(shownFor) && overlay.isMapShowing()) {
                 hide();
                 return;
@@ -99,7 +103,6 @@ public class ControlMapService {
             return;
         }
         synchronized (this) {
-            var pressed = new Button(serial, button);
             shownWhile = whileHeld && down.contains(pressed) ? pressed : null;
             shownFor = serial;
             shown = map;

@@ -105,7 +105,7 @@
     "device.show-controls": {
       "about": "Shows the device in the middle of the screen with what each of its controls does now; another press hides it",
       "fields": {
-        "whileHeld": {"is": "yesNo", "about": "Show it only while the button is held", "default": false},
+        "whileHeld": {"is": "yesNo", "about": "Show it only while the button or keys are held", "default": false},
         "seconds": {"is": "number", "about": "How long it shows; 0 is until the next press", "min": 0, "max": 600, "default": 10},
         "size": {"is": "number", "about": "How large it is, in % of its usual size", "min": 40, "max": 200, "default": 100}
       }
@@ -116,7 +116,7 @@
         "device": {"is": "text", "about": "The virtual device; empty is the first one", "choices": "virtualDevices", "default": ""},
         "place": {"is": "option", "about": "Where it opens", "options": {"mouse": "At the mouse", "last": "Where the user moved it to last", "middle": "In the middle of the main screen"}, "default": "mouse"},
         "size": {"is": "number", "about": "How large it is, in % of its usual size", "min": 40, "max": 200, "default": 100},
-        "whileHeld": {"is": "yesNo", "about": "Show it only while the button is held", "default": false},
+        "whileHeld": {"is": "yesNo", "about": "Show it only while the button or keys are held", "default": false},
         "seconds": {"is": "number", "about": "Close it when it wasn't used for this long; 0 keeps it open until the next press", "min": 0, "max": 600, "default": 0}
       }
     },

@@ -638,7 +638,7 @@ const FIELD_DEFS: FieldDef_[] = [
     type: 'device.show-controls',
     buildEmpty: () => ({ _type: 'device.show-controls', whileHeld: false, seconds: 10, size: 100 }),
     fields: [
-      { kind: 'toggle', key: 'whileHeld', label: 'Only while the button is held' },
+      { kind: 'toggle', key: 'whileHeld', label: 'Only while the button or keys are held' },
       { kind: 'number', key: 'seconds', label: 'Show for (seconds, 0 = until the next press)', min: 0, max: 600 },
       { kind: 'number', key: 'size', label: 'Size (%)', min: 40, max: 200 },
     ],
@@ -654,7 +654,7 @@ const FIELD_DEFS: FieldDef_[] = [
         { value: 'middle', label: 'In the middle of the screen' },
       ] },
       { kind: 'number', key: 'size', label: 'Size (%)', min: 40, max: 200 },
-      { kind: 'toggle', key: 'whileHeld', label: 'Only while the button is held' },
+      { kind: 'toggle', key: 'whileHeld', label: 'Only while the button or keys are held' },
       { kind: 'number', key: 'seconds', label: 'Close after not being used for (seconds, 0 = stays open)', min: 0, max: 600 },
     ],
   },
