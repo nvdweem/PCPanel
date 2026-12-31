@@ -468,6 +468,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         DeviceLayout.class,
         DeviceLayout.Item.class,
         DeviceLayout.Item[].class,
+        DeviceLayout.DisplayColors.class,
         DeviceLayout.Decoration.class,
         DeviceLayout.Decoration[].class,
         DeviceLayout.Function.class,

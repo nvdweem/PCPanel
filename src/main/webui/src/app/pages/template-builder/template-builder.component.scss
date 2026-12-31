@@ -37,8 +37,8 @@
 .tile-drawing { position: relative; width: 48px; height: 40px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .tile-drawing pc-template-device { position: absolute; inset: 0; }
 .tile-text { position: absolute; left: 2px; right: 2px; font-family: var(--font-mono); white-space: nowrap; overflow: hidden; }
-.tile-text.screen-text { top: 10px; padding-left: 4px; font-size: 7px; line-height: 9px; color: #5FD47E; text-align: left; }
-.tile-text.digits { top: 12px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 1px; color: #FF6A3D; }
+.tile-text.screen-text { top: 10px; padding-left: 4px; font-size: 7px; line-height: 9px; color: light-dark(#174D30, #5FD47E); text-align: left; }
+.tile-text.digits { top: 12px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 1px; color: light-dark(#B8290F, #FF6A3D); }
 .tile-print { font-size: 9px; letter-spacing: .08em; font-weight: 600; color: light-dark(#5B626E, #8A909B); }
 .suggest { position: relative; display: flex; }
 .suggest .pc-input.with-arrow { padding-right: 34px; }
@@ -73,6 +73,8 @@
 .handle.round { border-radius: 50%; }
 .handle:hover { box-shadow: 0 0 0 1px var(--line-2); }
 .handle.sel { box-shadow: 0 0 0 2px var(--accent-fg), 0 0 0 5px var(--accent-tint); background-color: var(--accent-tint); }
+/* Nothing over a display, whose colors are being chosen. */
+.handle.display.sel { background-color: transparent; }
 .handle:focus-visible { box-shadow: 0 0 0 2px var(--accent-fg); }
 .handle.pressed { background-color: var(--accent-tint); }
 .handle.dim { background-color: color-mix(in srgb, var(--canvas) 65%, transparent); cursor: default; }

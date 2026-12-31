@@ -77,6 +77,8 @@ export interface ControlJson {
   buttonColor?: string;
   /** The color its light shows when lit, a display's text (#RRGGBB). */
   lightColor?: string;
+  /** A display's colors in the light theme (#RRGGBB). */
+  inLight?: { background?: string; text?: string };
   /** A meter's LEDs (8 without it). */
   segments?: number;
   /** The id of the control whose level a meter shows by default. */
@@ -261,11 +263,29 @@ export function showsLight(c: ControlJson): boolean {
   return c.outputs.some(o => o.recipe === 'noteLed' || (o.recipe === 'ccValue' && o.on != null));
 }
 
-/** What a display has without colors of its own: its background and its text. */
-export const SCREEN_COLORS: Partial<Record<ControlKind, { background: string; text: string }>> = {
-  display: { background: '#0A1A12', text: '#B9F5D0' },
-  segmentDisplay: { background: '#160C08', text: '#FF5A3D' },
+export interface ScreenColors { background: string; text: string }
+
+/** What a display has without colors of its own, per theme: its background and its text. */
+const SCREEN_COLORS: Partial<Record<ControlKind, { dark: ScreenColors; light: ScreenColors }>> = {
+  display: { dark: { background: '#0A1A12', text: '#B9F5D0' }, light: { background: '#D3E8DB', text: '#174D30' } },
+  segmentDisplay: { dark: { background: '#160C08', text: '#FF5A3D' }, light: { background: '#F6E4DE', text: '#B8290F' } },
 };
+
+/** The colors of a display in each theme; null for another kind. A display with colors of its own but none for the light
+ *  theme keeps its own there. */
+export function screenColors(c: Pick<ControlJson, 'buttonColor' | 'lightColor' | 'inLight'> & { kind: string }): { dark: ScreenColors; light: ScreenColors } | null {
+  const own = SCREEN_COLORS[c.kind as ControlKind];
+  if (!own) return null;
+  const pick = (background: string | undefined, text: string | undefined, or: ScreenColors) =>
+    ({ background: hex(background) ?? or.background, text: hex(text) ?? or.text });
+  const dark = pick(c.buttonColor, c.lightColor, own.dark);
+  const light = c.inLight ? pick(c.inLight.background, c.inLight.text, own.light) : c.buttonColor || c.lightColor ? dark : own.light;
+  return { dark, light };
+}
+
+function hex(color: string | undefined): string | undefined {
+  return color && /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
+}
 
 export function showsLevel(c: ControlJson): boolean {
   const analog = c.kind === 'fader' || c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel';

@@ -15,6 +15,7 @@ import javax.annotation.Nullable;
  * first; a switching button names its target ({@code switchesTo}) and a control its function ({@code worksIn}, null in
  * every function), as the template does. {@code silent}: a control that sends nothing yet, so it can have no actions.
  * {@code steps}: a turning control that sends steps rather than a position (a jog wheel, a relative encoder).
+ * {@code inLight}: a display's colors in the app's light theme.
  */
 public record DeviceLayout(double width, double height, List<Item> items, @Nullable List<Decoration> decorations,
                            @Nullable List<Function> functions) {
@@ -35,18 +36,22 @@ public record DeviceLayout(double width, double height, List<Item> items, @Nulla
     public record Function(String id, String name) {
     }
 
+    /** A display's background and text ({@code #RRGGBB}); null is the app's own. */
+    public record DisplayColors(@Nullable String background, @Nullable String text) {
+    }
+
     public record Item(String controlId, String kind, int index, double x, double y, double w, double h,
                        @Nullable Double rotation, String label, @Nullable String icon, boolean hideLabel, @Nullable Integer ringLeds,
                        @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
                        @Nullable Integer follows, @Nullable String switchesTo, @Nullable String worksIn, boolean silent, boolean steps,
-                       @Nullable Integer lines) {
+                       @Nullable Integer lines, @Nullable DisplayColors inLight) {
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null, null, null, false, false, null);
+            this(controlId, kind, index, x, y, w, h, rotation, label, null, false, null, null, null, null, null, null, null, false, false, null, null);
         }
 
         public Item(String controlId, String kind, int index, double x, double y, double w, double h, @Nullable Double rotation, String label,
                 @Nullable String icon) {
-            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null, null, null, false, false, null);
+            this(controlId, kind, index, x, y, w, h, rotation, label, icon, false, null, null, null, null, null, null, null, false, false, null, null);
         }
     }
 

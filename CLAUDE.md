@@ -387,7 +387,7 @@ null, `""` or `false`.
 
 **Light and dark:** every color token in `styles.scss` is `light-dark(<light>, <dark>)`, resolved by the `color-scheme` of the element that uses it. So a component uses
 tokens, never a color of its own, except for what is the same in both (a light's color). `--accent` is for fills; amber text, icons and lines take `--accent-fg` or
-`--accent-text`, readable on white. Device drawings follow the theme too (the `--dev-*` tokens): a light body in light, where a light's color keeps a thin edge (`--dev-edge`) and text in a light's or template's color is written darker, so white and yellow stay readable; displays stay dark.
+`--accent-text`, readable on white. Device drawings follow the theme too (the `--dev-*` tokens): a light body in light, where a light's color keeps a thin edge (`--dev-edge`) and text in a light's or template's color is written darker, so white and yellow stay readable. A display has colors per theme (`screenColors` in `template-model.ts`): a template gives those for light in `inLight` (`background`, `text`), without which a display with colors of its own keeps them.
 `Save.theme` (`UiTheme`, *Settings → General → Theme*, by default the system's) is put on the root as `data-theme` by `ThemeService`, which keeps a copy in `localStorage` that `index.html`
 reads before the first paint. The app window gets it too (argument, then `theme <name>` over stdin) for its title bar; on Linux it also sets GTK's dark preference from the
 desktop portal (`DesktopColorScheme`), since WebKitGTK takes `prefers-color-scheme` from GTK, which doesn't follow the desktop by itself.

@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { MidiTemplateService } from '../../services/midi-template.service';
-import { pictureUrl } from '../../features/template-builder/template-model';
+import { pictureUrl, screenColors } from '../../features/template-builder/template-model';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { PcKnobComponent } from './pc-knob.component';
@@ -43,6 +43,9 @@ interface ItemVM {
   meterSegments: { tone: 'low' | 'mid' | 'high'; on: boolean }[];
   /** What a display shows now, as the device was last told; null while it is blank. */
   screen: ScreenVM | null;
+  /** A display's background and text, each for the light and the dark theme. */
+  screenBackground: string | null;
+  screenText: string | null;
   /** The ring's LEDs: where each sits and how large it is drawn. */
   leds: RingLed[];
   icon: IconName | null;
@@ -270,7 +273,7 @@ function ringLayout(count: number): RingLed[] {
     }
 
     <ng-template #screen let-it>
-      <div class="screen mono" [class.segments]="it.kind === 'segmentDisplay'">
+      <div class="screen mono" [style.--screen]="it.screenBackground" [style.--ink]="it.screenText">
         @if (it.screen; as s) {
           @if (s.digits) {
             <svg class="digits" [attr.viewBox]="s.digits.box" aria-hidden="true">
@@ -385,11 +388,10 @@ function ringLayout(count: number): RingLed[] {
     }
     .wheel-dimple { position: absolute; width: 14%; height: 14%; left: 63%; top: 18%; border-radius: 50%; background: light-dark(#AEB5C0, #0C0D11); }
     .screen {
-      width: 100%; height: 100%; box-sizing: border-box; border-radius: 4px; --screen: var(--cap, #0A1A12); --ink: var(--light, #B9F5D0);
-      background: var(--screen); border: 1px solid color-mix(in srgb, var(--screen) 90%, #fff); color: var(--ink);
+      width: 100%; height: 100%; box-sizing: border-box; border-radius: 4px;
+      background: var(--screen); border: 1px solid color-mix(in srgb, var(--screen) 90%, light-dark(#000, #fff)); color: var(--ink);
       display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
     }
-    .screen.segments { --screen: var(--cap, #160C08); --ink: var(--light, #FF5A3D); }
     .screen .line { font-family: var(--font-mono); line-height: 1.15; letter-spacing: 0; white-space: pre; }
     .digits { width: 100%; height: 100%; padding: 4px 5px; box-sizing: border-box; fill: currentColor; }
     .digits .unlit { opacity: .09; }
@@ -574,6 +576,7 @@ export class TemplateDeviceComponent {
     const turned = this.preview() || !s ? undefined : this.state.turned()[s.serial];
     return l.items.filter(it => shownIn(it, shown)).map(it => {
       const clickKind = clickKindOf(it.kind);
+      const colors = screenColors(it);
       return {
         id: it.controlId, kind: it.kind, index: it.index, label: it.label, ring: this.rings().has(it.index), icon: isIconName(it.icon) ? it.icon : null, hideLabel: !!it.hideLabel,
         buttonColor: hexOrNull(it.buttonColor), lightColor: hexOrNull(it.lightColor), lit: lightState(lights?.[it.index]),
@@ -584,6 +587,8 @@ export class TemplateDeviceComponent {
         leds: ringLayout(ledCount(it.ringLeds)),
         meterSegments: it.kind === 'meter' ? meterSegments(it.segments ?? 8, s?.outputLevels?.[it.index] ?? values?.[it.index] ?? 0) : [],
         screen: it.kind === 'display' || it.kind === 'segmentDisplay' ? screenOf(s?.outputTexts?.[it.index], it.w * scale, it.h * scale) : null,
+        screenBackground: colors && `light-dark(${colors.light.background}, ${colors.dark.background})`,
+        screenText: colors && `light-dark(${colors.light.text}, ${colors.dark.text})`,
         clickKind,
         selected: !!clickKind && clickKind === this.selectedKind() && it.index === this.selectedIndex(),
         assigned: !!clickKind && clickKind !== 'output' && this.assigned().has(it.index),

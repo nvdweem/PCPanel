@@ -18,7 +18,7 @@ import { PlatformService } from '../../services/platform.service';
 import { safeResource } from '../../services/safe-resource';
 import { SettingsService } from '../../services/settings.service';
 import { TemplateContext, TemplateService } from '../../services/template.service';
-import { ControlKind, SCREEN_COLORS } from '../template-builder/template-model';
+import { screenColors } from '../template-builder/template-model';
 import { GroupStatusService } from '../commands/group-status.service';
 import { commandTitle } from '../commands/describe-command';
 import { IntegrationDataService } from '../commands/integration-data.service';
@@ -113,8 +113,8 @@ export class ControlConditionsComponent {
   /** The colors of the display itself, which a text shown as it stands there takes. */
   readonly screen = computed(() => {
     const item = this.kind() === 'display' ? this.snap()?.descriptor?.layout?.items.find(i => `control:${i.index}` === this.control()) : undefined;
-    const own = item && SCREEN_COLORS[item.kind as ControlKind];
-    return own ? { background: item.buttonColor || own.background, text: item.lightColor || own.text } : null;
+    const colors = item && screenColors(item);
+    return colors ? { background: `light-dark(${colors.light.background}, ${colors.dark.background})`, text: `light-dark(${colors.light.text}, ${colors.dark.text})` } : null;
   });
 
   readonly limits = safeResource(httpResource<PlatformLimitsDto>(() => '/api/platform/limits'));

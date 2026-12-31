@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InputBinding, InputType, LearnedSourceDto, MidiDeviceDto, MidiTemplateInfoDto, RelativeEncoding } from '../../models/generated/backend.types';
 import { DeviceService } from '../../services/device.service';
 import { MidiTemplateService } from '../../services/midi-template.service';
+import { ThemeService } from '../../services/theme.service';
 import { refusal, SetupService } from '../../services/setup.service';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
@@ -15,7 +16,7 @@ import {
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MACKIE_TIME, MAX_PICTURE_LENGTH,
-  OutputField, OutputJson, PICTURE_URL, RECIPES, SCREEN_COLORS, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
+  OutputField, OutputJson, PICTURE_URL, RECIPES, screenColors, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
   showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect,
 } from '../../features/template-builder/template-model';
 
@@ -60,6 +61,7 @@ export class TemplateBuilderComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly setups = inject(SetupService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly theme = inject(ThemeService);
 
   readonly kinds = KINDS;
   readonly decorationKinds = DECORATIONS;
@@ -78,7 +80,6 @@ export class TemplateBuilderComponent {
   readonly textFields = TEXT_FIELDS;
   readonly timePlaces = timePlaces;
   keepsPlace(o: OutputJson): boolean { return !!o.timeFormat && o.timeFormat !== o.timeFormat.trim(); }
-  readonly screenColors = SCREEN_COLORS;
   readonly channels: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: `Channel ${i + 1}` }));
 
   readonly template = signal<TemplateJson>(emptyTemplate());
@@ -159,7 +160,7 @@ export class TemplateBuilderComponent {
         width: t.layout.width, height: t.layout.height,
         items: t.controls.map((c, i) => ({
           controlId: c.id, kind: c.kind, index: i, x: c.rect.x, y: c.rect.y, w: c.rect.w, h: c.rect.h, rotation: c.rect.rotation,
-          label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor,
+          label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor, inLight: c.inLight,
           ringLeds: c.ringLeds, segments: c.segments, switchesTo: c.switchesTo, worksIn: c.worksIn,
           silent: !outputOnly(c.kind) && !c.input && !c.push,
           steps: !!c.input?.encoding,
@@ -512,6 +513,7 @@ export class TemplateBuilderComponent {
       c.kind = kind as ControlKind;
       if (isRound(c.kind)) c.rect.w = c.rect.h = Math.min(c.rect.w, c.rect.h);
       if (outputOnly(c.kind)) c.input = undefined;
+      if (!screenColors(c)) c.inLight = undefined;
     });
   }
 
@@ -1052,6 +1054,43 @@ export class TemplateBuilderComponent {
 
   setLightColor(value: string | null): void {
     this.editSelected(c => { c.lightColor = value || undefined; }, 'lightColor');
+  }
+
+  readonly themes: SegmentOption[] = [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
+  readonly pickedTheme = signal<'light' | 'dark' | null>(null);
+  /** The theme whose colors of a display are being set; the canvas shows the device in it while a display is selected. */
+  readonly screenTheme = computed(() => this.pickedTheme() ?? this.theme.now());
+  /** The selected display's colors in that theme; null for another control. */
+  readonly screen = computed(() => {
+    const c = this.selected();
+    return c ? screenColors(c)?.[this.screenTheme()] ?? null : null;
+  });
+
+  setScreenColor(part: 'background' | 'text', value: string): void {
+    const shown = this.screen();
+    if (!shown) return;
+    const colors = { ...shown, [part]: value };
+    if (this.screenTheme() === 'light') {
+      this.editSelected(c => { c.inLight = colors; }, 'screenLight');
+    } else {
+      this.editSelected(c => {
+        // a display without colors keeps the app's in light; the dark ones would count there otherwise
+        if (!c.inLight && !c.buttonColor && !c.lightColor) c.inLight = screenColors(c)?.light;
+        c.buttonColor = colors.background; c.lightColor = colors.text;
+      }, 'screenDark');
+    }
+  }
+
+  hasScreenColors(c: ControlJson): boolean {
+    return this.screenTheme() === 'light' ? !!c.inLight : !!(c.buttonColor || c.lightColor);
+  }
+
+  resetScreenColors(): void {
+    const light = this.screenTheme() === 'light';
+    this.editSelected(c => {
+      if (light) c.inLight = undefined;
+      else c.buttonColor = c.lightColor = undefined;
+    });
   }
 
   /** The control whose light an output test has lit, drawn lit for as long as the device shows it. */

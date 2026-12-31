@@ -852,6 +852,11 @@ export interface DiscordVoiceChannelDto {
     name: string;
 }
 
+export interface DisplayColors {
+    background?: string;
+    text?: string;
+}
+
 export interface DisplayCommandModule extends CommandModule {
 }
 
@@ -966,6 +971,7 @@ export interface Item {
     hideLabel: boolean;
     icon?: string;
     index: number;
+    inLight?: DisplayColors;
     kind: string;
     label: string;
     lightColor?: string;

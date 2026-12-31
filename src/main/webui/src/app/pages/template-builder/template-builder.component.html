@@ -96,7 +96,7 @@
 
     <section class="center">
       <div class="canvas-wrap" #canvasWrap>
-        <div class="canvas" #canvas [class.learning]="learning()" [style.width.px]="canvasWidth()" [style.aspect-ratio]="template().layout.width + ' / ' + template().layout.height"
+        <div class="canvas" #canvas [class.learning]="learning()" [style.color-scheme]="screen() ? screenTheme() : null" [style.width.px]="canvasWidth()" [style.aspect-ratio]="template().layout.width + ' / ' + template().layout.height"
              [style.--dot.px]="canvasWidth() / DOTS_ACROSS"
              (pointerdown)="startBox($event)" (pointermove)="moveBox($event)" (pointerup)="endBox()" (pointercancel)="endBox()">
           <!-- The template drawn as the device page draws it; the handles above it only pick, move and resize. -->
@@ -130,7 +130,7 @@
             </div>
           }
           @for (c of shownControls(); track c.id) {
-            <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="isSelected(c.id)"
+            <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="isSelected(c.id)" [class.display]="c.kind === 'display' || c.kind === 'segmentDisplay'"
                  [class.dim]="choosingPress() && !takesPress(c.id)"
                  [style.left.%]="c.rect.x / template().layout.width * 100" [style.top.%]="c.rect.y / template().layout.height * 100"
                  [style.width.%]="c.rect.w / template().layout.width * 100" [style.height.%]="c.rect.h / template().layout.height * 100"
@@ -213,17 +213,19 @@
               </div>
             </div>
           }
-          @if (screenColors[c.kind]; as screen) {
+          @if (screen(); as colors) {
+            <div class="field"><span>Colors in</span>
+              <pc-segmented [options]="themes" [value]="screenTheme()" (valueChange)="pickedTheme.set($any($event))"></pc-segmented>
+            </div>
             <div class="field"><span>Background color</span>
               <div class="color-row">
-                <input class="color" type="color" aria-label="Background color" [value]="c.buttonColor ?? screen.background" (input)="setButtonColor($any($event.target).value)">
-                <button type="button" class="pc-btn ghost" [disabled]="!c.buttonColor" (click)="setButtonColor(null)">Default</button>
+                <input class="color" type="color" aria-label="Background color" [value]="colors.background" (input)="setScreenColor('background', $any($event.target).value)">
               </div>
             </div>
             <div class="field"><span>Text color</span>
               <div class="color-row">
-                <input class="color" type="color" aria-label="Text color" [value]="c.lightColor ?? screen.text" (input)="setLightColor($any($event.target).value)">
-                <button type="button" class="pc-btn ghost" [disabled]="!c.lightColor" (click)="setLightColor(null)">Default</button>
+                <input class="color" type="color" aria-label="Text color" [value]="colors.text" (input)="setScreenColor('text', $any($event.target).value)">
+                <button type="button" class="pc-btn ghost" [disabled]="!hasScreenColors(c)" (click)="resetScreenColors()">Default colors</button>
               </div>
             </div>
           }
