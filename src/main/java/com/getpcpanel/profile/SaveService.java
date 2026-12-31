@@ -30,6 +30,7 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.alerts.NotificationMigration;
+import com.getpcpanel.integration.volume.overlay.OverlayTheme;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.SaveBackup;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
@@ -140,6 +141,7 @@ public class SaveService {
         result.setAppWindow(true);
         result.setForceVolume(Platform.isLinux());
         result.setOverlayShowNumber(true);
+        result.setOverlayTheme(OverlayTheme.PCPANEL);
         return result;
     }
 

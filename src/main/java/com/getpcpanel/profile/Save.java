@@ -23,6 +23,7 @@ import com.getpcpanel.integration.mqtt.dto.MqttSettings;
 import com.getpcpanel.integration.osc.dto.OSCConnectionInfo;
 import com.getpcpanel.integration.sonar.dto.SonarSettings;
 import com.getpcpanel.integration.volume.overlay.OverlayPosition;
+import com.getpcpanel.integration.volume.overlay.OverlayTheme;
 import com.getpcpanel.integration.wavelink.dto.WaveLinkSettings;
 
 import com.sun.jna.Platform;
@@ -37,6 +38,10 @@ public class Save {
     public static final String DEFAULT_OVERLAY_TEXT_COLOR = "rgb(233, 235, 240)";
     public static final String DEFAULT_OVERLAY_BAR_COLOR = "rgb(255, 176, 32)";
     public static final String DEFAULT_OVERLAY_BAR_BACKGROUND_COLOR = "rgb(58, 63, 74)";
+    public static final String DEFAULT_OVERLAY_LIGHT_BG_COLOR = "rgba(255, 255, 255, 0.94)";
+    public static final String DEFAULT_OVERLAY_LIGHT_TEXT_COLOR = "rgb(21, 24, 30)";
+    public static final String DEFAULT_OVERLAY_LIGHT_BAR_BACKGROUND_COLOR = "rgb(217, 221, 227)";
+    public static final String DEFAULT_OVERLAY_LIGHT_TAKEOVER_MARKER_COLOR = "rgb(58, 65, 77)";
     public static final int DEFAULT_OVERLAY_BAR_HEIGHT = 11;
     public static final int DEFAULT_OVERLAY_BAR_ROUNDING = 20;
     public static final int DEFAULT_OVERLAY_WINDOW_ROUNDING = 30;
@@ -153,10 +158,18 @@ public class Save {
     private boolean overlayShowNumber;
     /** Show the controlled-target's icon on the overlay (the bar is always shown). */
     private boolean overlayShowIcon = true;
+    /** Which of its two sets of colors the overlay has. Null in a file from before there was a light one, until {@link OverlayLookMigration} chooses. */
+    @Nullable private OverlayTheme overlayTheme;
+    // The colors in dark, and below them those in light.
     private String overlayBackgroundColor = DEFAULT_OVERLAY_BG_COLOR;
     private String overlayTextColor = DEFAULT_OVERLAY_TEXT_COLOR;
     private String overlayBarColor = DEFAULT_OVERLAY_BAR_COLOR;
     private String overlayBarBackgroundColor = DEFAULT_OVERLAY_BAR_BACKGROUND_COLOR;
+    private String overlayLightBackgroundColor = DEFAULT_OVERLAY_LIGHT_BG_COLOR;
+    private String overlayLightTextColor = DEFAULT_OVERLAY_LIGHT_TEXT_COLOR;
+    private String overlayLightBarColor = DEFAULT_OVERLAY_BAR_COLOR;
+    private String overlayLightBarBackgroundColor = DEFAULT_OVERLAY_LIGHT_BAR_BACKGROUND_COLOR;
+    private String overlayLightTakeoverMarkerColor = DEFAULT_OVERLAY_LIGHT_TAKEOVER_MARKER_COLOR;
     private int overlayWindowCornerRounding = DEFAULT_OVERLAY_WINDOW_ROUNDING;
     @Nullable private Integer overlayBarHeight = DEFAULT_OVERLAY_BAR_HEIGHT;
     @Nullable private Integer overlayBarCornerRounding = DEFAULT_OVERLAY_BAR_ROUNDING;
@@ -193,6 +206,15 @@ public class Save {
     private boolean overlayFontBold;
     /** Show what a button action did ("Spotify · Muted", the new default device, the profile switched to). */
     private boolean overlayButtonFeedback = true;
+
+    public OverlayTheme getOverlayTheme() {
+        return overlayTheme == null ? OverlayTheme.DARK : overlayTheme;
+    }
+
+    /** Whether light or dark was ever chosen for the overlay, by the user or by {@link OverlayLookMigration}. */
+    boolean hasOverlayTheme() {
+        return overlayTheme != null;
+    }
 
     public int getOverlayWidth() {
         return overlayWidth == null ? DEFAULT_OVERLAY_WIDTH : overlayWidth;

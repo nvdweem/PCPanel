@@ -62,6 +62,7 @@ class OverlayRenderer {
     private int markerRounding;
     /** Whether a marker can show at all: soft takeover is on and the line has a width; the layout leaves room for it. */
     private boolean markerShown;
+    private boolean light;
     private int markerColor = DEFAULT_MARKER_COLOR;
     private int backgroundColor = DEFAULT_BG_COLOR;
     private int barColor = DEFAULT_BAR_COLOR;
@@ -122,10 +123,13 @@ class OverlayRenderer {
         elementGap = Math.max(0, save.getOverlayElementGap());
         contentPadding = Math.max(0, save.getOverlayContentPadding());
         width = Math.clamp(save.getOverlayWidth(), 120, 800);
-        backgroundColor = parseColor(save.getOverlayBackgroundColor(), DEFAULT_BG_COLOR);
-        textColor = parseColor(save.getOverlayTextColor(), DEFAULT_TEXT_COLOR);
-        barColor = parseColor(save.getOverlayBarColor(), DEFAULT_BAR_COLOR);
-        barTrackColor = parseColor(save.getOverlayBarBackgroundColor(), DEFAULT_BAR_TRACK_COLOR);
+        var colors = OverlayColors.of(save);
+        light = colors.light();
+        backgroundColor = colors.background();
+        textColor = colors.text();
+        barColor = colors.bar();
+        barTrackColor = colors.track();
+        markerColor = colors.marker();
         windowCornerRadius = Math.max(0, save.getOverlayWindowCornerRounding());
         barHeight = Math.max(2, save.getOverlayBarHeight());
         barCornerRadius = Math.max(0, save.getOverlayBarCornerRounding());
@@ -134,7 +138,6 @@ class OverlayRenderer {
         markerHeight = Math.max(1, save.getOverlayTakeoverMarkerHeight());
         markerRounding = Math.max(0, save.getOverlayTakeoverMarkerRounding());
         markerShown = markerWidth > 0 && (save.isSoftTakeoverKnobs() || save.isSoftTakeoverSliders());
-        markerColor = parseColor(save.getOverlayTakeoverMarkerColor(), DEFAULT_MARKER_COLOR);
         return computeHeight();
     }
 
@@ -185,7 +188,12 @@ class OverlayRenderer {
         var windowArc = Math.min(windowCornerRadius, Math.min(w, h));
 
         // ── Background pill + glass shimmer ──────────────────────────
-        g2.fillRoundRect(0, 0, w, h, windowArc, backgroundColor);
+        if (light) { // a thin line around it, for on a light window
+            g2.fillRoundRect(0, 0, w, h, windowArc, withAlpha(OverlayColors.EDGE, alpha(backgroundColor) / 4));
+            g2.fillRoundRect(1, 1, w - 2, h - 2, Math.max(0, windowArc - 2), backgroundColor);
+        } else {
+            g2.fillRoundRect(0, 0, w, h, windowArc, backgroundColor);
+        }
         g2.fillRoundRect(0, 0, w, h / 2f, windowArc,
                 0, 0, withAlpha(WHITE, alpha(backgroundColor) / 12),
                 0, h / 2f, withAlpha(WHITE, 0));
@@ -291,10 +299,17 @@ class OverlayRenderer {
         if (value > 0) {
             g2.clip(x, y, fillEnd - x, barHeight);
             g2.fillRoundRect(x, y, barWidth, barHeight, barArc, x, 0, scaleColor(bar, 1.15f), fillEnd, 0, scaleColor(bar, 0.82f));
+            if (light) { // an edge, or a bar in the color of a white or yellow light can't be told from its track
+                g2.fillRoundRect(x, y, barWidth, barHeight, barArc, OverlayColors.EDGE);
+                g2.fillRoundRect(x + 1, y + 1, barWidth - 2, barHeight - 2, Math.max(0, barArc - 2), x, 0, scaleColor(bar, 1.15f), fillEnd, 0, scaleColor(bar, 0.92f));
+            }
             g2.resetClip();
         }
 
         // The knob: as solid as the bar so the fill does not show through it.
+        if (knobSize > 0 && light) {
+            g2.fillCircle(knobAt - knobSize / 2f - 1, y + (barHeight - knobSize) / 2f - 1, knobSize + 2, OverlayColors.EDGE);
+        }
         if (knobSize > 0) {
             g2.fillCircle(knobAt - knobSize / 2f, y + (barHeight - knobSize) / 2f, knobSize, withAlpha(scaleColor(bar, 1.35f), alpha(bar)));
         }

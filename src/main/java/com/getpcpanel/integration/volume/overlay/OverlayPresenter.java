@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
 import com.getpcpanel.integration.volume.overlay.OverlaySurface.Mouse;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.util.image.SystemCanvas;
+import com.getpcpanel.util.os.SystemTheme;
 import com.sun.jna.Platform;
 
 import lombok.extern.log4j.Log4j2;
@@ -90,6 +91,7 @@ class OverlayPresenter {
 
     /** With the surfaces of this system. */
     static OverlayPresenter forThisSystem() {
+        SystemTheme.prepare();
         if (Platform.isWindows()) {
             return new OverlayPresenter(List.of(new Win32OverlaySurface()));
         }

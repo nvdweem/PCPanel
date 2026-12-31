@@ -101,6 +101,20 @@ class ControlMapRendererTest {
     }
 
     @Test
+    void isLightOrDarkAsChosen() throws IOException {
+        for (var map : List.of(pro(), mini(), deej(), drawn(200, 256, 12))) {
+            for (var theme : List.of(OverlayTheme.LIGHT, OverlayTheme.DARK)) {
+                var save = new Save();
+                save.setOverlayTheme(theme);
+                var picture = ControlMapRenderer.draw(map, save, 1, 1, 1920, 1040);
+                save("theme-" + theme + "-" + map.title(), picture);
+                var shade = image(picture).getRGB(picture.pixelWidth() / 2, 8) & 0xFF;
+                assertEquals(theme == OverlayTheme.LIGHT, shade > 200, map.title());
+            }
+        }
+    }
+
+    @Test
     void isAsLargeAsAskedFor() {
         for (var map : List.of(pro(), mini(), drawn(200, 256, 40))) {
             var usual = ControlMapRenderer.draw(map, new Save(), 1, 1, 1920, 1040);

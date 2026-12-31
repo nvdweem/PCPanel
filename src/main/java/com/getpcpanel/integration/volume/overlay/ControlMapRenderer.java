@@ -20,6 +20,7 @@ import com.getpcpanel.integration.volume.overlay.ControlMap.State;
 import com.getpcpanel.integration.volume.overlay.OverlayPicture.Area;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.util.image.Canvas;
+import com.getpcpanel.util.image.Shades;
 import com.getpcpanel.util.image.SystemCanvas;
 
 import one.util.streamex.StreamEx;
@@ -66,18 +67,29 @@ final class ControlMapRenderer {
     private static final int COLUMN_GAP = 26;
     private static final int ROW_GAP = 9;
 
-    private static final int CANVAS = 0xFF0B0C0F;
-    private static final int PANEL = 0xFF14161B;
-    private static final int RAISED = 0xFF1B1E24;
-    private static final int LINE = 0xFF23262E;
-    private static final int ACTIVE = 0xFF353B47;
-    private static final int UNLIT = 0xFF2A2E37;
-    /** The line of a control whose light is off. */
-    private static final int DIM = 0xFF8A919D;
-    private static final int LABEL_COLOR = 0xFF8A909B;
-    private static final int FAINT = 0xFF5F6671;
     /** The light of a device without lights of its own, as Home draws it. */
     private static final int NO_LIGHT = 0xFF7AA2FF;
+
+    /**
+     * What is drawn in colors of its own, as the UI has them in dark and in light ({@code styles.scss} and the drawings' components).
+     *
+     * @param dim       the line of a control whose light is off
+     * @param edge      around a light
+     * @param button    a name or icon that is on the device, in the list
+     * @param capLit    a knob's cap where the light falls on it, and {@code cap} its other side; the other two are of a knob whose light is off
+     * @param around    between a knob's ring and its cap
+     * @param faint     the name of a control whose light is off
+     */
+    private record Palette(int track, int trackEdge, int panel, int line, int raised, int button, int unlit, int dim, int print, int faint, int edge,
+                           int caseEdge, int caseTop, int caseBottom, int around, int capEdge, int capLit, int cap, int offLit, int off, int pointer,
+                           int thumbEdge, int thumbTop, int thumbBottom) {
+        private static final Palette DARK = new Palette(0xFF0B0C0F, 0xFF23262E, 0xFF14161B, 0xFF23262E, 0xFF1B1E24, 0xFF353B47, 0xFF2A2E37, 0xFF8A919D, 0xFF8A909B, 0xFF5F6671, 0,
+                0xFF3A3F4B, 0xFF121419, 0xFF0C0D11, 0xFF101217, 0xFF0B0C0F, 0xFF3C424C, 0xFF1A1D23, 0xFF2C313A, 0xFF15181D, 0xFF0E0F12,
+                0xFF0B0C0F, 0xFF4A4F59, 0xFF23262E);
+        private static final Palette LIGHT = new Palette(0xFFD9DDE3, 0xFFBFC5CE, 0xFFFFFFFF, 0xFFDDE0E6, 0xFFEEF0F3, 0xFFEEF0F3, 0xFFCCD0D8, 0xFF8A919D, 0xFF5A626F, 0xFF6A717D, OverlayColors.EDGE,
+                0xFFC3C8D1, 0xFFFFFFFF, 0xFFEBEDF1, 0xFFF5F6F8, 0xFFB4BAC5, 0xFFFFFFFF, 0xFFCFD4DC, 0xFFFFFFFF, 0xFFD6DAE1, 0xFF3A414D,
+                0xFFAEB4BF, 0xFFFFFFFF, 0xFFD3D7DE);
+    }
 
     private record Size(float width, float height) {
     }
@@ -86,6 +98,8 @@ final class ControlMapRenderer {
     private final Canvas g;
     private final float zoom;
     private final String font;
+    private final boolean light;
+    private final Palette palette;
     private final int background;
     private final int text;
     private final int muted;
@@ -107,11 +121,13 @@ final class ControlMapRenderer {
         this.zoom = zoom;
         font = StringUtils.defaultIfBlank(save.getOverlayFontFamily(), "Segoe UI");
         // Much to read, so hardly see-through whatever is set for the overlay's bar.
-        var chosen = OverlayRenderer.parseColor(save.getOverlayBackgroundColor(), 0xFF15171C);
-        background = Math.max(chosen >>> 24, 0xF0) << 24 | chosen & 0xFFFFFF;
-        text = OverlayRenderer.parseColor(save.getOverlayTextColor(), 0xFFE9EBF0);
+        var colors = OverlayColors.of(save);
+        light = colors.light();
+        palette = light ? Palette.LIGHT : Palette.DARK;
+        background = Math.max(colors.background() >>> 24, 0xF0) << 24 | colors.background() & 0xFFFFFF;
+        text = colors.text();
         muted = faded(text, 0.62f);
-        accent = OverlayRenderer.parseColor(save.getOverlayBarColor(), 0xFFFFB020) | 0xFF000000;
+        accent = colors.bar() | 0xFF000000;
         corner = Math.clamp(save.getOverlayWindowCornerRounding(), 0, 40);
     }
 
@@ -173,7 +189,12 @@ final class ControlMapRenderer {
     }
 
     private Size draw(Size size) {
-        g.fillRoundRect(0, 0, size.width, size.height, z(corner), background);
+        if (light) { // a thin line around it, for on a light window
+            g.fillRoundRect(0, 0, size.width, size.height, z(corner), OverlayColors.EDGE);
+            g.fillRoundRect(1, 1, size.width - 2, size.height - 2, Math.max(0, z(corner) - 2), background);
+        } else {
+            g.fillRoundRect(0, 0, size.width, size.height, z(corner), background);
+        }
         var top = z(PAD + TITLE + 28);
         var body = map.layout() == null ? device(z(PAD), top) : picture(map.layout(), z(PAD), top);
         header(z(PAD), body.width);
@@ -426,6 +447,7 @@ final class ControlMapRenderer {
     private void state(State state, float x, float y) {
         var color = screenColor(state.color());
         var middle = y + (g.ascent() + g.descent()) / 2f;
+        circle(x + z(4.5f), middle, z(9) + 2, palette.edge);
         circle(x + z(4.5f), middle, z(9), color == null ? muted : color);
         string(state.text(), x + z(14), y + g.ascent(), text);
     }
@@ -446,13 +468,19 @@ final class ControlMapRenderer {
         return bright < 8 ? null : (Integer) shown;
     }
 
+    /** The color of a control's light for a line or a name, which has to be readable on what it is on. */
     private int lightOf(Control control) {
-        return Objects.requireNonNullElse(screenColor(control.color()), DIM);
+        var color = screenColor(control.color());
+        return color == null ? palette.dim : readable(color);
+    }
+
+    private int readable(int color) {
+        return light ? Shades.noLighter(color, 0.55) : color;
     }
 
     private void chassis(float x, float y, float width, float height, float corner) {
-        g.fillRoundRect(x - z(1), y - z(1), width + z(2), height + z(2), 2 * corner + z(2), 0xFF3A3F4B);
-        g.fillRoundRect(x, y, width, height, 2 * corner, x, y, 0xFF121419, x, y + height, 0xFF0C0D11);
+        g.fillRoundRect(x - z(1), y - z(1), width + z(2), height + z(2), 2 * corner + z(2), palette.caseEdge);
+        g.fillRoundRect(x, y, width, height, 2 * corner, x, y, palette.caseTop, x, y + height, palette.caseBottom);
     }
 
     private void knob(Control control, String name, float middleX, float middleY, float size, float nameY, float u) {
@@ -460,46 +488,55 @@ final class ControlMapRenderer {
         if (!name.isEmpty()) {
             area(control, middleX - size / 2, nameY - 6 * u, size, 12 * u, 0, 4 * u);
         }
-        var light = screenColor(control.color());
-        if (light != null) {
+        var lamp = screenColor(control.color());
+        if (lamp != null) {
             for (var glow = 10; glow > 0; glow--) {
-                circle(middleX, middleY, size + 2 * glow * u, faded(light, 0.02f));
+                circle(middleX, middleY, size + 2 * glow * u, faded(lamp, 0.02f));
             }
         }
-        circle(middleX, middleY, size, light == null ? UNLIT : light);
-        circle(middleX, middleY, size - 6 * u, 0xFF101217);
+        if (lamp != null) {
+            circle(middleX, middleY, size + 2 * u, palette.edge);
+        }
+        circle(middleX, middleY, size, lamp == null ? palette.unlit : lamp);
+        if (lamp != null) {
+            circle(middleX, middleY, size - 4 * u, palette.edge);
+        }
+        circle(middleX, middleY, size - 6 * u, palette.around);
         var cap = size * 0.68f;
-        circle(middleX, middleY, cap, CANVAS);
+        circle(middleX, middleY, cap, palette.capEdge);
         cap -= 2 * u;
         for (var step = 0; step < 16; step++) { // lit from its top left
             var part = step / 16f;
-            circle(middleX - cap * 0.12f * part, middleY - cap * 0.2f * part, cap * (1 - part * 0.95f), mixed(light == null ? 0xFF15181D : 0xFF1A1D23, light == null ? 0xFF2C313A : 0xFF3C424C, part));
+            circle(middleX - cap * 0.12f * part, middleY - cap * 0.2f * part, cap * (1 - part * 0.95f), mixed(lamp == null ? palette.off : palette.cap, lamp == null ? palette.offLit : palette.capLit, part));
         }
         var angle = Math.toRadians(-135 + Math.max(0, control.level()) * 270.0);
         var x = (float) Math.sin(angle);
         var y = -(float) Math.cos(angle);
         var outer = cap / 2 - 4 * u;
         var inner = outer - cap * 0.36f;
-        line(middleX + x * inner, middleY + y * inner, middleX + x * outer, middleY + y * outer, 3 * u, 0xFF0E0F12);
-        label(name, middleX, nameY, u, LABEL_COLOR);
+        line(middleX + x * inner, middleY + y * inner, middleX + x * outer, middleY + y * outer, 3 * u, palette.pointer);
+        label(name, middleX, nameY, u, palette.print);
     }
 
     /** A slider under its name, lit from the bottom up to where it stands. */
     private void slider(Control control, String name, float middleX, float top, float height, float nameY, float u) {
-        var light = screenColor(control.color());
+        var lamp = screenColor(control.color());
         area(control, middleX - 18 * u, top - 10 * u, 36 * u, height + 20 * u, 0, 10 * u);
         area(control, middleX - 18 * u, nameY - 6 * u, 36 * u, 12 * u, 0, 4 * u);
         var none = control.color() == null && control.segments().isEmpty() && map.logo() == null;
-        var main = light != null ? light : none ? NO_LIGHT : UNLIT;
-        label(name, middleX, nameY, u, light == null ? FAINT : light);
+        var main = lamp != null ? lamp : none ? NO_LIGHT : palette.unlit;
+        label(name, middleX, nameY, u, lamp == null ? palette.faint : readable(lamp));
         var track = 8 * u;
         var left = middleX - track / 2;
-        g.fillRoundRect(left, top, track, height, track, LINE);
-        g.fillRoundRect(left + u, top + u, track - 2 * u, height - 2 * u, track, CANVAS);
+        g.fillRoundRect(left, top, track, height, track, palette.trackEdge);
+        g.fillRoundRect(left + u, top + u, track - 2 * u, height - 2 * u, track, palette.track);
         var level = Math.max(0, control.level());
         var fill = height * level;
         var bottom = top + height;
-        var colors = StreamEx.of(control.segments()).map(c -> Objects.requireNonNullElse(screenColor(c), UNLIT)).toList();
+        var colors = StreamEx.of(control.segments()).map(c -> Objects.requireNonNullElse(screenColor(c), palette.unlit)).toList();
+        if (light && fill > 0) {
+            g.fillRoundRect(left - u, bottom - fill, track + 2 * u, fill + u, track + 2 * u, palette.edge);
+        }
         if (StreamEx.of(colors).distinct().count() > 1) {
             var piece = fill / (colors.size() - 1);
             for (var i = 0; i < colors.size() - 1 && piece > 0; i++) {
@@ -508,31 +545,31 @@ final class ControlMapRenderer {
             }
             g.resetClip();
         } else if (fill > 0) {
-            g.fillRoundRect(left, bottom - fill, track, fill, track, left, bottom - fill, main, left, bottom, mixed(CANVAS, main, 0.53f));
+            g.fillRoundRect(left, bottom - fill, track, fill, track, left, bottom - fill, main, left, bottom, mixed(palette.track, main, 0.53f));
         }
         var thumb = bottom - fill - 9 * u;
-        g.fillRoundRect(middleX - 16 * u, thumb - u, 32 * u, 20 * u, 10 * u, CANVAS);
-        g.fillRoundRect(middleX - 15 * u, thumb, 30 * u, 18 * u, 8 * u, middleX, thumb, 0xFF4A4F59, middleX, thumb + 18 * u, 0xFF23262E);
+        g.fillRoundRect(middleX - 16 * u, thumb - u, 32 * u, 20 * u, 10 * u, palette.thumbEdge);
+        g.fillRoundRect(middleX - 15 * u, thumb, 30 * u, 18 * u, 8 * u, middleX, thumb, palette.thumbTop, middleX, thumb + 18 * u, palette.thumbBottom);
     }
 
     private void button(Control control, float middleX, float middleY, float u) {
         setFont(false, Math.round(LABEL * u / zoom));
         var width = Math.max(44 * u, g.stringWidth(control.label()) + 20 * u);
         area(control, middleX - width / 2, middleY - 14 * u, width, 28 * u, 2 * u, 9 * u);
-        g.fillRoundRect(middleX - width / 2, middleY - 14 * u, width, 28 * u, 14 * u, UNLIT);
-        g.fillRoundRect(middleX - width / 2 + u, middleY - 13 * u, width - 2 * u, 26 * u, 12 * u, RAISED);
-        centered(control.label(), middleX, middleY, width, LABEL_COLOR);
+        g.fillRoundRect(middleX - width / 2, middleY - 14 * u, width, 28 * u, 14 * u, palette.unlit);
+        g.fillRoundRect(middleX - width / 2 + u, middleY - 13 * u, width - 2 * u, 26 * u, 12 * u, palette.raised);
+        centered(control.label(), middleX, middleY, width, palette.print);
     }
 
     private void logo(Logo logo, float x, float top, float width, float height, float u) {
-        var light = screenColor(logo.color());
+        var lamp = screenColor(logo.color());
         var middleX = x + width / 2;
-        g.fillRoundRect(x, top, width, height, 20 * u, light == null ? LINE : mixed(light, PANEL, 0.6f));
-        g.fillRoundRect(x + u, top + u, width - 2 * u, height - 2 * u, 18 * u, light == null ? PANEL : mixed(light, PANEL, 0.88f));
+        g.fillRoundRect(x, top, width, height, 20 * u, lamp == null ? palette.line : mixed(lamp, palette.panel, 0.6f));
+        g.fillRoundRect(x + u, top + u, width - 2 * u, height - 2 * u, 18 * u, lamp == null ? palette.panel : mixed(lamp, palette.panel, 0.88f));
         setFont(true, Math.round(15 * u / zoom));
-        centered("P C", middleX, top + 19 * u, 58 * u, light == null ? FAINT : light);
+        centered("P C", middleX, top + 19 * u, 58 * u, lamp == null ? palette.faint : readable(lamp));
         setFont(true, Math.round(8.5f * u / zoom));
-        centered("Panel", middleX, top + 31 * u, 58 * u, light == null ? FAINT : light);
+        centered("Panel", middleX, top + 31 * u, 58 * u, lamp == null ? palette.faint : readable(lamp));
     }
 
     private void label(String name, float middleX, float middleY, float u, int color) {
@@ -626,17 +663,17 @@ final class ControlMapRenderer {
         var high = z(20);
         if (hasIcon(item)) {
             var side = Math.round(z(14));
-            box(x, y, z(30), high, accent, ACTIVE);
+            box(x, y, z(30), high, accent, palette.button);
             if (scale > 0) {
                 g.drawImage(TemplatePicture.icon(item.icon(), Math.round(side * scale), text), Math.round(x + (z(30) - side) / 2), Math.round(y + (high - side) / 2), side, side);
             }
         } else if (isNamed(item)) {
             var name = cut(control.label(), z(130));
-            box(x, y, g.stringWidth(name) + z(14), high, accent, ACTIVE);
+            box(x, y, g.stringWidth(name) + z(14), high, accent, palette.button);
             string(name, x + z(7), y + high / 2 + (g.ascent() - g.descent()) / 2f, text);
         } else if (scale > 0) {
             StreamEx.of(map.template().controls()).findFirst(c -> c.id().equals(item.controlId())).ifPresent(c -> {
-                var image = TemplatePicture.control(c, Math.round(z(MARK) * scale), accent);
+                var image = TemplatePicture.control(c, Math.round(z(MARK) * scale), accent, light);
                 var width = image.width() / scale;
                 var height = image.height() / scale;
                 g.drawImage(image, Math.round(x + (z(30) - width) / 2), Math.round(y + (high - height) / 2), Math.round(width), Math.round(height));
@@ -716,7 +753,7 @@ final class ControlMapRenderer {
             }
             var levels = new HashMap<String, Double>();
             controls.stream().filter(c -> c.level() >= 0).forEach(c -> levels.put(c.position().controlId(), (double) c.level()));
-            var look = new TemplatePicture.Look(ids(controls), ids(controls.stream().filter(c -> c.state() != null).toList()), levels, accent);
+            var look = new TemplatePicture.Look(ids(controls), ids(controls.stream().filter(c -> c.state() != null).toList()), levels, accent, light);
             var function = layout.functions().isEmpty() ? "normal" : layout.functions().getFirst().id();
             g.drawImage(TemplatePicture.of(map.template(), function, unit * scale, look), Math.round(left), Math.round(top), Math.round(width), Math.round(height));
         }

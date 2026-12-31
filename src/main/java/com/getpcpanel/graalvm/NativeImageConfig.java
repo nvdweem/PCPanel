@@ -169,6 +169,7 @@ import com.getpcpanel.integration.mqtt.dto.MqttSettings.HomeAssistantSettings;
 import com.getpcpanel.integration.osc.dto.OSCBinding;
 import com.getpcpanel.integration.osc.dto.OSCConnectionInfo;
 import com.getpcpanel.integration.volume.overlay.OverlayPosition;
+import com.getpcpanel.integration.volume.overlay.OverlayTheme;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
 import com.getpcpanel.profile.dto.SensorLightConfig;
@@ -571,6 +572,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         OSCConnectionInfo.class,
         OSCBinding.class,
         OverlayPosition.class,
+        OverlayTheme.class,
 
         // Focus-volume override rules persisted in the save file + sent in SettingsDto. Each is a List on
         // its container (Save.focusVolumeOverrides, FocusVolumeOverride.targets), so Jackson needs the

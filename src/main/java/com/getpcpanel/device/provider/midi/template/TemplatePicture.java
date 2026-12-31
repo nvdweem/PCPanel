@@ -20,6 +20,7 @@ import com.getpcpanel.util.image.Painter;
 import com.getpcpanel.util.image.Painter.Box;
 import com.getpcpanel.util.image.PngDecoder;
 import com.getpcpanel.util.image.PngEncoder;
+import com.getpcpanel.util.image.Shades;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -42,11 +43,23 @@ public final class TemplatePicture {
     private static final int DEFAULT_RING = 11;
     private static final int DEFAULT_SEGMENTS = 8;
 
-    private static final int CHASSIS = 0xFF0F1115;
-    private static final int RAISED = 0xFF1E2128;
-    private static final int LINE = 0xFF343944;
-    private static final int TEXT = 0xFF8A909B;
     private static final int MARK = 0xFFFFB020;
+
+    /**
+     * The colors of a device in dark and in light, as the UI has them.
+     *
+     * @param print    what is printed on it
+     * @param strong   the name of a control in use, and of a pressed or lit one
+     * @param unlit    a light that is off
+     * @param pointer  on a knob
+     */
+    private record Palette(int chassis, int raised, int line, int print, int strong, int unlit, int wheel, int dimple, int screen, int digits, int screenEdge,
+                           int track, int thumb, int thumbEdge, int thumbMark, int knob, int knobEdge, int pointer, int segment, int pressed) {
+        private static final Palette DARK = new Palette(0xFF0F1115, 0xFF1E2128, 0xFF343944, 0xFF8A909B, 0xFFE8EAED, 0xFF2A2E37, 0xFF20232A, 0xFF0C0D11, 0xFF0A1A12, 0xFF160C08, 0xFFFFFFFF,
+                0xFF08090C, 0xFF3A3F4A, 0xFF5A606D, 0xFFE8EAED, 0xFF23262E, 0xFF434956, 0xFFE8EAED, 0xFF23272F, 0xFF0A0B0E);
+        private static final Palette LIGHT = new Palette(0xFFF5F6F8, 0xFFEEF0F3, 0xFFCCD0D8, 0xFF5A626F, 0xFF15181E, 0xFFC3C8D1, 0xFFE4E7EB, 0xFFAEB5C0, 0xFFD3E8DB, 0xFFF6E4DE, 0xFF000000,
+                0xFFD9DDE3, 0xFFEFF1F4, 0xFFAEB4BF, 0xFF3A414D, 0xFFE7EAEE, 0xFFB4BAC5, 0xFF3A414D, 0xFFCDD2DA, 0xFFCDD2DA);
+    }
 
     private static final class Glyphs {
         static final Glyphs ALL = new Glyphs();
@@ -68,6 +81,7 @@ public final class TemplatePicture {
     private final Painter painter;
     private final double scale;
     @Nullable private final Look look;
+    private final Palette palette;
     /** Where the one control drawn goes; null for the whole device. */
     @Nullable private Box only;
 
@@ -77,12 +91,14 @@ public final class TemplatePicture {
      * @param used   those that do something: outlined in {@code accent}
      * @param lit    those whose light is on
      * @param levels where dials and faders stand (0..1), for those it is known of
+     * @param light  drawn as in the UI's light theme
      */
-    public record Look(Set<String> used, Set<String> lit, Map<String, Double> levels, int accent) {
+    public record Look(Set<String> used, Set<String> lit, Map<String, Double> levels, int accent, boolean light) {
     }
 
     private TemplatePicture(ArgbImage image, double scale, @Nullable Look look) {
         this.look = look;
+        palette = look != null && look.light() ? Palette.LIGHT : Palette.DARK;
         painter = new Painter(image);
         this.scale = scale;
     }
@@ -104,7 +120,7 @@ public final class TemplatePicture {
         var layout = template.layout();
         var scale = Math.min(MAX_SCALE, LONGEST / Math.max(layout.width(), layout.height()));
         var image = new ArgbImage(Math.max(1, (int) Math.round(layout.width() * scale)), Math.max(1, (int) Math.round(layout.height() * scale)));
-        Arrays.fill(image.argb(), CHASSIS);
+        Arrays.fill(image.argb(), Palette.DARK.chassis);
         var picture = new TemplatePicture(image, scale, null);
         var shown = picture.draw(template, function);
         if (ids) {
@@ -156,7 +172,7 @@ public final class TemplatePicture {
      * One control by itself, without a name on it, for telling which one is meant: at most {@code side} pixels high and wide.
      * Of a long one, such as a fader, it is the middle.
      */
-    public static ArgbImage control(TemplateControl control, int side, int accent) {
+    public static ArgbImage control(TemplateControl control, int side, int accent, boolean light) {
         var round = switch (control.kind()) {
             case knob, encoder, wheel -> true;
             default -> false;
@@ -166,7 +182,7 @@ public final class TemplatePicture {
         var h = round ? least : control.rect().h();
         var scale = Math.max(side / Math.max(w, h), side / 3.0 / least);
         var image = new ArgbImage((int) Math.clamp(Math.round(w * scale) + 2, 1, side), (int) Math.clamp(Math.round(h * scale) + 2, 1, side));
-        var picture = new TemplatePicture(image, scale, new Look(Set.of(control.id()), Set.of(), Map.of(), accent));
+        var picture = new TemplatePicture(image, scale, new Look(Set.of(control.id()), Set.of(), Map.of(), accent, light));
         picture.only = new Box(image.width() / 2.0, image.height() / 2.0, w * scale, h * scale, 0);
         picture.control(control, false);
         return image;
@@ -188,7 +204,7 @@ public final class TemplatePicture {
         var box = box(d.rect());
         if (d.kind() == DecorationKind.text) {
             var size = (d.size() == null ? d.rect().h() * 0.8 : d.size()) * scale;
-            text("sans", d.text(), box, size, 0.03, color(d.color(), TEXT), d.align());
+            text("sans", d.text(), box, size, 0.03, d.color() == null ? palette.print : readable(color(d.color(), 0), 0.5), d.align());
             return;
         }
         var image = picture(d.image());
@@ -196,9 +212,9 @@ public final class TemplatePicture {
             return;
         }
         if (image == null) { // of a kind that isn't read here: where it is, and that it is one
-            painter.fill(box, 0, RAISED);
-            painter.stroke(box, 0, px(1), LINE);
-            text("sans", "picture", box, Math.min(box.height() * 0.5, box.width() / 4), 0, TEXT, null);
+            painter.fill(box, 0, palette.raised);
+            painter.stroke(box, 0, px(1), palette.line);
+            text("sans", "picture", box, Math.min(box.height() * 0.5, box.width() / 4), 0, palette.print, null);
             return;
         }
         var fit = Math.min(box.width() / image.width(), box.height() / image.height());
@@ -218,15 +234,15 @@ public final class TemplatePicture {
             case knob, encoder -> knob(c, box);
             case wheel -> {
                 var side = Math.min(box.width(), box.height());
-                painter.fill(box.inside(0, 0, side, side), side, 0xFF20232A);
-                painter.stroke(box.inside(0, 0, side, side), side, edge(c), edge(c, LINE));
-                painter.fill(box.inside(side * 0.2, -side * 0.25, side * 0.14, side * 0.14), side, 0xFF0C0D11);
+                painter.fill(box.inside(0, 0, side, side), side, palette.wheel);
+                painter.stroke(box.inside(0, 0, side, side), side, edge(c), edge(c, palette.line));
+                painter.fill(box.inside(side * 0.2, -side * 0.25, side * 0.14, side * 0.14), side, palette.dimple);
             }
-            case display -> screen(box, color(c.buttonColor(), 0xFF0A1A12));
-            case segmentDisplay -> screen(box, color(c.buttonColor(), 0xFF160C08));
+            case display -> screen(box, screenColor(c, Palette.DARK.screen, palette.screen));
+            case segmentDisplay -> screen(box, screenColor(c, Palette.DARK.digits, palette.digits));
             case led -> {
                 var side = Math.min(box.width(), box.height()) * 0.6;
-                painter.fill(box.inside(0, 0, side, side), side, color(c.lightColor(), 0xFF2A2E37));
+                painter.fill(box.inside(0, 0, side, side), side, color(c.lightColor(), palette.unlit));
             }
             case meter -> meter(box, c.segments() == null ? DEFAULT_SEGMENTS : c.segments());
             case button, touch, pad -> button(c, box, pressed);
@@ -237,13 +253,13 @@ public final class TemplatePicture {
         var upright = box.height() >= box.width();
         var length = Math.max(box.width(), box.height());
         var across = Math.min(box.width(), box.height());
-        painter.fill(upright ? box.inside(0, 0, across * 0.22, length) : box.inside(0, 0, length, across * 0.22), across, 0xFF08090C);
+        painter.fill(upright ? box.inside(0, 0, across * 0.22, length) : box.inside(0, 0, length, across * 0.22), across, palette.track);
         var along = Math.min(length, across * 1.4);
         var at = (level(c) - 0.5) * (length - along);
         var cap = upright ? box.inside(0, -at, across * 0.9, along) : box.inside(at, 0, along, across * 0.9);
-        painter.fill(cap, px(3), 0xFF3A3F4A);
-        painter.stroke(cap, px(3), edge(c), edge(c, 0xFF5A606D));
-        painter.fill(upright ? box.inside(0, -at, across * 0.9, px(1.5)) : box.inside(at, 0, px(1.5), across * 0.9), 0, 0xFFE8EAED);
+        painter.fill(cap, px(3), palette.thumb);
+        painter.stroke(cap, px(3), edge(c), edge(c, palette.thumbEdge));
+        painter.fill(upright ? box.inside(0, -at, across * 0.9, px(1.5)) : box.inside(at, 0, px(1.5), across * 0.9), 0, palette.thumbMark);
     }
 
     private void knob(TemplateControl c, Box box) {
@@ -256,19 +272,19 @@ public final class TemplatePicture {
             var led = Math.min(4.2, 44 * Math.toRadians(270.0 / (count - 1)) * 0.38) * side / 50;
             for (var i = 0; i < count; i++) {
                 var angle = Math.toRadians(-135 + i * 270.0 / (count - 1));
-                painter.fill(box.inside(0.44 * side * Math.sin(angle), -0.44 * side * Math.cos(angle), led, led), led, (look == null ? i <= count / 2 : i < Math.round(count * look.levels().getOrDefault(c.id(), 0.0))) ? 0xFFFF6A3D : 0xFF2A2E37);
+                painter.fill(box.inside(0.44 * side * Math.sin(angle), -0.44 * side * Math.cos(angle), led, led), led, (look == null ? i <= count / 2 : i < Math.round(count * look.levels().getOrDefault(c.id(), 0.0))) ? 0xFFFF6A3D : palette.unlit);
             }
         }
-        painter.fill(box.inside(0, 0, size, size), size, 0xFF23262E);
-        painter.stroke(box.inside(0, 0, size, size), size, edge(c), edge(c, 0xFF434956));
+        painter.fill(box.inside(0, 0, size, size), size, palette.knob);
+        painter.stroke(box.inside(0, 0, size, size), size, edge(c), edge(c, palette.knobEdge));
         var turn = -135 + 270 * level(c);
         var pointer = box.inside(size * 0.3 * Math.sin(Math.toRadians(turn)), -size * 0.3 * Math.cos(Math.toRadians(turn)), Math.max(1.5, size * 0.06), size * 0.26);
-        painter.fill(new Box(pointer.cx(), pointer.cy(), pointer.width(), pointer.height(), pointer.angle() + turn), size, 0xFFE8EAED);
+        painter.fill(new Box(pointer.cx(), pointer.cy(), pointer.width(), pointer.height(), pointer.angle() + turn), size, palette.pointer);
     }
 
     private void screen(Box box, int fill) {
         painter.fill(box, px(4), fill);
-        painter.stroke(box, px(4), px(1), mixed(fill, 0xFFFFFFFF, 0.9));
+        painter.stroke(box, px(4), px(1), mixed(fill, palette.screenEdge, 0.9));
     }
 
     /** With half its segments lit: green, then amber, then red at the top. */
@@ -278,20 +294,20 @@ public final class TemplatePicture {
         var length = Math.max(1, step - px(1));
         for (var i = 0; i < count; i++) {
             var at = step * (i + 0.5) - step * count / 2;
-            var color = look != null || i >= (count + 1) / 2 ? 0xFF23272F : i == count - 1 ? 0xFFFF5A5A : i >= count - 3 ? 0xFFFFB020 : 0xFF5BD17A;
+            var color = look != null || i >= (count + 1) / 2 ? palette.segment : i == count - 1 ? 0xFFFF5A5A : i >= count - 3 ? 0xFFFFB020 : 0xFF5BD17A;
             painter.fill(upright ? box.inside(0, -at, box.width(), length) : box.inside(at, 0, length, box.height()), px(1), color);
         }
     }
 
     private void button(TemplateControl c, Box box, boolean pressed) {
-        var own = c.buttonColor() == null ? null : (Integer) color(c.buttonColor(), RAISED);
+        var own = c.buttonColor() == null ? null : (Integer) color(c.buttonColor(), palette.raised);
         var lit = look != null && look.lit().contains(c.id());
-        painter.fill(box, px(6), lit ? mixed(color(c.lightColor(), MARK), RAISED, 0.3) : pressed ? 0xFF0A0B0E : own == null ? RAISED : mixed(own, RAISED, 0.14));
-        painter.stroke(box, px(6), edge(c), edge(c, own == null ? LINE : mixed(own, LINE, 0.5)));
+        painter.fill(box, px(6), lit ? mixed(color(c.lightColor(), MARK), palette.raised, look.light() ? 0.5 : 0.3) : pressed ? palette.pressed : own == null ? palette.raised : mixed(own, palette.raised, 0.14));
+        painter.stroke(box, px(6), edge(c), edge(c, own == null ? palette.line : mixed(own, palette.line, 0.5)));
         if (only != null || Boolean.TRUE.equals(c.hideLabel())) {
             return;
         }
-        var ink = pressed || isUsed(c) ? 0xFFE8EAED : own == null ? TEXT : mixed(own, 0xFFFFFFFF, 0.75);
+        var ink = pressed || isUsed(c) ? palette.strong : own == null ? palette.print : palette == Palette.LIGHT ? readable(own, 0.45) : mixed(own, 0xFFFFFFFF, 0.75);
         if (c.icon() != null && hasIcon(c.icon())) {
             var side = Math.max(px(8), Math.min(box.height(), box.width()) * 0.6);
             glyph("icons", c.icon(), box.inside(0, 0, side, side), ink);
@@ -347,6 +363,19 @@ public final class TemplatePicture {
         var cell = glyphs.index.path("cell").asInt(0);
         var columns = glyphs.sheet.width() / cell;
         painter.picture(box, glyphs.sheet, at % columns * cell, at / columns * cell, cell, cell, color);
+    }
+
+    /** The background of a display: one with a color of its own but none for light keeps that in light. */
+    private int screenColor(TemplateControl c, int inDark, int now) {
+        if (palette == Palette.LIGHT && c.inLight() != null) {
+            return color(c.inLight().background(), now);
+        }
+        return color(c.buttonColor(), c.lightColor() == null ? now : inDark);
+    }
+
+    /** A color chosen for a dark device, darker on a light one. */
+    private int readable(int color, double lightest) {
+        return palette == Palette.LIGHT ? Shades.noLighter(color, lightest) : color;
     }
 
     private static int color(@Nullable String hex, int otherwise) {

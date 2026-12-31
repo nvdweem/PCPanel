@@ -7,6 +7,7 @@ import com.getpcpanel.integration.volume.overlay.Overlay;
 import com.getpcpanel.integration.volume.overlay.OverlayPreviewRenderer;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.rest.model.dto.SettingsDto;
+import com.getpcpanel.util.os.SystemTheme;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -67,11 +68,11 @@ public class OverlayResource {
         return Response.ok(png).header("Cache-Control", "no-store").build();
     }
 
-    /** Who can draw the overlay here: PCPanel, by its settings, and the desktop, in a look and place of its own. */
+    /** Who can draw the overlay here: PCPanel, by its settings, and the desktop, in a look and place of its own; and whether the system is dark now. */
     @GET
     @Path("/look")
     public OverlayLook look() {
-        return new OverlayLook(overlay.canDraw(), overlay.desktopCanDraw());
+        return new OverlayLook(overlay.canDraw(), overlay.desktopCanDraw(), SystemTheme.isDark());
     }
 
     @POST
@@ -81,7 +82,7 @@ public class OverlayResource {
     }
 
     @RegisterForReflection
-    public record OverlayLook(boolean pcpanel, boolean desktop) {
+    public record OverlayLook(boolean pcpanel, boolean desktop, boolean systemDark) {
     }
 
     @RegisterForReflection

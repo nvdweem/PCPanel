@@ -184,7 +184,8 @@ class ProfileRedactionTest {
     private static final Set<String> REVIEWED_NON_SECRET = Set.of(
             // Save — connection targets, local paths and overlay styling
             "obsAddress", "obsPort", "voicemeeterPath",
-            "overlayBackgroundColor", "overlayBarBackgroundColor", "overlayBarColor", "overlayTextColor", "overlayTakeoverMarkerColor", "overlayFontFamily",
+            "overlayBackgroundColor", "overlayBarBackgroundColor", "overlayBarColor", "overlayTextColor", "overlayTakeoverMarkerColor",
+            "overlayLightBackgroundColor", "overlayLightBarBackgroundColor", "overlayLightBarColor", "overlayLightTextColor", "overlayLightTakeoverMarkerColor", "overlayFontFamily",
             // MqttSettings (+ its Home Assistant discovery block)
             "host", "baseTopic",
             // HomeAssistantServer

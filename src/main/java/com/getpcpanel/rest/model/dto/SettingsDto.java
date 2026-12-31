@@ -13,6 +13,7 @@ import com.getpcpanel.integration.volume.FocusVolumeOverride;
 import com.getpcpanel.integration.mqtt.dto.MqttSettings;
 import com.getpcpanel.integration.osc.dto.OSCConnectionInfo;
 import com.getpcpanel.integration.volume.overlay.OverlayPosition;
+import com.getpcpanel.integration.volume.overlay.OverlayTheme;
 import com.getpcpanel.util.SecretMasking;
 
 import lombok.Data;
@@ -73,6 +74,12 @@ public class SettingsDto {
     private boolean overlayEnabled;
     private boolean overlayUseLog;
     private boolean overlayShowNumber;
+    private OverlayTheme overlayTheme;
+    private String overlayLightBackgroundColor;
+    private String overlayLightTextColor;
+    private String overlayLightBarColor;
+    private String overlayLightBarBackgroundColor;
+    private String overlayLightTakeoverMarkerColor;
     private String overlayBackgroundColor;
     private String overlayTextColor;
     private String overlayBarColor;
@@ -149,6 +156,12 @@ public class SettingsDto {
         dto.overlayEnabled = save.isOverlayEnabled();
         dto.overlayUseLog = save.isOverlayUseLog();
         dto.overlayShowNumber = save.isOverlayShowNumber();
+        dto.overlayTheme = save.getOverlayTheme();
+        dto.overlayLightBackgroundColor = save.getOverlayLightBackgroundColor();
+        dto.overlayLightTextColor = save.getOverlayLightTextColor();
+        dto.overlayLightBarColor = save.getOverlayLightBarColor();
+        dto.overlayLightBarBackgroundColor = save.getOverlayLightBarBackgroundColor();
+        dto.overlayLightTakeoverMarkerColor = save.getOverlayLightTakeoverMarkerColor();
         dto.overlayBackgroundColor = save.getOverlayBackgroundColor();
         dto.overlayTextColor = save.getOverlayTextColor();
         dto.overlayBarColor = save.getOverlayBarColor();
@@ -225,6 +238,12 @@ public class SettingsDto {
         save.setOverlayEnabled(overlayEnabled);
         save.setOverlayUseLog(overlayUseLog);
         save.setOverlayShowNumber(overlayShowNumber);
+        save.setOverlayTheme(overlayTheme);
+        save.setOverlayLightBackgroundColor(overlayLightBackgroundColor);
+        save.setOverlayLightTextColor(overlayLightTextColor);
+        save.setOverlayLightBarColor(overlayLightBarColor);
+        save.setOverlayLightBarBackgroundColor(overlayLightBarBackgroundColor);
+        save.setOverlayLightTakeoverMarkerColor(overlayLightTakeoverMarkerColor);
         save.setOverlayBackgroundColor(overlayBackgroundColor);
         save.setOverlayTextColor(overlayTextColor);
         save.setOverlayBarColor(overlayBarColor);

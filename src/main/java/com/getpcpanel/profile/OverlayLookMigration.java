@@ -2,10 +2,15 @@ package com.getpcpanel.profile;
 
 import java.util.Objects;
 
+import com.getpcpanel.integration.volume.overlay.OverlayTheme;
+
 /**
  * Gives an overlay that still has the look versions up to 2.6 came with the current default look. The colors and the
  * shape count apart, each only when all of it is as it came: what someone chose stays. The
  * bold text goes with a look that is as it came altogether.
+ *
+ * <p>An overlay from before it could be light goes along with PCPanel's window when its colors are the default ones, and
+ * otherwise stays dark, which is what its own colors are kept as.
  */
 final class OverlayLookMigration {
     private static final String BACKGROUND = "rgba(255, 255, 255, 0.5)";
@@ -41,7 +46,11 @@ final class OverlayLookMigration {
         if (colors && shape) {
             save.setOverlayFontBold(false);
         }
-        return colors || shape;
+        var theme = !save.hasOverlayTheme();
+        if (theme) {
+            save.setOverlayTheme(hasDefaultColors(save) ? OverlayTheme.PCPANEL : OverlayTheme.DARK);
+        }
+        return colors || shape || theme;
     }
 
     private static boolean hasOldColors(Save save) {
@@ -49,6 +58,13 @@ final class OverlayLookMigration {
                 && Objects.equals(save.getOverlayTextColor(), TEXT)
                 && Objects.equals(save.getOverlayBarColor(), BAR)
                 && Objects.equals(save.getOverlayBarBackgroundColor(), BAR_BACKGROUND);
+    }
+
+    private static boolean hasDefaultColors(Save save) {
+        return Objects.equals(save.getOverlayBackgroundColor(), Save.DEFAULT_OVERLAY_BG_COLOR)
+                && Objects.equals(save.getOverlayTextColor(), Save.DEFAULT_OVERLAY_TEXT_COLOR)
+                && Objects.equals(save.getOverlayBarColor(), Save.DEFAULT_OVERLAY_BAR_COLOR)
+                && Objects.equals(save.getOverlayBarBackgroundColor(), Save.DEFAULT_OVERLAY_BAR_BACKGROUND_COLOR);
     }
 
     private static boolean hasOldShape(Save save) {

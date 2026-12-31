@@ -1324,6 +1324,11 @@ export interface SettingsDto {
     overlayFontFamily?: string;
     overlayIconSize?: number;
     overlayKnobSize?: number;
+    overlayLightBackgroundColor: string;
+    overlayLightBarBackgroundColor: string;
+    overlayLightBarColor: string;
+    overlayLightTakeoverMarkerColor: string;
+    overlayLightTextColor: string;
     overlayPadding?: number;
     overlayPosition?: OverlayPosition;
     overlaySeconds?: number;
@@ -1337,6 +1342,7 @@ export interface SettingsDto {
     overlayTakeoverText: boolean;
     overlayTextColor: string;
     overlayTextSize?: number;
+    overlayTheme: OverlayTheme;
     overlayUseLog: boolean;
     overlayWidth?: number;
     overlayWindowCornerRounding: number;
@@ -1867,6 +1873,8 @@ export type Outcome = "allowed" | "canceled" | "failed";
 export type Output = "light" | "level" | "text";
 
 export type OverlayPosition = "topLeft" | "topMiddle" | "topRight" | "middleLeft" | "middleMiddle" | "middleRight" | "bottomLeft" | "bottomMiddle" | "bottomRight";
+
+export type OverlayTheme = "PCPANEL" | "LIGHT" | "DARK";
 
 export type RelativeEncoding = "signMagnitude" | "twosComplement" | "binaryOffset";
 

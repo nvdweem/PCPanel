@@ -122,6 +122,7 @@
 .sr-val { font-size: 12px; color: var(--accent-fg); }
 
 /* Colors grid */
+.colors-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
 .color-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .color-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .color-label { font-size: 13px; color: var(--text-soft); }

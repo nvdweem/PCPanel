@@ -987,6 +987,10 @@
                   <pc-toggle [value]="s.overlayEnabled" (valueChange)="patch('overlayEnabled', $event)"></pc-toggle>
                 </div>
                 <div class="row">
+                  <div class="row-text"><div class="row-label">Theme</div><div class="row-sub">each has colors of its own, below</div></div>
+                  <pc-segmented [options]="overlayThemes" [value]="s.overlayTheme" [disabled]="!overlayStylingSupported()" (valueChange)="setOverlayTheme($event)"></pc-segmented>
+                </div>
+                <div class="row">
                   <div class="row-text"><div class="row-label">Show for button actions</div><div class="row-sub">what a button did: an app muted, the new default device, the profile switched to</div></div>
                   <pc-toggle [value]="s.overlayButtonFeedback" (valueChange)="patch('overlayButtonFeedback', $event)"></pc-toggle>
                 </div>
@@ -1133,9 +1137,9 @@
                   <pc-slider [value]="s.overlayTakeoverMarkerRounding ?? 0" [min]="0" [max]="10" [disabled]="!overlayStylingSupported() || !(s.softTakeoverKnobs || s.softTakeoverSliders) || (s.overlayTakeoverMarkerWidth ?? 3) === 0"
                              (valueChange)="patch('overlayTakeoverMarkerRounding', $event)" (changeEnd)="patch('overlayTakeoverMarkerRounding', $event)"></pc-slider>
                 </div>
-                <pc-color-picker label="Marker color" [value]="s.overlayTakeoverMarkerColor ?? 'rgb(255, 255, 255)'"
+                <pc-color-picker label="Marker color" [value]="s[overlayColors().marker]"
                                  [disabled]="!overlayStylingSupported() || !(s.softTakeoverKnobs || s.softTakeoverSliders) || (s.overlayTakeoverMarkerWidth ?? 3) === 0"
-                                 (valueChange)="patch('overlayTakeoverMarkerColor', $event)"></pc-color-picker>
+                                 (valueChange)="patch(overlayColors().marker, $event)"></pc-color-picker>
               </div>
 
               <div class="micro-label section-label">FONT</div>
@@ -1151,16 +1155,19 @@
                 </div>
               </div>
 
-              <div class="micro-label section-label">COLORS</div>
+              <div class="colors-head">
+                <div class="micro-label">COLORS</div>
+                <pc-segmented [options]="overlayShades" [value]="overlayShade()" [disabled]="!overlayStylingSupported()" (valueChange)="showOverlayShade($event)"></pc-segmented>
+              </div>
               <div class="pc-card pad color-grid" [class.disabled-block]="!overlayStylingSupported()">
-                <pc-color-picker label="Background" [value]="s.overlayBackgroundColor" [alpha]="true" [disabled]="!overlayStylingSupported()"
-                                 (valueChange)="patch('overlayBackgroundColor', $event)"></pc-color-picker>
-                <pc-color-picker label="Text" [value]="s.overlayTextColor" [disabled]="!overlayStylingSupported()"
-                                 (valueChange)="patch('overlayTextColor', $event)"></pc-color-picker>
-                <pc-color-picker label="Bar" [value]="s.overlayBarColor" [disabled]="!overlayStylingSupported()"
-                                 (valueChange)="patch('overlayBarColor', $event)"></pc-color-picker>
-                <pc-color-picker label="Bar track" [value]="s.overlayBarBackgroundColor" [disabled]="!overlayStylingSupported()"
-                                 (valueChange)="patch('overlayBarBackgroundColor', $event)"></pc-color-picker>
+                <pc-color-picker label="Background" [value]="s[overlayColors().background]" [alpha]="true" [disabled]="!overlayStylingSupported()"
+                                 (valueChange)="patch(overlayColors().background, $event)"></pc-color-picker>
+                <pc-color-picker label="Text" [value]="s[overlayColors().text]" [disabled]="!overlayStylingSupported()"
+                                 (valueChange)="patch(overlayColors().text, $event)"></pc-color-picker>
+                <pc-color-picker label="Bar" [value]="s[overlayColors().bar]" [disabled]="!overlayStylingSupported()"
+                                 (valueChange)="patch(overlayColors().bar, $event)"></pc-color-picker>
+                <pc-color-picker label="Bar track" [value]="s[overlayColors().track]" [disabled]="!overlayStylingSupported()"
+                                 (valueChange)="patch(overlayColors().track, $event)"></pc-color-picker>
               </div>
               <div class="pc-card pad stack" [class.disabled-block]="!overlayStylingSupported()">
                 <div class="slider-row">

@@ -21,6 +21,7 @@ import { HistoryService } from '../../services/history.service';
 import {
   CurveDefinition, DiscordSettings, SaveBackup, DiscordStatusDto, FocusVolumeOverride, FocusVolumeTarget, HomeAssistantServer, OverlayPosition, SettingsDto, SonarSettings,
   PlatformLimitsDto, UiTheme, WaveLinkSettings,
+  OverlayTheme,
 } from '../../models/generated/backend.types';
 import {
   AppPickerComponent,
@@ -63,6 +64,15 @@ function sameAddress(a: string | null | undefined, b: string | null | undefined)
   const normalize = (v: string | null | undefined) => (v ?? '').trim().replace(/\/+$/, '').toLowerCase();
   return normalize(a) === normalize(b);
 }
+
+type OverlayShade = Exclude<OverlayTheme, 'PCPANEL'>;
+/** The settings that hold the overlay's colors in dark, and those in light. */
+const DARK_COLORS = {
+  background: 'overlayBackgroundColor', text: 'overlayTextColor', bar: 'overlayBarColor', track: 'overlayBarBackgroundColor', marker: 'overlayTakeoverMarkerColor',
+} as const;
+const LIGHT_COLORS = {
+  background: 'overlayLightBackgroundColor', text: 'overlayLightTextColor', bar: 'overlayLightBarColor', track: 'overlayLightBarBackgroundColor', marker: 'overlayLightTakeoverMarkerColor',
+} as const;
 
 @Component({
   selector: 'app-settings',
@@ -242,7 +252,7 @@ export class SettingsComponent {
   }
 
   /** Who can draw the overlay here: PCPanel, and the desktop as its own volume display (KDE Plasma). */
-  private readonly overlayLook = safeResource(httpResource<{ pcpanel: boolean; desktop: boolean }>(() => '/api/overlay/look'));
+  private readonly overlayLook = safeResource(httpResource<{ pcpanel: boolean; desktop: boolean; systemDark: boolean }>(() => '/api/overlay/look'));
   readonly desktopHasOverlay = computed(() => !!this.overlayLook.value()?.desktop);
   readonly pcpanelHasOverlay = computed(() => this.overlayLook.value()?.pcpanel ?? true);
   /** Whether PCPanel draws the overlay, so its position, size and colors count. */
@@ -253,6 +263,34 @@ export class SettingsComponent {
     { value: 'LIGHT', label: 'Light' },
     { value: 'DARK', label: 'Dark' },
   ];
+
+  readonly overlayThemes: SegmentOption<OverlayTheme>[] = [
+    { value: 'PCPANEL', label: 'Same as PCPanel' },
+    { value: 'LIGHT', label: 'Light' },
+    { value: 'DARK', label: 'Dark' },
+  ];
+  readonly overlayShades: SegmentOption<OverlayShade>[] = [
+    { value: 'LIGHT', label: 'Light' },
+    { value: 'DARK', label: 'Dark' },
+  ];
+  /** Whether the overlay is light or dark now. */
+  private readonly overlayShadeNow = computed<OverlayShade>(() => {
+    const s = this.local();
+    if (s?.overlayTheme !== 'PCPANEL') return s?.overlayTheme ?? 'DARK';
+    if (s.theme === 'LIGHT' || s.theme === 'DARK') return s.theme;
+    return this.overlayLook.value()?.systemDark ? 'DARK' : 'LIGHT';
+  });
+  private readonly pickedShade = signal<OverlayShade | null>(null);
+  /** Whose colors the page shows and sets, in the preview too: those the overlay has now, unless the others are picked. */
+  readonly overlayShade = computed(() => this.pickedShade() ?? this.overlayShadeNow());
+  readonly overlayColors = computed(() => this.overlayShade() === 'LIGHT' ? LIGHT_COLORS : DARK_COLORS);
+  setOverlayTheme(theme: OverlayTheme): void {
+    this.pickedShade.set(null);
+    this.patch('overlayTheme', theme);
+  }
+  showOverlayShade(shade: OverlayShade): void {
+    this.pickedShade.set(shade);
+  }
 
   readonly scaleOptions: SegmentOption<boolean>[] = [
     { value: true, label: 'Log' },
@@ -323,9 +361,10 @@ export class SettingsComponent {
   readonly overlayPreviewStyle = computed(() => overlayPreviewStyle(this.local()));
 
   /** How solid the overlay's background is, in percent: the alpha of its color. */
-  readonly overlayOpacity = computed(() => Math.round(parseHex(this.local()?.overlayBackgroundColor ?? '').a * 100));
+  readonly overlayOpacity = computed(() => Math.round(parseHex(this.local()?.[this.overlayColors().background] ?? '').a * 100));
   setOverlayOpacity(percent: number): void {
-    this.patch('overlayBackgroundColor', rgbToHex(parseHex(this.local()?.overlayBackgroundColor ?? '').rgb, percent / 100));
+    const key = this.overlayColors().background;
+    this.patch(key, rgbToHex(parseHex(this.local()?.[key] ?? '').rgb, percent / 100));
   }
 
   constructor() {
@@ -389,8 +428,12 @@ export class SettingsComponent {
     const overlayPreviewActive = computed(() => this.activeTab() === 'overlay' && this.overlayStylingSupported());
     effect(() => {
       const s = this.local();
-      if (s && overlayPreviewActive()) untracked(() => this.overlayPreview.schedule(s));
+      const overlayTheme = this.overlayShade();
+      if (s && overlayPreviewActive()) untracked(() => this.overlayPreview.schedule({ ...s, overlayTheme }));
     });
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const systemChanged = () => this.overlayLook.reload();
+    systemDark.addEventListener('change', systemChanged);
     // The backend finds Sonar on a one-second poll, so while its tab is open the status is re-read every
     // couple of seconds: switching Sonar on, or starting and stopping GG, shows up without leaving the tab.
     let sonarTimer: ReturnType<typeof setInterval> | undefined;
@@ -420,6 +463,7 @@ export class SettingsComponent {
     });
     inject(DestroyRef).onDestroy(() => {
       this.overlayPreview.dispose();
+      systemDark.removeEventListener('change', systemChanged);
       stopSonarRefresh();
     });
   }

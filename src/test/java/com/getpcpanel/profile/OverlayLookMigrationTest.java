@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import com.getpcpanel.integration.volume.overlay.OverlayTheme;
+
 class OverlayLookMigrationTest {
     private static Save asItCame() {
         var save = new Save();
@@ -26,7 +28,9 @@ class OverlayLookMigrationTest {
     void anUntouchedLookBecomesTheDefault() {
         var save = asItCame();
         assertTrue(OverlayLookMigration.apply(save));
-        assertEquals(new Save(), save);
+        var expected = new Save();
+        expected.setOverlayTheme(OverlayTheme.PCPANEL);
+        assertEquals(expected, save);
         assertFalse(OverlayLookMigration.apply(save), "only once");
     }
 
@@ -37,7 +41,16 @@ class OverlayLookMigrationTest {
         assertTrue(OverlayLookMigration.apply(save));
         assertEquals("#ffc476cd", save.getOverlayBackgroundColor());
         assertEquals("rgba(0, 0, 0, 1)", save.getOverlayTextColor());
+        assertEquals(OverlayTheme.DARK, save.getOverlayTheme(), "where the chosen colors are");
         assertEquals(Save.DEFAULT_OVERLAY_BAR_HEIGHT, save.getOverlayBarHeight());
+    }
+
+    @Test
+    void aChosenThemeStays() {
+        var save = new Save();
+        save.setOverlayTheme(OverlayTheme.LIGHT);
+        assertFalse(OverlayLookMigration.apply(save));
+        assertEquals(OverlayTheme.LIGHT, save.getOverlayTheme());
     }
 
     @Test

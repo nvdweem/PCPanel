@@ -43,6 +43,17 @@
     "allDeclaredMethods": true
   },
   {
+    "name": "com.getpcpanel.util.dbus.PortalSettings",
+    "allDeclaredMethods": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalSettings$SettingChanged",
+    "allDeclaredMethods": true,
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allDeclaredFields": true
+  },
+  {
     "name": "com.getpcpanel.util.tray.wayland.PortalBackground",
     "allDeclaredMethods": true
   },
