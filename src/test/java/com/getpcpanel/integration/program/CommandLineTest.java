@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -104,8 +106,12 @@ class CommandLineTest {
         assertThrows(IllegalArgumentException.class, () -> CommandLine.argv(segments("{{v}}", "")));
     }
 
-    /** On a PC where {@code npm} and {@code C:\\s\\backup} are batch files and {@code git} is a program. */
+    /**
+     * On a PC where {@code npm} and {@code C:\\s\\backup} are batch files and {@code git} is a program. Files are looked
+     * up as Windows does: with {@code \} between folders and whatever the case of a name.
+     */
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void whatIsReadAgainGetsValuesWithoutSyntax(@TempDir Path dir) throws IOException {
         for (var file : List.of("npm.cmd", "git.exe", "git.cmd", "backup.bat")) {
             Files.createFile(dir.resolve(file));
