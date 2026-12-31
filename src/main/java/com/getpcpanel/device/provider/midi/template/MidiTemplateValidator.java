@@ -187,15 +187,12 @@ public final class MidiTemplateValidator {
             if (input != null) {
                 problems.add("Control " + name + " shows output and must have no input");
             }
-            if (control.outputs().isEmpty()) {
-                problems.add("Control " + name + " needs an output");
-            }
             return;
         }
-        if (input == null && control.kind().digital()) { // a button that sends nothing, such as one the device acts on by itself
+        if (input == null) { // sends nothing: not known yet, or on a device without hardware
             return;
         }
-        if (input == null || input.type() == null) {
+        if (input.type() == null) {
             problems.add("Control " + name + " has no input message");
             return;
         }
@@ -267,10 +264,14 @@ public final class MidiTemplateValidator {
     /** The messages a control's input listens to ({@code cc:0:7}); a 14-bit control change also takes its fine-part number. */
     private static void checkPush(TemplateControl control, String name, List<String> problems) {
         var push = control.push();
+        var round = control.kind() == ControlKind.knob || control.kind() == ControlKind.encoder || control.kind() == ControlKind.wheel;
+        if (control.pressable() != null && !round) {
+            problems.add("Control " + name + " is not a knob, so it is not pressable");
+        }
         if (push == null) {
             return;
         }
-        if (control.kind() != ControlKind.knob && control.kind() != ControlKind.encoder && control.kind() != ControlKind.wheel) {
+        if (!round) {
             problems.add("Control " + name + " is not a knob, so it has no push");
         } else if (push.type() != InputType.note && push.type() != InputType.ccButton) {
             problems.add("Control " + name + " has a push that is not a note or a button CC");

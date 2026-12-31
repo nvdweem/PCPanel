@@ -77,7 +77,7 @@ public final class MidiTemplateCodec {
     private final Set<String> clipping = ConcurrentHashMap.newKeySet();
 
     public MidiTemplateCodec(MidiTemplate template) {
-        inputs = template.controls().stream().filter(c -> c.input() != null).toList();
+        inputs = template.controls().stream().filter(c -> c.input() != null || c.push() != null).toList();
         template.controls().forEach(c -> byId.put(c.id(), c));
     }
 
@@ -110,7 +110,7 @@ public final class MidiTemplateCodec {
         var result = new ArrayList<ControlEvent>(1);
         for (var control : inputs) {
             var input = control.input();
-            if (input.channel() == channel) {
+            if (input != null && input.channel() == channel) {
                 decodeFor(control, input, command, message.data1() & 0x7F, message.data2() & 0x7F, result);
             }
             var push = control.push();
@@ -170,8 +170,13 @@ public final class MidiTemplateCodec {
             case twosComplement -> value >= 64 ? value - 128 : value;
             case binaryOffset -> value - 64;
         };
-        var ticks = Boolean.TRUE.equals(input.reversed()) ? -sent : sent;
-        var step = input.step() == null ? DEFAULT_STEP : input.step();
+        return turn(control, Boolean.TRUE.equals(input.reversed()) ? -sent : sent);
+    }
+
+    /** Turns a relative control {@code ticks} steps (negative downwards) from where it stands. */
+    public Analog turn(TemplateControl control, int ticks) {
+        var input = control.input();
+        var step = input == null || input.step() == null ? DEFAULT_STEP : input.step();
         var moved = positions.getOrDefault(control.id(), 0) + Math.clamp((long) ticks * step, -MAX_MOVE, MAX_MOVE);
         // a wheel turns endlessly (a jog wheel), unless it shows a level (a volume): then, like an encoder, it stops at its ends
         var endless = control.kind() == ControlKind.wheel && !levelled.contains(control.id());

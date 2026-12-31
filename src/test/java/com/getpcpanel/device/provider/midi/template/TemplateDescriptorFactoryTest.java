@@ -38,6 +38,21 @@ class TemplateDescriptorFactoryTest {
     }
 
     @Test
+    void aKnobWithoutAMessageForItsPressStillHasOne() {
+        var t = MidiTemplate.read("""
+                {"formatVersion": 1, "id": "t", "name": "T", "layout": {"width": 10, "height": 10}, "controls": [
+                  {"id": "k", "kind": "knob", "pressable": true, "outputs": [], "rect": {"x": 0, "y": 0, "w": 1, "h": 1}},
+                  {"id": "e", "kind": "encoder", "outputs": [], "rect": {"x": 0, "y": 0, "w": 1, "h": 1}}]}""");
+
+        var d = TemplateDescriptorFactory.build("midi", "T", t, new LinkedHashMap<>());
+
+        assertTrue(d.analogInputs().getFirst().hasButton());
+        assertEquals(1, d.digitalInputs().size());
+        assertTrue(d.layout().items().getFirst().silent()); // on a MIDI device it does nothing until it is given a message
+        assertTrue(d.layout().items().get(1).steps());
+    }
+
+    @Test
     void decorationsReachTheLayoutWithoutTheirPictures() throws Exception {
         var t = MidiTemplate.read("""
                 {"formatVersion": 1, "id": "tpl", "name": "Tpl",

@@ -49,8 +49,8 @@ public final class TemplateDescriptorFactory {
             var label = control.displayLabel();
             switch (control.kind()) {
                 case fader, knob, encoder, wheel -> {
-                    analog.add(new AnalogInputSpec(index, control.id(), label, analogKind(control), 0, 255, control.push() != null, null));
-                    if (control.push() != null) { // pressed like a PCPanel knob: its press shares the knob's index
+                    analog.add(new AnalogInputSpec(index, control.id(), label, analogKind(control), 0, 255, control.takesPress(), null));
+                    if (control.takesPress()) { // pressed like a PCPanel knob: its press shares the knob's index
                         digital.add(new DigitalInputSpec(index, control.id(), label, false));
                     }
                 }
@@ -66,7 +66,8 @@ public final class TemplateDescriptorFactory {
             items.add(new DeviceLayout.Item(control.id(), control.kind().name(), index, r.x(), r.y(), r.w(), r.h(), r.rotation(), label, control.icon(),
                     Boolean.TRUE.equals(control.hideLabel()), control.ringLeds(), control.buttonColor(), control.lightColor(), control.segments(),
                     control.follows() == null ? null : indexMap.get(control.follows()), control.switchesTo(), control.worksIn(),
-                    !control.kind().outputOnly() && control.input() == null && control.push() == null, control.input() != null && control.input().encoding() != null,
+                    !control.kind().outputOnly() && control.input() == null && control.push() == null,
+                    control.kind().relative() || control.input() != null && control.input().encoding() != null,
                     MidiTemplateCodec.textLines(control), control.inLight()));
         }
         var decorations = new ArrayList<DeviceLayout.Decoration>();

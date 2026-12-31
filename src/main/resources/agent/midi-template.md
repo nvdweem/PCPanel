@@ -16,8 +16,9 @@ Channels count from 0 (channel 1 on the device is 0), numbers are 0-127. Colors 
 - kind: fader, knob (has ends), encoder (turns endlessly), wheel (jog wheel), button, pad, touch (a touch sensor), and what only shows something: display (text), segmentDisplay (digits), led, meter.
 - label: what the user calls it. On buttons, pads and touch sensors the drawing shows it.
 - rect: {"x", "y", "w", "h", "rotation"}: inside the layout. rotation is in degrees and optional. Keep the device's own proportions.
-- input: what it sends (see below). What only shows something has none. A button may have none when the device acts on it by itself.
+- input: what it sends (see below). What only shows something has none. Any other control may have none too: it does nothing until it has one, except on a virtual device, which is used with the mouse and needs no messages. A button the device acts on by itself has none.
 - push: on a knob, encoder or wheel: what pressing it sends, a note or ccButton.
+- pressable: on a knob, encoder or wheel: true when it can be pressed while push doesn't say what that sends.
 - outputs: what it can show (see below); leave it out for a control that shows nothing.
 - icon: shown on a button instead of its label: <icons>.
 - hideLabel: true draws the button without label or icon.

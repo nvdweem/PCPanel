@@ -1117,7 +1117,7 @@ class MidiProviderTest {
         for (var c : before.controls()) {
             var kind = c.id().equals("play") ? MidiTemplate.ControlKind.knob : c.kind();
             controls.add(new MidiTemplate.TemplateControl(c.id(), kind, c.label(), c.input(), c.outputs(), c.rect(), c.icon(), c.push(), c.hideLabel(),
-                    c.ringLeds(), c.buttonColor(), c.lightColor(), c.segments(), c.follows(), c.switchesTo(), c.worksIn(), c.inLight()));
+                    c.ringLeds(), c.buttonColor(), c.lightColor(), c.segments(), c.follows(), c.switchesTo(), c.worksIn(), c.inLight(), c.pressable()));
         }
         var after = new MidiTemplate(before.formatVersion(), before.id(), before.name(), before.author(), before.description(), before.match(),
                 controls, before.layout(), before.setups(), before.mackieStrip());

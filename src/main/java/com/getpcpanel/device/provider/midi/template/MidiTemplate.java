@@ -94,12 +94,14 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
      * which makes a function named after that button. Pressed again, a button that switches to a function switches back to
      * normal. {@code worksIn} is the function a control belongs to, {@link #NORMAL} or such an id; without it the control
      * works in every function.
+     *
+     * <p>{@code pressable}: a knob, encoder or wheel that is pressed too, whether or not the template says what that sends.
      */
     public record TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input,
             List<OutputBinding> outputs, Rect rect, @Nullable String icon, @Nullable InputBinding push, @Nullable Boolean hideLabel,
             @Nullable Integer ringLeds, @Nullable String buttonColor, @Nullable String lightColor, @Nullable Integer segments,
             @Nullable String follows, @Nullable String switchesTo, @Nullable String worksIn,
-            @Nullable DeviceLayout.DisplayColors inLight) {
+            @Nullable DeviceLayout.DisplayColors inLight, @Nullable Boolean pressable) {
         /** The function a device is in when none of its buttons has switched it. */
         public static final String NORMAL = "normal";
 
@@ -108,21 +110,26 @@ public record MidiTemplate(int formatVersion, String id, String name, @Nullable 
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect) {
-            this(id, kind, label, input, outputs, rect, null, null, null, null, null, null, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, null, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
                 @Nullable String icon) {
-            this(id, kind, label, input, outputs, rect, icon, null, null, null, null, null, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, icon, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         public TemplateControl(String id, ControlKind kind, @Nullable String label, @Nullable InputBinding input, List<OutputBinding> outputs, Rect rect,
                 @Nullable String icon, @Nullable InputBinding push) {
-            this(id, kind, label, input, outputs, rect, icon, push, null, null, null, null, null, null, null, null, null);
+            this(id, kind, label, input, outputs, rect, icon, push, null, null, null, null, null, null, null, null, null, null);
         }
 
         public String displayLabel() {
             return label == null || label.isBlank() ? id : label;
+        }
+
+        /** Whether a knob, encoder or wheel is pressed too: it has press actions next to its turns. */
+        public boolean takesPress() {
+            return push != null || Boolean.TRUE.equals(pressable);
         }
 
         /** Whether this button makes a function of its own, named after it. */

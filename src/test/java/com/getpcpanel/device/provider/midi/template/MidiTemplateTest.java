@@ -78,7 +78,6 @@ class MidiTemplateTest {
         var problems = MidiTemplateValidator.problems(MidiTemplate.read(json));
 
         assertTrue(problems.stream().anyMatch(p -> p.contains("duplicate") && p.contains("'a'")), problems::toString);
-        assertTrue(problems.stream().anyMatch(p -> p.contains("'a'") && p.contains("input")), problems::toString);
         assertTrue(problems.stream().anyMatch(p -> p.contains("encoding")), problems::toString);
         assertTrue(problems.stream().anyMatch(p -> p.contains("'c'") && p.contains("channel")), problems::toString);
         assertTrue(problems.stream().anyMatch(p -> p.contains("'d'") && p.contains("no input")), problems::toString);

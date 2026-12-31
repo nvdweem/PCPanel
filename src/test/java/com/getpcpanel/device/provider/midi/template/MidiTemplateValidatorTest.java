@@ -103,9 +103,22 @@ class MidiTemplateValidatorTest {
     }
 
     @Test
-    void aButtonMaySendNothingButAFaderMayNot() {
+    void aControlMaySendAndShowNothing() {
         assertEquals("", problems(template("{\"id\": \"b\", \"kind\": \"button\", \"outputs\": [], " + RECT + "}")));
-        assertTrue(problems(template("{\"id\": \"f\", \"kind\": \"fader\", \"outputs\": [], " + RECT + "}")).contains("no input"));
+        for (var kind : new String[] { "fader", "knob", "encoder", "wheel", "pad", "display", "segmentDisplay", "led", "meter" }) {
+            assertEquals("", problems(template("{\"id\": \"f\", \"kind\": \"" + kind + "\", \"outputs\": [], " + RECT + "}")), kind);
+        }
+    }
+
+    @Test
+    void aMessageThatIsThereIsStillChecked() {
+        assertTrue(problems(template("{\"id\": \"f\", \"kind\": \"fader\", \"input\": {\"type\": \"cc\", \"channel\": 16, \"number\": 1}, \"outputs\": [], " + RECT + "}")).contains("channel 16"));
+    }
+
+    @Test
+    void onlyAKnobIsPressable() {
+        assertEquals("", problems(template("{\"id\": \"k\", \"kind\": \"knob\", \"pressable\": true, \"outputs\": [], " + RECT + "}")));
+        assertTrue(problems(template("{\"id\": \"f\", \"kind\": \"fader\", \"pressable\": true, \"outputs\": [], " + RECT + "}")).contains("not pressable"));
     }
 
     @Test

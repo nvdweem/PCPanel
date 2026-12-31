@@ -495,7 +495,8 @@ its output setting's `audioSource` (as the *Audio level* light's); `AudioMeters`
 service's thread (the Windows meter belongs to that thread), and the device resends a level while it is above 0, since
 a Mackie meter falls by itself. With its output setting's `level` at `value` a meter shows `levelValue` instead (a 0–100
 template, as an LED ring's), which `FeedbackService` renders on its tick and `AudioMeters` leaves alone. A knob, encoder or wheel may name its `push` (a note or button CC): the press shares the knob's index, so the knob
-has rotate and press actions on one control page, as a PCPanel knob does (`AnalogInputSpec.hasButton`). A layout can also hold *decorations*
+has rotate and press actions on one control page, as a PCPanel knob does (`AnalogInputSpec.hasButton`). `pressable` says a knob
+is pressed without telling what that sends (`TemplateControl.takesPress`). Every kind of control may lack a message and outputs. A layout can also hold *decorations*
 (`Layout.decorations`: text, image), what is printed on the device around its controls, drawn under them and
 never picked; a control can hide its name and icon (`hideLabel`), and a knob, encoder or wheel sets its ring's LED count (`ringLeds`, 3–32, else 11); a control's `buttonColor` is how it looks unlit and `lightColor` what its light shows lit (`#RRGGBB`), or of a display its background and its text; the drawing lights it while the device was told to (`OutputLevelsChangedEvent.lights`, the snapshot's `outputLights`), and shows on its displays what the device shows (`texts`/`outputTexts`: `MidiTemplateCodec.shownText`, lines cut to the display's width or the segments of each digit). A picture is a `data:image/(png|jpeg|webp|svg+xml);base64,`
 URL inside the template (never a link: the validator refuses anything else, and the drawing binds only that form, always as

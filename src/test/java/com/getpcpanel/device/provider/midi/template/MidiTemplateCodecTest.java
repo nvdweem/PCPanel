@@ -90,6 +90,15 @@ class MidiTemplateCodecTest {
     // ── decoding ──────────────────────────────────────────────────────────
 
     @Test
+    void aKnobOfWhichOnlyThePressIsKnownIsPressed() {
+        var codec = new MidiTemplateCodec(MidiTemplate.read("""
+                {"formatVersion": 1, "id": "t", "name": "T", "layout": {"width": 10, "height": 10}, "controls": [
+                  {"id": "k", "kind": "knob", "push": {"type": "note", "channel": 0, "number": 5}, "outputs": [], "rect": {"x": 0, "y": 0, "w": 1, "h": 1}}]}"""));
+
+        assertEquals(List.of(new MidiTemplateCodec.Button("k", true)), codec.decode(new MidiMessage(0x90, 5, 127)));
+    }
+
+    @Test
     void punctuationADisplayLacksBecomesItsAsciiLook() {
         assertEquals("- -'\"..", new String(MidiTemplateCodec.ascii("\u2014 \u2013\u2019\u201C\u2026", 7), java.nio.charset.StandardCharsets.US_ASCII).trim());
     }
