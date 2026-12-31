@@ -492,6 +492,8 @@ kinds of its controls (`VirtualTemplate`), whatever messages the template has fo
 closes it. `VirtualInput` (`POST /api/midi/virtual/{id}/input`) is the one way in for the mouse, and fires the same events as a controller; what is held is let go of after 3 s without
 a word from the page. Its faders and knobs stand at the level of what they control (`ControlPositionEvent`, which runs no action), so *no volume jumps* and the startup sync leave it alone.
 It shows things only while the UI is open (`UiOpenEvent`), so with the UI closed an agent's `get_state` has no outputs for it.
+Home has *Set up* | *Use* for it (kept per device in `localStorage`): in *Use* `TemplateDeviceComponent` (`using`) turns the mouse, wheel and keys into gestures (`virtual-pointer.ts` holds the sums) and a right-click still
+opens the control. `VirtualInputService` sends them one request at a time, of a drag only the newest position, and says every second that a held control still is. In the template editor *Can be pressed* sets `pressable`.
 
 **MIDI templates (`device/provider/midi/template/`):** every MIDI device runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,

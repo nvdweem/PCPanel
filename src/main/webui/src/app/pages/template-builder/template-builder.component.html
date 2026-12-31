@@ -286,7 +286,10 @@
 
         @if (pressable(c)) {
           <div class="ed-card">
-            <h4>Pressing it sends</h4>
+            <h4>Pressing it</h4>
+            <label class="field switch"><span>Can be pressed</span>
+              <pc-toggle [value]="!!c.push || !!c.pressable" (valueChange)="setPressable($event)"></pc-toggle>
+            </label>
             <label class="field"><span>Message</span>
               <pc-select [block]="true" [options]="pushTypes" [value]="c.push?.type ?? ''" (valueChange)="setPush('type', $event)"></pc-select>
             </label>
@@ -308,7 +311,7 @@
 
         <div class="ed-card">
           <h4>What it shows
-            @if (c.outputs.length) { <button class="pc-btn ghost" [disabled]="!device()" title="Try it on the device" (click)="testOutput()">Test</button> }
+            @if (c.outputs.length) { <button class="pc-btn ghost" [disabled]="!device() || virtual()" title="Try it on the device" (click)="testOutput()">Test</button> }
           </h4>
           @for (o of c.outputs; track $index; let i = $index) {
             <div class="output">

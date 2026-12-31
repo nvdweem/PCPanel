@@ -40,7 +40,7 @@ interface RowVM { index: number; kind: ControlKind; label: string; chips: ChipVM
           </span>
         </button>
       } @empty {
-        <div class="empty">Click a control on the device to give it actions.</div>
+        <div class="empty">{{ using() ? 'Right-click' : 'Click' }} a control on the device to give it actions.</div>
       }
     </div>
   `,
@@ -79,6 +79,8 @@ export class TemplateAssignmentsComponent {
 
   readonly serial = input.required<string>();
   /** The control marked in the drawing, whose row is marked too. */
+  /** The device is used with the mouse, so a click on its drawing doesn't open a control. */
+  readonly using = input(false);
   readonly highlight = input<number | null>(null);
   readonly hover = output<number | null>();
   readonly controlClick = output<ControlClick>();

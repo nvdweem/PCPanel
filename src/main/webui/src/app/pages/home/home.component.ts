@@ -12,7 +12,7 @@ import { SettingsService } from '../../services/settings.service';
 import { PlatformService } from '../../services/platform.service';
 import { DebugService } from '../../services/debug.service';
 import { copyText } from '../../services/copy-text';
-import { IconComponent, SpinnerComponent, ToastService } from '../../ui';
+import { IconComponent, SegmentedComponent, SegmentOption, SpinnerComponent, ToastService } from '../../ui';
 import { DeviceRendererComponent } from '../../devices/visual/device-renderer.component';
 import { TemplateAssignmentsComponent } from '../../devices/visual/template-assignments.component';
 import { ControlClick, controlRouteIndex } from '../../devices/visual/control-click';
@@ -22,12 +22,16 @@ import { LightingEditor } from '../../features/lighting/lighting-editor.service'
 import { SidebarLayoutService } from '../../features/frame/sidebar-layout.service';
 import { ControlViewService } from '../control/control-view.service';
 import { afterPress, DeviceFunctionService } from '../../devices/visual/device-functions';
+import { isVirtual } from '../../services/virtual-devices';
 import { FunctionSwitchComponent } from '../../devices/visual/function-switch.component';
 
 /** Size of the device on the main stage when there is room for it. 1 = native, 1.5 = 50% larger. */
 const MAX_DEVICE_ZOOM = 1.5;
 /** Below this the controls get too small to use, so the stage scrolls instead of shrinking further. */
 const MIN_DEVICE_ZOOM = 0.6;
+
+/** Which virtual devices are used rather than set up, each a key of its own in localStorage. */
+const USING_KEY = 'pcpanel.virtual-use.';
 
 /** The rules of packaging/linux/70-pcpanel.rules as one line, written and loaded in one go. */
 const LINUX_ACCESS_COMMAND = `echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|0483", ATTRS{idProduct}=="eb52|a3c4|a3c5", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pcpanel.rules && sudo udevadm control --reload-rules && sudo udevadm trigger`;
@@ -36,7 +40,7 @@ const LINUX_ACCESS_COMMAND = `echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|04
   selector: 'app-home',
   standalone: true,
   imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent,
-    FunctionSwitchComponent, BankOrderComponent],
+    FunctionSwitchComponent, BankOrderComponent, SegmentedComponent],
   providers: [LightingEditor],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
@@ -94,6 +98,14 @@ export class HomeComponent {
   readonly hasFunctions = computed(() => !!this.selected()?.descriptor?.layout?.functions?.length);
   /** The profile has banks: the button above the device shows their order. */
   readonly hasBanks = computed(() => bankOrders(this.selected()).length > 0);
+  /** A virtual device: its controls are set up, as any device's, or used with the mouse. */
+  readonly virtual = computed(() => isVirtual(this.selectedSerial()));
+  readonly virtualModes: SegmentOption[] = [{ value: 'setup', label: 'Set up' }, { value: 'use', label: 'Use' }];
+  private readonly usingBySerial = signal<Record<string, boolean>>({});
+  readonly using = computed(() => {
+    const serial = this.selectedSerial();
+    return !!serial && this.virtual() && (this.usingBySerial()[serial] ?? localStorage.getItem(USING_KEY + serial) === '1');
+  });
   private readonly midiStatus = inject(MidiStatusService);
   /** A MIDI device without controls, also while it is away: they are added in the template editor. */
   readonly emptyTemplate = computed(() => {
@@ -132,6 +144,7 @@ export class HomeComponent {
       this.hasLighting();
       this.hasFunctions();
       this.hasBanks();
+      this.virtual();
       this.showAssignments();
       if (stage && device) untracked(() => this.fitNow(stage, device));
     });
@@ -180,6 +193,14 @@ export class HomeComponent {
     const max = this.selected()?.descriptor?.layout ? Number.POSITIVE_INFINITY : MAX_DEVICE_ZOOM;
     const next = Math.max(MIN_DEVICE_ZOOM, Math.min(max, Math.floor(fit * 100) / 100));
     return Math.abs(next - zoom) >= 0.01 ? next : zoom;
+  }
+
+  setUsing(on: boolean): void {
+    const serial = this.selectedSerial();
+    if (!serial) return;
+    if (on) localStorage.setItem(USING_KEY + serial, '1');
+    else localStorage.removeItem(USING_KEY + serial);
+    this.usingBySerial.update(m => ({ ...m, [serial]: on }));
   }
 
   addDevice(): void { this.layout.addDeviceOpen.set(true); }

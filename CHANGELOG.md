@@ -20,6 +20,10 @@ No need to know MIDI. Press *Learn from device*, move every knob and press every
 
 <img src="https://pcpanel.app/releases/3.0/template-builder.webp" width="680" alt="The template builder with a controller being laid out">
 
+### No controller? Use one on your screen
+
+Add a *Virtual* device, draw it yourself or start from a template, and give its faders, knobs and buttons the same actions as any other device. Then use them with the mouse. The faders move along with your volumes, and the lights and displays work too.
+
 ### A fresh look, light or dark
 
 Everything about a device is now in one place: its picture, its lighting and its profiles. Click a control to see all it does on one page, from turning to pressing, double pressing, holding and letting go. PCPanel follows the light or dark mode of your computer, or stays the way you set it.
@@ -76,6 +80,7 @@ With **banks** a control has several sets of actions, and one button switches be
 - **Adding a MIDI controller:** click the **+** next to your devices and pick *MIDI*, the device and a template. A controller is only opened once you add it. One you added in an earlier version gets a template of the controls it learned, with the same names and actions.
 - The gear next to a MIDI device, or a right-click on it, edits or changes its template, disconnects, reconnects or removes it.
 - **Template builder:** controls snap to the dots and to each other, and can be selected, aligned, spaced and sized together. It has its own undo and redo. Buttons can show an icon and have colors of their own, displays have colors for light and for dark, and rings have as many LEDs as the real one. Changing a control's *Kind* removes the actions the new kind has no place for; *Undo* brings them back.
+- **Virtual devices:** click the **+** next to your devices and pick *Virtual*. *Set up* above the device opens a control when you click it. With *Use* you drag, scroll and click the controls themselves, and a right-click opens one.
 - Templates can be exported, imported and shared in GitHub Discussions. Changing one that comes with the app saves a copy.
 - **Outputs** on a control's page holds what a motor fader, LED ring, light, display or meter shows. A display has a field per line, and a ring or meter can show a value of its own.
 - **Motor faders** stay put while you touch them, and can go to 0 while what they control is muted.

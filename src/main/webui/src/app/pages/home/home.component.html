@@ -9,7 +9,7 @@
       <div class="empty">
         <div class="empty-art" aria-hidden="true"><span class="dial"></span><span class="dial"></span><span class="bar"></span></div>
         <div class="empty-title">No devices yet</div>
-        <div class="empty-sub">A PCPanel Mini, RGB or Pro shows up by itself when you plug it in. Add any other device, such as a MIDI controller or a Deej, here.</div>
+        <div class="empty-sub">A PCPanel Mini, RGB or Pro shows up by itself when you plug it in. Add any other device, such as a MIDI controller or a Deej, here, or a virtual one that you use with the mouse.</div>
         <button class="pc-btn primary empty-add" (click)="addDevice()">
           <pc-icon name="plus" [size]="14" [strokeWidth]="2.2"></pc-icon> Add a device
         </button>
@@ -59,8 +59,9 @@
     } @else if (selected()) {
       <div class="device-row">
         <div class="device-col">
-          @if (hasLighting() || hasFunctions() || hasBanks()) {
+          @if (hasLighting() || hasFunctions() || hasBanks() || virtual()) {
             <div #bar class="light-row">
+              @if (virtual()) { <pc-segmented [options]="virtualModes" [value]="using() ? 'use' : 'setup'" (valueChange)="setUsing($event === 'use')"></pc-segmented> }
               @if (hasLighting()) {
                 <pc-lighting-bar class="lighting"><pc-bank-order [serial]="selected()!.serial"></pc-bank-order></pc-lighting-bar>
               } @else {
@@ -71,14 +72,14 @@
           }
           <div class="device-stage" #deviceStage [style.zoom]="deviceZoom()" [class.offline]="!selected()!.connected">
             <pc-device-renderer [serial]="selected()!.serial" [showLabels]="true" [showChips]="showAssignments()"
-                                [highlightIndex]="hovered()" (hover)="hovered.set($event)" (controlClick)="onControlClick($event)"></pc-device-renderer>
+                                [highlightIndex]="hovered()" (hover)="hovered.set($event)" [using]="using()" (controlClick)="onControlClick($event)"></pc-device-renderer>
           </div>
         </div>
         @if (showList()) {
-          <pc-template-assignments #list class="assignments" [serial]="selected()!.serial" [highlight]="hovered()"
+          <pc-template-assignments #list class="assignments" [serial]="selected()!.serial" [using]="using()" [highlight]="hovered()"
                                    (hover)="hovered.set($event)" (controlClick)="onControlClick($event)"></pc-template-assignments>
         }
-        <div class="hint" #hint>Click a control to configure it</div>
+        <div class="hint" #hint>{{ using() ? 'Drag, scroll or click a control to use it. Right-click it to configure it.' : 'Click a control to configure it' }}</div>
       </div>
     }
   </section>

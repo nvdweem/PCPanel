@@ -15,6 +15,8 @@ import { ControlClick, ControlKind } from './control-click';
 import { DeviceLayout, ShownText } from '../../models/generated/backend.types';
 import { DIGIT_HEIGHT, DIGIT_WIDTH, digitPaths } from './segment-digits';
 import { DeviceFunctionService, NORMAL, shownIn } from './device-functions';
+import { CLICK_SLOP, Drag, dragSteps, dragValue, KNOB_TRAVEL, Notches, SCROLL_STEP, shownScale } from './virtual-pointer';
+import { VirtualInputService } from '../../services/virtual-input.service';
 
 /**
  * A layout drawn without a device: the template builder's canvas, so a template looks the same while it is edited.
@@ -199,7 +201,7 @@ function ringLayout(count: number): RingLed[] {
  */
 @Component({
   selector: 'pc-template-device',
-  host: { '[class.picking]': 'selectedKind() !== null' },
+  host: { '[class.picking]': 'selectedKind() !== null', '[class.using]': 'using()', '(window:blur)': 'endUse()' },
   standalone: true,
   imports: [NgTemplateOutlet, PcKnobComponent, PcFaderComponent, IconComponent],
   template: `
@@ -224,10 +226,13 @@ function ringLayout(count: number): RingLed[] {
                  [class.lit]="it.lit === 'on'" [class.blink]="it.lit === 'blink'" [style.--light]="it.lightColor"
                  [style.left.px]="it.left" [style.top.px]="it.top" [style.width.px]="it.width" [style.height.px]="it.height"
                  [style.transform]="it.rotation ? 'rotate(' + it.rotation + 'deg)' : null"
+                 [class.usable]="using() && it.clickKind !== 'output'" [class.held]="held()?.index === it.index"
+                 (pointerdown)="startUse(it, $event)" (pointermove)="moveUse($event)" (pointerup)="endUse()" (pointercancel)="endUse()" (lostpointercapture)="endUse()"
+                 (wheel)="scroll(it, $event)" (keydown)="keyUse(it, $event)"
                  [attr.role]="it.clickKind ? 'button' : null" [attr.tabindex]="it.clickKind ? 0 : null"
-                 [attr.aria-label]="it.clickKind ? 'Configure ' + it.label : it.label" [title]="it.banks ? it.label + ' · ' + it.banks : it.label"
+                 [attr.aria-label]="it.clickKind && !using() ? 'Configure ' + it.label : it.label" [title]="it.banks ? it.label + ' · ' + it.banks : it.label"
                  (click)="click(it, false, $event)" (contextmenu)="click(it, true, $event)"
-                 (keydown.enter)="click(it, false, $event)" [class.hl]="it.hl" [class.pressed]="it.pressed" [class.lifted]="it.lifted"
+                 (keydown.enter)="!using() && click(it, false, $event)" [class.hl]="it.hl" [class.pressed]="it.pressed" [class.lifted]="it.lifted"
                  [class.vis-on]="it.vis === 'on'" [class.vis-off]="it.vis === 'off'" [class.vis-na]="it.vis === 'na'"
                  (mouseenter)="it.clickKind && hover.emit(it.index)" (mouseleave)="it.clickKind && hover.emit(null)">
               @if (it.badge) { <img class="badge" [src]="it.badge" alt="" aria-hidden="true"> }
@@ -321,6 +326,13 @@ function ringLayout(count: number): RingLed[] {
     .surface { position: relative; }
     .item { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 6px; outline: none; }
     .item.clickable { cursor: pointer; }
+    /* Used with the mouse: a control moves under it, what only shows something is left alone. */
+    :host(.using) { user-select: none; }
+    :host(.using) .item { cursor: default; }
+    :host(.using) .item.usable { cursor: pointer; touch-action: none; }
+    :host(.using) .item.usable:is(.kind-fader, .kind-knob, .kind-encoder, .kind-wheel) { cursor: grab; }
+    :host(.using) .item.usable.held:is(.kind-fader, .kind-knob, .kind-encoder, .kind-wheel) { cursor: grabbing; }
+    :host(.using) .item.held:is(.kind-button, .kind-pad, .kind-touch) { filter: brightness(.88); transform: translateY(1px); }
     .item.clickable:focus-visible { box-shadow: 0 0 0 2px var(--accent-border-2); }
     /* A control of its own color: its border, a tint, and its name or icon in that color. */
     .item.capped.kind-button, .item.capped.kind-pad {
@@ -428,6 +440,8 @@ export class TemplateDeviceComponent {
   readonly selectedKind = input<ControlClick['kind'] | null>(null);
   readonly selectedIndex = input<number>(-1);
   readonly controlClick = output<ControlClick>();
+  /** A virtual device used with the mouse: its controls move and press instead of opening, except with the right button. */
+  readonly using = input<boolean>(false);
   /** Marks the controls that have actions with a dot. */
   readonly showDots = input<boolean>(false);
   /**
@@ -549,7 +563,11 @@ export class TemplateDeviceComponent {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.pictureLoad?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.pictureLoad?.unsubscribe();
+      this.endUse();
+      this.settling.forEach(clearTimeout);
+    });
   }
 
   readonly decorations = computed<DecorationVM[]>(() => {
@@ -573,6 +591,8 @@ export class TemplateDeviceComponent {
     const scale = BASE_SCALE;
     const shown = this.shown();
     const pointed = this.pointed();
+    const here = this.here();
+    const at = (index: number) => values ? values[index] : here[index] ?? s?.analogValues?.[index];
     const turned = this.preview() || !s ? undefined : this.state.turned()[s.serial];
     return l.items.filter(it => shownIn(it, shown)).map(it => {
       const clickKind = clickKindOf(it.kind);
@@ -581,8 +601,8 @@ export class TemplateDeviceComponent {
         id: it.controlId, kind: it.kind, index: it.index, label: it.label, ring: this.rings().has(it.index), icon: isIconName(it.icon) ? it.icon : null, hideLabel: !!it.hideLabel,
         buttonColor: hexOrNull(it.buttonColor), lightColor: hexOrNull(it.lightColor), lit: lightState(lights?.[it.index]),
         left: it.x * scale, top: it.y * scale, width: it.w * scale, height: it.h * scale, rotation: it.rotation ?? 0,
-        pct: analogPct(values ? values[it.index] : s?.analogValues?.[it.index]),
-        turn: turnOf(it.kind, turned?.[it.index], (values ? values[it.index] : s?.analogValues?.[it.index]) ?? 0),
+        pct: analogPct(at(it.index)),
+        turn: turnOf(it.kind, turned?.[it.index], at(it.index) ?? 0),
         litLeds: litLeds(s?.outputLevels?.[it.index] ?? 0, ledCount(it.ringLeds)),
         leds: ringLayout(ledCount(it.ringLeds)),
         meterSegments: it.kind === 'meter' ? meterSegments(it.segments ?? 8, s?.outputLevels?.[it.index] ?? values?.[it.index] ?? 0) : [],
@@ -604,6 +624,105 @@ export class TemplateDeviceComponent {
       };
     });
   });
+
+  // ── a virtual device, used with the mouse ─────────────────────────────
+
+  private readonly use = inject(VirtualInputService);
+  /** The control in the mouse's hand. */
+  readonly held = signal<{ index: number } | null>(null);
+  /** Where controls the mouse moved stand, by index, until the device's own position has caught up. */
+  private readonly here = signal<Record<number, number>>({});
+  private readonly settling = new Map<number, ReturnType<typeof setTimeout>>();
+  private readonly notches = new Notches();
+  private gesture: { it: ItemVM; from: Drag; start: number; travel: number; steps: number; moved: boolean } | null = null;
+
+  startUse(it: ItemVM, event: PointerEvent): void {
+    if (!this.using() || event.button !== 0 || !it.clickKind || it.clickKind === 'output' || this.gesture) return;
+    const el = event.currentTarget as HTMLElement;
+    el.setPointerCapture(event.pointerId);
+    const travel = it.kind === 'fader' ? it.height * shownScale(el.getBoundingClientRect().width, it.width, it.height, it.rotation) : KNOB_TRAVEL;
+    this.gesture = { it, from: { x: event.clientX, y: event.clientY }, start: this.standsAt(it.index), travel, steps: 0, moved: false };
+    this.held.set({ index: it.index });
+    this.use.send(this.serial(), it.index, it.clickKind === 'button' ? 'press' : 'grab');
+  }
+
+  moveUse(event: PointerEvent): void {
+    const g = this.gesture;
+    if (!g || g.it.clickKind === 'button') return;
+    const drag = { x: event.clientX - g.from.x, y: event.clientY - g.from.y };
+    if (!g.moved && Math.hypot(drag.x, drag.y) < CLICK_SLOP) return;
+    g.moved = true;
+    if (endless(g.it.kind)) {
+      const steps = dragSteps(drag);
+      if (steps !== g.steps) this.use.send(this.serial(), g.it.index, 'turn', steps - g.steps);
+      g.steps = steps;
+    } else {
+      this.moveTo(g.it.index, dragValue(g.start, drag, g.travel, g.it.kind === 'fader' ? g.it.rotation : 0));
+    }
+  }
+
+  /** The mouse let go, or its window is gone. A knob that was clicked rather than turned is pressed, when it can be. */
+  endUse(): void {
+    const g = this.gesture;
+    if (!g) return;
+    this.gesture = null;
+    this.held.set(null);
+    this.use.send(this.serial(), g.it.index, g.it.clickKind === 'button' ? 'release' : 'letGo');
+    if (g.it.clickKind === 'dial' && !g.moved) this.tap(g.it);
+  }
+
+  scroll(it: ItemVM, event: WheelEvent): void {
+    if (!this.using() || !it.clickKind || it.clickKind === 'output' || it.clickKind === 'button') return;
+    event.preventDefault();
+    const notch = this.notches.of(event);
+    if (notch) this.step(it, notch);
+  }
+
+  keyUse(it: ItemVM, event: KeyboardEvent): void {
+    if (!this.using() || !it.clickKind || it.clickKind === 'output') return;
+    const way = event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 1 : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? -1 : 0;
+    const press = event.key === 'Enter' || event.key === ' ';
+    if (!press && !(way && it.clickKind !== 'button')) return;
+    event.preventDefault();
+    if (way) this.step(it, way);
+    else if (!event.repeat) this.tap(it);
+  }
+
+  private tap(it: ItemVM): void {
+    if (it.clickKind !== 'button' && !this.pressable(it.index)) return;
+    this.use.send(this.serial(), it.index, 'press');
+    this.use.send(this.serial(), it.index, 'release');
+  }
+
+  private pressable(index: number): boolean {
+    return !!this.caps.descriptor()?.analogInputs.find(a => a.index === index)?.hasButton;
+  }
+
+  private step(it: ItemVM, way: number): void {
+    if (endless(it.kind)) this.use.send(this.serial(), it.index, 'turn', way);
+    else this.moveTo(it.index, Math.max(0, Math.min(255, this.standsAt(it.index) + way * SCROLL_STEP)));
+  }
+
+  private standsAt(index: number): number {
+    return this.here()[index] ?? this.snap()?.analogValues?.[index] ?? 0;
+  }
+
+  private moveTo(index: number, value: number): void {
+    clearTimeout(this.settling.get(index));
+    this.settling.set(index, setTimeout(() => this.settled(index), SETTLE_MS));
+    if (this.standsAt(index) === value) return;
+    this.here.update(h => ({ ...h, [index]: value }));
+    this.use.send(this.serial(), index, 'move', value);
+  }
+
+  /** The device's own position shows again, unless the mouse still has the control. */
+  private settled(index: number): void {
+    if (this.gesture?.it.index === index) {
+      this.settling.set(index, setTimeout(() => this.settled(index), SETTLE_MS));
+      return;
+    }
+    this.here.update(({ [index]: _, ...rest }) => rest);
+  }
 
   /**
    * A label's font size at the drawing's base scale: as large as fits the button, 6–12 px. A glyph of the mono font is
@@ -630,10 +749,18 @@ export class TemplateDeviceComponent {
       if (it.vis !== 'na') this.toggle.emit('control:' + it.index);
       return;
     }
-    if (!it.clickKind) return;
+    if (!it.clickKind || (this.using() && !contextClicked)) return;
     if (contextClicked) event.preventDefault();
     this.controlClick.emit({ kind: it.clickKind, index: it.index, contextClicked, event });
   }
+}
+
+/** How long a control stays drawn where the mouse put it, for the device's own position to catch up. */
+const SETTLE_MS = 500;
+
+/** Whether a control turns without ends, by steps. */
+function endless(kind: string): boolean {
+  return kind === 'encoder' || kind === 'wheel';
 }
 
 /** Whether the music visualizer can show on a control: a light, a meter, or a ring (never a fader or a display). */

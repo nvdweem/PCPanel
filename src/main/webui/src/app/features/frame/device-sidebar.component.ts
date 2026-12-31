@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, effect, untracked, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { DeviceStateService } from '../../services/device-state.service';
+import { isVirtual } from '../../services/virtual-devices';
 import { SelectedDeviceService } from '../../services/selected-device.service';
 import { SettingsService } from '../../services/settings.service';
 import { AgentService } from '../../services/agent.service';
@@ -234,6 +235,7 @@ export class DeviceSidebarComponent implements OnDestroy {
   /** The row's second line: the device's type, or what is going on with it. */
   typeLine(d: DeviceSnapshotDto): string {
     if (this.midiStatus.status()[d.serial]?.disconnected) return 'Disconnected';
+    if (isVirtual(d.serial)) return 'Virtual device';
     return this.typeLabel(d) + (d.connected ? '' : ' · not connected');
   }
 

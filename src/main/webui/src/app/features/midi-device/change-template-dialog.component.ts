@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { MidiDeviceDto, MidiTemplateInfoDto } from '../../models/generated/backend.types';
 import { DeviceService } from '../../services/device.service';
 import { ModalComponent, SelectComponent, ToastService } from '../../ui';
+import { isVirtual } from '../../services/virtual-devices';
 import { MidiStatusService } from './midi-status.service';
 import { midiTemplateOptions, NEW_TEMPLATE } from './midi-templates';
 
@@ -71,7 +72,7 @@ export class ChangeTemplateDialogComponent {
         this.saving.set(false);
         this.statuses.refresh();
         this.dismiss.emit();
-        if (fresh) this.router.navigate(['/midi/templates', info.id], { queryParams: { device: this.serial(), learn: 1 } });
+        if (fresh) this.router.navigate(['/midi/templates', info.id], { queryParams: { device: this.serial(), ...(isVirtual(this.serial()) ? {} : { learn: 1 }) } });
       },
       error: () => {
         this.saving.set(false);

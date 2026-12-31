@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { CdkOverlayOrigin, ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { Router } from '@angular/router';
 import { DeviceSnapshotDto, MidiTemplateInfoDto } from '../../models/generated/backend.types';
+import { isVirtual } from '../../services/virtual-devices';
 import { DeviceService } from '../../services/device.service';
 import { ConfirmService, IconComponent, ToastService } from '../../ui';
 import { ChangeTemplateDialogComponent } from './change-template-dialog.component';
@@ -40,7 +41,8 @@ import { MidiStatusService } from './midi-status.service';
           </button>
         </div>
         <div class="sep"></div>
-        @if (disconnected()) {
+        @if (virtual()) {
+        } @else if (disconnected()) {
           <button type="button" class="opt" role="menuitem" (click)="setConnected(true)">
             <span class="ico"><pc-icon name="plug-zap" [size]="15" [strokeWidth]="1.8"></pc-icon></span><span class="opt-label">Connect</span>
           </button>
@@ -114,6 +116,8 @@ export class DeviceGearComponent {
   ];
 
   private readonly status = computed(() => this.statuses.status()[this.device().serial]);
+  /** A virtual device has no connection to manage. */
+  readonly virtual = computed(() => isVirtual(this.device().serial));
   readonly disconnected = computed(() => !!this.status()?.disconnected);
   readonly templateId = computed(() => this.status()?.templateId ?? null);
   readonly templateName = computed(() => {

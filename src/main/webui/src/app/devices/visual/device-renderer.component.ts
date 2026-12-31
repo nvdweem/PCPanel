@@ -26,7 +26,7 @@ import { ControlClick } from './control-click';
       <pc-template-device [serial]="serial()" [showLabels]="showLabels()" [flat]="flat()" [faderHeight]="faderHeight()"
                           [selectedKind]="selectedKind()" [selectedIndex]="selectedIndex()"
                           [showDots]="showChips()" [highlightIndex]="highlightIndex()" (hover)="hover.emit($event)"
-                          [picks]="picks()" (toggle)="toggle.emit($event)" [width]="width()"
+                          [picks]="picks()" (toggle)="toggle.emit($event)" [width]="width()" [using]="using()"
                           (controlClick)="controlClick.emit($event)"></pc-template-device>
     } @else {
       <pc-generic-device [serial]="serial()" [showLabels]="showLabels()" [flat]="flat()"
@@ -60,6 +60,9 @@ export class DeviceRendererComponent {
   readonly toggle = output<string>();
   /** A template device's width in pixels; null sizes it by {@link faderHeight}. */
   readonly width = input<number | null>(null);
+
+  /** A virtual device used with the mouse, instead of its controls being opened. */
+  readonly using = input<boolean>(false);
 
   private readonly caps = this.capsService.forSerial(this.serial);
   readonly isPcPanel = this.caps.isPcPanel;

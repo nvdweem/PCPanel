@@ -13,12 +13,13 @@ import { MidiDeviceDto, MidiTemplateInfoDto, SerialPortDto } from '../../models/
 const BAUD_OPTIONS: SelectOption<number>[] = [9600, 19200, 38400, 57600, 115200]
   .map(b => ({ value: b, label: String(b) }));
 
-type SerialKind = 'maple' | 'deej' | 'midi';
+type SerialKind = 'maple' | 'deej' | 'midi' | 'virtual';
 
 const KIND_OPTIONS: SegmentOption<SerialKind>[] = [
   { value: 'maple', label: 'PCPanel Maple' },
   { value: 'deej', label: 'Deej' },
   { value: 'midi', label: 'MIDI' },
+  { value: 'virtual', label: 'Virtual' },
 ];
 
 const NOISE_OPTIONS: SegmentOption<string>[] = [
@@ -29,7 +30,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
 
 /**
  * Modal for adding a serial device by hand: a PCPanel Maple (port and name) or a Deej
- * mixer (port, baud rate, noise reduction and name). The device shows up in the list
+ * mixer (port, baud rate, noise reduction and name); a MIDI device; or a virtual one (a template and a name). The device shows up in the list
  * via the WebSocket connect event once it reports.
  */
 @Component({
@@ -39,8 +40,12 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
   template: `
     <pc-modal [open]="open()" heading="Add a device" [width]="380" (dismiss)="close()">
       <div class="add-body">
-        <p class="lead">Connect the device over USB, then pick it below. The PCPanel Mini,
-          Pro and RGB are detected automatically.</p>
+        @if (kind() === 'virtual') {
+          <p class="lead">A controller on your screen. Give its controls actions, then use them with the mouse.</p>
+        } @else {
+          <p class="lead">Connect the device over USB, then pick it below. The PCPanel Mini,
+            Pro and RGB are detected automatically.</p>
+        }
 
         <label class="field">
           <span class="field-label">Device</span>
@@ -74,6 +79,11 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
           <label class="field">
             <span class="field-label">Template</span>
             <pc-select [block]="true" [options]="templateOptions()" [(value)]="templateId" [panelWidth]="400"></pc-select>
+          </label>
+        } @else if (kind() === 'virtual') {
+          <label class="field">
+            <span class="field-label">Template</span>
+            <pc-select [block]="true" [options]="virtualTemplates()" [(value)]="virtualTemplate" [panelWidth]="400"></pc-select>
           </label>
         } @else {
         <label class="field">
@@ -110,24 +120,27 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
           </label>
         }
 
+        }
+
+        @if (kind() !== 'midi') {
         <label class="field">
           <span class="field-label">Name <span class="opt">(optional)</span></span>
-          <input class="pc-input" [placeholder]="kind() === 'maple' ? 'e.g. Desk Maple' : 'e.g. Deej Mixer'" [value]="name()"
+          <input class="pc-input" [placeholder]="namePlaceholder()" [value]="name()"
                  (input)="name.set($any($event.target).value)">
         </label>
         }
 
         <div class="actions">
           <button class="pc-btn ghost" (click)="close()">Cancel</button>
-          @if (kind() === 'midi') {
+          @if (kind() === 'midi' || kind() === 'virtual') {
             <!-- A new template is made in the editor; an existing one is ready to use. -->
             @if (newTemplate()) {
-              <button class="pc-btn primary" [disabled]="!midiId() || saving()" (click)="addMidi('edit')">
+              <button class="pc-btn primary" [disabled]="!canAdd() || saving()" (click)="addWithTemplate('edit')">
                 @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> } Add and edit
               </button>
             } @else {
-              <pc-split-button label="Add" [more]="['Add and edit']" moreLabel="More ways to add" [disabled]="!midiId() || saving()"
-                               (run)="addMidi('add')" (pick)="addMidi('edit')">
+              <pc-split-button label="Add" [more]="['Add and edit']" moreLabel="More ways to add" [disabled]="!canAdd() || saving()"
+                               (run)="addWithTemplate('add')" (pick)="addWithTemplate('edit')">
                 @if (saving()) { <pc-spinner [size]="13" [thickness]="2"></pc-spinner> }
               </pc-split-button>
             }
@@ -184,7 +197,11 @@ export class AddDeviceModalComponent {
   readonly loadingMidi = signal(false);
   readonly midiId = signal<string | undefined>(undefined);
   readonly templateId = signal<string | undefined>(NEW_TEMPLATE);
-  readonly newTemplate = computed(() => this.templateId() === NEW_TEMPLATE);
+  readonly virtualTemplate = signal<string | undefined>(NEW_TEMPLATE);
+  readonly virtualTemplates = computed<SelectOption[]>(() => midiTemplateOptions(this.midiTemplates(), undefined));
+  readonly newTemplate = computed(() => (this.kind() === 'virtual' ? this.virtualTemplate() : this.templateId()) === NEW_TEMPLATE);
+  readonly canAdd = computed(() => this.kind() === 'virtual' || !!this.midiId());
+  readonly namePlaceholder = computed(() => this.kind() === 'maple' ? 'e.g. Desk Maple' : this.kind() === 'virtual' ? 'e.g. On-screen mixer' : 'e.g. Deej Mixer');
   private readonly statuses = inject(MidiStatusService);
   private readonly facade = inject(SelectedDeviceService);
 
@@ -265,6 +282,33 @@ export class AddDeviceModalComponent {
         this.saving.set(false);
         this.toast.show('Device added', { kind: 'success' });
         this.close();
+      },
+      error: () => {
+        this.saving.set(false);
+        this.toast.show('Could not add device', { kind: 'error' });
+      },
+    });
+  }
+
+  addWithTemplate(then: 'add' | 'edit'): void {
+    if (this.kind() === 'virtual') this.addVirtual(then);
+    else this.addMidi(then);
+  }
+
+  /** Adds a virtual device: "add" shows it on Home, "edit" opens its template in the editor. */
+  private addVirtual(then: 'add' | 'edit'): void {
+    if (this.saving()) return;
+    this.saving.set(true);
+    const template = this.newTemplate() ? null : this.virtualTemplate() ?? null;
+    this.deviceService.addVirtualDevice(this.name().trim() || undefined, template).subscribe({
+      next: added => {
+        this.saving.set(false);
+        this.name.set('');
+        this.statuses.refresh();
+        this.facade.select(added.id);
+        this.close();
+        if (then === 'edit') this.router.navigate(['/midi/templates', added.templateId], { queryParams: { device: added.id } });
+        else this.router.navigate(['/']);
       },
       error: () => {
         this.saving.set(false);

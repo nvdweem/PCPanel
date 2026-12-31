@@ -65,6 +65,8 @@ export interface ControlJson {
   input?: InputBinding;
   /** What pressing a knob, encoder or wheel sends: its press actions run, as a PCPanel knob's do. */
   push?: InputBinding;
+  /** A knob, encoder or wheel that can be pressed, also without a `push` that says what it sends. */
+  pressable?: boolean;
   outputs: OutputJson[];
   rect: RectJson;
   /** An icon the device's picture shows instead of the label. */

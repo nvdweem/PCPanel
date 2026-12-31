@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, MidiDeviceDto, MidiDeviceStatusDto, MidiTemplateInfoDto, OutputSetting, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto } from '../models/generated/backend.types';
+import { AddDeejDeviceDto, AddMapleDeviceDto, Commands, MidiDeviceDto, MidiDeviceStatusDto, MidiTemplateInfoDto, OutputSetting, ControlAssignmentsUpdateDto, DeviceDto, KnobSetting, LightingConfig, ProfileDto, ProfileSettingsDto, SerialPortDto, VirtualDeviceDto } from '../models/generated/backend.types';
 
 /**
  * Percent-encodes one URL path segment. Profile names are user-chosen free text, and the browser
@@ -45,6 +45,11 @@ export class DeviceService {
   /** Adds a MIDI device with template {@code templateId}, or a new, empty one when null; resolves to the template it runs. */
   addMidiDevice(id: string, templateId: string | null): Observable<MidiTemplateInfoDto> {
     return this.http.post<MidiTemplateInfoDto>(`/api/midi/devices/${seg(id)}/add`, { templateId });
+  }
+
+  /** Adds a virtual device with template {@code templateId}, or a new, empty one when null. */
+  addVirtualDevice(name: string | undefined, templateId: string | null): Observable<VirtualDeviceDto> {
+    return this.http.post<VirtualDeviceDto>('/api/midi/virtual', { name, templateId });
   }
 
   removeMidiDevice(id: string): Observable<void> {

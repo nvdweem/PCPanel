@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EMPTY, catchError, firstValueFrom, forkJoin, interval, of, switchMap } from 'rxjs';
+import { EMPTY, catchError, firstValueFrom, forkJoin, interval, map, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InputBinding, InputType, LearnedSourceDto, MidiDeviceDto, MidiTemplateInfoDto, RelativeEncoding } from '../../models/generated/backend.types';
+import { isVirtual } from '../../services/virtual-devices';
 import { DeviceService } from '../../services/device.service';
 import { MidiTemplateService } from '../../services/midi-template.service';
 import { refusal, SetupService } from '../../services/setup.service';
@@ -106,6 +107,8 @@ export class TemplateBuilderComponent {
 
   readonly devices = signal<MidiDeviceDto[]>([]);
   readonly device = signal<string | null>(null);
+  /** Opened from a virtual device, which runs its controls by their kind and has no messages to learn or test. */
+  readonly virtual = computed(() => isVirtual(this.device()));
   readonly deviceOptions = computed<SelectOption[]>(() => this.devices().map(d => ({ value: d.id, label: d.name })));
   readonly learning = signal(false);
   readonly learned = signal<LearnedSourceDto[]>([]);
@@ -160,8 +163,8 @@ export class TemplateBuilderComponent {
           controlId: c.id, kind: c.kind, index: i, x: c.rect.x, y: c.rect.y, w: c.rect.w, h: c.rect.h, rotation: c.rect.rotation,
           label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor, inLight: c.inLight,
           ringLeds: c.ringLeds, segments: c.segments, switchesTo: c.switchesTo, worksIn: c.worksIn,
-          silent: !outputOnly(c.kind) && !c.input && !c.push,
-          steps: !!c.input?.encoding,
+          silent: !outputOnly(c.kind) && !this.virtual() && !c.input && !c.push,
+          steps: c.kind === 'encoder' || c.kind === 'wheel' || !!c.input?.encoding,
         })),
         decorations: (t.layout.decorations ?? []).map((d, i) => ({
           kind: d.kind, index: i, x: d.rect.x, y: d.rect.y, w: d.rect.w, h: d.rect.h, rotation: d.rect.rotation,
@@ -169,7 +172,7 @@ export class TemplateBuilderComponent {
         })),
       },
       pictures: (t.layout.decorations ?? []).map(d => d.kind === 'image' ? pictureUrl(d.image) : null),
-      rings: t.controls.flatMap((c, i) => (c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel') && showsLevel(c) ? [i] : []),
+      rings: t.controls.flatMap((c, i) => (c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel') && (this.virtual() || showsLevel(c)) ? [i] : []),
       values,
       lights: Object.fromEntries(t.controls.flatMap((c, i) => c.id === this.testLit() ? [[i, 'on']] : [])),
     };
@@ -511,6 +514,7 @@ export class TemplateBuilderComponent {
       c.kind = kind as ControlKind;
       if (isRound(c.kind)) c.rect.w = c.rect.h = Math.min(c.rect.w, c.rect.h);
       if (outputOnly(c.kind)) c.input = undefined;
+      if (!this.pressable(c)) c.pressable = undefined;
       if (!screenColors(c)) c.inLight = undefined;
     });
   }
@@ -1234,7 +1238,7 @@ export class TemplateBuilderComponent {
       const knob = t.controls.find(c => c.id === knobId);
       if (!knob?.push) return;
       const push = knob.push;
-      knob.push = undefined;
+      knob.push = knob.pressable = undefined;
       id = addLearned(t, 'button', { type: push.type, channel: push.channel, number: push.number });
       const shown = this.shownFunction();
       if (shown !== NORMAL_FUNCTION) t.controls[t.controls.length - 1].worksIn = shown;
@@ -1245,6 +1249,13 @@ export class TemplateBuilderComponent {
   readonly pushTypes: SelectOption[] = [
     { value: '', label: 'Nothing' }, { value: 'note', label: 'Note' }, { value: 'ccButton', label: 'Button CC' },
   ];
+
+  setPressable(on: boolean): void {
+    this.editSelected(c => {
+      c.pressable = on || undefined;
+      if (!on) c.push = undefined;
+    });
+  }
 
   setPush(key: 'type' | 'channel' | 'number', value: string): void {
     this.editSelected(c => {
@@ -1319,8 +1330,9 @@ export class TemplateBuilderComponent {
     const copy: TemplateJson = { ...structuredClone(this.template()), id: crypto.randomUUID(), name: `${this.template().name} copy` };
     this.templates.save(copy).subscribe({
       next: info => {
-        const moving = fromBuiltIn && original ? this.devices().filter(d => d.templateId === original) : [];
-        (moving.length ? forkJoin(moving.map(d => this.devicesApi.setMidiTemplate(d.id, info.id))) : of([])).subscribe({
+        const moving = !fromBuiltIn || !original ? of([] as string[]) : this.devicesApi.midiStatus().pipe(
+          map(status => [...this.devices().map(d => d.id), ...Object.keys(status).filter(isVirtual)].filter(d => status[d]?.templateId === original)));
+        moving.pipe(switchMap(ids => ids.length ? forkJoin(ids.map(d => this.devicesApi.setMidiTemplate(d, info.id))) : of([]))).subscribe({
           error: () => this.toast.show('The device could not be moved to the copy', { kind: 'error' }),
         });
         this.template.set(copy);

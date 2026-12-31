@@ -198,6 +198,7 @@ export class DeviceStateService implements OnDestroy {
       case 'device_disconnected':
       case 'device_removed':
       case 'knob_rotate':
+      case 'control_position':
       case 'button_press':
       case 'device_renamed':
       case 'profile_switched':
@@ -332,6 +333,14 @@ export class DeviceStateService implements OnDestroy {
           this.turned.update(t => ({ ...t, [event.serial]: { ...t[event.serial], [event.knob]: (t[event.serial]?.[event.knob] ?? 0) + ticks } }));
         }
         return true;
+      case 'control_position': // nobody moved it, so it isn't followed as an input
+        this._devices.update(patch(event.serial, d => {
+          const analogValues = [...d.analogValues];
+          analogValues[event.index] = event.value;
+          return { ...d, analogValues };
+        }));
+        return true;
+
       case 'control_setting_changed':
         this._devices.update(patch(event.serial, d => ({
           ...d,
