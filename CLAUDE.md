@@ -263,6 +263,10 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     `deletevalue` entry enforces the selection — so a silent update seeded from a stale memory would
     de-register autostart. `startup` is `checkablealone` and `startup\admin` `dontinheritcheck`, so the two
     boxes toggle independently (a parent task is otherwise only selectable through its children).
+    **The task's name alone says nothing:** any program can make a task `PCPanel` without administrator rights, for the very exe of an
+    install under Program Files. It can't make one with highest privileges, nor one for the logon of any user, so `AdminStartupRegistered` asks for
+    both and for this install's exe before it selects `startup\admin`. A task without highest privileges is left alone, whatever account
+    made it (an elevated Setup sees every account's), counts for nothing in `SettleAdminTask`, and is deleted first when the user does choose administrator startup.
     **Administrator startup only exists for an all-users install under Program Files:** the elevated scheduled
     task (`/RL HIGHEST`) must never start a file an unelevated program can replace, or any program of the user
     is administrator at the next logon. `PrivilegesRequiredOverridesAllowed=dialog` offers both kinds of install,

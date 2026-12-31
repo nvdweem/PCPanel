@@ -165,6 +165,7 @@ const
   // WM_CLOSE message we post to it. Keep the class name in sync with TrayServiceWin.WINDOW_CLASS.
   TrayWindowClass = 'PCPanelTrayWindow';
   WM_CLOSE = $0010;
+  TASK_RUNLEVEL_HIGHEST = 1; // of the Task Scheduler's COM interface
 
 var
   // The scheduled task exists and stays, although this install did not ask for it (see SettleAdminTask).
@@ -268,34 +269,73 @@ begin
     ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
-// The executable our scheduled task starts, or '' when that can't be read. Through the Task Scheduler's
-// COM interface, because schtasks.exe answers in the console's code page, which loses some user names.
-function StartupTaskTarget: String;
+// What the scheduled task of our name starts, whether with highest privileges, and whether whenever anyone
+// signs in. False when it can't be read. Through the Task Scheduler's COM interface, because schtasks.exe
+// answers in the language of Windows and in the console's code page, which loses some user names.
+function ReadStartupTask(var Target: String; var Highest, AtEveryLogon: Boolean): Boolean;
 var
-  Service, Folder, Task, Definition, Actions, Action: Variant;
+  Service, Folder, Task, Definition, Principal, Actions, Action: Variant;
+  Xml: String;
+  Start: Integer;
 begin
-  Result := '';
+  Target := '';
+  Highest := False;
+  AtEveryLogon := False;
+  Result := False;
   try
     Service := CreateOleObject('Schedule.Service');
     Service.Connect();
     Folder := Service.GetFolder('\');
     Task := Folder.GetTask(StartupTaskName);
     Definition := Task.Definition;
+    Principal := Definition.Principal;
+    Highest := Principal.RunLevel = TASK_RUNLEVEL_HIGHEST;
+    // From its XML, as a trigger's kind is the property Type, a word this language doesn't take as a name.
+    Xml := Definition.XmlText;
+    Start := Pos('<LogonTrigger>', Xml);
+    if Start > 0 then
+    begin
+      Xml := Copy(Xml, Start, Pos('</LogonTrigger>', Xml) - Start);
+      AtEveryLogon := Pos('<UserId>', Xml) = 0;
+    end;
     Actions := Definition.Actions;
     Action := Actions.Item(1);
-    Result := Action.Path;
-    Result := RemoveQuotes(Trim(Result));
+    Target := Action.Path;
+    Target := RemoveQuotes(Trim(Target));
+    Result := True;
   except
-    Log('The target of the startup task could not be read: ' + GetExceptionMessage);
+    Log('The startup task could not be read: ' + GetExceptionMessage);
   end;
 end;
 
-// The scheduled task exists and starts a file outside Program Files, so any program of this user can
-// have its own code started as administrator by replacing that file. An unreadable target counts too.
+// The executable the scheduled task starts, or '' when that can't be read.
+function StartupTaskTarget: String;
+var
+  Highest, AtEveryLogon: Boolean;
+begin
+  if not ReadStartupTask(Result, Highest, AtEveryLogon) then
+    Result := '';
+end;
+
+// The scheduled task starts something as administrator; an unreadable one counts too. Every program can make
+// a task of our name without administrator rights, but not one with highest privileges. Such a task is not
+// ours: it is left alone, and says nothing about how PCPanel starts.
+function ElevatedStartupTaskExists: Boolean;
+var
+  Target: String;
+  Highest, AtEveryLogon: Boolean;
+begin
+  Result := StartupTaskExists and (not ReadStartupTask(Target, Highest, AtEveryLogon) or Highest);
+end;
+
+// The scheduled task starts a file outside Program Files as administrator, so any program of this user can
+// have its own code started that way by replacing that file. An unreadable target counts too.
 function UnsafeStartupTaskExists: Boolean;
 begin
-  Result := StartupTaskExists and not IsUnderProgramFiles(StartupTaskTarget);
+  Result := ElevatedStartupTaskExists and not IsUnderProgramFiles(StartupTaskTarget);
 end;
+
+procedure RemoveAdminStartupTask; forward;
 
 // Create an "on logon" scheduled task that runs the app with highest privileges. Only an all-users
 // install gets here, which already runs elevated. The /tr value is quoted and the inner quotes escaped
@@ -305,6 +345,9 @@ var
   ResultCode: Integer;
   Params: string;
 begin
+  // A task that is there already can be another program's, which would keep its rights to change it.
+  if StartupTaskExists then
+    RemoveAdminStartupTask;
   Params := '/Create /TN "' + StartupTaskName + '" /TR "\"' + ExpandConstant('{app}\{#MyAppExeName}') +
             '\" quiet" /SC ONLOGON /RL HIGHEST /F';
   if (not Exec(ExpandConstant('{sys}\schtasks.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
@@ -337,7 +380,7 @@ end;
 procedure SettleAdminTask;
 begin
   AdminTaskLeft := False;
-  if not StartupTaskExists then
+  if not ElevatedStartupTaskExists then
     Exit;
   if UnsafeStartupTaskExists or (IsAdminInstallMode and not WantsAdminStartup) then
   begin
@@ -350,7 +393,7 @@ begin
                          'You can correct this in PCPanel, under Settings, General.', mbError, MB_OK, IDOK);
     end;
   end;
-  AdminTaskLeft := StartupTaskExists;
+  AdminTaskLeft := ElevatedStartupTaskExists;
 end;
 
 // This all-users install would end up next to a per-user one, with two apps and two uninstall entries.
@@ -460,6 +503,26 @@ begin
   Result := (ExpandConstant('{param:TASKS|}') <> '') or (ExpandConstant('{param:MERGETASKS|}') <> '');
 end;
 
+// The scheduled task is the one CreateAdminStartupTask makes: for this install, or for the per-user one it
+// replaces. Only then has someone with administrator rights chosen to start PCPanel that way.
+function AdminStartupRegistered: Boolean;
+var
+  Target, PerUserFolder: String;
+  Highest, AtEveryLogon: Boolean;
+begin
+  Result := False;
+  if not StartupTaskExists or not ReadStartupTask(Target, Highest, AtEveryLogon) then
+    Exit;
+  if Highest and AtEveryLogon then
+  begin
+    Result := CompareText(Target, AddBackslash(WizardDirValue) + '{#MyAppExeName}') = 0;
+    if not Result and ReplacesPerUserInstall and RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', PerUserFolder) then
+      Result := CompareText(Target, AddBackslash(PerUserFolder) + '{#MyAppExeName}') = 0;
+  end;
+  if not Result then
+    Log('The scheduled task ' + StartupTaskName + ' is not the administrator startup of this install: ' + Target);
+end;
+
 // On an upgrade the startup options start out as what is actually registered on this machine: the
 // elevated scheduled task, the HKCU\Run value, or neither. Inno's own starting point is the task
 // selection it remembered from the previous install, which can disagree with the registration (an
@@ -472,7 +535,7 @@ end;
 // just "startup" selected, and the HKCU\Run value takes over once SettleAdminTask removed the task.
 procedure SeedStartupTasksFromMachine;
 begin
-  if StartupTaskExists then
+  if AdminStartupRegistered then
     WizardSelectTasks('startup,startup\admin')
   else if RunKeyAutostartExists then
     WizardSelectTasks('startup,!startup\admin')

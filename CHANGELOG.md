@@ -200,6 +200,7 @@ With **banks** a control has several sets of actions, and one button switches be
 
 - A page from another program's web server on your computer can no longer control PCPanel. PCPanel now opens at `127.0.0.1`; bookmarks to `localhost` keep working.
 - Updates on Windows and of the AppImage are only installed when PCPanel signed them.
+- (Windows) An update only keeps PCPanel starting as administrator when you chose that in the installer. Another program can't switch it on.
 - Bug reports and logs leave out passwords and keys from your actions, shorten serial numbers and leave out the arguments of commands.
 - (Linux, macOS) PCPanel's settings folder can only be opened by your own account.
 - What a template puts into a **Run command** reaches the program as text: it cannot add arguments or start other commands. For a batch file, characters such as `&` and `%` are left out of it, as a batch file would act on them.
