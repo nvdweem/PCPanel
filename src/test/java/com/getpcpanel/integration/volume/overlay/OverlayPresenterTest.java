@@ -214,7 +214,7 @@ class OverlayPresenterTest {
     @Test
     void theMapGoesOnceItsTimeIsUp() throws InterruptedException {
         events.clear();
-        new OverlayPresenter(List.of(new Surface("only")), Duration.ofDays(1)).showMap(MAP, 1, Duration.ofMillis(50));
+        new OverlayPresenter(List.of(new Surface("only")), Duration.ofDays(1)).showMap(MAP, 1, Duration.ZERO);
         assertEquals("only shows map", nextEvent());
         assertEquals("only hides", nextEvent());
     }

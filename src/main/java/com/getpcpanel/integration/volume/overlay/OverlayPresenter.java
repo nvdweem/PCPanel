@@ -59,10 +59,14 @@ class OverlayPresenter {
     @Nullable private volatile Long movedAt;
 
     /**
-     * @param size  of its usual size
-     * @param until in {@link System#nanoTime()}; null for until it is hidden
+     * @param size    of its usual size
+     * @param visible for how long, from when it is on the screen; null for until it is hidden
+     * @param until   when that is over, in {@link System#nanoTime()}; null while it isn't on the screen yet, or has no end
      */
-    private record StandingMap(ControlMap controls, float size, @Nullable Long until) {
+    private record StandingMap(ControlMap controls, float size, @Nullable Duration visible, @Nullable Long until) {
+        StandingMap started() {
+            return visible == null || until != null ? this : new StandingMap(controls, size, visible, System.nanoTime() + visible.toNanos());
+        }
     }
 
     private record MapPicture(OverlayPicture picture, float scale, int roomWidth, int roomHeight) {
@@ -139,7 +143,7 @@ class OverlayPresenter {
         }
         synchronized (this) {
             next.set(null);
-            map = new StandingMap(controls, size, visible == null ? null : System.nanoTime() + visible.toNanos());
+            map = new StandingMap(controls, size, visible, null);
             movedAt = null;
             mapFirst = true;
         }
@@ -150,7 +154,7 @@ class OverlayPresenter {
     synchronized void updateMap(ControlMap controls) {
         var shown = map;
         if (shown != null) {
-            map = new StandingMap(controls, shown.size, shown.until);
+            map = new StandingMap(controls, shown.size, shown.visible, shown.until);
         }
     }
 
@@ -230,7 +234,13 @@ class OverlayPresenter {
                 }
             }
         } else {
-            showingMap = due;
+            var started = due.started();
+            synchronized (this) {
+                if (map == due) {
+                    map = started;
+                }
+            }
+            showingMap = started;
         }
     }
 
