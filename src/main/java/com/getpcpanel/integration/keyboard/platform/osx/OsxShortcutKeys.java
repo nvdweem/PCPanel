@@ -14,6 +14,7 @@ import javax.annotation.Nullable;
 import com.getpcpanel.integration.keyboard.KeystrokeTokens.Modifier;
 import com.getpcpanel.platform.MacBuild;
 import com.getpcpanel.shortcuts.KeyCombo;
+import com.getpcpanel.shortcuts.ModifierKeys;
 import com.getpcpanel.shortcuts.ShortcutKeys;
 import com.getpcpanel.util.concurrent.AppThreads;
 import com.getpcpanel.util.tray.mac.MacMainThread;
@@ -202,6 +203,11 @@ class OsxShortcutKeys implements ShortcutKeys {
     /** A {@code FourCharCode}. */
     static int code(String text) {
         return text.charAt(0) << 24 | text.charAt(1) << 16 | text.charAt(2) << 8 | text.charAt(3);
+    }
+
+    @Override
+    public ModifierKeys modifierKeys() {
+        return new OsxModifierKeys();
     }
 
     /** macOS drops the hot keys along with the process. */

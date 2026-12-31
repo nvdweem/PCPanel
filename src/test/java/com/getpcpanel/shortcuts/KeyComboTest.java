@@ -26,9 +26,16 @@ class KeyComboTest {
         assertEquals(new KeyCombo(Set.of(Modifier.SHIFT), "F1"), KeyCombo.parse("Shift+F1").orElseThrow());
     }
 
+    @Test
+    void takesModifiersAlone() {
+        var combo = KeyCombo.parse("Ctrl+Win+Alt").orElseThrow();
+        assertEquals(new KeyCombo(Set.of(Modifier.CTRL, Modifier.META, Modifier.ALT), ""), combo);
+        assertTrue(combo.onlyModifiers());
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = { "K", "Shift+K", "Ctrl+Alt", "Ctrl", "Enter", "lock", "Ctrl+scroll_up", "Ctrl+A+B" })
+    @ValueSource(strings = { "K", "Shift+K", "Ctrl", "Ctrl+Ctrl", "Enter", "lock", "Ctrl+scroll_up", "Ctrl+A+B" })
     void refusesWhatCannotBeAShortcut(String keys) {
         assertTrue(KeyCombo.parse(keys).isEmpty());
     }

@@ -63,6 +63,7 @@ public class GlobalShortcutService implements ShortcutKeys.Listener {
     private record Held(String serial, KeyCombo combo, @Nullable Commands released, boolean captured) {
     }
 
+    @Nullable private ModifierShortcuts modifiers;
     private final Map<String, Held> held = new HashMap<>();
     private Map<String, ShortcutKeys.Wanted> wanted = Map.of();
     private final Map<String, ShortcutStatus> refused = new LinkedHashMap<>();
@@ -98,6 +99,9 @@ public class GlobalShortcutService implements ShortcutKeys.Listener {
 
     @PreDestroy
     void close() {
+        if (modifiers != null) {
+            modifiers.close();
+        }
         if (platform.isResolvable()) {
             platform.get().close();
         }
@@ -113,6 +117,8 @@ public class GlobalShortcutService implements ShortcutKeys.Listener {
                 refused.put(shortcut.id(), ShortcutStatus.INCOMPLETE);
             } else if (!combos.add(combo)) {
                 refused.put(shortcut.id(), ShortcutStatus.DUPLICATE);
+            } else if (combo.onlyModifiers() && modifiers() == null) {
+                refused.put(shortcut.id(), ShortcutStatus.NEEDS_KEY);
             } else {
                 next.put(shortcut.id(), new ShortcutKeys.Wanted(shortcut.id(), combo, name(shortcut)));
             }
@@ -125,8 +131,22 @@ public class GlobalShortcutService implements ShortcutKeys.Listener {
         }
         if (!next.equals(wanted) && platform.isResolvable()) {
             wanted = next;
-            platform.get().apply(List.copyOf(next.values()), this);
+            var onlyModifiers = StreamEx.ofValues(next).partitioningBy(want -> want.combo().onlyModifiers());
+            platform.get().apply(onlyModifiers.get(false), this);
+            if (modifiers != null) {
+                modifiers.apply(onlyModifiers.get(true));
+            }
         }
+    }
+
+    /** Null where shortcuts of only modifiers don't work. */
+    @Nullable
+    private ModifierShortcuts modifiers() {
+        if (modifiers == null && platform.isResolvable()) {
+            var keys = platform.get().modifierKeys();
+            modifiers = keys == null ? null : new ModifierShortcuts(keys, this);
+        }
+        return modifiers;
     }
 
     /** The desktop shows and keeps it, so it holds nothing that can be a password. */
@@ -201,6 +221,9 @@ public class GlobalShortcutService implements ShortcutKeys.Listener {
         if (platform.isResolvable()) {
             platform.get().pause(on);
         }
+        if (modifiers != null) {
+            modifiers.pause(on);
+        }
     }
 
     public void ask() {
@@ -216,8 +239,8 @@ public class GlobalShortcutService implements ShortcutKeys.Listener {
         var keys = platform.get();
         var states = new ArrayList<ShortcutStateDto>();
         refused.forEach((id, status) -> states.add(new ShortcutStateDto(id, status, null)));
-        wanted.keySet().forEach(id -> {
-            var state = keys.state(id);
+        wanted.forEach((id, want) -> {
+            var state = want.combo().onlyModifiers() ? ShortcutKeys.State.ACTIVE : keys.state(id);
             states.add(new ShortcutStateDto(id, state.status(), state.keys()));
         });
         return new ShortcutsDto(keys.desktop(), keys.unavailable(), states);

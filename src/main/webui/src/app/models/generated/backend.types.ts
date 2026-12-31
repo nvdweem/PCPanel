@@ -1904,7 +1904,7 @@ export type OverlayTheme = "PCPANEL" | "LIGHT" | "DARK";
 
 export type RelativeEncoding = "signMagnitude" | "twosComplement" | "binaryOffset";
 
-export type ShortcutStatus = "ACTIVE" | "INCOMPLETE" | "DUPLICATE" | "TAKEN" | "NOT_ALLOWED" | "NO_KEY" | "UNAVAILABLE";
+export type ShortcutStatus = "ACTIVE" | "INCOMPLETE" | "NEEDS_KEY" | "DUPLICATE" | "TAKEN" | "NOT_ALLOWED" | "NO_KEY" | "UNAVAILABLE";
 
 export type SINGLE_KNOB_MODE = "NONE" | "STATIC" | "VOLUME_GRADIENT" | "AUDIO_LEVEL" | "SENSOR";
 

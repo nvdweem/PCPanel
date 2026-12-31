@@ -43,7 +43,7 @@ jobs:
 
       - name: Press shortcuts on the desktop
         if: always()
-        run: ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.shortcuttest=true -Dtest=OsxShortcutDesktopTest
+        run: ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.shortcuttest=true -Dtest='OsxShortcutDesktopTest,OsxModifierKeysDesktopTest'
 
       - name: Show the overlay on the desktop
         if: always()

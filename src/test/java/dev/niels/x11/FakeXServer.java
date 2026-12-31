@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** An X server as far as {@link X11Client} needs one: it lets in who has the key, and keeps the requests it gets. */
@@ -89,6 +90,11 @@ final class FakeXServer implements AutoCloseable {
         return X11Client.buffer(8 + body.capacity()).put((byte) 1).put((byte) 0).putShort((short) 11).putShort((short) 0).putShort((short) (body.capacity() / 4)).put(body);
     }
 
+    static final int CONTROL_KEY = 37;
+    /** The modifiers and mouse buttons, as a mask. */
+    volatile int pointerState;
+    volatile Set<Integer> keysDown = Set.of();
+
     private static void depth(ByteBuffer body, int at, int depth, int visual) {
         body.put(at, (byte) depth).putShort(at + 2, (short) 1).putInt(at + 8, visual).put(at + 12, (byte) 4);
     }
@@ -111,6 +117,14 @@ final class FakeXServer implements AutoCloseable {
             send(reply);
         } else if (code == 33 && taken.contains(request.get(10) & 0xFF)) { // GrabKey
             send(X11Client.buffer(32).put(1, (byte) 10).putShort(2, (short) sequence));
+        } else if (code == 119) { // GetModifierMapping
+            send(reply(sequence, 8).put(1, (byte) 1).put(32 + 2, (byte) CONTROL_KEY));
+        } else if (code == 38) { // QueryPointer
+            send(reply(sequence, 0).putShort(24, (short) pointerState));
+        } else if (code == 44) { // QueryKeymap
+            var reply = reply(sequence, 8);
+            keysDown.forEach(keycode -> reply.put(8 + keycode / 8, (byte) (reply.get(8 + keycode / 8) | 1 << keycode % 8)));
+            send(reply);
         } else if (code == 43 || code == XKEYBOARD) {
             send(reply(sequence, 0));
         } else if (code == 16) { // InternAtom, of a name that exists

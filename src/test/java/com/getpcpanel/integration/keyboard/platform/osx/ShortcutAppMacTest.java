@@ -112,6 +112,23 @@ class ShortcutAppMacTest {
         awaitAsked("/down", "/up");
 
         asked.clear();
+        set("Ctrl+Alt");
+        osascript("""
+                tell application "System Events"
+                    key down control
+                    key down option
+                    delay 1
+                    key up option
+                    key up control
+                end tell""");
+        awaitAsked("/down", "/up");
+        asked.clear();
+        press("k", 1);
+        Thread.sleep(1_000);
+        assertEquals(List.of(), asked, "a longer combination ran the shortcut of only its modifiers");
+        set("Ctrl+Alt+J");
+
+        asked.clear();
         request("POST", "/api/system/quit", "");
         assertTrue(app.waitFor(15, TimeUnit.SECONDS), "PCPanel is still running");
         startApp();

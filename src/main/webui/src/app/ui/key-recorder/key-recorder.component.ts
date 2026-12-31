@@ -20,7 +20,8 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
  * <p>Below the recorder a searchable list offers ready-made combos (KEY_SUGGESTIONS): common shortcuts, every
  * function key (F13–F24 are rare on keyboards) and what no key can express: locking the PC and turning the mouse wheel.
  *
- * <p>With [shortcut] it records the keys of a global shortcut instead of keys to press, so without that list.
+ * <p>With [shortcut] it records the keys of a global shortcut instead of keys to press, so without that list. Two or more
+ * modifiers let go without another key are such a shortcut too.
  */
 @Component({
   selector: 'pc-key-recorder',
@@ -36,6 +37,8 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
       <button type="button" class="field" (click)="start()">
         @if (mainKey(); as k) {
           <span class="key">{{ k }}</span>
+        } @else if (shortcut() && mods().length > 1) {
+          <span class="empty">No other key</span>
         } @else {
           <span class="empty">Click to set a key…</span>
         }
@@ -43,7 +46,7 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
         <span class="set">SET</span>
       </button>
     } @else {
-      <button type="button" class="field recording" (keydown)="onKey($event)" (blur)="stop()" autofocus>
+      <button type="button" class="field recording" (keydown)="onKey($event)" (keyup)="onKeyUp($event)" (blur)="stop()" autofocus>
         <span class="rec-dot"></span>
         <span class="rec-text">Recording… press the keys now</span>
       </button>
@@ -94,6 +97,9 @@ export class KeyRecorderComponent {
   readonly modKeys = MOD_ORDER;
   readonly suggestions: SelectOption[] = KEY_SUGGESTIONS.map(s => ({ value: s.value, label: s.label, hint: s.group.toUpperCase() }));
 
+  /** The modifiers that were down together, as long as no other key was. */
+  private together: string[] = [];
+
   private readonly combo = computed(() => parseCombo(this.value()));
 
   /** The modifiers the combo carries, however it spells them. */
@@ -109,6 +115,7 @@ export class KeyRecorderComponent {
   private setRecording(on: boolean): void {
     if (this.recording() === on) return;
     this.recording.set(on);
+    this.together = [];
     this.recordingChange.emit(on);
   }
 
@@ -131,7 +138,12 @@ export class KeyRecorderComponent {
     if (ev.metaKey) mods.push(MOD_LABEL['Meta']);
 
     // Wait for a non-modifier key to finalize the combo.
-    if (MODS.includes(ev.key)) return;
+    if (MODS.includes(ev.key)) {
+      const down = [...new Set([...mods, MOD_LABEL[ev.key]])];
+      if (down.length > this.together.length) this.together = down;
+      return;
+    }
+    this.together = [];
 
     if (this.shortcut()) {
       const key = shortcutKey(ev);
@@ -143,6 +155,13 @@ export class KeyRecorderComponent {
 
     const main = KEY_LABEL[ev.key] ?? (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key);
     this.emit(mods, main);
+    this.stop();
+  }
+
+  onKeyUp(ev: KeyboardEvent): void {
+    if (!this.shortcut() || !MODS.includes(ev.key) || this.together.length < 2) return;
+    ev.preventDefault();
+    this.emit(this.together, '');
     this.stop();
   }
 

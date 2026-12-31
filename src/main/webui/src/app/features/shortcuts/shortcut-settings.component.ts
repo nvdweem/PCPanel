@@ -6,6 +6,7 @@ import { IntegrationDataService } from '../commands/integration-data.service';
 import { safeResource } from '../../services/safe-resource';
 import { TemplateContext } from '../../services/template.service';
 import { IconComponent, IconName, KeyRecorderComponent, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { parseCombo } from '../../ui/key-recorder/key-combo';
 import { COMMAND_BY_TYPE, CommandDef } from '../commands/command-catalog';
 import { CommandFieldsComponent } from '../commands/command-fields.component';
 import { CommandPickerComponent } from '../commands/command-picker.component';
@@ -133,8 +134,11 @@ export class ShortcutSettingsComponent {
   status(shortcut: GlobalShortcut): { text: string; bad: boolean } | null {
     const state = this.states.value()?.states.find(s => s.id === shortcut.id);
     switch (state?.status) {
-      case 'ACTIVE': return state.keys ? { text: `Works with ${state.keys}`, bad: false } : null;
-      case 'INCOMPLETE': return shortcut.keys ? { text: 'Add Ctrl, Alt or Win to a key you also type with', bad: true } : null;
+      case 'ACTIVE': return state.keys ? { text: `Works with ${state.keys}`, bad: false }
+        : parseCombo(shortcut.keys ?? '').key ? null : { text: 'Counts when you let go, or once you hold them for a quarter of a second', bad: false };
+      case 'INCOMPLETE': return !shortcut.keys ? null
+        : { text: parseCombo(shortcut.keys).key ? 'Add Ctrl, Alt or Win to a key you also type with' : 'Add another key, or one more of Ctrl, Shift, Alt and Win', bad: true };
+      case 'NEEDS_KEY': return { text: `Add another key: ${this.states.value()?.desktop} asks for one`, bad: true };
       case 'DUPLICATE': return { text: 'Another shortcut here has these keys', bad: true };
       case 'TAKEN': return { text: 'Another app uses these keys', bad: true };
       case 'NOT_ALLOWED': return { text: 'Not allowed yet', bad: true };

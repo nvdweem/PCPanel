@@ -8,6 +8,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.platform.LinuxBuild;
+import com.getpcpanel.shortcuts.ModifierKeys;
 import com.getpcpanel.shortcuts.ShortcutKeys;
 import com.getpcpanel.util.io.FileUtil;
 
@@ -61,6 +62,12 @@ class LinuxShortcutKeys implements ShortcutKeys {
     @Override
     public String unavailable() {
         return session.unavailable();
+    }
+
+    @Override
+    @Nullable
+    public ModifierKeys modifierKeys() {
+        return session.modifierKeys();
     }
 
     @Override

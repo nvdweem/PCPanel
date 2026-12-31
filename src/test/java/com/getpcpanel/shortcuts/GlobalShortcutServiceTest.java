@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -228,9 +230,32 @@ class GlobalShortcutServiceTest {
         assertEquals(1, keys.applied.size(), "nothing changed");
     }
 
+    @Test
+    void modifiersAloneNeverGoToTheSystemAndNeedAnotherKeyWhereNothingSeesThem() {
+        save(shortcut("a", "Ctrl+Alt", ""), shortcut("b", "Ctrl+Alt+K", ""));
+        assertEquals(List.of("b"), keys.applied.getLast().stream().map(ShortcutKeys.Wanted::id).toList());
+        assertEquals(ShortcutStatus.NEEDS_KEY, sut.states().states().getFirst().status());
+    }
+
+    @Test
+    void modifiersAloneAreLookedAt() {
+        keys.modifiers = mock(ModifierKeys.class);
+        save(shortcut("a", "Ctrl+Alt", ""));
+        assertEquals(List.of(), keys.applied.getLast());
+        assertEquals(List.of(new ShortcutStateDto("a", ShortcutStatus.ACTIVE, null)), sut.states().states());
+        verify(keys.modifiers, timeout(60_000).atLeastOnce()).held();
+        sut.close();
+    }
+
     private static final class FakeKeys implements ShortcutKeys {
         final List<List<Wanted>> applied = new ArrayList<>();
         boolean paused;
+        ModifierKeys modifiers;
+
+        @Override
+        public ModifierKeys modifierKeys() {
+            return modifiers;
+        }
 
         @Override
         public void apply(List<Wanted> wanted, Listener listener) {

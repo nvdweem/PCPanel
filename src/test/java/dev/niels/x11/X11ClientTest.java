@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -53,6 +54,22 @@ class X11ClientTest {
     void triesEachKeyUntilOneFits() throws X11Exception {
         try (var client = connect()) {
             assertTrue(client.isOpen());
+        }
+    }
+
+    @Test
+    void tellsWhatIsHeldAndWhetherAnythingElseIs() throws X11Exception {
+        try (var client = connect()) {
+            var keys = client.keyState();
+            server.pointerState = X11KeyGrabs.CONTROL | X11KeyGrabs.SUPER | 2; // and Caps Lock
+            server.keysDown = Set.of(FakeXServer.CONTROL_KEY);
+            assertEquals(X11KeyGrabs.CONTROL | X11KeyGrabs.SUPER, keys.modifiers());
+            assertFalse(keys.otherDown());
+            server.keysDown = Set.of(FakeXServer.CONTROL_KEY, 45);
+            assertTrue(keys.otherDown());
+            server.keysDown = Set.of();
+            server.pointerState = 0x100;
+            assertTrue(keys.otherDown());
         }
     }
 

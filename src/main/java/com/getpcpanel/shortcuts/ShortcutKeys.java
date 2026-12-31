@@ -33,6 +33,12 @@ public interface ShortcutKeys extends AutoCloseable {
     default void pause(boolean paused) {
     }
 
+    /** What sees Ctrl, Shift, Alt and Win by themselves, for a shortcut of only those, which never comes to {@link #apply}; null where nothing does. */
+    @Nullable
+    default ModifierKeys modifierKeys() {
+        return null;
+    }
+
     /** The name of the desktop that has to be asked, through {@link #ask}, before shortcuts work; null where none has. */
     @Nullable
     default String desktop() {

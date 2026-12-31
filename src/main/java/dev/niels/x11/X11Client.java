@@ -312,6 +312,11 @@ public final class X11Client implements AutoCloseable {
         return new X11KeyGrabs(this, firstKeycode, lastKeycode, listener);
     }
 
+    /** What the keyboard is doing now. */
+    public X11KeyState keyState() throws X11Exception {
+        return new X11KeyState(this);
+    }
+
     /** The first request code of an extension, 0 without it. */
     int extension(String name) throws X11Exception {
         var bytes = name.getBytes(StandardCharsets.ISO_8859_1);

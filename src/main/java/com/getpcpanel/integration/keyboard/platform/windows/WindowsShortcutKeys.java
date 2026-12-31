@@ -16,6 +16,7 @@ import javax.annotation.Nullable;
 import com.getpcpanel.integration.keyboard.KeystrokeTokens.Modifier;
 import com.getpcpanel.platform.WindowsBuild;
 import com.getpcpanel.shortcuts.KeyCombo;
+import com.getpcpanel.shortcuts.ModifierKeys;
 import com.getpcpanel.shortcuts.ShortcutKeys;
 import com.sun.jna.Native;
 import com.sun.jna.NativeLibrary;
@@ -237,6 +238,11 @@ class WindowsShortcutKeys implements ShortcutKeys {
         var scanCode = SCAN_CODES.get(key);
         var here = scanCode == null ? 0 : NativeLibrary.getInstance("user32").getFunction("MapVirtualKeyW").invokeInt(new Object[] { scanCode, SCAN_CODE_TO_KEY });
         return here != 0 ? here : WindowsKeyboard.keyVk(key);
+    }
+
+    @Override
+    public ModifierKeys modifierKeys() {
+        return new WindowsModifierKeys();
     }
 
     @Override

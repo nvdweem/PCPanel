@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.integration.keyboard.KeystrokeTokens.Modifier;
 import com.getpcpanel.shortcuts.KeyCombo;
+import com.getpcpanel.shortcuts.ModifierKeys;
 import com.getpcpanel.shortcuts.ShortcutKeys;
 import com.getpcpanel.util.concurrent.AppThreads;
 
@@ -166,6 +167,11 @@ class X11ShortcutKeys implements ShortcutKeys {
             result.put(String.valueOf(digit), 9 + digit);
         }
         return result;
+    }
+
+    @Override
+    public ModifierKeys modifierKeys() {
+        return new X11ModifierKeys();
     }
 
     @Override

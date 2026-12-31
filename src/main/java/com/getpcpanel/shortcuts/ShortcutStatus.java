@@ -5,6 +5,8 @@ public enum ShortcutStatus {
     ACTIVE,
     /** No keys chosen yet, or keys that can't be a shortcut. */
     INCOMPLETE,
+    /** Only modifiers, where the desktop takes no shortcut without another key. */
+    NEEDS_KEY,
     /** Another shortcut of PCPanel has the same keys. */
     DUPLICATE,
     /** The system or another program has these keys. */
