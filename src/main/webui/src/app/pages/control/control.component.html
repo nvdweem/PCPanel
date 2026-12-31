@@ -289,6 +289,11 @@
       <pc-template-input class="so-name" [placeholder]="placeholder" [context]="f.context"
                          [value]="knob()[f.name] || ''" (valueChange)="setKnob(f.name, $event)"></pc-template-input>
     </div>
+    <div class="so-row">
+      <span class="so-label">Show for</span>
+      <pc-select class="so-time" [block]="true" [options]="overlaySecondsOptions(f.seconds)" [value]="overlaySeconds(f.seconds)"
+                 (valueChange)="setOverlaySeconds(f.seconds, $event)"></pc-select>
+    </div>
   </div>
   <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="oi" [cdkConnectedOverlayOpen]="iconPickerOpen() === f.icon"
                [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"

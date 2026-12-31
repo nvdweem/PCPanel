@@ -339,7 +339,9 @@ command shape, recompile so the frontend contract regenerates — don't edit the
 index or `logo`) and Settings. Home and the control page share `features/frame/AppFrameComponent`: the device
 sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collapsible to an 84 px rail, both kept in
 `localStorage` by `SidebarLayoutService`), the top bar (connection dot, device name, undo/redo) and the bottom bar
-(brightness, `ProfileSelectComponent` with every profile's settings, Settings). There is no separate Lighting or
+(brightness, `ProfileSelectComponent` with every profile's settings, Settings). `HistoryButtonsComponent` also
+takes Ctrl+Z / Ctrl+Y on the page it is on (`historyKey`), except in a text field and while a popup, list or dialog is open; the
+template builder has its own undo. There is no separate Lighting or
 Advanced page: the device's lighting is edited through one `LightingEditor` provided per page (the music
 visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colors). The control
 page's rail holds the LIGHTING row and the device; its main column has an Actions | Color switch (one choice for every
@@ -900,6 +902,15 @@ gesture always ends with its release (push-to-talk), and `CommandDispatcher` run
 half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the
 setting's name: a change of another setting closes the undo step. `OverlayLookMigration` gives an overlay with the look of 2.6 and older, colors
 and shape apart, the current default; a new default needs its predecessor there.
+
+**An app action's output (`ISndCtrl.playsOn`):** the `device` of App volume and App mute is an output's id, blank (or `*`)
+for every output, or `default` (`ISndCtrl.DEFAULT_OUTPUT`), which is resolved to the default output whenever it is used and never
+stored resolved. Everything that asks whether an action is for a session goes through `playsOn`. macOS sets an app's volume on
+every output.
+
+**How long the overlay shows:** `KnobSetting.overlaySeconds` and one per action slot (`turnOverlaySeconds`, …): null falls back from
+the slot to the control and then to `OverlayPresenter.VISIBLE`, 0 shows no overlay (soft-takeover hints and button feedback
+included). An overlay the desktop draws itself (`KdeOsdSurface`) hides by the desktop's own time.
 
 **Undo / backups (`profile/SaveService`):** `SafeFiles.replace` writes the whole file beside the old one and swaps
 them in one step, so a crash never leaves half a file. Every write keeps the previous file text on an in-memory undo stack

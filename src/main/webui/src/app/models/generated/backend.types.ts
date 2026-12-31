@@ -996,19 +996,25 @@ export interface KnobSetting {
     curve?: string;
     dblPressOverlayIcon: string;
     dblPressOverlayName: string;
+    dblPressOverlaySeconds?: number;
     holdOverlayIcon: string;
     holdOverlayName: string;
+    holdOverlaySeconds?: number;
     logarithmic: boolean;
     maxTrim: number;
     minTrim: number;
     overlayIcon: string;
     overlayName: string;
+    overlaySeconds?: number;
     pressOverlayIcon: string;
     pressOverlayName: string;
+    pressOverlaySeconds?: number;
     releaseOverlayIcon: string;
     releaseOverlayName: string;
+    releaseOverlaySeconds?: number;
     turnOverlayIcon: string;
     turnOverlayName: string;
+    turnOverlaySeconds?: number;
 }
 
 export interface LearnedSourceDto {

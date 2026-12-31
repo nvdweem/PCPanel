@@ -10,7 +10,7 @@ import { CommandPickerComponent } from './command-picker.component';
 import { commandIcon } from './command-rows';
 import { commandTitle } from './describe-command';
 import { actionCurve, mappingCurve, TrimRange } from './mapping-curve.util';
-import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
+import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, DEFAULT_OUTPUT, DEFAULT_OUTPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
 import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
 import { appRefLabel } from './app-ref';
@@ -1026,7 +1026,8 @@ export class CommandFieldsComponent {
     const opts = deviceSelectOptions(this.devicesFor(f.filter), current, f.nameKey ? this.val(f.nameKey) : undefined);
     // For commands where a blank device means "use the default device", make that explicitly selectable.
     const microphone = f.defaultInput ? [{ value: DEFAULT_INPUT, label: DEFAULT_INPUT_LABEL }] : [];
-    return f.defaultLabel ? [{ value: '', label: f.defaultLabel }, ...microphone, ...opts] : opts;
+    const output = f.defaultOutput ? [{ value: DEFAULT_OUTPUT, label: DEFAULT_OUTPUT_LABEL }] : [];
+    return f.defaultLabel ? [{ value: '', label: f.defaultLabel }, ...output, ...microphone, ...opts] : opts;
   }
 
   /** Typed text is stored as it is and gets no name: the backend matches it on part of a device name. */

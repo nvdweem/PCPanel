@@ -96,6 +96,14 @@ class OverlayPresenterTest {
     }
 
     @Test
+    void staysAsLongAsTheContentSays() throws InterruptedException {
+        events.clear();
+        new OverlayPresenter(List.of(new Surface("only")), Duration.ofDays(1)).show(new OverlayContent(0.5f, 0.5f, null, "a", null, -1, 0));
+        assertEquals("only shows a", nextEvent());
+        assertEquals("only hides", nextEvent());
+    }
+
+    @Test
     void theDesktopsOwnDisplayIsOnlyPreferredWhenChosen() throws InterruptedException {
         events.clear();
         var own = new Surface("own");

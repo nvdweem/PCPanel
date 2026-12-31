@@ -15,6 +15,28 @@ public interface ISndCtrl {
     /** The device id that stands for the default microphone; a blank one is the default output. */
     String DEFAULT_INPUT = "defaultInput";
 
+    /** The device of an app action that stands for whichever output is the default one at that moment; a blank one is every output. */
+    String DEFAULT_OUTPUT = "default";
+
+    /** The output an app action is limited to, {@link #DEFAULT_OUTPUT} being the default one now (null without one). */
+    static @Nullable String outputOf(ISndCtrl sndCtrl, String device) {
+        return DEFAULT_OUTPUT.equals(device) ? sndCtrl.defaultPlayer() : device;
+    }
+
+    /** Whether an app action for {@code device} is for every output. */
+    static boolean everyOutput(@Nullable String device) {
+        return StringUtils.isBlank(device) || "*".equals(device);
+    }
+
+    /** Whether an app action for {@code device} is for the session: it plays on that output, or the action is for every one. */
+    static boolean playsOn(ISndCtrl sndCtrl, @Nullable String device, AudioSession session) {
+        if (everyOutput(device)) {
+            return true;
+        }
+        var output = outputOf(sndCtrl, device);
+        return output != null && output.equals(session.deviceId());
+    }
+
     Map<String, AudioDevice> getDevicesMap();
 
     Collection<AudioDevice> devices();

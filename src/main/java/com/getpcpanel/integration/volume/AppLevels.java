@@ -13,6 +13,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import one.util.streamex.StreamEx;
@@ -28,8 +29,8 @@ public class AppLevels {
 
     /** A level for the app, or for its sessions on {@code device} only (blank is every device). {@code focus}: set by a focus dial. */
     record Level(String app, String device, float volume, boolean focus) {
-        boolean covers(AudioSession session) {
-            return session.matches(app) && onDevice(device, session);
+        boolean covers(AudioSession session, ISndCtrl sndCtrl) {
+            return session.matches(app) && onDevice(device, session, sndCtrl);
         }
     }
 
@@ -59,11 +60,11 @@ public class AppLevels {
      * What to set to give the session its last level, in this order: that level, and then the later ones for only a part of
      * the same app (one of its processes, or one device), which setting the first would undo. Empty when it has none.
      */
-    synchronized List<Level> restoring(AudioSession session, Predicate<Level> filter) {
+    synchronized List<Level> restoring(AudioSession session, ISndCtrl sndCtrl, Predicate<Level> filter) {
         var all = List.copyOf(levels.values());
         for (var i = all.size() - 1; i >= 0; i--) {
             var last = all.get(i);
-            if (filter.test(last) && last.covers(session)) {
+            if (filter.test(last) && last.covers(session, sndCtrl)) {
                 var name = AppRef.nameOf(last.app());
                 return StreamEx.of(all.subList(i + 1, all.size())).filter(l -> name.equalsIgnoreCase(AppRef.nameOf(l.app()))).prepend(last).toList();
             }
@@ -72,7 +73,7 @@ public class AppLevels {
     }
 
     /** Blank is every output device; a chosen one only its own sessions (where the platform knows a session's device). */
-    static boolean onDevice(@Nullable String device, AudioSession session) {
-        return StringUtils.isBlank(device) || "*".equals(device) || session.deviceId() == null || device.equals(session.deviceId());
+    static boolean onDevice(@Nullable String device, AudioSession session, ISndCtrl sndCtrl) {
+        return session.deviceId() == null || ISndCtrl.playsOn(sndCtrl, device, session);
     }
 }

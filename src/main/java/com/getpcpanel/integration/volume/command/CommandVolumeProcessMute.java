@@ -6,8 +6,6 @@ import java.util.Set;
 
 import javax.annotation.Nullable;
 
-import org.apache.commons.lang3.StringUtils;
-
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeName;
@@ -18,6 +16,7 @@ import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.MuteFeedback;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.MuteType;
 import com.getpcpanel.util.CdiHelper;
 
@@ -50,17 +49,14 @@ public class CommandVolumeProcessMute extends CommandVolume implements ButtonAct
     public void execute() {
         var snd = getSndCtrl();
         var apps = CdiHelper.getBean(EverythingElse.class).expand(processName);
-        var feedback = feedback(() -> MuteFeedback.forSessions(sessionsOnDevice(snd.getAllSessions()), apps, muteType));
+        var feedback = feedback(() -> MuteFeedback.forSessions(sessionsOnDevice(snd, snd.getAllSessions()), apps, muteType));
         snd.muteProcesses(apps, device, muteType);
         fireFeedback(feedback);
     }
 
     /** The sessions on the chosen device, for the overlay; all of them for every device, or when none is known there. */
-    Collection<AudioSession> sessionsOnDevice(Collection<AudioSession> sessions) {
-        if (StringUtils.isBlank(device) || "*".equals(device)) {
-            return sessions;
-        }
-        var onDevice = sessions.stream().filter(s -> device.equals(s.deviceId())).toList();
+    Collection<AudioSession> sessionsOnDevice(ISndCtrl snd, Collection<AudioSession> sessions) {
+        var onDevice = sessions.stream().filter(s -> ISndCtrl.playsOn(snd, device, s)).toList();
         return onDevice.isEmpty() ? sessions : onDevice;
     }
 

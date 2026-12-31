@@ -274,10 +274,11 @@ class SndCtrlPulseAudio implements ISndCtrl {
     @Override
     public void setProcessVolume(String fileName, @Nullable String device, float volume) {
         // Blank or "*" is every output, as on Windows; otherwise only the app's streams on that output.
-        var anyDevice = StringUtils.isBlank(device) || "*".equals(device);
+        var anyDevice = ISndCtrl.everyOutput(device);
+        var output = anyDevice ? null : ISndCtrl.outputOf(this, device);
         Set<PulseAudioAudioSession> todo;
         synchronized (sessions) {
-            todo = allSessions().filter(s -> matches(s, fileName) && (anyDevice || device.equals(s.deviceId()))).toSet();
+            todo = allSessions().filter(s -> matches(s, fileName) && (anyDevice || output != null && output.equals(s.deviceId()))).toSet();
         }
         todo.forEach(s -> setSessionVolume(s, volume));
     }
@@ -400,10 +401,11 @@ class SndCtrlPulseAudio implements ISndCtrl {
     @Override
     public void muteProcesses(Set<String> fileName, @Nullable String device, MuteType mute) {
         // Blank or "*" is every output, as for App volume; otherwise only the app's streams on that output.
-        var anyDevice = StringUtils.isBlank(device) || "*".equals(device);
+        var anyDevice = ISndCtrl.everyOutput(device);
+        var output = anyDevice ? null : ISndCtrl.outputOf(this, device);
         Set<PulseAudioAudioSession> todo;
         synchronized (sessions) {
-            todo = allSessions().filter(s -> matchesAny(s, fileName) && (anyDevice || device.equals(s.deviceId()))).toSet();
+            todo = allSessions().filter(s -> matchesAny(s, fileName) && (anyDevice || output != null && output.equals(s.deviceId()))).toSet();
         }
         todo.forEach(s -> cmd.muteSession(s.index(), mute));
     }

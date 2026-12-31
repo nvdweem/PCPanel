@@ -39,10 +39,11 @@ export type FieldDef = (
   // everythingElse: offers the app groups "All apps", "All apps without their own control" and "All apps except the focused one"
   | { kind: 'apps'; key: string; label: string; single?: boolean; everythingElse?: boolean }  // single: pick exactly one app (still stored as a 1-element array)
   // defaultInput: also offers DEFAULT_INPUT, whichever microphone is the default one at that moment
+  // defaultOutput: also offers DEFAULT_OUTPUT, for an app action whose blank device is every output
   // defaultLabel: adds a selectable empty option (e.g. "Default device") for commands where blank = the default
   // nameKey: a picked device's name goes under this key too, for the backend to fall back on while its id is not
   // connected; the field also accepts free text, which the backend matches on part of a device name
-  | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; defaultInput?: boolean; nameKey?: string }
+  | { kind: 'device'; key: string; label: string; filter?: 'output' | 'input' | 'all'; defaultLabel?: string; defaultInput?: boolean; defaultOutput?: boolean; nameKey?: string }
   | { kind: 'mute'; key: string; label: string }
   // what a volume does to the mute, stored as two switches: `unmuteKey` and muteAtZero, which always unmutes above 0 too
   | { kind: 'volume-mute'; unmuteKey: string }
@@ -147,7 +148,7 @@ const FIELD_DEFS: FieldDef_[] = [
     buildEmpty: () => ({ _type: P + 'CommandVolumeProcess', device: '', processName: [], unMuteOnVolumeChange: false, muteAtZero: false, dialParams: dialParams(), invert: false }),
     fields: [
       { kind: 'apps', key: 'processName', label: 'Applications', everythingElse: true },
-      { kind: 'device', key: 'device', label: 'Audio device', filter: 'output', defaultLabel: 'All devices' },
+      { kind: 'device', key: 'device', label: 'Audio device', filter: 'output', defaultLabel: 'All devices', defaultOutput: true },
       { kind: 'volume-mute', unmuteKey: 'unMuteOnVolumeChange' },
     ],
   },
@@ -156,7 +157,7 @@ const FIELD_DEFS: FieldDef_[] = [
     buildEmpty: () => ({ _type: P + 'CommandVolumeProcessMute', muteType: 'toggle', processName: [], device: '', overlayText: '' }),
     fields: [
       { kind: 'apps', key: 'processName', label: 'Applications', everythingElse: true },
-      { kind: 'device', key: 'device', label: 'Audio device', filter: 'output', defaultLabel: 'All devices' },
+      { kind: 'device', key: 'device', label: 'Audio device', filter: 'output', defaultLabel: 'All devices', defaultOutput: true },
       { kind: 'mute', key: 'muteType', label: 'Action' },
     ],
   },

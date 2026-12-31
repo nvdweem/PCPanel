@@ -9,23 +9,26 @@ import org.apache.commons.lang3.StringUtils;
 import com.getpcpanel.profile.dto.KnobSetting;
 
 /**
- * Which of a control's action slots the overlay shows for, and the overlay icon and name the user set for that slot.
- * The control's own {@link KnobSetting#getOverlayIcon()}/{@link KnobSetting#getOverlayName()} are the default for every
+ * Which of a control's action slots the overlay shows for, and the overlay icon, name and time the user set for that slot.
+ * The control's own {@link KnobSetting#getOverlayIcon()}, {@link KnobSetting#getOverlayName()} and
+ * {@link KnobSetting#getOverlaySeconds()} are the default for every
  * slot that has none of its own.
  */
 enum OverlaySlot {
-    TURN(KnobSetting::getTurnOverlayIcon, KnobSetting::getTurnOverlayName),
-    PRESS(KnobSetting::getPressOverlayIcon, KnobSetting::getPressOverlayName),
-    DOUBLE_PRESS(KnobSetting::getDblPressOverlayIcon, KnobSetting::getDblPressOverlayName),
-    HOLD(KnobSetting::getHoldOverlayIcon, KnobSetting::getHoldOverlayName),
-    RELEASE(KnobSetting::getReleaseOverlayIcon, KnobSetting::getReleaseOverlayName);
+    TURN(KnobSetting::getTurnOverlayIcon, KnobSetting::getTurnOverlayName, KnobSetting::getTurnOverlaySeconds),
+    PRESS(KnobSetting::getPressOverlayIcon, KnobSetting::getPressOverlayName, KnobSetting::getPressOverlaySeconds),
+    DOUBLE_PRESS(KnobSetting::getDblPressOverlayIcon, KnobSetting::getDblPressOverlayName, KnobSetting::getDblPressOverlaySeconds),
+    HOLD(KnobSetting::getHoldOverlayIcon, KnobSetting::getHoldOverlayName, KnobSetting::getHoldOverlaySeconds),
+    RELEASE(KnobSetting::getReleaseOverlayIcon, KnobSetting::getReleaseOverlayName, KnobSetting::getReleaseOverlaySeconds);
 
     private final Function<KnobSetting, String> icon;
     private final Function<KnobSetting, String> name;
+    private final Function<KnobSetting, Integer> seconds;
 
-    OverlaySlot(Function<KnobSetting, String> icon, Function<KnobSetting, String> name) {
+    OverlaySlot(Function<KnobSetting, String> icon, Function<KnobSetting, String> name, Function<KnobSetting, Integer> seconds) {
         this.icon = icon;
         this.name = name;
+        this.seconds = seconds;
     }
 
     /** The slot's own icon, else the control's default; null when neither is set. */
@@ -38,6 +41,16 @@ enum OverlaySlot {
     @Nullable
     static String name(@Nullable KnobSetting setting, @Nullable OverlaySlot slot) {
         return pick(setting, slot == null ? null : slot.name, KnobSetting::getOverlayName);
+    }
+
+    /** How long the overlay shows for the slot, 0 being not at all: its own seconds, else the control's default; null when neither is set. */
+    @Nullable
+    static Integer seconds(@Nullable KnobSetting setting, @Nullable OverlaySlot slot) {
+        if (setting == null) {
+            return null;
+        }
+        var own = slot == null ? null : slot.seconds.apply(setting);
+        return own != null ? own : setting.getOverlaySeconds();
     }
 
     /** Whether the button slot has a name of its own, which shows the overlay for every press of it. */

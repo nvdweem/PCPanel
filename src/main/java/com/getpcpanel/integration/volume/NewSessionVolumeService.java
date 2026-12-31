@@ -85,7 +85,7 @@ class NewSessionVolumeService implements IFocusRedirector {
 
         var direct = hasAppVolume(event);
         var atLevel = hasAppVolumeAtLevel(event);
-        var restoring = levels.restoring(session, l -> l.focus() || direct || atLevel);
+        var restoring = levels.restoring(session, sndCtrl, l -> l.focus() || direct || atLevel);
         if (!restoring.isEmpty()) {
             StreamEx.of(restoring).limit(sndCtrl.restoresOneSession() ? 1 : restoring.size())
                     .forEach(l -> sndCtrl.restoreSessionVolume(session, l.app(), l.device(), l.volume()));
@@ -174,6 +174,6 @@ class NewSessionVolumeService implements IFocusRedirector {
         if (c.getProcessName().stream().noneMatch(session::matches)) {
             return false;
         }
-        return AppLevels.onDevice(c.getDevice(), session);
+        return AppLevels.onDevice(c.getDevice(), session, sndCtrl);
     }
 }
