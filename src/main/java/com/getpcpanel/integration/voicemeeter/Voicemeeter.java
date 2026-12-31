@@ -19,6 +19,7 @@ import java.util.function.LongSupplier;
 import javax.annotation.Nonnull;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.SystemUtils;
 import org.jetbrains.annotations.Contract;
 
 import javax.annotation.Nullable;
@@ -56,6 +57,8 @@ public final class Voicemeeter {
     private static final long LABEL_MS = 5_000;
     private final Map<String, Label> labels = new ConcurrentHashMap<>();
     private volatile boolean hasLoggedIn;
+    /** VoiceMeeter only exists on Windows. */
+    boolean windows = SystemUtils.IS_OS_WINDOWS;
     LongSupplier clock = () -> System.nanoTime() / 1_000_000;
     private volatile long askedAt;
     private final AtomicBoolean checkingOften = new AtomicBoolean();
@@ -379,6 +382,9 @@ public final class Voicemeeter {
 
     @Scheduled(every = "1s")
     void checkParamsDirtyScheduled() {
+        if (!windows) {
+            return;
+        }
         disconnectIfDisconnectError(() -> {
             if (login()) {
                 checkParamsDirty();

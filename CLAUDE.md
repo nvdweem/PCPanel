@@ -433,7 +433,8 @@ closing the tab with unsaved edits leaves the browser's own prompt, which a page
 Quarkus CDI (Arc) app. Entry point is `com.getpcpanel.Main` (`@QuarkusMain`); beans are wired by
 injection, and cross-cutting communication uses the **CDI event bus** (`jakarta.enterprise.event.Event`
 fire + `@Observes`) heavily rather than direct calls. `docs/events.md` catalogs the events with their
-firers and observers — keep it current when you add or remove an event.
+firers and observers — keep it current when you add or remove an event. On `ShutdownEvent` `ScheduledJobsPause` pauses every `@Scheduled` job:
+a bean called after that, while Arc destroys them, is made anew, and `SaveService` would then load the settings without a container. A thread of a bean's own needs its own stop.
 
 **Hardware path (`device/`):** the device layer is the hardware-abstraction layer (HAL) and is **not**
 an integration — it provides no commands. `DeviceScanner` (in `device/provider/pcpanel/`) discovers HID

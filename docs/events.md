@@ -14,7 +14,7 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `StartupEvent` | Quarkus | `SaveService` (priority 1, fires the initial `SaveEvent`), `DeviceScanner`, `AppShutdownState`, `TrayInitializer`, `SndCtrlPulseAudio`, `OverlayDemoTrigger`, `WindowsInstallerUpdater` (clears earlier downloads from the install folder) |
-| `ShutdownEvent` | Quarkus | `SaveService`, `DeviceScanner`, `AppShutdownState`, `AlertLighting`, `AlertService` and `FeedbackService` (priority 1: stop notification-light frames, relights and device feedback before the lights-off), `GlobalShortcutService` (priority 1: runs the release of held shortcuts), `SleepDetector` |
+| `ShutdownEvent` | Quarkus | `SaveService`, `DeviceScanner`, `AppShutdownState`, `AlertLighting`, `AlertService` and `FeedbackService` (priority 1: stop notification-light frames, relights and device feedback before the lights-off), `GlobalShortcutService` (priority 1: runs the release of held shortcuts), `ScheduledJobsPause` (priority 1: no `@Scheduled` job starts any more), `SleepDetector` |
 
 ## Hardware input
 
