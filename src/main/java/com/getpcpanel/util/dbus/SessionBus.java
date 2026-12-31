@@ -21,7 +21,17 @@ public final class SessionBus {
      * {@code com.sun.security.auth.module.UnixSystem}, which is unreliable in the native image (#86).
      */
     public static DBusConnection connect() throws DBusException {
+        return connect(true);
+    }
+
+    /** A connection nothing else in the app uses, for a service that ties something to the connection. */
+    public static DBusConnection connectAlone() throws DBusException {
+        return connect(false);
+    }
+
+    private static DBusConnection connect(boolean shared) throws DBusException {
         return DBusConnectionBuilder.forSessionBus()
+                                    .withShared(shared)
                                     .transportConfig()
                                     .configureSasl()
                                     .withSaslUid(currentUid())

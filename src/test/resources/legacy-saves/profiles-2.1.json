@@ -411,8 +411,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -824,8 +824,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -1384,15 +1384,15 @@
           "36" : {
             "commands" : [ {
               "_type" : "discord.select-user",
-              "control" : 1933,
-              "step" : "arg1-1934"
+              "control" : 1939,
+              "step" : "arg1-1940"
             } ],
             "type" : "allAtOnce"
           },
           "37" : {
             "commands" : [ {
               "_type" : "discord.selected-user-mute",
-              "control" : 1935,
+              "control" : 1941,
               "muteType" : "unmute"
             } ],
             "type" : "allAtOnce"
@@ -1400,14 +1400,14 @@
           "38" : {
             "commands" : [ {
               "_type" : "display.off",
-              "displays" : [ "arg0-1947", "arg0-1948" ]
+              "displays" : [ "arg0-1953", "arg0-1954" ]
             } ],
             "type" : "allAtOnce"
           },
           "39" : {
             "commands" : [ {
               "_type" : "profile.select-bank",
-              "bank" : "arg0-1949"
+              "bank" : "arg0-1955"
             } ],
             "type" : "allAtOnce"
           },
@@ -1423,23 +1423,23 @@
           "41" : {
             "commands" : [ {
               "_type" : "streamdeck.action",
-              "actionId" : "arg0-1959",
-              "actionName" : "arg1-1960"
+              "actionId" : "arg0-1965",
+              "actionName" : "arg1-1966"
             } ],
             "type" : "allAtOnce"
           },
           "42" : {
             "commands" : [ {
               "_type" : "volume.app-output",
-              "processName" : [ "arg0-1961", "arg0-1962" ],
-              "device" : "arg1-1963"
+              "processName" : [ "arg0-1967", "arg0-1968" ],
+              "device" : "arg1-1969"
             } ],
             "type" : "allAtOnce"
           },
           "43" : {
             "commands" : [ {
               "_type" : "volume.choose-app",
-              "control" : 1964,
+              "control" : 1970,
               "mode" : "add",
               "step" : 50,
               "stepsPerRow" : 500,
@@ -1451,8 +1451,8 @@
           "44" : {
             "commands" : [ {
               "_type" : "volume.focus-to-dial",
-              "control" : 1968,
-              "mode" : "toggle"
+              "control" : 1974,
+              "mode" : "remove"
             } ],
             "type" : "allAtOnce"
           }
@@ -1850,7 +1850,7 @@
             "commands" : [ {
               "_type" : "analogbands.change",
               "commands" : null,
-              "throttleMs" : 1928,
+              "throttleMs" : 1934,
               "dialParams" : null,
               "invert" : false
             } ],
@@ -1885,10 +1885,10 @@
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1937,
-                "moveEnd" : 1938,
-                "step" : 1939,
-                "curve" : "curve-1940"
+                "moveStart" : 1943,
+                "moveEnd" : 1944,
+                "step" : 1945,
+                "curve" : "curve-1946"
               },
               "invert" : true
             } ],
@@ -1897,13 +1897,13 @@
           "23" : {
             "commands" : [ {
               "_type" : "display.brightness",
-              "displays" : [ "arg0-1941", "arg0-1942" ],
+              "displays" : [ "arg0-1947", "arg0-1948" ],
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1943,
-                "moveEnd" : 1944,
-                "step" : 1945,
-                "curve" : "curve-1946"
+                "moveStart" : 1949,
+                "moveEnd" : 1950,
+                "step" : 1951,
+                "curve" : "curve-1952"
               },
               "invert" : true
             } ],
@@ -1918,10 +1918,10 @@
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1955,
-                "moveEnd" : 1956,
-                "step" : 1957,
-                "curve" : "curve-1958"
+                "moveStart" : 1961,
+                "moveEnd" : 1962,
+                "step" : 1963,
+                "curve" : "curve-1964"
               },
               "invert" : true
             } ],
@@ -2533,8 +2533,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -3077,8 +3077,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -3819,8 +3819,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -4232,8 +4232,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -4444,7 +4444,7 @@
       "legacyAlertsMoved" : true
     }
   },
-  "templateVersion" : 1926,
+  "templateVersion" : 1932,
   "mainUIIcons" : true,
   "openBrowserOnStartup" : true,
   "appWindow" : true,
@@ -4523,6 +4523,19 @@
       "command" : null
     } ],
     "includeSource" : true
+  } ],
+  "shortcuts" : [ {
+    "id" : "id-1925",
+    "keys" : "keys-1926",
+    "pressed" : null,
+    "released" : null,
+    "device" : "device-1927"
+  }, {
+    "id" : "id-1928",
+    "keys" : "keys-1929",
+    "pressed" : null,
+    "released" : null,
+    "device" : "device-1930"
   } ],
   "curves" : [ {
     "id" : "id-34",

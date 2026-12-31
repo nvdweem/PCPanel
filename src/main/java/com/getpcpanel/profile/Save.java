@@ -9,6 +9,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.appwindow.UiTheme;
+import com.getpcpanel.shortcuts.GlobalShortcut;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
@@ -118,6 +119,8 @@ public class Save {
     /** Focus-volume redirection rules: when a source app has focus, the focus dial drives the rule's
      *  targets instead of (or alongside) the source. See {@link FocusVolumeOverride}. */
     @Nullable private List<FocusVolumeOverride> focusVolumeOverrides;
+    /** Key combinations that run actions whichever program is in front. */
+    @Nullable private List<GlobalShortcut> shortcuts;
     /** The user's response-curve library. An entry carrying a built-in id retunes that built-in for every
      *  control referencing it; removing it restores the default. See {@link com.getpcpanel.commands.curve.Curves}. */
     @Nullable private List<CurveDefinition> curves;
@@ -349,6 +352,10 @@ public class Save {
     }
 
     @Nonnull
+    public List<GlobalShortcut> getShortcuts() {
+        return Objects.requireNonNullElseGet(shortcuts, List::of);
+    }
+
     public List<FocusVolumeOverride> getFocusVolumeOverrides() {
         return Objects.requireNonNullElseGet(focusVolumeOverrides, List::of);
     }

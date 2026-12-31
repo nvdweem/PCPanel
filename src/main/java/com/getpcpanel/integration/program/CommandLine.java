@@ -71,8 +71,13 @@ final class CommandLine {
      * outside quotes) and then the program (the C runtime's rules: a {@code "} toggles quoting unless an odd number
      * of backslashes precedes it). Their state is tracked over everything emitted, the user's text included, so each
      * value is encoded for where it really lands.
+     *
+     * <p>Where cmd.exe reads the line again ({@link SecondReading}), as a batch file does with its arguments, no encoding
+     * holds: {@code %~1} even takes the quotes off. The characters it could read as syntax are left out of the values there.
      */
-    static String cmdLine(List<TemplateSegment> segments) {
+    static String cmdLine(List<TemplateSegment> template, SecondReading secondReading) {
+        var syntax = template.stream().anyMatch(s -> !s.literal() && s.text().chars().anyMatch(CommandLine::cmdSyntax));
+        var segments = syntax && secondReading.happensIn(template) ? template.stream().map(CommandLine::withoutCmdSyntax).toList() : template;
         var line = new CmdLineWriter();
         for (var i = 0; i < segments.size(); i++) {
             var segment = segments.get(i);
@@ -84,6 +89,20 @@ final class CommandLine {
             }
         }
         return line.toString();
+    }
+
+    /** Whether cmd.exe can read {@code c} as something else than text, quoted or not. */
+    private static boolean cmdSyntax(int c) {
+        return "\"%!^&|<>()".indexOf(c) >= 0 || Character.isISOControl(c);
+    }
+
+    private static TemplateSegment withoutCmdSyntax(TemplateSegment segment) {
+        if (segment.literal()) {
+            return segment;
+        }
+        var text = new StringBuilder();
+        segment.text().chars().map(c -> Character.isISOControl(c) ? ' ' : c).filter(c -> !cmdSyntax(c)).forEach(c -> text.append((char) c));
+        return TemplateSegment.value(text.toString());
     }
 
     /** Whether {@code text} starts with a {@code "}, possibly after backslashes (which then escape or pair with it). */

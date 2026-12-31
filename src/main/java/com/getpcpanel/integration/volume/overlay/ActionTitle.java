@@ -47,9 +47,9 @@ import one.util.streamex.StreamEx;
  */
 @Log4j2
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-final class ActionTitle {
+public final class ActionTitle {
     /** The actions of one slot, in order; blank without any. */
-    static String of(@Nullable Commands commands, String serial, int control) {
+    public static String of(@Nullable Commands commands, String serial, int control) {
         if (!Commands.hasCommands(commands)) {
             return "";
         }

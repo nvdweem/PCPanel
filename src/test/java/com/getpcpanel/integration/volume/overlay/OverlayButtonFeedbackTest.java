@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.overlay;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import com.getpcpanel.commands.ButtonFeedbackEvent;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.IconService;
+import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.commands.command.ButtonAction;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
@@ -63,6 +65,17 @@ class OverlayButtonFeedbackTest {
         assertEquals(1, shown.size());
         assertEquals("Spotify · Muted", shown.getFirst().name());
         assertEquals(-1f, shown.getFirst().value());
+    }
+
+    @Test
+    void showsWhatAShortcutDidWithoutTheSettingsOfAControl() {
+        when(saveService.getProfile(SERIAL)).thenReturn(Optional.of(new Profile("p", DeviceType.PCPANEL_MINI)));
+
+        overlay.onButtonFeedback(new ButtonFeedbackEvent(SERIAL, PCPanelControlEvent.SHORTCUT, "Spotify · Muted", null));
+        overlay.onButtonFeedback(new ButtonFeedbackEvent("", PCPanelControlEvent.SHORTCUT, "Discord · Muted", null));
+
+        assertEquals(List.of("Spotify · Muted", "Discord · Muted"), shown.stream().map(OverlayContent::name).toList());
+        verifyNoInteractions(baseLayer);
     }
 
     @Test

@@ -904,6 +904,14 @@ export interface GlobalLightingSpec {
     supportedModes: string[];
 }
 
+export interface GlobalShortcut {
+    device?: string;
+    id: string;
+    keys?: string;
+    pressed?: Commands;
+    released?: Commands;
+}
+
 export interface GnomeFocusDto {
     installed: boolean;
     running: boolean;
@@ -1350,6 +1358,7 @@ export interface SettingsDto {
     preventClickWhenDblClick: boolean;
     preventSliderTwitchDelay?: number;
     sendOnlyIfDelta?: number;
+    shortcuts: GlobalShortcut[];
     skipControlledFocusApps: boolean;
     sleepDetectionEnabled: boolean;
     sliderRollingAverage?: number;
@@ -1400,6 +1409,22 @@ export interface ShareRequest {
     description?: string;
     json: string;
     title: string;
+}
+
+export interface ShortcutRecordingDto {
+    recording: boolean;
+}
+
+export interface ShortcutsDto {
+    desktop?: string;
+    states: ShortcutStateDto[];
+    unavailable?: string;
+}
+
+export interface ShortcutStateDto {
+    id: string;
+    keys?: string;
+    status: ShortcutStatus;
 }
 
 export interface ShownText {
@@ -1878,6 +1903,8 @@ export type OverlayPosition = "topLeft" | "topMiddle" | "topRight" | "middleLeft
 export type OverlayTheme = "PCPANEL" | "LIGHT" | "DARK";
 
 export type RelativeEncoding = "signMagnitude" | "twosComplement" | "binaryOffset";
+
+export type ShortcutStatus = "ACTIVE" | "INCOMPLETE" | "DUPLICATE" | "TAKEN" | "NOT_ALLOWED" | "NO_KEY" | "UNAVAILABLE";
 
 export type SINGLE_KNOB_MODE = "NONE" | "STATIC" | "VOLUME_GRADIENT" | "AUDIO_LEVEL" | "SENSOR";
 

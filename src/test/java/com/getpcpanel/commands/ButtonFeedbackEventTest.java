@@ -21,6 +21,14 @@ class ButtonFeedbackEventTest {
     }
 
     @Test
+    void anActionRunningForAGlobalShortcutGetsAnEventToo() {
+        var scope = new TemplateScope("serial-1", PCPanelControlEvent.SHORTCUT, true, null, null, null, null);
+
+        assertEquals(PCPanelControlEvent.SHORTCUT, inScope(scope, "Spotify", null).orElseThrow().button());
+        assertTrue(inScope(new TemplateScope("serial-1", -1, true, null, null, null, null), "Spotify", null).isEmpty());
+    }
+
+    @Test
     void anActionRunningForADialGetsNone() {
         assertTrue(inScope(new TemplateScope("serial-1", 4, false, null, null, null, null), "Spotify", null).isEmpty());
     }

@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -167,6 +169,21 @@ class WindowsInstallerUpdaterTest {
             assertThrows(AutoUpdateService.UpdateException.class,
                     () -> ReleaseAssets.checkDownload(URI.create(url), ReleaseAssets.DOWNLOAD_HOSTS), url);
         }
+    }
+
+    @Test
+    void theInstallerIsToldWhichKindOfInstallToUpdate() {
+        var programFiles = List.of("C:\\Program Files");
+        assertEquals("/ALLUSERS", WindowsInstallerUpdater.installMode("c:\\program files\\PCPanel\\PCPanel.exe", programFiles, null));
+        assertEquals("/ALLUSERS", WindowsInstallerUpdater.installMode("D:\\Apps\\PCPanel\\PCPanel.exe", programFiles, "D:\\Apps\\PCPanel\\"));
+        var perUser = "C:\\Users\\me\\AppData\\Local\\Programs\\PCPanel\\PCPanel.exe";
+        assertEquals("/CURRENTUSER", WindowsInstallerUpdater.installMode(perUser, programFiles, null));
+        assertEquals("/CURRENTUSER", WindowsInstallerUpdater.installMode(perUser, programFiles, "")); // a blank folder holds nothing
+        // next to an install for all users
+        assertEquals("/CURRENTUSER", WindowsInstallerUpdater.installMode(perUser, programFiles, "C:\\Program Files\\PCPanel\\"));
+
+        assertEquals(List.of("C:\\t\\setup.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1", "/ALLUSERS"),
+                WindowsInstallerUpdater.installCommand(Path.of("C:\\t\\setup.exe"), "/ALLUSERS"));
     }
 
     @Test

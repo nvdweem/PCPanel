@@ -194,8 +194,9 @@ public class Overlay {
             }
             var commands = commandsThatRan(event);
             var profile = save.getProfile(event.serial()).orElse(null);
-            var setting = profile == null ? null : baseLayer.effectiveKnobSetting(event.serial(), profile, event.button());
-            var slot = profile == null ? null : slotOf(event.serial(), profile, event.button(), commands);
+            var ofControl = profile != null && event.button() != PCPanelControlEvent.SHORTCUT;
+            var setting = !ofControl ? null : baseLayer.effectiveKnobSetting(event.serial(), profile, event.button());
+            var slot = !ofControl ? null : slotOf(event.serial(), profile, event.button(), commands);
             var seconds = OverlaySlot.seconds(setting, slot);
             if (isOff(seconds) || hasTypedOverlayText(commands) || OverlaySlot.hasOwnName(setting, slot)) {
                 return;

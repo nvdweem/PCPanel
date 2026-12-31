@@ -251,7 +251,8 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 
   The three transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
-    `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`. Inno keeps the
+    `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`, with `/ALLUSERS` or `/CURRENTUSER` for the kind of
+    install it runs from (`installMode`). Inno keeps the
     existing install dir (fixed `AppId`); `TrayServiceWin` handles the installer's `WM_CLOSE` to shut the
     app down cleanly; `pcpanel.iss`'s `/UPDATE`-gated `[Run]` entry relaunches it with `/updated` (the
     normal "Launch now" entry is `skipifsilent`). `/updated` (`Main` → `StartupOnboarding`) flags the
@@ -263,10 +264,15 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     `deletevalue` entry enforces the selection — so a silent update seeded from a stale memory would
     de-register autostart. `startup` is `checkablealone` and `startup\admin` `dontinheritcheck`, so the two
     boxes toggle independently (a parent task is otherwise only selectable through its children).
+    **The task's name alone says nothing:** any program can make a task `PCPanel` without administrator rights, for the very exe of an
+    install under Program Files. It can't make one with highest privileges, nor one for the logon of any user, so `AdminStartupRegistered` asks for
+    both and for this install's exe before it selects `startup\admin`. A task without highest privileges is left alone, whatever account
+    made it (an elevated Setup sees every account's), counts for nothing in `SettleAdminTask`, and is deleted first when the user does choose administrator startup.
     **Administrator startup only exists for an all-users install under Program Files:** the elevated scheduled
     task (`/RL HIGHEST`) must never start a file an unelevated program can replace, or any program of the user
     is administrator at the next logon. `PrivilegesRequiredOverridesAllowed=dialog` offers both kinds of install,
-    `UsePreviousPrivileges` (default) keeps an upgrade in the kind it finds without asking, and `startup\admin` has
+    `UsePreviousPrivileges` (default) keeps an upgrade in the kind it finds without asking (found both, a silent Setup takes the per-user one, whose key
+    any program can write; `UpdateLeavesAllUsersInstall` refuses such an update without `/CURRENTUSER`), and `startup\admin` has
     `Check: AdminStartupAllowed` (admin install mode *and* the chosen folder under Program Files); an unlisted task is
     never selected, whatever `/TASKS` says. A per-user install that already has the task: interactively,
     `InitializeSetup` asks for all users (Setup starts itself again with `/ALLUSERS /REPLACEUSERINSTALL=1`, which
@@ -289,6 +295,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     The app exposes the same registration as the **Start with Windows** switch
     (`platform/autostart/WindowsAutostart`, `GET`/`PUT /api/platform/autostart`, Settings → General;
     the welcome and update dialogs leave it out on Windows, where the installer asks): it reads the `HKCU\Run` value and the elevated task via `reg.exe`/`schtasks.exe`
+    (`/XML`, whose run level tells the elevated task from any other of that name, which counts for nothing here either)
     and writes the value through `powershell.exe -EncodedCommand` (the data carries quotes, which
     `ProcessBuilder` rejects as an argument on Windows) — no JNA, so nothing to register for the native
     image beyond the two DTOs. Supported only in an installed Windows build (the value points at the
@@ -607,6 +614,8 @@ can take over half a minute and every needless connection delays the next one. `
 its own connection, and nothing is sent before `isReady()`, as Discord never answers a command sent earlier. An authorization Discord refuses
 (`invalid_grant`) is forgotten instead of tried again. On Linux and macOS only a socket the current user
 owns is connected to (`DiscordIpcConnections.ownedBy`), since anyone can create one in `/tmp` and it is sent the access token.
+On Windows every session on the PC shares the pipe names, so `WindowsPipe` checks the owner of the pipe on the very handle it then sends over (the user's own,
+or the administrators' when Discord runs as administrator) and passes over a pipe of another account. A second open for the check could reach another server.
 
 **Live Discord member selection (`integration/discord/DiscordSelection`):** each device control can select a member of
 your Discord voice channel, in memory only. Members are ordered by display name with you left out (the RPC client keeps
@@ -920,6 +929,14 @@ actions whose target changed elsewhere until the control reaches it (`TakeoverPe
 hint); `PanelTestService` swallows all actions of a device under test; a button with *Hold* actions is decided on
 release or after `Save.holdInterval`. While a press waits for a possible double press its release waits with it, so a
 gesture always ends with its release (push-to-talk), and `CommandDispatcher` runs events in the order they came in.
+
+**Global shortcuts (`shortcuts/`):** `Save.shortcuts` holds key combinations that run actions whichever program is in front (*Settings → Keyboard shortcuts*). `GlobalShortcutService` runs them
+through `CommandDispatcher.run` with the control `PCPanelControlEvent.SHORTCUT` (-2): no control of the device, but `ButtonFeedbackEvent` treats it as a button. A press counts once however long the
+keys are held, and always gets its release, with the actions and device it had when pressed, also when the shortcut changes meanwhile or PCPanel closes (push-to-talk). `ShortcutKeys` is the system's side, one bean per build OS beside its keyboard:
+Windows `RegisterHotKey` (which tells no release, so its thread looks whether the key is still down), macOS Carbon hot keys (no permission needed, but the event loop of `MacMainThread`), and `LinuxShortcutKeys`, which takes
+X11 key grabs (`X11KeyGrabs`) in an X11 session and the desktop portal on Wayland (`PortalShortcutKeys`). The portal takes shortcuts once per session and asks the user about each new set, so PCPanel only asks after a click on *Allow in …*, and at a start for
+what was allowed before (`shortcuts-allowed.txt`; GNOME then asks again unless the user has logged in anew). KDE keeps the keys of a name it knows, also none after a canceled dialog, so other keys and a new question after a cancel give a shortcut another name there. Outside the Flatpak the portal wants the app's id and an
+installed `.desktop` file (`PortalRegistry`, `LinuxAppEntry`). `OsxShortcutDesktopTest` (`-Dpcpanel.shortcuttest=true`, in the macOS native tests workflow) presses real keys. Agents can't change shortcuts.
 
 **The settings page saves by itself** (`pages/settings/autosave.ts`): a click or drag after a pause, typed text only when the field is left, as
 half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the
@@ -1360,6 +1377,10 @@ integration (`wl`, `audio`, `obs`, `vm`, `discord`, `mqtt`, `ha`, `sonar`, `stre
 - Every view needs **`@TemplateData`** (Quarkus generates its resolver; unregistered types render on the JVM
   but are "not found" in native) **and `@RegisterForReflection`** (the editor's `TemplateCatalog` lists
   properties reflectively), with `@TemplateDoc` descriptions. `TemplateDataCoverageTest` enforces both.
+
+On Windows a Run command goes through cmd.exe, where `CommandLine` encodes what a tag gave. Where cmd.exe reads the line a second time (a batch file, `cmd /c`, `call`,
+a built-in command in a pipe or behind `start`; `SecondReading`) no encoding holds, so there the characters it could take for syntax are left out of the value.
+`WindowsCommandLineTest` runs hostile values through the real cmd.exe.
 
 A control event carries its scope to the actions it runs via `TemplateContext` (set in
 `PCPanelControlEvent.buildRunnable`); code that defers work (the HTTP throttle) captures it first.

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemUtils;
 
 import com.getpcpanel.Main;
@@ -33,6 +34,9 @@ import lombok.extern.log4j.Log4j2;
  * an argument with embedded quotes, so the script travels base64-encoded in {@code -EncodedCommand}.
  * Reads and the delete take plain arguments.
  *
+ * <p>Only a task with highest privileges counts, as in the installer: every program can make one of our name without
+ * administrator rights, and it says nothing about how PCPanel starts.
+ *
  * <p>The installer creates that task only for an install under Program Files. A task next to an install elsewhere starts
  * a file as administrator that any program of the user can replace, so it is {@linkplain AutostartStateDto#elevatedTaskUnsafe()
  * reported}, and {@link #set} removes it after one UAC confirmation (none when PCPanel itself runs as administrator).
@@ -55,10 +59,10 @@ public class WindowsAutostart implements Autostart {
     static final String DELETE_TASK_SCRIPT = "try { $p = Start-Process -FilePath ([Environment]::GetFolderPath('System') + '\\schtasks.exe')"
             + " -ArgumentList '/Delete /TN " + NAME + " /F' -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode } catch { exit 1 }";
 
-    /** Runs a command to completion and returns its exit code; the output is not used. */
+    /** Runs a command to completion, or throws when it does not get there in time. */
     @FunctionalInterface
     public interface CommandRunner {
-        int run(List<String> command, Duration timeout) throws IOException, InterruptedException;
+        ProcessHelper.Result run(List<String> command, Duration timeout) throws IOException, InterruptedException;
     }
 
     private final CommandRunner runner;
@@ -110,7 +114,7 @@ public class WindowsAutostart implements Autostart {
             runPowerShell(script, COMMAND_TIMEOUT);
             log.info("Registered PCPanel to start with Windows: {}", value);
         } else if (runValueExists()) {
-            run(List.of(WindowsTools.path("reg.exe"), "delete", RUN_KEY, "/v", NAME, "/f"));
+            run(List.of(WindowsTools.path("reg.exe"), "delete", RUN_KEY, "/v", NAME, "/f"), COMMAND_TIMEOUT);
             log.info("Removed the start-with-Windows registration");
         }
         if (runValueExists() != enabled) {
@@ -132,11 +136,22 @@ public class WindowsAutostart implements Autostart {
     }
 
     private boolean runValueExists() {
-        return run(List.of(WindowsTools.path("reg.exe"), "query", RUN_KEY, "/v", NAME)) == 0;
+        return exitCode(List.of(WindowsTools.path("reg.exe"), "query", RUN_KEY, "/v", NAME)) == 0;
     }
 
     private boolean elevatedTaskExists() {
-        return run(List.of(WindowsTools.path("schtasks.exe"), "/Query", "/TN", NAME)) == 0;
+        var task = run(List.of(WindowsTools.path("schtasks.exe"), "/Query", "/TN", NAME, "/XML"), COMMAND_TIMEOUT);
+        return task.exitCode() == 0 && runsElevated(String.join("\n", task.stdout()));
+    }
+
+    /**
+     * Whether a task runs with highest privileges, by its XML, which reads the same in every language of Windows. A task that
+     * can't be read counts as one that does. Only the principals are looked at: the task's data, further down, holds
+     * any text its maker likes, unescaped.
+     */
+    static boolean runsElevated(String xml) {
+        var principals = StringUtils.substringBetween(xml, "<Principals>", "</Principals>");
+        return principals == null || principals.contains("<RunLevel>HighestAvailable</RunLevel>");
     }
 
     private void runPowerShell(String script, Duration timeout) {
@@ -144,11 +159,11 @@ public class WindowsAutostart implements Autostart {
         run(List.of(WindowsTools.path("powershell.exe"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded), timeout);
     }
 
-    private int run(List<String> command) {
-        return run(command, COMMAND_TIMEOUT);
+    private int exitCode(List<String> command) {
+        return run(command, COMMAND_TIMEOUT).exitCode();
     }
 
-    private int run(List<String> command, Duration timeout) {
+    private ProcessHelper.Result run(List<String> command, Duration timeout) {
         try {
             return runner.run(command, timeout);
         } catch (IOException e) {
@@ -159,12 +174,12 @@ public class WindowsAutostart implements Autostart {
         }
     }
 
-    private static int exec(ProcessHelper processes, List<String> command, Duration timeout) throws IOException, InterruptedException {
+    private static ProcessHelper.Result exec(ProcessHelper processes, List<String> command, Duration timeout) throws IOException, InterruptedException {
         var result = processes.run(timeout, command.toArray(String[]::new));
         if (result.timedOut()) {
             throw new IOException("it did not finish within " + timeout.toSeconds() + "s");
         }
-        return result.exitCode();
+        return result;
     }
 
     @SuppressWarnings("AccessOfSystemProperties")

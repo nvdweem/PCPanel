@@ -11,14 +11,29 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.rest.model.dto.AutostartStateDto;
+import com.getpcpanel.util.os.ProcessHelper;
 
 class WindowsAutostartTest {
     private static final List<String> PROGRAM_FILES = List.of("C:\\Program Files");
     private static final String EXE = "C:\\Users\\Jane Doe\\AppData\\Local\\Programs\\PCPanel\\PCPanel.exe";
+
+    /** As schtasks.exe writes a task: made by any program, with a run level in its data. */
+    private static final String ORDINARY_TASK = """
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <Principals>
+                <Principal id="Author">
+                  <LogonType>InteractiveToken</LogonType>
+                </Principal>
+              </Principals>
+              <Data><![CDATA[<Principals><RunLevel>HighestAvailable</RunLevel></Principals>]]></Data>
+            </Task>""";
+    private static final String ADMINISTRATOR_TASK = ORDINARY_TASK.replace("</LogonType>", "</LogonType>\n      <RunLevel>HighestAvailable</RunLevel>");
 
     /** Records every command and answers each by its executable: exit code, or 1 when unlisted. */
     private static class FakeRunner implements WindowsAutostart.CommandRunner {
@@ -26,6 +41,7 @@ class WindowsAutostartTest {
         /** Whether the Run value "exists" as far as {@code reg query} is concerned; flips on add/delete. */
         boolean runValue;
         boolean task;
+        String taskXml = ADMINISTRATOR_TASK;
         /** The user confirms the UAC prompt. */
         boolean confirms = true;
 
@@ -35,7 +51,12 @@ class WindowsAutostartTest {
         }
 
         @Override
-        public int run(List<String> command, Duration timeout) {
+        public ProcessHelper.Result run(List<String> command, Duration timeout) {
+            var code = exitCode(command);
+            return new ProcessHelper.Result(false, code, code == 0 && name(command).equals("schtasks.exe") ? taskXml.lines().toList() : List.of(), List.of());
+        }
+
+        private int exitCode(List<String> command) {
             var exe = name(command);
             var named = new ArrayList<>(command);
             named.set(0, exe);
@@ -108,7 +129,7 @@ class WindowsAutostartTest {
         var runner = new FakeRunner(false, false);
         supported(runner).state();
         assertEquals(List.of("reg.exe", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "PCPanel"), runner.only("reg.exe"));
-        assertEquals(List.of("schtasks.exe", "/Query", "/TN", "PCPanel"), runner.only("schtasks.exe"));
+        assertEquals(List.of("schtasks.exe", "/Query", "/TN", "PCPanel", "/XML"), runner.only("schtasks.exe"));
     }
 
     @Test
@@ -159,6 +180,27 @@ class WindowsAutostartTest {
     }
 
     @Test
+    void aTaskWithoutHighestPrivilegesSaysNothing() {
+        for (var install : List.<Function<FakeRunner, WindowsAutostart>>of(WindowsAutostartTest::supported, WindowsAutostartTest::allUsers)) {
+            var runner = new FakeRunner(false, true);
+            runner.taskXml = ORDINARY_TASK;
+            assertEquals(new AutostartStateDto(true, false), install.apply(runner).state());
+            install.apply(runner).set(true);
+            assertEquals(new AutostartStateDto(true, true), install.apply(runner).state());
+            install.apply(runner).set(false);
+            assertEquals(new AutostartStateDto(true, false), install.apply(runner).state());
+            assertTrue(runner.task, "another program's task is left alone");
+        }
+    }
+
+    @Test
+    void aTaskThatCannotBeReadCountsAsElevated() {
+        var runner = new FakeRunner(false, true);
+        runner.taskXml = "";
+        assertTrue(allUsers(runner).state().elevatedTask());
+    }
+
+    @Test
     void anElevatedTaskOutsideProgramFilesIsUnsafe() {
         assertEquals(new AutostartStateDto(true, true, true, true), supported(new FakeRunner(false, true)).state());
         var lookalike = new WindowsAutostart(new FakeRunner(false, true), () -> Optional.of("C:\\Program Files Mine\\PCPanel.exe"), PROGRAM_FILES, true);
@@ -192,12 +234,12 @@ class WindowsAutostartTest {
     void aWriteThatDoesNotStickIsReported() {
         var runner = new FakeRunner(false, false) {
             @Override
-            public int run(List<String> command, Duration timeout) {
-                var code = super.run(command, timeout);
+            public ProcessHelper.Result run(List<String> command, Duration timeout) {
+                var result = super.run(command, timeout);
                 if (name(command).equals("powershell.exe")) {
                     runValue = false; // the value never appeared
                 }
-                return code;
+                return result;
             }
         };
         assertThrows(Autostart.AutostartException.class, () -> supported(runner).set(true));

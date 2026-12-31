@@ -14,6 +14,7 @@ import com.getpcpanel.integration.mqtt.dto.MqttSettings;
 import com.getpcpanel.integration.osc.dto.OSCConnectionInfo;
 import com.getpcpanel.integration.volume.overlay.OverlayPosition;
 import com.getpcpanel.integration.volume.overlay.OverlayTheme;
+import com.getpcpanel.shortcuts.GlobalShortcut;
 import com.getpcpanel.util.SecretMasking;
 
 import lombok.Data;
@@ -45,6 +46,7 @@ public class SettingsDto {
     private boolean preventClickWhenDblClick;
     private boolean skipControlledFocusApps;
     private List<FocusVolumeOverride> focusVolumeOverrides;
+    private List<GlobalShortcut> shortcuts;
     /** The whole picker-visible library: the built-ins, then the user's own. */
     private List<CurveDefinition> curves;
     @Nullable private Integer preventSliderTwitchDelay;
@@ -139,6 +141,7 @@ public class SettingsDto {
         dto.preventClickWhenDblClick = save.isPreventClickWhenDblClick();
         dto.skipControlledFocusApps = save.isSkipControlledFocusApps();
         dto.focusVolumeOverrides = save.getFocusVolumeOverrides();
+        dto.shortcuts = save.getShortcuts();
         dto.curves = Curves.library(save.getCurves());
         dto.preventSliderTwitchDelay = save.getPreventSliderTwitchDelay();
         dto.sliderRollingAverage = save.getSliderRollingAverage();
@@ -221,6 +224,7 @@ public class SettingsDto {
         save.setPreventClickWhenDblClick(preventClickWhenDblClick);
         save.setSkipControlledFocusApps(skipControlledFocusApps);
         save.setFocusVolumeOverrides(focusVolumeOverrides);
+        save.setShortcuts(shortcuts);
         save.setCurves(Curves.userCurves(curves));
         save.setPreventSliderTwitchDelay(preventSliderTwitchDelay);
         save.setSliderRollingAverage(sliderRollingAverage);

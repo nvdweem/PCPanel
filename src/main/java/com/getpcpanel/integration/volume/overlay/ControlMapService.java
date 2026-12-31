@@ -15,6 +15,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.IconService;
+import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
@@ -39,6 +40,7 @@ import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileSwitchedEvent;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.shortcuts.ShortcutPressEvent;
 import com.getpcpanel.template.TemplateScope;
 import com.getpcpanel.template.TemplateService;
 
@@ -139,8 +141,15 @@ public class ControlMapService {
 
     /** Before {@code InputInterpreter} runs the press, which asks whether the button is down. */
     synchronized void onButton(@Observes @Priority(1) ButtonPressEvent event) {
-        var button = new Button(event.serialNum(), event.button());
-        if (event.pressed()) {
+        onPress(new Button(event.serialNum(), event.button()), event.pressed());
+    }
+
+    synchronized void onShortcut(@Observes ShortcutPressEvent event) {
+        onPress(new Button(event.serial(), PCPanelControlEvent.SHORTCUT), event.pressed());
+    }
+
+    private void onPress(Button button, boolean pressed) {
+        if (pressed) {
             down.add(button);
         } else if (down.remove(button) && button.equals(shownWhile)) {
             hide();

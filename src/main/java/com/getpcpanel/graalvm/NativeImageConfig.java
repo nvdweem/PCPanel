@@ -54,6 +54,11 @@ import com.getpcpanel.integration.profile.command.CommandSelectBank;
 import com.getpcpanel.integration.program.command.CommandRun;
 import com.getpcpanel.integration.program.command.CommandShortcut;
 import com.getpcpanel.commands.command.CommandValueOutput;
+import com.getpcpanel.shortcuts.GlobalShortcut;
+import com.getpcpanel.shortcuts.ShortcutStatus;
+import com.getpcpanel.shortcuts.dto.ShortcutRecordingDto;
+import com.getpcpanel.shortcuts.dto.ShortcutStateDto;
+import com.getpcpanel.shortcuts.dto.ShortcutsDto;
 import com.getpcpanel.sleepdetection.MacPowerLib;
 import com.getpcpanel.util.version.Version;
 import com.getpcpanel.integration.voicemeeter.command.CommandVoiceMeeter;
@@ -582,6 +587,15 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         FocusVolumeTarget.class,
         FocusVolumeTarget[].class,
 
+        // Global shortcuts: persisted in the save file + sent in SettingsDto, and how they stand with the system (REST).
+        GlobalShortcut.class,
+        GlobalShortcut[].class,
+        ShortcutStatus.class,
+        ShortcutsDto.class,
+        ShortcutStateDto.class,
+        ShortcutStateDto[].class,
+        ShortcutRecordingDto.class,
+
         // The response-curve library, persisted in the save file + sent in SettingsDto. Same List-of-record
         // shape as the focus-volume rules above (Save.curves, CurveDefinition.points), so the element and
         // its array form both have to be reachable. These hang off Save rather than the Command graph, so
@@ -699,6 +713,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         // and when it runs what another thread handed to the main one.
         "com.getpcpanel.util.tray.mac.MacMainThread$TimerFired",
         "com.getpcpanel.util.tray.mac.MacMainThread$Work",
+
+        // Carbon reports a global shortcut on macOS (package-private, hence by name).
+        "com.getpcpanel.integration.keyboard.platform.osx.OsxShortcutKeys$HotKeyHandler",
 
         // JNA reflects the by-value NSPoint fields and constructor for media-key events.
         "com.getpcpanel.integration.keyboard.platform.osx.OsxSystemMediaKeys$Point",

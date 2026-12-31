@@ -99,6 +99,7 @@ With **banks** a control has several sets of actions, and one button switches be
 - (KDE Plasma, GNOME) A website installed as an app from a browser such as Edge or Chrome can be chosen too. On KDE Plasma *End program* closes just its window.
 - **Choose a dial's app** lists everything that plays sound, and Wave Link, SteelSeries Sonar, Voicemeeter and OBS while those are connected. It replaces the dial's app or adds to it, and can wait to change the volume until you turn the dial to the app's level.
 - **Show what the controls do:** one press shows your device on the screen, with what turning, pressing and holding each control does now, and why a light has its color. Point at a control to see which text belongs to it. It stays for a time you choose, until the next press or while you hold the button, in the size you like.
+- **Keyboard shortcuts:** a key combination can run actions whichever program you are in, when you press it and when you let it go. Set them in *Settings → Keyboard shortcuts*; they work without a device too. On Wayland your desktop (GNOME or KDE Plasma) asks you to allow them.
 - **Put the focused app on a dial:** one press puts the app you are working in on a dial, or adds or removes it.
 - **Monitor brightness** goes over the monitor cable (DDC/CI) on Windows, moves Plasma's own brightness on KDE Plasma, and uses `ddcutil` on other Linux desktops.
 - **Copy and paste** also works for conditions and notifications, one or all of a control, to any control, profile or device.
@@ -199,11 +200,12 @@ With **banks** a control has several sets of actions, and one button switches be
 
 - A page from another program's web server on your computer can no longer control PCPanel. PCPanel now opens at `127.0.0.1`; bookmarks to `localhost` keep working.
 - Updates on Windows and of the AppImage are only installed when PCPanel signed them.
+- (Windows) An update only keeps PCPanel starting as administrator when you chose that in the installer. Another program can't switch it on, make Settings show it as on, or have the update install PCPanel in another folder.
 - Bug reports and logs leave out passwords and keys from your actions, also a key in the path of a web address such as a webhook's, shorten serial numbers and leave out the arguments of commands.
 - The overlay and a display never show the text an action types or copies, nor the arguments of a command it runs.
 - (Linux, macOS) PCPanel's settings folder can only be opened by your own account.
 - (Linux) Only programs of your own account can connect to PCPanel, and a serial mixer's library is no longer loaded from the temp folder all accounts share.
-- What a template puts into a **Run command** reaches the program as text: it cannot add arguments or start other commands.
+- What a template puts into a **Run command** reaches the program as text: it cannot add arguments or start other commands. For a batch file, characters such as `&` and `%` are left out of it, as a batch file would act on them.
 - What a template puts into a Home Assistant action only fills in its own place: a song's title or a message cannot turn it into another action.
 - PCPanel's pages only run and load what PCPanel itself serves.
 - Changing the address of OBS, MQTT or Home Assistant asks for its password or token again. PCPanel only connects to your own user's Discord, and the Voicemeeter folder has to be on this computer.

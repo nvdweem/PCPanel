@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.IconService;
+import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
@@ -42,6 +43,7 @@ import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.shortcuts.ShortcutPressEvent;
 import com.getpcpanel.util.image.PngEncoder;
 
 /** What is told of each control, and when it shows. */
@@ -172,6 +174,15 @@ class ControlMapServiceTest {
         sut.onButton(new ButtonPressEvent(SERIAL, 2, false));
         verify(overlay, never()).hideMap();
         sut.onButton(new ButtonPressEvent(SERIAL, 1, false));
+        verify(overlay).hideMap();
+    }
+
+    @Test
+    void showsForAsLongAsAShortcutIsHeld() {
+        sut.onShortcut(new ShortcutPressEvent(SERIAL, true));
+        sut.toggle(SERIAL, PCPanelControlEvent.SHORTCUT, true, 1f, TEN);
+        verify(overlay, never()).hideMap();
+        sut.onShortcut(new ShortcutPressEvent(SERIAL, false));
         verify(overlay).hideMap();
     }
 
