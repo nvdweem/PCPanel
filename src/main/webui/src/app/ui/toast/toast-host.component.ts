@@ -40,13 +40,13 @@ import { ToastService } from './toast.service';
       background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg);
       padding: 11px 14px; box-shadow: var(--sh-menu); animation: pcp-toast-in .22s ease;
     }
-    .toast[data-kind="success"] { background: rgba(59,224,106,0.08); border-color: rgba(59,224,106,0.3); }
-    .toast[data-kind="error"] { background: rgba(242,82,104,0.08); border-color: rgba(242,82,104,0.3); }
-    .toast[data-kind="warn"] { background: rgba(255,176,32,0.08); border-color: rgba(255,176,32,0.3); }
+    .toast[data-kind="success"] { background: linear-gradient(rgba(59,224,106,0.08), rgba(59,224,106,0.08)), var(--popover); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+    .toast[data-kind="error"] { background: linear-gradient(rgba(242,82,104,0.08), rgba(242,82,104,0.08)), var(--popover); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+    .toast[data-kind="warn"] { background: linear-gradient(rgba(255,176,32,0.08), rgba(255,176,32,0.08)), var(--popover); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
     .body { flex: 1; min-width: 0; }
     .msg { font-size: 13.5px; color: var(--text-1); }
     .sub { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
-    .action { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--accent-text, var(--accent)); text-decoration: none; font-weight: 600; }
+    .action { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--accent-text, var(--accent-fg)); text-decoration: none; font-weight: 600; }
     .action:hover { text-decoration: underline; }
     /* the button variant of .action must not look like a form button */
     button.action { border: none; background: transparent; padding: 0; cursor: pointer; font-family: inherit; }

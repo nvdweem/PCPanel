@@ -22,6 +22,7 @@ import com.getpcpanel.integration.StateChangedEvent;
 import com.getpcpanel.platform.process.LinuxProcessHelper.ActiveWindow;
 import com.getpcpanel.integration.volume.platform.AudioSessionEvent;
 import com.getpcpanel.integration.volume.platform.EventType;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioEventListener.LinuxSessionChangedEvent;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioWrapper.InOutput;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioWrapper.PactlTimeoutException;
@@ -327,6 +328,28 @@ class SndCtrlPulseAudioTest {
         assertEquals(List.of(AUDIO_CHANGED), fired);
     }
 
+    /** "default" is the output that is the default one now, not an output of that name. */
+    @Test
+    void theDefaultOutputOnlyTakesTheStreamsOnIt() {
+        var cmd = new StubWrapper();
+        cmd.devices = List.of(device(1, InOutput.output, "speakers", true), device(2, InOutput.output, "headset", false));
+        cmd.sessions = List.of(streamOn(7, 1), streamOn(8, 2));
+        var sut = new SndCtrlPulseAudio();
+        sut.cmd = cmd;
+        sut.eventBus = new RecordingEventBus(new ArrayList<>());
+        sut.initDevices(null);
+        sut.initSessions(null);
+
+        sut.setProcessVolume("Firefox", ISndCtrl.DEFAULT_OUTPUT, 0.5f);
+
+        assertEquals(List.of(7), cmd.written);
+    }
+
+    private static PulseAudioTarget streamOn(int index, int sink) {
+        return PulseAudioTarget.builder().index(index).type(InOutput.session).properties(Map.of("application.name", "Firefox"))
+                               .metas(Map.of("Volume", "mono: 0 / 0% / 0 dB", "Mute", "no", "Sink", String.valueOf(sink))).build();
+    }
+
     @Test
     void aStreamThatReadsDifferentlyIsToldOnce() {
         var fired = new ArrayList<Object>();
@@ -369,10 +392,12 @@ class SndCtrlPulseAudioTest {
     private static final class StubWrapper extends PulseAudioWrapper {
         private List<PulseAudioTarget> sessions = List.of();
         private List<PulseAudioTarget> devices = List.of();
+        private final List<Integer> written = new ArrayList<>();
         private boolean timeOut;
 
         @Override
         public void setSessionVolume(int index, float volume) {
+            written.add(index);
         }
 
         /** Like the server: the chosen device of that kind becomes the default. */

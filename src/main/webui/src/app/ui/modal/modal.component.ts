@@ -24,13 +24,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, effect, i
   styles: [`
     .scrim {
       position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center;
-      background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); padding: 24px;
+      background: var(--backdrop); backdrop-filter: blur(2px); padding: 24px;
       /* Undo the popover's own box: no margin, border or size limits, inherit the page's color. */
       margin: 0; border: 0; width: auto; height: auto; max-width: none; max-height: none; overflow: visible; color: inherit;
     }
     .card {
       background: var(--popover); border: 1px solid var(--raised-line); border-radius: var(--r-lg);
-      padding: 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.7); max-width: 100%;
+      padding: 18px; box-shadow: 0 24px 60px var(--shade); max-width: 100%;
     }
     .title { font-family: var(--font-display); font-weight: 600; font-size: 15px; margin-bottom: 6px; }
   `],

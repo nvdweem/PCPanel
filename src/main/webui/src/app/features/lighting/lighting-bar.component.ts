@@ -90,7 +90,7 @@ import { VisualizerCardComponent } from './visualizer-card.component';
       padding: 9px 13px; color: var(--text-1); font-family: var(--font-ui); font-size: 13px;
     }
     .trigger:hover { border-color: var(--line-2); }
-    .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .trigger:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 1px; }
     .trigger .micro-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: .04em; }
     .trigger .val { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
     .trigger > pc-icon { color: var(--text-2); }

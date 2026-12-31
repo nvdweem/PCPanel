@@ -1147,7 +1147,7 @@ jobs:
           WIN_SIGNATURE: ${{ needs.buildWindows.outputs.signature }}
           BRIDGE_TAG: ${{ steps.bridge.outputs.tag }}
         run: |
-          notes="$(sed '/##/Q' CHANGELOG.md)"
+          notes="$(sed '/^## /Q' CHANGELOG.md)"
           # The gen step is non-blocking, so a build can still succeed while its native-image
           # metadata silently fell back to the committed (possibly stale) union. Flag that here
           # so a degraded build is visible on the release page, not just buried in the run log.

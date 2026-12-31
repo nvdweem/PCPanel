@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import com.getpcpanel.appwindow.UiTheme;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
@@ -42,6 +43,7 @@ public class Save {
     /** Diameter of the overlay bar's knob, in pixels; 0 is no knob. */
     public static final int DEFAULT_OVERLAY_KNOB_SIZE = 20;
     public static final int DEFAULT_OVERLAY_PADDING = 10;
+    public static final int DEFAULT_OVERLAY_SECONDS = 2;
     /** Width of the line that marks the soft-takeover point on the overlay's bar, in pixels; 0 is no line. */
     public static final int DEFAULT_OVERLAY_TAKEOVER_MARKER_WIDTH = 3;
     public static final String DEFAULT_OVERLAY_TAKEOVER_MARKER_COLOR = "rgb(255, 255, 255)";
@@ -63,6 +65,8 @@ public class Save {
     /** Show the UI in a window of its own (a web view, see {@code AppWindowService}) instead of a browser tab. On in
      *  a new installation ({@code SaveService.firstSave}); off for a save from before the option. */
     private boolean appWindow;
+    /** The colors of the UI, by default those of the system. */
+    private UiTheme theme = UiTheme.SYSTEM;
     private boolean startupVersionCheck = true;
     /** Include pre-release (snapshot) builds when checking for updates. Explicit choice — the running
      *  build's own snapshot-ness no longer decides this. Only meaningful when startupVersionCheck is on. */
@@ -143,6 +147,8 @@ public class Save {
     private boolean overlayEnabled;
     /** Shown as the desktop's own volume display where it has one (KDE Plasma), in place of the overlay PCPanel draws. */
     private boolean overlayDrawnByDesktop;
+    /** How many seconds the overlay shows, for a control without a time of its own ({@code KnobSetting.overlaySeconds}). */
+    @Nullable private Integer overlaySeconds = DEFAULT_OVERLAY_SECONDS;
     private boolean overlayUseLog;
     private boolean overlayShowNumber;
     /** Show the controlled-target's icon on the overlay (the bar is always shown). */
@@ -244,8 +250,16 @@ public class Save {
         return overlayBarCornerRounding == null ? DEFAULT_OVERLAY_BAR_ROUNDING : overlayBarCornerRounding;
     }
 
+    public void setTheme(@Nullable UiTheme theme) {
+        this.theme = theme == null ? UiTheme.SYSTEM : theme;
+    }
+
     public OverlayPosition getOverlayPosition() {
         return overlayPosition == null ? DEFAULT_OVERLAY_POSITION : overlayPosition;
+    }
+
+    public int getOverlaySeconds() {
+        return overlaySeconds == null ? DEFAULT_OVERLAY_SECONDS : Math.max(1, overlaySeconds);
     }
 
     public int getOverlayPadding() {

@@ -173,7 +173,7 @@ import { SetupImportDialogComponent } from '../../features/setups/setup-import-d
       padding: 9px 13px; color: var(--text-1); font-family: var(--font-ui); font-size: 13px;
     }
     .trigger:hover:not(:disabled) { border-color: var(--line-2); }
-    .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .trigger:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 1px; }
     .trigger:disabled { opacity: .4; cursor: not-allowed; }
     .micro-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: .04em; }
     .val { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -188,9 +188,9 @@ import { SetupImportDialogComponent } from '../../features/setups/setup-import-d
     }
     .opt:hover { background: var(--row-hover); }
     .check { flex: none; width: 14px; display: inline-flex; }
-    .check pc-icon { color: var(--accent); }
+    .check pc-icon { color: var(--accent-fg); }
     .opt.selected { color: var(--accent-text); }
-    .opt.cdk-drag-preview { background: var(--raised); box-shadow: 0 8px 20px rgba(0,0,0,0.5); cursor: grabbing; color: var(--text-1); }
+    .opt.cdk-drag-preview { background: var(--raised); box-shadow: 0 8px 20px var(--shade); cursor: grabbing; color: var(--text-1); }
     .opt.cdk-drag-placeholder { opacity: 0; }
     .opts.cdk-drop-list-dragging .opt:not(.cdk-drag-placeholder) { transition: transform 200ms cubic-bezier(0, 0, 0.2, 1); }
     .grip { display: flex; color: var(--text-3); cursor: grab; }
@@ -201,19 +201,19 @@ import { SetupImportDialogComponent } from '../../features/setups/setup-import-d
     }
     .opt-gear { display: inline-flex; padding: 3px; border-radius: 6px; border: none; background: transparent; color: var(--text-3); cursor: pointer; }
     /* Raised and outlined: the row under it already has a hover background of its own. */
-    .opt-gear:hover { color: var(--text-1); background: rgba(255,255,255,0.08); box-shadow: inset 0 0 0 1px var(--line-2); }
+    .opt-gear:hover { color: var(--text-1); background: var(--veil-2); box-shadow: inset 0 0 0 1px var(--line-2); }
     .opt-gear.accent:hover { color: var(--accent-text); }
     .opt-gear.accent { color: var(--accent-text); }
     .divider { height: 1px; background: var(--line-hair); margin: 6px 4px; }
     .footer { gap: 8px; padding: 9px 11px; }
-    .footer pc-icon { color: var(--accent); }
+    .footer pc-icon { color: var(--accent-fg); }
 
     .settings { padding: 14px; gap: 12px; max-height: none; }
     .prof-del {
       width: 30px; height: 30px; flex: none; border-radius: 7px; border: 1px dashed var(--line-2);
       background: transparent; color: var(--text-2); cursor: pointer; display: flex; align-items: center; justify-content: center;
     }
-    .prof-del:hover:not(:disabled) { border-color: var(--err-border, var(--err-text)); color: var(--err-text); }
+    .prof-del:hover:not(:disabled) { border-color: var(--err-text); color: var(--err-text); }
     .prof-del:disabled { opacity: .4; cursor: not-allowed; }
     .ps-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
     .name {

@@ -26,13 +26,13 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     .knob { position: relative; }
     .ring { position: absolute; inset: 0; border-radius: 50%; border-style: solid; border-width: 3px; }
     .cap {
-      position: absolute; border-radius: 50%; border: 1px solid var(--canvas);
-      background: radial-gradient(circle at 38% 30%, #3C424C, #1A1D23 72%);
-      box-shadow: inset 0 2px 4px rgba(255,255,255,0.07), inset 0 -3px 7px rgba(0,0,0,0.65);
+      position: absolute; border-radius: 50%; border: 1px solid light-dark(#B4BAC5, #0B0C0F);
+      background: radial-gradient(circle at 38% 30%, var(--dev-cap-1), var(--dev-cap-2) 72%);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.07), inset 0 -3px 7px light-dark(rgba(15,20,30,0.12), rgba(0,0,0,0.65));
     }
-    .cap.off { background: radial-gradient(circle at 38% 30%, #2C313A, #15181D 72%); }
+    .cap.off { background: radial-gradient(circle at 38% 30%, light-dark(#FFFFFF, #2C313A), light-dark(#D6DAE1, #15181D) 72%); }
     .pointer-wrap { position: absolute; display: flex; justify-content: center; }
-    .pointer { width: 3px; height: 42%; margin-top: 3px; border-radius: 2px; background: #0E0F12; }
+    .pointer { width: 3px; height: 42%; margin-top: 3px; border-radius: 2px; background: var(--dev-mark); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -56,6 +56,6 @@ export class PcKnobComponent {
 
   readonly ringGlow = computed(() => {
     if (this.off() || !this.glow()) return 'none';
-    return `0 0 16px ${this.color()}5A`;
+    return `0 0 0 1px var(--dev-edge), inset 0 0 0 1px var(--dev-edge), 0 0 16px ${this.color()}5A`;
   });
 }

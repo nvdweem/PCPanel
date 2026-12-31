@@ -56,12 +56,12 @@ function isMac(): boolean {
   `,
   styles: [`
     .gate { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
-            background: rgba(0, 0, 0, 0.72); }
-    .card { background: var(--panel, #1e1e24); border: 1px solid var(--line, #333); border-radius: var(--r-md, 10px);
+            background: var(--backdrop); }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md, 10px);
             padding: 26px 28px; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
-    h1 { font-size: 17px; color: var(--text-1, #eee); margin: 0; }
-    p { font-size: 13px; color: var(--text-2, #bbb); margin: 0; line-height: 1.55; }
-    .how { color: var(--text-1, #eee); }
+    h1 { font-size: 17px; color: var(--text-1); margin: 0; }
+    p { font-size: 13px; color: var(--text-2); margin: 0; line-height: 1.55; }
+    .how { color: var(--text-1); }
     button { align-self: center; margin-top: 6px; }
   `],
 })

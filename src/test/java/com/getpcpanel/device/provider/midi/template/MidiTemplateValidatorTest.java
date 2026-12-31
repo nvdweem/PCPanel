@@ -84,6 +84,15 @@ class MidiTemplateValidatorTest {
     }
 
     @Test
+    void onlyADisplayHasColorsForTheLightTheme() {
+        var control = "{\"id\": \"d\", \"kind\": \"%s\", \"inLight\": {\"background\": \"%s\", \"text\": \"#1A2F86\"}, "
+                + "\"outputs\": [{\"recipe\": \"mackieScribble\", \"number\": 0}], " + RECT + "}";
+        assertEquals("", problems(template(control.formatted("display", "#C3D2FC"))));
+        assertTrue(problems(template(control.formatted("display", "blue"))).contains("color"));
+        assertTrue(problems(template(control.formatted("button", "#C3D2FC"))).contains("only a display"));
+    }
+
+    @Test
     void aRingHasThreeToThirtyTwoLedsOnARoundControl() {
         var knob = "{\"id\": \"k\", \"kind\": \"encoder\", \"input\": {\"type\": \"cc\", \"channel\": 0, \"number\": 16, \"encoding\": \"signMagnitude\"}, "
                 + "\"outputs\": [], \"ringLeds\": %d, " + RECT + "}";

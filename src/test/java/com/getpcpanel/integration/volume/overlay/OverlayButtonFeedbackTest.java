@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import javax.annotation.Nullable;
 
@@ -19,9 +20,13 @@ import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.IconService;
 import com.getpcpanel.commands.command.ButtonAction;
 import com.getpcpanel.commands.command.Command;
+import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDevice;
+import com.getpcpanel.profile.BaseLayerService;
+import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.template.TemplateContext;
 import com.getpcpanel.template.TemplateScope;
 import com.getpcpanel.util.image.ArgbImage;
@@ -31,6 +36,8 @@ class OverlayButtonFeedbackTest {
 
     private final List<OverlayContent> shown = new ArrayList<>();
     private Save save;
+    private SaveService saveService;
+    private BaseLayerService baseLayer;
     private Overlay overlay;
 
     @BeforeEach
@@ -38,9 +45,10 @@ class OverlayButtonFeedbackTest {
         shown.clear();
         save = new Save();
         save.setOverlayEnabled(true);
-        var saveService = mock(SaveService.class);
+        saveService = mock(SaveService.class);
+        baseLayer = mock(BaseLayerService.class);
         when(saveService.get()).thenReturn(save);
-        overlay = new Overlay(saveService, mock(IconService.class), null, null, null, null, null, null, new CapturingPresenter());
+        overlay = new Overlay(saveService, mock(IconService.class), null, null, null, null, null, baseLayer, new CapturingPresenter());
     }
 
     @Test
@@ -89,6 +97,22 @@ class OverlayButtonFeedbackTest {
         overlay.onButtonFeedback(new ButtonFeedbackEvent(SERIAL, 2, "Spotify · Muted", null));
 
         assertTrue(shown.isEmpty());
+    }
+
+    @Test
+    void showsNothingWhenTheButtonsOverlayIsOffAndElseForItsOwnTime() {
+        var profile = new Profile("p", DeviceType.PCPANEL_PRO);
+        when(saveService.getProfile(SERIAL)).thenReturn(Optional.of(profile));
+        var setting = new KnobSetting();
+        when(baseLayer.effectiveKnobSetting(SERIAL, profile, 2)).thenReturn(setting);
+
+        setting.setOverlaySeconds(0);
+        overlay.onButtonFeedback(new ButtonFeedbackEvent(SERIAL, 2, "Spotify · Muted", null));
+        assertTrue(shown.isEmpty());
+
+        setting.setOverlaySeconds(5);
+        overlay.onButtonFeedback(new ButtonFeedbackEvent(SERIAL, 2, "Spotify · Muted", null));
+        assertEquals(5, shown.getFirst().seconds());
     }
 
     @Test

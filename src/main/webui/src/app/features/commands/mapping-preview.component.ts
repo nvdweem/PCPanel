@@ -12,16 +12,16 @@ import { DialParams, mappingCurve, TrimRange } from './mapping-curve.util';
   standalone: true,
   template: `
     <svg [attr.width]="width()" [attr.height]="height()" [attr.viewBox]="'0 0 ' + width() + ' ' + height()">
-      <rect x="0.5" y="0.5" [attr.width]="width() - 1" [attr.height]="height() - 1" rx="4" fill="#0E0F12" stroke="#23262E"></rect>
+      <rect x="0.5" y="0.5" [attr.width]="width() - 1" [attr.height]="height() - 1" rx="4" fill="var(--input)" stroke="var(--line)"></rect>
       @for (band of curve().dead; track $index) {
-        <rect [attr.x]="band.x" y="1" [attr.width]="band.width" [attr.height]="height() - 2" fill="#FFFFFF" opacity="0.04"></rect>
+        <rect [attr.x]="band.x" y="1" [attr.width]="band.width" [attr.height]="height() - 2" fill="var(--text-1)" opacity="0.04"></rect>
       }
       @if (curve().ghost) {
-        <path [attr.d]="curve().ghost" fill="none" stroke="#FFB020" stroke-width="1" opacity="0.28"></path>
+        <path [attr.d]="curve().ghost" fill="none" stroke="var(--accent-fg)" stroke-width="1" opacity="0.28"></path>
       }
-      <path [attr.d]="curve().path" fill="none" stroke="#FFB020" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-      <circle [attr.cx]="geom().x0" [attr.cy]="curve().y0" r="1.6" fill="#FFB020"></circle>
-      <circle [attr.cx]="geom().x1" [attr.cy]="curve().y1" r="1.6" fill="#FFB020"></circle>
+      <path [attr.d]="curve().path" fill="none" stroke="var(--accent-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+      <circle [attr.cx]="geom().x0" [attr.cy]="curve().y0" r="1.6" fill="var(--accent-fg)"></circle>
+      <circle [attr.cx]="geom().x1" [attr.cy]="curve().y1" r="1.6" fill="var(--accent-fg)"></circle>
     </svg>
   `,
   styles: [`:host { display: inline-flex; line-height: 0; }`],

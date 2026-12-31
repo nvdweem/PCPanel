@@ -14,7 +14,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     :host { display: block; }
     ul {
       margin: 8px 0 0; padding: 10px 12px; list-style: none; max-height: 40vh; overflow: auto;
-      background: var(--input-bg, rgba(0,0,0,.25)); border: 1px solid var(--raised-line); border-radius: var(--r-md, 8px);
+      background: var(--input-bg); border: 1px solid var(--raised-line); border-radius: var(--r-md, 8px);
       font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--text-soft);
     }
     li { white-space: pre-wrap; overflow-wrap: anywhere; }

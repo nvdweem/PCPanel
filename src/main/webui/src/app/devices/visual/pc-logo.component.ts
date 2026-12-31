@@ -11,7 +11,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     <div class="logo" [style.width.px]="width()" [style.height.px]="height()"
          [style.background]="bg()" [style.box-shadow]="shadow()" [class]="off() ? '' : animClass()"
          [style.--anim-duration]="animDuration()" [style.--breath-min]="breathMin()">
-      <span class="wordmark" [style.color]="off() ? 'var(--text-3)' : color()">
+      <span class="wordmark" [class.lit]="!off()" [style.--led]="color()">
         <span class="pc">PC</span>
         <span class="panel">Panel</span>
       </span>
@@ -20,7 +20,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   styles: [`
     :host { display: inline-flex; }
     .logo { border-radius: 10px; display: flex; align-items: center; justify-content: center; }
-    .wordmark { font-family: var(--font-display); display: flex; flex-direction: column; align-items: center; line-height: 0.76; }
+    .wordmark { font-family: var(--font-display); display: flex; flex-direction: column; align-items: center; line-height: 0.76; color: var(--text-3); }
+    /* A light color is written darker on a light body, in the same hue. */
+    .wordmark.lit { color: light-dark(oklch(from var(--led) min(l, 0.55) c h), var(--led)); }
     .pc { font-weight: 800; font-size: 15px; letter-spacing: 0.2em; margin-right: -0.2em; }
     .panel { font-weight: 600; font-size: 8.5px; letter-spacing: 0.03em; }
   `],

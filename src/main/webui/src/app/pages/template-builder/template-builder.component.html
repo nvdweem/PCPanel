@@ -130,7 +130,7 @@
             </div>
           }
           @for (c of shownControls(); track c.id) {
-            <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="isSelected(c.id)"
+            <div class="handle" [class.round]="c.kind === 'knob' || c.kind === 'encoder' || c.kind === 'wheel'" [class.sel]="isSelected(c.id)" [class.display]="c.kind === 'display' || c.kind === 'segmentDisplay'"
                  [class.dim]="choosingPress() && !takesPress(c.id)"
                  [style.left.%]="c.rect.x / template().layout.width * 100" [style.top.%]="c.rect.y / template().layout.height * 100"
                  [style.width.%]="c.rect.w / template().layout.width * 100" [style.height.%]="c.rect.h / template().layout.height * 100"
@@ -213,17 +213,27 @@
               </div>
             </div>
           }
-          @if (screenColors[c.kind]; as screen) {
-            <div class="field"><span>Background color</span>
-              <div class="color-row">
-                <input class="color" type="color" aria-label="Background color" [value]="c.buttonColor ?? screen.background" (input)="setButtonColor($any($event.target).value)">
-                <button type="button" class="pc-btn ghost" [disabled]="!c.buttonColor" (click)="setButtonColor(null)">Default</button>
-              </div>
-            </div>
-            <div class="field"><span>Text color</span>
-              <div class="color-row">
-                <input class="color" type="color" aria-label="Text color" [value]="c.lightColor ?? screen.text" (input)="setLightColor($any($event.target).value)">
-                <button type="button" class="pc-btn ghost" [disabled]="!c.lightColor" (click)="setLightColor(null)">Default</button>
+          @if (screen(); as colors) {
+            <div class="field"><span>Colors</span>
+              <div class="theme-colors">
+                <span></span>
+                @for (t of themes; track t.value) { <span>{{ t.label }}</span> }
+                <span></span>
+                @for (t of themes; track t.value) {
+                  <span class="sample mono" [style.background]="colors[t.value].background" [style.color]="colors[t.value].text">{{ c.kind === 'display' ? 'Text' : '12:34' }}</span>
+                }
+                <span>Background</span>
+                @for (t of themes; track t.value) {
+                  <input class="color" type="color" [attr.aria-label]="'Background, ' + t.label" [value]="colors[t.value].background" (input)="setScreenColor(t.value, 'background', $any($event.target).value)">
+                }
+                <span>Text</span>
+                @for (t of themes; track t.value) {
+                  <input class="color" type="color" [attr.aria-label]="'Text, ' + t.label" [value]="colors[t.value].text" (input)="setScreenColor(t.value, 'text', $any($event.target).value)">
+                }
+                <span></span>
+                @for (t of themes; track t.value) {
+                  <button type="button" class="pc-btn ghost" [attr.aria-label]="'Default colors, ' + t.label" [disabled]="!hasScreenColors(c, t.value)" (click)="resetScreenColors(c, t.value)">Default</button>
+                }
               </div>
             </div>
           }

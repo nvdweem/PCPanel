@@ -19,6 +19,7 @@ import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioSession;
+import com.getpcpanel.integration.volume.platform.ISndCtrl;
 import com.getpcpanel.integration.volume.platform.MuteType;
 import javax.annotation.Nullable;
 import one.util.streamex.StreamEx;
@@ -33,7 +34,7 @@ import lombok.ToString;
 @CommandMeta(label = "App volume", category = CommandCategory.audio, kinds = {CommandKind.dial}, icon = "volume", legacyIds = {"com.getpcpanel.commands.command.CommandVolumeProcess"})
 public class CommandVolumeProcess extends CommandVolume implements DialAction, LevelReadable {
     private final List<String> processName;
-    /** The output device to control the apps on; blank (the default) is every output device. */
+    /** The output device to control the apps on; blank (the default) is every output device, "default" the default one at that moment. */
     private final String device;
     private final boolean unMuteOnVolumeChange;
     private final boolean muteAtZero;
@@ -79,7 +80,8 @@ public class CommandVolumeProcess extends CommandVolume implements DialAction, L
         if (processName == null || processName.stream().anyMatch(EverythingElse::isToken)) {
             return null;
         }
-        return levelOf(getSndCtrl().getAllSessions(), processName);
+        var snd = getSndCtrl();
+        return levelOf(StreamEx.of(snd.getAllSessions()).filter(s -> ISndCtrl.playsOn(snd, device, s)).toList(), processName);
     }
 
     /**

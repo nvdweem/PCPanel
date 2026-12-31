@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { MidiTemplateService } from '../../services/midi-template.service';
-import { pictureUrl } from '../../features/template-builder/template-model';
+import { pictureUrl, screenColors } from '../../features/template-builder/template-model';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { PcKnobComponent } from './pc-knob.component';
@@ -43,6 +43,9 @@ interface ItemVM {
   meterSegments: { tone: 'low' | 'mid' | 'high'; on: boolean }[];
   /** What a display shows now, as the device was last told; null while it is blank. */
   screen: ScreenVM | null;
+  /** A display's background and text, each for the light and the dark theme. */
+  screenBackground: string | null;
+  screenText: string | null;
   /** The ring's LEDs: where each sits and how large it is drawn. */
   leds: RingLed[];
   icon: IconName | null;
@@ -208,7 +211,7 @@ function ringLayout(count: number): RingLed[] {
             <div [class]="'deco deco-' + d.kind" aria-hidden="true"
                  [style.left.px]="d.left" [style.top.px]="d.top" [style.width.px]="d.width" [style.height.px]="d.height"
                  [style.transform]="d.rotation ? 'rotate(' + d.rotation + 'deg)' : null"
-                 [style.color]="d.color" [style.justify-content]="d.justify">
+                 [class.own]="!!d.color" [style.--own]="d.color" [style.justify-content]="d.justify">
               @if (d.kind === 'text') {
                 <span [style.font-size.px]="d.fontSize">{{ d.text }}</span>
               } @else if (d.kind === 'image' && pictures()[d.index]; as src) {
@@ -270,7 +273,7 @@ function ringLayout(count: number): RingLed[] {
     }
 
     <ng-template #screen let-it>
-      <div class="screen mono" [class.segments]="it.kind === 'segmentDisplay'">
+      <div class="screen mono" [style.--screen]="it.screenBackground" [style.--ink]="it.screenText">
         @if (it.screen; as s) {
           @if (s.digits) {
             <svg class="digits" [attr.viewBox]="s.digits.box" aria-hidden="true">
@@ -302,18 +305,18 @@ function ringLayout(count: number): RingLed[] {
   styles: [`
     :host { display: inline-block; }
     .chassis {
-      background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--dev-top), var(--dev-bottom)); border: 1px solid var(--line); color: var(--text-1);
       border-radius: var(--r-chassis); padding: 10px; box-shadow: var(--sh-chassis);
     }
     .chassis { position: relative; }
-    .chassis.flat { box-shadow: 0 18px 50px rgba(0,0,0,0.5); }
+    .chassis.flat { box-shadow: 0 18px 50px var(--shade); }
     /* Pointing at a function in the switch above the device: the rest of the device dims under a veil, its button and the
        controls it switches stay clear above it. */
-    .dimmer { position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: rgba(14,15,19,.72); pointer-events: none; }
+    .dimmer { position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: light-dark(rgba(243,244,246,.78), rgba(14,15,19,.72)); pointer-events: none; }
     .item.lifted { z-index: 6; }
     /* A button that switched the device to the function shown is pressed in. */
-    .item.pressed.kind-button, .item.pressed.kind-pad { background: #0A0B0E; box-shadow: inset 0 2px 4px rgba(0,0,0,.9); }
-    .item.pressed .pad-label, .item.pressed .pad-icon { color: #E8EAED; }
+    .item.pressed.kind-button, .item.pressed.kind-pad { background: light-dark(#CDD2DA, #0A0B0E); box-shadow: inset 0 2px 4px light-dark(rgba(15,20,30,.3), rgba(0,0,0,.9)); }
+    .item.pressed .pad-label, .item.pressed .pad-icon { color: light-dark(#15181E, #E8EAED); }
     .chassis.bare { padding: 0; border: none; border-radius: 0; box-shadow: none; background: none; }
     .surface { position: relative; }
     .item { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 6px; outline: none; }
@@ -323,14 +326,14 @@ function ringLayout(count: number): RingLed[] {
     .item.capped.kind-button, .item.capped.kind-pad {
       border-color: color-mix(in srgb, var(--cap) 50%, var(--raised-line)); background-color: color-mix(in srgb, var(--cap) 14%, var(--raised));
     }
-    .item.capped .pad-label, .item.capped .pad-icon { color: color-mix(in srgb, var(--cap) 75%, #fff); }
+    .item.capped .pad-label, .item.capped .pad-icon { color: light-dark(oklch(from var(--cap) min(l, 0.45) c h), color-mix(in srgb, var(--cap) 75%, #fff)); }
     /* A lit light glows in its light's color (the accent when it has none), as the device shows it. */
     .item.lit.kind-button, .item.lit.kind-pad, .item.blink.kind-button, .item.blink.kind-pad {
-      border-color: var(--light, var(--accent)); background-color: color-mix(in srgb, var(--light, var(--accent)) 30%, var(--raised));
-      box-shadow: 0 0 10px color-mix(in srgb, var(--light, var(--accent)) 55%, transparent);
+      border-color: var(--light, var(--accent)); background-color: light-dark(color-mix(in srgb, var(--light, var(--accent)) 50%, var(--raised)), color-mix(in srgb, var(--light, var(--accent)) 30%, var(--raised)));
+      box-shadow: 0 0 0 1px var(--dev-edge), 0 0 10px color-mix(in srgb, var(--light, var(--accent)) 55%, transparent);
     }
-    .item.lit .pad-label, .item.lit .pad-icon, .item.blink .pad-label, .item.blink .pad-icon { color: #fff; }
-    .item.lit .led, .item.blink .led { background: var(--light, var(--accent)); box-shadow: 0 0 8px var(--light, var(--accent)); }
+    .item.lit .pad-label, .item.lit .pad-icon, .item.blink .pad-label, .item.blink .pad-icon { color: light-dark(#15181E, #fff); }
+    .item.lit .led, .item.blink .led { background: var(--light, var(--accent)); box-shadow: 0 0 0 1px var(--dev-edge), 0 0 8px var(--light, var(--accent)); }
     .item.blink { animation: blink 1s steps(1, end) infinite; }
     @keyframes blink { 50% { border-color: var(--raised-line); background-color: var(--raised); box-shadow: none; } }
     /* Picking a control (the control page's rail), as on a PCPanel: the selected one is boxed in amber around the whole
@@ -339,22 +342,22 @@ function ringLayout(count: number): RingLed[] {
     .item.selected .pad-label, .item.selected .pad-icon { color: var(--accent-text); }
     /* A round control is boxed in a circle, as a button's box follows its rounded corners. */
     .kind-knob, .kind-encoder, .kind-wheel { border-radius: 50%; }
-    :host(.picking) .item.clickable:not(.selected):hover { outline: 1px solid var(--line-2); outline-offset: 3px; box-shadow: 0 0 0 3px rgba(255,255,255,0.04); }
+    :host(.picking) .item.clickable:not(.selected):hover { outline: 1px solid var(--line-2); outline-offset: 3px; box-shadow: 0 0 0 3px var(--veil-1); }
     .kind-button, .kind-pad {
       background: var(--raised); border: 1px solid var(--raised-line);
     }
     .kind-button:hover, .kind-pad:hover, .kind-touch:hover { border-color: var(--accent-border-2); }
-    .kind-touch { background: rgba(255,255,255,0.04); border: 1px solid var(--raised-line); }
+    .kind-touch { background: var(--veil-1); border: 1px solid var(--raised-line); }
     /* A control with actions carries a dot; the one whose row is hovered in the list beside it is outlined. */
-    .dot { position: absolute; top: 2px; right: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); pointer-events: none; z-index: 1; }
+    .dot { position: absolute; top: 2px; right: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-fg); pointer-events: none; z-index: 1; }
     .badge {
       position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 3px; object-fit: contain; pointer-events: none; z-index: 2;
-      background: #0C0D11; box-shadow: 0 0 0 1px #0C0D11;
+      background: var(--dev-bottom); box-shadow: 0 0 0 1px var(--dev-bottom);
     }
     /* A light with a condition carries a bulb in the other corner, its center as high and as far from the edge as the dot's. */
-    .cond { position: absolute; top: .5px; left: .5px; display: flex; color: var(--accent); pointer-events: none; z-index: 1; }
+    .cond { position: absolute; top: .5px; left: .5px; display: flex; color: var(--accent-fg); pointer-events: none; z-index: 1; }
     /* A control with banks carries layers in its bottom right corner. */
-    .banked { position: absolute; right: 1px; bottom: 1px; display: flex; color: var(--accent); pointer-events: none; z-index: 1; }
+    .banked { position: absolute; right: 1px; bottom: 1px; display: flex; color: var(--accent-fg); pointer-events: none; z-index: 1; }
     .kind-fader .banked { right: -8px; bottom: -8px; }
     .kind-knob .banked, .kind-encoder .banked, .kind-wheel .banked { right: calc(14.6% - 4px); bottom: calc(14.6% - 4px); }
     .kind-fader .dot { top: -6px; right: -6px; }
@@ -372,39 +375,40 @@ function ringLayout(count: number): RingLed[] {
     .item.vis-on, .item.vis-off { cursor: pointer; }
     .ringed { position: relative; display: flex; align-items: center; justify-content: center; }
     .led-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-    .led-ring circle { fill: #2A2E37; }
+    .led-ring circle { fill: var(--dev-unlit); }
     .led-ring circle.lit { fill: #FF6A3D; filter: drop-shadow(0 0 2px rgba(255,106,61,0.8)); }
-    .pad-icon { color: #8A909B; display: flex; }
+    .pad-icon { color: var(--dev-print); display: flex; }
     .pad-label {
-      font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.03em; color: #8A909B;
+      font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.03em; color: var(--dev-print);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; max-width: 100%; box-sizing: border-box;
     }
     .wheel {
       width: 100%; height: 100%; border-radius: 50%; position: relative;
-      background: radial-gradient(circle at 50% 40%, #2A2E37, #15171C 70%); border: 1px solid var(--raised-line);
+      background: radial-gradient(circle at 50% 40%, light-dark(#FFFFFF, #2A2E37), light-dark(#D3D7DE, #15171C) 70%); border: 1px solid var(--raised-line);
     }
-    .wheel-dimple { position: absolute; width: 14%; height: 14%; left: 63%; top: 18%; border-radius: 50%; background: #0C0D11; }
+    .wheel-dimple { position: absolute; width: 14%; height: 14%; left: 63%; top: 18%; border-radius: 50%; background: light-dark(#AEB5C0, #0C0D11); }
     .screen {
-      width: 100%; height: 100%; box-sizing: border-box; border-radius: 4px; --screen: var(--cap, #0A1A12); --ink: var(--light, #B9F5D0);
-      background: var(--screen); border: 1px solid color-mix(in srgb, var(--screen) 90%, #fff); color: var(--ink);
+      width: 100%; height: 100%; box-sizing: border-box; border-radius: 4px;
+      background: var(--screen); border: 1px solid color-mix(in srgb, var(--screen) 90%, light-dark(#000, #fff)); color: var(--ink);
       display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
     }
-    .screen.segments { --screen: var(--cap, #160C08); --ink: var(--light, #FF5A3D); }
     .screen .line { font-family: var(--font-mono); line-height: 1.15; letter-spacing: 0; white-space: pre; }
     .digits { width: 100%; height: 100%; padding: 4px 5px; box-sizing: border-box; fill: currentColor; }
     .digits .unlit { opacity: .09; }
-    .led { width: 60%; height: 60%; border-radius: 50%; background: #2A2E37; }
+    .led { width: 60%; height: 60%; border-radius: 50%; background: var(--dev-unlit); }
     /* A meter: segments from the bottom up (left to right when wider than tall), green, then amber, then red at the top. */
     .meter { width: 100%; height: 100%; display: flex; flex-direction: column-reverse; gap: 1px; }
     .meter.across { flex-direction: row; }
-    .seg { flex: 1; border-radius: 1px; background: #23272F; }
+    .seg { flex: 1; border-radius: 1px; background: light-dark(#CDD2DA, #23272F); }
     .seg.on.low { background: #5BD17A; box-shadow: 0 0 4px rgba(91,209,122,0.6); }
     .seg.on.mid { background: #FFB020; box-shadow: 0 0 4px rgba(255,176,32,0.6); }
     .seg.on.high { background: #FF5A5A; box-shadow: 0 0 4px rgba(255,90,90,0.7); }
     /* What is printed on the device: under the controls, never picked. */
     .deco { position: absolute; pointer-events: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-    .deco-text { color: #8A909B; white-space: nowrap; overflow: hidden; line-height: 1; font-family: var(--font-sans, inherit); letter-spacing: 0.03em; }
-    .deco-image img { width: 100%; height: 100%; object-fit: contain; }
+    .deco-text { color: var(--dev-print); white-space: nowrap; overflow: hidden; line-height: 1; font-family: var(--font-sans, inherit); letter-spacing: 0.03em; }
+    /* A color or picture chosen for a dark device stays readable on a light one: darker, and with an edge. */
+    .deco.own { color: light-dark(oklch(from var(--own) min(l, 0.5) c h), var(--own)); }
+    .deco-image img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 1px light-dark(rgba(15,20,30,.6), transparent)); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -572,6 +576,7 @@ export class TemplateDeviceComponent {
     const turned = this.preview() || !s ? undefined : this.state.turned()[s.serial];
     return l.items.filter(it => shownIn(it, shown)).map(it => {
       const clickKind = clickKindOf(it.kind);
+      const colors = screenColors(it);
       return {
         id: it.controlId, kind: it.kind, index: it.index, label: it.label, ring: this.rings().has(it.index), icon: isIconName(it.icon) ? it.icon : null, hideLabel: !!it.hideLabel,
         buttonColor: hexOrNull(it.buttonColor), lightColor: hexOrNull(it.lightColor), lit: lightState(lights?.[it.index]),
@@ -582,6 +587,8 @@ export class TemplateDeviceComponent {
         leds: ringLayout(ledCount(it.ringLeds)),
         meterSegments: it.kind === 'meter' ? meterSegments(it.segments ?? 8, s?.outputLevels?.[it.index] ?? values?.[it.index] ?? 0) : [],
         screen: it.kind === 'display' || it.kind === 'segmentDisplay' ? screenOf(s?.outputTexts?.[it.index], it.w * scale, it.h * scale) : null,
+        screenBackground: colors && `light-dark(${colors.light.background}, ${colors.dark.background})`,
+        screenText: colors && `light-dark(${colors.light.text}, ${colors.dark.text})`,
         clickKind,
         selected: !!clickKind && clickKind === this.selectedKind() && it.index === this.selectedIndex(),
         assigned: !!clickKind && clickKind !== 'output' && this.assigned().has(it.index),

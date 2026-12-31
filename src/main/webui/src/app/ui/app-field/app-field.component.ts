@@ -29,7 +29,7 @@ import { IconComponent } from '../icon/icon.component';
       padding: 9px 13px; color: var(--text-1); font-family: var(--font-ui); font-size: 13px;
     }
     .trigger:hover { border-color: var(--line-2); }
-    .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .trigger:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 1px; }
     img { width: 18px; height: 18px; object-fit: contain; flex: none; }
     .val { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     pc-icon { color: var(--text-2); }

@@ -29,7 +29,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, input, model,
     }
     .thumb {
       position: absolute; top: 50%; transform: translate(-50%, -50%);
-      border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      border-radius: 50%; background: #fff; box-shadow: 0 2px 6px var(--shade);
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

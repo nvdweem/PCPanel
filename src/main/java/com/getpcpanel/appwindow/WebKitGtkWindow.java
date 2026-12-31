@@ -25,6 +25,11 @@ final class WebKitGtkWindow implements WindowBackend {
     /** Matches the desktop entry, so the desktop shows the application's name and icon for the window. */
     private static final String APP_ID = "com.getpcpanel.PCPanel";
     private static final String TITLE = "PCPanel";
+    private static final String PREFER_DARK = "gtk-application-prefer-dark-theme";
+    /** What GTK 4.20 and newer go by instead of {@link #PREFER_DARK}, a {@code GtkInterfaceColorScheme}. */
+    private static final String COLOR_SCHEME = "gtk-interface-color-scheme";
+    private static final int COLOR_SCHEME_DARK = 2;
+    private static final int COLOR_SCHEME_LIGHT = 3;
     private static final int DEFAULT_WIDTH = 1400;
     private static final int DEFAULT_HEIGHT = 900;
     /** The smallest window the UI lays out well in. */
@@ -48,6 +53,7 @@ final class WebKitGtkWindow implements WindowBackend {
 
     private final Path dataDir;
     private final AtomicReference<String> pendingUrl = new AtomicReference<>();
+    private volatile UiTheme theme;
     private volatile boolean raisePending;
     private volatile boolean closePending;
     private volatile boolean running;
@@ -66,10 +72,14 @@ final class WebKitGtkWindow implements WindowBackend {
     private @Nullable Pointer window;
     private @Nullable Pointer view;
     private @Nullable Pointer loop;
+    private @Nullable DesktopColorScheme desktop;
+    /** Whether GTK's own configuration asks for dark, for a desktop that does not tell. */
+    private boolean gtkPrefersDark;
     private String appUrl = "";
 
-    WebKitGtkWindow(Path dataDir) {
+    WebKitGtkWindow(Path dataDir, UiTheme theme) {
         this.dataDir = dataDir;
+        this.theme = theme;
     }
 
     @Override
@@ -102,6 +112,9 @@ final class WebKitGtkWindow implements WindowBackend {
             loop = glib.getFunction("g_main_loop_new").invokePointer(new Object[] { null, 0 });
         }
         var gtk = kit.gtk();
+        gtkPrefersDark = readPrefersDark();
+        desktop = new DesktopColorScheme(glib, gio, this::applyTheme);
+        applyTheme();
         window = kit.gtkMajor() == 4
                 ? gtk.getFunction("gtk_window_new").invokePointer(new Object[0])
                 : gtk.getFunction("gtk_window_new").invokePointer(new Object[] { 0 }); // GTK_WINDOW_TOPLEVEL
@@ -133,6 +146,47 @@ final class WebKitGtkWindow implements WindowBackend {
             call(gtk, "gtk_main");
         }
         return 0;
+    }
+
+    /**
+     * Has GTK draw the title bar in the chosen theme. The web view takes {@code prefers-color-scheme} from the same GTK
+     * setting, and GTK does not fill it from the desktop's light or dark mode, so that is done here.
+     */
+    private void applyTheme() {
+        var dark = switch (theme) {
+            case DARK -> true;
+            case LIGHT -> false;
+            case SYSTEM -> desktop.prefersDark().orElse(gtkPrefersDark);
+        };
+        if (hasColorScheme()) {
+            setGtk(COLOR_SCHEME, dark ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT);
+        }
+        setGtk(PREFER_DARK, dark ? 1 : 0);
+    }
+
+    private boolean readPrefersDark() {
+        return getGtk(PREFER_DARK) != 0 || (hasColorScheme() && getGtk(COLOR_SCHEME) == COLOR_SCHEME_DARK);
+    }
+
+    private boolean hasColorScheme() {
+        var settingsClass = gtkSettings().getPointer(0);
+        return gobject.getFunction("g_object_class_find_property").invokePointer(new Object[] { settingsClass, COLOR_SCHEME }) != null;
+    }
+
+    private int getGtk(String setting) {
+        var value = new IntByReference();
+        call(gobject, "g_object_get", gtkSettings(), setting, value, null);
+        return value.getValue();
+    }
+
+    private void setGtk(String setting, int value) {
+        if (getGtk(setting) != value) {
+            call(gobject, "g_object_set", gtkSettings(), setting, value, null);
+        }
+    }
+
+    private Pointer gtkSettings() {
+        return toolkit.gtk().getFunction("gtk_settings_get_default").invokePointer(new Object[0]);
     }
 
     private static @Nullable Toolkit loadToolkit() {
@@ -172,6 +226,12 @@ final class WebKitGtkWindow implements WindowBackend {
     }
 
     @Override
+    public void setTheme(UiTheme to) {
+        theme = to;
+        wake();
+    }
+
+    @Override
     public void close() {
         closePending = true;
         wake();
@@ -193,6 +253,7 @@ final class WebKitGtkWindow implements WindowBackend {
             call(kit.gtk(), "gtk_window_close", window);
             return 0; // G_SOURCE_REMOVE
         }
+        applyTheme();
         var url = pendingUrl.getAndSet(null);
         if (url != null) {
             call(kit.webkit(), "webkit_web_view_load_uri", view, url);

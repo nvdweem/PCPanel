@@ -41,9 +41,9 @@ class AppWindowMainTest {
     void commandsReachTheWindowAndTheEndOfInputClosesIt() {
         var window = new RecordingWindow();
 
-        AppWindowMain.readCommands(input("show http://localhost/?report=1\nraise\nbogus\nclose\n"), window);
+        AppWindowMain.readCommands(input("show http://localhost/?report=1\nraise\ntheme DARK\ntheme purple\nbogus\nclose\n"), window);
 
-        assertEquals(List.of("show http://localhost/?report=1", "show null", "close", "close"), window.calls);
+        assertEquals(List.of("show http://localhost/?report=1", "show null", "theme DARK", "theme SYSTEM", "close", "close"), window.calls);
     }
 
     private static BufferedReader input(String text) {
@@ -63,6 +63,11 @@ class AppWindowMainTest {
         @Override
         public void show(@Nullable String url) {
             calls.add("show " + url);
+        }
+
+        @Override
+        public void setTheme(UiTheme theme) {
+            calls.add("theme " + theme);
         }
 
         @Override

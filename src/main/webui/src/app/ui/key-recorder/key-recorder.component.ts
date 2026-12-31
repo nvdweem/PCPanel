@@ -60,7 +60,7 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
     .mod:hover { color: var(--text-1); }
     .mod.on {
       color: var(--accent-text); background: var(--accent-tint);
-      border-color: var(--accent-border-2, var(--accent));
+      border-color: var(--accent-border-2, var(--accent-fg));
     }
     .field {
       display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
@@ -77,7 +77,7 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
     .set { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); }
     .field.recording { background: rgba(242,82,104,0.08); border-color: rgba(242,82,104,0.4); cursor: default; }
     .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--err); animation: pcp-blink 1s steps(1) infinite; }
-    .rec-text { font-size: 13px; color: #FF9AA8; }
+    .rec-text { font-size: 13px; color: var(--err-text); }
     .suggest { display: flex; margin-top: 8px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

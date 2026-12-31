@@ -12,9 +12,11 @@ import com.getpcpanel.util.image.ArgbImage;
  * @param name        what is controlled, or what a button did
  * @param barColorCss the color of the control's light (CSS), when the bar follows it, else null
  * @param marker      the soft-takeover point a line marks on the bar (0..1); negative for none
+ * @param seconds     how long it shows; null for the time in the settings
  */
-public record OverlayContent(float value, float position, @Nullable ArgbImage icon, String name, @Nullable String barColorCss, float marker) {
+public record OverlayContent(float value, float position, @Nullable ArgbImage icon, String name, @Nullable String barColorCss, float marker,
+        @Nullable Integer seconds) {
     public OverlayContent(float value, @Nullable ArgbImage icon, String name, @Nullable String barColorCss) {
-        this(value, value, icon, name, barColorCss, -1);
+        this(value, value, icon, name, barColorCss, -1, null);
     }
 }

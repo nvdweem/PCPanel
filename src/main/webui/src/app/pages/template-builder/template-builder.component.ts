@@ -15,7 +15,7 @@ import {
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MACKIE_TIME, MAX_PICTURE_LENGTH,
-  OutputField, OutputJson, PICTURE_URL, RECIPES, SCREEN_COLORS, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
+  OutputField, OutputJson, PICTURE_URL, RECIPES, sameColors, ScreenColors, screenColors, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
   showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect,
 } from '../../features/template-builder/template-model';
 
@@ -78,7 +78,6 @@ export class TemplateBuilderComponent {
   readonly textFields = TEXT_FIELDS;
   readonly timePlaces = timePlaces;
   keepsPlace(o: OutputJson): boolean { return !!o.timeFormat && o.timeFormat !== o.timeFormat.trim(); }
-  readonly screenColors = SCREEN_COLORS;
   readonly channels: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: `Channel ${i + 1}` }));
 
   readonly template = signal<TemplateJson>(emptyTemplate());
@@ -159,7 +158,7 @@ export class TemplateBuilderComponent {
         width: t.layout.width, height: t.layout.height,
         items: t.controls.map((c, i) => ({
           controlId: c.id, kind: c.kind, index: i, x: c.rect.x, y: c.rect.y, w: c.rect.w, h: c.rect.h, rotation: c.rect.rotation,
-          label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor,
+          label: c.label || c.id, icon: c.icon, hideLabel: !!c.hideLabel, buttonColor: c.buttonColor, lightColor: c.lightColor, inLight: c.inLight,
           ringLeds: c.ringLeds, segments: c.segments, switchesTo: c.switchesTo, worksIn: c.worksIn,
           silent: !outputOnly(c.kind) && !c.input && !c.push,
           steps: !!c.input?.encoding,
@@ -512,6 +511,7 @@ export class TemplateBuilderComponent {
       c.kind = kind as ControlKind;
       if (isRound(c.kind)) c.rect.w = c.rect.h = Math.min(c.rect.w, c.rect.h);
       if (outputOnly(c.kind)) c.input = undefined;
+      if (!screenColors(c)) c.inLight = undefined;
     });
   }
 
@@ -1052,6 +1052,38 @@ export class TemplateBuilderComponent {
 
   setLightColor(value: string | null): void {
     this.editSelected(c => { c.lightColor = value || undefined; }, 'lightColor');
+  }
+
+  readonly themes = [{ value: 'light', label: 'Light theme' }, { value: 'dark', label: 'Dark theme' }] as const;
+  /** The selected display's colors in each theme; null for another control. */
+  readonly screen = computed(() => {
+    const c = this.selected();
+    return c && screenColors(c);
+  });
+
+  setScreenColor(theme: 'light' | 'dark', part: 'background' | 'text', value: string): void {
+    const shown = this.screen();
+    if (shown) this.setScreen({ ...shown, [theme]: { ...shown[theme], [part]: value } }, 'screen-' + theme);
+  }
+
+  resetScreenColors(c: ControlJson, theme: 'light' | 'dark'): void {
+    const shown = this.screen();
+    if (shown) this.setScreen({ ...shown, [theme]: screenColors({ kind: c.kind })![theme] });
+  }
+
+  hasScreenColors(c: ControlJson, theme: 'light' | 'dark'): boolean {
+    return !sameColors(screenColors(c)![theme], screenColors({ kind: c.kind })![theme]);
+  }
+
+  /** Writes a display's colors in both themes, so changing one leaves the other as it was shown; the app's own are left out. */
+  private setScreen(colors: { dark: ScreenColors; light: ScreenColors }, group?: string): void {
+    this.editSelected(c => {
+      const app = screenColors({ kind: c.kind })!;
+      const own = !sameColors(colors.dark, app.dark);
+      c.buttonColor = own ? colors.dark.background : undefined;
+      c.lightColor = own ? colors.dark.text : undefined;
+      c.inLight = own || !sameColors(colors.light, app.light) ? colors.light : undefined;
+    }, group);
   }
 
   /** The control whose light an output test has lit, drawn lit for as long as the device shows it. */

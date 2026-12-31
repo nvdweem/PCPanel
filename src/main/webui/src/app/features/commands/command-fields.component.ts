@@ -10,7 +10,7 @@ import { CommandPickerComponent } from './command-picker.component';
 import { commandIcon } from './command-rows';
 import { commandTitle } from './describe-command';
 import { actionCurve, mappingCurve, TrimRange } from './mapping-curve.util';
-import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
+import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, DEFAULT_OUTPUT, DEFAULT_OUTPUT_LABEL, deviceSelectOptions, NamedDevice } from './device-options.util';
 import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { IntegrationDataService, VoiceMeeterParams } from './integration-data.service';
 import { appRefLabel } from './app-ref';
@@ -499,20 +499,20 @@ type Cmd = Record<string, any>;
           <div class="flabel">Input mapping</div>
           <div class="map-row">
             <svg width="150" height="100" viewBox="0 0 150 100">
-              <rect x="1" y="1" width="148" height="98" rx="8" fill="#0E0F12" stroke="#23262E"></rect>
-              <line x1="18" y1="82" x2="132" y2="82" stroke="#2A2E37" stroke-width="1"></line>
-              <line x1="18" y1="18" x2="18" y2="82" stroke="#2A2E37" stroke-width="1"></line>
+              <rect x="1" y="1" width="148" height="98" rx="8" fill="var(--input)" stroke="var(--line)"></rect>
+              <line x1="18" y1="82" x2="132" y2="82" stroke="var(--raised-line)" stroke-width="1"></line>
+              <line x1="18" y1="18" x2="18" y2="82" stroke="var(--raised-line)" stroke-width="1"></line>
               @for (band of curve().dead; track $index) {
-                <rect [attr.x]="band.x" y="18" [attr.width]="band.width" height="64" fill="#FFFFFF" opacity="0.05"></rect>
+                <rect [attr.x]="band.x" y="18" [attr.width]="band.width" height="64" fill="var(--text-1)" opacity="0.05"></rect>
               }
               @if (curve().ghost) {
-                <path [attr.d]="curve().ghost" fill="none" stroke="#FFB020" stroke-width="1.5" opacity="0.3"></path>
+                <path [attr.d]="curve().ghost" fill="none" stroke="var(--accent-fg)" stroke-width="1.5" opacity="0.3"></path>
               }
-              <path [attr.d]="curve().path" fill="none" stroke="#FFB020" stroke-width="2.5" stroke-linecap="round"></path>
-              <circle [attr.cx]="18" [attr.cy]="curve().y0" r="3.5" fill="#FFB020"></circle>
-              <circle [attr.cx]="132" [attr.cy]="curve().y1" r="3.5" fill="#FFB020"></circle>
-              <text x="14" y="95" font-family="monospace" font-size="8" fill="#5F6671">start</text>
-              <text x="112" y="95" font-family="monospace" font-size="8" fill="#5F6671">end</text>
+              <path [attr.d]="curve().path" fill="none" stroke="var(--accent-fg)" stroke-width="2.5" stroke-linecap="round"></path>
+              <circle [attr.cx]="18" [attr.cy]="curve().y0" r="3.5" fill="var(--accent-fg)"></circle>
+              <circle [attr.cx]="132" [attr.cy]="curve().y1" r="3.5" fill="var(--accent-fg)"></circle>
+              <text x="14" y="95" font-family="monospace" font-size="8" fill="var(--text-3)">start</text>
+              <text x="112" y="95" font-family="monospace" font-size="8" fill="var(--text-3)">end</text>
             </svg>
             <div class="map-controls">
               <div class="row-between">
@@ -573,7 +573,7 @@ type Cmd = Record<string, any>;
     .fhint { color: var(--text-3); margin-left: 4px; }
     textarea.ta { resize: vertical; min-height: 60px; font-family: var(--font-mono, monospace); white-space: pre; }
     .ha-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: -6px; }
-    .ha-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent, #FFB020); text-decoration: none; }
+    .ha-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent-fg); text-decoration: none; }
     .ha-link:hover { text-decoration: underline; }
     .ha-hint { flex-basis: 100%; font-size: 11.5px; color: var(--text-3); }
     .ha-hint code { font-family: var(--font-mono, monospace); color: var(--text-2); }
@@ -588,30 +588,30 @@ type Cmd = Record<string, any>;
     .bands-hint { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
     .gnome-hint { margin-bottom: 10px; }
     .bands-hint.warn { color: var(--warn-text); }
-    .band { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--line-hair); border-radius: 10px; background: var(--surface-1, #15171C); }
+    .band { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--line-hair); border-radius: 10px; background: var(--surface-1); }
     .band-head { display: flex; align-items: center; gap: 10px; }
     .band-no { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: #000; flex: none; }
     .band-range { font-family: var(--font-mono, monospace); font-size: 11.5px; color: var(--text-2); }
     .band-action-label { flex: 1; font-size: 12px; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .band-del { background: none; border: none; color: var(--text-3); cursor: pointer; padding: 2px; display: inline-flex; }
-    .band-del:hover { color: var(--danger, #FF453A); }
+    .band-del:hover { color: var(--danger); }
     .band-grid { display: flex; gap: 8px; }
     .band-grid .pc-field { flex: 1; }
     .band-actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .band-action-item { border: 1px solid var(--line); border-radius: 8px; background: var(--raised, #1B1E25); overflow: hidden; }
-    .band-action-item.expanded { border-color: var(--accent, #FFB020); }
+    .band-action-item { border: 1px solid var(--line); border-radius: 8px; background: var(--raised); overflow: hidden; }
+    .band-action-item.expanded { border-color: var(--accent-fg); }
     .bai-head { display: flex; align-items: center; gap: 9px; padding: 10px 12px; cursor: pointer; }
-    .bai-icon { color: var(--accent, #FFB020); flex: none; }
+    .bai-icon { color: var(--accent-fg); flex: none; }
     .bai-name { flex: 1; font-size: 13px; font-weight: 500; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bai-chev { color: var(--text-3); flex: none; }
     .bai-del { background: none; border: none; color: var(--text-3); cursor: pointer; padding: 2px; display: inline-flex; flex: none; }
-    .bai-del:hover { color: var(--danger, #FF453A); }
-    .bai-body { padding: 12px; border-top: 1px solid var(--line-hair); background: var(--surface-1, #15171C); }
+    .bai-del:hover { color: var(--danger); }
+    .bai-body { padding: 12px; border-top: 1px solid var(--line-hair); background: var(--surface-1); }
     .add-band { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; }
     .pc-chip.drag { cursor: grab; gap: 5px; }
     .pc-chip.drag .grip { color: var(--text-3); flex: none; margin-right: -1px; }
     .pc-chip.drag.cdk-drag-dragging { cursor: grabbing; }
-    .cdk-drag-preview { cursor: grabbing; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+    .cdk-drag-preview { cursor: grabbing; box-shadow: 0 4px 14px var(--shade); }
     .cdk-drag-placeholder { opacity: .35; }
     .chips.cdk-drop-list-dragging .pc-chip:not(.cdk-drag-placeholder) { transition: transform 180ms cubic-bezier(0,0,.2,1); }
   `],
@@ -1022,7 +1022,8 @@ export class CommandFieldsComponent {
     const opts = deviceSelectOptions(this.devicesFor(f.filter), current, f.nameKey ? this.val(f.nameKey) : undefined);
     // For commands where a blank device means "use the default device", make that explicitly selectable.
     const microphone = f.defaultInput ? [{ value: DEFAULT_INPUT, label: DEFAULT_INPUT_LABEL }] : [];
-    return f.defaultLabel ? [{ value: '', label: f.defaultLabel }, ...microphone, ...opts] : opts;
+    const output = f.defaultOutput ? [{ value: DEFAULT_OUTPUT, label: DEFAULT_OUTPUT_LABEL }] : [];
+    return f.defaultLabel ? [{ value: '', label: f.defaultLabel }, ...output, ...microphone, ...opts] : opts;
   }
 
   /** Typed text is stored as it is and gets no name: the backend matches it on part of a device name. */

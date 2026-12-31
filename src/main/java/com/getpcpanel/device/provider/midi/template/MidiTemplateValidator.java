@@ -74,7 +74,12 @@ public final class MidiTemplateValidator {
             if (control.icon() != null && !control.icon().matches("[a-z0-9-]{1,32}")) {
                 problems.add("Control " + name + " has an icon that is not an icon name");
             }
-            for (var color : new String[] { control.buttonColor(), control.lightColor() }) {
+            var inLight = control.inLight();
+            if (inLight != null && control.kind() != MidiTemplate.ControlKind.display && control.kind() != MidiTemplate.ControlKind.segmentDisplay) {
+                problems.add("Control " + name + " has colors for the light theme, which only a display has");
+            }
+            for (var color : new String[] { control.buttonColor(), control.lightColor(), inLight == null ? null : inLight.background(),
+                    inLight == null ? null : inLight.text() }) {
                 if (color != null && !COLOR.matcher(color).matches()) {
                     problems.add("Control " + name + " has color '" + color + "', not #RRGGBB");
                 }

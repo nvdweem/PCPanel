@@ -106,7 +106,7 @@ const GITHUB_URL = 'https://github.com/nvdweem/PCPanel';
     .ob > * { flex: none; }
     .lead { font-size: 14px; color: var(--text-1); margin: 0; line-height: 1.5; }
     .body { font-size: 12.5px; color: var(--text-2); margin: 0; line-height: 1.6; }
-    .link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent); text-decoration: none; width: fit-content; }
+    .link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent-fg); text-decoration: none; width: fit-content; }
     .link:hover { text-decoration: underline; }
     app-onboarding-integrations { margin-top: 2px; padding-top: 16px; border-top: 1px solid var(--line); }
     .startup-row { display: flex; align-items: center; gap: 16px; padding-top: 2px; }

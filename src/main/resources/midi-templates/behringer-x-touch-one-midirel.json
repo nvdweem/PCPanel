@@ -240,6 +240,10 @@
       "label": "Display",
       "buttonColor": "#1D3FCB",
       "lightColor": "#F2F6FF",
+      "inLight": {
+        "background": "#C3D2FC",
+        "text": "#1A2F86"
+      },
       "outputs": [
         {
           "recipe": "sysex",

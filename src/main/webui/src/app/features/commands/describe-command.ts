@@ -2,7 +2,7 @@ import { Command, Commands } from '../../models/generated/backend.types';
 import { COMMAND_BY_TYPE, COMMANDS } from './command-catalog';
 import { commandLabel } from './command-rows';
 import { appRefLabel } from './app-ref';
-import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL } from './device-options.util';
+import { DEFAULT_INPUT, DEFAULT_INPUT_LABEL, DEFAULT_OUTPUT, DEFAULT_OUTPUT_LABEL } from './device-options.util';
 import { formatCombo, parseCombo } from '../../ui/key-recorder/key-combo';
 import type { IntegrationDataService } from './integration-data.service';
 
@@ -41,6 +41,7 @@ function baseName(path: string): string {
 function deviceName(data: IntegrationDataService, id: string | undefined): string | undefined {
   if (!id) return undefined;
   if (id === DEFAULT_INPUT) return DEFAULT_INPUT_LABEL;
+  if (id === DEFAULT_OUTPUT) return DEFAULT_OUTPUT_LABEL;
   return (data.audioDevices.value() ?? []).find(d => d.id === id)?.name || undefined;
 }
 

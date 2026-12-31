@@ -28,20 +28,27 @@ public class KnobSetting {
     private String overlayIcon;
     /** Replaces the name the overlay derives from this control's actions. Blank keeps the derived name. */
     private String overlayName;
+    /** How long the overlay shows for this control, in seconds: 0 is not at all, null the time in the settings ({@code Save.overlaySeconds}). */
+    @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) private Integer overlaySeconds;
     /*
-     * The overlay icon and name per action slot. Blank falls back to overlayIcon/overlayName above, the default for
+     * The overlay icon, name and seconds per action slot. Blank or null falls back to those above, the default for
      * every slot of the control.
      */
     private String turnOverlayIcon;
     private String turnOverlayName;
+    @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) private Integer turnOverlaySeconds;
     private String pressOverlayIcon;
     private String pressOverlayName;
+    @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) private Integer pressOverlaySeconds;
     private String dblPressOverlayIcon;
     private String dblPressOverlayName;
+    @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) private Integer dblPressOverlaySeconds;
     private String holdOverlayIcon;
     private String holdOverlayName;
+    @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) private Integer holdOverlaySeconds;
     private String releaseOverlayIcon;
     private String releaseOverlayName;
+    @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) private Integer releaseOverlaySeconds;
     private int buttonDebounce = 50;
 
     /** The legacy flag as read, so the two properties settle the curve the same in either order. */
@@ -69,16 +76,22 @@ public class KnobSetting {
         curve = source.curve;
         overlayIcon = source.overlayIcon;
         overlayName = source.overlayName;
+        overlaySeconds = source.overlaySeconds;
         turnOverlayIcon = source.turnOverlayIcon;
         turnOverlayName = source.turnOverlayName;
+        turnOverlaySeconds = source.turnOverlaySeconds;
         pressOverlayIcon = source.pressOverlayIcon;
         pressOverlayName = source.pressOverlayName;
+        pressOverlaySeconds = source.pressOverlaySeconds;
         dblPressOverlayIcon = source.dblPressOverlayIcon;
         dblPressOverlayName = source.dblPressOverlayName;
+        dblPressOverlaySeconds = source.dblPressOverlaySeconds;
         holdOverlayIcon = source.holdOverlayIcon;
         holdOverlayName = source.holdOverlayName;
+        holdOverlaySeconds = source.holdOverlaySeconds;
         releaseOverlayIcon = source.releaseOverlayIcon;
         releaseOverlayName = source.releaseOverlayName;
+        releaseOverlaySeconds = source.releaseOverlaySeconds;
         buttonDebounce = source.buttonDebounce;
     }
 

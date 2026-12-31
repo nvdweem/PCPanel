@@ -151,7 +151,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
     .no-ports .pc-btn { align-self: flex-start; }
     .port-row { display: flex; align-items: center; gap: 8px; }
     .port-row .grow { flex: 1; min-width: 0; }
-    .problem { font-size: 11.5px; color: var(--warn, #E5A445); }
+    .problem { font-size: 11.5px; color: var(--warn-text); }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
     .pc-btn pc-spinner { margin-right: 4px; }
   `],

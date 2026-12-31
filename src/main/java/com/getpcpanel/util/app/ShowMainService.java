@@ -44,6 +44,7 @@ public class ShowMainService {
     private volatile @Nullable Boolean appWindowMode;
 
     void onStart(@Observes StartupEvent event) {
+        appWindow.setTheme(saveService.get().getTheme());
         appWindowMode = saveService.get().isAppWindow();
     }
 
@@ -52,6 +53,7 @@ public class ShowMainService {
     }
 
     void onSave(@Observes SaveService.SaveEvent event) {
+        appWindow.setTheme(event.save().getTheme());
         var now = event.save().isAppWindow();
         var before = appWindowMode;
         appWindowMode = now;

@@ -44,8 +44,8 @@ const DETAIL_FROM = 110;
     svg.interactive { cursor: crosshair; }
     .grid { stroke: var(--line); stroke-opacity: .6; }
     .ghost { fill: none; stroke: var(--text-2); stroke-opacity: .35; stroke-width: 1.25; stroke-dasharray: 4 4; }
-    .curve { fill: none; stroke: var(--accent); stroke-width: 2.5; }
-    .pt { fill: var(--accent); stroke: var(--bg-1, #fff); stroke-width: 2; cursor: grab; }
+    .curve { fill: none; stroke: var(--accent-fg); stroke-width: 2.5; }
+    .pt { fill: var(--accent-fg); stroke: var(--bg-1, #fff); stroke-width: 2; cursor: grab; }
     .pt:active { cursor: grabbing; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

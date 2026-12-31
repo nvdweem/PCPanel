@@ -50,7 +50,7 @@ import { asItems, ValueOptionsService } from './value-options.service';
       background: var(--panel); border: 1px solid var(--raised-line); border-radius: var(--r-md); color: var(--text-1); font: inherit; font-size: 13px;
     }
     .point:hover { border-color: var(--line-2); }
-    .point.on, .point:focus-visible { border-color: var(--accent); outline: none; }
+    .point.on, .point:focus-visible { border-color: var(--accent-fg); outline: none; }
     .point pc-icon { color: var(--text-2); }
     .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ask { color: var(--text-2); }

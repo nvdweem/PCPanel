@@ -163,15 +163,20 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     already-shipped release sorts *below* it, so local/snapshot builds would immediately self-update
     away to the release. CI bakes the version into the app via `-Dquarkus.application.version=`, so
     the UI footer reports it (local/dev stays at `-SNAPSHOT`).
-  - **Release notes come from `CHANGELOG.md`:** the publish job uses `sed '/##/Q' CHANGELOG.md` — i.e.
+  - **Release notes come from `CHANGELOG.md`:** the publish job uses `sed '/^## /Q' CHANGELOG.md` — i.e.
     everything **above the first `## [version]` heading** — verbatim as the GitHub release body (a
     degraded-metadata build appends a warnings section, and a signed Windows build a footer saying
     whether its certificate is trusted or the SignPath test one — taken from the installer's actual
     signature, the Windows job's `signature` output, so signing is never a changelog entry). So a **user-facing** change must add a bullet to
-    that top (unversioned) section in the same PR, written for users not developers, or it ships with
+    that top (unversioned) section in the same PR, in the group it belongs to, written for users not developers, or it ships with
     release notes that omit it. The section describes what changed **since the last stable release**: a fix
     for something that only broke during development gets no bullet, and new bullets go where they fit, the
-    biggest news first, not on top. Internal-only changes (native config, build plumbing, refactors with no
+    biggest news first, not on top. The section reads as a page, on GitHub and on pcpanel.app/releases alike: the
+    headline as the file's `#` title (back to `# PCPanel` once the version is cut) with an introduction; a `###` part per big feature, a
+    few sentences on what it gives you and then its screenshot, as an `<img>` line with a `width` (GitHub fills the page with one without); a list of smaller news; what to know before updating; and under *Everything that changed* all
+    changes, short, in a `<details>` group per subject. A new change gets a line in its group, and only big news a part of its own. Screenshots are
+    `packaging/pages/releases/<version>/*.webp`, linked as `https://pcpanel.app/releases/<version>/…` (the page shows no others) and
+    never replaced once that version is out; `releases/index.html` renders just the Markdown these notes use. Internal-only changes (native config, build plumbing, refactors with no
     visible effect) stay out of it. When a version is finally cut, that top block is what gets the
     `## [version]` heading.
   - **Maintenance lines:** `releases/X.Y` is long-lived. Fix on the oldest affected line and **merge
@@ -183,6 +188,10 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     releases. `releases/2.0` is retired (last release `v2.0.97`) and gets no more pushes; base work, fixes
     included, on `origin/main`. A 2.1 patch that must not carry the 2.5 work is cut as `releases/2.1` from the
     `v2.1.0` tag, and the merge-forward flow above applies to it.
+- **A build to try something is a local one**, never a push or a GitHub Actions run: those take very long and are only for
+  publishing, or when explicitly asked for. Run `./mvnw package -Pnative -DskipTests` and put the runner (as `PCPanel`), the
+  `target/*.so` files and `kdotool` in `target/testbuild/`, with a `start.sh` that starts it with `PCPANEL_ROOT` on a copy of the
+  user's settings.
 - **Run two instances side by side:** pass the `skipfilecheck` arg (otherwise launching a second
   instance just focuses the already-installed one — see `Main`/`FileChecker`). For a separate dev
   data dir, set `pcpanel.root=${user.home}/.pcpaneldev/` (dev profile already does this).
@@ -339,7 +348,9 @@ command shape, recompile so the frontend contract regenerates — don't edit the
 index or `logo`) and Settings. Home and the control page share `features/frame/AppFrameComponent`: the device
 sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collapsible to an 84 px rail, both kept in
 `localStorage` by `SidebarLayoutService`), the top bar (connection dot, device name, undo/redo) and the bottom bar
-(brightness, `ProfileSelectComponent` with every profile's settings, Settings). There is no separate Lighting or
+(brightness, `ProfileSelectComponent` with every profile's settings, Settings). `HistoryButtonsComponent` also
+takes Ctrl+Z / Ctrl+Y on the page it is on (`historyKey`), except in a text field and while a popup, list or dialog is open; the
+template builder has its own undo. There is no separate Lighting or
 Advanced page: the device's lighting is edited through one `LightingEditor` provided per page (the music
 visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colors). The control
 page's rail holds the LIGHTING row and the device; its main column has an Actions | Color switch (one choice for every
@@ -384,6 +395,13 @@ The control page tells its own saves coming back over the socket from changes ma
 (`sameValue`, `SentValues` in `services/sent-values.ts`; `LightingEditor` does the same), so a page never writes back what
 an agent or another window has since replaced, and a command's `buildEmpty` must hold every value the backend writes for it that isn't
 null, `""` or `false`.
+
+**Light and dark:** every color token in `styles.scss` is `light-dark(<light>, <dark>)`, resolved by the `color-scheme` of the element that uses it. So a component uses
+tokens, never a color of its own, except for what is the same in both (a light's color). `--accent` is for fills; amber text, icons and lines take `--accent-fg` or
+`--accent-text`, readable on white. Device drawings follow the theme too (the `--dev-*` tokens): a light body in light, where a light's color keeps a thin edge (`--dev-edge`) and text in a light's or template's color is written darker, so white and yellow stay readable. A display has colors per theme (`screenColors` in `template-model.ts`): a template gives those for light in `inLight` (`background`, `text`), without which a display with colors of its own keeps them.
+`Save.theme` (`UiTheme`, *Settings → General → Theme*, by default the system's) is put on the root as `data-theme` by `ThemeService`, which keeps a copy in `localStorage` that `index.html`
+reads before the first paint. The app window gets it too (argument, then `theme <name>` over stdin) for its title bar; on Linux it also sets GTK's dark preference from the
+desktop portal (`DesktopColorScheme`), since WebKitGTK takes `prefers-color-scheme` from GTK, which doesn't follow the desktop by itself.
 
 The UI loads nothing from other hosts: its fonts are `public/fonts/` (`fonts.css` and the woff2 files, with their OFL
 licenses), so a new weight or family is added there.
@@ -903,6 +921,15 @@ half an address would drop the password that belongs to it. Every edit goes thro
 setting's name: a change of another setting closes the undo step. `OverlayLookMigration` gives an overlay with the look of 2.6 and older, colors
 and shape apart, the current default; a new default needs its predecessor there.
 
+**An app action's output (`ISndCtrl.playsOn`):** the `device` of App volume and App mute is an output's id, blank (or `*`)
+for every output, or `default` (`ISndCtrl.DEFAULT_OUTPUT`), which is resolved to the default output whenever it is used and never
+stored resolved. Everything that asks whether an action is for a session goes through `playsOn`. macOS sets an app's volume on
+every output.
+
+**How long the overlay shows:** `KnobSetting.overlaySeconds` and one per action slot (`turnOverlaySeconds`, …): null falls back from
+the slot to the control and then to `Save.overlaySeconds` (*Settings → Overlay → Show for*), 0 shows no overlay (soft-takeover hints and button feedback
+included). An overlay the desktop draws itself (`KdeOsdSurface`) hides by the desktop's own time.
+
 **Undo / backups (`profile/SaveService`):** `SafeFiles.replace` writes the whole file beside the old one and swaps
 them in one step, so a crash never leaves half a file. Every write keeps the previous file text on an in-memory undo stack
 (30 steps), except a write that only changed `currentProfileName`; undo, redo and backup restore all swap the whole
@@ -932,7 +959,7 @@ user-reported console errors carry readable TS stack traces.
 app's own executable started with the `appwindow` arg (`Main.main` hands over to `AppWindowMain` before Quarkus or
 the single-instance check), or on the JVM a `java -cp <classes+JNA>` of the same class. `AppWindowService` starts it,
 keeps at most one, raises it on a second open, and talks to it over **stdin** (the first line is the bootstrap URL,
-so the session nonce never reaches a command line; then `show <url>` / `raise` / `close`; EOF closes the window, so it
+so the session nonce never reaches a command line; then `show <url>` / `raise` / `theme <name>` / `close`; EOF closes the window, so it
 goes away with the app). Its stderr is `logs/appwindow.log`; its own state (web view profile, `window.properties`)
 is `${pcpanel.root}/appwindow/`. Exit status 3 (`EXIT_UNAVAILABLE`), or a non-zero exit within 10 s, makes the app
 open the browser instead. Both backends are **pure Java over JNA, no native code of ours** — nothing third-party is
@@ -1126,7 +1153,7 @@ the agent on the login page it opens.
   id; the ones that come with the app are only copied), putting a device on one, learning and testing outputs. A template is a
   file outside the save, so its undo step is an `AgentEditor.Outside`. `resources/agent/midi-template.md` tells agents what a
   template holds; `AgentMidiTest` fails when it leaves out a field, kind or recipe. `show_midi_template` answers a PNG that
-  `TemplatePicture` draws as `template-device.component.ts` does (keep the two in step), with letters and icons from
+  `TemplatePicture` draws as `template-device.component.ts` does in dark (keep the two in step), with letters and icons from
   `resources/agent/picture/`, which `tools/generate-agent-glyphs.py` makes; run it after changing the template editor's icons.
 - An agent checks its own work with `get_state` and the answer of `set_output`: `FeedbackService.explain` says what each
   output of a template device shows, what its settings give now and why (`FeedbackOutputs.shown` is what the device was last

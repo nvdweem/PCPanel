@@ -238,7 +238,7 @@ public class SndCtrlWindows implements ISndCtrl {
     public void setProcessVolume(String fileName, String device, float volume) {
         // No device (the default, "All devices" in the editor) means the app on every output, as on Linux and macOS and as App mute
         // does: apps often play elsewhere than the default device (Wave Link routes a browser to its Browsers
-        // device). Only an explicit device - or "default", from older saves - limits it.
+        // device). Only an explicit device - or "default", the default output - limits it.
         var everywhere = StringUtils.isBlank(device) || "*".equals(device);
         var deviceId = defaultDeviceOnEmpty(device);
         List<WindowsAudioSession> targets;

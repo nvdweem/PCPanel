@@ -37,9 +37,9 @@
 .tile-drawing { position: relative; width: 48px; height: 40px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .tile-drawing pc-template-device { position: absolute; inset: 0; }
 .tile-text { position: absolute; left: 2px; right: 2px; font-family: var(--font-mono); white-space: nowrap; overflow: hidden; }
-.tile-text.screen-text { top: 10px; padding-left: 4px; font-size: 7px; line-height: 9px; color: #5FD47E; text-align: left; }
-.tile-text.digits { top: 12px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 1px; color: #FF6A3D; }
-.tile-print { font-size: 9px; letter-spacing: .08em; font-weight: 600; color: #8A909B; }
+.tile-text.screen-text { top: 10px; padding-left: 4px; font-size: 7px; line-height: 9px; color: light-dark(#174D30, #5FD47E); text-align: left; }
+.tile-text.digits { top: 12px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 1px; color: light-dark(#B8290F, #FF6A3D); }
+.tile-print { font-size: 9px; letter-spacing: .08em; font-weight: 600; color: light-dark(#5B626E, #8A909B); }
 .suggest { position: relative; display: flex; }
 .suggest .pc-input.with-arrow { padding-right: 34px; }
 .suggest .pc-input.open { border-color: var(--accent-border-2); }
@@ -62,33 +62,35 @@
 .center .canvas-wrap .canvas { width: auto; flex: none; }
 .canvas-wrap { padding: 4px; }
 .canvas { position: relative; width: 100%; border: 1px solid var(--line); border-radius: var(--r-chassis, 14px); touch-action: none;
-  background-color: #0E1014; background-image: linear-gradient(180deg, #121419, #0C0D11); overflow: hidden; }
+  background-image: linear-gradient(180deg, var(--dev-top), var(--dev-bottom)); overflow: hidden; }
 /* A faint grid to place things by, over the device's own surface. */
 .canvas::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(circle, rgba(255,255,255,0.07) 1px, transparent 1.5px);
+  background-image: radial-gradient(circle, light-dark(rgba(15,20,30,0.13), rgba(255,255,255,0.07)) 1px, transparent 1.5px);
   background-size: var(--dot, 8px) var(--dot, 8px); background-position: calc(var(--dot, 8px) / -2) calc(var(--dot, 8px) / -2); }
 .drawing { position: absolute; inset: 0; pointer-events: none; }
 /* Handles: invisible over the drawing; hover outlines, the picked one is boxed in amber as on the control page. */
 .handle { position: absolute; box-sizing: border-box; border-radius: 6px; cursor: grab; user-select: none; z-index: 1; outline: none; }
 .handle.round { border-radius: 50%; }
 .handle:hover { box-shadow: 0 0 0 1px var(--line-2); }
-.handle.sel { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-tint); background-color: var(--accent-tint); }
-.handle:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.handle.sel { box-shadow: 0 0 0 2px var(--accent-fg), 0 0 0 5px var(--accent-tint); background-color: var(--accent-tint); }
+/* Nothing over a display, whose colors are being chosen. */
+.handle.display.sel { background-color: transparent; }
+.handle:focus-visible { box-shadow: 0 0 0 2px var(--accent-fg); }
 .handle.pressed { background-color: var(--accent-tint); }
 .handle.dim { background-color: color-mix(in srgb, var(--canvas) 65%, transparent); cursor: default; }
 .handle.dim:hover { box-shadow: none; }
 .choose-hint { display: flex; align-items: center; border-color: var(--accent-border-2); color: var(--text-2); }
 .separate { width: 100%; justify-content: center; margin-top: 14px; }
 .handle.deco:hover { outline: 1px dashed var(--line-2); box-shadow: none; }
-.handle.deco.sel { outline: 1px solid var(--accent); box-shadow: none; background: none; }
+.handle.deco.sel { outline: 1px solid var(--accent-fg); box-shadow: none; background: none; }
 .handle .resize { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; cursor: nwse-resize; opacity: 0;
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); }
 .handle:hover .resize, .handle.sel .resize { opacity: 1; }
 .drag-ghost { position: fixed; z-index: 50; transform: translate(-50%, -50%); pointer-events: none; padding: 6px 10px; border-radius: 6px;
-  background: var(--accent-tint); border: 1px solid var(--accent); color: var(--accent-text); font-size: 12px; }
-.landing { position: absolute; z-index: 3; pointer-events: none; border: 1px dashed var(--accent); border-radius: 6px; }
+  background: var(--accent-tint); border: 1px solid var(--accent-fg); color: var(--accent-text); font-size: 12px; }
+.landing { position: absolute; z-index: 3; pointer-events: none; border: 1px dashed var(--accent-fg); border-radius: 6px; }
 .landing.round { border-radius: 50%; }
-.box { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--accent); background: var(--accent-tint); border-radius: 2px; }
+.box { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--accent-fg); background: var(--accent-tint); border-radius: 2px; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .row-btns:has(.pc-icon-btn) { gap: 6px; }
 .ed-card .fl { font-size: 11.5px; color: var(--text-2); margin: 14px 0 8px; display: block; }
@@ -109,6 +111,11 @@
 .field .pc-input { box-sizing: border-box; width: 100%; font-size: 13px; }
 .row { display: flex; gap: 8px; align-items: flex-end; }
 .color-row { display: flex; align-items: center; gap: 8px; }
+/* A display's colors: a column per theme, each under a sample of what they give. */
+.theme-colors { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 10px; align-items: center; }
+.theme-colors .sample { padding: 5px 0; text-align: center; font-size: 12px; border: 1px solid var(--line-2); border-radius: 4px; }
+.theme-colors .color { width: 100%; }
+.theme-colors .pc-btn { justify-content: center; }
 .color { width: 30px; height: 20px; padding: 0; border: 1px solid var(--line-2); border-radius: 4px; background: none; }
 .output { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .output .row:first-child { align-items: center; }
@@ -116,7 +123,7 @@
 .fields .text { grid-column: span 2; }
 .places { display: flex; gap: 2px; margin-top: 10px; }
 .places span { flex: 1; min-width: 0; height: 24px; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--raised-line); border-radius: 3px; color: var(--accent-text); }
-.places .time { border-color: var(--accent); background: var(--accent-tint); }
+.places .time { border-color: var(--accent-fg); background: var(--accent-tint); }
 .places + .hint { margin-top: 6px; }
 .add-output { justify-content: center; margin-top: 16px; font: inherit; font-size: 12.5px; }
 .ed-card h4 + .add-output { margin-top: 8px; }

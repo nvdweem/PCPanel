@@ -859,6 +859,11 @@ export interface DiscordVoiceChannelDto {
     name: string;
 }
 
+export interface DisplayColors {
+    background?: string;
+    text?: string;
+}
+
 export interface DisplayCommandModule extends CommandModule {
 }
 
@@ -973,6 +978,7 @@ export interface Item {
     hideLabel: boolean;
     icon?: string;
     index: number;
+    inLight?: DisplayColors;
     kind: string;
     label: string;
     lightColor?: string;
@@ -997,19 +1003,25 @@ export interface KnobSetting {
     curve?: string;
     dblPressOverlayIcon: string;
     dblPressOverlayName: string;
+    dblPressOverlaySeconds?: number;
     holdOverlayIcon: string;
     holdOverlayName: string;
+    holdOverlaySeconds?: number;
     logarithmic: boolean;
     maxTrim: number;
     minTrim: number;
     overlayIcon: string;
     overlayName: string;
+    overlaySeconds?: number;
     pressOverlayIcon: string;
     pressOverlayName: string;
+    pressOverlaySeconds?: number;
     releaseOverlayIcon: string;
     releaseOverlayName: string;
+    releaseOverlaySeconds?: number;
     turnOverlayIcon: string;
     turnOverlayName: string;
+    turnOverlaySeconds?: number;
 }
 
 export interface LearnedSourceDto {
@@ -1314,6 +1326,7 @@ export interface SettingsDto {
     overlayKnobSize?: number;
     overlayPadding?: number;
     overlayPosition?: OverlayPosition;
+    overlaySeconds?: number;
     overlayShowAppName: boolean;
     overlayShowIcon: boolean;
     overlayShowNumber: boolean;
@@ -1338,6 +1351,7 @@ export interface SettingsDto {
     startupAnimation: boolean;
     startupVersionCheck: boolean;
     streamDeckEnabled: boolean;
+    theme?: UiTheme;
     visualizerWhileLocked: boolean;
     voicemeeterEnabled: boolean;
     voicemeeterPath: string;
@@ -1871,6 +1885,8 @@ export type SonarMixSelection = "monitoring" | "streaming" | "both";
 export type SourceKind = "OUTPUT" | "INPUT" | "APP" | "ANY_APP";
 
 export type StreamDeckState = "disabled" | "notInstalled" | "notRunning" | "deckOff" | "unavailable" | "ready";
+
+export type UiTheme = "SYSTEM" | "LIGHT" | "DARK";
 
 export type VisualizerStyle = "RAINBOW" | "TWO_COLORS" | "PULSE";
 

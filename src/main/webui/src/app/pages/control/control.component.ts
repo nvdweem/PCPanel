@@ -73,20 +73,25 @@ const DEFAULT_DEBOUNCE = EMPTY_KNOB.buttonDebounce;
 type OverlayIconKey = 'overlayIcon' | 'turnOverlayIcon' | 'pressOverlayIcon' | 'dblPressOverlayIcon' | 'holdOverlayIcon' | 'releaseOverlayIcon';
 type OverlayNameKey = 'overlayName' | 'turnOverlayName' | 'pressOverlayName' | 'dblPressOverlayName' | 'holdOverlayName' | 'releaseOverlayName';
 
-/** One overlay icon + name pair: the control's default, or an action slot's own. */
+type OverlaySecondsKey = 'overlaySeconds' | 'turnOverlaySeconds' | 'pressOverlaySeconds' | 'dblPressOverlaySeconds' | 'holdOverlaySeconds' | 'releaseOverlaySeconds';
+/** The choice that shows it as long as the default: a slot's is its control's, a control's the one in Settings. */
+const SAME_SECONDS = -1;
+
+/** One overlay icon, name and time: the control's default, or an action slot's own. */
 interface OverlayField {
   icon: OverlayIconKey;
   name: OverlayNameKey;
+  seconds: OverlaySecondsKey;
   context: TemplateContext;
 }
 
 /** The overlay fields of each action slot. */
-const SLOT_OVERLAY: Record<Slot, { icon: OverlayIconKey; name: OverlayNameKey }> = {
-  rotate: { icon: 'turnOverlayIcon', name: 'turnOverlayName' },
-  press: { icon: 'pressOverlayIcon', name: 'pressOverlayName' },
-  dblpress: { icon: 'dblPressOverlayIcon', name: 'dblPressOverlayName' },
-  hold: { icon: 'holdOverlayIcon', name: 'holdOverlayName' },
-  release: { icon: 'releaseOverlayIcon', name: 'releaseOverlayName' },
+const SLOT_OVERLAY: Record<Slot, Omit<OverlayField, 'context'>> = {
+  rotate: { icon: 'turnOverlayIcon', name: 'turnOverlayName', seconds: 'turnOverlaySeconds' },
+  press: { icon: 'pressOverlayIcon', name: 'pressOverlayName', seconds: 'pressOverlaySeconds' },
+  dblpress: { icon: 'dblPressOverlayIcon', name: 'dblPressOverlayName', seconds: 'dblPressOverlaySeconds' },
+  hold: { icon: 'holdOverlayIcon', name: 'holdOverlayName', seconds: 'holdOverlaySeconds' },
+  release: { icon: 'releaseOverlayIcon', name: 'releaseOverlayName', seconds: 'releaseOverlaySeconds' },
 };
 const KNOB_SLOTS: SlotView[] = [
   { slot: 'rotate', title: 'Rotate', glyph: '↻' },
@@ -445,7 +450,7 @@ export class ControlComponent {
   }
 
   /** The control's default overlay icon and name: shown for any action slot without its own, and for a slider. */
-  readonly defaultOverlay = computed<OverlayField>(() => ({ icon: 'overlayIcon', name: 'overlayName', context: this.overlayContext('overlay') }));
+  readonly defaultOverlay = computed<OverlayField>(() => ({ icon: 'overlayIcon', name: 'overlayName', seconds: 'overlaySeconds', context: this.overlayContext('overlay') }));
 
   /** The open popup: 'control' (the control's gear), 'gear:<slot>' or 'map:<slot>:<i>'; null when none is open. */
   readonly popup = signal<string | null>(null);
@@ -845,13 +850,13 @@ export class ControlComponent {
   slotSettingsChanged(slot: Slot): boolean {
     const k = this.knob();
     const overlay = this.slotOverlay(slot);
-    const overlaySet = !!overlay && (!!k[overlay.icon] || !!k[overlay.name]);
+    const overlaySet = !!overlay && (!!k[overlay.icon] || !!k[overlay.name] || k[overlay.seconds] != null);
     if (slot === 'rotate') return overlaySet || !this.sendsSteps() && (k.minTrim !== 0 || k.maxTrim !== 100);
     return overlaySet || (k.buttonDebounce ?? DEFAULT_DEBOUNCE) !== DEFAULT_DEBOUNCE;
   }
   /** A slot without actions has no gear, unless its settings were changed (so they stay reachable). */
   showGear(slot: Slot): boolean { return this.sig(slot)().commands.length > 0 || this.slotSettingsChanged(slot); }
-  readonly controlSettingsChanged = computed(() => !!this.knob().overlayIcon || !!this.knob().overlayName);
+  readonly controlSettingsChanged = computed(() => !!this.knob().overlayIcon || !!this.knob().overlayName || this.knob().overlaySeconds != null);
 
   togglePopup(key: string): void { this.popup.set(this.popup() === key ? null : key); }
 
@@ -997,6 +1002,23 @@ export class ControlComponent {
   overlayIconPreview(field: OverlayIconKey): string | null {
     const k = this.knob();
     return overlayIconImageSrc(k[field] || k.overlayIcon) ?? null;
+  }
+
+  /** How long the overlay shows for a slot or the control, or SAME_SECONDS without a time of its own. */
+  overlaySeconds(field: OverlaySecondsKey): number {
+    return this.knob()[field] ?? SAME_SECONDS;
+  }
+
+  overlaySecondsOptions(field: OverlaySecondsKey): SelectOption<number>[] {
+    const label = (n: number) => n === 0 ? 'Off' : n === 1 ? '1 second' : `${n} seconds`;
+    const times = [...new Set([0, 1, 2, 3, 5, 10, Math.max(0, this.overlaySeconds(field))])].sort((a, b) => a - b);
+    const general = this.settings.current()?.overlaySeconds ?? 2;
+    const inherited = field === 'overlaySeconds' ? general : this.knob().overlaySeconds ?? general;
+    return [{ value: SAME_SECONDS, label: `Default (${label(inherited).toLowerCase()})` }, ...times.map(value => ({ value, label: label(value) }))];
+  }
+
+  setOverlaySeconds(field: OverlaySecondsKey, seconds: number | undefined): void {
+    this.setKnob(field, seconds === undefined || seconds === SAME_SECONDS ? undefined : seconds);
   }
 
   private overlayContext(slot: string): TemplateContext {

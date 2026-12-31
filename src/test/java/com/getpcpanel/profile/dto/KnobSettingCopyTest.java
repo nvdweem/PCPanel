@@ -24,6 +24,12 @@ class KnobSettingCopyTest {
         source.setMaxTrim(88);
         source.setOverlayIcon("icon.png");
         source.setButtonDebounce(120);
+        source.setOverlaySeconds(1);
+        source.setTurnOverlaySeconds(2);
+        source.setPressOverlaySeconds(3);
+        source.setDblPressOverlaySeconds(4);
+        source.setHoldOverlaySeconds(5);
+        source.setReleaseOverlaySeconds(6);
 
         var target = new KnobSetting();
         target.copyFrom(source);

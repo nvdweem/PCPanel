@@ -5,6 +5,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.curve.Curves;
+import com.getpcpanel.appwindow.UiTheme;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.dto.CurveDefinition;
@@ -24,6 +25,7 @@ public class SettingsDto {
     private boolean mainUIIcons;
     private boolean openBrowserOnStartup;
     private boolean appWindow;
+    @Nullable private UiTheme theme;
     private boolean startupVersionCheck;
     private boolean checkForPreReleases;
     private boolean autoUpdate;
@@ -86,6 +88,7 @@ public class SettingsDto {
     private boolean overlayTakeoverText;
     @Nullable private OverlayPosition overlayPosition;
     @Nullable private Integer overlayPadding;
+    @Nullable private Integer overlaySeconds;
     private boolean overlayShowAppName;
     @Nullable private Integer overlayTextSize;
     @Nullable private Integer overlayIconSize;
@@ -109,6 +112,7 @@ public class SettingsDto {
         dto.mainUIIcons = save.isMainUIIcons();
         dto.openBrowserOnStartup = save.isOpenBrowserOnStartup();
         dto.appWindow = save.isAppWindow();
+        dto.theme = save.getTheme();
         dto.startupVersionCheck = save.isStartupVersionCheck();
         dto.checkForPreReleases = save.isCheckForPreReleases();
         dto.autoUpdate = save.isAutoUpdate();
@@ -160,6 +164,7 @@ public class SettingsDto {
         dto.overlayTakeoverText = save.isOverlayTakeoverText();
         dto.overlayPosition = save.getOverlayPosition();
         dto.overlayPadding = save.getOverlayPadding();
+        dto.overlaySeconds = save.getOverlaySeconds();
         dto.overlayShowAppName = save.isOverlayShowAppName();
         dto.overlayTextSize = save.getOverlayTextSize();
         dto.overlayIconSize = save.getOverlayIconSize();
@@ -182,6 +187,7 @@ public class SettingsDto {
         save.setMainUIIcons(mainUIIcons);
         save.setOpenBrowserOnStartup(openBrowserOnStartup);
         save.setAppWindow(appWindow);
+        save.setTheme(theme);
         save.setStartupVersionCheck(startupVersionCheck);
         save.setCheckForPreReleases(checkForPreReleases);
         save.setAutoUpdate(autoUpdate);
@@ -234,6 +240,7 @@ public class SettingsDto {
         save.setOverlayTakeoverText(overlayTakeoverText);
         save.setOverlayPosition(overlayPosition);
         save.setOverlayPadding(overlayPadding);
+        save.setOverlaySeconds(overlaySeconds);
         save.setOverlayShowAppName(overlayShowAppName);
         save.setOverlayTextSize(overlayTextSize);
         save.setOverlayIconSize(overlayIconSize);

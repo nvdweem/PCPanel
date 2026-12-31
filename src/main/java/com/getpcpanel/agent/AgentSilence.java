@@ -6,8 +6,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Predicate;
 
-import org.apache.commons.lang3.StringUtils;
-
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.volume.EverythingElse;
@@ -67,8 +65,8 @@ class AgentSilence {
         return "there is no sound of " + String.join(", ", AppRef.labels(apps)) + " now";
     }
 
-    private static List<String> silent(Collection<String> apps, String device, Collection<AudioSession> sessions) {
-        Predicate<AudioSession> there = s -> StringUtils.isBlank(device) || "*".equals(device) || device.equals(s.deviceId());
+    private List<String> silent(Collection<String> apps, String device, Collection<AudioSession> sessions) {
+        Predicate<AudioSession> there = s -> ISndCtrl.playsOn(sndCtrl, device, s);
         return apps == null ? List.of() : apps.stream().filter(app -> !EverythingElse.isToken(app) && sessions.stream().noneMatch(s -> there.test(s) && s.matches(app))).toList();
     }
 
