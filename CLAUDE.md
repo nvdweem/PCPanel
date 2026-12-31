@@ -163,15 +163,20 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     already-shipped release sorts *below* it, so local/snapshot builds would immediately self-update
     away to the release. CI bakes the version into the app via `-Dquarkus.application.version=`, so
     the UI footer reports it (local/dev stays at `-SNAPSHOT`).
-  - **Release notes come from `CHANGELOG.md`:** the publish job uses `sed '/##/Q' CHANGELOG.md` — i.e.
+  - **Release notes come from `CHANGELOG.md`:** the publish job uses `sed '/^## /Q' CHANGELOG.md` — i.e.
     everything **above the first `## [version]` heading** — verbatim as the GitHub release body (a
     degraded-metadata build appends a warnings section, and a signed Windows build a footer saying
     whether its certificate is trusted or the SignPath test one — taken from the installer's actual
     signature, the Windows job's `signature` output, so signing is never a changelog entry). So a **user-facing** change must add a bullet to
-    that top (unversioned) section in the same PR, written for users not developers, or it ships with
+    that top (unversioned) section in the same PR, in the group it belongs to, written for users not developers, or it ships with
     release notes that omit it. The section describes what changed **since the last stable release**: a fix
     for something that only broke during development gets no bullet, and new bullets go where they fit, the
-    biggest news first, not on top. Internal-only changes (native config, build plumbing, refactors with no
+    biggest news first, not on top. The section reads as a page, on GitHub and on pcpanel.app/releases alike: an
+    introduction whose bold first sentence is the headline; a `###` part per big feature, its screenshot on the first line and a
+    few sentences on what it gives you; a list of smaller news; what to know before updating; and under *Everything that changed* all
+    changes, short, in a `<details>` group per subject. A new change gets a line in its group, and only big news a part of its own. Screenshots are
+    `packaging/pages/releases/<version>/*.webp`, linked as `https://pcpanel.app/releases/<version>/…` (the page shows no others) and
+    never replaced once that version is out; `releases/index.html` renders just the Markdown these notes use. Internal-only changes (native config, build plumbing, refactors with no
     visible effect) stay out of it. When a version is finally cut, that top block is what gets the
     `## [version]` heading.
   - **Maintenance lines:** `releases/X.Y` is long-lived. Fix on the oldest affected line and **merge

@@ -2,121 +2,228 @@
 
 <!-- Releasenotes without version are included in releases -->
 
-- **A new look for the main window and the control page.** The lighting moved onto the device view: a music button opens the music visualizer and the **LIGHTING** select picks the lighting mode, both above the device on the main window and on every control page. A control page shows all of a knob's actions at once (rotate, single press, double press, hold and on release), each with its own settings behind a gear, and shows the whole device beside them, so you can switch to another knob, slider or the logo with one click. A switch at the top of the control page shows either the control's **Actions** or its **Color**, and stays on your choice while you click through controls. Right-click a knob, slider or the logo to open it straight on its **Color**. A dial action's input mapping opens from its small curve preview. Profiles are managed from the **PROFILE** list in the bottom bar: drag them into order, and use the gear on a profile to rename or delete it, choose the apps that switch to it, or make it the main profile or base layer. **Settings** is the amber button in the bottom bar, and *Report a problem* is at the top of Settings. The device list can be made wider or narrower by dragging its edge, and folded into a narrow strip; both are remembered. A dot before the device name shows whether PCPanel is connected.
-- **Light and dark**: PCPanel's window follows the light or dark mode of your computer, also when that changes while it is open. *Settings → General → Theme* keeps it light or dark instead.
-- **A new list of actions**: *add action* opens a wider list with groups on the left (Audio, Media, Apps & PC and so on, then your integrations with their connection) and their actions on the right, each with its own icon and a line saying what it does. Things you had to set up in an action first are in the list by themselves, already filled in, such as *Next track*, *Start recording*, *Mute mix* or a Home Assistant *Light brightness*. Searching goes through every group and also finds other words, such as *hotkey* for *Keystroke*, and actions that work on the other part of a knob: search for *volume* under *Single press* and you can add it to *Rotate* from there. On a control you can only turn or only press, it also shows the actions that work on the device's other controls. The arrow keys, Enter and Esc work too. Searching also finds actions by other words for the same, such as *application* for *app*, and despite a typing mistake.
-- **Copy and paste actions**: every action has a *Copy* button, and every list one that copies all of it. *From clipboard*, on top of the *add action* list, says what you copied and adds it, on the same control or on another press, control, profile or device, also after you deleted the original. Conditions and notifications copy the same way, one or all of a control, and are added from the top of *add condition* and *add notification*.
-- **Start and close your apps with one button**: *Open app, file or website* can do nothing when the app already runs, next to starting it again or bringing it to the front, so a button that starts all your work apps only starts the ones that are missing. A new action brings a running app to the front. *End program* closes as many apps as you like, chosen from a list. The condition *An app is running* takes several apps too, for a light that is on while all of them run, or one or more. A dot on each chosen app shows whether it runs. On KDE Plasma and GNOME a website installed as an app from Edge, Chrome or another Chromium browser, such as Outlook, can be chosen as well; on KDE Plasma *End program* closes just its window.
-- **One list to choose an app from**, the same wherever you pick one: with icons, a search field, and the arrow keys and Enter to choose.
-- **Drag an action to another press**: an action under *Single press* can be dragged to *Double press*, *Hold* or *On release*, with its settings, and between them.
-- **OBS**: buttons can pause and resume a recording, and start and stop the replay buffer, next to the toggles.
-- **MIDI controllers** are now detected in the installed app on Windows, Linux and macOS; before, they only worked when running PCPanel from source.
-- **MIDI templates**: add a MIDI controller with the **+** next to your devices, pick *MIDI*, the device and a template, and it shows with its own layout: its faders, knobs, buttons, jog wheel and displays where they are on the real device. The **Behringer X-TOUCH ONE** (in its standard Mackie Control mode or its MidiRel mode) is included. With *New template*, *Add and edit* opens the template builder, already learning from the device, and a template without controls shows *Add controls in the template editor* on the start page. Controls are added to a template only in the template builder. A MIDI controller added in an earlier version gets a template of the controls it learned, with the same names and actions. The gear next to a MIDI device in the list edits or changes its template, disconnects it until you connect it again, reconnects it (after switching the device to another mode, for example), and removes it; right-clicking the device opens the same menu. A MIDI controller is opened only once you add it, and is named after its port. A jog wheel (or an encoder that sends steps) controls volumes and other levels in steps, each action with its own *Change per step*; MQTT, OSC, HTTP and Home Assistant actions on it go between a lowest and highest value, with *Wrap around* to go on from one end to the other, and can read the current value from a topic, address, entity or URL, and a *Stepped switch* on it steps through its positions, with *Wrap around*.
-- **MIDI controllers with motor faders, lights and displays show what they control**: the fader moves to the volume of what it controls (and stays put while you touch it), a button lights up while its mute, deafen or profile is on, and a display shows the name of what the fader controls, or any text you set with `{{ … }}` templates. The device on screen shows the same text on its displays.
-- The buttons of a MIDI controller can be given actions: click one on the device to set its press, double press, hold and release actions.
-- **MIDI template builder**: make a template for any MIDI controller without knowing MIDI. *Add and edit* when adding a device, or *Edit template* in its gear, opens it; *Learn from device* adds each control you move or press to the template and selects it, lets you choose what its lights, rings, motor faders and displays show (and try it on the device), and lay the controls out to look like the device. Templates can be exported, imported (replacing the one you have, or kept next to it) and shared in GitHub Discussions. *Save* is grayed out while everything is saved, and *Save as copy* is in the *…* menu. A template that comes with the app is saved as a copy, which your devices then use. While it learns, the device's controls run no actions; controls can also be moved and resized with the arrow keys. *Reverse direction* is for an encoder or jog wheel that works the wrong way round. When a control's *Kind* changes, saving removes the actions its new kind has no place for, such as the presses of a button that became a knob; *Undo* brings them back. A control's *Message* can be *Nothing*, for a button that sends nothing, such as one that only switches the device; a control added by hand starts with it.
-- (Linux) A MIDI controller that briefly goes away, such as an X-TOUCH ONE switched to another mode, is connected again by itself.
-- **Templates can look like the device**: in the template builder you drag controls, text labels and pictures (PNG, JPEG, WebP or SVG, up to 72 KB each, kept inside the template) from the palette beside the device to where they sit on the real one. Printed text and pictures are drawn under the controls, and a text label has its own size and alignment. A control's *Icon* can be set to *Nothing* to show only its shape, and a knob's ring can have any number of LEDs, and a button has a color of its own and a color its light shows. The device picture lights a button while the device has it lit. On the start page, a device drawn from a template lists its controls' actions beside it, top to bottom as they sit on the device (a tall control such as a fader with the row it ends in). The picture marks each control that has actions with a dot or the icon of its app, and pointing at a row or a control marks the other. The builder draws the template exactly as the device page does. Clicking only selects; dragging and resizing snap to the dots and to the edges, centers and gaps of nearby controls (hold Alt to place freely), the arrow keys move one dot, knobs and wheels stay round, and the builder has its own undo and redo (Ctrl+Z, Ctrl+Shift+Z). Shift-click or drag a box to select several controls: they move together and can be aligned, spaced evenly and made the same size. Delete removes what is selected, and typing renames it. A display has its own background and text color for light and for dark.
-- **Template knobs and encoders can be pressed** like a PCPanel knob: turning and pressing are set up on one control page. The template builder's *Pressing it sends* field sets it, or a learned button whose *Kind* you set to *Press of a knob*: click or turn the knob it belongs to. *Make it a separate button* turns it back. The X-TOUCH ONE's encoder uses it.
-- **Template buttons can show an icon** instead of their name (play, stop, record, arrows, …), chosen in the template builder; the X-TOUCH ONE's transport and navigation buttons use them.
-- **The X-TOUCH ONE in its MidiRel mode**: a second template in which *Master*, *Select* and the channel arrows are buttons like all others, each with its own actions and light. To choose the mode, hold STOP and press the encoder, turn to `MidiRel`, and press the encoder three more times; then pick the template with *Change template* in the device's gear. Your actions stay with their buttons. In this mode the meter can show a full bar, or one brighter light that follows the average loudness: choose it on the meter's page under Outputs.
-- **Controls with a second function**: on the X-TOUCH ONE, *Master* turns the fader into a master fader with actions of its own. *Normal | Master* above the device shows either set of controls (pointing at one marks its button and controls), and the start page follows the device as you use it. In the template builder a button *Switches to* a function and a control *Works in* one, and *Show* picks which the canvas shows.
-- **Outputs tab on a control's page** for devices that show things (motor faders, LED rings, lights, displays): what a display shows and when a light is on live there instead of with the actions. A display with several lines has a field for each line. The Actions tab of a display, light or meter says what it does and that it is set under Outputs, a button like *Master* says what it switches, and a control that sends nothing yet asks you to choose what it sends first, with *Edit template* to open the template editor at that control. A motor fader can be set to move with its actions or stay where you put it, and an LED ring can show its actions' level, nothing, or a value of its own (a template giving 0–100). Devices without colored lights no longer show a Color tab, and opening the logo or a display keeps that tab for the next control.
-- A template device's drawing marks a light that follows a condition with a small bulb, and right-clicking one of its controls opens what it shows.
-- **Meters on MIDI devices**: a template can have a meter, a row of LEDs that shows how loud something plays, by default whatever the fader beside it controls, or an app or audio device picked on its control page. A meter can also show *A value*: a number from 0 to 100, from a template such as your microphone's volume. The X-TOUCH ONE's channel meter shows it, and the device picture draws it.
-- **Music visualizer on MIDI devices**: a template device's music button makes its lights, LED rings and meters follow the music, each row of lights a bar. Under *Lights* choose *All*, *Unassigned* (only what shows nothing else, so a mute light keeps showing the mute) or *Picked*, and click controls on the drawing of your device to pick them; with *Picked*, *Select all* and *Deselect all* below the drawing pick every light or none at once. A PCPanel picks its lights on its drawing the same way.
-- **Banks**: give any control several sets of actions, buttons included (on its page, *create bank*, which turns the actions it has into the first bank), and switch with the new *Select bank* button action. A profile has one active bank: *Select bank* switches every control that has that bank, for example F1 selects Alice and the fader becomes Alice's volume while Mute mutes Alice. A control without that bank runs its first bank, and a profile keeps its active bank while you use another profile. A bank has its own single press, double press, hold and release. *add bank* offers the profile's other banks, or a new one; a bank is named in its chip (its pencil, or a double-click), which renames it on every control, and its × removes it from that control. Drag a chip to change the order of the profile's banks, which next and previous bank go through; the banks button above the device, on Home and on a control's page, shows that order too, changes it, and switches to the bank you click. The overlay names the bank you switched to, and a display can show it with `{{ bank.name }}`. Home marks every control that has banks, with the bank that runs now and its actions; a control opens on that bank, and a green dot shows which one is active while you edit another.
-- **A response curve per action**: open a dial action's input mapping (the small curve in front of its name) and pick a **Response curve** for just that action. Volume can then stay logarithmic while a lamp on the same dial, or in another bank, runs straight.
-- **Setups**: share a profile's actions as a setup (profile settings, *Share as a setup…*), as a file or a post in GitHub Discussions, and add one as a new profile (*New profile from a setup…*). Passwords and tokens are left out, and Discord members only go along when you choose. Custom response curves go along with the controls and actions that use them. A few starter setups come with the app.
-- **Conditions: choose what a control shows, and when.** The color of a knob, slider or the logo, and the lights, displays, LED rings and meters of a MIDI device, have one list: the top line that is so is what shows, and *Otherwise* is what shows when none is. *add condition* lists what it can react to: an app or device that is muted, plays sound or passes a volume, media that plays, the app you are in, an app that runs (or several at once: all of them, or one or more), a button you hold, a profile or bank, a sensor, a time or days of the week, and your integrations such as OBS and Home Assistant. A button's light that follows its action has two choices, what it does while that is so (such as muted) and what otherwise: on, off or blinking, or otherwise on while you press the button. *Change color when muted* is now the line *Is muted* in that list, on by itself for new controls and as it was for yours. Drag lines to change their order, switch one off, or see it with *Preview 5 s*. For anything more, write the condition yourself. Apps are listed whether they run, play sound or are only installed.
-- **A new editor for texts and conditions**, wherever a `{{ … }}` can be used: type a few words, such as *default output mu*, and pick the value, or search and browse them with *Insert value*. It colors the values, says in words what is wrong and where, shows what comes out now, and has its own undo. Texts can also use the time and date in any format, other controls, sensors, running apps, MQTT topics, and the title and artist of what plays.
-- **A motor fader can go to 0 while what it controls is muted**: switch on *Go to 0 while … is muted* under *Outputs*. It moves back to the volume once unmuted. With **Mute** on the action set to *Unmute on change* or *Mute at 0*, pushing it up unmutes.
-- **Notifications per control**: notification lights moved from Settings to the control they light up. A knob, slider or the logo has them under *Color*, also in a whole-panel lighting mode such as rainbow; a MIDI controller's button light or display has them under *Outputs*. Each control has two lists: *Only this profile* and *Every profile*, top one first. Drag a notification to change its order or to move it to the other list. *add notification* picks what it reacts to (an app shows a notification, flashes in the taskbar, has a window title or uses the microphone, which starts red for any app and replaces the *On-air light* button) and opens it. *Showing now* marks the notifications a control shows and *Waiting* those that come next. The gear above the list chooses whether a control shows the *Top one* or *All in turn*, how long each turn lasts, and whether a light goes to the next color *At once* or with a *Flow*; its dot plays how that looks. A light that is only on or off can be turned on or blink by a notification. A display shows a text of your own per line, which can use the app, the title and text of the notification and the number of notifications, such as *WhatsApp* and *3 new*. *Share as a setup…* takes the notifications that show on the profile along unless you switch off *Keep notifications*; a window title text in them is listed to look over first. *Alternate with* is now called *Second color*. Your notification lights move to their control on every device that has it, for every profile.
-- **Lights for media and OBS buttons**: a button with the *Play / pause* media key lights while a player is paused or stopped and nothing plays, and one with *Stop* while something plays; with apps picked on the action, the first of them that has a player decides. This follows the players in Windows' media controls, and on Linux players that support MPRIS. A display can show it with `{{ media.playing }}`, `{{ media.paused }}` and `{{ media.app }}`. An OBS button lights while OBS records, streams, has its virtual camera on or its replay buffer running, whichever it controls, and *Pause recording* while the recording is paused; `{{ obs.recording }}`, `{{ obs.recordingPaused }}`, `{{ obs.streaming }}`, `{{ obs.virtualCam }}` and `{{ obs.replayBuffer }}` show the same.
-- **Sensor lights**: set a knob, slider, slider label or logo light to *Sensor* in its lighting options to show a hardware reading as a color, such as green when your CPU is cool, yellow when warm and red when hot. You pick the reading, the values at which it is low and high, and the three colors. A slider label set to *Follow slider* shows its slider's sensor too. On Windows CPU load, memory use and graphics card load are listed, on Linux CPU load and memory use. On Windows, every temperature, fan speed and other reading HWiNFO shows can be used too while HWiNFO runs with *Shared Memory Support* switched on in its settings, which includes the sensors on your motherboard, such as a coolant temperature probe. On Linux the temperatures and fans your system reports, and an AMD graphics card's load, are listed too. An older version of PCPanel opens a configuration with Sensor lights and shows them in their static color.
-- **See and follow Home Assistant**: lights and displays can show the state of anything in Home Assistant. The light of a MIDI button with a *toggle* action follows the lamp or switch by itself; for other Home Assistant actions pick the entity under *Light follows* on the action. A condition can use the state too. A display can show `{{ ha.entity.get('light.desk').percent }}%` or `{{ ha.entity.get('sensor.outside').state }}`. *Insert value* lists your entities. A *Home Assistant value* action on a knob or slider can read the current value too: fill in the entity (and `brightness_pct` as the attribute for a lamp), and a motor fader or LED ring follows it when you dim the lamp elsewhere. *No volume jumps* then works for it as well.
-- Each Home Assistant server has a switch, so you can turn one off and keep its address and token. An action without a chosen server uses the default, the first one that is on; drag the servers to change their order.
-- **Switch integrations on from the welcome and update screens**: PCPanel recognizes the apps you have that it works with (OBS Studio, Discord, Wave Link, Voicemeeter, SteelSeries Sonar and Stream Deck) and lists them with a switch, along with what is left to do before they connect. After an update it lists the ones you have not switched on yet.
-- **Discord: step a fader through your voice channel**: *Select a member* moves a control to the next or previous person in your voice channel, *Selected member's volume* sets how loud you hear them (a motor fader follows their volume), *Mute the selected member* mutes them for you, and a display shows who is selected.
-- **Discord: a light for who is talking**: a condition can use *Someone is talking*, *You are talking*, *Member is talking* or *Selected member is talking*, so a knob, button light or display shows it at once. In a `{{ … }}` text, `discord.speakers` gives the names of who is talking.
-- **Discord remembers who you talk with**: friends you were in a voice channel with, and everyone from a small channel, can be picked in the Discord actions while they, or Discord itself, are not there.
-- **Discord connects reliably after you approve it**: PCPanel gives Discord the time it takes to answer, and asks you to authorize again when Discord no longer accepts the earlier approval.
-- **Let an AI agent set up PCPanel**: switch on *Settings → Agents (MCP)*, and click *Connect* next to Claude Code, Codex, Gemini CLI or GitHub Copilot, or give the address to another agent on this computer. The agent then opens a page where you allow it. You can ask it to *put Spotify on the third knob* or *make a gaming profile with red lights*: it reads what your controls do and changes actions, banks, profiles, lights, conditions, notifications and response curves. It can also change most of PCPanel's own settings, such as how the overlay looks, and shows itself a picture of it first; connections, updates and access to window titles stay yours. It can also make a template for your MIDI device: it learns which messages the device sends, places the controls, looks at a picture of the result and tries the lights and faders. It can see what your device shows at that moment, look up every value a text or condition can use and test one before it goes on a control, see live values such as what plays and who is on Discord and try out the buttons and dials it set up if you let it, and move a profile to another PCPanel. If you let it, an agent can run actions right away too, such as *turn Discord down to 30 %*. PCPanel asks you first about everything that runs something on your PC, such as a command, a keystroke or a web request; while an agent tests a control, you can let it do exactly the same again until PCPanel closes. Agents don't get to see your passwords and keys, *Undo* takes their changes back, and you can remove an agent at any time.
-- (Windows) **Stream Deck actions on your buttons**: the new *Stream Deck action* presses an action in the Elgato Stream Deck app (8.0 or newer), so a button can use what your Stream Deck plugins offer, such as Spotify or Teams. Turn it on in *Settings → Stream Deck*, and in Stream Deck turn on *Preferences → AI → Enable MCP Deck* and put the actions you want on that deck; they are then listed by name when you add an action to a button. The light of a MIDI button follows its action when that has an on and an off, such as a mute; the overlay shows its picture, name and new state; a condition can name the state, and displays can show the state of every action on the deck. On a PCPanel, *Is muted* can follow a state of an action.
-- New button action **Choose a dial's app**: press the button and a small window lists the apps playing sound with their icons (and the apps the dial already controls, marked), with an app that plays from several processes, such as Discord or Teams, listed once more for each, as in **App volume**. Turn the dial to move through the list without changing any volume (a control that turns in steps, such as a jog wheel, moves one app per step, or per as many steps as you choose), then press the button again, or click an app, to put it on the dial; Esc, Cancel or clicking anywhere else leaves the dial as it was. The action can target this button's own dial or any other dial or slider, and either replaces the dial's app or adds the chosen app to the dial's apps (choosing one it already has removes it). The choice is saved like an edit on the control page and can be undone, and an open control page shows it straight away. Wave Link channels and mixes, SteelSeries Sonar channels, Voicemeeter strips and buses and OBS sources are listed too while those are connected (switch this off on the action). An option on the action makes the dial leave a newly chosen app's volume alone until you turn it to that app's current level, so its volume doesn't jump. The window follows Windows' light or dark mode.
-- New button action **Put the focused app on a dial**: one press puts the app you are working in on a dial or slider, without a window. Choose whether it replaces the dial's app, is added to the dial's apps, is removed from them, or is added and removed in turn. An app in a Wave Link channel puts that channel on the dial. The change is saved like an edit on the control page and can be undone.
-- New dial action **Monitor brightness**: a knob or slider sets the brightness of all your monitors, or of the ones you pick. On Windows it goes over the monitor cable (DDC/CI). On KDE Plasma it moves Plasma's own brightness sliders, laptop screens included; on other Linux desktops it uses `ddcutil`.
-- (Linux) **Focus volume works on GNOME**, on Wayland too, along with everything else that uses the focused app: switch on *Settings → General → Focused app on GNOME* and log out and in again. This installs a small GNOME extension that only answers PCPanel and leaves out window titles, except those of Steam games. The welcome and update screens and the focus actions say so while it isn't set up. It works with GNOME 45 to 51.
-- (Linux) On KDE Plasma, PCPanel follows the app in front through a small script in KWin: focus volume reacts faster, and profiles and lights that follow an app switch right away. `kdotool` stays as the fallback.
-- (Linux) **Notifications see every window on GNOME and KDE Plasma**, on Wayland too. *An app flashes in the taskbar* works for all of them; for *A window title contains*, switch on *Settings → General → Titles of all windows*, which lets PCPanel read the titles of all your windows. On GNOME both use the extension of *Focused app on GNOME*.
-- (Windows) An app that plays sound from more than one of its processes can be controlled per process: **App volume**, **App mute** and **App output** list such an app once more for each, tagged with the process. For **Discord** that gives a `VOICE` and an `APP SOUNDS` entry, so a dial can set the people you hear apart from Discord's notification and interface sounds. The plain entry still controls the whole app. Other apps show this way once PCPanel has seen them play from more than one process. Apps built on Microsoft's WebView2, such as the new **Microsoft Teams** and **WhatsApp**, go by their own name (*Microsoft Teams*, `ms-teams.exe`) rather than *Microsoft Edge WebView2* (`msedgewebview2.exe`), which they all share, so a dial on `ms-teams.exe` reaches all of Teams and nothing of WhatsApp, and Teams' web part (`AUDIO`) can be set apart from the rest of Teams (`MAIN`); both are always listed for Teams.
-- **Run dial actions at a level** works on a knob or slider too: every time it moves, the actions inside run at the level you chose. Put it next to an **App volume** action to keep one part of an app at a fixed volume while the dial sets the other, such as Discord's `APP SOUNDS` at 100% while the dial sets `VOICE`. It is also applied when PCPanel starts and when the app starts, so the fixed part does not take over the dial's volume after a restart.
-- **PCPanel Maple** support: add it with the **+** next to your devices, pick *PCPanel Maple* and its serial port. Its four dials and their buttons take the same actions as a PCPanel Mini's, and a dial resting between two positions stays put instead of flickering between them.
-- **Devices that aren't connected stay in the device list** (grayed, marked *not connected*), so you can still look at and change their actions, settings and lighting. A device you no longer have can be removed from the list.
-- A **Deej** mixer shows in your devices as soon as you add it, also before it sends anything, so one added on the wrong serial port can be removed again. Its sliders appear once it reports.
-- **Device volume** and **Device mute** can be set to *Default microphone*: they then always control whichever microphone is the default one.
-- **Mute at 0**: a volume action has a **Mute** choice: *Leave alone*, *Unmute on change* (the earlier *Unmute on volume change*) or *Mute at 0*, which mutes at 0% and unmutes above it. Useful where 0% is very quiet rather than silent, as in Voicemeeter. It is there for apps, audio devices, focus volume, Wave Link, SteelSeries Sonar, Discord, OBS and the gain of a Voicemeeter strip or bus.
-- **App volume** and **App mute** can follow the *Default output*: under *Audio device* they then only change an app on the device that is your default at that moment, and leave its volume on your other devices alone.
-- **Choose how long the overlay shows**: *Show for* under Settings → Overlay sets it from 1 to 10 seconds. A knob, slider or button can have a time of its own, or *Off* for no overlay, and so can its *Rotate*, *Single press* and the others, under *Overlay* in their settings.
-- **Undo with the keyboard**: Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes a change on the start page, a control's page and in Settings. In a text field they still undo your typing.
-- **Wave Link**: changing a volume no longer makes PCPanel forget whether it is muted, so mute buttons, their lights and muted colors keep working.
-- **Wave Link** volume now follows every small movement: with a logarithmic curve, the lower part of a fader often left the sound where it was.
-- *No volume jumps* now also works for Discord, Wave Link and SteelSeries Sonar volume dials.
-- A **Stepped switch** position's feedback color can be switched off. The knob or slider light then keeps its own lighting while that position is selected, such as a Sensor light; a position with a color still shows it. A device without colored lights, such as most MIDI controllers, doesn't offer a feedback color.
-- A display or overlay can show the volume of the app you are in: `{{ focusApp.volume }}` (0–100) and `{{ focusApp.muted }}`, next to its name `{{ focusApp }}`. `{{ focusApp.onDial.jog }}` says whether the app is on that dial or slider, so a button's light can show it with a condition.
-- Comparing and combining works in any `{{ … }}`, not only after `#if`: `{{ percent > 70 ? 'loud' : 'ok' }}`, `{{ focusApp.name != 'spotify' }}` or `{{ muted || percent == 0 }}`.
-- Actions say what they do, on Home and on a control's page: *Run backup.sh*, *Press Ctrl+Shift+M*, *Open Firefox*, *Next track* or *Turn on desk lamp* instead of *Run command*, *Keystroke* or *Media*. Home also shows how many more actions a press or turn runs, with all of them in the tooltip.
-- **Shorter names by themselves**: the overlay, a display and `{{ name }}` now all give a dial the same short name, that of what it controls: *Spotify* instead of `[Spotify.exe]`, *Headphones* instead of *Specific*, *Music* instead of *Music — Wave Link*, *Desk lamp* instead of *HA: action: light.turn_on*. A text of your own with `{{ name }}` in it changes along.
-- An integration connects within seconds of its app coming to the front (OBS, Wave Link, Discord, SteelSeries Sonar), and the sidebar, the settings and the list of actions follow each connection as it comes and goes.
-- The sidebar's *Integrations* list also shows Discord, Home Assistant, SteelSeries Sonar and Stream Deck while they are switched on, and *Agents (MCP)*, with whether an agent is connected.
-- **Settings are saved as you change them**, without a Save button: a switch or slider right away, and what you type once you leave the field. The undo arrow at the top takes a change back, one setting at a time.
-- **A new look for the overlay**: dark and well readable on any background, with an amber bar. An overlay whose look you never changed gets it by itself; colors and sizes you chose stay. The bar lines up with the icon on the left and the number on the right. *Settings → Overlay* has a **Background opacity** slider, one preview that shows the overlay at its real size, and color pickers that open on the color in use.
-- (Linux) The overlay grows with the scaling of your desktop, so at 125% it is as large as in the preview.
-- The overlay stays clear of the taskbar, so one at the bottom of the screen now sits just above it; on macOS and Linux it stays clear of the menu bar, the Dock and panels too.
-- The overlay shows just what a button did, without a bar at 0%, when the button set no level.
-- The start page keeps the device you picked when the page reloads.
-- What a `{{ … }}` template puts into a **Run command**, such as a Discord member's name, reaches the program as text inside the argument where you placed it: it cannot add arguments or start other commands, even when it contains spaces, quotes, `&`, `|` or `%`. Your own text in the command (quotes, `&&`, pipes) works as before.
-- Unplugging and replugging a PCPanel no longer leaves part of the old connection running in the background each time.
-- (Linux, macOS) PCPanel's settings folder, which holds the passwords and tokens of your integrations (MQTT, Home Assistant, Discord, OBS), its backups and logs, can only be opened by your own account. Other accounts on the same computer could read it before.
-- (macOS) The panel lights up again when you wake the Mac, also after a night in which it woke briefly in the background (Power Nap), and stays dark during those background wakes instead of lighting up in the middle of the night.
-- (macOS) PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs. The Apple Silicon download asked for a macOS update on anything older than macOS 26 (Tahoe), and the Intel download on anything older than macOS 15 (Sequoia).
-- PCPanel takes about 30 MB less disk space, and uses a little less memory, mostly after you close its window or browser tab.
-- (Linux, Flatpak) The media keys and media lights work with players installed as a snap, such as Spotify and Firefox on Ubuntu. Those players refused PCPanel, so play/pause did nothing and a light on `{{ media.playing }}` stayed off.
-- (Linux, Flatpak) On Wayland, the *Keystroke* action, typed text and the *Mute* media key work, and notification lights on a window title or a taskbar flash work for apps that run through XWayland. KDE Plasma asks for permission to *Control input devices* when PCPanel sends a key; choose *Approve*.
-- (Linux, Flatpak) PCPanel's Flatpak repository is signed, so an install for all users (made without `--user`) updates without root. If yours fails with *Can't pull from untrusted non-gpg verified remote*, reinstall it once as described under [Updating](https://pcpanel.app/linux/#updating); your settings are kept.
-- (Linux, Wayland) Play/pause resumes the player it paused when several players are open.
-- (Linux) **The overlay works on GNOME and other desktops**, on Wayland too and over full-screen windows. Its place, size, font and colors can be set in *Settings → Overlay*, with a live preview. KDE Plasma shows this overlay now too; switch on *Use KDE Plasma's volume display* there to keep the one you had.
-- (macOS) **The overlay works on the Mac too**, also over full-screen apps, while PCPanel's icon is in the menu bar. Set its place, size, font and colors in *Settings → Overlay*.
-- (Linux) KDE Plasma's volume display says what a button did, such as *Spotify · Muted* or *Added Spotify*, instead of just *PCPanel*.
-- (Linux) On KDE Plasma, *focused-app control unavailable* no longer pops up while focus volume works, and turning a focus volume dial no longer skips a step now and then.
-- The Linux and macOS guides are now on the website, at [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/), and the links in PCPanel point there.
-- **Linux: PCPanel can start by itself when you sign in.** The welcome screen asks for it, and you can change it under Settings → General. It works for the Flatpak, the AppImage and the `.deb`.
-- **Linux: easier first setup.** When your PCPanel doesn't show up, the start page says whether it isn't seen or is blocked by Linux, with a button that gives you access to it after Linux asked for your password, and the download page now lists every step from installing to starting.
-- **Linux: starting PCPanel again always shows its window**, also when other programs use up what the system has for watching files.
-- **New installations open PCPanel in its own window** instead of a browser tab. Existing installations keep their choice; it is in the welcome screen, Settings → General and the tray menu.
-- **Lists to choose from are clearer**: the row under your mouse lights up, and what is chosen now has a check.
-- The welcome and update dialogs are shorter: *Open when PCPanel starts* is now only in Settings → General.
-- (Linux) **Firefox no longer jumps to 100%** now and then when you skip in a video. It sets every new sound to 100% itself, and PCPanel sometimes missed that, also with **Force volume** on.
-- An app with **more than one control** keeps its volume when it starts a new sound: it stays at the level it was last given, instead of jumping to where another of its controls stands.
-- (Linux) With **Force volume** on and two controls for the same app, muting that app right after turning one of them no longer puts its volume back to where the other control stands.
-- (Linux) **Force volume** (*Settings → General → Volume*) is on in a new installation, so an app that resets its own volume stays at its control's level. Existing installations keep their choice; the update screen has a switch for it.
-- (Windows) **Volume control is more reliable when audio devices change**: unplugging or reconnecting a headset can no longer crash PCPanel in rare cases, and a volume you set while a device changes its format is no longer lost. The focus volume dial leaves the system sounds alone, and names with special characters show correctly.
-- **Security**: a page from another program's web server on your computer can no longer control PCPanel, and PCPanel now opens at `127.0.0.1` instead of `localhost` (bookmarks to `localhost` keep working). Bug reports and logs no longer include passwords or keys from your actions (web request addresses and headers, typed or copied text, command lines). The files of a bug report shorten device serial numbers and leave out the arguments of commands you set up. The app's fonts now come with PCPanel, so opening it no longer contacts Google. Changing the address of OBS, MQTT or Home Assistant asks for its password or token again. PCPanel only connects to your own user's Discord, the update check ignores test builds, and on Windows and for the AppImage an update is only installed when it is signed by PCPanel (on Windows also only when downloaded from GitHub). The Voicemeeter folder has to be on this computer.
-- (Windows) **Starting PCPanel as administrator now needs an installation for all users.** In your own user folder, other programs could replace PCPanel's files and so get administrator rights. If PCPanel starts as administrator now, this update may switch it to a normal start, or PCPanel shows a button for it under Settings → General. To keep the administrator start, run the installer and choose *Install for all users* (if it says PCPanel is already installed for your account only, uninstall that first); your settings stay.
-- (Windows) Programs that PCPanel starts for you, such as apps installed with **Scoop**, also open when PCPanel itself was just started by its installer or an update. If PCPanel always runs as administrator, this works after its next normal start.
-- Fixed **push-to-talk staying on** for a button that also has a double press action: with a short tap, the *On release* actions ran before the press instead of after it.
-- Fixed a **PCPanel that stopped responding until it was plugged in again** after its USB connection failed for a moment: PCPanel now opens it again by itself.
-- (Windows, macOS) Fixed **profiles not switching to the app in front** when the app was picked from the list, and going back to the main profile when you switch between two windows of the same app.
-- (Windows) Fixed **all knobs and buttons waiting** for an app that hangs when a *Media* action is aimed at it.
-- Fixed **Send only on change** keeping a knob or slider from reaching 0% or 100%.
-- Fixed a **muted color** following another app whose name contains the chosen one, such as *Steam* and *steamwebhelper*.
-- Fixed **Cycle default device** skipping the first device in its list when the current device is not in the list.
-- Fixed **OSC** staying silent until a restart when the address of a target could not be found at startup, for example before the network was up.
-- Fixed **losing your settings** when the PC crashes, loses power or runs out of disk space while PCPanel saves them.
-- Fixed **push-to-talk staying on** when the device is unplugged while the button is held: its *On release* actions now run then.
-- *End program* on the focused app no longer closes PCPanel when its own window is in front.
-- A **formula** without an outcome at a position, such as `log(x)` at 0, no longer sends `NaN` or `Infinity`; nothing is sent there.
-- One bad message from a device or a connected app no longer stops a panel's input or uses up memory.
+**PCPanel 3.0 opens up to the controller you already have.** Plug in a MIDI controller and its motor faders move, its buttons light up and its displays tell you what they do. Lights react to whatever you choose, one fader can do the work of ten, and the whole app has a fresh look, in light and dark.
+
+### Your MIDI controller comes alive
+
+![A Behringer X-TOUCH ONE drawn in PCPanel, with its fader, displays and lit buttons](https://pcpanel.app/releases/3.0/x-touch-one.webp)
+
+Change Spotify's volume on your PC and the fader on your desk moves along. Mute your mic and its button lights up. Displays show what you are controlling, and meters and LED rings follow the sound.
+
+- The **Behringer X-TOUCH ONE** works right away, in Mackie Control and in MidiRel mode
+- Any other MIDI controller works with a template of your own
+- Works in the installed app on Windows, Linux and macOS
+
+### Draw your own controller
+
+![The template builder with a controller being laid out](https://pcpanel.app/releases/3.0/template-builder.webp)
+
+No need to know MIDI. Press *Learn from device*, move every knob and press every button, and PCPanel adds them for you. Then drag them to where they sit on the real thing, add printed labels and pictures, and try the lights and faders while you build. Share the result with others when you're done.
+
+### A fresh look, light or dark
+
+![PCPanel's main window in light and in dark](https://pcpanel.app/releases/3.0/light-and-dark.webp)
+
+Everything about a device is now in one place: its picture, its lighting and its profiles. Click a control to see all it does on one page, from turning to pressing, double pressing, holding and letting go. PCPanel follows the light or dark mode of your computer, or stays the way you set it.
+
+### Lights that tell you something
+
+![A knob's list of conditions, each with its own color](https://pcpanel.app/releases/3.0/conditions.webp)
+
+Red when you're muted. Green while someone talks on Discord. Blinking when a message comes in. Every light, display and meter now has one simple list of what it shows and when, and the top line that applies wins. It can react to apps, audio, media, notifications, sensors, the time, OBS, Home Assistant and more.
+
+### Find any action in seconds
+
+![The list of actions, grouped by what they work on](https://pcpanel.app/releases/3.0/actions.webp)
+
+*Next track*, *Start recording*, *Light brightness*: actions are now listed by what they do, ready to use. Type a word and you have it, even with a typo or another name for the same thing. Copy actions from one control to another, or drag them from a single press to a double press.
+
+### One fader, many jobs
+
+![A fader with two banks](https://pcpanel.app/releases/3.0/banks.webp)
+
+With **banks** a control has several sets of actions, and one button switches between them. Press F1 and the fader is Spotify, F2 makes it Discord and F3 your game, and the *Mute* button follows along. So do the lights and displays.
+
+### Let an AI agent set it up
+
+![The settings page where agents are connected](https://pcpanel.app/releases/3.0/agents.webp)
+
+*"Put Spotify on the third knob and make a gaming profile with red lights."* Connect Claude Code, Codex, Gemini CLI, GitHub Copilot or another agent on your computer, and just ask. You decide what it may do: PCPanel asks you before an agent sets up anything that runs on your PC, never shows it your passwords, and *Undo* takes its changes back.
+
+### And there is more to play with
+
+- **Discord:** step a fader through the people in your voice channel, set how loud you hear each of them, and see who is talking
+- **Stream Deck:** press the actions of your Stream Deck plugins from any button (Windows)
+- **Home Assistant:** lights, displays and motor faders follow what happens in your home
+- **Monitor brightness:** on a knob or slider
+- **Sensor lights:** green when your CPU is cool, red when it is hot
+- **Choose a dial's app:** press a button, turn the dial through the apps that play sound, and press again to put one on it
+- **Setups:** share a whole profile with others, or start from one that comes with PCPanel
+- **Overlay:** redrawn, and now on macOS, GNOME and other Linux desktops too
+
+> [!IMPORTANT]
+> **Good to know before you update**
+>
+> - (Windows) Starting PCPanel as administrator now needs an installation for all users, because other programs could replace the files in your own user folder and so get administrator rights. This update may switch PCPanel to a normal start, or it shows a button for it under *Settings → General*. To keep the administrator start, run the installer and choose *Install for all users* (if it says PCPanel is already installed for your account only, uninstall that first). Your settings stay.
+> - (Linux, Flatpak) If an update fails with *Can't pull from untrusted non-gpg verified remote*, reinstall PCPanel once as described under [Updating](https://pcpanel.app/linux/#updating). Your settings are kept.
+> - Your notification lights move to the control they light up, for every profile. *Change color when muted* is now the line *Is muted* in the same place, and keeps your color.
+
+### Everything that changed
+
+<details>
+<summary>MIDI and other controllers</summary>
+
+- **Adding a MIDI controller:** click the **+** next to your devices and pick *MIDI*, the device and a template. A controller is only opened once you add it. One you added in an earlier version gets a template of the controls it learned, with the same names and actions.
+- The gear next to a MIDI device, or a right-click on it, edits or changes its template, disconnects, reconnects or removes it.
+- **Template builder:** controls snap to the dots and to each other, and can be selected, aligned, spaced and sized together. It has its own undo and redo. Buttons can show an icon and have colors of their own, displays have colors for light and for dark, and rings have as many LEDs as the real one. Changing a control's *Kind* removes the actions the new kind has no place for; *Undo* brings them back.
+- Templates can be exported, imported and shared in GitHub Discussions. Changing one that comes with the app saves a copy.
+- **Outputs** on a control's page holds what a motor fader, LED ring, light, display or meter shows. A display has a field per line, and a ring or meter can show a value of its own.
+- **Motor faders** stay put while you touch them, and can go to 0 while what they control is muted.
+- **Knobs and encoders** can be pressed, with turning and pressing on one page.
+- **Jog wheels and encoders** change volumes and other levels in steps, with a *Change per step* for each action. MQTT, OSC, HTTP and Home Assistant actions go between a lowest and highest value, can wrap around and can read the current value first. A *Stepped switch* steps through its positions.
+- **Meters** show how loud something plays: what the fader beside it controls, or an app or audio device you pick.
+- **Controls with a second function**, such as the X-TOUCH ONE's *Master*, which turns the fader into a master fader with actions of its own.
+- **The X-TOUCH ONE in MidiRel mode** makes *Master*, *Select* and the channel arrows buttons like all others. To choose the mode, hold STOP and press the encoder, turn to `MidiRel`, press the encoder three more times, and pick the template with *Change template*. Your actions stay with their buttons.
+- **The music visualizer** also plays on a MIDI device's lights, rings and meters: all of them, only the unassigned ones, or those you pick on the drawing. A PCPanel picks its lights that way too.
+- (Linux) A MIDI controller that briefly goes away is connected again by itself.
+- **PCPanel Maple:** add it with the **+** and its serial port. Its four dials and buttons take the same actions as a PCPanel Mini's.
+- **Devices that aren't connected** stay in the list, so you can still look at them and change them, or remove one you no longer have.
+- A **Deej** mixer shows as soon as you add it, so one on the wrong serial port can be removed again.
+
+</details>
+
+<details>
+<summary>Actions and buttons</summary>
+
+- **Start and close your apps with one button:** *Open app, file or website* can leave an app alone that already runs, a new action brings a running app to the front, and *End program* closes as many apps as you choose.
+- (KDE Plasma, GNOME) A website installed as an app from a browser such as Edge or Chrome can be chosen too. On KDE Plasma *End program* closes just its window.
+- **Choose a dial's app** lists everything that plays sound, and Wave Link, SteelSeries Sonar, Voicemeeter and OBS while those are connected. It replaces the dial's app or adds to it, and can wait to change the volume until you turn the dial to the app's level.
+- **Put the focused app on a dial:** one press puts the app you are working in on a dial, or adds or removes it.
+- **Monitor brightness** goes over the monitor cable (DDC/CI) on Windows, moves Plasma's own brightness on KDE Plasma, and uses `ddcutil` on other Linux desktops.
+- **Copy and paste** also works for conditions and notifications, one or all of a control, to any control, profile or device.
+- **Banks** can be named, reordered and switched with the banks button above the device. A control without the active bank runs its first one, and a profile remembers its bank.
+- **A response curve per action:** volume can stay logarithmic while a lamp on the same dial runs straight.
+- **Run dial actions at a level** works on a knob or slider too, for example to keep Discord's own sounds at 100% while the dial sets the voices.
+- **Setups** leave out passwords and tokens, and take Discord members along only when you choose. Share them as a file or in GitHub Discussions (profile settings, *Share as a setup…*).
+- Actions say what they do: *Run backup.sh*, *Open Firefox* or *Turn on desk lamp* instead of *Run command* or *Keystroke*.
+- A **Stepped switch** position's feedback color can be switched off, so the light keeps its own lighting there.
+- One list to choose an app from everywhere, with icons, search and the arrow keys.
+
+</details>
+
+<details>
+<summary>Volume and audio</summary>
+
+- **Mute at 0:** a volume action can leave the mute alone, unmute when you change the volume, or mute at 0%.
+- **Device volume** and **Device mute** can follow the *Default microphone*, and **App volume** and **App mute** the *Default output*.
+- (Windows) **Discord's voices apart from its sounds:** an app that plays from several processes is listed once more for each, so one dial can set the people you hear and another the notification sounds. New **Microsoft Teams** and **WhatsApp** go by their own name instead of sharing *Microsoft Edge WebView2*.
+- *No volume jumps* also works for Discord, Wave Link and SteelSeries Sonar.
+- **Wave Link** follows every small movement of a fader, also with a logarithmic curve, and changing a volume keeps track of its mute.
+- An app with more than one control keeps the level it was last given when it starts a new sound.
+- (Windows) Volume control is more reliable when audio devices change: unplugging a headset no longer crashes PCPanel in rare cases, a volume set at that moment is kept, focus volume leaves the system sounds alone, and names with special characters show correctly.
+- (Linux) **Firefox** no longer jumps to 100% now and then when you skip in a video.
+- (Linux) **Force volume** is on in a new installation. The update screen has a switch for it. With two controls for one app, muting it no longer puts back the other control's volume.
+
+</details>
+
+<details>
+<summary>Lights, displays and notifications</summary>
+
+- **Conditions** also take a profile, a bank, a button you hold and days of the week. Drag lines to change their order, switch one off, or see it with *Preview 5 s*. *Change color when muted* is now the line *Is muted* in this list.
+- **Notifications** are set per control, for *Only this profile* or *Every profile*. Several at once show the *Top one* or take turns, at once or flowing from color to color. A display can show the app, title, text and count, such as *WhatsApp* and *3 new*. *Alternate with* is now called *Second color*.
+- **Media and OBS buttons** light up with what happens: playing or paused, recording, streaming, the virtual camera and the replay buffer.
+- **Sensor lights** show CPU load and memory use, on Windows also graphics card load and everything HWiNFO shows (with its *Shared Memory Support* on), and on Linux the temperatures and fans your system reports and an AMD graphics card's load.
+- **A new editor for texts and conditions** finds a value from a few words, colors it, says what is wrong and shows the result as you type.
+- Texts can use the time and date, other controls, sensors, running apps, MQTT topics, and the title and artist of what plays, and can compare and combine: `{{ percent > 70 ? 'loud' : 'ok' }}`.
+- `{{ focusApp.volume }}`, `{{ focusApp.muted }}` and `{{ focusApp.onDial.jog }}` tell about the app you are in.
+- **Shorter names:** displays and the overlay say *Spotify*, *Headphones* or *Desk lamp* instead of `[Spotify.exe]`, *Specific* or *HA: action: light.turn_on*.
+
+</details>
+
+<details>
+<summary>Discord, OBS, Home Assistant and other apps</summary>
+
+- **Switched on from the welcome and update screens:** PCPanel recognizes the apps you have that it works with, and tells what is left to do.
+- Integrations connect within seconds of their app coming to the front, and the sidebar shows which are connected.
+- **Discord** actions remember who you talk with, so you can pick them while they are away. A knob, light or display can show that someone, you or one member is talking. Connecting is reliable after you approve it, and PCPanel asks again when Discord no longer accepts the approval.
+- **OBS** buttons can pause and resume a recording, and start and stop the replay buffer.
+- **Home Assistant** lights follow their lamp or switch, displays show any entity, and a knob can read the current value so a motor fader or ring follows it. Each server has a switch, and the first one that is on is the default.
+- (Windows) **Stream Deck** needs the Stream Deck app 8.0 or newer. Turn it on in *Settings → Stream Deck*, turn on *Preferences → AI → Enable MCP Deck* in Stream Deck, and put the actions you want on that deck. Lights and displays can follow their state.
+- **Agents** are switched on in *Settings → Agents (MCP)*. They can also build a MIDI template with you and change most of PCPanel's own settings. Seeing live values and running actions are only for agents you allow it, and you can remove an agent at any time.
+
+</details>
+
+<details>
+<summary>The app and the overlay</summary>
+
+- New installations open PCPanel in its own window. Existing ones keep their choice, which is in *Settings → General*.
+- **Settings are saved as you change them**, and undone one at a time. Ctrl+Z and Ctrl+Y work on the start page, a control's page and in Settings.
+- The device list can be resized and folded, profiles are dragged into order from the **PROFILE** list, and *Report a problem* is at the top of Settings.
+- **The overlay** is dark and readable on any background. One you never changed gets the new look; your own colors and sizes stay. It has a *Background opacity*, stays clear of the taskbar and panels, and leaves out the bar when a button set no level.
+- **Choose how long the overlay shows**, from 1 to 10 seconds, also per control and per press, or switch it off there.
+- PCPanel takes about 30 MB less disk space and a little less memory.
+- The start page keeps the device you picked, lists show clearly what is chosen, and the welcome and update dialogs are shorter.
+
+</details>
+
+<details>
+<summary>Linux</summary>
+
+- **Focus volume works on GNOME** (45 to 51), on Wayland too: switch on *Settings → General → Focused app on GNOME* and log out and in again.
+- On **KDE Plasma** focus volume, profiles and lights react to another app right away, and *focused-app control unavailable* no longer pops up while it works.
+- **Notifications see every window** on GNOME and KDE Plasma. For window titles, switch on *Settings → General → Titles of all windows*.
+- **The overlay works on GNOME and other desktops**, over full-screen windows too, and grows with your desktop's scaling. *Use KDE Plasma's volume display* keeps Plasma's own, which now says what a button did.
+- **PCPanel can start when you sign in**, as Flatpak, AppImage and `.deb`.
+- **Easier first setup:** when Linux blocks your PCPanel, the start page says so and has a button that gives you access.
+- Starting PCPanel again always shows its window.
+- (Wayland) Play/pause resumes the player it paused when several are open.
+- (Flatpak) Media keys and lights work with players installed as a snap, such as Spotify on Ubuntu.
+- (Flatpak) Keystrokes, typed text and the *Mute* key work on Wayland, and so do notification lights for apps that run through XWayland. KDE Plasma asks for permission to *Control input devices*; choose *Approve*.
+- (Flatpak) An install for all users updates without root.
+- The guides are on the website: [pcpanel.app/linux](https://pcpanel.app/linux/) and [pcpanel.app/mac](https://pcpanel.app/mac/).
+
+</details>
+
+<details>
+<summary>macOS</summary>
+
+- **The overlay works on the Mac**, over full-screen apps too, while PCPanel's icon is in the menu bar.
+- PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs.
+- The panel lights up again when you wake the Mac, and stays dark when the Mac wakes briefly in the background at night.
+
+</details>
+
+<details>
+<summary>Security</summary>
+
+- A page from another program's web server on your computer can no longer control PCPanel. PCPanel now opens at `127.0.0.1`; bookmarks to `localhost` keep working.
+- Updates on Windows and of the AppImage are only installed when PCPanel signed them.
+- Bug reports and logs leave out passwords and keys from your actions, shorten serial numbers and leave out the arguments of commands.
+- (Linux, macOS) PCPanel's settings folder can only be opened by your own account.
+- What a template puts into a **Run command** reaches the program as text: it cannot add arguments or start other commands.
+- Changing the address of OBS, MQTT or Home Assistant asks for its password or token again. PCPanel only connects to your own user's Discord, and the Voicemeeter folder has to be on this computer.
+- The app's fonts come with PCPanel, so opening it no longer contacts Google.
+
+</details>
+
+<details>
+<summary>Fixes</summary>
+
+- **Push-to-talk** no longer stays on after a short tap on a button with a double press, or when the device is unplugged while you hold it.
+- A PCPanel whose USB connection failed for a moment is opened again by itself, and replugging one leaves nothing running in the background.
+- Your settings survive a crash, a power cut or a full disk while PCPanel saves them.
+- (Windows, macOS) Profiles switch to the app in front when it was picked from the list, and stay when you switch between two windows of one app.
+- (Windows) Knobs and buttons no longer wait for an app that hangs when a *Media* action is aimed at it.
+- (Windows) Programs PCPanel starts, such as apps installed with **Scoop**, also open right after an install or update. If PCPanel always runs as administrator, this works after its next normal start.
+- **Send only on change** no longer keeps a knob from reaching 0% or 100%.
+- A muted color no longer follows another app whose name contains the chosen one, such as *Steam* and *steamwebhelper*.
+- **Cycle default device** no longer skips the first device when the current one is not in the list.
+- **OSC** starts sending once a target's address can be found, for example when the network comes up later.
+- *End program* on the focused app no longer closes PCPanel itself.
+- A formula without an outcome, such as `log(x)` at 0, sends nothing instead of `NaN`.
+- One bad message from a device or app no longer stops a panel's input.
+
+</details>
 
 ## [2.6.0]
 
