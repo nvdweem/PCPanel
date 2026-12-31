@@ -35,8 +35,6 @@ import one.util.streamex.StreamEx;
 final class ControlMapRenderer {
     /** How much of the free part of the screen it takes at most. */
     private static final float MOST = 0.92f;
-    /** The height of a screen on which it is drawn at zoom 1; on a taller one it grows along. */
-    private static final float USUAL_HEIGHT = 1080;
 
     private static final int PAD = 28;
     private static final int TITLE = 20;
@@ -120,10 +118,10 @@ final class ControlMapRenderer {
     /**
      * The picture for a free part of the screen of {@code roomWidth} by {@code roomHeight} units, with {@code scale} pixels to each.
      *
-     * @param part how large, of what it would be by itself
+     * @param part how large, of what it would be by itself; never more than fits
      */
     static OverlayPicture draw(ControlMap map, Save save, float part, float scale, int roomWidth, int roomHeight) {
-        var zoom = Math.max(1, roomHeight / USUAL_HEIGHT);
+        var zoom = Math.max(1, part);
         var size = measure(map, save, zoom);
         for (var i = 0; i < 5; i++) { // texts wrap differently at another zoom, so once is not always enough
             var fits = Math.min(MOST * roomWidth / size.width, MOST * roomHeight / size.height);
@@ -133,7 +131,7 @@ final class ControlMapRenderer {
             zoom *= fits;
             size = measure(map, save, zoom);
         }
-        if (part != 1) {
+        if (part < 1) { // of what fits, so that it is smaller on a small screen too
             zoom *= part;
             size = measure(map, save, zoom);
         }

@@ -639,7 +639,7 @@ const FIELD_DEFS: FieldDef_[] = [
     fields: [
       { kind: 'toggle', key: 'whileHeld', label: 'Only while the button is held' },
       { kind: 'number', key: 'seconds', label: 'Show for (seconds, 0 = until the next press)', min: 0, max: 600 },
-      { kind: 'number', key: 'size', label: 'Size (%)', min: 40, max: 100 },
+      { kind: 'number', key: 'size', label: 'Size (%)', min: 40, max: 200 },
     ],
   },
   {

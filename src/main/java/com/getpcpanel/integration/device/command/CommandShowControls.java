@@ -29,6 +29,7 @@ public class CommandShowControls extends Command implements DeviceAction {
     private static final int MOST_SECONDS = 600;
     private static final int USUAL_SIZE = 100;
     private static final int LEAST_SIZE = 40;
+    private static final int MOST_SIZE = 200;
 
     private final boolean whileHeld;
     /** How long it shows; 0 until the next press. */
@@ -41,7 +42,7 @@ public class CommandShowControls extends Command implements DeviceAction {
             @JsonProperty("size") @Nullable Integer size) {
         this.whileHeld = whileHeld;
         this.seconds = seconds == null ? DEFAULT_SECONDS : Math.clamp(seconds, 0, MOST_SECONDS);
-        this.size = size == null ? USUAL_SIZE : Math.clamp(size, LEAST_SIZE, USUAL_SIZE);
+        this.size = size == null ? USUAL_SIZE : Math.clamp(size, LEAST_SIZE, MOST_SIZE);
     }
 
     @Override

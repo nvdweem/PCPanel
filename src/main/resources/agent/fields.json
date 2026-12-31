@@ -107,7 +107,7 @@
       "fields": {
         "whileHeld": {"is": "yesNo", "about": "Show it only while the button is held", "default": false},
         "seconds": {"is": "number", "about": "How long it shows; 0 is until the next press", "min": 0, "max": 600, "default": 10},
-        "size": {"is": "number", "about": "How large it is, in % of its usual size", "min": 40, "max": 100, "default": 100}
+        "size": {"is": "number", "about": "How large it is, in % of its usual size", "min": 40, "max": 200, "default": 100}
       }
     },
     "dial.set-value": {

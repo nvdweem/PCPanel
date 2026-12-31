@@ -1,5 +1,6 @@
 package com.getpcpanel.integration.volume.overlay;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -148,9 +149,11 @@ class ControlMapRendererTest {
     }
 
     @Test
-    void growsWithATallScreen() throws IOException {
+    void onlyGrowsWhenAskedTo() throws IOException {
         var usual = draw("usual", pro(), 1920, 1040);
-        var tall = draw("tall", pro(), 3840, 2160);
-        assertEquals(2, tall[1] / (double) usual[1], 0.1);
+        assertArrayEquals(usual, draw("tall", pro(), 3840, 2160), "a large screen has more room, not larger text");
+        var large = ControlMapRenderer.draw(pro(), new Save(), 2, 1, 3840, 2160);
+        assertEquals(2, large.height() / (double) usual[1], 0.1);
+        assertTrue(ControlMapRenderer.draw(pro(), new Save(), 2, 1, 1920, 1040).height() <= 1040);
     }
 }
