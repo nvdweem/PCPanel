@@ -6,11 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Locale;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
 import com.getpcpanel.device.provider.deej.DeejProtocol.NoiseReduction;
 
+@Isolated("changes the default locale")
 @DisplayName("Deej protocol (pure, hardware-free)")
 class DeejProtocolTest {
 
@@ -133,6 +137,18 @@ class DeejProtocolTest {
         assertEquals(NoiseReduction.DEFAULT, NoiseReduction.fromString("garbage"));
         assertEquals(NoiseReduction.LOW, NoiseReduction.fromString("low"));
         assertEquals(NoiseReduction.HIGH, NoiseReduction.fromString("HIGH"));
+    }
+
+    @Test
+    void noiseReductionIsKeptInALanguageWithItsOwnCaseRules() {
+        var original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            assertEquals("high", NoiseReduction.HIGH.id());
+            assertEquals(NoiseReduction.HIGH, NoiseReduction.fromString("HIGH"));
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 
     @Test

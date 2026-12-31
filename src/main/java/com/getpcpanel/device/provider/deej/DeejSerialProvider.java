@@ -185,7 +185,7 @@ public class DeejSerialProvider implements DeviceProvider {
         }
         ds.setProviderId(PROVIDER_ID);
         ds.setDeviceKindId(DEVICE_KIND_ID);
-        ds.setProviderConfig(Map.of(CFG_PORT, portName, CFG_BAUD, String.valueOf(baud), CFG_NOISE, noise.name().toLowerCase()));
+        ds.setProviderConfig(Map.of(CFG_PORT, portName, CFG_BAUD, String.valueOf(baud), CFG_NOISE, noise.id()));
         saveService.save();
     }
 

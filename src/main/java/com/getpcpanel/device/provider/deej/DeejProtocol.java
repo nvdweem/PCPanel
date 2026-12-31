@@ -1,5 +1,6 @@
 package com.getpcpanel.device.provider.deej;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
@@ -93,11 +94,16 @@ public final class DeejProtocol {
             return threshold;
         }
 
+        /** How it is written in the settings, which {@link #fromString} reads. */
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
         public static NoiseReduction fromString(@Nullable String name) {
             if (name == null) {
                 return DEFAULT;
             }
-            return switch (name.trim().toLowerCase()) {
+            return switch (name.trim().toLowerCase(Locale.ROOT)) {
                 case "low" -> LOW;
                 case "high" -> HIGH;
                 default -> DEFAULT;
