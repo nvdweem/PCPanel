@@ -30,7 +30,7 @@ const READ_MS = 800;
           } @else {
             <p><strong class="name">{{ r.agent }}</strong> wants to: {{ r.summary }}</p>
             <p class="small">{{ r.kind === 'run' ? 'This does the following on this PC:' : 'This control then does the following on this PC:' }}</p>
-            <pc-run-list [lines]="r.details" />
+            <pc-run-list [lines]="r.details" (read)="read.set($event)" />
             @if (r.kind === 'run') {
               <label class="also"><span>Don't ask again for exactly this until PCPanel closes</span>
                 <pc-toggle [value]="again()" (valueChange)="again.set($event)"></pc-toggle></label>
@@ -40,7 +40,7 @@ const READ_MS = 800;
         <div class="actions">
           @if (waiting() > 1) { <span class="more">{{ waiting() - 1 }} more after this</span> }
           <button class="pc-btn ghost" [disabled]="busy() || !ready()" (click)="answer(r, false)">Don't allow</button>
-          <button class="pc-btn primary" [disabled]="busy() || !ready()" (click)="answer(r, true)">Allow</button>
+          <button class="pc-btn primary" [disabled]="busy() || !ready() || (r.kind !== 'connect' && !read())" (click)="answer(r, true)">Allow</button>
         </div>
       </pc-modal>
     }
@@ -65,6 +65,8 @@ export class AgentRequestsComponent {
   readonly runActions = signal(false);
   readonly readValues = signal(false);
   readonly again = signal(false);
+  /** Whether all of what would run has been on screen: agreeing waits for it, as the harm can be at the end. */
+  readonly read = signal(false);
   private readonly showing = computed(() => this.request()?.id);
 
   constructor() {
@@ -74,6 +76,7 @@ export class AgentRequestsComponent {
       this.runActions.set(false);
       this.readValues.set(false);
       this.again.set(false);
+      this.read.set(false);
       const timer = setTimeout(() => this.ready.set(true), READ_MS);
       onCleanup(() => clearTimeout(timer));
     });

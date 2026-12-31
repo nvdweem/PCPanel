@@ -29,13 +29,13 @@ import { refusal, SetupService } from '../../services/setup.service';
           @if (p.runs.length) {
             <div class="note warn">
               <b>This setup runs things on this PC:</b>
-              <pc-run-list [lines]="p.runs" />
-              <label class="confirm">I trust these <pc-toggle size="sm" [value]="confirmed()" (valueChange)="confirmed.set($event)"></pc-toggle></label>
+              <pc-run-list [lines]="p.runs" (read)="read.set($event)" />
+              <label class="confirm">I trust these <pc-toggle size="sm" [disabled]="!read()" [value]="confirmed() && read()" (valueChange)="confirmed.set($event)"></pc-toggle></label>
             </div>
           }
           <div class="actions">
             <button class="pc-btn ghost" (click)="preview.set(null)">Back</button>
-            <button class="pc-btn primary" [disabled]="busy() || (p.runs.length > 0 && !confirmed())" (click)="apply()">Add profile</button>
+            <button class="pc-btn primary" [disabled]="busy() || (p.runs.length > 0 && !(confirmed() && read()))" (click)="apply()">Add profile</button>
           </div>
         } @else {
           @if (starters().length) {
@@ -92,6 +92,8 @@ export class SetupImportDialogComponent {
   readonly text = signal('');
   readonly preview = signal<SetupPreview | null>(null);
   readonly confirmed = signal(false);
+  /** Whether all of what the setup runs has been on screen: trusting it waits for that, as the harm can be at the end. */
+  readonly read = signal(false);
   readonly busy = signal(false);
   private checkedText = '';
 
@@ -99,7 +101,7 @@ export class SetupImportDialogComponent {
     const serial = this.serial();
     if (this.open() && serial) {
       untracked(() => {
-        this.text.set(''); this.preview.set(null); this.confirmed.set(false);
+        this.text.set(''); this.preview.set(null); this.confirmed.set(false); this.read.set(false);
         this.setups.starters(serial).subscribe({ next: s => this.starters.set(s), error: () => this.starters.set([]) });
       });
     }
@@ -125,7 +127,7 @@ export class SetupImportDialogComponent {
     if (!serial) return;
     this.busy.set(true);
     this.setups.preview(serial, text).subscribe({
-      next: p => { this.checkedText = text; this.confirmed.set(false); this.preview.set(p); this.busy.set(false); },
+      next: p => { this.checkedText = text; this.confirmed.set(false); this.read.set(false); this.preview.set(p); this.busy.set(false); },
       error: e => { this.busy.set(false); this.toast.show(refusal(e, 'This setup could not be read'), { kind: 'error' }); },
     });
   }
