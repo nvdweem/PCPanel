@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PCPanel</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0D0E11; color: #9CA3AF; font: 14px/1.5 system-ui, sans-serif; }
-  main { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); padding: 24px; background: #14161B; border: 1px solid #262A32; border-radius: 14px; }
-  h1 { margin: 0 0 8px; font-size: 18px; color: #E9EBF0; overflow-wrap: anywhere; }
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: light-dark(#F3F4F6, #0D0E11); color: light-dark(#4D5562, #9CA3AF); font: 14px/1.5 system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(440px, calc(100vw - 32px)); padding: 24px; background: light-dark(#FFFFFF, #14161B); border: 1px solid light-dark(#DDE0E6, #262A32); border-radius: 14px; }
+  h1 { margin: 0 0 8px; font-size: 18px; color: light-dark(#15181E, #E9EBF0); overflow-wrap: anywhere; }
   p { margin: 8px 0 0; }
   .small { font-size: 12.5px; }
-  label { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; color: #C7CCD4; cursor: pointer; }
-  label input { appearance: none; position: relative; flex: none; width: 34px; height: 19px; margin: 0; border-radius: 99px; background: #2A2E37; cursor: pointer; transition: background .15s; }
-  label input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #6B7280; transition: left .15s, background .15s; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; color: light-dark(#2E343E, #C7CCD4); cursor: pointer; }
+  label input { appearance: none; position: relative; flex: none; width: 34px; height: 19px; margin: 0; border-radius: 99px; background: light-dark(#CCD0D8, #2A2E37); cursor: pointer; transition: background .15s; }
+  label input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: light-dark(#FFFFFF, #6B7280); transition: left .15s, background .15s; }
   label input:checked { background: #FFB020; box-shadow: 0 0 12px rgba(255, 176, 32, .35); }
   label input:checked::before { left: 17px; background: #1A1206; }
-  label input:focus-visible { outline: 2px solid #FFB020; outline-offset: 2px; }
+  label input:focus-visible { outline: 2px solid light-dark(#A86200, #FFB020); outline-offset: 2px; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-  button { padding: 9px 16px; border-radius: 9px; border: 1px solid #353A44; background: none; color: #C7CCD4; font: 600 13.5px system-ui, sans-serif; cursor: pointer; }
+  button { padding: 9px 16px; border-radius: 9px; border: 1px solid light-dark(#AEB4BF, #353A44); background: none; color: light-dark(#2E343E, #C7CCD4); font: 600 13.5px system-ui, sans-serif; cursor: pointer; }
   button.allow { border: 0; background: linear-gradient(#FFC24D, #E8870E); color: #1A1206; }
   button:disabled { opacity: .5; cursor: default; }
   section { display: none; }

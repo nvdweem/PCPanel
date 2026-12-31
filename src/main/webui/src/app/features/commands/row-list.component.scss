@@ -1,9 +1,9 @@
 :host { display: block; }
 .chip-trigger { font: inherit; font-size: 12px; white-space: nowrap; }
-.chip-trigger:hover { border-color: var(--accent); color: var(--text-1); }
+.chip-trigger:hover { border-color: var(--accent-fg); color: var(--text-1); }
 /* A small, low-emphasis button inside dense editors, so the actions themselves stay the focus. */
 .trigger { width: auto; padding: 6px 10px; background: transparent; border: 1px dashed var(--line); color: var(--text-2); font-size: 12px; box-shadow: none; }
-.trigger:hover { border-color: var(--accent); color: var(--text-1); }
+.trigger:hover { border-color: var(--accent-fg); color: var(--text-1); }
 
 /* One height whatever it lists, so it stays put while searching; shorter only in a very low window (PopupFitDirective). */
 .menu {
@@ -25,7 +25,7 @@
 .grp.offline { color: var(--text-3); }
 .grp.on { background: var(--accent-tint); color: var(--accent-text); }
 .grp.on:hover { background: var(--accent-tint-strong); }
-.grp:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.grp:focus-visible { outline: 1px solid var(--accent-fg); outline-offset: -1px; }
 .grp-icon { flex: none; width: 14px; display: inline-flex; justify-content: center; }
 .grp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .count { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-2); }
@@ -42,21 +42,21 @@
 .row.offline .tile { opacity: .5; }
 .row.active { background: var(--row-hover); color: var(--text-1); }
 .row:disabled { cursor: not-allowed; }
-.tile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-tint-strong); color: var(--accent); }
+.tile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-tint-strong); color: var(--accent-fg); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-name { line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-desc { font-size: 11px; line-height: 14px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row.offline .row-desc { color: inherit; }
 .row-group { flex: none; font-size: 11px; color: var(--text-2); }
-.row-add { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--accent); }
+.row-add { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--accent-fg); }
 .none { padding: 8px 9px; font-size: 12px; color: var(--text-3); }
 
 /* The actions for the control's other slot; what makes them different stays in view while they scroll. */
-.frame { margin-top: 6px; border: 1px solid rgba(255, 176, 32, 0.35); border-radius: var(--r-md); background: rgba(255, 176, 32, 0.03); }
+.frame { margin-top: 6px; border: 1px solid var(--accent-border); border-radius: var(--r-md); background: rgba(255, 176, 32, 0.03); }
 .frame:first-child { margin-top: 0; }
 .frame-head {
   position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 52px; box-sizing: border-box; padding: 6px 9px;
-  border-bottom: 1px solid rgba(255, 176, 32, 0.35); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0;
+  border-bottom: 1px solid var(--accent-border); border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0;
   background: linear-gradient(var(--accent-tint), var(--accent-tint)), var(--popover);
 }
 .glyph { flex: none; width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--raised); border: 1px solid var(--raised-line); color: var(--accent-text); box-sizing: border-box; }
@@ -71,14 +71,14 @@
   display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px solid var(--raised-line); border-radius: 7px; background: var(--input);
   color: var(--text-1); font: inherit; font-size: 12.5px; cursor: pointer;
 }
-.tool-trigger:hover, .tool-trigger.open { border-color: var(--accent); }
-.tool-trigger pc-icon { color: var(--accent); }
+.tool-trigger:hover, .tool-trigger.open { border-color: var(--accent-fg); }
+.tool-trigger pc-icon { color: var(--accent-fg); }
 .field-trigger {
   display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; box-sizing: border-box; padding: 8px 13px; cursor: pointer; text-align: left;
   background: var(--panel); border: 1px solid var(--raised-line); border-radius: var(--r-md); color: var(--text-1); font: inherit; font-size: 13px;
 }
 .field-trigger:hover { border-color: var(--line-2); }
-.field-trigger.open, .field-trigger:focus-visible { border-color: var(--accent); outline: none; }
+.field-trigger.open, .field-trigger:focus-visible { border-color: var(--accent-fg); outline: none; }
 .field-trigger pc-icon { flex: none; color: var(--text-2); }
-.field-trigger .field-icon { color: var(--accent); }
+.field-trigger .field-icon { color: var(--accent-fg); }
 .field-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

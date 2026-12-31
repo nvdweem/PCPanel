@@ -726,6 +726,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         "com.getpcpanel.appwindow.ComHandler$RefCountProc",
         "com.getpcpanel.appwindow.ComHandler$CompletedProc",
         "com.getpcpanel.appwindow.ComHandler$EventProc",
+        "com.getpcpanel.appwindow.DesktopColorScheme$DBusSignalProc",
         "com.getpcpanel.appwindow.WebKitGtkWindow$SignalProc",
         "com.getpcpanel.appwindow.WebKitGtkWindow$SourceProc",
         // The picker window's JNA callbacks: GTK signal and idle handlers (Linux), AppKit action methods (macOS).

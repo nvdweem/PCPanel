@@ -145,7 +145,7 @@ const SHORT_LABEL = 4;
       display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-lg);
       background: transparent; border: 1px solid transparent; cursor: pointer; text-align: left; width: 100%;
     }
-    .dev-row:hover { background: #16181D; }
+    .dev-row:hover { background: var(--hover); }
     .dev-row.active { background: var(--accent-tint); border-color: var(--accent-border); }
     .dev-icon { width: 36px; height: 36px; border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
     .dev-row.active .dev-icon { border-color: var(--raised-line); }
@@ -169,7 +169,7 @@ const SHORT_LABEL = 4;
       display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px; width: 100%;
       background: transparent; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
     }
-    .int-row:hover { background: #16181D; }
+    .int-row:hover { background: var(--hover); }
     .int-row:hover .int-name { color: var(--text-1); }
     .int-name { font-size: 12.5px; color: var(--text-soft); flex: 1; }
     .int-state { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
@@ -180,7 +180,7 @@ const SHORT_LABEL = 4;
     /* Aligned to the main bottom bar (74px) so the two read as one bar; min-height so it can grow. */
     .foot {
       min-height: 74px; flex: none; box-sizing: border-box; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center;
-      justify-content: center; gap: 4px 8px; padding: 12px 18px; border-top: 1px solid var(--line-soft); background: #0D0E12;
+      justify-content: center; gap: 4px 8px; padding: 12px 18px; border-top: 1px solid var(--line-soft); background: var(--bar);
     }
     .collapsed .foot { padding: 12px 0; }
     .ver { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
@@ -188,7 +188,7 @@ const SHORT_LABEL = 4;
     .dev-item { position: relative; }
     .dev-row.geared { padding-right: 40px; }
     .dev-gear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
-    .dev-row.offline .dev-name, .dev-row.offline .code { opacity: 0.55; }
+    .dev-row.offline .dev-name, .dev-row.offline .code { opacity: 0.7; }
     .branch-badge {
       font-size: 10.5px; line-height: 1; color: var(--accent-text);
       background: var(--accent-tint-strong); border: 1px solid var(--accent-tint-strong);
@@ -205,7 +205,7 @@ const SHORT_LABEL = 4;
     .handle {
       position: absolute; top: 50%; left: -7px; transform: translateY(-50%); width: 22px; height: 44px; padding: 0;
       display: flex; align-items: center; justify-content: center; border-radius: 11px; border: 1px solid var(--line-2);
-      background: var(--panel); color: var(--text-1); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      background: var(--panel); color: var(--text-1); cursor: pointer; box-shadow: 0 2px 8px var(--shade);
       opacity: 0; transition: opacity .12s;
     }
     .sidebar:hover .handle, .handle:focus-visible { opacity: 1; }

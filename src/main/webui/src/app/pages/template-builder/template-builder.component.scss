@@ -39,7 +39,7 @@
 .tile-text { position: absolute; left: 2px; right: 2px; font-family: var(--font-mono); white-space: nowrap; overflow: hidden; }
 .tile-text.screen-text { top: 10px; padding-left: 4px; font-size: 7px; line-height: 9px; color: #5FD47E; text-align: left; }
 .tile-text.digits { top: 12px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 1px; color: #FF6A3D; }
-.tile-print { font-size: 9px; letter-spacing: .08em; font-weight: 600; color: #8A909B; }
+.tile-print { font-size: 9px; letter-spacing: .08em; font-weight: 600; color: light-dark(#5B626E, #8A909B); }
 .suggest { position: relative; display: flex; }
 .suggest .pc-input.with-arrow { padding-right: 34px; }
 .suggest .pc-input.open { border-color: var(--accent-border-2); }
@@ -62,6 +62,7 @@
 .center .canvas-wrap .canvas { width: auto; flex: none; }
 .canvas-wrap { padding: 4px; }
 .canvas { position: relative; width: 100%; border: 1px solid var(--line); border-radius: var(--r-chassis, 14px); touch-action: none;
+  color-scheme: dark; color: var(--text-1); /* the device's surface, dark in either theme */
   background-color: #0E1014; background-image: linear-gradient(180deg, #121419, #0C0D11); overflow: hidden; }
 /* A faint grid to place things by, over the device's own surface. */
 .canvas::after { content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -72,23 +73,23 @@
 .handle { position: absolute; box-sizing: border-box; border-radius: 6px; cursor: grab; user-select: none; z-index: 1; outline: none; }
 .handle.round { border-radius: 50%; }
 .handle:hover { box-shadow: 0 0 0 1px var(--line-2); }
-.handle.sel { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-tint); background-color: var(--accent-tint); }
-.handle:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.handle.sel { box-shadow: 0 0 0 2px var(--accent-fg), 0 0 0 5px var(--accent-tint); background-color: var(--accent-tint); }
+.handle:focus-visible { box-shadow: 0 0 0 2px var(--accent-fg); }
 .handle.pressed { background-color: var(--accent-tint); }
 .handle.dim { background-color: color-mix(in srgb, var(--canvas) 65%, transparent); cursor: default; }
 .handle.dim:hover { box-shadow: none; }
 .choose-hint { display: flex; align-items: center; border-color: var(--accent-border-2); color: var(--text-2); }
 .separate { width: 100%; justify-content: center; margin-top: 14px; }
 .handle.deco:hover { outline: 1px dashed var(--line-2); box-shadow: none; }
-.handle.deco.sel { outline: 1px solid var(--accent); box-shadow: none; background: none; }
+.handle.deco.sel { outline: 1px solid var(--accent-fg); box-shadow: none; background: none; }
 .handle .resize { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; cursor: nwse-resize; opacity: 0;
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); }
 .handle:hover .resize, .handle.sel .resize { opacity: 1; }
 .drag-ghost { position: fixed; z-index: 50; transform: translate(-50%, -50%); pointer-events: none; padding: 6px 10px; border-radius: 6px;
-  background: var(--accent-tint); border: 1px solid var(--accent); color: var(--accent-text); font-size: 12px; }
-.landing { position: absolute; z-index: 3; pointer-events: none; border: 1px dashed var(--accent); border-radius: 6px; }
+  background: var(--accent-tint); border: 1px solid var(--accent-fg); color: var(--accent-text); font-size: 12px; }
+.landing { position: absolute; z-index: 3; pointer-events: none; border: 1px dashed var(--accent-fg); border-radius: 6px; }
 .landing.round { border-radius: 50%; }
-.box { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--accent); background: var(--accent-tint); border-radius: 2px; }
+.box { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--accent-fg); background: var(--accent-tint); border-radius: 2px; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .row-btns:has(.pc-icon-btn) { gap: 6px; }
 .ed-card .fl { font-size: 11.5px; color: var(--text-2); margin: 14px 0 8px; display: block; }
@@ -116,7 +117,7 @@
 .fields .text { grid-column: span 2; }
 .places { display: flex; gap: 2px; margin-top: 10px; }
 .places span { flex: 1; min-width: 0; height: 24px; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--raised-line); border-radius: 3px; color: var(--accent-text); }
-.places .time { border-color: var(--accent); background: var(--accent-tint); }
+.places .time { border-color: var(--accent-fg); background: var(--accent-tint); }
 .places + .hint { margin-top: 6px; }
 .add-output { justify-content: center; margin-top: 16px; font: inherit; font-size: 12.5px; }
 .ed-card h4 + .add-output { margin-top: 8px; }

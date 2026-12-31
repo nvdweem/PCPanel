@@ -10,7 +10,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     :host { display: inline-flex; line-height: 0; }
     .sp {
       display: inline-block; border-radius: 50%;
-      border-style: solid; border-color: var(--line); border-top-color: var(--accent);
+      border-style: solid; border-color: var(--line); border-top-color: var(--accent-fg);
       animation: pcp-spin .8s linear infinite;
     }
   `],

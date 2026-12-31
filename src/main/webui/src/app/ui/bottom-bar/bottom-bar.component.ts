@@ -46,13 +46,13 @@ import { LightingEditor } from '../../features/lighting/lighting-editor.service'
   `,
   styles: [`
     :host { display: block; flex: none; }
-    .strip { height: 74px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 24px; border-top: 1px solid var(--line-soft); background: #0D0E12; }
+    .strip { height: 74px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 24px; border-top: 1px solid var(--line-soft); background: var(--bar); }
     .brightness { display: flex; align-items: center; gap: 20px; }
     .brightness.locked .sun, .brightness.locked .bright-val { opacity: .5; }
     .brightness.off { opacity: .4; }
-    .sun { color: var(--accent); }
+    .sun { color: var(--accent-fg); }
     .bright { width: 200px; }
-    .bright-val { font-size: 12.5px; color: var(--accent); min-width: 34px; }
+    .bright-val { font-size: 12.5px; color: var(--accent-fg); min-width: 34px; }
     .spacer { flex: 1; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

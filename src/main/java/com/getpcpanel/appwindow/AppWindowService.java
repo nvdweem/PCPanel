@@ -49,6 +49,7 @@ public class AppWindowService {
 
     /** Windows this service closed itself; one of these ending is never a failure to show. */
     private final Set<Process> closedOnPurpose = ConcurrentHashMap.newKeySet();
+    private UiTheme theme = UiTheme.SYSTEM;
     private @Nullable Process window;
     private @Nullable Writer input;
 
@@ -74,6 +75,17 @@ public class AppWindowService {
         } catch (IOException e) {
             log.warn("Could not start the app window; opening the browser instead", e);
             onUnavailable.run();
+        }
+    }
+
+    /** The theme the window's own parts (title bar, background) go by, an open window's included. */
+    public synchronized void setTheme(UiTheme to) {
+        if (theme == to) {
+            return;
+        }
+        theme = to;
+        if (window != null && window.isAlive() && input != null) {
+            send("theme " + to);
         }
     }
 
@@ -110,7 +122,7 @@ public class AppWindowService {
         Files.createDirectories(dataDir);
         Files.createDirectories(logs);
         var errorLog = logs.resolve("appwindow.log").toFile();
-        var process = processes.startWithInput(errorLog, command(dataDir));
+        var process = processes.startWithInput(errorLog, command(dataDir, theme));
         var started = Instant.now();
         window = process;
         input = new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8);
@@ -145,10 +157,10 @@ public class AppWindowService {
      * The command that starts the app window: the native executable with {@link AppWindowMain#ARG}, or on the JVM
      * (dev mode) a JVM running {@link AppWindowMain} with JNA, the only library it needs, on its class path.
      */
-    private static String[] command(Path dataDir) throws IOException {
+    private static String[] command(Path dataDir, UiTheme theme) throws IOException {
         var self = ProcessHandle.current().info().command().orElseThrow(() -> new IOException("Unknown executable"));
         if ("runtime".equals(System.getProperty("org.graalvm.nativeimage.imagecode"))) {
-            return new String[] { self, AppWindowMain.ARG, dataDir.toString() };
+            return new String[] { self, AppWindowMain.ARG, dataDir.toString(), theme.name() };
         }
         var classPath = new ArrayList<String>();
         for (var type : List.of(AppWindowMain.class, Native.class, User32.class)) {
@@ -159,7 +171,7 @@ public class AppWindowService {
             }
         }
         return new String[] { self, "--enable-native-access=ALL-UNNAMED", "-cp", String.join(File.pathSeparator, classPath),
-                AppWindowMain.class.getName(), dataDir.toString() };
+                AppWindowMain.class.getName(), dataDir.toString(), theme.name() };
     }
 
     private boolean send(String line) {

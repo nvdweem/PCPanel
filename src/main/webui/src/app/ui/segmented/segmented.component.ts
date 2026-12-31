@@ -43,9 +43,9 @@ export interface SegmentOption<T = string> { value: T; label: string; icon?: Ico
     .seg.disabled { opacity: .5; pointer-events: none; }
     .seg.switch { display: flex; width: 100%; height: 38px; box-sizing: border-box; }
     .seg.switch .seg-item { flex: 1; gap: 8px; height: 30px; padding: 0 18px; font-size: 14px; font-weight: 600; }
-    .seg.switch .seg-item:hover:not(:disabled):not(.active) { background: rgba(255,255,255,0.04); }
+    .seg.switch .seg-item:hover:not(:disabled):not(.active) { background: var(--veil-1); }
     .seg.switch .seg-item.active {
-      background: var(--accent-tint); color: var(--accent-text); box-shadow: inset 0 0 0 1px rgba(255,176,32,0.45);
+      background: var(--accent-tint); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-border-2);
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

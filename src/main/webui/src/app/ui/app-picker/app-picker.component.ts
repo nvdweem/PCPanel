@@ -66,7 +66,7 @@ export interface PickerItem {
     .head pc-icon { color: var(--text-3); }
     .q { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text-1); font-size: 13px; }
     .q::placeholder { color: var(--text-3); }
-    .count { font-family: var(--font-mono); font-size: 10px; color: var(--accent); background: var(--accent-tint); padding: 3px 8px; border-radius: var(--r-pill); }
+    .count { font-family: var(--font-mono); font-size: 10px; color: var(--accent-fg); background: var(--accent-tint); padding: 3px 8px; border-radius: var(--r-pill); }
     .list { max-height: 260px; overflow-y: auto; }
     .row { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-1); cursor: pointer; padding: 10px 13px; }
     .row.active { background: var(--row-hover); }
@@ -77,8 +77,8 @@ export interface PickerItem {
     .sub { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
     .group { padding: 10px 13px 4px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--text-3); text-transform: uppercase; }
     .check { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-2); display: flex; align-items: center; justify-content: center; color: var(--accent-ink); }
-    .check.on { background: var(--accent); border-color: var(--accent); }
-    .row pc-icon { color: var(--accent); }
+    .check.on { background: var(--accent); border-color: var(--accent-fg); }
+    .row pc-icon { color: var(--accent-fg); }
     .empty { padding: 18px; text-align: center; color: var(--text-3); font-size: 12.5px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

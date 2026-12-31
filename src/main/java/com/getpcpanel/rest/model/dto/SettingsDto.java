@@ -5,6 +5,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.commands.curve.Curves;
+import com.getpcpanel.appwindow.UiTheme;
 import com.getpcpanel.integration.homeassistant.dto.HomeAssistantServer;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.profile.dto.CurveDefinition;
@@ -24,6 +25,7 @@ public class SettingsDto {
     private boolean mainUIIcons;
     private boolean openBrowserOnStartup;
     private boolean appWindow;
+    @Nullable private UiTheme theme;
     private boolean startupVersionCheck;
     private boolean checkForPreReleases;
     private boolean autoUpdate;
@@ -109,6 +111,7 @@ public class SettingsDto {
         dto.mainUIIcons = save.isMainUIIcons();
         dto.openBrowserOnStartup = save.isOpenBrowserOnStartup();
         dto.appWindow = save.isAppWindow();
+        dto.theme = save.getTheme();
         dto.startupVersionCheck = save.isStartupVersionCheck();
         dto.checkForPreReleases = save.isCheckForPreReleases();
         dto.autoUpdate = save.isAutoUpdate();
@@ -182,6 +185,7 @@ public class SettingsDto {
         save.setMainUIIcons(mainUIIcons);
         save.setOpenBrowserOnStartup(openBrowserOnStartup);
         save.setAppWindow(appWindow);
+        save.setTheme(theme);
         save.setStartupVersionCheck(startupVersionCheck);
         save.setCheckForPreReleases(checkForPreReleases);
         save.setAutoUpdate(autoUpdate);

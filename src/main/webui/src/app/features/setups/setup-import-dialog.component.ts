@@ -71,7 +71,7 @@ import { refusal, SetupService } from '../../services/setup.service';
     .desc { color: var(--text-2); }
     .paste { font-family: var(--font-mono); font-size: 11px; resize: vertical; }
     .note { font-size: 12px; color: var(--text-2); background: var(--raised); border-radius: 8px; padding: 8px 10px; }
-    .note.warn { border: 1px solid var(--warn, #E0A030); }
+    .note.warn { border: 1px solid var(--warn); }
     .confirm { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; color: var(--text-1); }
     .actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }
     .file { position: relative; overflow: hidden; margin-right: auto; }

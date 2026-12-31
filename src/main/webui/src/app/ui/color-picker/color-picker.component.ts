@@ -72,7 +72,7 @@ const LED_PALETTE = ['#FF4D4D', '#3BE06A', '#3B6BFF', '#FF36C8', '#28E0E0', '#F2
     /* Labeled block: the whole outlined row is clickable */
     .cp-block {
       display: flex; align-items: center; justify-content: space-between; width: 100%;
-      background: #121419; border: 1px solid var(--line); border-radius: var(--r-sm);
+      background: var(--input); border: 1px solid var(--line); border-radius: var(--r-sm);
       padding: 8px 11px; cursor: pointer; color: var(--text-2); font-family: var(--font-ui); font-size: 11.5px;
     }
     .cp-block:hover { border-color: var(--line-2); }

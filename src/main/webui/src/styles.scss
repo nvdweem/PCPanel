@@ -1,49 +1,69 @@
 /* ============================================================================
    PCPanel Editor — global design system
-   Dark-first, near-black neutrals + Tungsten amber accent.
-   All values mirror the "PCPanel Editor" design canvas (design tokens section).
+   Neutrals + Tungsten amber accent, light and dark: light-dark(<light>, <dark>), which picks by the color-scheme
+   of the element that uses the token. So a part that is dark in either theme, such as the drawing of a device, sets
+   `color-scheme: dark` and its tokens follow. ThemeService puts the chosen theme on the root.
+   The dark values mirror the "PCPanel Editor" design canvas (design tokens section).
    ============================================================================ */
 
 :root {
+  color-scheme: light dark;   /* the system's, unless a theme is chosen */
+  &[data-theme="light"] { color-scheme: light; }
+  &[data-theme="dark"] { color-scheme: dark; }
+
   /* ── Neutrals ─────────────────────────────────────────────────────────── */
-  --canvas:   #0B0C0F;   /* app background / deepest surface */
-  --panel:    #14161B;   /* card / panel background */
-  --raised:   #1B1E24;   /* raised chip / input fill on panel */
-  --input:    #0E0F12;   /* inset input / track background */
-  --line:     #23262E;   /* default borders / dividers */
-  --line-2:   #3A3F4B;   /* stronger border / dashed affordances */
-  --line-soft:#1A1D24;   /* faint structural divider */
-  --line-hair:#1E2129;   /* hairline inside cards */
-  --text-3:   #5F6671;   /* faint labels / disabled */
-  --text-2:   #9CA3AF;   /* secondary text */
-  --text-1:   #E9EBF0;   /* primary text */
-  --text-soft:#C7CCD4;   /* between text-1 and text-2 */
-  --sidebar:  #0E0F12;   /* sidebars / rails */
+  --canvas:   light-dark(#F3F4F6, #0B0C0F);   /* app background / deepest surface */
+  --panel:    light-dark(#FFFFFF, #14161B);   /* card / panel background */
+  --raised:   light-dark(#EEF0F3, #1B1E24);   /* raised chip / input fill on panel */
+  --input:    light-dark(#F7F8FA, #0E0F12);   /* inset input / track background */
+  --line:     light-dark(#DDE0E6, #23262E);   /* default borders / dividers */
+  --line-2:   light-dark(#AEB4BF, #3A3F4B);   /* stronger border / dashed affordances */
+  --line-soft:light-dark(#E3E6EB, #1A1D24);   /* faint structural divider */
+  --line-hair:light-dark(#E8EAEE, #1E2129);   /* hairline inside cards */
+  --text-3:   light-dark(#6A717D, #5F6671);   /* faint labels / disabled */
+  --text-2:   light-dark(#4D5562, #9CA3AF);   /* secondary text */
+  --text-1:   light-dark(#15181E, #E9EBF0);   /* primary text */
+  --text-soft:light-dark(#2E343E, #C7CCD4);   /* between text-1 and text-2 */
+  --sidebar:  light-dark(#FAFBFC, #0E0F12);   /* sidebars / rails */
   --rail-width: 320px;   /* width of the left context sidebar/rail, unified across pages */
-  --popover:  #16181D;   /* menus / dropdowns / modals / toasts */
-  --raised-line: #2A2E37;/* border on raised chips / unlit ring */
-  --row-hover: rgba(255,255,255,0.09); /* the row of a list the pointer or the arrow keys are on; what is chosen has amber text and a check */
+  --popover:  light-dark(#FFFFFF, #16181D);   /* menus / dropdowns / modals / toasts */
+  --raised-line: light-dark(#CCD0D8, #2A2E37);/* border on raised chips / unlit ring */
+  --row-hover: light-dark(rgba(15,20,30,0.07), rgba(255,255,255,0.09)); /* the row of a list the pointer or the arrow keys are on; what is chosen has amber text and a check */
+
+  --hover:    light-dark(#ECEEF2, #16181D);  /* a button or row pointed at */
+  --bar:      light-dark(#FAFBFC, #0D0E12);  /* bottom bars */
+  --surface-1: light-dark(#F8F9FB, #15171C); /* the opened body of a card in a card */
+  --surface-2: light-dark(#ECEEF2, #1B1E25); /* code in a text */
+  --input-bg: light-dark(rgba(15,20,30,0.05), rgba(0,0,0,0.25));
+  --veil-1:   light-dark(rgba(15,20,30,0.04), rgba(255,255,255,0.04)); /* a hint of a fill on any surface */
+  --veil-2:   light-dark(rgba(15,20,30,0.08), rgba(255,255,255,0.08));
+  --veil-3:   light-dark(rgba(15,20,30,0.18), rgba(255,255,255,0.18));
+  --backdrop: light-dark(rgba(25,30,40,0.40), rgba(0,0,0,0.55));       /* behind a dialog */
+  --shade:    light-dark(rgba(25,30,40,0.18), rgba(0,0,0,0.5));        /* the color of a shadow */
 
   /* ── Accent — Tungsten amber ──────────────────────────────────────────── */
   --accent:        #FFB020;
   --accent-2:      #FFC24D;  /* light end of accent gradient */
   --accent-deep:   #E8870E;  /* gradient end */
   --accent-press:  #C77E12;  /* pressed */
+  --accent-fg:     light-dark(#A86200, #FFB020);  /* amber text, icons and borders; --accent is for fills */
   --accent-ink:    #1A1206;  /* text/glyph on top of amber fills */
-  --accent-text:   #FFD089;  /* amber text on dark (selected rows) */
-  --accent-text-2: #FFC861;  /* amber warning text */
-  --accent-tint:        rgba(255,176,32,0.10);
-  --accent-tint-soft:   rgba(255,176,32,0.06);
-  --accent-tint-strong: rgba(255,176,32,0.15);
-  --accent-border:      rgba(255,176,32,0.28);
-  --accent-border-2:    rgba(255,176,32,0.40);
-  --accent-glow:        rgba(255,176,32,0.35);
+  --accent-text:   light-dark(#7E4C00, #FFD089);  /* amber text on an amber tint (selected rows) */
+  --accent-text-2: light-dark(#8A5300, #FFC861);  /* amber warning text */
+  --accent-tint:        light-dark(rgba(240,150,0,0.13), rgba(255,176,32,0.10));
+  --accent-tint-soft:   light-dark(rgba(240,150,0,0.08), rgba(255,176,32,0.06));
+  --accent-tint-strong: light-dark(rgba(240,150,0,0.20), rgba(255,176,32,0.15));
+  --accent-border:      light-dark(rgba(200,120,0,0.38), rgba(255,176,32,0.28));
+  --accent-border-2:    light-dark(rgba(200,120,0,0.55), rgba(255,176,32,0.40));
+  --accent-glow:        light-dark(rgba(240,150,0,0.30), rgba(255,176,32,0.35));
 
   /* ── Semantic / status ────────────────────────────────────────────────── */
-  --ok:        #43C08A;   --ok-text:  #5EE0A6;
-  --warn:      #FFB020;   --warn-text:#FFC861;
-  --err:       #F25268;   --err-text: #FF8A9A;
-  --idle:      #5F6671;
+  --ok:        light-dark(#1F9D66, #43C08A);   --ok-text:  light-dark(#13724A, #5EE0A6);
+  --warn:      light-dark(#D98A00, #FFB020);   --warn-text:light-dark(#8A5300, #FFC861);
+  --err:       light-dark(#D6304A, #F25268);   --err-text: light-dark(#B3213A, #FF8A9A);
+  --danger:    light-dark(#D6304A, #FF453A);   /* a delete button pointed at */
+  --err-ink:   light-dark(#FFFFFF, #1A0608);   /* text on top of --err fills */
+  --idle:      light-dark(#8A919D, #5F6671);
 
   /* ── Fonts ────────────────────────────────────────────────────────────── */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
@@ -59,12 +79,12 @@
   --r-pill: 999px;
 
   /* ── Elevation ────────────────────────────────────────────────────────── */
-  --sh-flat: inset 0 1px 0 rgba(255,255,255,0.03);
-  --sh-card: 0 8px 22px rgba(0,0,0,0.5);
-  --sh-menu: 0 16px 40px rgba(0,0,0,0.6);
-  --sh-pop:  0 20px 50px rgba(0,0,0,0.6);
-  --sh-chassis: inset 0 1px 0 rgba(255,255,255,0.03), 0 18px 50px rgba(0,0,0,0.5);
-  --sh-screen: 0 30px 80px rgba(0,0,0,0.6);
+  --sh-flat: inset 0 1px 0 light-dark(rgba(255,255,255,0.6), rgba(255,255,255,0.03));
+  --sh-card: 0 8px 22px light-dark(rgba(25,30,40,0.12), rgba(0,0,0,0.5));
+  --sh-menu: 0 16px 40px light-dark(rgba(25,30,40,0.18), rgba(0,0,0,0.6));
+  --sh-pop:  0 20px 50px light-dark(rgba(25,30,40,0.18), rgba(0,0,0,0.6));
+  --sh-chassis: inset 0 1px 0 rgba(255,255,255,0.03), 0 18px 50px light-dark(rgba(25,30,40,0.12), rgba(0,0,0,0.5));
+  --sh-screen: 0 30px 80px light-dark(rgba(25,30,40,0.18), rgba(0,0,0,0.6));
 }
 
 /* ── Reset ────────────────────────────────────────────────────────────── */
@@ -166,7 +186,7 @@ input, textarea, select { font-family: inherit; }
 }
 .pc-btn.primary:hover { filter: brightness(1.05); }
 .pc-btn.ghost { background: transparent; }
-.pc-btn.danger { background: var(--err); color: #1A0608; border: none; font-weight: 500; }
+.pc-btn.danger { background: var(--err); color: var(--err-ink); border: none; font-weight: 500; }
 /* The way back from a page, the same on every page. */
 .pc-btn.back { padding: 6px 12px 6px 8px; gap: 6px; text-decoration: none; }
 .pc-btn.icon { padding: 0; width: 34px; height: 34px; }
@@ -178,7 +198,7 @@ input, textarea, select { font-family: inherit; }
   border: 1px solid var(--line); background: transparent; color: var(--text-2); cursor: pointer;
 }
 .pc-icon-btn.sm { width: 30px; height: 30px; }
-.pc-icon-btn:hover { color: var(--text-1); background: #16181D; }
+.pc-icon-btn:hover { color: var(--text-1); background: var(--hover); }
 .pc-icon-btn:disabled { opacity: 0.35; cursor: default; background: transparent; color: var(--text-3); }
 
 /* Text inputs */
@@ -221,7 +241,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 /* Dashed "add" affordance */
 .pc-add-dashed {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  border: 1.5px dashed var(--line-2); border-radius: var(--r-md); color: var(--accent);
+  border: 1.5px dashed var(--line-2); border-radius: var(--r-md); color: var(--accent-fg);
   font-size: 12.5px; padding: 9px 12px; cursor: pointer; background: transparent;
 }
 
@@ -234,8 +254,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 
 /* Section hint (amber soft callout) */
 .pc-hint {
-  background: var(--accent-tint-soft); border: 1px solid rgba(255,176,32,0.18); border-radius: var(--r-md);
-  padding: 12px 14px; font-size: 12px; color: #C7A86B; line-height: 1.5;
+  background: var(--accent-tint-soft); border: 1px solid light-dark(rgba(200,120,0,0.28), rgba(255,176,32,0.18)); border-radius: var(--r-md);
+  padding: 12px 14px; font-size: 12px; color: light-dark(#6B4A12, #C7A86B); line-height: 1.5;
 }
 
 /* A popup anchored to its trigger (CDK connected overlay): the select panel's look, for settings popups. */
@@ -255,7 +275,7 @@ button.write {
   background: var(--panel); border: 1px solid var(--raised-line); border-radius: 7px; color: var(--text-2); cursor: pointer;
 }
 button.write:hover:not(:disabled) { border-color: var(--line-2); color: var(--text-1); }
-button.write.on { border-color: var(--accent); color: var(--accent-text); }
+button.write.on { border-color: var(--accent-fg); color: var(--accent-text); }
 button.write:disabled { opacity: .45; cursor: not-allowed; }
 
 .pc-tag {

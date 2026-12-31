@@ -78,7 +78,7 @@ import { ArgSpec, Op, SEVERAL, severalOf, WHEN_ROWS, WhenChoice } from './value-
     .unit { color: var(--text-2); font-size: 13px; }
     .days { display: flex; flex-wrap: wrap; gap: 6px; }
     .day { cursor: pointer; font: inherit; font-size: 12.5px; color: var(--text-2); }
-    .day.on { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-text); }
+    .day.on { border-color: var(--accent-fg); background: var(--accent-tint); color: var(--accent-text); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

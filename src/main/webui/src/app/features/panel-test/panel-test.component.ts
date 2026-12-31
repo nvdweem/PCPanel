@@ -63,9 +63,9 @@ const END_MARGIN = 4;
     .pt-sub { font-size: 12px; color: var(--text-3); line-height: 1.45; }
     .pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; width: 100%; }
     .pt-ctl { display: flex; align-items: center; gap: 5px; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-md, 8px); }
-    .pt-ctl.done { border-color: var(--accent); background: var(--accent-tint-soft); }
+    .pt-ctl.done { border-color: var(--accent-fg); background: var(--accent-tint-soft); }
     .pt-name { font-size: 12px; margin-right: auto; }
-    .pt-chk { font-size: 10px; font-family: var(--font-mono); padding: 2px 5px; border-radius: 4px; color: var(--text-3); background: rgba(255,255,255,0.04); }
+    .pt-chk { font-size: 10px; font-family: var(--font-mono); padding: 2px 5px; border-radius: 4px; color: var(--text-3); background: var(--veil-1); }
     .pt-chk.on { color: var(--accent-ink); background: var(--accent); }
     .pt-sum { font-size: 12px; color: var(--text-2); }
     .pt-actions { display: flex; justify-content: flex-end; }

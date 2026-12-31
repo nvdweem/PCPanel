@@ -579,7 +579,8 @@
     "homeAssistantDebounceMs": {"is": "number", "about": "Send a turning control to Home Assistant at most once in so many ms, 0 for no limit", "min": 0, "max": 5000},
     "mainUIIcons": {"is": "yesNo", "about": "Show the icons of actions on the device in PCPanel's window"},
     "openBrowserOnStartup": {"is": "yesNo", "about": "Open PCPanel's window when it starts"},
-    "appWindow": {"is": "yesNo", "about": "Show PCPanel in a window of its own rather than a browser tab"}
+    "appWindow": {"is": "yesNo", "about": "Show PCPanel in a window of its own rather than a browser tab"},
+    "theme": {"is": "option", "about": "Colors of PCPanel's window", "options": {"SYSTEM": "Light or dark, as the system is", "LIGHT": "Light", "DARK": "Dark"}}
   },
   "lighting": {
     "lightingMode": {"is": "option", "about": "How the lights are driven", "options": {"ALL_COLOR": "All lights allColor", "SINGLE_COLOR": "Each knob its own of individualColors (PCPanel RGB)", "ALL_RAINBOW": "Rainbow", "ALL_WAVE": "Wave", "ALL_BREATH": "Breath", "CUSTOM": "Each light as in lights"}},

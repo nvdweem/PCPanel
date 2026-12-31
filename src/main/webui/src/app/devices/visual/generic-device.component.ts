@@ -98,11 +98,13 @@ interface ButtonVM { index: number; label: string; }
   styles: [`
     :host { display: inline-block; }
     .chassis {
-      background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid var(--line);
+      background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid #23262E; color: #E9EBF0;
       border-radius: var(--r-chassis); padding: 28px 36px; box-shadow: var(--sh-chassis);
       display: flex; flex-direction: column; align-items: stretch; gap: 22px;
     }
-    .chassis.flat { box-shadow: 0 18px 50px rgba(0,0,0,0.5); }
+    .chassis.flat { box-shadow: 0 18px 50px var(--shade); }
+    /* The device is dark in either theme, as the real one is; only its shadow falls on the page. */
+    .chassis > * { color-scheme: dark; }
     .group { display: flex; flex-direction: column; gap: 10px; }
     .grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
     .slot { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; outline: none; border-radius: 10px; }

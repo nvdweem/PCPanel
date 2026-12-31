@@ -9,6 +9,7 @@ import { ReportDialogComponent } from './features/report/report-dialog.component
 import { AgentRequestsComponent } from './features/agents/agent-requests.component';
 import { ReportService } from './services/report.service';
 import { HistoryService } from './services/history.service';
+import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -29,7 +30,7 @@ import { HistoryService } from './services/history.service';
   styles: [`
     .history-flash {
       position: fixed; inset: 0; z-index: 9000; pointer-events: none;
-      box-shadow: inset 0 0 0 3px var(--accent, #FFB020); background: color-mix(in srgb, var(--accent, #FFB020) 7%, transparent);
+      box-shadow: inset 0 0 0 3px var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent);
       animation: history-flash 700ms ease-out forwards;
     }
     @keyframes history-flash { from { opacity: 1; } to { opacity: 0; } }
@@ -44,6 +45,7 @@ export class AppComponent {
   readonly history = inject(HistoryService);
 
   constructor() {
+    inject(ThemeService); // follows the setting from here on
     // The tray's "Report a problem" lands on the start page carrying ?report=1. The dialog is mounted
     // here at the root, so raise it from here and strip the flag again — otherwise a reload, or
     // navigating back to this URL, would keep reopening it.

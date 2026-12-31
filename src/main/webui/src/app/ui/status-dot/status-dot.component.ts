@@ -20,7 +20,7 @@ export type StatusKind = 'ok' | 'warn' | 'error' | 'idle' | 'disabled' | 'connec
     .dot { border-radius: 50%; flex: none; }
     .spin {
       border-radius: 50%; border: 2px solid rgba(255,176,32,0.3);
-      border-top-color: var(--accent); animation: pcp-spin .8s linear infinite;
+      border-top-color: var(--accent-fg); animation: pcp-spin .8s linear infinite;
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

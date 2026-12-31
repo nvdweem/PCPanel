@@ -4233,6 +4233,7 @@
   "mainUIIcons" : true,
   "openBrowserOnStartup" : true,
   "appWindow" : true,
+  "theme" : "LIGHT",
   "startupVersionCheck" : true,
   "checkForPreReleases" : true,
   "autoUpdate" : true,

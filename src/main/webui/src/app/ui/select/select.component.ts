@@ -108,7 +108,7 @@ class ManagedOption<T> implements Highlightable {
     }
     .trigger.block { display: flex; width: 100%; }
     .trigger:hover { border-color: var(--line-2); }
-    .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .trigger:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 1px; }
     .micro-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); letter-spacing: .04em; }
     .val { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ico { width: 18px; height: 18px; object-fit: contain; flex: none; }
@@ -117,8 +117,8 @@ class ManagedOption<T> implements Highlightable {
     .ico.drawing ~ .opt-label { text-box: trim-both cap alphabetic; }
     .group { padding: 8px 11px 4px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--text-3); text-transform: uppercase; }
     pc-icon { color: var(--text-2); }
-    pc-icon.glyph { color: var(--accent); flex: none; }
-    .light { flex: none; width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.22); }
+    pc-icon.glyph { color: var(--accent-fg); flex: none; }
+    .light { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--veil-3); }
     .light.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
     .light.blink { animation: pcp-blink 1s steps(1) infinite; }
     .panel {
@@ -129,7 +129,7 @@ class ManagedOption<T> implements Highlightable {
       margin: 2px 2px 6px; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--raised-line);
       background: var(--panel); color: var(--text-1); font-family: var(--font-ui); font-size: 13px; outline: none;
     }
-    .filter:focus { border-color: var(--accent); }
+    .filter:focus { border-color: var(--accent-fg); }
     .opts { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; }
     .opt {
       display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
@@ -140,7 +140,7 @@ class ManagedOption<T> implements Highlightable {
     .opt.selected, .opt.selected.active:not(:disabled) { color: var(--accent-text); }
     /* Every row keeps the room for it, so what stands before it lines up. */
     .check { flex: none; width: 14px; display: inline-flex; }
-    .check pc-icon { color: var(--accent); }
+    .check pc-icon { color: var(--accent-fg); }
     .opt:disabled { opacity: .4; cursor: not-allowed; }
     .opt-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hint { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
@@ -149,7 +149,7 @@ class ManagedOption<T> implements Highlightable {
       font-family: var(--font-mono); font-size: 9.5px; color: var(--accent-ink);
       background: var(--accent); padding: 2px 6px; border-radius: var(--r-pill); font-weight: 600;
     }
-    .opt.footer, .opt.footer:hover { color: var(--accent); }
+    .opt.footer, .opt.footer:hover { color: var(--accent-fg); }
     .divider { height: 1px; background: var(--line); margin: 4px 8px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

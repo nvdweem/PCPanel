@@ -56,7 +56,7 @@
 }
 .empty-hint-copy { align-self: flex-start; }
 .empty-hint-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 3px 0; }
-.empty-hint-link { padding: 0; border: none; background: none; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--accent); text-decoration: none; }
+.empty-hint-link { padding: 0; border: none; background: none; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--accent-fg); text-decoration: none; }
 .empty-hint-link:hover { text-decoration: underline; }
 /* The way to more help, as the block's own footer: across its full width and quieter than its actions. */
 .empty-hint-guide {

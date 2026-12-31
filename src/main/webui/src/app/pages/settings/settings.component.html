@@ -41,6 +41,13 @@
           <div class="pc-card pad stack">
             <div class="row">
               <div class="row-text">
+                <div class="row-label">Theme</div>
+                <div class="row-sub">System switches along with the light or dark mode of your computer</div>
+              </div>
+              <pc-segmented [options]="themes" [value]="s.theme ?? 'SYSTEM'" (valueChange)="setTheme($event)"></pc-segmented>
+            </div>
+            <div class="row">
+              <div class="row-text">
                 <div class="row-label">Show control assignments in UI</div>
                 <div class="row-sub">Show each control's assignment (with its app/assigned icon) on the device view</div>
               </div>

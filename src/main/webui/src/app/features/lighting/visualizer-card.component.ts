@@ -148,7 +148,7 @@ export const VISUALIZER_PRESETS: Preset[] = [
     .micro-label { color: var(--text-3); }
     .lbl { font-size: 13px; color: var(--text-2); margin-top: 4px; }
     .hint { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
-    .hint.warn { color: var(--warn, #FFB020); }
+    .hint.warn { color: var(--warn-text); }
     .pick-all { display: flex; justify-content: center; gap: 6px; }
     .pick-all .small { height: 28px; padding: 0 10px; font-size: 12px; }
     .pick { display: flex; justify-content: center; overflow: hidden; padding: 12px 0; }
@@ -173,7 +173,7 @@ export const VISUALIZER_PRESETS: Preset[] = [
     }
     .preset:hover { border-color: var(--line-2); }
     .preset.active { background: var(--accent-tint); border-color: var(--accent-border-2); color: var(--accent-text); }
-    .preset .swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+    .preset .swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; box-shadow: inset 0 0 0 1px var(--veil-3); }
     .preset .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

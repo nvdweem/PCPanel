@@ -18,8 +18,8 @@ import com.sun.jna.Platform;
  * before anything else runs — so this process is a web view and nothing more, and it ends when its window closes.
  *
  * <p>{@link AppWindowService} drives it over stdin, one command per line. The first line is the URL to open; after
- * that {@code show <url>} opens that URL and raises the window, {@code raise} only raises it and {@code close}
- * closes it. The URL carries the single-use login nonce, which is why it does not travel on the command line. The
+ * that {@code show <url>} opens that URL and raises the window, {@code raise} only raises it, {@code theme <name>}
+ * changes its {@link UiTheme} and {@code close} closes it. The URL carries the single-use login nonce, which is why it does not travel on the command line. The
  * end of the input means the application is gone, and the window closes with it. Diagnostics go to stderr, which
  * the application writes to {@code logs/appwindow.log}.
  */
@@ -32,7 +32,7 @@ public final class AppWindowMain {
     private AppWindowMain() {
     }
 
-    /** {@code args}: the directory the window keeps its own state in (web view profile, size and position). */
+    /** {@code args}: the directory the window keeps its own state in (web view profile, size and position), and its {@link UiTheme}. */
     @SuppressWarnings("CallToSystemExit")
     public static void main(String... args) {
         System.exit(run(args));
@@ -40,11 +40,11 @@ public final class AppWindowMain {
 
     static int run(String... args) {
         if (args.length < 1) {
-            log("Usage: " + ARG + " <data directory>, with the URL on the first line of stdin");
+            log("Usage: " + ARG + " <data directory> [theme], with the URL on the first line of stdin");
             return EXIT_USAGE;
         }
         var input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-        return run(input, () -> createWindow(Path.of(args[0])));
+        return run(input, () -> createWindow(Path.of(args[0]), args.length > 1 ? theme(args[1]) : UiTheme.SYSTEM));
     }
 
     /** Reads the URL, then runs the window from {@code windows} while a background thread feeds it the commands. */
@@ -76,12 +76,12 @@ public final class AppWindowMain {
         }
     }
 
-    private static @Nullable WindowBackend createWindow(Path dataDir) {
+    private static @Nullable WindowBackend createWindow(Path dataDir, UiTheme theme) {
         if (Platform.isWindows()) {
-            return new WebView2Window(dataDir);
+            return new WebView2Window(dataDir, theme);
         }
         if (Platform.isLinux()) {
-            return new WebKitGtkWindow(dataDir);
+            return new WebKitGtkWindow(dataDir, theme);
         }
         return null;
     }
@@ -95,6 +95,8 @@ public final class AppWindowMain {
                     window.show(line.substring("show ".length()));
                 } else if ("raise".equals(line)) {
                     window.show(null);
+                } else if (line.startsWith("theme ")) {
+                    window.setTheme(theme(line.substring("theme ".length())));
                 } else if ("close".equals(line)) {
                     window.close();
                 }
@@ -103,6 +105,15 @@ public final class AppWindowMain {
             log("Lost the connection to the application: " + e);
         }
         window.close();
+    }
+
+    private static UiTheme theme(String name) {
+        for (var theme : UiTheme.values()) {
+            if (theme.name().equals(name)) {
+                return theme;
+            }
+        }
+        return UiTheme.SYSTEM;
     }
 
     static void log(String message) {

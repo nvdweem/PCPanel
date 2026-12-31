@@ -69,7 +69,7 @@ import { IconComponent, SpinnerComponent, StatusDotComponent, ToggleComponent } 
     .state { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 400; color: var(--text-3); }
     .app-sub { font-size: 11.5px; color: var(--text-3); line-height: 1.5; margin-top: 2px; }
     .app.on .app-sub { color: var(--text-2); }
-    .set-up { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+    .set-up { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-fg); cursor: pointer; }
     .set-up:hover { text-decoration: underline; }
     .others { display: grid; grid-template-columns: max-content 1fr; gap: 12px 14px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }

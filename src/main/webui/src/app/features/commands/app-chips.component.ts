@@ -29,7 +29,7 @@ const RUNNING_MS = 3000;
   styles: [`
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
     .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--text-3); }
-    .dot.on { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .dot.on { border-color: var(--accent-fg); background: var(--accent); box-shadow: 0 0 6px var(--accent); }
     .x { display: inline-flex; padding: 0; border: none; background: transparent; color: inherit; cursor: pointer; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

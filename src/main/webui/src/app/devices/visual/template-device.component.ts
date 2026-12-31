@@ -302,11 +302,13 @@ function ringLayout(count: number): RingLed[] {
   styles: [`
     :host { display: inline-block; }
     .chassis {
-      background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid var(--line);
+      background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid #23262E; color: #E9EBF0;
       border-radius: var(--r-chassis); padding: 10px; box-shadow: var(--sh-chassis);
     }
     .chassis { position: relative; }
-    .chassis.flat { box-shadow: 0 18px 50px rgba(0,0,0,0.5); }
+    .chassis.flat { box-shadow: 0 18px 50px var(--shade); }
+    /* The device is dark in either theme, as the real one is; only its shadow falls on the page. */
+    .chassis > * { color-scheme: dark; }
     /* Pointing at a function in the switch above the device: the rest of the device dims under a veil, its button and the
        controls it switches stay clear above it. */
     .dimmer { position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: rgba(14,15,19,.72); pointer-events: none; }

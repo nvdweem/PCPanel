@@ -385,6 +385,13 @@ The control page tells its own saves coming back over the socket from changes ma
 an agent or another window has since replaced, and a command's `buildEmpty` must hold every value the backend writes for it that isn't
 null, `""` or `false`.
 
+**Light and dark:** every color token in `styles.scss` is `light-dark(<light>, <dark>)`, resolved by the `color-scheme` of the element that uses it. So a component uses
+tokens, never a color of its own, except for what is the same in both (a light's color). `--accent` is for fills; amber text, icons and lines take `--accent-fg` or
+`--accent-text`, readable on white. Device drawings are dark in either theme, as the devices are: `.chassis > *` and the template builder's canvas set `color-scheme: dark`.
+`Save.theme` (`UiTheme`, *Settings → General → Theme*, by default the system's) is put on the root as `data-theme` by `ThemeService`, which keeps a copy in `localStorage` that `index.html`
+reads before the first paint. The app window gets it too (argument, then `theme <name>` over stdin) for its title bar; on Linux it also sets GTK's dark preference from the
+desktop portal (`DesktopColorScheme`), since WebKitGTK takes `prefers-color-scheme` from GTK, which doesn't follow the desktop by itself.
+
 The UI loads nothing from other hosts: its fonts are `public/fonts/` (`fonts.css` and the woff2 files, with their OFL
 licenses), so a new weight or family is added there.
 
@@ -923,7 +930,7 @@ user-reported console errors carry readable TS stack traces.
 app's own executable started with the `appwindow` arg (`Main.main` hands over to `AppWindowMain` before Quarkus or
 the single-instance check), or on the JVM a `java -cp <classes+JNA>` of the same class. `AppWindowService` starts it,
 keeps at most one, raises it on a second open, and talks to it over **stdin** (the first line is the bootstrap URL,
-so the session nonce never reaches a command line; then `show <url>` / `raise` / `close`; EOF closes the window, so it
+so the session nonce never reaches a command line; then `show <url>` / `raise` / `theme <name>` / `close`; EOF closes the window, so it
 goes away with the app). Its stderr is `logs/appwindow.log`; its own state (web view profile, `window.properties`)
 is `${pcpanel.root}/appwindow/`. Exit status 3 (`EXIT_UNAVAILABLE`), or a non-zero exit within 10 s, makes the app
 open the browser instead. Both backends are **pure Java over JNA, no native code of ours** — nothing third-party is

@@ -20,7 +20,7 @@ import { DeviceStateService } from '../../services/device-state.service';
 import { HistoryService } from '../../services/history.service';
 import {
   CurveDefinition, DiscordSettings, SaveBackup, DiscordStatusDto, FocusVolumeOverride, FocusVolumeTarget, HomeAssistantServer, OverlayPosition, SettingsDto, SonarSettings,
-  PlatformLimitsDto, WaveLinkSettings,
+  PlatformLimitsDto, UiTheme, WaveLinkSettings,
 } from '../../models/generated/backend.types';
 import {
   AppPickerComponent,
@@ -42,6 +42,7 @@ import { ConfirmService } from '../../ui/confirm/confirm.service';
 import { PanelTestComponent } from '../../features/panel-test/panel-test.component';
 import { AgentSettingsComponent } from '../../features/agents/agent-settings.component';
 import { safeResource } from '../../services/safe-resource';
+import { ThemeService } from '../../services/theme.service';
 
 type Cmd = Record<string, any>;
 /** Mirror SonarSettings' DEFAULT/MIN/MAX_UPDATES_PER_SECOND (6–25); the backend clamps as well. */
@@ -83,6 +84,7 @@ export class SettingsComponent {
   private readonly integrationSetup = inject(IntegrationSetupService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly theme = inject(ThemeService);
   private readonly report = inject(ReportService);
   private readonly http = inject(HttpClient);
   readonly platform = inject(PlatformService);
@@ -245,6 +247,12 @@ export class SettingsComponent {
   readonly pcpanelHasOverlay = computed(() => this.overlayLook.value()?.pcpanel ?? true);
   /** Whether PCPanel draws the overlay, so its position, size and colors count. */
   readonly overlayStylingSupported = computed(() => !this.desktopHasOverlay() || (this.pcpanelHasOverlay() && !this.local()?.overlayDrawnByDesktop));
+
+  readonly themes: SegmentOption<UiTheme>[] = [
+    { value: 'SYSTEM', label: 'System' },
+    { value: 'LIGHT', label: 'Light' },
+    { value: 'DARK', label: 'Dark' },
+  ];
 
   readonly scaleOptions: SegmentOption<boolean>[] = [
     { value: true, label: 'Log' },
@@ -491,6 +499,12 @@ export class SettingsComponent {
     const cur = this.local();
     if (!cur) return;
     this.change(key, { ...cur, [key]: value });
+  }
+
+  /** Shows at once, rather than when it is saved. */
+  setTheme(theme: UiTheme): void {
+    this.patch('theme', theme);
+    this.theme.show(theme);
   }
 
   /** Coerce a raw input string to a number, falling back to a default. */

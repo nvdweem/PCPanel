@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import com.getpcpanel.appwindow.UiTheme;
 import com.getpcpanel.template.TemplateSaveMigration;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
@@ -63,6 +64,8 @@ public class Save {
     /** Show the UI in a window of its own (a web view, see {@code AppWindowService}) instead of a browser tab. On in
      *  a new installation ({@code SaveService.firstSave}); off for a save from before the option. */
     private boolean appWindow;
+    /** The colors of the UI, by default those of the system. */
+    private UiTheme theme = UiTheme.SYSTEM;
     private boolean startupVersionCheck = true;
     /** Include pre-release (snapshot) builds when checking for updates. Explicit choice — the running
      *  build's own snapshot-ness no longer decides this. Only meaningful when startupVersionCheck is on. */
@@ -242,6 +245,10 @@ public class Save {
 
     public int getOverlayBarCornerRounding() {
         return overlayBarCornerRounding == null ? DEFAULT_OVERLAY_BAR_ROUNDING : overlayBarCornerRounding;
+    }
+
+    public void setTheme(@Nullable UiTheme theme) {
+        this.theme = theme == null ? UiTheme.SYSTEM : theme;
     }
 
     public OverlayPosition getOverlayPosition() {

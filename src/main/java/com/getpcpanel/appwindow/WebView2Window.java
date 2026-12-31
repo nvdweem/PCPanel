@@ -51,7 +51,8 @@ final class WebView2Window implements WindowBackend, WindowProc {
     private static final int MIN_WIDTH = 1300;
     private static final int MIN_HEIGHT = 700;
     /** The UI's own background ({@code --canvas}), shown until the page paints, as COREWEBVIEW2_COLOR (A, R, G, B bytes). */
-    private static final int BACKGROUND = 0xFF | 0x0B << 8 | 0x0C << 16 | 0x0F << 24;
+    private static final int LIGHT_BACKGROUND = 0xFF | 0xF3 << 8 | 0xF4 << 16 | 0xF6 << 24;
+    private static final int DARK_BACKGROUND = 0xFF | 0x0B << 8 | 0x0C << 16 | 0x0F << 24;
 
     private static final int WM_MOVE = 0x0003;
     private static final int WM_SIZE = 0x0005;
@@ -105,6 +106,7 @@ final class WebView2Window implements WindowBackend, WindowProc {
     private final ComHandler navigationStarting = ComHandler.event(IID_NAVIGATION_STARTING, this::onNavigationStarting);
     private final ComHandler newWindowRequested = ComHandler.event(IID_NEW_WINDOW_REQUESTED, this::onNewWindowRequested);
     private final AtomicReference<String> pendingUrl = new AtomicReference<>();
+    private volatile UiTheme theme;
     private volatile boolean raisePending;
     private volatile boolean closePending;
     private volatile @Nullable HWND hwnd;
@@ -116,8 +118,9 @@ final class WebView2Window implements WindowBackend, WindowProc {
     private @Nullable Pointer webview;
     private int exitCode;
 
-    WebView2Window(Path dataDir) {
+    WebView2Window(Path dataDir, UiTheme theme) {
         this.dataDir = dataDir;
+        this.theme = theme;
     }
 
     @Override
@@ -171,6 +174,12 @@ final class WebView2Window implements WindowBackend, WindowProc {
     }
 
     @Override
+    public void setTheme(UiTheme to) {
+        theme = to;
+        wake();
+    }
+
+    @Override
     public void close() {
         closePending = true;
         wake();
@@ -210,16 +219,30 @@ final class WebView2Window implements WindowBackend, WindowProc {
         return window;
     }
 
-    /** A dark title bar while Windows is set to dark for apps, a light one otherwise. */
-    private static void applyTheme(HWND window) {
-        var dark = false;
+    /** The title bar, and what shows before the page paints, in the chosen theme. */
+    private void applyTheme(HWND window) {
+        WinDwmapi.INSTANCE.DwmSetWindowAttribute(window, WinDwmapi.DWMWA_USE_IMMERSIVE_DARK_MODE, new IntByReference(isDark() ? 1 : 0), 4);
+        if (controller != null) {
+            setBackground(controller);
+        }
+    }
+
+    private boolean isDark() {
+        return switch (theme) {
+            case DARK -> true;
+            case LIGHT -> false;
+            case SYSTEM -> appsUseDarkMode();
+        };
+    }
+
+    private static boolean appsUseDarkMode() {
         try {
-            dark = Advapi32Util.registryGetIntValue(WinReg.HKEY_CURRENT_USER,
+            return Advapi32Util.registryGetIntValue(WinReg.HKEY_CURRENT_USER,
                     "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "AppsUseLightTheme") == 0;
         } catch (RuntimeException e) {
             // No such value: Windows has been light for apps all along.
+            return false;
         }
-        WinDwmapi.INSTANCE.DwmSetWindowAttribute(window, WinDwmapi.DWMWA_USE_IMMERSIVE_DARK_MODE, new IntByReference(dark ? 1 : 0), 4);
     }
 
     private static double scale(HWND window) {
@@ -272,10 +295,10 @@ final class WebView2Window implements WindowBackend, WindowProc {
         return 0;
     }
 
-    private static void setBackground(Pointer controller) {
+    private void setBackground(Pointer controller) {
         var controller2 = new PointerByReference();
         if (ComHandler.call(controller, 0, new GUID(IID_CONTROLLER2), controller2) >= 0 && controller2.getValue() != null) {
-            ComHandler.call(controller2.getValue(), CONTROLLER2_PUT_BACKGROUND, BACKGROUND);
+            ComHandler.call(controller2.getValue(), CONTROLLER2_PUT_BACKGROUND, isDark() ? DARK_BACKGROUND : LIGHT_BACKGROUND);
             ComHandler.release(controller2.getValue());
         }
     }
@@ -373,6 +396,7 @@ final class WebView2Window implements WindowBackend, WindowProc {
             User32.INSTANCE.PostMessage(hwnd, WM_CLOSE, new WPARAM(0), new LPARAM(0));
             return;
         }
+        applyTheme(hwnd);
         if (webview == null) {
             return; // Not showing yet; it runs these once it does.
         }

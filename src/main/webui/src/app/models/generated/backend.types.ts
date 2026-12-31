@@ -1331,6 +1331,7 @@ export interface SettingsDto {
     startupAnimation: boolean;
     startupVersionCheck: boolean;
     streamDeckEnabled: boolean;
+    theme?: UiTheme;
     visualizerWhileLocked: boolean;
     voicemeeterEnabled: boolean;
     voicemeeterPath: string;
@@ -1864,6 +1865,8 @@ export type SonarMixSelection = "monitoring" | "streaming" | "both";
 export type SourceKind = "OUTPUT" | "INPUT" | "APP" | "ANY_APP";
 
 export type StreamDeckState = "disabled" | "notInstalled" | "notRunning" | "deckOff" | "unavailable" | "ready";
+
+export type UiTheme = "SYSTEM" | "LIGHT" | "DARK";
 
 export type VisualizerStyle = "RAINBOW" | "TWO_COLORS" | "PULSE";
 

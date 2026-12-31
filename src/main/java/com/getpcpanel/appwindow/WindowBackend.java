@@ -13,6 +13,9 @@ interface WindowBackend {
     /** Opens {@code url} (null keeps the page) and raises the window. Safe from any thread, also before it shows. */
     void show(@Nullable String url);
 
+    /** Gives the window's own parts, which the page does not draw, the colors of {@code theme}. Safe from any thread, also before it shows. */
+    void setTheme(UiTheme theme);
+
     /** Closes the window, which ends {@link #run}. Safe from any thread, also before it shows. */
     void close();
 }
