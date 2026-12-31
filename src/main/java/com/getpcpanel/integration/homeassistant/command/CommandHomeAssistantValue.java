@@ -132,7 +132,11 @@ public class CommandHomeAssistantValue extends CommandHomeAssistant implements D
                 return; // the formula has no outcome at this position
             }
         }
-        var yaml = Templates.renderValue(action, TemplateContext.current(), value);
+        var yaml = HaActionYaml.filledIn(Templates.renderValueSegments(action, TemplateContext.current(), value));
+        if (yaml == null) {
+            service().refused();
+            return;
+        }
         // A moving dial fires a stream of events; the throttle (configurable on the HA settings page)
         // sends the first instantly, gates the middle, and guarantees the final value. Keyed by a stable
         // value (server + action) rather than `this`: a fresh command instance is deserialized on every

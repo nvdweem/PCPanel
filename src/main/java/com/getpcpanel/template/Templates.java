@@ -37,6 +37,19 @@ public final class Templates {
                         .orElseGet(() -> List.of(TemplateSegment.literal(template)));
     }
 
+    /** {@link #renderValue} as {@link TemplateSegment}s, for a consumer that must tell what the tags gave from what was written. */
+    public static List<TemplateSegment> renderValueSegments(String template, TemplateScope scope, double value) {
+        if (!TemplateService.hasTags(template)) {
+            return List.of(TemplateSegment.literal(template));
+        }
+        var segments = CdiHelper.getOptionalBean(TemplateService.class)
+                                .map(service -> service.renderSegments(template, scope.withValue(TemplateFunctions.normalize(value))))
+                                .orElseGet(() -> List.of(TemplateSegment.literal(template)));
+        // as written: the render failed or there is no engine, and the field falls back to plain substitution
+        var asWritten = segments.size() == 1 && segments.getFirst().literal() && segments.getFirst().text().equals(template);
+        return asWritten ? List.of(TemplateSegment.literal(ValueInterpolator.interpolate(template, value))) : segments;
+    }
+
     /** Renders a template field that has no value of its own (a button action). */
     @Nullable
     public static String render(@Nullable String template, TemplateScope scope) {

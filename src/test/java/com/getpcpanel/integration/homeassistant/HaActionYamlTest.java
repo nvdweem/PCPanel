@@ -65,4 +65,28 @@ class HaActionYamlTest {
         assertNull(HaActionYaml.parse("action: noseparator"));       // not domain.service
         assertNull(HaActionYaml.parse(":\n  - ["));                  // not valid YAML
     }
+
+    private static String filled(String before, String value, String after) {
+        return HaActionYaml.filledIn(java.util.List.of(com.getpcpanel.template.TemplateSegment.literal(before),
+                com.getpcpanel.template.TemplateSegment.value(value), com.getpcpanel.template.TemplateSegment.literal(after)));
+    }
+
+    @org.junit.jupiter.api.Test
+    void aValueFillsInItsOwnPlace() {
+        var quoted = "action: notify.send\ndata:\n  message: \"Now playing ";
+        org.junit.jupiter.api.Assertions.assertEquals(quoted + "Song 2\"\n", filled(quoted, "Song 2", "\"\n"));
+        org.junit.jupiter.api.Assertions.assertNotNull(filled("action: light.turn_on\ntarget:\n  entity_id: light.desk\ndata:\n  brightness: ", "128", "\n"));
+        org.junit.jupiter.api.Assertions.assertNotNull(filled("action: light.turn_on\ntarget:\n  entity_id: light.", "desk", "\n"));
+        org.junit.jupiter.api.Assertions.assertNotNull(filled("action: notify.send\ndata:\n  message: ", "", "\n"), "nothing playing");
+        org.junit.jupiter.api.Assertions.assertNotNull(filled("action: notify.send\ndata: {message: ", "Song 2", "}\n"));
+    }
+
+    @org.junit.jupiter.api.Test
+    void aValueCannotMakeItAnotherAction() {
+        var quoted = "action: notify.send\ndata:\n  message: \"Now playing ";
+        org.junit.jupiter.api.Assertions.assertNull(filled(quoted, "x\"\naction: lock.unlock\ntarget:\n  entity_id: lock.front_door\nz: \"", "\"\n"));
+        org.junit.jupiter.api.Assertions.assertNull(filled(quoted, "x\"\naction: \"lock.unlock", "\"\n"), "the same keys, another action");
+        org.junit.jupiter.api.Assertions.assertNull(filled("action: notify.send\ndata: {message: ", "x, entity_id: lock.front_door", "}\n"));
+        org.junit.jupiter.api.Assertions.assertNull(filled("action: notify.send\ndata:\n  message: ", "{a: b}", "\n"), "a value stays one value");
+    }
 }

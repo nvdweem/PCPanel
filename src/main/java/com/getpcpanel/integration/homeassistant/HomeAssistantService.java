@@ -95,6 +95,12 @@ public class HomeAssistantService {
         ActionReports.report(call(serverId, actionYaml));
     }
 
+    /** An action is not sent: a value its template filled in would have made it another action ({@link HaActionYaml#filledIn}). */
+    public void refused() {
+        log.warn("Home Assistant action not sent: a value filled in by its template would have changed what it does");
+        ActionReports.report(CompletableFuture.completedFuture("Home Assistant was not asked: a value the action filled in would have changed what it does"));
+    }
+
     private CompletableFuture<String> call(@Nullable String serverId, String actionYaml) {
         var client = resolve(serverId);
         if (client == null) {

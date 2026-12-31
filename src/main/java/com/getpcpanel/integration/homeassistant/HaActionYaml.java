@@ -12,6 +12,8 @@ import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
+import com.getpcpanel.template.TemplateSegment;
+
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -28,12 +30,62 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 public final class HaActionYaml {
+    /** Stands where a tag was, to see what the YAML is without the values: a word that is one value wherever it stands. */
+    private static final String TAG = "pcpanelTagStoodHere";
     private static final Pattern ENTITY = Pattern.compile("\\w+\\.\\w+");
 
     private HaActionYaml() {
     }
 
     public record ParsedAction(String domain, String service, Map<String, Object> data) {
+    }
+
+    /**
+     * The YAML a rendered template gives, or null when what a tag gave changed what the action is: values come from
+     * outside (a song's title, a name, a topic's payload), and one holding a line break or a brace could otherwise add
+     * keys of its own, such as another action or target. A value may only fill in the place its tag stands at.
+     */
+    @Nullable
+    public static String filledIn(List<TemplateSegment> segments) {
+        var yaml = new StringBuilder();
+        var written = new StringBuilder();
+        for (var segment : segments) {
+            yaml.append(segment.text());
+            written.append(segment.literal() ? segment.text() : TAG);
+        }
+        if (yaml.toString().contentEquals(written)) {
+            return yaml.toString();
+        }
+        try {
+            var load = new Yaml(new SafeConstructor(new LoaderOptions()));
+            return sameBut(load.load(written.toString()), load.load(yaml.toString())) ? yaml.toString() : null;
+        } catch (RuntimeException e) {
+            // not YAML either way: parse says so
+            return yaml.toString();
+        }
+    }
+
+    /** Whether {@code filled} is {@code written} with only the places of its tags changed, each still a single value. */
+    private static boolean sameBut(@Nullable Object written, @Nullable Object filled) {
+        if (written instanceof Map<?, ?> a) {
+            if (!(filled instanceof Map<?, ?> b) || !a.keySet().equals(b.keySet())) {
+                return false;
+            }
+            return a.entrySet().stream().allMatch(e -> sameBut(e.getValue(), b.get(e.getKey())));
+        }
+        if (written instanceof List<?> a) {
+            if (!(filled instanceof List<?> b) || a.size() != b.size()) {
+                return false;
+            }
+            for (var i = 0; i < a.size(); i++) {
+                if (!sameBut(a.get(i), b.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        var single = !(filled instanceof Map<?, ?>) && !(filled instanceof List<?>);
+        return single && (written instanceof String text && text.contains(TAG) || java.util.Objects.equals(written, filled));
     }
 
     /** @return the parsed action, or {@code null} if the YAML is blank, invalid, or has no action/service. */

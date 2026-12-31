@@ -59,7 +59,12 @@ public class CommandHomeAssistantAction extends CommandHomeAssistant implements 
         if (StringUtils.isBlank(action)) {
             return;
         }
-        service().callAction(server, Templates.render(action, TemplateContext.current()));
+        var yaml = HaActionYaml.filledIn(Templates.renderSegments(action, TemplateContext.current()));
+        if (yaml == null) {
+            service().refused();
+            return;
+        }
+        service().callAction(server, yaml);
     }
 
     @Override
