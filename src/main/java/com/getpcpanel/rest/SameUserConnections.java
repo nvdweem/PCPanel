@@ -56,19 +56,28 @@ public class SameUserConnections {
         if (client == null || server == null || client.hostAddress() == null) {
             return true;
         }
-        var owner = OptionalInt.empty();
-        for (var table : TABLES) {
-            try {
-                owner = owner.isPresent() ? owner : ownerOf(Files.readAllLines(table), client.hostAddress(), client.port(), server.port());
-            } catch (IOException | RuntimeException e) {
-                log.debug("{} can't be read", table, e);
-            }
-        }
+        var owner = ownerOf(client.hostAddress(), client.port(), server.port());
         if (owner.isPresent() && owner.getAsInt() != self.getAsInt()) {
             log.warn("Refused a connection to PCPanel from a program of another user (uid {})", owner.getAsInt());
             return false;
         }
         return true;
+    }
+
+    /**
+     * The user that owns the socket a connection to {@code serverPort} was made with, as the kernel tells now. A program
+     * that can use IPv6 often makes its IPv4 connections with an IPv6 socket, which only the second table lists.
+     */
+    static OptionalInt ownerOf(String clientAddress, int clientPort, int serverPort) {
+        var owner = OptionalInt.empty();
+        for (var table : TABLES) {
+            try {
+                owner = owner.isPresent() || !Files.exists(table) ? owner : ownerOf(Files.readAllLines(table), clientAddress, clientPort, serverPort);
+            } catch (IOException | RuntimeException e) {
+                log.debug("{} can't be read", table, e);
+            }
+        }
+        return owner;
     }
 
     /**

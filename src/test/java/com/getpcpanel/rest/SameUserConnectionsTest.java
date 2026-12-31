@@ -56,6 +56,21 @@ class SameUserConnectionsTest {
         assertEquals(OptionalInt.of(1004), SameUserConnections.ownerOf(table, "127.0.0.1", 0xD431, 7654));
     }
 
+    /** The kernel's lines about a port, to tell what it listed when the lookup found nothing. */
+    private static String listed(int port) {
+        var lines = new StringBuilder();
+        for (var table : List.of("/proc/net/tcp", "/proc/net/tcp6")) {
+            try {
+                java.nio.file.Files.readAllLines(java.nio.file.Path.of(table)).stream()
+                                   .filter(line -> line.toUpperCase(java.util.Locale.ROOT).contains(":" + String.format("%04X", port) + " "))
+                                   .forEach(line -> lines.append('\n').append(table).append(' ').append(line));
+            } catch (java.io.IOException e) {
+                lines.append('\n').append(table).append(" can't be read");
+            }
+        }
+        return lines.toString();
+    }
+
     @Test
     @EnabledOnOs(OS.LINUX)
     void thisUsersOwnConnectionIsFoundAndLetThrough() throws Exception {
@@ -64,20 +79,17 @@ class SameUserConnectionsTest {
             var guard = new SameUserConnections();
             guard.enabled = true;
             var owner = new AtomicReference<OptionalInt>();
+            var seen = new AtomicReference<String>();
             var server = vertx.createHttpServer().requestHandler(request -> {
-                try {
-                    owner.set(SameUserConnections.ownerOf(java.nio.file.Files.readAllLines(java.nio.file.Path.of("/proc/net/tcp")),
-                            request.remoteAddress().hostAddress(), request.remoteAddress().port(), request.localAddress().port()));
-                } catch (java.io.IOException e) {
-                    owner.set(OptionalInt.empty());
-                }
+                owner.set(SameUserConnections.ownerOf(request.remoteAddress().hostAddress(), request.remoteAddress().port(), request.localAddress().port()));
+                seen.set(request.remoteAddress() + " -> " + request.localAddress() + listed(request.remoteAddress().port()));
                 request.response().setStatusCode(guard.allowed(request) ? 200 : 403).end();
             }).listen(0, "127.0.0.1").toCompletionStage().toCompletableFuture().join();
             try (var client = HttpClient.newHttpClient()) {
                 var response = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.actualPort() + "/")).build(), HttpResponse.BodyHandlers.discarding());
 
                 assertEquals(200, response.statusCode());
-                assertTrue(owner.get().isPresent(), "the kernel lists the connection with its owner");
+                assertTrue(owner.get().isPresent(), "the kernel lists the connection with its owner: " + seen.get());
             }
         } finally {
             vertx.close().toCompletionStage().toCompletableFuture().join();
