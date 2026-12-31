@@ -14,6 +14,7 @@ import { PlatformService } from '../../services/platform.service';
 import { DebugService, DeviceTypeOverride, OsOverride } from '../../services/debug.service';
 import { UpdateService } from '../../services/update.service';
 import { AutostartService } from '../../services/autostart.service';
+import { ShortcutSettingsComponent } from '../../features/shortcuts/shortcut-settings.component';
 import { GnomeFocusService } from '../../services/gnome-focus.service';
 import { LightingTraceService } from '../../services/lighting-trace.service';
 import { DeviceStateService } from '../../services/device-state.service';
@@ -55,9 +56,9 @@ const SONAR_MAX_RATE = 25;
 const SONAR_HIGH_CPU_RATE = 20;
 
 /** Tabs whose settings change nothing about a connection. */
-const NO_INTEGRATION: TabId[] = ['general', 'curves', 'focusoverride', 'overlay', 'debug'];
+const NO_INTEGRATION: TabId[] = ['general', 'curves', 'focusoverride', 'shortcuts', 'overlay', 'debug'];
 
-type TabId = 'general' | 'curves' | 'focusoverride' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'streamdeck' | 'agents' | 'overlay' | 'debug';
+type TabId = 'general' | 'curves' | 'focusoverride' | 'shortcuts' | 'obs' | 'voicemeeter' | 'wavelink' | 'discord' | 'osc' | 'mqtt' | 'homeassistant' | 'sonar' | 'streamdeck' | 'agents' | 'overlay' | 'debug';
 interface TabDef { id: TabId; label: string; integration?: 'obs' | 'voicemeeter' | 'wavelink'; supported?: boolean; }
 
 function sameAddress(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -81,7 +82,7 @@ const LIGHT_COLORS = {
     IconComponent, StatusDotComponent, SpinnerComponent, ToggleComponent,
     SegmentedComponent, SliderComponent, ColorPickerComponent, ModalComponent, SelectComponent,
     OverlayModule, AppPickerComponent, CommandPickerComponent, CommandFieldsComponent,
-    CurveEditorComponent, CurveGraphComponent, PanelTestComponent, AgentSettingsComponent,
+    CurveEditorComponent, CurveGraphComponent, PanelTestComponent, AgentSettingsComponent, ShortcutSettingsComponent,
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
@@ -218,6 +219,7 @@ export class SettingsComponent {
     { id: 'general', label: 'General' },
     { id: 'curves', label: 'Curves' },
     { id: 'focusoverride', label: 'Focus Override' },
+    { id: 'shortcuts', label: 'Keyboard shortcuts' },
     { id: 'overlay', label: 'Overlay' },
     { id: 'obs', label: 'OBS Studio', integration: 'obs' },
     { id: 'voicemeeter', label: 'Voicemeeter', integration: 'voicemeeter' },

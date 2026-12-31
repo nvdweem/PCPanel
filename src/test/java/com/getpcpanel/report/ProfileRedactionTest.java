@@ -179,7 +179,7 @@ class ProfileRedactionTest {
 
     /** Settings fields on {@link Save} that carry no credentials and whose graphs are large user config. */
     private static final Set<String> SKIPPED_SUBTREES = Set.of(
-            "devices", "profiles", "curves", "focusVolumeOverrides", "discordSeenUsers");
+            "devices", "profiles", "curves", "focusVolumeOverrides", "shortcuts", "discordSeenUsers");
 
     private static final Set<String> REVIEWED_NON_SECRET = Set.of(
             // Save — connection targets, local paths and overlay styling

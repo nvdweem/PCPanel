@@ -14,7 +14,7 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `StartupEvent` | Quarkus | `SaveService` (priority 1, fires the initial `SaveEvent`), `DeviceScanner`, `AppShutdownState`, `TrayInitializer`, `SndCtrlPulseAudio`, `OverlayDemoTrigger`, `WindowsInstallerUpdater` (clears earlier downloads from the install folder) |
-| `ShutdownEvent` | Quarkus | `SaveService`, `DeviceScanner`, `AppShutdownState`, `AlertLighting`, `AlertService` and `FeedbackService` (priority 1: stop notification-light frames, relights and device feedback before the lights-off), `SleepDetector` |
+| `ShutdownEvent` | Quarkus | `SaveService`, `DeviceScanner`, `AppShutdownState`, `AlertLighting`, `AlertService` and `FeedbackService` (priority 1: stop notification-light frames, relights and device feedback before the lights-off), `GlobalShortcutService` (priority 1: runs the release of held shortcuts), `SleepDetector` |
 
 ## Hardware input
 
@@ -26,8 +26,9 @@ up to date when you add or remove an event or an observer.
 | `TakeoverPendingEvent` | `InputInterpreter` (via `SoftTakeover`) | `Overlay` ("move to N% to take over") |
 | `ButtonFeedbackEvent` | button actions, from inside the press's `TemplateContext`: the mute actions, *Set default device*, *Cycle default device*, *Send app to audio device*, *Switch profile*, *Run dial actions at a level*, *Select bank*, *Stream Deck action* (once Stream Deck answered) | `Overlay` (shows what the button did, unless the button's actions carry a typed overlay text) |
 | `ButtonClickEvent` | `InputInterpreter` | `InputInterpreter` (self, click resolution), `MqttDeviceService` |
-| `DeviceCommunicationHandler.KnobRotateEvent` | `DeviceHolder` (re-fires from the HID handler), `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `MovedControls` (`{{ panel.….moved }}`, `{{ panel.last }}`), `FeedbackService` (after `InputInterpreter`: what reads the control's position) |
-| `DeviceCommunicationHandler.ButtonPressEvent` | `DeviceCommunicationHandler`, `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `FeedbackService` (lit while held), `ControlMapService` (hides what the controls do once its button comes up) |
+| `DeviceCommunicationHandler.KnobRotateEvent` | `DeviceHolder` (re-fires from the HID handler), `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `MovedControls` (`{{ panel.….moved }}`, `{{ panel.last }}`), `FeedbackService` (after `InputInterpreter`: what reads the control's position), `GlobalShortcutService` (which device was used last) |
+| `DeviceCommunicationHandler.ButtonPressEvent` | `DeviceCommunicationHandler`, `MidiProvider` | `InputInterpreter`, `EventBroadcaster` (→ UI), `MqttDeviceService`, `OSCService`, `FeedbackService` (lit while held), `ControlMapService` (hides what the controls do once its button comes up), `GlobalShortcutService` (which device was used last) |
+| `ShortcutPressEvent` | `GlobalShortcutService` (the keys of a global shortcut went down or came up) | `ControlMapService` (as for a button) |
 
 ## Device lifecycle
 
@@ -41,7 +42,7 @@ up to date when you add or remove an event or an observer.
 
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
-| `SaveService.SaveEvent` | `SaveService` (on load and after saves) | `DeviceHolder`, `Overlay`, `MqttService`, `MqttDeviceService`, `OSCService`, `WaveLinkService`, `SleepDetector` (relights if sleep detection was switched off while dark), `AlertService` (takes in the notification lights and wakes its threads), `SonarService` (recomputes the poll in-use gate from every profile's commands), `FeedbackService`, `MidiProvider` (reopens a device whose stored template differs, as after an undo) |
+| `SaveService.SaveEvent` | `SaveService` (on load and after saves) | `DeviceHolder`, `Overlay`, `GlobalShortcutService` (asks the system for the keys), `MqttService`, `MqttDeviceService`, `OSCService`, `WaveLinkService`, `SleepDetector` (relights if sleep detection was switched off while dark), `AlertService` (takes in the notification lights and wakes its threads), `SonarService` (recomputes the poll in-use gate from every profile's commands), `FeedbackService`, `MidiProvider` (reopens a device whose stored template differs, as after an undo) |
 | `ProfileSwitchedEvent` | `Device`, `DeviceResource` | `EventBroadcaster` (→ UI), `MuteColorService`, `FeedbackService`, `AlertService` (its lists of conditions), `ControlMapService` (shows the controls of the new profile) |
 | `BankChangedEvent` | `BankSwitcher` (*Select bank*) | `FeedbackService` (moves the fader, names the bank on the display), `MuteColorService`, `AnalogBandColorService`, `EventBroadcaster` (→ UI), `ControlMapService` (shows the controls of the new bank) |
 | `SaveService.SaveEvent` (offline devices) | `SaveService` | `EventBroadcaster.onSave` (shows saved devices that are not connected, `device_removed` for one that left the save) |

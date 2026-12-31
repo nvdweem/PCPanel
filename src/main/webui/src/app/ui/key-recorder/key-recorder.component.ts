@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
 
 import { SelectComponent, SelectOption } from '../select/select.component';
-import { formatCombo, KEY_SUGGESTIONS, MOD_ORDER, parseCombo, suggestionFor } from './key-combo';
+import { formatCombo, KEY_SUGGESTIONS, MOD_ORDER, parseCombo, shortcutKey, suggestionFor } from './key-combo';
 
 const MODS = ['Control', 'Shift', 'Alt', 'Meta'];
 const MOD_LABEL: Record<string, string> = { Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Meta: 'Win' };
@@ -19,6 +19,8 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
  *
  * <p>Below the recorder a searchable list offers ready-made combos (KEY_SUGGESTIONS): common shortcuts, every
  * function key (F13–F24 are rare on keyboards) and what no key can express: locking the PC and turning the mouse wheel.
+ *
+ * <p>With [shortcut] it records the keys of a global shortcut instead of keys to press, so without that list.
  */
 @Component({
   selector: 'pc-key-recorder',
@@ -46,8 +48,10 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
         <span class="rec-text">Recording… press the keys now</span>
       </button>
     }
-    <pc-select class="suggest" [block]="true" [searchable]="true" [options]="suggestions" placeholder="Pick a ready-made key…"
-               [value]="suggested()" (valueChange)="value.set($event ?? '')"></pc-select>
+    @if (!shortcut()) {
+      <pc-select class="suggest" [block]="true" [searchable]="true" [options]="suggestions" placeholder="Pick a ready-made key…"
+                 [value]="suggested()" (valueChange)="value.set($event ?? '')"></pc-select>
+    }
   `,
   styles: [`
     :host { display: block; }
@@ -84,6 +88,8 @@ const KEY_LABEL: Record<string, string> = { ' ': 'Space', '+': 'Plus' };
 })
 export class KeyRecorderComponent {
   readonly value = model<string>('');
+  readonly shortcut = input(false);
+  readonly recordingChange = output<boolean>();
   readonly recording = signal(false);
   readonly modKeys = MOD_ORDER;
   readonly suggestions: SelectOption[] = KEY_SUGGESTIONS.map(s => ({ value: s.value, label: s.label, hint: s.group.toUpperCase() }));
@@ -97,8 +103,14 @@ export class KeyRecorderComponent {
   /** The ready-made combo the value is, so the list shows it picked; empty for anything else. */
   readonly suggested = computed(() => suggestionFor(this.value())?.value ?? '');
 
-  start(): void { this.recording.set(true); }
-  stop(): void { this.recording.set(false); }
+  start(): void { this.setRecording(true); }
+  stop(): void { this.setRecording(false); }
+
+  private setRecording(on: boolean): void {
+    if (this.recording() === on) return;
+    this.recording.set(on);
+    this.recordingChange.emit(on);
+  }
 
   hasMod(mod: string): boolean { return this.mods().includes(mod); }
 
@@ -120,6 +132,14 @@ export class KeyRecorderComponent {
 
     // Wait for a non-modifier key to finalize the combo.
     if (MODS.includes(ev.key)) return;
+
+    if (this.shortcut()) {
+      const key = shortcutKey(ev);
+      if (!key) return;
+      this.emit(mods, key);
+      this.stop();
+      return;
+    }
 
     const main = KEY_LABEL[ev.key] ?? (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key);
     this.emit(mods, main);

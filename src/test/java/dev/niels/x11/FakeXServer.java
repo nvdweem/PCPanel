@@ -24,6 +24,9 @@ final class FakeXServer implements AutoCloseable {
     static final int MAX_REQUEST_BYTES = 4096;
     private static final int SHAPE = 130;
     private static final int RANDR = 140;
+    private static final int XKEYBOARD = 150;
+    static final int FIRST_KEYCODE = 8;
+    private static final int KEYSYMS_PER_KEYCODE = 2;
     private static final int FIRST_MONITOR_NAME = 1000;
     private static final int FIRST_ATOM = 70;
 
@@ -33,6 +36,10 @@ final class FakeXServer implements AutoCloseable {
     private final List<X11Monitor> monitors;
     /** The root window's properties, each an {@code int[]} or a text; an atom is the place in the list, counted from {@link #FIRST_ATOM}. */
     final Map<String, Object> properties = Collections.synchronizedMap(new LinkedHashMap<>());
+    /** What each keycode gives, without and with Shift. */
+    final Map<Integer, int[]> keysyms = Map.of(45, new int[] { 'k', 'K' }, 46, new int[] { 'l', 'L' });
+    /** Keycodes another program has taken. */
+    final List<Integer> taken = new CopyOnWriteArrayList<>();
     private volatile SocketChannel client;
 
     FakeXServer(Path socket, byte[] key, List<X11Monitor> monitors) throws IOException {
@@ -74,7 +81,7 @@ final class FakeXServer implements AutoCloseable {
     private static ByteBuffer setup() {
         var body = X11Client.buffer(32 + 4 + 8 + 40 + 8 + 24 + 8 + 24);
         body.putInt(4, 0x200000).putInt(8, 0x1FFFFF).putShort(16, (short) 3).putShort(18, (short) (MAX_REQUEST_BYTES / 4));
-        body.put(20, (byte) 1).put(21, (byte) 1);
+        body.put(20, (byte) 1).put(21, (byte) 1).put(26, (byte) FIRST_KEYCODE).put(27, (byte) 255);
         var screen = 32 + 4 + 8;
         body.putInt(screen, ROOT).putShort(screen + 20, (short) 800).putShort(screen + 22, (short) 600).put(screen + 39, (byte) 2);
         depth(body, screen + 40, 24, 0x333);
@@ -92,7 +99,20 @@ final class FakeXServer implements AutoCloseable {
             var name = new byte[request.getShort(4)];
             request.get(8, name);
             var reply = reply(sequence, 0).put(8, (byte) 1);
-            send(reply.put(9, (byte) (new String(name).equals("SHAPE") ? SHAPE : RANDR)));
+            send(reply.put(9, (byte) Map.of("SHAPE", SHAPE, "XKEYBOARD", XKEYBOARD).getOrDefault(new String(name), RANDR).intValue()));
+        } else if (code == 101) { // GetKeyboardMapping
+            var count = request.get(5) & 0xFF;
+            var reply = reply(sequence, count * KEYSYMS_PER_KEYCODE * 4).put(1, (byte) KEYSYMS_PER_KEYCODE);
+            keysyms.forEach((keycode, values) -> {
+                for (var i = 0; i < values.length; i++) {
+                    reply.putInt(32 + ((keycode - FIRST_KEYCODE) * KEYSYMS_PER_KEYCODE + i) * 4, values[i]);
+                }
+            });
+            send(reply);
+        } else if (code == 33 && taken.contains(request.get(10) & 0xFF)) { // GrabKey
+            send(X11Client.buffer(32).put(1, (byte) 10).putShort(2, (short) sequence));
+        } else if (code == 43 || code == XKEYBOARD) {
+            send(reply(sequence, 0));
         } else if (code == 16) { // InternAtom, of a name that exists
             var name = new byte[request.getShort(4)];
             request.get(8, name);
@@ -134,6 +154,11 @@ final class FakeXServer implements AutoCloseable {
 
     void expose(int window) throws IOException {
         send(X11Client.buffer(32).put(0, (byte) 12).putInt(4, window));
+    }
+
+    /** 2 a press, 3 a release, of a key another program would have got. */
+    void key(int kind, int keycode, int state) throws IOException {
+        send(X11Client.buffer(32).put(0, (byte) kind).put(1, (byte) keycode).putInt(12, ROOT).putShort(28, (short) state));
     }
 
     /** What the mouse does on a window: 4 a press, 6 moving, 7 coming, 8 leaving. */

@@ -15,6 +15,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +53,34 @@ class X11ClientTest {
     void triesEachKeyUntilOneFits() throws X11Exception {
         try (var client = connect()) {
             assertTrue(client.isOpen());
+        }
+    }
+
+    @Test
+    void takesKeysWhateverTheLocksAre() throws Exception {
+        try (var client = connect()) {
+            var told = new LinkedBlockingQueue<String>();
+            var grabs = client.keyGrabs((pressed, keycode, modifiers) -> told.add(pressed + " " + keycode + " " + modifiers));
+            assertEquals(45, grabs.keycode('k'));
+            assertEquals(0, grabs.keycode('q'));
+            assertTrue(grabs.grab(45, X11KeyGrabs.CONTROL | X11KeyGrabs.ALT));
+            assertEquals(List.of(12, 14, 28, 30), server.requests(33).stream().map(request -> (int) request.getShort(8)).toList());
+
+            server.key(2, 45, 12 | 16);
+            server.key(3, 45, 12 | 16);
+            assertEquals("true 45 12", told.poll(TIMEOUT.toSeconds(), TimeUnit.SECONDS));
+            assertEquals("false 45 12", told.poll(TIMEOUT.toSeconds(), TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void saysWhenAnotherProgramHasTheKeys() throws X11Exception {
+        try (var client = connect()) {
+            var grabs = client.keyGrabs((pressed, keycode, modifiers) -> { });
+            server.taken.add(45);
+            assertFalse(grabs.grab(45, X11KeyGrabs.CONTROL));
+            assertTrue(grabs.grab(46, X11KeyGrabs.CONTROL));
+            assertEquals(4, server.requests(34).size(), "nothing half taken is kept");
         }
     }
 

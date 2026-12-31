@@ -46,6 +46,27 @@ export function formatCombo(mods: string[], key: string): string {
   return [...MOD_ORDER.filter(m => mods.includes(m)), ...(key ? [key] : [])].join('+');
 }
 
+/** Punctuation by its place on the keyboard, named after the US layout, as the backend does for a shortcut. */
+const PUNCTUATION: Record<string, string> = {
+  Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/',
+};
+
+/**
+ * The key of a global shortcut: which key it is, not the character it gives together with Shift, AltGr or Option.
+ * Undefined for a key a shortcut can't have.
+ */
+export function shortcutKey(ev: Pick<KeyboardEvent, 'key' | 'code'>): string | undefined {
+  if (ev.code.startsWith('Numpad')) return undefined;
+  const digit = /^Digit(\d)$/.exec(ev.code);
+  if (digit) return digit[1];
+  if (/^[a-z]$/i.test(ev.key)) return ev.key.toUpperCase();
+  const letter = /^Key([A-Z])$/.exec(ev.code);
+  if (letter) return letter[1];
+  if (PUNCTUATION[ev.code]) return PUNCTUATION[ev.code];
+  if (ev.key === ' ') return 'Space';
+  return /^(F\d{1,2}|Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown|Insert|Delete|Backspace|Tab|Enter)$/.test(ev.key) ? ev.key : undefined;
+}
+
 /** A ready-made combo the keystroke field offers, for keys and actions a keyboard can't record. */
 export interface KeySuggestion {
   group: string;

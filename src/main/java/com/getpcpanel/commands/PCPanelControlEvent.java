@@ -9,6 +9,9 @@ import com.getpcpanel.template.TemplateScope;
 import one.util.streamex.StreamEx;
 
 public record PCPanelControlEvent(String serialNum, int knob, Commands cmd, boolean initial, @Nullable DialValue vol, Source source) {
+    /** The {@code knob} of a global shortcut: no control of the device, but its actions report what they did like a button's. */
+    public static final int SHORTCUT = -2;
+
     /** What produced this event. {@link CommandDispatcher} folds it into its map key so a button's
      *  press and release — which share the same {@code knob} index — never overwrite each other on a
      *  quick tap (the press would otherwise be dropped). */

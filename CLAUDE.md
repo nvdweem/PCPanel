@@ -916,6 +916,14 @@ hint); `PanelTestService` swallows all actions of a device under test; a button 
 release or after `Save.holdInterval`. While a press waits for a possible double press its release waits with it, so a
 gesture always ends with its release (push-to-talk), and `CommandDispatcher` runs events in the order they came in.
 
+**Global shortcuts (`shortcuts/`):** `Save.shortcuts` holds key combinations that run actions whichever program is in front (*Settings → Keyboard shortcuts*). `GlobalShortcutService` runs them
+through `CommandDispatcher.run` with the control `PCPanelControlEvent.SHORTCUT` (-2): no control of the device, but `ButtonFeedbackEvent` treats it as a button. A press counts once however long the
+keys are held, and always gets its release, with the actions and device it had when pressed, also when the shortcut changes meanwhile or PCPanel closes (push-to-talk). `ShortcutKeys` is the system's side, one bean per build OS beside its keyboard:
+Windows `RegisterHotKey` (which tells no release, so its thread looks whether the key is still down), macOS Carbon hot keys (no permission needed, but the event loop of `MacMainThread`), and `LinuxShortcutKeys`, which takes
+X11 key grabs (`X11KeyGrabs`) in an X11 session and the desktop portal on Wayland (`PortalShortcutKeys`). The portal takes shortcuts once per session and asks the user about each new set, so PCPanel only asks after a click on *Allow in …*, and at a start for
+what was allowed before (`shortcuts-allowed.txt`; GNOME then asks again unless the user has logged in anew). KDE keeps the keys of a name it knows, also none after a canceled dialog, so other keys and a new question after a cancel give a shortcut another name there. Outside the Flatpak the portal wants the app's id and an
+installed `.desktop` file (`PortalRegistry`, `LinuxAppEntry`). `OsxShortcutDesktopTest` (`-Dpcpanel.shortcuttest=true`, in the macOS native tests workflow) presses real keys. Agents can't change shortcuts.
+
 **The settings page saves by itself** (`pages/settings/autosave.ts`): a click or drag after a pause, typed text only when the field is left, as
 half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the
 setting's name: a change of another setting closes the undo step. `OverlayLookMigration` gives an overlay with the look of 2.6 and older, colors

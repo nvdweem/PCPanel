@@ -43,6 +43,53 @@
     "allDeclaredMethods": true
   },
   {
+    "name": "com.getpcpanel.util.dbus.PortalGlobalShortcuts",
+    "allDeclaredMethods": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalRegistry",
+    "allDeclaredMethods": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalRequest",
+    "allDeclaredMethods": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalGlobalShortcuts$Shortcut",
+    "allDeclaredMethods": true,
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalGlobalShortcuts$Activated",
+    "allDeclaredMethods": true,
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalGlobalShortcuts$Deactivated",
+    "allDeclaredMethods": true,
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalGlobalShortcuts$ShortcutsChanged",
+    "allDeclaredMethods": true,
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.getpcpanel.util.dbus.PortalRequest$Response",
+    "allDeclaredMethods": true,
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allDeclaredFields": true
+  },
+  {
     "name": "com.getpcpanel.util.dbus.PortalSettings",
     "allDeclaredMethods": true
   },

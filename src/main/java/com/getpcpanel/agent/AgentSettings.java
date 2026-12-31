@@ -37,6 +37,7 @@ public class AgentSettings {
     /** What stays with the user, by the start of the setting's name, and what that is. */
     static final Map<String, String> ONLY_THE_USER = Map.ofEntries(
             Map.entry("startupVersionCheck", UPDATES), Map.entry("checkForPreReleases", UPDATES), Map.entry("autoUpdate", UPDATES),
+            Map.entry("shortcuts", "Keyboard shortcuts that work in every program"),
             Map.entry("windowTitles", "Whether PCPanel may read the titles of all windows"),
             Map.entry("obs", CONNECTIONS), Map.entry("voicemeeter", CONNECTIONS), Map.entry("streamDeck", CONNECTIONS), Map.entry("osc", CONNECTIONS),
             Map.entry("mqtt", CONNECTIONS), Map.entry("homeAssistantServers", CONNECTIONS));

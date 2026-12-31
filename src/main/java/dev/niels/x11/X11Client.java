@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 
 /**
  * A client of the X server on this computer, speaking the X11 protocol on its Unix socket: enough to show pictures in
- * windows of its own ({@link X11PictureWindow}). It needs no Xlib, whose default error handlers end the process.
+ * windows of its own ({@link X11PictureWindow}) and to take keys ({@link X11KeyGrabs}). It needs no Xlib, whose default error handlers end the process.
  *
  * <p>Requests may come from any thread; the server's answers are read on a daemon thread of the client's own.
  */
@@ -40,6 +40,8 @@ public final class X11Client implements AutoCloseable {
     private static final int MAX_TEXT = 1 << 16;
     private static final Pattern DPI = Pattern.compile("^Xft\\.dpi:\\s*(\\d+(?:\\.\\d+)?)\\s*$", Pattern.MULTILINE);
     private static final float UNSCALED_DPI = 96;
+    static final int KEY_PRESS = 2;
+    static final int KEY_RELEASE = 3;
     static final int BUTTON_PRESS = 4;
     static final int LEAVE = 8;
     static final int EXPOSE = 12;
@@ -60,6 +62,8 @@ public final class X11Client implements AutoCloseable {
     private int rootWidth;
     private int rootHeight;
     private int alphaVisual;
+    private int firstKeycode;
+    private int lastKeycode;
 
     private X11Client(SocketChannel channel, Duration timeout) {
         this.channel = channel;
@@ -122,6 +126,8 @@ public final class X11Client implements AutoCloseable {
         idBase = setup.getInt(4);
         idMask = setup.getInt(8);
         maxRequestBytes = (setup.getShort(18) & 0xFFFF) * 4;
+        firstKeycode = setup.get(26) & 0xFF;
+        lastKeycode = setup.get(27) & 0xFF;
         var at = 32 + padded(setup.getShort(16) & 0xFFFF) + 8 * (setup.get(21) & 0xFF);
         // The first screen; servers have had just one since monitors share it.
         root = setup.getInt(at);
@@ -186,7 +192,7 @@ public final class X11Client implements AutoCloseable {
             }
         } else if (kind == GENERIC_EVENT) {
             read(in, head.getInt(4) * 4);
-        } else if (kind == EXPOSE || kind >= BUTTON_PRESS && kind <= LEAVE) {
+        } else if (kind == EXPOSE || kind >= KEY_PRESS && kind <= LEAVE) {
             var listener = events.get(head.getInt(kind == EXPOSE ? 4 : 12));
             if (listener != null) {
                 listener.accept(head);
@@ -301,6 +307,11 @@ public final class X11Client implements AutoCloseable {
         return new X11PictureWindow(this, name);
     }
 
+    /** Keys to take from other programs, reported to {@code listener}; one per client. */
+    public X11KeyGrabs keyGrabs(X11KeyGrabs.Listener listener) throws X11Exception {
+        return new X11KeyGrabs(this, firstKeycode, lastKeycode, listener);
+    }
+
     /** The first request code of an extension, 0 without it. */
     int extension(String name) throws X11Exception {
         var bytes = name.getBytes(StandardCharsets.ISO_8859_1);
@@ -344,13 +355,22 @@ public final class X11Client implements AutoCloseable {
         send(request, null);
     }
 
-    private ByteBuffer ask(ByteBuffer request, String what) throws X11Exception {
+    /** Sends a request that has no answer, and tells whether the server did it. */
+    boolean accepts(ByteBuffer request) throws X11Exception {
+        var refusal = new CompletableFuture<ByteBuffer>();
+        var number = send(request, refusal);
+        ask(request(43, 0, 4), "the last request"); // GetInputFocus: once it is answered, everything before it is done
+        waiting.remove(number);
+        return !refusal.isDone();
+    }
+
+    ByteBuffer ask(ByteBuffer request, String what) throws X11Exception {
         var answer = new CompletableFuture<ByteBuffer>();
         send(request, answer);
         return await(answer, what);
     }
 
-    private synchronized void send(ByteBuffer request, CompletableFuture<ByteBuffer> answer) throws X11Exception {
+    private synchronized int send(ByteBuffer request, CompletableFuture<ByteBuffer> answer) throws X11Exception {
         sequence = sequence + 1 & 0xFFFF;
         if (answer != null) {
             waiting.put(sequence, answer);
@@ -361,6 +381,7 @@ public final class X11Client implements AutoCloseable {
         }
         try {
             write(request);
+            return sequence;
         } catch (IOException e) {
             close();
             throw new X11Exception("the X server went away", e);

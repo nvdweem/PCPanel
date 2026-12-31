@@ -452,6 +452,13 @@
           <button class="pc-btn ghost" (click)="addFvRule()"><pc-icon name="plus" [size]="14"></pc-icon> Add override</button>
         }
 
+        <!-- ── KEYBOARD SHORTCUTS ─────────────────────────────────────────────── -->
+        @case ('shortcuts') {
+          <h2 class="page-title">Keyboard shortcuts</h2>
+          <p class="page-sub">Key combinations that run actions, whichever program you are in.</p>
+          <app-shortcut-settings [shortcuts]="s.shortcuts" (shortcutsChange)="patch('shortcuts', $event)"></app-shortcut-settings>
+        }
+
         <!-- ── OBS STUDIO ──────────────────────────────────────────────────── -->
         @case ('obs') {
           <h2 class="page-title">

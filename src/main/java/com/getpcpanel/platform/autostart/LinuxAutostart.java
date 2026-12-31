@@ -213,7 +213,7 @@ public class LinuxAutostart implements Autostart {
     }
 
     @SuppressWarnings("AccessOfSystemProperties")
-    private static boolean isNativeImage() {
+    static boolean isNativeImage() {
         return "runtime".equals(System.getProperty("org.graalvm.nativeimage.imagecode"));
     }
 }
