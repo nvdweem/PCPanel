@@ -3,6 +3,7 @@ package com.getpcpanel.device;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.device.provider.pcpanel.OutputInterpreter;
+import com.getpcpanel.device.feedback.ControlPositionEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler;
 
@@ -147,6 +148,10 @@ public class DeviceHolder {
         }
     }
 
+    void onControlPosition(@Observes ControlPositionEvent event) {
+        getDevice(event.serial()).ifPresent(device -> device.setKnobRotation(event.index(), event.value()));
+    }
+
     public void focusApplicationChanged(@Observes WindowFocusChangedEvent event) {
         devices.values().forEach(Device::focusApplicationChanged);
     }
@@ -185,11 +190,13 @@ public class DeviceHolder {
     /**
      * Re-runs the dials holding such a command at their current position. {@code initial} runs them as a sync rather
      * than a movement: no overlay, and "no volume jumps" does not hold them back. A dial that has not reported its
-     * position yet is left to its own first reading, and a control that sends steps has no position to run them at.
+     * position yet is left to its own first reading, and a control that sends steps has no position to run them at. Nor has
+     * a virtual device's: nothing says it still stands for the level its target has.
      */
     public <T extends Command> void triggerCommandsOf(Class<T> clazz, Function<EntryStream<DeviceAndDial, T>, EntryStream<DeviceAndDial, T>> chain, boolean initial) {
         buildCommandStream(clazz)
                 .chain(chain)
+                .removeKeys(idAndDial -> VirtualDevices.isVirtual(idAndDial.id()))
                 .forKeyValue((idAndDial, cmd) -> getDevice(idAndDial.id()).filter(d -> d.hasKnobRotation(idAndDial.dial()) && !d.sendsSteps(idAndDial.dial())).ifPresent(device -> {
                     var current = device.getKnobRotation(idAndDial.dial());
                     eventBus.fire(new DeviceCommunicationHandler.KnobRotateEvent(idAndDial.id(), idAndDial.dial(), current, initial));

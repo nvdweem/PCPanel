@@ -22,6 +22,7 @@ import com.getpcpanel.rest.model.dto.DeviceSnapshotDto;
         @Type(value = WsDeviceRemovedEvent.class, name = "device_removed"),
         @Type(value = WsDeviceRenamedEvent.class, name = "device_renamed"),
         @Type(value = WsKnobEvent.class, name = "knob_rotate"),
+        @Type(value = WsControlPositionEvent.class, name = "control_position"),
         @Type(value = WsLightingChangedEvent.class, name = "lighting_changed"),
         @Type(value = WsProfileSwitchedEvent.class, name = "profile_switched"),
         @Type(value = WsVisualColorsChangedEvent.class, name = "visual_colors_changed"),

@@ -11,6 +11,7 @@ import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.commands.command.DialAction;
 import com.getpcpanel.commands.command.LevelReadable;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.profile.SaveService;
 
@@ -161,6 +162,9 @@ public class SoftTakeover {
     }
 
     private boolean enabledFor(String serial, int knob) {
+        if (VirtualDevices.isVirtual(serial)) {
+            return false; // its controls stand at their target's level, so there is no jump
+        }
         var s = save.get();
         if (!s.isSoftTakeoverKnobs() && !s.isSoftTakeoverSliders()) {
             return false;

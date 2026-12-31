@@ -55,6 +55,8 @@ import com.getpcpanel.profile.dto.OutputSetting;
 import com.getpcpanel.rest.model.ws.WsDeviceConnectedEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceDisconnectedEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceRenamedEvent;
+import com.getpcpanel.device.feedback.ControlPositionEvent;
+import com.getpcpanel.rest.model.ws.WsControlPositionEvent;
 import com.getpcpanel.rest.model.ws.WsKnobEvent;
 import com.getpcpanel.rest.model.ws.WsLightingChangedEvent;
 import com.getpcpanel.rest.model.ws.WsNewVersionAvailableEvent;
@@ -212,6 +214,10 @@ public class EventBroadcaster {
 
     public void onKnobRotate(@Observes KnobRotateEvent event) {
         broadcast(new WsKnobEvent(event.serialNum(), event.knob(), event.value(), event.ticks()));
+    }
+
+    void onControlPosition(@Observes ControlPositionEvent event) {
+        broadcast(new WsControlPositionEvent(event.serial(), event.index(), event.value()));
     }
 
     public void onButtonPress(@Observes ButtonPressEvent event) {

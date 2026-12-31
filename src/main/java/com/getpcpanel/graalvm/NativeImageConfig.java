@@ -156,6 +156,7 @@ import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
 import com.getpcpanel.rest.model.ws.WsBankChangedEvent;
 import com.getpcpanel.rest.model.ws.WsOutputFollowingEvent;
+import com.getpcpanel.rest.model.ws.WsControlPositionEvent;
 import com.getpcpanel.rest.model.ws.WsOutputLevelsEvent;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
 import com.getpcpanel.integration.device.dto.BrightnessSource;
@@ -207,7 +208,10 @@ import com.getpcpanel.rest.model.dto.MidiDeviceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceStatusDto;
 import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
 import com.getpcpanel.rest.model.dto.StepNowDto;
+import com.getpcpanel.rest.model.dto.AddVirtualDeviceDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
+import com.getpcpanel.rest.model.dto.VirtualDeviceDto;
+import com.getpcpanel.rest.model.dto.VirtualInputDto;
 import com.getpcpanel.rest.model.dto.OnboardingDto;
 import com.getpcpanel.rest.model.dto.OutputDefaultDto;
 import com.getpcpanel.rest.model.dto.InstalledAppDto;
@@ -495,6 +499,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         MidiTemplateInfoDto[].class,
         StepNowDto.class,
         SetMidiTemplateDto.class,
+        AddVirtualDeviceDto.class,
+        VirtualDeviceDto.class,
+        VirtualInputDto.class,
+        VirtualInputDto.Gesture.class,
         // MIDI templates: read and written by their own ObjectMapper (MidiTemplate.read/write)
         MidiTemplate.class,
         MidiTemplate.MatchRule.class,
@@ -640,6 +648,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         StarterSetupDto.class,
         StarterSetupDto[].class,
         WsOutputChangedEvent.class,
+        WsControlPositionEvent.class,
         WsOutputLevelsEvent.class,
         ShownText.class,
         WsOutputFollowingEvent.class,

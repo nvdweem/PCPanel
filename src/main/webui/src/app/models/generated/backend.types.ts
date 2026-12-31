@@ -17,6 +17,11 @@ export interface AddMidiDeviceDto {
     templateId?: string;
 }
 
+export interface AddVirtualDeviceDto {
+    name?: string;
+    templateId?: string;
+}
+
 export interface AgentAppDto {
     connected: boolean;
     file: string;
@@ -1594,6 +1599,17 @@ export interface TemplateVariableDto {
     value?: string;
 }
 
+export interface VirtualDeviceDto {
+    id: string;
+    templateId: string;
+}
+
+export interface VirtualInputDto {
+    control: number;
+    kind: Gesture;
+    value?: number;
+}
+
 export interface VisualizerConfig {
     highColor?: string;
     lights: string[];
@@ -1721,6 +1737,13 @@ export interface WsButtonEvent extends WsEvent {
     type: "button_press";
 }
 
+export interface WsControlPositionEvent extends WsEvent {
+    index: number;
+    serial: string;
+    type: "control_position";
+    value: number;
+}
+
 export interface WsControlSettingChangedEvent extends WsEvent {
     index: number;
     profile: string;
@@ -1751,7 +1774,7 @@ export interface WsDeviceRenamedEvent extends WsEvent {
 }
 
 export interface WsEvent {
-    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "bank_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "visual_colors_changed";
+    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "bank_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_position" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "visual_colors_changed";
 }
 
 export interface WsHistoryChangedEvent extends WsEvent {
@@ -1870,6 +1893,8 @@ export type DiscoveryMode = "AUTO" | "MANUAL";
 
 export type FocusAppMode = "replace" | "toggle" | "add" | "remove";
 
+export type Gesture = "press" | "release" | "grab" | "letGo" | "move" | "turn" | "hold";
+
 export type InputType = "cc" | "cc14" | "pitchBend" | "note" | "ccButton" | "programChange";
 
 export type KeystrokeType = "KEY" | "TEXT";
@@ -1932,4 +1957,4 @@ export type VolumeButton = "mute" | "next" | "prev" | "stop" | "playPause";
 
 export type WaveLinkCommandTarget = "Input" | "Channel" | "Mix" | "Output" | "MixMaster";
 
-export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsBankChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;
+export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsBankChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsControlPositionEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;

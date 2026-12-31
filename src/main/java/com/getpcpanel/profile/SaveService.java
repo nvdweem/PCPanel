@@ -28,6 +28,7 @@ import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.alerts.ConditionMigration;
 import com.getpcpanel.alerts.NotificationMigration;
 import com.getpcpanel.integration.volume.overlay.OverlayTheme;
@@ -401,6 +402,9 @@ public class SaveService {
         loadFailed = false;
         SafeFiles.replace(fileUtil.getFile(saveFileName).toPath(), fileText(save), Charset.defaultCharset());
         for (var device : List.copyOf(devices.all())) {
+            if (VirtualDevices.isVirtual(device.getSerialNumber()) && restored.getDeviceSave(device.getSerialNumber()) == null) {
+                continue; // it exists only in the save, so it goes with it (MidiProvider.onSave)
+            }
             eventBus.fire(new DeviceScanner.DeviceConnectedEvent(device.getSerialNumber(), device.deviceType(), device.descriptor()));
         }
         eventBus.fire(new SaveEvent(save, false));

@@ -15,13 +15,17 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry.TemplateInfo;
 import com.getpcpanel.profile.setup.DiscussionLinks;
 import com.getpcpanel.profile.setup.dto.ShareLinkDto;
+import com.getpcpanel.device.provider.midi.virtual.VirtualInput;
 import com.getpcpanel.rest.model.dto.AddMidiDeviceDto;
+import com.getpcpanel.rest.model.dto.AddVirtualDeviceDto;
 import com.getpcpanel.rest.model.dto.LearnedSourceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceStatusDto;
 import com.getpcpanel.rest.model.dto.MidiSwitchDto;
 import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
+import com.getpcpanel.rest.model.dto.VirtualDeviceDto;
+import com.getpcpanel.rest.model.dto.VirtualInputDto;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -53,6 +57,7 @@ public class MidiResource {
     @Inject DeviceProviderRegistry registry;
     @Inject MidiTemplateRegistry templates;
     @Inject MidiLearnService learn;
+    @Inject VirtualInput virtualInput;
 
     private MidiProvider midi() {
         return registry.find(MidiProvider.PROVIDER_ID, MidiProvider.class)
@@ -103,6 +108,35 @@ public class MidiResource {
         try {
             var templateId = midi().add(id, body == null ? null : body.templateId());
             return Response.ok(templates.info(templateId).map(MidiResource::dto).orElseThrow()).build();
+        } catch (IllegalArgumentException e) {
+            return refused(e);
+        }
+    }
+
+    /** Adds a virtual device, used with the mouse, on a template (a new, empty one when none is named). */
+    @POST
+    @Path("/virtual")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response addVirtual(AddVirtualDeviceDto body) {
+        try {
+            var id = midi().addVirtual(body == null ? null : body.name(), body == null ? null : body.templateId());
+            return Response.ok(new VirtualDeviceDto(id, midi().templateIdOf(id))).build();
+        } catch (IllegalArgumentException e) {
+            return refused(e);
+        }
+    }
+
+    /** What the mouse does on a virtual device. */
+    @POST
+    @Path("/virtual/{id}/input")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response useVirtual(@PathParam("id") String id, VirtualInputDto body) {
+        if (body == null || body.kind() == null) {
+            return refused(new IllegalArgumentException("Nothing to do"));
+        }
+        try {
+            virtualInput.use(id, body);
+            return Response.noContent().build();
         } catch (IllegalArgumentException e) {
             return refused(e);
         }

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -24,12 +25,15 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 
 import com.getpcpanel.alerts.AlertService;
+import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
+import com.getpcpanel.device.feedback.ControlPositionEvent;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
+import com.getpcpanel.device.feedback.UiOpenEvent;
 import com.getpcpanel.device.provider.DeviceProvider;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiConnection;
 import com.getpcpanel.device.provider.midi.MidiTransport.MidiListener;
@@ -41,6 +45,7 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateValidator;
 import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.device.provider.midi.template.TemplateLearning;
+import com.getpcpanel.device.provider.midi.virtual.VirtualTemplate;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRotateEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
@@ -70,6 +75,10 @@ import one.util.streamex.StreamEx;
  * gets a template of those controls once ({@link #adoptLearned}). Each message the template decodes fires the same
  * {@code KnobRotateEvent}/{@code ButtonPressEvent} the {@code InputInterpreter} consumes, so a MIDI control is handled
  * exactly like a PCPanel control.
+ *
+ * <p>A virtual device ({@link VirtualDevices}) is a device of this provider without a port: it runs a template too, by the
+ * kinds of its controls ({@link VirtualTemplate}), is open for as long as it is in the save, sends nothing anywhere, and
+ * takes its input from the mouse ({@link #virtualDevice}).
  *
  * <p>All decoding lives in {@link MidiProtocol}; the MIDI subsystem is behind the mockable
  * {@link MidiTransport} so this provider is unit-tested with a fake transport and canned messages.
@@ -143,6 +152,8 @@ public class MidiProvider implements DeviceProvider {
     private final Map<String, String> openProblems = new ConcurrentHashMap<>();
     /** Ports whose open failure was logged at WARN; later failures of the same port log at DEBUG. */
     private final Set<String> warnedOpenFailures = ConcurrentHashMap.newKeySet();
+    /** Whether anybody can see a virtual device: only then is what it shows kept up to date. */
+    private volatile boolean uiOpen;
 
     @Override
     public String id() {
@@ -224,6 +235,7 @@ public class MidiProvider implements DeviceProvider {
      * re-plug reopens it. Idempotent and safe to call periodically.
      */
     public synchronized void rescan() {
+        openVirtual(); // they need no MIDI, so also without it
         List<MidiPortInfo> inputs;
         try {
             inputs = StreamEx.of(transport.listPorts()).filter(MidiPortInfo::input).toList();
@@ -259,11 +271,66 @@ public class MidiProvider implements DeviceProvider {
         // Reconcile: any connected device no longer enumerated was unplugged — close it (fires the
         // disconnect) and drop it so detected() stops reporting it connected and a re-plug reopens it.
         for (var entry : new ArrayList<>(devices.entrySet())) {
-            if (!present.contains(entry.getValue().midiId)) {
+            if (!entry.getValue().virtual && !present.contains(entry.getValue().midiId)) {
                 log.info("MIDI device {} disappeared; disconnecting", entry.getValue().name);
                 entry.getValue().close();
                 devices.remove(entry.getKey(), entry.getValue());
             }
+        }
+    }
+
+    /** Opens every virtual device of the save that isn't open yet. */
+    private void openVirtual() {
+        var save = saveService.get();
+        if (save == null) {
+            return;
+        }
+        for (var entry : List.copyOf(save.getDevices().entrySet())) {
+            var deviceId = entry.getKey();
+            if (!VirtualDevices.isVirtual(deviceId) || devices.containsKey(deviceId)) {
+                continue;
+            }
+            var cfg = entry.getValue().getProviderConfig();
+            var name = StringUtils.defaultIfBlank(cfg == null ? null : cfg.get(CFG_NAME), entry.getValue().getDisplayName());
+            try {
+                connect(deviceId.substring(PROVIDER_ID.length() + 1), name);
+            } catch (RuntimeException e) {
+                log.warn("Unable to open virtual device {}: {}", name, e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Adds a virtual device named {@code name} that runs template {@code templateId}, or a new, empty one when null.
+     * Several can run the same template. Returns the device's id.
+     */
+    public synchronized String addVirtual(@Nullable String name, @Nullable String templateId) {
+        var template = templateId == null ? null
+                : templates.find(templateId).orElseThrow(() -> new IllegalArgumentException("No MIDI template " + templateId));
+        var deviceId = VirtualDevices.ID_PREFIX + UUID.randomUUID();
+        var called = StringUtils.defaultIfBlank(name, template == null ? "Virtual device" : template.name()).trim();
+        store(deviceId, template == null ? templates.saveUser(emptyTemplate(deviceId, called)) : template, cfg -> {
+        }, called);
+        openVirtual();
+        return deviceId;
+    }
+
+    /** A new, empty template for device {@code deviceId}: suggested for the MIDI port it is named after, which a virtual device has none of. */
+    private static MidiTemplate emptyTemplate(String deviceId, String name) {
+        var empty = TemplateLearning.empty(name);
+        return !VirtualDevices.isVirtual(deviceId) ? empty
+                : new MidiTemplate(empty.formatVersion(), empty.id(), empty.name(), null, null, null, List.of(), empty.layout(), null);
+    }
+
+    /** The open virtual device {@code deviceId}, to be used with the mouse. */
+    public Optional<VirtualControls> virtualDevice(String deviceId) {
+        return Optional.ofNullable(devices.get(deviceId)).filter(d -> d.virtual).map(d -> d);
+    }
+
+    void onUiOpen(@Observes UiOpenEvent event) {
+        uiOpen = event.open();
+        if (uiOpen) { // what it shows may have changed while nobody looked
+            StreamEx.ofValues(devices).filter(d -> d.virtual).forEach(d -> eventBus.fire(new FeedbackRefreshEvent(d.deviceId)));
         }
     }
 
@@ -315,7 +382,7 @@ public class MidiProvider implements DeviceProvider {
         if (ds != null && (ds.getProviderConfig() == null || !ds.getProviderConfig().containsKey(CFG_TEMPLATE))) {
             return adoptLearned(deviceId, ds);
         }
-        var empty = templates.saveUser(TemplateLearning.empty(name));
+        var empty = templates.saveUser(emptyTemplate(deviceId, name));
         if (ds != null) {
             store(deviceId, empty, cfg -> {
             });
@@ -475,7 +542,7 @@ public class MidiProvider implements DeviceProvider {
         if (name == null) {
             throw new IllegalArgumentException("No MIDI device " + deviceId);
         }
-        var template = templates.saveUser(TemplateLearning.empty(name));
+        var template = templates.saveUser(emptyTemplate(deviceId, name));
         store(deviceId, template, c -> {
         });
         return template.id();
@@ -486,6 +553,9 @@ public class MidiProvider implements DeviceProvider {
      * also after a restart, until it is connected again.
      */
     public synchronized void setConnected(String deviceId, boolean on) {
+        if (VirtualDevices.isVirtual(deviceId)) {
+            throw new IllegalArgumentException("No MIDI device " + deviceId); // there is no port to let go of
+        }
         updateConfig(deviceId, cfg -> setFlag(cfg, CFG_DISCONNECTED, !on));
         if (on) {
             rescan();
@@ -586,7 +656,7 @@ public class MidiProvider implements DeviceProvider {
         for (var entry : List.copyOf(save.getDevices().entrySet())) {
             var cfg = entry.getValue().getProviderConfig();
             if (cfg != null && templateId.equals(cfg.get(CFG_TEMPLATE))) {
-                var empty = templates.saveUser(TemplateLearning.empty(StringUtils.defaultIfBlank(cfg.get(CFG_NAME), entry.getValue().getDisplayName())));
+                var empty = templates.saveUser(emptyTemplate(entry.getKey(), StringUtils.defaultIfBlank(cfg.get(CFG_NAME), entry.getValue().getDisplayName())));
                 store(entry.getKey(), empty, c -> {
                 });
             }
@@ -618,6 +688,11 @@ public class MidiProvider implements DeviceProvider {
 
     /** Stores that device {@code deviceId} runs {@code template}, with {@code change} to its config, in one save. */
     private void store(String deviceId, MidiTemplate template, Consumer<Map<String, String>> change) {
+        store(deviceId, template, change, null);
+    }
+
+    /** As {@link #store(String, MidiTemplate, Consumer)}; a device that is new is named {@code newName}, else after its port. */
+    private void store(String deviceId, MidiTemplate template, Consumer<Map<String, String>> change, @Nullable String newName) {
         var templateId = template.id();
         var save = saveService.get();
         if (save == null) {
@@ -626,7 +701,7 @@ public class MidiProvider implements DeviceProvider {
         var ds = save.getDeviceSave(deviceId);
         var cfg = new LinkedHashMap<String, String>();
         if (ds == null) {
-            var name = nameOf(deviceId).orElseThrow(() -> new IllegalArgumentException("No MIDI device " + deviceId));
+            var name = Optional.ofNullable(newName).or(() -> nameOf(deviceId)).orElseThrow(() -> new IllegalArgumentException("No MIDI device " + deviceId));
             ds = newDeviceSave(save, deviceId, name);
             cfg.put(CFG_NAME, name);
         } else if (ds.getProviderConfig() != null) {
@@ -768,22 +843,23 @@ public class MidiProvider implements DeviceProvider {
     }
 
     /** Whether {@code control} has press actions: a button, touch or pad, or a knob that is pressed too. */
-    private static boolean presses(MidiTemplate.TemplateControl control) {
-        return control.kind().digital() || control.takesPress();
+    private static boolean presses(@Nullable MidiTemplate.TemplateControl control) {
+        return control != null && (control.kind().digital() || control.takesPress());
     }
 
     /** Whether {@code control} has turn actions: a fader, knob, encoder or wheel. */
-    private static boolean turns(MidiTemplate.TemplateControl control) {
-        return !control.kind().digital() && !control.kind().outputOnly();
+    private static boolean turns(@Nullable MidiTemplate.TemplateControl control) {
+        return control != null && !control.kind().digital() && !control.kind().outputOnly();
     }
 
-    /** Reopens every open device whose stored template differs from the one it runs, as after an undo. */
+    /** Reopens every open device whose stored template differs from the one it runs, and opens and closes virtual devices as the save has them, as after an undo. */
     public void onSave(@Observes SaveService.SaveEvent event) {
         reconcileRunner.execute(this::reconcileAll);
     }
 
     private synchronized void reconcileAll() {
         List.copyOf(devices.keySet()).forEach(this::reconcile);
+        openVirtual();
     }
 
     private void reconcile(String deviceId) {
@@ -791,8 +867,14 @@ public class MidiProvider implements DeviceProvider {
         if (device == null) {
             return;
         }
+        var save = saveService.get();
+        if (device.virtual && save != null && save.getDeviceSave(deviceId) == null) {
+            device.close();
+            devices.remove(deviceId, device);
+            return;
+        }
         var stored = templateFor(device.name, persistedConfigFor(deviceId));
-        if (Objects.equals(stored, device.template)) { // another template, or the same one edited
+        if (Objects.equals(stored, device.source)) { // another template, or the same one edited
             return;
         }
         device.close();
@@ -861,6 +943,9 @@ public class MidiProvider implements DeviceProvider {
 
     /** Hands every message device {@code deviceId} sends to {@code listener} until the returned handle closes; empty for an unknown device. */
     public Optional<AutoCloseable> learn(String deviceId, Consumer<MidiMessage> listener) {
+        if (VirtualDevices.isVirtual(deviceId)) {
+            return Optional.empty(); // it sends nothing to learn from
+        }
         if (devices.containsKey(deviceId)) {
             learners.put(deviceId, listener); // by device id, so learning goes on when the device reopens
             return Optional.of(() -> learners.remove(deviceId, listener));
@@ -905,7 +990,7 @@ public class MidiProvider implements DeviceProvider {
             throw new IllegalArgumentException(String.join("; ", problems));
         }
         var device = devices.get(deviceId);
-        if (device == null || !device.canReceive()) {
+        if (device == null || device.virtual || !device.canReceive()) {
             return false;
         }
         var codec = new MidiTemplateCodec(sample);
@@ -994,10 +1079,14 @@ public class MidiProvider implements DeviceProvider {
     }
 
     /** One connected MIDI device: owns its connection and the template it runs. */
-    final class MidiDevice implements FeedbackOutputs {
+    final class MidiDevice implements FeedbackOutputs, VirtualControls {
         private final String deviceId;
         private final String midiId;
         private final String name;
+        private final boolean virtual;
+        /** The template as stored. */
+        private final MidiTemplate source;
+        /** The template as it runs: for a virtual device by the kinds of its controls. */
         private final MidiTemplate template;
         private final MidiTemplateCodec codec;
         /** Template control id → index; see {@link TemplateDescriptorFactory}. */
@@ -1009,14 +1098,16 @@ public class MidiProvider implements DeviceProvider {
             this.deviceId = deviceId;
             this.midiId = midiId;
             this.name = name;
-            this.template = template;
-            codec = new MidiTemplateCodec(template);
+            virtual = VirtualDevices.isVirtual(deviceId);
+            source = template;
+            this.template = virtual ? VirtualTemplate.of(template) : template;
+            codec = new MidiTemplateCodec(this.template);
         }
 
         // synchronized on the same monitor as decodeTemplateMessage(): transport.open() wires the receiver, after which the
         // transport's input thread can decode at any moment, which reads the template indices loaded here.
         synchronized void open() {
-            connection = transport.open(midiId, new MidiListener() {
+            connection = virtual ? NO_PORT : transport.open(midiId, new MidiListener() {
                 @Override
                 public void onShort(MidiMessage message) {
                     onMessage(message);
@@ -1125,7 +1216,7 @@ public class MidiProvider implements DeviceProvider {
 
         boolean canShow() {
             var c = connection;
-            return c != null && c.canSend();
+            return c != null && c.canSend() && (!virtual || uiOpen);
         }
 
         @Override
@@ -1178,7 +1269,7 @@ public class MidiProvider implements DeviceProvider {
         public synchronized void writeLevel(int index, int value) {
             seedLevel(index, value);
             var control = controlAt(index);
-            if (control != null && control.kind().relative() && movedRecently(control.id())) {
+            if (control != null && control.kind().relative() && !virtual && movedRecently(control.id())) {
                 return; // being turned: its own position is newer than the level read back
             }
             showLevel(index, value);
@@ -1189,6 +1280,9 @@ public class MidiProvider implements DeviceProvider {
             var control = controlAt(index);
             if (control != null && control.kind().relative() && !movedRecently(control.id())) {
                 codec.seed(control.id(), Math.clamp(value, 0, 255));
+            }
+            if (virtual && control != null && control.kind() != MidiTemplate.ControlKind.fader) { // a fader stands where it is shown
+                standAt(control, index, Math.clamp(value, 0, 255));
             }
         }
 
@@ -1202,6 +1296,9 @@ public class MidiProvider implements DeviceProvider {
             if (control.kind() == MidiTemplate.ControlKind.fader && handOn(control.id())) {
                 return;
             }
+            if (virtual && control.kind() == MidiTemplate.ControlKind.fader) {
+                standAt(control, index, v);
+            }
             if (Objects.equals(shown.get(control.id()), v)) {
                 return;
             }
@@ -1209,6 +1306,74 @@ public class MidiProvider implements DeviceProvider {
             shown.put(control.id(), v);
             levelSentAt.put(control.id(), clock.getAsLong());
             fireShown();
+        }
+
+        // ── a virtual device, used with the mouse ────────────────────────
+
+        /** Controls the mouse holds, which stay where it has them. */
+        private final Set<String> grabbed = new HashSet<>();
+        /** Where each turning control stands, by control id. */
+        private final Map<String, Integer> standing = new HashMap<>();
+
+        /** Puts a turning control nobody holds at the level of what it controls. */
+        private void standAt(MidiTemplate.TemplateControl control, int index, int value) {
+            if (!turns(control) || handOn(control.id()) || Objects.equals(standing.put(control.id(), value), value)) {
+                return;
+            }
+            eventBus.fire(new ControlPositionEvent(deviceId, index, value));
+        }
+
+        @Override
+        public synchronized void grab(int index, boolean on) {
+            var id = usable(index, turns(controlAt(index))).id();
+            if (on) {
+                grabbed.add(id);
+            } else {
+                grabbed.remove(id);
+            }
+        }
+
+        @Override
+        public void press(int index, boolean pressed) {
+            var control = usable(index, presses(controlAt(index)));
+            eventBus.fire(new ButtonPressEvent(deviceId, index, pressed));
+            log.trace("{}: {} {}", name, control.id(), pressed);
+        }
+
+        @Override
+        public void move(int index, int value) {
+            var v = Math.clamp(value, 0, 255);
+            synchronized (this) {
+                var control = controlAt(index);
+                usable(index, turns(control) && !control.kind().relative());
+                inputAt.put(control.id(), clock.getAsLong());
+                standing.put(control.id(), v);
+                if (control.kind() == MidiTemplate.ControlKind.fader) {
+                    shown.put(control.id(), v);
+                }
+            }
+            eventBus.fire(new KnobRotateEvent(deviceId, index, v, false, null)); // outside the lock, as onMessage
+        }
+
+        @Override
+        public void turn(int index, int ticks) {
+            MidiTemplateCodec.Analog turned;
+            synchronized (this) {
+                var control = controlAt(index);
+                usable(index, turns(control) && control.kind().relative());
+                inputAt.put(control.id(), clock.getAsLong());
+                turned = codec.turn(control, ticks);
+                standing.put(control.id(), turned.value());
+            }
+            eventBus.fire(new KnobRotateEvent(deviceId, index, turned.value(), false, turned.ticks()));
+        }
+
+        private MidiTemplate.TemplateControl usable(int index, boolean can) {
+            var control = controlAt(index);
+            if (control == null || !can) {
+                throw new IllegalArgumentException("Control " + index + " is not used that way");
+            }
+            return control;
         }
 
         /** Reports what the outputs show. */
@@ -1439,6 +1604,9 @@ public class MidiProvider implements DeviceProvider {
          * Whether a hand is on the fader: its touch sensor is held, or, without a sensor, it moved within the echo window.
          */
         private boolean handOn(String faderId) {
+            if (virtual) {
+                return grabbed.contains(faderId) || movedRecently(faderId);
+            }
             if (template.controls().stream().anyMatch(c -> c.kind() == MidiTemplate.ControlKind.touch)) {
                 return !touched.isEmpty();
             }
@@ -1606,6 +1774,50 @@ public class MidiProvider implements DeviceProvider {
             }
         }
     }
+
+    /** What a virtual device is used through. A control that isn't there, or isn't used that way, is refused. */
+    public interface VirtualControls {
+        void press(int index, boolean pressed);
+
+        /** Puts a fader or knob at {@code value}, 0–255. */
+        void move(int index, int value);
+
+        /** Turns an encoder or wheel, negative downwards. */
+        void turn(int index, int ticks);
+
+        /** Holds a control where the mouse has it, or lets go of it. */
+        void grab(int index, boolean on);
+    }
+
+    /** The port of a virtual device: always open, and what is sent to it goes nowhere. */
+    private static final MidiConnection NO_PORT = new MidiConnection() {
+        @Override
+        public String deviceId() {
+            return "";
+        }
+
+        @Override
+        public boolean isOpen() {
+            return true;
+        }
+
+        @Override
+        public boolean canSend() {
+            return true;
+        }
+
+        @Override
+        public void send(MidiMessage message) {
+        }
+
+        @Override
+        public void sendSysex(byte[] data) {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
 
     private static String ccLabel(String id) {
         return id.toUpperCase().replace("CC", "CC ").replace(".CH", " ch");

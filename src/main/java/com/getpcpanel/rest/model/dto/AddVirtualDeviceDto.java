@@ -1,0 +1,7 @@
+package com.getpcpanel.rest.model.dto;
+
+import javax.annotation.Nullable;
+
+/** Adds a virtual device: its name, and the template it runs (a new, empty one when null). */
+public record AddVirtualDeviceDto(@Nullable String name, @Nullable String templateId) {
+}

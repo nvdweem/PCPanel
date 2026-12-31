@@ -486,6 +486,13 @@ index a CC shares stays with the CC). A leftover `midi.learn` key is ignored. Sa
 kind changed removes, on every device running it, the actions the new kind has no slot for (`dropActionsWithoutSlot`:
 presses, or turns and banks), in one save.
 
+**Virtual devices (`device/provider/midi/virtual/`, `VirtualDevices`):** a device without hardware, used with the mouse. It is a device of `MidiProvider`
+with the id `midi:virtual:<uuid>`, which alone says it is one (`VirtualDevices.isVirtual`; `isVirtual` in `services/virtual-devices.ts`), and runs an ordinary template by the
+kinds of its controls (`VirtualTemplate`), whatever messages the template has for them. It is open for as long as it is in the save, also without any MIDI; undoing its addition
+closes it. `VirtualInput` (`POST /api/midi/virtual/{id}/input`) is the one way in for the mouse, and fires the same events as a controller; what is held is let go of after 3 s without
+a word from the page. Its faders and knobs stand at the level of what they control (`ControlPositionEvent`, which runs no action), so *no volume jumps* and the startup sync leave it alone.
+It shows things only while the UI is open (`UiOpenEvent`), so with the UI closed an agent's `get_state` has no outputs for it.
+
 **MIDI templates (`device/provider/midi/template/`):** every MIDI device runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,
 `pitchBend`, `note`, `ccButton`, `programChange`, relative encodings for encoders and wheels, `reversed` for a device that sends them the other way round) and accepts (output

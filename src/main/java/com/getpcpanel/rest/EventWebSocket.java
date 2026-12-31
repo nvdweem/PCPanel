@@ -7,6 +7,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.getpcpanel.agent.AgentRequests;
 import com.getpcpanel.device.DeviceHolder;
+import com.getpcpanel.device.feedback.UiOpenEvent;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.rest.auth.SessionAuthFilter;
 import com.getpcpanel.rest.auth.SessionTokenService;
@@ -18,6 +19,7 @@ import io.quarkus.websockets.next.OnClose;
 import io.quarkus.websockets.next.OnOpen;
 import io.quarkus.websockets.next.WebSocket;
 import io.quarkus.websockets.next.WebSocketConnection;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 import tools.jackson.databind.ObjectMapper;
@@ -35,6 +37,8 @@ public class EventWebSocket {
     @Inject LocalHttpGuard localHttpGuard;
     @Inject SessionTokenService sessionTokens;
     @Inject AgentRequests agentRequests;
+    @Inject Event<UiOpenEvent> uiOpen;
+    private boolean reportedOpen;
 
     @ConfigProperty(name = "pcpanel.http.require-session", defaultValue = "true")
     boolean requireSession;
@@ -62,13 +66,26 @@ public class EventWebSocket {
             }
         }
         connections.add(connection);
+        reportOpen();
         log.debug("WebSocket client connected: {} (total connections: {})", connection.id(), connections.size());
         sendInitialSnapshots(connection);
+    }
+
+    /** Tells whether the UI is open; one at a time, so the last one told is how it is. */
+    private void reportOpen() {
+        synchronized (connections) {
+            var open = !connections.isEmpty();
+            if (open != reportedOpen) {
+                reportedOpen = open;
+                uiOpen.fire(new UiOpenEvent(open));
+            }
+        }
     }
 
     @OnClose
     public void onClose(WebSocketConnection connection) {
         connections.remove(connection);
+        reportOpen();
         log.debug("WebSocket client disconnected: {} (remaining connections: {})", connection.id(), connections.size());
         if (connections.isEmpty()) {
             Thread.ofPlatform().daemon().name("ui-closed-gc").start(EventWebSocket::collectOnceUiStaysClosed);

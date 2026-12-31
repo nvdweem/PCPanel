@@ -35,21 +35,23 @@ up to date when you add or remove an event or an observer.
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
 | `DeviceScanner.DeviceConnectedEvent` | `DeviceScanner` | `DeviceHolder` |
-| `DeviceScanner.DeviceDisconnectedEvent` | `DeviceScanner` | `DeviceHolder`, `InputInterpreter` (runs the release of held buttons), `EventBroadcaster` (→ UI), `ControlMapService` (hides that device's controls) |
+| `DeviceScanner.DeviceDisconnectedEvent` | `DeviceScanner` | `DeviceHolder`, `InputInterpreter` (runs the release of held buttons), `EventBroadcaster` (→ UI), `VirtualInput` (forgets what the mouse held), `ControlMapService` (hides that device's controls) |
 | `DeviceHolder.DeviceFullyConnectedEvent` | `DeviceHolder` | `EventBroadcaster` (→ UI), `MuteColorService`, `MqttDeviceService`, `FeedbackService` (starts its tick once a device can show something) |
 
 ## Profile & configuration
 
 | Event | Fired by | Observed by |
 |-------|----------|-------------|
-| `SaveService.SaveEvent` | `SaveService` (on load and after saves) | `DeviceHolder`, `Overlay`, `GlobalShortcutService` (asks the system for the keys), `MqttService`, `MqttDeviceService`, `OSCService`, `WaveLinkService`, `SleepDetector` (relights if sleep detection was switched off while dark), `AlertService` (takes in the notification lights and wakes its threads), `SonarService` (recomputes the poll in-use gate from every profile's commands), `FeedbackService`, `MidiProvider` (reopens a device whose stored template differs, as after an undo) |
+| `SaveService.SaveEvent` | `SaveService` (on load and after saves) | `DeviceHolder`, `Overlay`, `GlobalShortcutService` (asks the system for the keys), `MqttService`, `MqttDeviceService`, `OSCService`, `WaveLinkService`, `SleepDetector` (relights if sleep detection was switched off while dark), `AlertService` (takes in the notification lights and wakes its threads), `SonarService` (recomputes the poll in-use gate from every profile's commands), `FeedbackService`, `MidiProvider` (reopens a device whose stored template differs, as after an undo, and opens and closes virtual devices as the save has them) |
 | `ProfileSwitchedEvent` | `Device`, `DeviceResource` | `EventBroadcaster` (→ UI), `MuteColorService`, `FeedbackService`, `AlertService` (its lists of conditions), `ControlMapService` (shows the controls of the new profile) |
 | `BankChangedEvent` | `BankSwitcher` (*Select bank*) | `FeedbackService` (moves the fader, names the bank on the display), `MuteColorService`, `AnalogBandColorService`, `EventBroadcaster` (→ UI), `ControlMapService` (shows the controls of the new bank) |
 | `SaveService.SaveEvent` (offline devices) | `SaveService` | `EventBroadcaster.onSave` (shows saved devices that are not connected, `device_removed` for one that left the save) |
-| `FeedbackRefreshEvent` | `MidiProvider.testOutput` (an output test ended), `AlertService` (a control shows another notification, or that one's count, title or text changed) | `FeedbackService` (shows the device's whole state again, focus-dependent controls included) |
+| `FeedbackRefreshEvent` | `MidiProvider.testOutput` (an output test ended), `MidiProvider` (the UI opened: its virtual devices), `VirtualInput` (the mouse let go of a control), `AlertService` (a control shows another notification, or that one's count, title or text changed) | `FeedbackService` (shows the device's whole state again, focus-dependent controls included) |
 | `EventBroadcaster.BanksChangedEvent` | `DeviceResource` (control page save), `ChooseAppService` (an app chosen, or the focused app put, into a running bank) | `EventBroadcaster` (→ UI) |
 | `EventBroadcaster.OutputChangedEvent` | `DeviceResource` | `EventBroadcaster` (→ UI) |
 | `OutputLevelsChangedEvent` | `MidiProvider.MidiDevice` (a level output, light or display was sent something new) | `EventBroadcaster` (→ UI, and the snapshot) |
+| `ControlPositionEvent` | `MidiProvider.MidiDevice` (a virtual device's fader or knob follows the level of what it controls) | `DeviceHolder` (keeps the position), `EventBroadcaster` (→ UI) |
+| `UiOpenEvent` | `EventWebSocket` (the first UI connected, or the last one left) | `MidiProvider` (virtual devices show things only while the UI is open) |
 | `FollowingOutputsChangedEvent` | `FeedbackService` (which outputs follow something changed: a light's condition template or actions' state, a ring's level, a meter) | `EventBroadcaster` (→ UI, and the snapshot) |
 | `DiscordSpeakingEvent` | `DiscordService` (someone in your voice channel starts or stops talking) | `AlertService` (conditions, at once); as `IntegrationStateChanged` |
 | `DiscordSelectionChangedEvent` | `DiscordSelection` (*Select a member*) | `FeedbackService` |

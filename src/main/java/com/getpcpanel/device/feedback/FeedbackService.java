@@ -203,6 +203,9 @@ public class FeedbackService {
     }
 
     void onRefreshAsked(@Observes FeedbackRefreshEvent event) {
+        if (!outputDevices().isEmpty()) {
+            startTicking(); // a virtual device that came into view may be the first to show something
+        }
         runner.execute(() -> refresh(event.serial(), false));
     }
 
