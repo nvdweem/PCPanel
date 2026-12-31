@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Nullable;
 
@@ -25,6 +26,7 @@ import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEv
 import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Line;
+import com.getpcpanel.integration.volume.overlay.ControlMap.Logo;
 import com.getpcpanel.profile.BankChangedEvent;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.Profile;
@@ -46,7 +48,7 @@ import one.util.streamex.StreamEx;
 public class ControlMapService {
     /** Knobs in a row on a device that doesn't say where its controls are. */
     private static final int ROW = 5;
-    private static final int SLIDERS = 8;
+    private static final long FOLLOW_MS = 1000;
 
     @Inject SaveService save;
     @Inject DeviceHolder devices;
@@ -54,6 +56,9 @@ public class ControlMapService {
     @Inject IconService icons;
     @Inject TemplateService templates;
     @Inject Overlay overlay;
+    @Inject LightReason reasons;
+    /** Keeps what the lights show up to date while the controls are on the screen. */
+    private final AtomicBoolean following = new AtomicBoolean();
 
     private record Button(String serial, int index) {
     }
@@ -61,6 +66,7 @@ public class ControlMapService {
     private final Set<Button> down = new HashSet<>();
     @Nullable private String shownFor;
     @Nullable private Button shownWhile;
+    @Nullable private volatile ControlMap shown;
 
     /**
      * Shows the device, or hides it when it shows already.
@@ -84,7 +90,34 @@ public class ControlMapService {
             var pressed = new Button(serial, button);
             shownWhile = whileHeld && down.contains(pressed) ? pressed : null;
             shownFor = serial;
+            shown = map;
             overlay.showMap(map, shownWhile == null ? visible : null);
+        }
+        follow();
+    }
+
+    private void follow() {
+        if (following.compareAndSet(false, true)) {
+            var thread = new Thread(() -> {
+                try {
+                    while (overlay.isMapShowing()) {
+                        Thread.sleep(FOLLOW_MS);
+                        String serial;
+                        synchronized (this) {
+                            serial = shownFor;
+                        }
+                        if (serial != null) {
+                            refresh(serial);
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    following.set(false);
+                }
+            }, "control-map");
+            thread.setDaemon(true);
+            thread.start();
         }
     }
 
@@ -127,7 +160,8 @@ public class ControlMapService {
         }
         try {
             var map = of(serial);
-            if (map != null) {
+            if (map != null && !map.equals(shown)) {
+                shown = map;
                 overlay.updateMap(map);
             }
         } catch (RuntimeException e) { // the switch itself must go on
@@ -147,8 +181,16 @@ public class ControlMapService {
         var subtitle = StringUtils.isBlank(bank) ? profile.getName() : profile.getName() + "  ·  " + bank;
         var layout = device.descriptor().layout();
         var rows = layout == null ? rows(device, profile) : List.of(placed(device, profile, layout));
-        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout,
-                StreamEx.of(device.descriptor().lightOutputs()).anyMatch(light -> light.group() == LightGroupKind.LOGO));
+        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout, logo(device));
+    }
+
+    @Nullable
+    private Logo logo(Device device) {
+        if (StreamEx.of(device.descriptor().lightOutputs()).noneMatch(light -> light.group() == LightGroupKind.LOGO)) {
+            return null;
+        }
+        var state = reasons.of(device, LightReason.LOGO, false);
+        return new Logo(state != null && state.color() != null ? state.color() : overlay.logoColor(device), state);
     }
 
     private List<List<Control>> rows(Device device, Profile profile) {
@@ -168,7 +210,7 @@ public class ControlMapService {
         } else {
             rows.addAll(StreamEx.ofSubLists(knobs, ROW).toList());
         }
-        rows.addAll(StreamEx.ofSubLists(sliders, SLIDERS).toList());
+        rows.addAll(StreamEx.ofSubLists(sliders, Integer.MAX_VALUE).toList());
         rows.addAll(StreamEx.ofSubLists(buttons, ROW + 1).toList());
         return rows;
     }
@@ -223,8 +265,10 @@ public class ControlMapService {
         }
         var icon = shown == null ? null : icons.getImageFrom(shown, OverlaySlot.icon(setting, first));
         var level = kind == Kind.BUTTON || device.sendsSteps(index) || !device.hasKnobRotation(index) ? -1 : Math.clamp(device.getKnobRotation(index) / 255f, 0, 1);
-        return new Control(kind, StringUtils.defaultString(label), kind == Kind.BUTTON ? null : overlay.lightColor(serial, index), level,
-                icon == null || icons.isDefault(icon) ? null : icon, List.copyOf(lines), position);
+        var state = lines.isEmpty() ? null : reasons.of(device, index, StreamEx.of(lines).anyMatch(line -> line.text().startsWith("Mute ")));
+        var color = state != null && state.color() != null ? state.color() : kind == Kind.BUTTON ? null : overlay.lightColor(serial, index);
+        return new Control(kind, StringUtils.defaultString(label), color, level,
+                icon == null || icons.isDefault(icon) ? null : icon, List.copyOf(lines), state, position);
     }
 
     private static String how(OverlaySlot slot, Kind kind) {
@@ -237,8 +281,14 @@ public class ControlMapService {
         };
     }
 
+    /** A long list of apps by its first two. */
+    static String shortened(String title) {
+        var parts = title.split(", ");
+        return parts.length < 4 ? title : parts[0] + ", " + parts[1] + " +" + (parts.length - 2);
+    }
+
     private String text(@Nullable String typed, Commands commands, String serial, int control, OverlaySlot slot) {
-        var title = ActionTitle.of(commands, serial, control);
+        var title = shortened(ActionTitle.of(commands, serial, control));
         if (StringUtils.isBlank(typed)) {
             return title;
         }

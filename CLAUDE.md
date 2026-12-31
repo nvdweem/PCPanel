@@ -1199,7 +1199,7 @@ GLib-based library for as long as the app runs, as `PangoText` does: JNA unloads
 GLib then hangs once it is loaded again. The
 settings preview and the font picker's list come from the same code. *Show what the controls do* (`CommandShowControls`) shows the whole device instead of a bar: `ControlMapService` tells what each control does now
 (`ControlMap`; `ActionTitle` words an action for the screen, so it never holds text an action types, copies or sends, and a new action whose label isn't a sentence of its own needs a
-case there), `ControlMapRenderer` draws it: a device with a few large controls as it looks, with a line from each to what it does, a template device as its numbered picture with a list, colored by the controls that sit together once more than ten are in use. It fits the
+case there), `ControlMapRenderer` draws it: a PCPanel to its real measures (`PRO_*`, `MINI_*`, taken from the drawing of the first app: don't move controls to make room for texts), with a line from each control to what it does, a template device with the names of its controls on them and a list that goes by the same names. `LightReason` tells why a light has its color ("CPU load 63 %", "Muted"), read again every second while it shows. It fits the
 free part of the screen a surface passes to `OverlayFrame.picture`, always goes in the middle, and stays in the presenter until its time is up, the next press or the button's release:
 a control's bar shows over it for a moment. It is `pictureOnly`, which Plasma's display can't take. Notifications are no surface: they can't be relied on to
 replace each other in place, so a turn of a knob could show one per step.

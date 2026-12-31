@@ -61,6 +61,7 @@ class ControlMapServiceTest {
         sut = new ControlMapService();
         sut.overlay = overlay;
         sut.devices = devices;
+        sut.reasons = mock(LightReason.class);
         sut.icons = mock(IconService.class);
         sut.save = mock(SaveService.class);
         when(sut.save.getProfile(SERIAL)).thenReturn(Optional.of(profile));

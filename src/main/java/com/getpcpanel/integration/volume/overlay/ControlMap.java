@@ -14,9 +14,9 @@ import com.getpcpanel.util.image.ArgbImage;
  * @param subtitle the profile in use, with its bank
  * @param rows     the controls as they sit on the device, row by row
  * @param layout   the device's picture for one drawn from a template, whose items the controls name; else null
- * @param logo     whether the device has its name on it as a light, as a PCPanel Pro
+ * @param logo     the light in the device's logo, or null without one
  */
-public record ControlMap(String title, String subtitle, List<List<Control>> rows, @Nullable DeviceLayout layout, boolean logo) {
+public record ControlMap(String title, String subtitle, List<List<Control>> rows, @Nullable DeviceLayout layout, @Nullable Logo logo) {
     enum Kind {
         KNOB, SLIDER, BUTTON
     }
@@ -27,9 +27,18 @@ public record ControlMap(String title, String subtitle, List<List<Control>> rows
      * @param level    where it stands (0..1), or negative when that isn't known
      * @param icon     the picture that goes with its actions, or null
      * @param lines    what it does; empty without actions
+     * @param state    why its light has its color, or null when it just has it
      * @param position its item in the layout, or null without a layout
      */
-    record Control(Kind kind, String label, @Nullable String color, float level, @Nullable ArgbImage icon, List<Line> lines, @Nullable DeviceLayout.Item position) {
+    record Control(Kind kind, String label, @Nullable String color, float level, @Nullable ArgbImage icon, List<Line> lines, @Nullable State state,
+                   @Nullable DeviceLayout.Item position) {
+    }
+
+    record Logo(@Nullable String color, @Nullable State state) {
+    }
+
+    /** Why a light has its color now, such as a sensor's reading. */
+    record State(String text, @Nullable String color) {
     }
 
     /** What one way of using a control does; {@code how} is blank for the way that needs no saying. */

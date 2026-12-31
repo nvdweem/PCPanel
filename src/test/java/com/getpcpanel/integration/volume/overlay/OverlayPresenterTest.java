@@ -151,7 +151,7 @@ class OverlayPresenterTest {
         assertEquals(new Rect(356, 40, 2176, 1476), X11OverlaySurface.without(taken, new X11Monitor("DP-1", 100, 40, 2560, 1600, true)));
     }
 
-    private static final ControlMap MAP = new ControlMap("map", "", List.of(), null, false);
+    private static final ControlMap MAP = new ControlMap("map", "", List.of(), null, null);
 
     @Test
     void theMapComesBackAfterTheContentOfAControl() throws InterruptedException {

@@ -198,7 +198,7 @@ public class SensorLightService implements IOverrideColorProviderProvider {
     }
 
     /** The color a reading shows: low at min, mid halfway, high at max, blended in between and clamped outside. */
-    static String color(SensorLightConfig light, double value) {
+    public static String color(SensorLightConfig light, double value) {
         var t = (float) position(light.getMin(), light.getMax(), value);
         return t < 0.5f
                 ? AudioLevelLightService.blend(light.getLow(), light.getMid(), t * 2)

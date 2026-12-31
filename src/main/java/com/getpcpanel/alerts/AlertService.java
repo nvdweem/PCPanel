@@ -128,7 +128,7 @@ public class AlertService implements IOverrideColorProviderProvider {
     private volatile boolean statesDirty = true;
     private Map<String, String> shown = Map.of();
     private Map<String, Integer> shownBrightness = Map.of();
-    private Set<Integer> shownIndexes = Set.of();
+    private volatile Set<Integer> shownIndexes = Set.of();
     private Set<Integer> shownWaiting = Set.of();
     /** The notifications in the order {@link AlertState} has them, as last placed. */
     private volatile List<NotificationAlert> placedAlerts = List.of();
@@ -300,6 +300,13 @@ public class AlertService implements IOverrideColorProviderProvider {
             return Optional.empty();
         }
         return Optional.of(new Showing(alerts.get(position), state.vars(position), state.effect(position)));
+    }
+
+    /** The line that {@code control} ({@code knob:0}, {@code logo}, {@code control:4}) of device {@code serial} shows now; its top one when they take turns. */
+    public Optional<NotificationAlert> showing(String serial, String control) {
+        var target = target(serial, control);
+        var alerts = placedAlerts;
+        return shownIndexes.stream().sorted().filter(i -> i < alerts.size()).map(alerts::get).filter(a -> target.equals(a.target())).findFirst();
     }
 
     /** Whether control {@code index} of template device {@code serial} has a list, rather than just following its action. */
