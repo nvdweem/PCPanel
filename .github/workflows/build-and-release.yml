@@ -362,10 +362,22 @@ jobs:
             throw "Assembled PCPanel.exe quit check failed: $quitFail"
           }
 
-      # The version on GitHub's Windows image, where this installs nothing. Once the image has a newer one, this
-      # puts the pinned version in its place.
+      # Inno Setup builds the installer that gets signed, so it is the release its makers published, checked
+      # against the hash below, and never whatever the Windows image or a package feed has under that version.
+      # To update: change the version in the address and the hash (Get-FileHash of the new download).
       - name: Install Inno Setup
-        run: choco install innosetup --version 6.7.1 --allow-downgrade --no-progress -y
+        shell: pwsh
+        env:
+          INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_1/innosetup-6.7.1.exe
+          INNO_SHA256: 4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $setup
+          $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
+          if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup's installer has hash $hash, expected $env:INNO_SHA256" }
+          $run = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/ALLUSERS' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Inno Setup's installer ended with $($run.ExitCode)" }
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { throw 'ISCC.exe is not where the build expects it' }
 
       - name: Build installer
         shell: pwsh
@@ -805,12 +817,16 @@ jobs:
 
           # Static site: the .flatpakref install files, the pages in packaging/pages with the icon, the
           # README, and .nojekyll so GitHub Pages serves the OSTree object tree verbatim (Jekyll would drop
-          # files it considers special).
+          # files it considers special). The pages are main's: a build of another line (a maintenance branch,
+          # a tag) keeps the ones that are published, as its own are older and would take back later changes
+          # to the site. It only brings its own when nothing is published yet.
           bash packaging/linux/flatpak/sign-repo.sh refs site "$key"
-          cp README.md site/README.md
-          cp packaging/icons/app-icon.png site/app-icon.png
-          rm -rf site/download site/releases site/img && cp -r packaging/pages/. site/
-          mkdir -p site/img && cp docs/images/*.png site/img/
+          if [ "$GITHUB_REF" = "refs/heads/main" ] || [ ! -e site/index.html ]; then
+            cp README.md site/README.md
+            cp packaging/icons/app-icon.png site/app-icon.png
+            rm -rf site/download site/releases site/img && cp -r packaging/pages/. site/
+            mkdir -p site/img && cp docs/images/*.png site/img/
+          fi
           touch site/.nojekyll
 
       # Publish the merged repo to gh-pages. force_orphan keeps a single commit (the OSTree objects are

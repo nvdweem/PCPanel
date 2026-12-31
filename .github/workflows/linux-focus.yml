@@ -25,6 +25,8 @@ permissions:
 
 jobs:
   focus:
+    # Same-repo pull requests only: one from a fork must never consume build minutes.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: ${{ matrix.desktop }} on Fedora ${{ matrix.fedora }}
     strategy:
       fail-fast: false
