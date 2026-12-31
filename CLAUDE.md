@@ -387,7 +387,7 @@ null, `""` or `false`.
 
 **Light and dark:** every color token in `styles.scss` is `light-dark(<light>, <dark>)`, resolved by the `color-scheme` of the element that uses it. So a component uses
 tokens, never a color of its own, except for what is the same in both (a light's color). `--accent` is for fills; amber text, icons and lines take `--accent-fg` or
-`--accent-text`, readable on white. Device drawings are dark in either theme, as the devices are: `.chassis > *` and the template builder's canvas set `color-scheme: dark`.
+`--accent-text`, readable on white. Device drawings follow the theme too (the `--dev-*` tokens): a light body in light, where a light's color keeps a thin edge (`--dev-edge`) and text in a light's or template's color is written darker, so white and yellow stay readable; displays stay dark.
 `Save.theme` (`UiTheme`, *Settings → General → Theme*, by default the system's) is put on the root as `data-theme` by `ThemeService`, which keeps a copy in `localStorage` that `index.html`
 reads before the first paint. The app window gets it too (argument, then `theme <name>` over stdin) for its title bar; on Linux it also sets GTK's dark preference from the
 desktop portal (`DesktopColorScheme`), since WebKitGTK takes `prefers-color-scheme` from GTK, which doesn't follow the desktop by itself.
@@ -1124,7 +1124,7 @@ the agent on the login page it opens.
   id; the ones that come with the app are only copied), putting a device on one, learning and testing outputs. A template is a
   file outside the save, so its undo step is an `AgentEditor.Outside`. `resources/agent/midi-template.md` tells agents what a
   template holds; `AgentMidiTest` fails when it leaves out a field, kind or recipe. `show_midi_template` answers a PNG that
-  `TemplatePicture` draws as `template-device.component.ts` does (keep the two in step), with letters and icons from
+  `TemplatePicture` draws as `template-device.component.ts` does in dark (keep the two in step), with letters and icons from
   `resources/agent/picture/`, which `tools/generate-agent-glyphs.py` makes; run it after changing the template editor's icons.
 - An agent checks its own work with `get_state` and the answer of `set_output`: `FeedbackService.explain` says what each
   output of a template device shows, what its settings give now and why (`FeedbackOutputs.shown` is what the device was last

@@ -59,8 +59,7 @@ function nearBlack(hex: string): boolean {
                    (click)="emit('slider', f.index, false, $event)" (contextmenu)="emit('slider', f.index, true, $event)"
                    (keydown.enter)="emit('slider', f.index, false, $event)" (keydown.space)="emit('slider', f.index, false, $event); $event.preventDefault()">
                 <span class="s-label" [class.picked]="isPro() && vis('label:' + $index)"
-                      (click)="pickLabel($index, $event)" [style.color]="f.off ? 'var(--text-3)' : f.labelColor"
-                      [style.text-shadow]="f.off ? 'none' : '0 0 9px ' + f.labelColor + 'AA'">{{ f.label }}</span>
+                      (click)="pickLabel($index, $event)" [class.lit]="!f.off" [style.--led]="f.labelColor">{{ f.label }}</span>
                 <pc-fader [value]="f.pct" [colors]="f.colors" [off]="f.off"
                           [height]="faderHeight()" [animClass]="f.anim" [animDuration]="f.dur" [breathMin]="f.bmin"></pc-fader>
                 @if (showChips() && (f.chips.length || f.banks)) {
@@ -122,13 +121,11 @@ function nearBlack(hex: string): boolean {
   styles: [`
     :host { display: inline-block; }
     .chassis {
-      background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid #23262E; color: #E9EBF0;
+      background: linear-gradient(180deg, var(--dev-top), var(--dev-bottom)); border: 1px solid var(--line); color: var(--text-1);
       border-radius: var(--r-chassis); padding: 30px 40px; box-shadow: var(--sh-chassis);
       display: flex; flex-direction: column; align-items: center; gap: 24px;
     }
     .chassis.flat { box-shadow: 0 18px 50px var(--shade); }
-    /* The device is dark in either theme, as the real one is; only its shadow falls on the page. */
-    .chassis > * { color-scheme: dark; }
     .pro-knobs { display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; }
     .row { display: flex; }
     .row.top { justify-content: space-evenly; width: 100%; }
@@ -152,9 +149,9 @@ function nearBlack(hex: string): boolean {
     :host(.picking) .logo-wrap.picked, :host(.picking) .logo-wrap:hover { border-radius: 14px; padding: 8px; margin: -8px; }
     :host(.picking) .logo-wrap.picked { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-tint); }
     :host(.picking) .knob-slot:not(.picked):hover, :host(.picking) .logo-wrap:not(.picked):hover {
-      box-shadow: 0 0 0 1px var(--line-2); background: rgba(255,255,255,0.04);
+      box-shadow: 0 0 0 1px var(--line-2); background: var(--veil-1);
     }
-    :host(.picking) .fader-slot:not(.picked):hover { box-shadow: 0 0 0 8px rgba(255,255,255,0.04); outline: 1px solid var(--line-2); outline-offset: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; }
+    :host(.picking) .fader-slot:not(.picked):hover { box-shadow: 0 0 0 8px var(--veil-1); outline: 1px solid var(--line-2); outline-offset: 8px; background: var(--veil-1); border-radius: 8px; }
     :host(.picking) .knob-slot:not(.picked):hover .k-label { color: var(--text-1); }
     /* Picking the visualizer's lights, where several are boxed at once: knob boxes stay clear of each other. */
     :host(.picking-lights) .knob-slot.picked, :host(.picking-lights) .knob-slot:hover { padding: 8px 16px 10px; margin: -8px -16px -10px; }
@@ -162,7 +159,13 @@ function nearBlack(hex: string): boolean {
     :host(.picking) .s-label { border-radius: 4px; padding: 1px 4px; margin: -1px -4px; }
     :host(.picking) .s-label.picked { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-tint); }
     .fader-slot { gap: 9px; width: 65px; }
-    .k-label, .s-label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: #8A909B; }
+    .k-label, .s-label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: var(--dev-print); }
+    .s-label { color: var(--text-3); }
+    /* A light color is written darker on a light body, in the same hue. */
+    .s-label.lit {
+      color: light-dark(oklch(from var(--led) min(l, 0.55) c h), var(--led));
+      text-shadow: 0 0 9px light-dark(transparent, rgb(from var(--led) r g b / 0.67));
+    }
     /* Zero width so a wide chip overflows symmetrically into the inter-control gaps
        instead of widening the slot (and the whole chassis); height is still reserved. */
     .chips { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 0; }
@@ -179,7 +182,7 @@ function nearBlack(hex: string): boolean {
     .chip.base { border-style: dashed; border-color: var(--line-2); background: transparent; opacity: 0.8; }
     .chip.base .chip-txt { font-style: italic; color: var(--text-3); }
     .chip-more { flex: none; font-size: 8.5px; color: var(--text-3); }
-    .chip-tag { font-family: var(--font-mono); font-size: 8px; font-weight: 600; letter-spacing: 0.03em; color: var(--accent); flex: none; }
+    .chip-tag { font-family: var(--font-mono); font-size: 8px; font-weight: 600; letter-spacing: 0.03em; color: var(--accent-fg); flex: none; }
     .chip-ico { width: 12px; height: 12px; border-radius: 3px; object-fit: contain; flex: none; }
     .chip-txt { font-size: 8.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .logo-wrap { cursor: pointer; }
@@ -250,7 +253,7 @@ export class PcDeviceComponent {
       const raw = knobColor(s.dialColors, i, total, cfg, '');
       const color = resolveVolGrad(raw, pct) ?? raw;
       const vis = controlVisual(color || undefined, cfg, '#2A2E37');
-      const off = nearBlack(vis.fill);
+      const off = !color || nearBlack(vis.fill);
       const selected = this.selectedKind() === 'dial' && this.selectedIndex() === i;
       out.push({
         index: i, label: `K${i + 1}`, pct,
@@ -275,7 +278,7 @@ export class PcDeviceComponent {
       const vis = controlVisual(s.sliderColors?.[j]?.[0], cfg, '#2A2E37');
       const label = s.sliderLabelColors?.[j];
       const labelColor = label ? ledScreenColor(label) : first;
-      const off = segs.every(nearBlack);
+      const off = (s.sliderColors?.[j] ?? []).every(c => !c) || segs.every(nearBlack);
       out.push({
         banks: controlBanks(s, analogIdx), index: analogIdx, label: `S${j + 1}`, pct: analogPct(s.analogValues?.[analogIdx]),
         colors: segs.length ? segs : ['#2A2E37'], labelColor,

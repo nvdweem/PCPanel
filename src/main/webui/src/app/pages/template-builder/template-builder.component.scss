@@ -62,11 +62,10 @@
 .center .canvas-wrap .canvas { width: auto; flex: none; }
 .canvas-wrap { padding: 4px; }
 .canvas { position: relative; width: 100%; border: 1px solid var(--line); border-radius: var(--r-chassis, 14px); touch-action: none;
-  color-scheme: dark; color: var(--text-1); /* the device's surface, dark in either theme */
-  background-color: #0E1014; background-image: linear-gradient(180deg, #121419, #0C0D11); overflow: hidden; }
+  background-image: linear-gradient(180deg, var(--dev-top), var(--dev-bottom)); overflow: hidden; }
 /* A faint grid to place things by, over the device's own surface. */
 .canvas::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(circle, rgba(255,255,255,0.07) 1px, transparent 1.5px);
+  background-image: radial-gradient(circle, light-dark(rgba(15,20,30,0.13), rgba(255,255,255,0.07)) 1px, transparent 1.5px);
   background-size: var(--dot, 8px) var(--dot, 8px); background-position: calc(var(--dot, 8px) / -2) calc(var(--dot, 8px) / -2); }
 .drawing { position: absolute; inset: 0; pointer-events: none; }
 /* Handles: invisible over the drawing; hover outlines, the picked one is boxed in amber as on the control page. */

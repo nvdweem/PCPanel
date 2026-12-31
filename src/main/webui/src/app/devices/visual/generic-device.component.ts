@@ -98,23 +98,21 @@ interface ButtonVM { index: number; label: string; }
   styles: [`
     :host { display: inline-block; }
     .chassis {
-      background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid #23262E; color: #E9EBF0;
+      background: linear-gradient(180deg, var(--dev-top), var(--dev-bottom)); border: 1px solid var(--line); color: var(--text-1);
       border-radius: var(--r-chassis); padding: 28px 36px; box-shadow: var(--sh-chassis);
       display: flex; flex-direction: column; align-items: stretch; gap: 22px;
     }
     .chassis.flat { box-shadow: 0 18px 50px var(--shade); }
-    /* The device is dark in either theme, as the real one is; only its shadow falls on the page. */
-    .chassis > * { color-scheme: dark; }
     .group { display: flex; flex-direction: column; gap: 10px; }
     .grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
     .slot { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; outline: none; border-radius: 10px; }
     .slot:focus-visible { box-shadow: 0 0 0 2px var(--accent-border-2); }
-    .lbl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: #8A909B; }
+    .lbl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: var(--dev-print); }
     .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
     .pad {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       min-width: 44px; height: 28px; padding: 0 10px; border-radius: 7px; cursor: pointer;
-      background: var(--raised); border: 1px solid var(--raised-line); color: #8A909B;
+      background: var(--raised); border: 1px solid var(--raised-line); color: var(--dev-print);
       font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em;
     }
     .pad:hover { border-color: var(--accent-border-2); }
@@ -172,7 +170,7 @@ export class GenericDeviceComponent {
     const s = this.snap();
     return this.caps.lightOutputs().map(l => ({
       index: l.index, label: l.label,
-      color: this.lightColor(l.group, l.index, s) ?? '#2A2E37',
+      color: this.lightColor(l.group, l.index, s) ?? 'var(--dev-unlit)',
     }));
   });
 

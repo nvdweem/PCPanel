@@ -1,8 +1,7 @@
 /* ============================================================================
    PCPanel Editor — global design system
    Neutrals + Tungsten amber accent, light and dark: light-dark(<light>, <dark>), which picks by the color-scheme
-   of the element that uses the token. So a part that is dark in either theme, such as the drawing of a device, sets
-   `color-scheme: dark` and its tokens follow. ThemeService puts the chosen theme on the root.
+   of the element that uses the token. ThemeService puts the chosen theme on the root.
    The dark values mirror the "PCPanel Editor" design canvas (design tokens section).
    ============================================================================ */
 
@@ -40,6 +39,16 @@
   --veil-3:   light-dark(rgba(15,20,30,0.18), rgba(255,255,255,0.18));
   --backdrop: light-dark(rgba(25,30,40,0.40), rgba(0,0,0,0.55));       /* behind a dialog */
   --shade:    light-dark(rgba(25,30,40,0.18), rgba(0,0,0,0.5));        /* the color of a shadow */
+
+  /* ── The drawing of a device: its body, controls and what is printed on it ── */
+  --dev-top:    light-dark(#FFFFFF, #121419);
+  --dev-bottom: light-dark(#EBEDF1, #0C0D11);
+  --dev-print:  light-dark(#5A626F, #8A909B);
+  --dev-unlit:  light-dark(#C3C8D1, #2A2E37);   /* a light that is off */
+  --dev-edge:   light-dark(rgba(15,20,30,0.30), transparent); /* around a light, so a white or yellow one shows on a light body */
+  --dev-cap-1:  light-dark(#FFFFFF, #3C424C);   /* a knob's cap, from the lit side to the other */
+  --dev-cap-2:  light-dark(#CFD4DC, #1A1D23);
+  --dev-mark:   light-dark(#3A414D, #0E0F12);   /* the pointer on it */
 
   /* ── Accent — Tungsten amber ──────────────────────────────────────────── */
   --accent:        #FFB020;
