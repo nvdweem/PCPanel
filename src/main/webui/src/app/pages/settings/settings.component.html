@@ -1137,7 +1137,7 @@
                   <pc-slider [value]="s.overlayTakeoverMarkerRounding ?? 0" [min]="0" [max]="10" [disabled]="!overlayStylingSupported() || !(s.softTakeoverKnobs || s.softTakeoverSliders) || (s.overlayTakeoverMarkerWidth ?? 3) === 0"
                              (valueChange)="patch('overlayTakeoverMarkerRounding', $event)" (changeEnd)="patch('overlayTakeoverMarkerRounding', $event)"></pc-slider>
                 </div>
-                <pc-color-picker label="Marker color" [value]="s[overlayColors().marker]"
+                <pc-color-picker label="Marker color" [value]="s[overlayColors().marker] ?? ''"
                                  [disabled]="!overlayStylingSupported() || !(s.softTakeoverKnobs || s.softTakeoverSliders) || (s.overlayTakeoverMarkerWidth ?? 3) === 0"
                                  (valueChange)="patch(overlayColors().marker, $event)"></pc-color-picker>
               </div>
