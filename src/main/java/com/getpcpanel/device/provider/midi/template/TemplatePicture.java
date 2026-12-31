@@ -68,6 +68,8 @@ public final class TemplatePicture {
     private final Painter painter;
     private final double scale;
     @Nullable private final Look look;
+    /** Where the one control drawn goes; null for the whole device. */
+    @Nullable private Box only;
 
     /**
      * How the controls of a device in use are, by their ids.
@@ -150,7 +152,30 @@ public final class TemplatePicture {
         return look == null ? 0.5 : look.levels().getOrDefault(c.id(), 0.5);
     }
 
+    /**
+     * One control by itself, without a name on it, for telling which one is meant: at most {@code side} pixels high and wide.
+     * Of a long one, such as a fader, it is the middle.
+     */
+    public static ArgbImage control(TemplateControl control, int side, int accent) {
+        var round = switch (control.kind()) {
+            case knob, encoder, wheel -> true;
+            default -> false;
+        };
+        var least = Math.min(control.rect().w(), control.rect().h());
+        var w = round ? least : control.rect().w();
+        var h = round ? least : control.rect().h();
+        var scale = Math.max(side / Math.max(w, h), side / 3.0 / least);
+        var image = new ArgbImage((int) Math.clamp(Math.round(w * scale) + 2, 1, side), (int) Math.clamp(Math.round(h * scale) + 2, 1, side));
+        var picture = new TemplatePicture(image, scale, new Look(Set.of(control.id()), Set.of(), Map.of(), accent));
+        picture.only = new Box(image.width() / 2.0, image.height() / 2.0, w * scale, h * scale, 0);
+        picture.control(control, false);
+        return image;
+    }
+
     private Box box(Rect r) {
+        if (only != null) {
+            return only;
+        }
         return Box.at(r.x() * scale, r.y() * scale, r.w() * scale, r.h() * scale, r.rotation() == null ? 0 : r.rotation());
     }
 
@@ -263,7 +288,7 @@ public final class TemplatePicture {
         var lit = look != null && look.lit().contains(c.id());
         painter.fill(box, px(6), lit ? mixed(color(c.lightColor(), MARK), RAISED, 0.3) : pressed ? 0xFF0A0B0E : own == null ? RAISED : mixed(own, RAISED, 0.14));
         painter.stroke(box, px(6), edge(c), edge(c, own == null ? LINE : mixed(own, LINE, 0.5)));
-        if (Boolean.TRUE.equals(c.hideLabel())) {
+        if (only != null || Boolean.TRUE.equals(c.hideLabel())) {
             return;
         }
         var ink = pressed || isUsed(c) ? 0xFFE8EAED : own == null ? TEXT : mixed(own, 0xFFFFFFFF, 0.75);

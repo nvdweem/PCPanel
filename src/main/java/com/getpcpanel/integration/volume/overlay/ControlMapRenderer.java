@@ -25,7 +25,7 @@ import one.util.streamex.StreamEx;
 /**
  * Draws a {@link ControlMap} in the overlay's colors and font, with each device as the UI draws it. A PCPanel has a line from
  * each control to what it does. One drawn from a template ({@link TemplatePicture}) has too many controls for that: those
- * that do something are outlined, and a list beside it (or below a wide one) tells by their names what.
+ * that do something are outlined, and a list beside it (or below a wide one) tells what, going by the name or icon each has on the device.
  *
  * <p>Sizes are in units at zoom 1. The same drawing on a canvas of one pixel tells how large it becomes, since that
  * depends on how the texts wrap.
@@ -72,6 +72,8 @@ final class ControlMapRenderer {
 
     private static final int LIST_WIDTH = 360;
     private static final int TAG_WIDTH = 52;
+    /** How large a control without a name or icon on it is in the list. */
+    private static final int MARK = 28;
     private static final int COLUMN_GAP = 26;
     private static final int ROW_GAP = 9;
 
@@ -483,7 +485,7 @@ final class ControlMapRenderer {
 
     // ── a device drawn from a template ───────────────────────────────────────
 
-    /** The device as the UI draws it, those of its controls that do something outlined, and a list that goes by their names. */
+    /** The device as the UI draws it, those of its controls that do something outlined, and a list that goes by what is on them. */
     private Size picture(DeviceLayout layout, float left, float top) {
         var controls = map.rows().stream().flatMap(List::stream).toList();
         var wide = layout.width() > layout.height() * 1.4;
@@ -537,27 +539,60 @@ final class ControlMapRenderer {
 
     private float nameWidth(List<Control> controls) {
         setFont(true, SMALL);
-        return Math.min(z(130), (float) controls.stream().mapToDouble(c -> g.stringWidth(c.label()) + icon(c)).max().orElse(0)) + z(14 + 12);
+        return (float) controls.stream().mapToDouble(this::markWidth).max().orElse(0) + z(12);
     }
 
-    /** The room for the icon the picture has on the control instead of its name. */
-    private float icon(Control control) {
+    private float markWidth(Control control) {
+        if (hasIcon(control.position())) {
+            return z(30);
+        }
+        return isNamed(control.position()) ? Math.min(z(130), g.stringWidth(control.label())) + z(14) : z(MARK);
+    }
+
+    /** The control as the device has it: with its icon, or its name, or else what it looks like. */
+    private void mark(Control control, float x, float y) {
         var item = control.position();
-        return item.icon() != null && !item.hideLabel() && TemplatePicture.hasIcon(item.icon()) ? z(17) : 0;
+        var high = z(20);
+        if (hasIcon(item)) {
+            var side = Math.round(z(14));
+            box(x, y, z(30), high, accent, ACTIVE);
+            if (scale > 0) {
+                g.drawImage(TemplatePicture.icon(item.icon(), Math.round(side * scale), text), Math.round(x + (z(30) - side) / 2), Math.round(y + (high - side) / 2), side, side);
+            }
+        } else if (isNamed(item)) {
+            var name = cut(control.label(), z(130));
+            box(x, y, g.stringWidth(name) + z(14), high, accent, ACTIVE);
+            string(name, x + z(7), y + high / 2 + (g.ascent() - g.descent()) / 2f, text);
+        } else if (scale > 0) {
+            StreamEx.of(map.template().controls()).findFirst(c -> c.id().equals(item.controlId())).ifPresent(c -> {
+                var image = TemplatePicture.control(c, Math.round(z(MARK) * scale), accent);
+                var width = image.width() / scale;
+                var height = image.height() / scale;
+                g.drawImage(image, Math.round(x + (z(30) - width) / 2), Math.round(y + (high - height) / 2), Math.round(width), Math.round(height));
+            });
+        }
+    }
+
+    private static boolean hasIcon(DeviceLayout.Item item) {
+        return isButton(item) && !item.hideLabel() && item.icon() != null && TemplatePicture.hasIcon(item.icon());
+    }
+
+    /** Whether the picture has the control's name on it. */
+    private static boolean isNamed(DeviceLayout.Item item) {
+        return isButton(item) && !item.hideLabel() && item.h() >= 4 && item.w() >= 8;
+    }
+
+    private static boolean isButton(DeviceLayout.Item item) {
+        return switch (item.kind()) {
+            case "button", "touch", "pad" -> true;
+            default -> false;
+        };
     }
 
     private float entry(Control control, float x, float y, boolean paint) {
         setFont(true, SMALL);
         if (paint) {
-            var name = cut(control.label(), z(130));
-            var high = z(20);
-            var icon = icon(control);
-            box(x, y, g.stringWidth(name) + icon + z(14), high, accent, ACTIVE);
-            if (icon > 0 && scale > 0) {
-                var side = Math.round(z(14));
-                g.drawImage(TemplatePicture.icon(control.position().icon(), Math.round(side * scale), text), Math.round(x + z(6)), Math.round(y + (high - side) / 2), side, side);
-            }
-            string(name, x + icon + z(7), y + high / 2 + (g.ascent() - g.descent()) / 2f, text);
+            mark(control, x, y);
         }
         var at = y;
         var left = x + names;
@@ -582,7 +617,7 @@ final class ControlMapRenderer {
             }
             at += g.ascent() + g.descent();
         }
-        return Math.max(at - y, z(21)) + z(5);
+        return Math.max(at - y, z(hasIcon(control.position()) || isNamed(control.position()) ? 21 : MARK)) + z(5);
     }
 
     private float entryWidth(Control control) {
@@ -610,30 +645,10 @@ final class ControlMapRenderer {
             var function = layout.functions().isEmpty() ? "normal" : layout.functions().getFirst().id();
             g.drawImage(TemplatePicture.of(map.template(), function, unit * scale, look), Math.round(left), Math.round(top), Math.round(width), Math.round(height));
         }
-        for (var control : controls) {
-            var item = control.position();
-            if (!isNamed(item)) {
-                setFont(true, 10);
-                var wide = g.stringWidth(item.label()) + z(10);
-                var x = left + (float) (item.x() + item.w() / 2) * unit;
-                var round = !"fader".equals(item.kind()) && item.h() >= item.w() * 0.7 && item.h() <= item.w() * 1.4;
-                var y = top + (float) (item.y() + (round ? item.h() : item.h() / 2)) * unit + (round ? z(6) : 0); // a knob stays in sight
-                box(x - wide / 2, y - z(8), wide, z(16), accent, ACTIVE);
-                centered(item.label(), x, y, wide, text);
-            }
-        }
     }
 
     private static Set<String> ids(List<Control> controls) {
         return StreamEx.of(controls).map(c -> c.position().controlId()).toSet();
-    }
-
-    /** Whether the picture has the control's name or icon on it. */
-    private static boolean isNamed(DeviceLayout.Item item) {
-        return switch (item.kind()) {
-            case "button", "touch", "pad" -> !item.hideLabel() && (item.icon() != null || item.h() >= 4 && item.w() >= 8);
-            default -> false;
-        };
     }
 
     private void box(float x, float y, float w, float h, int edge, int fill) {
