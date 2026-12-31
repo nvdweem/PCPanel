@@ -12,6 +12,7 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -24,6 +25,7 @@ import lombok.extern.log4j.Log4j2;
  * whose {@code Origin} header names something other than this server. The port of an origin counts: a cookie
  * belongs to a host name whatever the port, and {@code SameSite} treats every port of a host as one site, so
  * the browser sends the UI's session cookie along with what a page of any other local web server asks for.
+ * On Linux a connection made by a program of another user is refused as well ({@link SameUserConnections}).
  */
 @Log4j2
 @ApplicationScoped
@@ -41,6 +43,8 @@ public class LocalHttpGuard {
     @ConfigProperty(name = "pcpanel.http.allowed-origin-ports")
     Optional<Set<Integer>> extraOriginPorts;
 
+    @Inject SameUserConnections sameUser;
+
     void register(@Observes Router router) {
         if (!enabled) {
             log.warn("pcpanel.http.local-only is disabled; the loopback Host/Origin guard is OFF");
@@ -55,7 +59,7 @@ public class LocalHttpGuard {
     private void guard(RoutingContext ctx) {
         var host = ctx.request().getHeader(HttpHeaders.HOST);
         var origin = ctx.request().getHeader(HttpHeaders.ORIGIN);
-        if (allowed(host, origin)) {
+        if (allowed(host, origin) && sameUser.allowed(ctx.request())) {
             ctx.next();
             return;
         }
