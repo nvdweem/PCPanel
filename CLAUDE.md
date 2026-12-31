@@ -294,6 +294,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     The app exposes the same registration as the **Start with Windows** switch
     (`platform/autostart/WindowsAutostart`, `GET`/`PUT /api/platform/autostart`, Settings → General;
     the welcome and update dialogs leave it out on Windows, where the installer asks): it reads the `HKCU\Run` value and the elevated task via `reg.exe`/`schtasks.exe`
+    (`/XML`, whose run level tells the elevated task from any other of that name, which counts for nothing here either)
     and writes the value through `powershell.exe -EncodedCommand` (the data carries quotes, which
     `ProcessBuilder` rejects as an argument on Windows) — no JNA, so nothing to register for the native
     image beyond the two DTOs. Supported only in an installed Windows build (the value points at the
