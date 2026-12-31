@@ -12,11 +12,12 @@ import { PcLogoComponent } from './pc-logo.component';
 import { analogPct, controlVisual, knobColor, ledScreenColor } from './device-visual.util';
 import { resolveVolGrad } from '../pcpanel/lighting-animation';
 import { ControlClick, ControlKind } from './control-click';
+import { labelGap, panelDesign, panelRows } from '../designs/panel-design';
 
 export type { ControlClick, ControlKind } from './control-click';
 
 interface KnobVM { index: number; label: string; pct: number; color: string; off: boolean; selected: boolean; chips: ChipVM[]; banks: BanksVM | null; anim: string; dur: string; bmin: number; }
-interface FaderVM { index: number; label: string; pct: number; colors: string[]; labelColor: string; off: boolean; selected: boolean; chips: ChipVM[]; banks: BanksVM | null; anim: string; dur: string; bmin: number; }
+interface FaderVM { index: number; position: number; label: string; pct: number; colors: string[]; labelColor: string; off: boolean; selected: boolean; chips: ChipVM[]; banks: BanksVM | null; anim: string; dur: string; bmin: number; }
 
 /** Whether a screen color (already through `ledScreenColor`) is dark enough to draw the control as unlit. */
 function nearBlack(hex: string): boolean {
@@ -28,7 +29,7 @@ function nearBlack(hex: string): boolean {
 
 /**
  * The on-screen device — the focal point of the editor. Renders the live
- * snapshot (knob positions, LED colors, animation) for Pro / Mini / RGB and
+ * snapshot (knob positions, LED colors, animation) on the model's design and
  * emits a {@link ControlClick} when a control is clicked or right-clicked.
  */
 @Component({
@@ -38,72 +39,57 @@ function nearBlack(hex: string): boolean {
   imports: [BankTagComponent, NgTemplateOutlet, PcKnobComponent, PcFaderComponent, PcLogoComponent],
   template: `
     @if (snap(); as s) {
-      <div class="chassis" [class.flat]="flat()">
-        <!-- PRO: 5 knobs (brick 2+3) + 4 sliders + logo -->
-        @if (isPro()) {
-          <div class="pro-knobs">
-            <div class="row top">
-              @for (k of knobs().slice(0, 2); track k.index) {
-                <ng-container [ngTemplateOutlet]="knobTpl" [ngTemplateOutletContext]="{ $implicit: k }"></ng-container>
-              }
-            </div>
-            <div class="row bottom">
-              @for (k of knobs().slice(2); track k.index) {
-                <ng-container [ngTemplateOutlet]="knobTpl" [ngTemplateOutletContext]="{ $implicit: k }"></ng-container>
-              }
-            </div>
-          </div>
-          <div class="sliders">
-            @for (f of faders(); track f.index) {
-              <div class="slot fader-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + f.label" [class.picked]="picks() ? vis('slider:' + $index) : f.selected"
-                   (click)="emit('slider', f.index, false, $event)" (contextmenu)="emit('slider', f.index, true, $event)"
-                   (keydown.enter)="emit('slider', f.index, false, $event)" (keydown.space)="emit('slider', f.index, false, $event); $event.preventDefault()">
-                <span class="s-label" [class.picked]="isPro() && vis('label:' + $index)"
-                      (click)="pickLabel($index, $event)" [style.color]="f.off ? 'var(--text-3)' : f.labelColor"
-                      [style.text-shadow]="f.off ? 'none' : '0 0 9px ' + f.labelColor + 'AA'">{{ f.label }}</span>
-                <pc-fader [value]="f.pct" [colors]="f.colors" [off]="f.off"
-                          [height]="faderHeight()" [animClass]="f.anim" [animDuration]="f.dur" [breathMin]="f.bmin"></pc-fader>
-                @if (showChips() && (f.chips.length || f.banks)) {
-                  <div class="chips">
-                    <pc-bank-tag [serial]="serial()" [index]="f.index"></pc-bank-tag>
-                    @for (c of f.chips; track $index) {
-                      <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.all + (c.more ? '\n' : ' · ') + 'from base layer — click to edit there' : c.all" (click)="chipClick(f.index, c, $event)">
-                        @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
-                        @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
-                        <span class="chip-txt">{{ c.label }}</span>@if (c.more) { <span class="chip-more">+{{ c.more }}</span> }
-                      </span>
+      <div class="chassis" [class.flat]="flat()" [style.width.px]="design().layout.width" [style.padding-bottom.px]="placed().below">
+        @for (row of placed().rows; track $index) {
+          <div class="row" [style.margin-top.px]="row.gap">
+            @for (p of row.places; track p.control.id) {
+              <div class="place" [style.margin-left.px]="p.gap" [style.width.px]="p.width">
+                @if (knobs().get(p.control.id); as k) {
+                  <ng-container [ngTemplateOutlet]="knobTpl" [ngTemplateOutletContext]="{ $implicit: k, control: p.control }"></ng-container>
+                } @else if (faders().get(p.control.id); as f) {
+                  <div class="slot fader-slot" [style.gap.px]="gapOf(p.control)" role="button" tabindex="0" [attr.aria-label]="'Configure ' + f.label" [class.picked]="picks() ? vis('slider:' + f.position) : f.selected"
+                       (click)="emit('slider', f.index, false, $event)" (contextmenu)="emit('slider', f.index, true, $event)"
+                       (keydown.enter)="emit('slider', f.index, false, $event)" (keydown.space)="emit('slider', f.index, false, $event); $event.preventDefault()">
+                    <span class="s-label" [style.line-height.px]="p.control.labelRect?.h" [class.picked]="vis('label:' + f.position)"
+                          (click)="pickLabel(f.position, $event)" [style.color]="f.off ? 'var(--text-3)' : f.labelColor"
+                          [style.text-shadow]="f.off ? 'none' : '0 0 9px ' + f.labelColor + 'AA'">{{ f.label }}</span>
+                    <pc-fader [value]="f.pct" [colors]="f.colors" [off]="f.off"
+                              [width]="p.control.rect.w" [height]="p.control.rect.h" [animClass]="f.anim" [animDuration]="f.dur" [breathMin]="f.bmin"></pc-fader>
+                    @if (showChips() && (f.chips.length || f.banks)) {
+                      <div class="chips">
+                        <pc-bank-tag [serial]="serial()" [index]="f.index"></pc-bank-tag>
+                        @for (c of f.chips; track $index) {
+                          <span class="chip" [class.base]="c.baseLayer" [attr.title]="c.baseLayer ? c.all + (c.more ? '\n' : ' · ') + 'from base layer — click to edit there' : c.all" (click)="chipClick(f.index, c, $event)">
+                            @if (c.tag) { <span class="chip-tag">{{ c.tag }}</span> }
+                            @if (c.icon) { <img class="chip-ico" [src]="c.icon" alt=""> }
+                            <span class="chip-txt">{{ c.label }}</span>@if (c.more) { <span class="chip-more">+{{ c.more }}</span> }
+                          </span>
+                        }
+                      </div>
                     }
+                  </div>
+                } @else if (p.control.kind === 'litLogo' && hasLogo()) {
+                  <div class="logo-wrap" role="button" tabindex="0" aria-label="Configure logo lighting" [class.picked]="picks() ? vis('logo') : selectedKind() === 'logo'"
+                       (click)="emit('logo', 0, false, $event)" (contextmenu)="emit('logo', 0, true, $event)"
+                       (keydown.enter)="emit('logo', 0, false, $event)" (keydown.space)="emit('logo', 0, false, $event); $event.preventDefault()">
+                    <pc-logo [width]="p.control.rect.w" [height]="p.control.rect.h" [color]="logo().color" [off]="logo().off" [animClass]="logo().anim"
+                             [animDuration]="logo().dur" [breathMin]="logo().bmin"></pc-logo>
                   </div>
                 }
               </div>
-            }
-          </div>
-          @if (hasLogo()) {
-            <div class="logo-wrap" role="button" tabindex="0" aria-label="Configure logo lighting" [class.picked]="picks() ? vis('logo') : selectedKind() === 'logo'"
-                 (click)="emit('logo', 0, false, $event)" (contextmenu)="emit('logo', 0, true, $event)"
-                 (keydown.enter)="emit('logo', 0, false, $event)" (keydown.space)="emit('logo', 0, false, $event); $event.preventDefault()">
-              <pc-logo [color]="logo().color" [off]="logo().off" [animClass]="logo().anim"
-                       [animDuration]="logo().dur" [breathMin]="logo().bmin"></pc-logo>
-            </div>
-          }
-        } @else {
-          <!-- MINI / RGB: 4 knobs in a row -->
-          <div class="row mini-row">
-            @for (k of knobs(); track k.index) {
-              <ng-container [ngTemplateOutlet]="knobTpl" [ngTemplateOutletContext]="{ $implicit: k }"></ng-container>
             }
           </div>
         }
       </div>
     }
 
-    <ng-template #knobTpl let-k>
-      <div class="slot knob-slot" role="button" tabindex="0" [attr.aria-label]="'Configure ' + k.label" [class.picked]="picks() ? vis('knob:' + k.index) : k.selected"
+    <ng-template #knobTpl let-k let-control="control">
+      <div class="slot knob-slot" [style.gap.px]="gapOf(control)" role="button" tabindex="0" [attr.aria-label]="'Configure ' + k.label" [class.picked]="picks() ? vis('knob:' + k.index) : k.selected"
            (click)="emit('dial', k.index, false, $event)" (contextmenu)="emit('dial', k.index, true, $event)"
            (keydown.enter)="emit('dial', k.index, false, $event)" (keydown.space)="emit('dial', k.index, false, $event); $event.preventDefault()">
-        <pc-knob [value]="k.pct" [color]="k.color" [off]="k.off" [size]="knobSize()"
+        <pc-knob [value]="k.pct" [color]="k.color" [off]="k.off" [size]="control.rect.w"
                  [animClass]="k.anim" [animDuration]="k.dur" [breathMin]="k.bmin"></pc-knob>
-        @if (showLabels()) { <span class="k-label">{{ k.label }}</span> }
+        @if (showLabels()) { <span class="k-label" [style.line-height.px]="control.labelRect?.h">{{ k.label }}</span> }
         @if (showChips() && (k.chips.length || k.banks)) {
           <div class="chips">
             <pc-bank-tag [serial]="serial()" [index]="k.index"></pc-bank-tag>
@@ -123,17 +109,15 @@ function nearBlack(hex: string): boolean {
     :host { display: inline-block; }
     .chassis {
       background: linear-gradient(180deg, #121419, #0C0D11); border: 1px solid var(--line);
-      border-radius: var(--r-chassis); padding: 30px 40px; box-shadow: var(--sh-chassis);
-      display: flex; flex-direction: column; align-items: center; gap: 24px;
+      border-radius: var(--r-chassis); box-shadow: var(--sh-chassis);
+      display: flex; flex-direction: column; box-sizing: content-box;
     }
     .chassis.flat { box-shadow: 0 18px 50px rgba(0,0,0,0.5); }
-    .pro-knobs { display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; }
     .row { display: flex; }
-    .row.top { justify-content: space-evenly; width: 100%; }
-    .row.bottom { justify-content: space-between; width: 100%; }
-    .row.mini-row { gap: 24px; }
-    .sliders { display: flex; justify-content: center; gap: 30px; }
-    .slot { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; outline: none; border-radius: 10px; }
+    .place { flex: none; display: flex; flex-direction: column; align-items: center; }
+    /* As high as its row, so that the room under a control is that control's to click on. */
+    .place .slot { flex: 1 0 auto; }
+    .slot { display: flex; flex-direction: column; align-items: center; cursor: pointer; outline: none; border-radius: 10px; }
     .slot:focus-visible, .logo-wrap:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-border-2); }
     .logo-wrap { outline: none; border-radius: 10px; }
     /* Picking a control (the control page's rail): the selected one is boxed, the others outlined on hover. */
@@ -159,7 +143,7 @@ function nearBlack(hex: string): boolean {
     /* Picking the visualizer's lights: a slider's label is a light of its own, boxed like a control. */
     :host(.picking) .s-label { border-radius: 4px; padding: 1px 4px; margin: -1px -4px; }
     :host(.picking) .s-label.picked { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-tint); }
-    .fader-slot { gap: 9px; width: 65px; }
+    .fader-slot { width: 100%; }
     .k-label, .s-label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.04em; color: #8A909B; }
     /* Zero width so a wide chip overflows symmetrically into the inter-control gaps
        instead of widening the slot (and the whole chassis); height is still reserved. */
@@ -193,8 +177,6 @@ export class PcDeviceComponent {
   readonly showLabels = input<boolean>(true);
   readonly showChips = input<boolean>(false);
   readonly flat = input<boolean>(false);
-  readonly knobSize = input<number>(56);
-  readonly faderHeight = input<number>(128);
   readonly selectedKind = input<ControlKind | null>(null);
   readonly selectedIndex = input<number>(-1);
 
@@ -208,9 +190,11 @@ export class PcDeviceComponent {
 
   readonly snap = this.state.snapshotFor(this.serial);
   private readonly caps = this.capsService.forSerial(this.serial);
-  /** "Pro layout" (has sliders + logo) — derived from the descriptor, not the enum.
-   *  The debug device-type override flows through the capabilities descriptor. */
-  readonly isPro = this.caps.isProLayout;
+  /** What it looks like. The debug device-type override comes through the descriptor. */
+  readonly design = computed(() => panelDesign(this.caps.descriptor()?.deviceKindId));
+  readonly placed = computed(() => panelRows(this.design()));
+  readonly gapOf = labelGap;
+  readonly knobSize = computed(() => this.design().controls.find(c => c.kind === 'litKnob')?.rect.w ?? 0);
   readonly hasLogo = this.caps.hasLogo;
 
   private readonly config = computed<LightingConfig | null>(() => this.snap()?.lightingConfig ?? null);
@@ -234,13 +218,15 @@ export class PcDeviceComponent {
     return chip ? [chip] : [];
   }
 
-  readonly knobs = computed<KnobVM[]>(() => {
+  /** The knobs by their id in the design. */
+  readonly knobs = computed<Map<string, KnobVM>>(() => {
     const s = this.snap();
-    if (!s) return [];
+    const out = new Map<string, KnobVM>();
+    if (!s) return out;
+    const parts = this.design().controls.filter(c => c.kind === 'litKnob');
     const total = this.caps.knobCount();
     const cfg = this.config();
-    const out: KnobVM[] = [];
-    for (let i = 0; i < total; i++) {
+    for (let i = 0; i < Math.min(total, parts.length); i++) {
       const pct = analogPct(s.analogValues?.[i]);
       // A volume-gradient knob's color is a $VOLGRAD! token resolved against the live value here;
       // a plain color (static / mute-override) passes through unchanged. No light color leaves it empty, so
@@ -250,8 +236,8 @@ export class PcDeviceComponent {
       const vis = controlVisual(color || undefined, cfg, '#2A2E37');
       const off = nearBlack(vis.fill);
       const selected = this.selectedKind() === 'dial' && this.selectedIndex() === i;
-      out.push({
-        index: i, label: `K${i + 1}`, pct,
+      out.set(parts[i].id, {
+        index: i, label: parts[i].label, pct,
         color: vis.fill, off, selected,
         chips: this.knobChips(i), banks: controlBanks(s, i),
         anim: vis.animClass, dur: vis.animDuration, bmin: vis.breathMin,
@@ -260,13 +246,15 @@ export class PcDeviceComponent {
     return out;
   });
 
-  readonly faders = computed<FaderVM[]>(() => {
+  /** The sliders by their id in the design. */
+  readonly faders = computed<Map<string, FaderVM>>(() => {
     const s = this.snap();
     const sliders = this.caps.sliders();
-    if (!s || !sliders.length) return [];
+    const out = new Map<string, FaderVM>();
+    if (!s) return out;
+    const parts = this.design().controls.filter(c => c.kind === 'litSlider');
     const cfg = this.config();
-    const out: FaderVM[] = [];
-    for (let j = 0; j < sliders.length; j++) {
+    for (let j = 0; j < Math.min(sliders.length, parts.length); j++) {
       const analogIdx = sliders[j].index;
       const segs = (s.sliderColors?.[j] ?? []).map(c => controlVisual(c, cfg, '#2A2E37').fill);
       const first = segs[0] ?? '#2A2E37';
@@ -274,8 +262,8 @@ export class PcDeviceComponent {
       const label = s.sliderLabelColors?.[j];
       const labelColor = label ? ledScreenColor(label) : first;
       const off = segs.every(nearBlack);
-      out.push({
-        banks: controlBanks(s, analogIdx), index: analogIdx, label: `S${j + 1}`, pct: analogPct(s.analogValues?.[analogIdx]),
+      out.set(parts[j].id, {
+        banks: controlBanks(s, analogIdx), index: analogIdx, position: j, label: parts[j].label, pct: analogPct(s.analogValues?.[analogIdx]),
         colors: segs.length ? segs : ['#2A2E37'], labelColor,
         off, selected: this.selectedKind() === 'slider' && this.selectedIndex() === analogIdx,
         chips: this.faderChips(analogIdx),
@@ -299,7 +287,7 @@ export class PcDeviceComponent {
 
   /** A slider's label is a light of its own while picking; otherwise a click on it opens the slider. */
   pickLabel(index: number, event: Event): void {
-    if (!this.picks() || !this.isPro()) return;
+    if (!this.picks()) return;
     event.stopPropagation();
     this.toggle.emit('label:' + index);
   }
@@ -309,7 +297,7 @@ export class PcDeviceComponent {
     if (this.picks()) {
       // the picks number sliders by position, the drawing by analog index
       this.toggle.emit(kind === 'dial' ? 'knob:' + index
-        : kind === 'slider' ? 'slider:' + this.faders().findIndex(f => f.index === index) : 'logo');
+        : kind === 'slider' ? 'slider:' + this.caps.sliderNumber(index) : 'logo');
       return;
     }
     this.controlClick.emit({ kind, index, contextClicked, event });

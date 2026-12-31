@@ -6,6 +6,7 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.device.descriptor.DeviceLayout;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.pcpanel.PanelDesign;
 import com.getpcpanel.util.image.ArgbImage;
 
 /**
@@ -16,10 +17,11 @@ import com.getpcpanel.util.image.ArgbImage;
  * @param rows     the controls as they sit on the device, row by row
  * @param layout   where the controls are on a device drawn from a template, whose items they name; else null
  * @param template what that device is drawn from; null without a layout
+ * @param design   what a PCPanel looks like, with its knobs, then its sliders, in the order of the rows; null for any other device
  * @param logo     the light in the device's logo, or null without one
  */
 public record ControlMap(String title, String subtitle, List<List<Control>> rows, @Nullable DeviceLayout layout,
-                         @Nullable MidiTemplate template, @Nullable Logo logo) {
+                         @Nullable MidiTemplate template, @Nullable PanelDesign design, @Nullable Logo logo) {
     enum Kind {
         KNOB, SLIDER, BUTTON
     }

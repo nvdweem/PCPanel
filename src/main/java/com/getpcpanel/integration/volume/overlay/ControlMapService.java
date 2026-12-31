@@ -28,6 +28,7 @@ import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.device.provider.pcpanel.PanelDesign;
 import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
@@ -190,7 +191,8 @@ public class ControlMapService {
         var template = template(device.descriptor());
         var layout = template == null ? null : device.descriptor().layout();
         var rows = layout == null ? rows(device, profile) : List.of(placed(device, profile, layout));
-        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout, template, logo(device));
+        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout, template,
+                PanelDesign.of(device.descriptor().deviceKindId()), logo(device));
     }
 
     @Nullable
@@ -225,13 +227,7 @@ public class ControlMapService {
         var turned = StreamEx.of(device.descriptor().analogInputs()).filter(AnalogInputSpec::hasButton).map(AnalogInputSpec::index).toSet();
         var buttons = StreamEx.of(device.descriptor().digitalInputs()).filter(b -> !turned.contains(b.index()))
                               .map(b -> control(device, profile, Kind.BUTTON, b.index(), b.label(), true, null)).toList();
-        var rows = new ArrayList<List<Control>>();
-        if (knobs.size() == ROW && !sliders.isEmpty()) { // a PCPanel Pro has two knobs above three
-            rows.add(knobs.subList(0, 2));
-            rows.add(knobs.subList(2, ROW));
-        } else {
-            rows.addAll(StreamEx.ofSubLists(knobs, ROW).toList());
-        }
+        var rows = new ArrayList<>(StreamEx.ofSubLists(knobs, ROW).toList());
         rows.addAll(StreamEx.ofSubLists(sliders, Integer.MAX_VALUE).toList());
         rows.addAll(StreamEx.ofSubLists(buttons, ROW + 1).toList());
         return rows;

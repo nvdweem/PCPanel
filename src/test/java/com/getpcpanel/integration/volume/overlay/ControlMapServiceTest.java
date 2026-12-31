@@ -88,7 +88,7 @@ class ControlMapServiceTest {
     @Test
     void aProIsLaidOutAsItIs() {
         var map = sut.of(SERIAL);
-        assertEquals(List.of(2, 3, 4), map.rows().stream().map(List::size).toList());
+        assertEquals(List.of(5, 4), map.rows().stream().map(List::size).toList());
         assertEquals("Desk", map.title());
         assertEquals("Main", map.subtitle());
     }

@@ -603,6 +603,13 @@ paths (lighting, `OutputInterpreter.sendInit`) against `deviceType() == null`. `
 `PcDeviceComponent` for PCPanel, else `GenericDeviceComponent`). Full design + per-phase status:
 `docs/device-layer-generalization-plan.md`.
 
+**PCPanel designs (`webui/src/app/devices/designs/*.json`):** what a PCPanel Pro and a Mini (the RGB has the Mini's) look like: the size of the
+case and where each knob, slider, name and the logo is, laid out as a MIDI template's `layout` and `controls`, with control kinds of its own
+(`litKnob`, `litSlider`, `litLogo`) that the template editor doesn't offer. These files are the only place that says so: Home reads them through
+`panel-design.ts`, and the overlay through `PanelDesign`, for which `pom.xml` puts them in the app as `device-designs/`. They are no
+`DeviceDescriptor.layout`, which everywhere means a device made from a MIDI template. How a knob, slider or logo is painted is in each of the two
+drawings (`pc-knob`, `pc-fader`, `pc-logo`; `ControlMapRenderer`).
+
 **Command model (`commands/` = engine; `integration/*/command/` = the commands):** A user's
 per-dial/button configuration is a `Commands` (list of `Command` subclasses). `commands/` holds only the
 engine — `Command`, the `Dial/Button/DeviceAction` SPIs, `CommandDispatcher`, `DialValue`, the
@@ -1199,7 +1206,7 @@ GLib-based library for as long as the app runs, as `PangoText` does: JNA unloads
 GLib then hangs once it is loaded again. The
 settings preview and the font picker's list come from the same code. *Show what the controls do* (`CommandShowControls`) shows the whole device instead of a bar: `ControlMapService` tells what each control does now
 (`ControlMap`; `ActionTitle` words an action for the screen, so it never holds text an action types, copies or sends, and a new action whose label isn't a sentence of its own needs a
-case there), `ControlMapRenderer` draws it, each device as the UI does and never to a design of its own: a PCPanel with the sizes of `pc-device.component.ts` and its knob, fader and logo (keep the two in step), with a line from each control to what it does; a template device with `TemplatePicture`, the drawing agents get too, its controls in use outlined, with a list that goes by what is on the device: a control's name or icon, else a small drawing of it, never a name the device doesn't have on it. `LightReason` tells why a light has its color ("CPU load 63 %", "Muted"), read again every second while it shows. It fits the
+case there), `ControlMapRenderer` draws it, each device as the UI does and never to a design of its own: a PCPanel from its design (see *PCPanel designs*), with a line from each control to what it does; a template device with `TemplatePicture`, the drawing agents get too, its controls in use outlined, with a list that goes by what is on the device: a control's name or icon, else a small drawing of it, never a name the device doesn't have on it. `LightReason` tells why a light has its color ("CPU load 63 %", "Muted"), read again every second while it shows. It fits the
 free part of the screen a surface passes to `OverlayFrame.picture`, always goes in the middle, and stays in the presenter until its time is up, the next press or the button's release:
 a control's bar shows over it for a moment. It is `pictureOnly`, which Plasma's display can't take. Notifications are no surface: they can't be relied on to
 replace each other in place, so a turn of a knob could show one per step.

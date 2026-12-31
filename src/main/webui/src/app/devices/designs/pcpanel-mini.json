@@ -1,0 +1,11 @@
+{
+  "id": "pcpanel-mini",
+  "name": "PCPanel Mini",
+  "layout": { "width": 376, "height": 135 },
+  "controls": [
+    { "id": "knob0", "kind": "litKnob", "label": "K1", "rect": { "x": 40, "y": 30, "w": 56, "h": 56 }, "labelRect": { "x": 40, "y": 92, "w": 56, "h": 13 } },
+    { "id": "knob1", "kind": "litKnob", "label": "K2", "rect": { "x": 120, "y": 30, "w": 56, "h": 56 }, "labelRect": { "x": 120, "y": 92, "w": 56, "h": 13 } },
+    { "id": "knob2", "kind": "litKnob", "label": "K3", "rect": { "x": 200, "y": 30, "w": 56, "h": 56 }, "labelRect": { "x": 200, "y": 92, "w": 56, "h": 13 } },
+    { "id": "knob3", "kind": "litKnob", "label": "K4", "rect": { "x": 280, "y": 30, "w": 56, "h": 56 }, "labelRect": { "x": 280, "y": 92, "w": 56, "h": 13 } }
+  ]
+}

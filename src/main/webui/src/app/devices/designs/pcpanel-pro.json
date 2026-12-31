@@ -1,0 +1,17 @@
+{
+  "id": "pcpanel-pro",
+  "name": "PCPanel Pro",
+  "layout": { "width": 430, "height": 478 },
+  "controls": [
+    { "id": "knob0", "kind": "litKnob", "label": "K1", "rect": { "x": 119.33, "y": 30, "w": 56, "h": 56 }, "labelRect": { "x": 119.33, "y": 92, "w": 56, "h": 13 } },
+    { "id": "knob1", "kind": "litKnob", "label": "K2", "rect": { "x": 254.67, "y": 30, "w": 56, "h": 56 }, "labelRect": { "x": 254.67, "y": 92, "w": 56, "h": 13 } },
+    { "id": "knob2", "kind": "litKnob", "label": "K3", "rect": { "x": 40, "y": 127, "w": 56, "h": 56 }, "labelRect": { "x": 40, "y": 189, "w": 56, "h": 13 } },
+    { "id": "knob3", "kind": "litKnob", "label": "K4", "rect": { "x": 187, "y": 127, "w": 56, "h": 56 }, "labelRect": { "x": 187, "y": 189, "w": 56, "h": 13 } },
+    { "id": "knob4", "kind": "litKnob", "label": "K5", "rect": { "x": 334, "y": 127, "w": 56, "h": 56 }, "labelRect": { "x": 334, "y": 189, "w": 56, "h": 13 } },
+    { "id": "slider0", "kind": "litSlider", "label": "S1", "rect": { "x": 56.5, "y": 248, "w": 32, "h": 128 }, "labelRect": { "x": 40, "y": 226, "w": 65, "h": 13 } },
+    { "id": "slider1", "kind": "litSlider", "label": "S2", "rect": { "x": 151.5, "y": 248, "w": 32, "h": 128 }, "labelRect": { "x": 135, "y": 226, "w": 65, "h": 13 } },
+    { "id": "slider2", "kind": "litSlider", "label": "S3", "rect": { "x": 246.5, "y": 248, "w": 32, "h": 128 }, "labelRect": { "x": 230, "y": 226, "w": 65, "h": 13 } },
+    { "id": "slider3", "kind": "litSlider", "label": "S4", "rect": { "x": 341.5, "y": 248, "w": 32, "h": 128 }, "labelRect": { "x": 325, "y": 226, "w": 65, "h": 13 } },
+    { "id": "logo", "kind": "litLogo", "label": "Logo", "rect": { "x": 185, "y": 400, "w": 60, "h": 48 } }
+  ]
+}

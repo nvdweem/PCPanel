@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.device.descriptor.DeviceLayout;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.pcpanel.PanelDesign;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Line;
@@ -43,14 +44,14 @@ class ControlMapRendererTest {
                 List.of(control(Kind.SLIDER, "#36C5F0", 0.8f, "", "Headphones"),
                         control(Kind.SLIDER, "#36C5F0", 0.3f, "", "Game"),
                         showing("GPU load 91 %", control(Kind.SLIDER, "#FF6A3D", 0.1f, "", "Microphone")),
-                        control(Kind.SLIDER, null, 0.5f))), null, null, LOGO);
+                        control(Kind.SLIDER, null, 0.5f))), null, null, PanelDesign.of("PCPANEL_PRO"), LOGO);
     }
 
     /** Every control with all it can do. */
     private static ControlMap full() {
         var knob = showing("CPU load 63 %", control(Kind.KNOB, "#36C5F0", 0.6f, "", "chrome, firefox +4", "Press", "Mute Discord · voice and Spotify", "Double", "Next track", "Hold", "Profile Streaming"));
         var slider = showing("GPU load 91 %", control(Kind.SLIDER, "#2ECC71", 0.6f, "", "chrome, firefox +4"));
-        return new ControlMap("PCPanel Pro in full use", "Gaming", List.of(List.of(knob, knob), List.of(knob, knob, knob), List.of(slider, slider, slider, slider)), null, null, LOGO);
+        return new ControlMap("PCPanel Pro in full use", "Gaming", List.of(List.of(knob, knob), List.of(knob, knob, knob), List.of(slider, slider, slider, slider)), null, null, PanelDesign.of("PCPANEL_PRO"), LOGO);
     }
 
     private static ControlMap mini() {
@@ -58,11 +59,11 @@ class ControlMapRendererTest {
                 control(Kind.KNOB, "#36C5F0", 0.7f, "", "Spotify", "Press", "Play / pause", "Hold", "Next track"),
                 showing("Muted", control(Kind.KNOB, "#FF3B30", 0.4f, "", "Discord · voice", "Press", "Mute yourself")),
                 control(Kind.KNOB, null, 0.2f),
-                control(Kind.KNOB, "#2ECC71", 0.5f, "Press", "Show what the controls do"))), null, null, null);
+                control(Kind.KNOB, "#2ECC71", 0.5f, "Press", "Show what the controls do"))), null, null, PanelDesign.of("PCPANEL_MINI"), null);
     }
 
     private static ControlMap deej() {
-        return new ControlMap("deej", "Main", List.of(IntStream.range(0, 6).mapToObj(i -> control(Kind.SLIDER, null, i / 6f, "", i == 2 ? "chrome, firefox +4" : "Spotify")).toList()), null, null, null);
+        return new ControlMap("deej", "Main", List.of(IntStream.range(0, 6).mapToObj(i -> control(Kind.SLIDER, null, i / 6f, "", i == 2 ? "chrome, firefox +4" : "Spotify")).toList()), null, null, null, null);
     }
 
     private static ControlMap drawn(double width, double height, int used) {
@@ -77,7 +78,7 @@ class ControlMapRendererTest {
         }).toList();
         var shown = items.stream().limit(used).map(item -> new Control(Kind.BUTTON, item.label(), null, List.of(), -1, null,
                 List.of(new Line("", "Mute Discord · voice"), new Line("Hold", "Profile Streaming")), null, item)).toList();
-        return new ControlMap("Controller", "Main", List.of(shown), new DeviceLayout(width, height, items), template, null);
+        return new ControlMap("Controller", "Main", List.of(shown), new DeviceLayout(width, height, items), template, null, null);
     }
 
     private static int[] draw(String name, ControlMap map, int width, int height) throws IOException {

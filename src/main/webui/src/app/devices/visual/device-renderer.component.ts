@@ -19,7 +19,6 @@ import { ControlClick } from './control-click';
   template: `
     @if (isPcPanel()) {
       <pc-device [serial]="serial()" [showLabels]="showLabels()" [showChips]="showChips()" [flat]="flat()"
-                 [knobSize]="knobSize()" [faderHeight]="faderHeight()"
                  [selectedKind]="selectedKind()" [selectedIndex]="selectedIndex()"
                  [picks]="picks()" (toggle)="toggle.emit($event)"
                  (controlClick)="controlClick.emit($event)"></pc-device>
