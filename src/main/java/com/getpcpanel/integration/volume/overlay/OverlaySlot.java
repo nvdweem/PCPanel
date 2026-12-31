@@ -40,6 +40,12 @@ enum OverlaySlot {
         return pick(setting, slot == null ? null : slot.name, KnobSetting::getOverlayName);
     }
 
+    /** The slot's own name; null without one. */
+    @Nullable
+    static String ownName(@Nullable KnobSetting setting, OverlaySlot slot) {
+        return setting == null ? null : slot.name.apply(setting);
+    }
+
     /** Whether the button slot has a name of its own, which shows the overlay for every press of it. */
     static boolean hasOwnName(@Nullable KnobSetting setting, @Nullable OverlaySlot slot) {
         return setting != null && slot != null && slot != TURN && StringUtils.isNotBlank(slot.name.apply(setting));

@@ -53,6 +53,9 @@ class KdeOsdSurface implements OverlaySurface {
 
     @Override
     public boolean show(OverlayFrame frame) {
+        if (frame.pictureOnly()) {
+            return false;
+        }
         var content = frame.content();
         try {
             if (content.position() >= 0) {

@@ -312,7 +312,7 @@ class OverlayRenderer {
         return x + size / 2f + Math.max(0, barWidth - size) * (percent / 100f);
     }
 
-    private static String ellipsize(Canvas fm, String text, int maxWidth) {
+    static String ellipsize(Canvas fm, String text, int maxWidth) {
         if (fm.stringWidth(text) <= maxWidth) {
             return text;
         }

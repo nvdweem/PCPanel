@@ -1197,7 +1197,11 @@ macOS native tests workflow) shows the real overlay on a Mac's desktop and looks
 `PaintedCanvas` elsewhere (plain Java, `Painter`; text from Pango through `util/pango/PangoText` on Linux and from CoreText through `util/coretext/CoreText` on macOS); `SystemCanvas` picks. Hold a
 GLib-based library for as long as the app runs, as `PangoText` does: JNA unloads one whose `NativeLibrary` nobody holds, and
 GLib then hangs once it is loaded again. The
-settings preview and the font picker's list come from the same code. Notifications are no surface: they can't be relied on to
+settings preview and the font picker's list come from the same code. *Show what the controls do* (`CommandShowControls`) shows the whole device instead of a bar: `ControlMapService` tells what each control does now
+(`ControlMap`; `ActionTitle` words an action for the screen, so it never holds text an action types, copies or sends, and a new action whose label isn't a sentence of its own needs a
+case there), `ControlMapRenderer` draws it, large controls with their actions under them, a template device as its numbered picture with a list. It fits the
+free part of the screen a surface passes to `OverlayFrame.picture`, always goes in the middle, and stays in the presenter until its time is up, the next press or the button's release:
+a control's bar shows over it for a moment. It is `pictureOnly`, which Plasma's display can't take. Notifications are no surface: they can't be relied on to
 replace each other in place, so a turn of a knob could show one per step.
 `util/tray/` is the system tray (Wayland uses the D-Bus StatusNotifierItem protocol via dbus-java).
 On macOS it is the menu bar icon (`util/tray/mac/`): AppKit (`NSStatusItem`) over JNA, its own Objective-C

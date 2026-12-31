@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import com.getpcpanel.util.image.ArgbImage;
+import java.time.Duration;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -15,6 +16,7 @@ import com.getpcpanel.commands.IconService;
 import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.commands.TakeoverPendingEvent;
 import com.getpcpanel.commands.command.ButtonAction;
+import com.getpcpanel.integration.device.command.CommandShowControls;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDeviceToggle;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
@@ -72,6 +74,26 @@ public class Overlay {
         showDebounced(value, value, () -> CommandAndIcon.DEFAULT, x -> true);
     }
 
+    /**
+     * Shows what a device's controls do, for {@code visible} or until {@link #hideMap}. A button asks for it, so it doesn't
+     * take the overlay to be switched on.
+     */
+    void showMap(ControlMap map, @Nullable Duration visible) {
+        overlay.showMap(map, visible);
+    }
+
+    void updateMap(ControlMap map) {
+        overlay.updateMap(map);
+    }
+
+    void hideMap() {
+        overlay.hideMap();
+    }
+
+    boolean isMapShowing() {
+        return overlay.isMapShowing();
+    }
+
     /** Whether PCPanel can draw the overlay here, in the look and place of the settings. */
     public boolean canDraw() {
         return overlay.canDraw();
@@ -89,6 +111,9 @@ public class Overlay {
     public void handleControl(@Observes PCPanelControlEvent event) {
         if (event.initial()) {
             return;
+        }
+        if (event.cmd() != null && StreamEx.of(event.cmd().getCommands()).anyMatch(c -> c instanceof CommandShowControls)) {
+            return; // what it shows says enough
         }
         // The overlay is purely cosmetic, but this observer runs synchronously on the same event
         // notification as CommandDispatcher (the bean that actually performs the volume/mute/etc. action),
@@ -306,20 +331,26 @@ public class Overlay {
         if (!save.get().isOverlayBarFollowsLight() || event.source() != PCPanelControlEvent.Source.DIAL) {
             return null;
         }
-        var device = deviceHolder.getDevice(event.serialNum()).orElse(null);
+        return lightColor(event.serialNum(), event.knob());
+    }
+
+    /** The color of a dial's or slider's light (CSS), or null when it is off or has no single one. */
+    @Nullable
+    String lightColor(String serial, int index) {
+        var device = deviceHolder.getDevice(serial).orElse(null);
         if (device == null || device.lightingConfig() == null) {
             return null;
         }
-        var spec = StreamEx.of(device.descriptor().analogInputs()).findFirst(a -> a.index() == event.knob()).orElse(null);
+        var spec = StreamEx.of(device.descriptor().analogInputs()).findFirst(a -> a.index() == index).orElse(null);
         if (spec == null) {
             return null;
         }
         var lighting = device.lightingConfig();
         // The lighting config arrays are indexed per-kind (knob 0.., slider 0..), not by the combined index.
-        var ordinal = analogOrdinal(device, event.knob(), spec.kind());
+        var ordinal = analogOrdinal(device, index, spec.kind());
         return spec.kind() == AnalogKind.SLIDER
-                ? sliderLight(event.serialNum(), lighting, ordinal)
-                : knobLight(event.serialNum(), lighting, event.knob(), ordinal);
+                ? sliderLight(serial, lighting, ordinal)
+                : knobLight(serial, lighting, index, ordinal);
     }
 
     /** Position of {@code combinedIndex} among analog inputs of the same {@code kind} (its config-array index). */

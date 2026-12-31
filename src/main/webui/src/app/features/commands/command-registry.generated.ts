@@ -24,6 +24,7 @@ export const GENERATED_COMMANDS: GeneratedCommand[] = [
   { type: 'com.getpcpanel.commands.command.CommandVoiceMeeterBasic', label: 'Voicemeeter — strip or bus', category: 'integration', kinds: ['dial'], integration: 'voicemeeter', icon: 'sliders' },
   { type: 'com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton', label: 'Voicemeeter — strip or bus button', category: 'integration', kinds: ['button'], integration: 'voicemeeter', icon: 'sliders' },
   { type: 'device.brightness', label: 'Brightness', category: 'system', kinds: ['dial'], icon: 'sun', legacy: 'com.getpcpanel.commands.command.CommandBrightness' },
+  { type: 'device.show-controls', label: 'Show what the controls do', category: 'system', kinds: ['button'], icon: 'grid' },
   { type: 'dial.set-value', label: 'Run dial actions at a level', category: 'system', kinds: ['button', 'dial'], icon: 'gauge' },
   { type: 'discord.join-voice', label: 'Discord — join voice', category: 'integration', kinds: ['button'], integration: 'discord', icon: 'phone', legacy: 'com.getpcpanel.discord.command.CommandDiscordJoinVoice' },
   { type: 'discord.leave-voice', label: 'Discord — leave voice', category: 'integration', kinds: ['button'], integration: 'discord', icon: 'phone-off', legacy: 'com.getpcpanel.discord.command.CommandDiscordLeaveVoice' },

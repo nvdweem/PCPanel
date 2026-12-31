@@ -51,7 +51,7 @@ class MacOverlaySurface implements OverlaySurface {
         if (on == null) {
             return false;
         }
-        var picture = frame.picture(on.scale);
+        var picture = frame.picture(on.scale, on.free.width(), on.free.height());
         var at = frame.place().in(on.free, picture.width(), picture.height());
         var image = image(picture.premultiplied(), picture.pixelWidth(), picture.pixelHeight());
         try {

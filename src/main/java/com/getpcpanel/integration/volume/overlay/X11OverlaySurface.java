@@ -56,8 +56,9 @@ class X11OverlaySurface implements OverlaySurface {
         var monitors = client.monitors(); // asked each time: a monitor can come and go
         var monitor = monitors.stream().filter(X11Monitor::primary).findFirst().orElse(monitors.getFirst());
         var scale = client.scale(); // X measures in the screen's pixels, whatever scaling the desktop has
-        var picture = frame.picture(scale);
-        var at = frame.place().scaled(scale).in(freeOfPanels(monitor), picture.pixelWidth(), picture.pixelHeight());
+        var free = freeOfPanels(monitor);
+        var picture = frame.picture(scale, Math.round(free.width() / scale), Math.round(free.height() / scale));
+        var at = frame.place().scaled(scale).in(free, picture.pixelWidth(), picture.pixelHeight());
         window.show(picture.premultiplied(), at.width(), at.height(), at.x(), at.y());
         return true;
     }

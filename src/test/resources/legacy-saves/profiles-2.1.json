@@ -387,8 +387,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -776,8 +776,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -996,7 +996,7 @@
             "commands" : [ {
               "_type" : "program.end-program",
               "specific" : true,
-              "name" : "name-136"
+              "apps" : [ "name-136" ]
             } ],
             "type" : "allAtOnce"
           },
@@ -1052,7 +1052,9 @@
               "shortcut" : "shortcut-147",
               "focusApp" : null,
               "focusIfRunning" : false,
-              "minimizeIfFocused" : false
+              "minimizeIfFocused" : false,
+              "leaveIfRunning" : false,
+              "program" : null
             } ],
             "type" : "allAtOnce"
           },
@@ -1176,7 +1178,7 @@
             "commands" : [ {
               "_type" : "program.end-program",
               "specific" : true,
-              "name" : "name-136"
+              "apps" : [ "name-136" ]
             }, {
               "_type" : "keyboard.keystroke",
               "type" : "KEY",
@@ -1324,64 +1326,72 @@
           },
           "35" : {
             "commands" : [ {
-              "_type" : "discord.select-user",
-              "control" : 1718,
-              "step" : "arg1-1719"
+              "_type" : "device.show-controls",
+              "whileHeld" : true,
+              "seconds" : 600
             } ],
             "type" : "allAtOnce"
           },
           "36" : {
             "commands" : [ {
-              "_type" : "discord.selected-user-mute",
-              "control" : 1720,
-              "muteType" : "toggle"
+              "_type" : "discord.select-user",
+              "control" : 1719,
+              "step" : "arg1-1720"
             } ],
             "type" : "allAtOnce"
           },
           "37" : {
             "commands" : [ {
-              "_type" : "display.off",
-              "displays" : [ "arg0-1732", "arg0-1733" ]
+              "_type" : "discord.selected-user-mute",
+              "control" : 1721,
+              "muteType" : "mute"
             } ],
             "type" : "allAtOnce"
           },
           "38" : {
             "commands" : [ {
-              "_type" : "profile.select-bank",
-              "bank" : "arg0-1734"
+              "_type" : "display.off",
+              "displays" : [ "arg0-1733", "arg0-1734" ]
             } ],
             "type" : "allAtOnce"
           },
           "39" : {
             "commands" : [ {
-              "_type" : "sonar.mute",
-              "channel" : "Chat",
-              "mix" : "both",
-              "muteType" : "mute"
+              "_type" : "profile.select-bank",
+              "bank" : "arg0-1735"
             } ],
             "type" : "allAtOnce"
           },
           "40" : {
             "commands" : [ {
-              "_type" : "streamdeck.action",
-              "actionId" : "arg0-1744",
-              "actionName" : "arg1-1745"
+              "_type" : "sonar.mute",
+              "channel" : "Mic",
+              "mix" : "monitoring",
+              "muteType" : "unmute"
             } ],
             "type" : "allAtOnce"
           },
           "41" : {
             "commands" : [ {
-              "_type" : "volume.app-output",
-              "processName" : [ "arg0-1746", "arg0-1747" ],
-              "device" : "arg1-1748"
+              "_type" : "streamdeck.action",
+              "actionId" : "arg0-1745",
+              "actionName" : "arg1-1746"
             } ],
             "type" : "allAtOnce"
           },
           "42" : {
             "commands" : [ {
+              "_type" : "volume.app-output",
+              "processName" : [ "arg0-1747", "arg0-1748" ],
+              "device" : "arg1-1749"
+            } ],
+            "type" : "allAtOnce"
+          },
+          "43" : {
+            "commands" : [ {
               "_type" : "volume.choose-app",
-              "control" : 1749,
-              "mode" : "replace",
+              "control" : 1750,
+              "mode" : "add",
               "step" : 50,
               "stepsPerRow" : 500,
               "pickup" : true,
@@ -1389,11 +1399,11 @@
             } ],
             "type" : "allAtOnce"
           },
-          "43" : {
+          "44" : {
             "commands" : [ {
               "_type" : "volume.focus-to-dial",
-              "control" : 1753,
-              "mode" : "add"
+              "control" : 1754,
+              "mode" : "remove"
             } ],
             "type" : "allAtOnce"
           }
@@ -1403,7 +1413,7 @@
             "commands" : [ {
               "_type" : "program.end-program",
               "specific" : true,
-              "name" : "name-136"
+              "apps" : [ "name-136" ]
             }, {
               "_type" : "keyboard.keystroke",
               "type" : "KEY",
@@ -1416,7 +1426,7 @@
             "commands" : [ {
               "_type" : "program.end-program",
               "specific" : true,
-              "name" : "name-136"
+              "apps" : [ "name-136" ]
             } ],
             "type" : "sequential"
           }
@@ -1426,7 +1436,7 @@
             "commands" : [ {
               "_type" : "program.end-program",
               "specific" : true,
-              "name" : "name-136"
+              "apps" : [ "name-136" ]
             } ],
             "type" : "allAtOnce"
           },
@@ -1434,7 +1444,7 @@
             "commands" : [ {
               "_type" : "program.end-program",
               "specific" : true,
-              "name" : "name-136"
+              "apps" : [ "name-136" ]
             }, {
               "_type" : "keyboard.keystroke",
               "type" : "KEY",
@@ -1520,6 +1530,7 @@
             "commands" : [ {
               "_type" : "volume.device",
               "deviceId" : "deviceId-193",
+              "unMuteOnVolumeChange" : true,
               "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
@@ -1528,7 +1539,6 @@
                 "step" : null,
                 "curve" : null
               },
-              "unMuteOnVolumeChange" : true,
               "invert" : true
             } ],
             "type" : "allAtOnce"
@@ -1554,6 +1564,7 @@
               "_type" : "volume.process",
               "processName" : [ "processName-201", "processName-202" ],
               "device" : "device-203",
+              "unMuteOnVolumeChange" : true,
               "muteAtZero" : false,
               "dialParams" : {
                 "invert" : true,
@@ -1562,7 +1573,6 @@
                 "step" : null,
                 "curve" : null
               },
-              "unMuteOnVolumeChange" : true,
               "invert" : true
             } ],
             "type" : "allAtOnce"
@@ -1826,10 +1836,10 @@
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1722,
-                "moveEnd" : 1723,
-                "step" : 1724,
-                "curve" : "curve-1725"
+                "moveStart" : 1723,
+                "moveEnd" : 1724,
+                "step" : 1725,
+                "curve" : "curve-1726"
               },
               "invert" : true
             } ],
@@ -1838,13 +1848,13 @@
           "23" : {
             "commands" : [ {
               "_type" : "display.brightness",
-              "displays" : [ "arg0-1726", "arg0-1727" ],
+              "displays" : [ "arg0-1727", "arg0-1728" ],
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1728,
-                "moveEnd" : 1729,
-                "step" : 1730,
-                "curve" : "curve-1731"
+                "moveStart" : 1729,
+                "moveEnd" : 1730,
+                "step" : 1731,
+                "curve" : "curve-1732"
               },
               "invert" : true
             } ],
@@ -1853,16 +1863,16 @@
           "24" : {
             "commands" : [ {
               "_type" : "sonar.volume",
-              "channel" : "Aux",
-              "mix" : "both",
+              "channel" : "Master",
+              "mix" : "monitoring",
               "unMuteOnVolumeChange" : true,
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1740,
-                "moveEnd" : 1741,
-                "step" : 1742,
-                "curve" : "curve-1743"
+                "moveStart" : 1741,
+                "moveEnd" : 1742,
+                "step" : 1743,
+                "curve" : "curve-1744"
               },
               "invert" : true
             } ],
@@ -2264,7 +2274,7 @@
                 "commands" : [ {
                   "_type" : "program.end-program",
                   "specific" : true,
-                  "name" : "name-136"
+                  "apps" : [ "name-136" ]
                 } ],
                 "type" : "allAtOnce"
               }
@@ -2310,7 +2320,7 @@
                 "commands" : [ {
                   "_type" : "program.end-program",
                   "specific" : true,
-                  "name" : "name-136"
+                  "apps" : [ "name-136" ]
                 } ],
                 "type" : "allAtOnce"
               }
@@ -2420,8 +2430,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -2910,8 +2920,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -3628,8 +3638,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -4017,8 +4027,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],

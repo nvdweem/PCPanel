@@ -634,6 +634,14 @@ const FIELD_DEFS: FieldDef_[] = [
     fields: [{ kind: 'displays', key: 'displays', use: 'brightness' }],
   },
   {
+    type: 'device.show-controls',
+    buildEmpty: () => ({ _type: 'device.show-controls', whileHeld: false, seconds: 10 }),
+    fields: [
+      { kind: 'toggle', key: 'whileHeld', label: 'Only while the button is held' },
+      { kind: 'number', key: 'seconds', label: 'Show for (seconds, 0 = until the next press)', min: 0, max: 600 },
+    ],
+  },
+  {
     type: 'webui.open',
     buildEmpty: () => ({ _type: 'webui.open' }),
     fields: [],

@@ -18,6 +18,7 @@ import com.getpcpanel.integration.analogbands.command.CommandAnalogBands;
 import com.getpcpanel.integration.analogbands.command.CommandChangeActions;
 import com.getpcpanel.integration.analogbands.command.CommandStepActions;
 import com.getpcpanel.integration.device.command.CommandBrightness;
+import com.getpcpanel.integration.device.command.CommandShowControls;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.program.command.CommandEndProgram;
 import com.getpcpanel.integration.output.command.CommandHttpRequest;
@@ -338,6 +339,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandObsSetSourceVolume.class,
         CommandProfile.class,
         CommandSelectBank.class,
+        CommandShowControls.class,
         CommandRun.class,
         CommandShortcut.class,
 

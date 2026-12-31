@@ -30,14 +30,26 @@ class OverlayPresenter {
     private final List<OverlaySurface> surfaces;
     private final long visibleNanos;
     private final AtomicReference<OverlayContent> next = new AtomicReference<>();
+    /** What shows until its time is up, with the content of a control over it for a moment; null for nothing. */
+    @Nullable private volatile StandingMap map;
+    /** Whether the map has to show at once, over content that is still there. */
+    private volatile boolean mapFirst;
     private volatile Save styles = new Save();
     @Nullable private Thread thread;
 
     // The presenter's thread only.
     private final OverlayRenderer renderer = new OverlayRenderer();
     @Nullable private OverlaySurface showing;
+    @Nullable private StandingMap showingMap;
     private long hideAt;
     private boolean failed;
+
+    /** @param until in {@link System#nanoTime()}; null for until it is hidden */
+    private record StandingMap(ControlMap controls, @Nullable Long until) {
+        boolean isOver() {
+            return until != null && System.nanoTime() - until >= 0;
+        }
+    }
 
     OverlayPresenter(List<OverlaySurface> surfaces) {
         this(surfaces, VISIBLE);
@@ -90,6 +102,36 @@ class OverlayPresenter {
         LockSupport.unpark(thread());
     }
 
+    /** Shows a device's controls, for {@code visible} or until {@link #hideMap}. */
+    void showMap(ControlMap controls, @Nullable Duration visible) {
+        if (surfaces.isEmpty()) {
+            return;
+        }
+        synchronized (this) {
+            next.set(null);
+            map = new StandingMap(controls, visible == null ? null : System.nanoTime() + visible.toNanos());
+            mapFirst = true;
+        }
+        LockSupport.unpark(thread());
+    }
+
+    /** Puts these controls in place of those that show, for as long as those would. */
+    synchronized void updateMap(ControlMap controls) {
+        var shown = map;
+        if (shown != null) {
+            map = new StandingMap(controls, shown.until);
+        }
+    }
+
+    synchronized void hideMap() {
+        map = null;
+    }
+
+    boolean isMapShowing() {
+        var shown = map;
+        return shown != null && !shown.isOver();
+    }
+
     private synchronized Thread thread() {
         if (thread == null) {
             thread = new Thread(this::run, "PCPanel Overlay");
@@ -105,11 +147,12 @@ class OverlayPresenter {
             if (content != null) {
                 present(content);
             }
+            showMap();
             if (showing == null) {
                 if (next.get() == null) {
                     LockSupport.park();
                 }
-            } else if (System.nanoTime() - hideAt >= 0) {
+            } else if (showingMap == null && System.nanoTime() - hideAt >= 0) {
                 hide();
             } else {
                 idle();
@@ -118,9 +161,55 @@ class OverlayPresenter {
         }
     }
 
+    /** Puts the map on the screen once nothing else shows, and takes it off when it is over. */
+    private void showMap() {
+        var due = map;
+        if (due != null && due.isOver()) {
+            synchronized (this) {
+                if (map == due) {
+                    map = null;
+                }
+            }
+            due = map;
+        }
+        if (due == null) {
+            mapFirst = false;
+            if (showingMap != null) {
+                hide();
+            }
+            return;
+        }
+        var busy = showing != null && showingMap == null && System.nanoTime() - hideAt < 0;
+        if (due == showingMap || busy && !mapFirst) {
+            return;
+        }
+        mapFirst = false;
+        var controls = due.controls;
+        var save = styles;
+        // in the middle, wherever the bar goes: it is large, and what the user looks at
+        present(new OverlayFrame(new OverlayContent(-1, null, controls.title(), null), new OverlayPlace(OverlayPosition.middleMiddle, 0),
+                (scale, width, height) -> ControlMapRenderer.draw(controls, save, scale, width, height), true));
+        if (showing == null) {
+            log.info("No way to show the device's controls on this desktop");
+            synchronized (this) {
+                if (map == due) {
+                    map = null;
+                }
+            }
+        } else {
+            showingMap = due;
+        }
+    }
+
     private void present(OverlayContent content) {
         var save = styles;
-        try (var frame = new OverlayFrame(content, new OverlayPlace(save.getOverlayPosition(), save.getOverlayPadding()), scale -> draw(content, save, scale))) {
+        present(new OverlayFrame(content, new OverlayPlace(save.getOverlayPosition(), save.getOverlayPadding()), (scale, width, height) -> draw(content, save, scale), false));
+    }
+
+    private void present(OverlayFrame shown) {
+        var save = styles;
+        try (var frame = shown) {
+            showingMap = null;
             var taker = surfaces(save).filter(surface -> takes(surface, frame)).findFirst().orElse(null);
             if (taker != showing) {
                 hide();
@@ -170,6 +259,7 @@ class OverlayPresenter {
                 failed(t);
             }
             showing = null;
+            showingMap = null;
         }
     }
 

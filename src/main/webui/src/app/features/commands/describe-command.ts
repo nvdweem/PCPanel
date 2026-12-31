@@ -217,6 +217,7 @@ const DESCRIBE: Record<string, Describe | null> = {
     }
   },
   'dial.set-value': (c, data) => { const n = nested(c['commands'], data); return n && `${n} at ${Math.round(c['value'] ?? 0)}%`; },
+  'device.show-controls': null,
   'webui.open': null,
   'device.brightness': null,
   'analogbands.ranges': c => { const n = (c['bands'] ?? []).length; return n ? `Stepped switch — ${n} position${n === 1 ? '' : 's'}` : ''; },

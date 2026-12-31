@@ -150,4 +150,40 @@ class OverlayPresenterTest {
         assertEquals(new Rect(228, 40, 1088, 738), X11OverlaySurface.without(taken, new X11Monitor("DP-1", 100, 40, 1280, 800, true)));
         assertEquals(new Rect(356, 40, 2176, 1476), X11OverlaySurface.without(taken, new X11Monitor("DP-1", 100, 40, 2560, 1600, true)));
     }
+
+    private static final ControlMap MAP = new ControlMap("map", "", List.of(), null);
+
+    @Test
+    void theMapComesBackAfterTheContentOfAControl() throws InterruptedException {
+        events.clear();
+        var presenter = new OverlayPresenter(List.of(new Surface("only")), Duration.ZERO);
+        presenter.showMap(MAP, null);
+        assertEquals("only shows map", nextEvent());
+        presenter.show(content("a"));
+        assertEquals("only shows a", nextEvent());
+        assertEquals("only shows map", nextEvent());
+        assertTrue(presenter.isMapShowing());
+
+        presenter.hideMap();
+        assertEquals("only hides", nextEvent());
+        assertFalse(presenter.isMapShowing());
+    }
+
+    @Test
+    void theMapGoesOnceItsTimeIsUp() throws InterruptedException {
+        events.clear();
+        new OverlayPresenter(List.of(new Surface("only")), Duration.ofDays(1)).showMap(MAP, Duration.ofMillis(50));
+        assertEquals("only shows map", nextEvent());
+        assertEquals("only hides", nextEvent());
+    }
+
+    @Test
+    void theMapShowsOverContentThatIsStillThere() throws InterruptedException {
+        events.clear();
+        var presenter = new OverlayPresenter(List.of(new Surface("only")), Duration.ofDays(1));
+        presenter.show(content("a"));
+        assertEquals("only shows a", nextEvent());
+        presenter.showMap(MAP, null);
+        assertEquals("only shows map", nextEvent());
+    }
 }

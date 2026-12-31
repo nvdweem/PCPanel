@@ -16,6 +16,7 @@ public class DeviceCommandModule implements CommandModule {
     @Override
     public List<Class<? extends Command>> commandTypes() {
         return List.of(
-                CommandBrightness.class);
+                CommandBrightness.class,
+                CommandShowControls.class);
     }
 }

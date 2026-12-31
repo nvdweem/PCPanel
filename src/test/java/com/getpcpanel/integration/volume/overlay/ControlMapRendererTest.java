@@ -1,0 +1,72 @@
+package com.getpcpanel.integration.volume.overlay;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.Test;
+
+import com.getpcpanel.device.descriptor.DeviceLayout;
+import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
+import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
+import com.getpcpanel.integration.volume.overlay.ControlMap.Line;
+import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.image.PngEncoder;
+
+/** The device with what its controls do fits the screen. The pictures are in {@code target/control-map}, to look at. */
+class ControlMapRendererTest {
+    private static Control control(Kind kind, String color, float level, String... lines) {
+        return new Control(kind, "", color, level, null, IntStream.range(0, lines.length / 2).mapToObj(i -> new Line(lines[2 * i], lines[2 * i + 1])).toList(), null);
+    }
+
+    private static ControlMap pro() {
+        return new ControlMap("PCPanel Pro", "Gaming  ·  Alice", List.of(
+                List.of(control(Kind.KNOB, "#36C5F0", 0.7f, "", "Spotify", "Press", "Play / pause", "Double", "Next track", "Hold", "Previous track"),
+                        control(Kind.KNOB, "#7A5CFF", 0.4f, "", "Discord · voice", "Press", "Discord — toggle mute self")),
+                List.of(control(Kind.KNOB, "#2ECC71", 1, "", "Focused app", "Press", "Mute focused app"),
+                        control(Kind.KNOB, null, 0.2f),
+                        control(Kind.KNOB, "#FF4D4D", 0.5f, "", "Brightness", "Press", "What the controls do")),
+                List.of(control(Kind.SLIDER, "#FFB020", 0.8f, "", "Headphones"),
+                        control(Kind.SLIDER, "#FFB020", 0.3f, "", "chrome, firefox, msedge, opera, vivaldi, brave"),
+                        control(Kind.SLIDER, "#FFB020", 0, "", "Mic"),
+                        control(Kind.SLIDER, null, 0.5f))), null);
+    }
+
+    private static ControlMap drawn(double width, double height, int used) {
+        var items = IntStream.range(0, 40).mapToObj(i -> new DeviceLayout.Item("c" + i, i == 0 ? "fader" : i < 5 ? "knob" : "button", i,
+                4 + i % 5 * (width - 8) / 5, 4 + i / 5 * (height - 8) / 8, (width - 8) / 5 - 4, (height - 8) / 8 - 4, null, "F" + i)).toList();
+        var controls = items.stream().limit(used).map(item -> new Control(Kind.BUTTON, item.label(), null, -1, null,
+                List.of(new Line("", "Mute Discord · voice"), new Line("Hold", "Profile Streaming")), item)).toList();
+        return new ControlMap("Controller", "Main", List.of(controls), new DeviceLayout(width, height, items));
+    }
+
+    private static int[] draw(String name, ControlMap map, int width, int height) throws IOException {
+        try (var canvas = ControlMapRenderer.draw(map, new Save(), 1, width, height)) {
+            var folder = Files.createDirectories(Path.of("target/control-map"));
+            Files.write(folder.resolve(name + ".png"), PngEncoder.encode(canvas.toImage()));
+            return new int[] { canvas.width(), canvas.height() };
+        }
+    }
+
+    @Test
+    void fitsTheScreen() throws IOException {
+        for (var map : List.of(pro(), drawn(200, 256, 40), drawn(400, 120, 40), drawn(200, 256, 0))) {
+            for (var screen : new int[][] { { 1920, 1040 }, { 1366, 720 }, { 800, 560 } }) {
+                var size = draw("fits-" + screen[0] + "-" + (map.layout() == null ? "cells" : (int) map.layout().width() + "-" + map.rows().getFirst().size()), map, screen[0], screen[1]);
+                assertTrue(size[0] <= screen[0] && size[1] <= screen[1], map.title() + " of " + size[0] + "x" + size[1] + " on " + screen[0] + "x" + screen[1]);
+            }
+        }
+    }
+
+    @Test
+    void growsWithATallScreen() throws IOException {
+        var usual = draw("usual", pro(), 1920, 1040);
+        var tall = draw("tall", pro(), 3840, 2160);
+        assertEquals(2, tall[1] / (double) usual[1], 0.1);
+    }
+}

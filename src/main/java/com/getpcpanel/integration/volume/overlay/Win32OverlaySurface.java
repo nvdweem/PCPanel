@@ -50,8 +50,9 @@ class Win32OverlaySurface implements OverlaySurface {
             window = createWindow();
         }
         idle();
-        var picture = frame.picture();
-        pushBitmap(picture.premultiplied(), frame.place().in(freeOfTaskbar(), picture.width(), picture.height()));
+        var free = freeOfTaskbar();
+        var picture = frame.picture(1, free.width(), free.height());
+        pushBitmap(picture.premultiplied(), frame.place().in(free, picture.width(), picture.height()));
         if (!visible) {
             user32.ShowWindow(window, WinUser.SW_SHOWNA);
             visible = true;
