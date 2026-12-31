@@ -3,6 +3,7 @@ package dev.niels.x11;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -167,6 +168,39 @@ class X11ClientTest {
             window.refresh();
             client.monitors();
             assertEquals(2, server.requests(72).size());
+        }
+    }
+
+    @Test
+    void onlyTakesTheMouseWhenAskedTo() throws IOException {
+        try (var client = connect()) {
+            var window = client.createPictureWindow("test");
+            var id = server.requests(1).getFirst().getInt(4);
+            window.takePointer(true);
+            window.show(new int[6], 3, 2, 0, 0);
+            client.monitors();
+            var shape = server.shapeRequests().getLast();
+            assertEquals(24, shape.capacity(), "one rectangle");
+            assertEquals(3, shape.getShort(20));
+            assertEquals(2, shape.getShort(22));
+            assertNull(window.pointer());
+
+            server.mouse(7, id, 1, 1);
+            server.mouse(6, id, 2, 1);
+            client.monitors(); // its answer comes after the events
+            assertEquals(new X11PictureWindow.Pointer(2, 1, false), window.pointer());
+            server.mouse(4, id, 2, 0);
+            client.monitors();
+            assertEquals(new X11PictureWindow.Pointer(2, 0, true), window.pointer());
+            assertEquals(new X11PictureWindow.Pointer(2, 0, false), window.pointer(), "told once");
+            server.mouse(8, id, 0, 0);
+            client.monitors();
+            assertNull(window.pointer());
+
+            window.takePointer(false);
+            window.show(new int[6], 3, 2, 0, 0);
+            client.monitors();
+            assertEquals(16, server.shapeRequests().getLast().capacity(), "of no rectangles");
         }
     }
 

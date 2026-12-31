@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -39,13 +40,15 @@ public final class X11Client implements AutoCloseable {
     private static final int MAX_TEXT = 1 << 16;
     private static final Pattern DPI = Pattern.compile("^Xft\\.dpi:\\s*(\\d+(?:\\.\\d+)?)\\s*$", Pattern.MULTILINE);
     private static final float UNSCALED_DPI = 96;
-    private static final int EXPOSE = 12;
+    static final int BUTTON_PRESS = 4;
+    static final int LEAVE = 8;
+    static final int EXPOSE = 12;
     private static final int GENERIC_EVENT = 35;
 
     private final SocketChannel channel;
     private final Duration timeout;
     private final Map<Integer, CompletableFuture<ByteBuffer>> waiting = new ConcurrentHashMap<>();
-    private final Map<Integer, Runnable> exposed = new ConcurrentHashMap<>();
+    private final Map<Integer, Consumer<ByteBuffer>> events = new ConcurrentHashMap<>();
     private int sequence;
     private int nextId;
     private volatile boolean closed;
@@ -183,10 +186,10 @@ public final class X11Client implements AutoCloseable {
             }
         } else if (kind == GENERIC_EVENT) {
             read(in, head.getInt(4) * 4);
-        } else if (kind == EXPOSE) {
-            var redraw = exposed.get(head.getInt(4));
-            if (redraw != null) {
-                redraw.run();
+        } else if (kind == EXPOSE || kind >= BUTTON_PRESS && kind <= LEAVE) {
+            var listener = events.get(head.getInt(kind == EXPOSE ? 4 : 12));
+            if (listener != null) {
+                listener.accept(head);
             }
         }
     }
@@ -323,12 +326,13 @@ public final class X11Client implements AutoCloseable {
         return idBase | nextId++ & idMask;
     }
 
-    void onExpose(int window, Runnable redraw) {
-        exposed.put(window, redraw);
+    /** Hands the listener what happens to a window: {@link #EXPOSE} and what the mouse does on it, as the server sends it. On the reader's thread. */
+    void onEvent(int window, Consumer<ByteBuffer> listener) {
+        events.put(window, listener);
     }
 
     void forget(int window) {
-        exposed.remove(window);
+        events.remove(window);
     }
 
     /** A request of {@code length} bytes, a multiple of 4, with its header filled in. */

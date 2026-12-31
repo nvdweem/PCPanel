@@ -1,7 +1,10 @@
 package com.getpcpanel.integration.volume.overlay;
 
+import javax.annotation.Nullable;
+
 /**
- * A way to put the overlay on the screen: above everything else, letting clicks through, without taking the focus. The
+ * A way to put the overlay on the screen: above everything else, letting clicks through, without taking the focus. Only a
+ * picture with something to point at may take clicks, where the system tells of the mouse no other way. The
  * {@link OverlayPresenter} tries those of a system in turn and does the timing, so a surface only shows what it is given.
  * Except for {@link #available()} and {@link #works()}, all calls come from the presenter's thread.
  */
@@ -26,6 +29,21 @@ interface OverlaySurface {
     boolean show(OverlayFrame frame) throws Exception;
 
     void hide() throws Exception;
+
+    /**
+     * Where the mouse is on the picture that shows, one with something to point at.
+     *
+     * @param x       in pixels of the picture, as {@code y}
+     * @param clicked whether a button was pressed on it since the last time this was asked
+     */
+    record Mouse(int x, int y, boolean clicked) {
+    }
+
+    /** Null while the mouse is elsewhere. */
+    @Nullable
+    default Mouse mouse() throws Exception {
+        return null;
+    }
 
     /** Called every few milliseconds while this shows something, for what its window needs meanwhile. */
     default void idle() throws Exception {

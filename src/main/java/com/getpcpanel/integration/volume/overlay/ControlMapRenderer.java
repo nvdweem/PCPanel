@@ -17,6 +17,7 @@ import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Logo;
 import com.getpcpanel.integration.volume.overlay.ControlMap.State;
+import com.getpcpanel.integration.volume.overlay.OverlayPicture.Area;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.util.image.Canvas;
 import com.getpcpanel.util.image.SystemCanvas;
@@ -94,11 +95,15 @@ final class ControlMapRenderer {
     private final int corner;
     /** Pixels per unit of the canvas. */
     private final float scale;
+    /** Where each control is, on the device and where it says what it does, for the mouse; by its place in the rows. */
+    private final List<Area> areas = new ArrayList<>();
+    private final List<Control> all;
     /** How wide the names in the list are. */
     private float names;
 
     private ControlMapRenderer(ControlMap map, Save save, Canvas canvas, float zoom, float scale) {
         this.map = map;
+        all = map.rows().stream().flatMap(List::stream).toList();
         this.scale = scale;
         g = canvas;
         this.zoom = zoom;
@@ -112,8 +117,12 @@ final class ControlMapRenderer {
         corner = Math.clamp(save.getOverlayWindowCornerRounding(), 0, 40);
     }
 
-    /** The picture for a free part of the screen of {@code roomWidth} by {@code roomHeight} units, with {@code scale} pixels to each. */
-    static Canvas draw(ControlMap map, Save save, float scale, int roomWidth, int roomHeight) {
+    /**
+     * The picture for a free part of the screen of {@code roomWidth} by {@code roomHeight} units, with {@code scale} pixels to each.
+     *
+     * @param part how large, of what it would be by itself
+     */
+    static OverlayPicture draw(ControlMap map, Save save, float part, float scale, int roomWidth, int roomHeight) {
         var zoom = Math.max(1, roomHeight / USUAL_HEIGHT);
         var size = measure(map, save, zoom);
         for (var i = 0; i < 5; i++) { // texts wrap differently at another zoom, so once is not always enough
@@ -124,10 +133,15 @@ final class ControlMapRenderer {
             zoom *= fits;
             size = measure(map, save, zoom);
         }
+        if (part != 1) {
+            zoom *= part;
+            size = measure(map, save, zoom);
+        }
         var canvas = SystemCanvas.create((int) Math.ceil(size.width), (int) Math.ceil(size.height), scale);
         try {
-            new ControlMapRenderer(map, save, canvas, zoom, scale).draw(size);
-            return canvas;
+            var renderer = new ControlMapRenderer(map, save, canvas, zoom, scale);
+            renderer.draw(size);
+            return OverlayPicture.of(canvas, renderer.background & 0xFFFFFF, List.copyOf(renderer.areas));
         } catch (RuntimeException | Error e) {
             canvas.close();
             throw e;
@@ -142,6 +156,22 @@ final class ControlMapRenderer {
 
     private float z(float units) {
         return units * zoom;
+    }
+
+    /** This part of the picture, and {@code room} around it, belongs to the control. */
+    private void area(Control control, float x, float y, float width, float height, float room, float corner) {
+        for (var i = 0; i < all.size() && scale > 0; i++) {
+            if (all.get(i) == control && !control.lines().isEmpty()) {
+                areas.add(new Area(i, (x - room) * scale, (y - room) * scale, (width + 2 * room) * scale, (height + 2 * room) * scale, Math.min(corner, Math.min(width, height) / 2 + room) * scale));
+                return;
+            }
+        }
+    }
+
+    /** The line from a control to what it does, in the color of its light. */
+    private void lead(Control control, float x1, float y1, float x2, float y2) {
+        line(x1, y1, x2, y2, lightOf(control));
+        area(control, Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1), z(3), z(3));
     }
 
     private Size draw(Size size) {
@@ -167,7 +197,7 @@ final class ControlMapRenderer {
 
     /** The device with each control's actions where its line leads. */
     private Size device(float left, float top) {
-        var controls = map.rows().stream().flatMap(List::stream).toList();
+        var controls = all;
         var design = map.design();
         if (design == null) {
             return row(controls, left, top);
@@ -195,7 +225,7 @@ final class ControlMapRenderer {
 
         if (!middle.lines().isEmpty()) {
             var at = x + knobs.get(3).rect().middleX() * u;
-            line(at, y + (knobs.get(3).rect().y() - 4) * u, at, y - z(10), lightOf(middle));
+            lead(middle, at, y + (knobs.get(3).rect().y() - 4) * u, at, y - z(10));
             texts(middle, at - z(TEXT_WIDTH + 60) / 2, y - above, Side.MIDDLE, z(TEXT_WIDTH + 60), true);
         }
         beside(controls.get(0), knobs.get(0).rect(), controls.get(2), knobs.get(2).rect(), x, y, u, width, true);
@@ -210,7 +240,7 @@ final class ControlMapRenderer {
             var rect = sliders.get(i).rect();
             var at = x + rect.middleX() * u;
             if (!slider.lines().isEmpty()) {
-                line(at, y + (rect.bottom() + 12) * u, at, y + height + z(10), lightOf(slider));
+                lead(slider, at, y + (rect.bottom() + 12) * u, at, y + height + z(10));
                 below = Math.max(below, texts(slider, at - column / 2 + z(2), y + height + z(10 + LEAD), Side.MIDDLE, column - z(4), true));
             }
             part(sliders.get(i), slider, x, y, u);
@@ -248,7 +278,7 @@ final class ControlMapRenderer {
             var at = i == 0 ? upperAt : lowerAt;
             if (!control.lines().isEmpty()) {
                 var from = x + (left ? at.x() - 4 : at.x() + at.w() + 4) * u;
-                line(from, y + at.middleY() * u, edge, y + at.middleY() * u, lightOf(control));
+                lead(control, from, y + at.middleY() * u, edge, y + at.middleY() * u);
                 texts(control, left ? edge - z(LEAD) - width : edge + z(LEAD), i == 0 ? upperTop : lowerTop, left ? Side.RIGHT : Side.LEFT, width, true);
             }
         }
@@ -304,7 +334,7 @@ final class ControlMapRenderer {
         if (control.lines().isEmpty()) {
             return 0;
         }
-        line(x, from, x, bottom + z(10), lightOf(control));
+        lead(control, x, from, x, bottom + z(10));
         return texts(control, x - column / 2 + z(5), bottom + z(10 + LEAD), Side.MIDDLE, column - z(10), true);
     }
 
@@ -369,6 +399,9 @@ final class ControlMapRenderer {
             }
             first = false;
         }
+        if (paint) {
+            area(control, x, y, width, at - y, z(2), z(6));
+        }
         return at - y;
     }
 
@@ -425,6 +458,10 @@ final class ControlMapRenderer {
     }
 
     private void knob(Control control, String name, float middleX, float middleY, float size, float nameY, float u) {
+        area(control, middleX - size / 2, middleY - size / 2, size, size, 9 * u, size);
+        if (!name.isEmpty()) {
+            area(control, middleX - size / 2, nameY - 6 * u, size, 12 * u, 0, 4 * u);
+        }
         var light = screenColor(control.color());
         if (light != null) {
             for (var glow = 10; glow > 0; glow--) {
@@ -452,6 +489,8 @@ final class ControlMapRenderer {
     /** A slider under its name, lit from the bottom up to where it stands. */
     private void slider(Control control, String name, float middleX, float top, float height, float nameY, float u) {
         var light = screenColor(control.color());
+        area(control, middleX - 18 * u, top - 10 * u, 36 * u, height + 20 * u, 0, 10 * u);
+        area(control, middleX - 18 * u, nameY - 6 * u, 36 * u, 12 * u, 0, 4 * u);
         var none = control.color() == null && control.segments().isEmpty() && map.logo() == null;
         var main = light != null ? light : none ? NO_LIGHT : UNLIT;
         label(name, middleX, nameY, u, light == null ? FAINT : light);
@@ -481,6 +520,7 @@ final class ControlMapRenderer {
     private void button(Control control, float middleX, float middleY, float u) {
         setFont(false, Math.round(LABEL * u / zoom));
         var width = Math.max(44 * u, g.stringWidth(control.label()) + 20 * u);
+        area(control, middleX - width / 2, middleY - 14 * u, width, 28 * u, 2 * u, 9 * u);
         g.fillRoundRect(middleX - width / 2, middleY - 14 * u, width, 28 * u, 14 * u, UNLIT);
         g.fillRoundRect(middleX - width / 2 + u, middleY - 13 * u, width - 2 * u, 26 * u, 12 * u, RAISED);
         centered(control.label(), middleX, middleY, width, LABEL_COLOR);
@@ -515,7 +555,7 @@ final class ControlMapRenderer {
 
     /** The device as the UI draws it, those of its controls that do something outlined, and a list that goes by what is on them. */
     private Size picture(DeviceLayout layout, float left, float top) {
-        var controls = map.rows().stream().flatMap(List::stream).toList();
+        var controls = all;
         var wide = layout.width() > layout.height() * 1.4;
         var unit = (float) Math.min((wide ? 1100 : 640) / layout.width(), (wide ? 380 : 740) / layout.height());
         var width = z((float) layout.width() * unit);
@@ -554,7 +594,12 @@ final class ControlMapRenderer {
                 y = top;
                 column = 0;
             }
-            y += entry(control, x, y, true);
+            var tall = entry(control, x, y, true);
+            area(control, x, y, entryWidth(control), tall - z(5), z(1), z(6));
+            if (!hasIcon(control.position()) && !isNamed(control.position())) {
+                area(control, x, y + z(10) - z(MARK) / 2, z(30), z(MARK), 0, 0);
+            }
+            y += tall;
             column = Math.max(column, entryWidth(control));
             height = Math.max(height, y - top);
         }
@@ -667,6 +712,10 @@ final class ControlMapRenderer {
         var height = (float) layout.height() * unit;
         chassis(left, top, width, height, z(10));
         if (scale > 0) {
+            for (var control : controls) {
+                var at = control.position();
+                area(control, left + (float) at.x() * unit, top + (float) at.y() * unit, (float) at.w() * unit, (float) at.h() * unit, z(4), z(8));
+            }
             var levels = new HashMap<String, Double>();
             controls.stream().filter(c -> c.level() >= 0).forEach(c -> levels.put(c.position().controlId(), (double) c.level()));
             var look = new TemplatePicture.Look(ids(controls), ids(controls.stream().filter(c -> c.state() != null).toList()), levels, accent);

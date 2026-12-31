@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -20,6 +21,7 @@ import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Line;
 import com.getpcpanel.integration.volume.overlay.ControlMap.State;
 import com.getpcpanel.profile.Save;
+import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.PngEncoder;
 
 /** The device with what its controls do fits the screen. The pictures are in {@code target/control-map}, to look at. */
@@ -82,10 +84,56 @@ class ControlMapRendererTest {
     }
 
     private static int[] draw(String name, ControlMap map, int width, int height) throws IOException {
-        try (var canvas = ControlMapRenderer.draw(map, new Save(), 1, width, height)) {
-            var folder = Files.createDirectories(Path.of("target/control-map"));
-            Files.write(folder.resolve(name + ".png"), PngEncoder.encode(canvas.toImage()));
-            return new int[] { canvas.width(), canvas.height() };
+        var picture = ControlMapRenderer.draw(map, new Save(), 1, 1, width, height);
+        save(name, picture);
+        return new int[] { picture.width(), picture.height() };
+    }
+
+    private static void save(String name, OverlayPicture picture) throws IOException {
+        var folder = Files.createDirectories(Path.of("target/control-map"));
+        Files.write(folder.resolve(name + ".png"), PngEncoder.encode(image(picture)));
+    }
+
+    /** The background is hardly see-through, so what is premultiplied looks the same. */
+    static ArgbImage image(OverlayPicture picture) {
+        return new ArgbImage(picture.pixelWidth(), picture.pixelHeight(), picture.pixels());
+    }
+
+    @Test
+    void isAsLargeAsAskedFor() {
+        for (var map : List.of(pro(), mini(), drawn(200, 256, 40))) {
+            var usual = ControlMapRenderer.draw(map, new Save(), 1, 1, 1920, 1040);
+            var small = ControlMapRenderer.draw(map, new Save(), 0.5f, 1, 1920, 1040);
+            assertEquals(0.5, small.height() / (double) usual.height(), 0.06, map.title());
+        }
+    }
+
+    @Test
+    void whatIsPointedAtStandsOut() throws IOException {
+        for (var map : List.of(pro(), mini(), deej(), drawn(200, 256, 12))) {
+            for (var scale : new float[] { 1, 1.5f }) {
+                var picture = ControlMapRenderer.draw(map, new Save(), 1, scale, 1920, 1040);
+                var controls = map.rows().stream().flatMap(List::stream).toList();
+                for (var i = 0; i < controls.size(); i++) {
+                    var item = i;
+                    var areas = picture.areas().stream().filter(area -> area.item() == item).toList();
+                    assertEquals(controls.get(i).lines().isEmpty(), areas.isEmpty(), map.title() + " " + i);
+                    if (areas.isEmpty()) {
+                        continue;
+                    }
+                    assertTrue(areas.size() >= 2, "on the device, and what it does");
+                    var pointed = picture.pointedAt(i);
+                    for (var area : areas) {
+                        var x = (int) (area.x() + area.width() / 2);
+                        var y = (int) (area.y() + area.height() / 2);
+                        assertEquals(i, picture.itemAt(x, y), map.title());
+                        assertEquals(picture.pixels()[y * picture.pixelWidth() + x], pointed.pixels()[y * picture.pixelWidth() + x], "as it was");
+                    }
+                    assertEquals(picture.pixels()[0], pointed.pixels()[0], "the see-through corner stays");
+                }
+                save("pointed-" + map.title().replace(' ', '-') + "-" + scale, picture.pointedAt(1));
+                assertSame(picture, picture.pointedAt(-1));
+            }
         }
     }
 

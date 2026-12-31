@@ -27,22 +27,28 @@ import lombok.ToString;
 public class CommandShowControls extends Command implements DeviceAction {
     private static final int DEFAULT_SECONDS = 10;
     private static final int MOST_SECONDS = 600;
+    private static final int USUAL_SIZE = 100;
+    private static final int LEAST_SIZE = 40;
 
     private final boolean whileHeld;
     /** How long it shows; 0 until the next press. */
     private final int seconds;
+    /** How large it is, in percent of its usual size. */
+    private final int size;
 
     @JsonCreator
-    public CommandShowControls(@JsonProperty("whileHeld") boolean whileHeld, @JsonProperty("seconds") @Nullable Integer seconds) {
+    public CommandShowControls(@JsonProperty("whileHeld") boolean whileHeld, @JsonProperty("seconds") @Nullable Integer seconds,
+            @JsonProperty("size") @Nullable Integer size) {
         this.whileHeld = whileHeld;
         this.seconds = seconds == null ? DEFAULT_SECONDS : Math.clamp(seconds, 0, MOST_SECONDS);
+        this.size = size == null ? USUAL_SIZE : Math.clamp(size, LEAST_SIZE, USUAL_SIZE);
     }
 
     @Override
     public void execute(DeviceActionParameters context) {
         // a held button that is up already leaves it for a moment, never until a press that would only show it again
         var visible = seconds > 0 ? Duration.ofSeconds(seconds) : whileHeld ? Duration.ofSeconds(DEFAULT_SECONDS) : null;
-        CdiHelper.getBean(ControlMapService.class).toggle(context.device(), TemplateContext.current().control(), whileHeld, visible);
+        CdiHelper.getBean(ControlMapService.class).toggle(context.device(), TemplateContext.current().control(), whileHeld, size / 100f, visible);
     }
 
     @Override

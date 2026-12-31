@@ -1328,7 +1328,8 @@
             "commands" : [ {
               "_type" : "device.show-controls",
               "whileHeld" : true,
-              "seconds" : 600
+              "seconds" : 600,
+              "size" : 60
             } ],
             "type" : "allAtOnce"
           },

@@ -1208,7 +1208,9 @@ settings preview and the font picker's list come from the same code. *Show what 
 (`ControlMap`; `ActionTitle` words an action for the screen, so it never holds text an action types, copies or sends, and a new action whose label isn't a sentence of its own needs a
 case there), `ControlMapRenderer` draws it, each device as the UI does and never to a design of its own: a PCPanel from its design (see *PCPanel designs*), with a line from each control to what it does; a template device with `TemplatePicture`, the drawing agents get too, its controls in use outlined, with a list that goes by what is on the device: a control's name or icon, else a small drawing of it, never a name the device doesn't have on it. `LightReason` tells why a light has its color ("CPU load 63 %", "Muted"), read again every second while it shows. It fits the
 free part of the screen a surface passes to `OverlayFrame.picture`, always goes in the middle, and stays in the presenter until its time is up, the next press or the button's release:
-a control's bar shows over it for a moment. It is `pictureOnly`, which Plasma's display can't take. Notifications are no surface: they can't be relied on to
+a control's bar shows over it for a moment. It is `pictureOnly`, which Plasma's display can't take. Pointing at a control, on the device or
+where it says what it does, fades the rest: an `OverlayPicture` holds the `Area`s of each control, so that needs no new drawing. `OverlaySurface.mouse()` tells where the mouse is: Windows and macOS are simply asked,
+and clicks still go through; an X11 window hears of the mouse only where it takes its clicks too, so there a click closes it. A mouse that was already there points at nothing until it moves. Notifications are no surface: they can't be relied on to
 replace each other in place, so a turn of a knob could show one per step.
 `util/tray/` is the system tray (Wayland uses the D-Bus StatusNotifierItem protocol via dbus-java).
 On macOS it is the menu bar icon (`util/tray/mac/`): AppKit (`NSStatusItem`) over JNA, its own Objective-C

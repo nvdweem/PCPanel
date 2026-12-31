@@ -75,11 +75,11 @@ public class Overlay {
     }
 
     /**
-     * Shows what a device's controls do, for {@code visible} or until {@link #hideMap}. A button asks for it, so it doesn't
+     * Shows what a device's controls do, for {@code visible} or until {@link #hideMap}, this large compared to usual. A button asks for it, so it doesn't
      * take the overlay to be switched on.
      */
-    void showMap(ControlMap map, @Nullable Duration visible) {
-        overlay.showMap(map, visible);
+    void showMap(ControlMap map, float size, @Nullable Duration visible) {
+        overlay.showMap(map, size, visible);
     }
 
     void updateMap(ControlMap map) {

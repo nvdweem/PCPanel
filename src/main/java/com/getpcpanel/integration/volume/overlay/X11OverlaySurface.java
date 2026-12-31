@@ -59,8 +59,17 @@ class X11OverlaySurface implements OverlaySurface {
         var free = freeOfPanels(monitor);
         var picture = frame.picture(scale, Math.round(free.width() / scale), Math.round(free.height() / scale));
         var at = frame.place().scaled(scale).in(free, picture.pixelWidth(), picture.pixelHeight());
-        window.show(picture.premultiplied(), at.width(), at.height(), at.x(), at.y());
+        window.takePointer(!picture.areas().isEmpty());
+        window.show(picture.pixels(), at.width(), at.height(), at.x(), at.y());
         return true;
+    }
+
+    /** The server only tells of the mouse where the window takes its clicks too. */
+    @Override
+    @Nullable
+    public Mouse mouse() {
+        var at = client != null && client.isOpen() ? window.pointer() : null;
+        return at == null ? null : new Mouse(at.x(), at.y(), at.clicked());
     }
 
     private Rect freeOfPanels(X11Monitor monitor) throws X11Exception {

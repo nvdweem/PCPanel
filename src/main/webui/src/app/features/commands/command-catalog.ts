@@ -635,10 +635,11 @@ const FIELD_DEFS: FieldDef_[] = [
   },
   {
     type: 'device.show-controls',
-    buildEmpty: () => ({ _type: 'device.show-controls', whileHeld: false, seconds: 10 }),
+    buildEmpty: () => ({ _type: 'device.show-controls', whileHeld: false, seconds: 10, size: 100 }),
     fields: [
       { kind: 'toggle', key: 'whileHeld', label: 'Only while the button is held' },
       { kind: 'number', key: 'seconds', label: 'Show for (seconds, 0 = until the next press)', min: 0, max: 600 },
+      { kind: 'number', key: 'size', label: 'Size (%)', min: 40, max: 100 },
     ],
   },
   {

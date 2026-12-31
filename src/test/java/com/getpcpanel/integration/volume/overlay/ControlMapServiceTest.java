@@ -122,10 +122,9 @@ class ControlMapServiceTest {
         var map = sut.of(SERIAL);
 
         assertEquals(List.of("Encoder", "Mute", "F1", "F2", "Marker", "Stop", "Play", "Record"), map.rows().getFirst().stream().map(ControlMap.Control::label).toList());
-        try (var canvas = ControlMapRenderer.draw(map, new Save(), 1, 1920, 1040)) {
-            Files.createDirectories(Path.of("target/control-map"));
-            Files.write(Path.of("target/control-map/x-touch-one.png"), PngEncoder.encode(canvas.toImage()));
-        }
+        var picture = ControlMapRenderer.draw(map, new Save(), 1, 1, 1920, 1040);
+        Files.createDirectories(Path.of("target/control-map"));
+        Files.write(Path.of("target/control-map/x-touch-one.png"), PngEncoder.encode(ControlMapRendererTest.image(picture)));
     }
 
     /** A picture to look at, of a device with something on every control. */
@@ -148,27 +147,26 @@ class ControlMapServiceTest {
                 profile.getHoldButtonData().put(index, media(VolumeButton.next));
             }
         }
-        try (var canvas = ControlMapRenderer.draw(sut.of(SERIAL), new Save(), 1, 1920, 1040)) {
-            Files.createDirectories(Path.of("target/control-map"));
-            Files.write(Path.of("target/control-map/x-touch-one-full.png"), PngEncoder.encode(canvas.toImage()));
-            assertTrue(canvas.height() <= 1040);
-        }
+        var picture = ControlMapRenderer.draw(sut.of(SERIAL), new Save(), 1, 1, 1920, 1040);
+        Files.createDirectories(Path.of("target/control-map"));
+        Files.write(Path.of("target/control-map/x-touch-one-full.png"), PngEncoder.encode(ControlMapRendererTest.image(picture)));
+        assertTrue(picture.height() <= 1040);
     }
 
     @Test
     void anotherPressHidesIt() {
-        sut.toggle(SERIAL, 1, false, TEN);
-        verify(overlay).showMap(any(), org.mockito.ArgumentMatchers.eq(TEN));
+        sut.toggle(SERIAL, 1, false, 1f, TEN);
+        verify(overlay).showMap(any(), org.mockito.ArgumentMatchers.eq(1f), org.mockito.ArgumentMatchers.eq(TEN));
         when(overlay.isMapShowing()).thenReturn(true);
-        sut.toggle(SERIAL, 1, false, TEN);
+        sut.toggle(SERIAL, 1, false, 1f, TEN);
         verify(overlay).hideMap();
     }
 
     @Test
     void showsForAsLongAsTheButtonIsHeld() {
         sut.onButton(new ButtonPressEvent(SERIAL, 1, true));
-        sut.toggle(SERIAL, 1, true, TEN);
-        verify(overlay).showMap(any(), org.mockito.ArgumentMatchers.isNull());
+        sut.toggle(SERIAL, 1, true, 1f, TEN);
+        verify(overlay).showMap(any(), org.mockito.ArgumentMatchers.eq(1f), org.mockito.ArgumentMatchers.isNull());
 
         sut.onButton(new ButtonPressEvent(SERIAL, 2, true));
         sut.onButton(new ButtonPressEvent(SERIAL, 2, false));
@@ -179,13 +177,13 @@ class ControlMapServiceTest {
 
     @Test
     void aButtonThatIsUpAlreadyShowsItForAWhile() {
-        sut.toggle(SERIAL, 1, true, TEN);
-        verify(overlay).showMap(any(), org.mockito.ArgumentMatchers.eq(TEN));
+        sut.toggle(SERIAL, 1, true, 1f, TEN);
+        verify(overlay).showMap(any(), org.mockito.ArgumentMatchers.eq(1f), org.mockito.ArgumentMatchers.eq(TEN));
     }
 
     @Test
     void goesWithItsDevice() {
-        sut.toggle(SERIAL, 1, false, null);
+        sut.toggle(SERIAL, 1, false, 1f, null);
         sut.onDisconnected(new DeviceDisconnectedEvent(SERIAL));
         verify(overlay).hideMap();
         when(devices.getDevice(SERIAL)).thenReturn(Optional.empty());

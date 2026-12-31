@@ -1,11 +1,12 @@
 package dev.niels.x11;
 
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 /**
  * A window that shows a picture with transparency above all others, at a place of its choosing. No window manager
  * decorates, moves or focuses it (override-redirect), and it takes no clicks: its input area is empty, so they reach what
- * lies under it. Without a compositor the see-through parts show in their premultiplied color.
+ * lies under it, unless it is to {@link #takePointer take the mouse}. Without a compositor the see-through parts show in their premultiplied color.
  */
 public final class X11PictureWindow {
     private static final int BACK_PIXEL = 0x2;
@@ -14,21 +15,36 @@ public final class X11PictureWindow {
     private static final int EVENT_MASK = 0x800;
     private static final int COLORMAP = 0x2000;
     private static final int EXPOSURE = 0x8000;
+    private static final int MOUSE = 0x4 | 0x10 | 0x20 | 0x40; // a press, coming, leaving and moving
     private static final int SHAPE_INPUT = 2;
     private static final int PUT_IMAGE_HEADER = 24;
 
     private final X11Client client;
     private final int id;
     private final int gc;
+    private final int shape;
     private int[] pixels = new int[0];
     private int width = 1;
     private int height = 1;
     private boolean shown;
+    private int inputWidth;
+    private int inputHeight;
     private volatile boolean exposed;
+    private boolean takesPointer;
+    private volatile Pointer pointer;
+    private volatile boolean pressed;
+
+    /**
+     * Where the mouse is on the window.
+     *
+     * @param clicked whether a button was pressed on it since the last time this was asked
+     */
+    public record Pointer(int x, int y, boolean clicked) {
+    }
 
     X11PictureWindow(X11Client client, String name) throws X11Exception {
         this.client = client;
-        var shape = client.extension("SHAPE");
+        shape = client.extension("SHAPE");
         if (shape == 0) {
             throw new X11Exception("the X server can't let clicks through a window");
         }
@@ -40,17 +56,60 @@ public final class X11PictureWindow {
         create.putInt(id).putInt(client.root()).putShort((short) 0).putShort((short) 0).putShort((short) width).putShort((short) height);
         create.putShort((short) 0).putShort((short) 1).putInt(client.alphaVisual());
         create.putInt(BACK_PIXEL | BORDER_PIXEL | OVERRIDE_REDIRECT | EVENT_MASK | COLORMAP);
-        create.putInt(0).putInt(0).putInt(1).putInt(EXPOSURE).putInt(colormap);
+        create.putInt(0).putInt(0).putInt(1).putInt(EXPOSURE | MOUSE).putInt(colormap);
         client.send(create);
-        client.onExpose(id, () -> exposed = true);
+        client.onEvent(id, this::happened);
 
         text(39, name); // WM_NAME
         text(67, name + '\0' + name + '\0'); // WM_CLASS
-        // Replaces the input area by one of no rectangles.
-        client.send(X11Client.request(shape, 1, 16).put((byte) 0).put((byte) SHAPE_INPUT).putShort((short) 0).putInt(id));
+        inputArea(0, 0);
 
         gc = client.newId();
         client.send(X11Client.request(55, 0, 16).putInt(gc).putInt(id).putInt(0));
+    }
+
+    private void happened(ByteBuffer event) {
+        var kind = event.get(0) & 0x7F;
+        if (kind == X11Client.EXPOSE) {
+            exposed = true;
+        } else if (kind == X11Client.LEAVE) {
+            pointer = null;
+        } else {
+            pressed |= kind == X11Client.BUTTON_PRESS;
+            pointer = new Pointer(event.getShort(24), event.getShort(26), false);
+        }
+    }
+
+    /** Whether the window takes the mouse, clicks included, from the next picture on, so that {@link #pointer} tells where it is. */
+    public void takePointer(boolean takes) {
+        takesPointer = takes;
+    }
+
+    /** Where the mouse is on the window; null when it is elsewhere, or not to be taken. */
+    public Pointer pointer() {
+        var at = pointer;
+        if (at == null || !takesPointer) {
+            return null;
+        }
+        var clicked = pressed;
+        pressed = false;
+        return new Pointer(at.x, at.y, clicked);
+    }
+
+    /** Replaces the area that takes the mouse by one of this size from the top left; none of it for 0. */
+    private void inputArea(int width, int height) throws X11Exception {
+        var none = width == 0;
+        var request = X11Client.request(shape, 1, none ? 16 : 24).put((byte) 0).put((byte) SHAPE_INPUT).putShort((short) 0).putInt(id);
+        if (!none) {
+            request.position(16).putShort((short) 0).putShort((short) 0).putShort((short) width).putShort((short) height);
+        }
+        client.send(request);
+        inputWidth = width;
+        inputHeight = height;
+        if (none) {
+            pointer = null;
+            pressed = false;
+        }
     }
 
     private void text(int property, String value) throws X11Exception {
@@ -67,6 +126,9 @@ public final class X11PictureWindow {
         this.height = height;
         // Place, size, and in front of the others.
         client.send(X11Client.request(12, 0, 32).putInt(id).putInt(0x1 | 0x2 | 0x4 | 0x8 | 0x40).putInt(x).putInt(y).putInt(width).putInt(height).putInt(0));
+        if (inputWidth != (takesPointer ? width : 0) || inputHeight != (takesPointer ? height : 0)) {
+            inputArea(takesPointer ? width : 0, takesPointer ? height : 0);
+        }
         if (!shown) {
             client.send(X11Client.request(8, 0, 8).putInt(id));
             shown = true;
@@ -97,6 +159,8 @@ public final class X11PictureWindow {
     public void hide() throws X11Exception {
         if (shown) {
             shown = false;
+            pointer = null;
+            pressed = false;
             client.send(X11Client.request(10, 0, 8).putInt(id));
         }
     }

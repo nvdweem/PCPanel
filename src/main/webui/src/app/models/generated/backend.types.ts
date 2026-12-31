@@ -419,6 +419,7 @@ export interface CommandShortcut extends Command, ButtonAction {
 export interface CommandShowControls extends Command, DeviceAction {
     _type: "device.show-controls";
     seconds?: number;
+    size?: number;
     whileHeld: boolean;
 }
 

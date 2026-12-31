@@ -82,9 +82,10 @@ public class ControlMapService {
      *
      * @param whileHeld until the button comes up. A press that is only decided once the button is up (it has a hold or
      *                  double press action too) shows it for {@code visible} instead
+     * @param size      how large, compared to usual
      * @param visible   how long; null for until the next press
      */
-    public void toggle(String serial, int button, boolean whileHeld, @Nullable Duration visible) {
+    public void toggle(String serial, int button, boolean whileHeld, float size, @Nullable Duration visible) {
         synchronized (this) {
             if (!whileHeld && serial.equals(shownFor) && overlay.isMapShowing()) {
                 hide();
@@ -100,7 +101,7 @@ public class ControlMapService {
             shownWhile = whileHeld && down.contains(pressed) ? pressed : null;
             shownFor = serial;
             shown = map;
-            overlay.showMap(map, shownWhile == null ? visible : null);
+            overlay.showMap(map, size, shownWhile == null ? visible : null);
         }
         follow();
     }

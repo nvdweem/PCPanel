@@ -39,6 +39,8 @@ class MacOverlaySurface implements OverlaySurface {
     @Nullable private Pointer window;
     @Nullable private Pointer layer;
     @Nullable private Screen screen;
+    @Nullable private Rect shownAt;
+    @Nullable private Mouse mouse;
 
     @Override
     public boolean available() {
@@ -53,7 +55,7 @@ class MacOverlaySurface implements OverlaySurface {
         }
         var picture = frame.picture(on.scale, on.free.width(), on.free.height());
         var at = frame.place().in(on.free, picture.width(), picture.height());
-        var image = image(picture.premultiplied(), picture.pixelWidth(), picture.pixelHeight());
+        var image = image(picture.pixels(), picture.pixelWidth(), picture.pixelHeight());
         try {
             return MacMainThread.run(() -> show(image, on, at), TIMEOUT);
         } finally {
@@ -102,6 +104,30 @@ class MacOverlaySurface implements OverlaySurface {
         msg(window, "setFrameOrigin:", (double) at.x(), (double) (on.height - at.y() - at.height())); // measured from the bottom
         msg(cls("CATransaction"), "commit");
         msg(window, "orderFrontRegardless");
+        shownAt = at;
+    }
+
+    @Override
+    @Nullable
+    public Mouse mouse() throws InterruptedException {
+        return MacMainThread.run(() -> mouse = readMouse(), TIMEOUT) ? mouse : null;
+    }
+
+    /** A window tells where the mouse is, measured from its bottom left, also one that ignores it. */
+    @Nullable
+    private Mouse readMouse() {
+        if (window == null || shownAt == null || screen == null) {
+            return null;
+        }
+        var name = pointer("CoreFoundation", "CFStringCreateWithCString", null, "mouseLocationOutsideOfEventStream", UTF_8);
+        try (var point = new Memory(2 * Double.BYTES)) {
+            msg(msg(window, "valueForKey:", name), "getValue:size:", point, point.size()); // the point in an object
+            var x = point.getDouble(0);
+            var y = shownAt.height() - point.getDouble(Double.BYTES);
+            return x >= 0 && y >= 0 && x < shownAt.width() && y < shownAt.height() ? new Mouse((int) (x * screen.scale), (int) (y * screen.scale), false) : null;
+        } finally {
+            call("CoreFoundation", "CFRelease", name);
+        }
     }
 
     private void createWindow() {

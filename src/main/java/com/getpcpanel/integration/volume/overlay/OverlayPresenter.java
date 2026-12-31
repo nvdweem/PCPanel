@@ -10,8 +10,8 @@ import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
+import com.getpcpanel.integration.volume.overlay.OverlaySurface.Mouse;
 import com.getpcpanel.profile.Save;
-import com.getpcpanel.util.image.Canvas;
 import com.getpcpanel.util.image.SystemCanvas;
 import com.sun.jna.Platform;
 
@@ -25,6 +25,10 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 class OverlayPresenter {
     private static final Duration VISIBLE = Duration.ofSeconds(2);
+    /** How long the map stays after the mouse moved on it. */
+    private static final long POINTING_NANOS = TimeUnit.SECONDS.toNanos(5);
+    /** How long something stays pointed at once the mouse is beside it, so that going from one to the next doesn't flash. */
+    private static final long LINGER_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
     private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(16);
 
     private final List<OverlaySurface> surfaces;
@@ -44,11 +48,35 @@ class OverlayPresenter {
     private long hideAt;
     private boolean failed;
 
-    /** @param until in {@link System#nanoTime()}; null for until it is hidden */
-    private record StandingMap(ControlMap controls, @Nullable Long until) {
-        boolean isOver() {
-            return until != null && System.nanoTime() - until >= 0;
-        }
+    /** The picture of {@link #showingMap}, which looks different while something on it is pointed at. */
+    @Nullable private MapPicture mapPicture;
+    /** Where the mouse was; null until it has been on the map. One that was there already means nothing by it. */
+    @Nullable private Mouse mouse;
+    private int pointedAt = -1;
+    private long pointedSince;
+    /** When the mouse last moved on the map, in {@link System#nanoTime()}; null when it didn't. */
+    @Nullable private volatile Long movedAt;
+
+    /**
+     * @param size  of its usual size
+     * @param until in {@link System#nanoTime()}; null for until it is hidden
+     */
+    private record StandingMap(ControlMap controls, float size, @Nullable Long until) {
+    }
+
+    private record MapPicture(OverlayPicture picture, float scale, int roomWidth, int roomHeight) {
+    }
+
+    /** Whether its time is up, which waits for someone who moves the mouse over it. */
+    private boolean isOver(StandingMap shown) {
+        return shown.until != null && isOver(System.nanoTime() - shown.until);
+    }
+
+    /** @param late how long its time has been up, in nanoseconds; negative before that */
+    boolean isOver(long late) {
+        var now = System.nanoTime();
+        var moved = movedAt;
+        return late >= 0 && (moved == null || now - moved >= POINTING_NANOS);
     }
 
     OverlayPresenter(List<OverlaySurface> surfaces) {
@@ -102,14 +130,15 @@ class OverlayPresenter {
         LockSupport.unpark(thread());
     }
 
-    /** Shows a device's controls, for {@code visible} or until {@link #hideMap}. */
-    void showMap(ControlMap controls, @Nullable Duration visible) {
+    /** Shows a device's controls, for {@code visible} or until {@link #hideMap}, this large compared to usual. */
+    void showMap(ControlMap controls, float size, @Nullable Duration visible) {
         if (surfaces.isEmpty()) {
             return;
         }
         synchronized (this) {
             next.set(null);
-            map = new StandingMap(controls, visible == null ? null : System.nanoTime() + visible.toNanos());
+            map = new StandingMap(controls, size, visible == null ? null : System.nanoTime() + visible.toNanos());
+            movedAt = null;
             mapFirst = true;
         }
         LockSupport.unpark(thread());
@@ -119,7 +148,7 @@ class OverlayPresenter {
     synchronized void updateMap(ControlMap controls) {
         var shown = map;
         if (shown != null) {
-            map = new StandingMap(controls, shown.until);
+            map = new StandingMap(controls, shown.size, shown.until);
         }
     }
 
@@ -129,7 +158,7 @@ class OverlayPresenter {
 
     boolean isMapShowing() {
         var shown = map;
-        return shown != null && !shown.isOver();
+        return shown != null && !isOver(shown);
     }
 
     private synchronized Thread thread() {
@@ -156,6 +185,7 @@ class OverlayPresenter {
                 hide();
             } else {
                 idle();
+                point();
                 LockSupport.parkNanos(IDLE_NANOS);
             }
         }
@@ -164,7 +194,7 @@ class OverlayPresenter {
     /** Puts the map on the screen once nothing else shows, and takes it off when it is over. */
     private void showMap() {
         var due = map;
-        if (due != null && due.isOver()) {
+        if (due != null && isOver(due)) {
             synchronized (this) {
                 if (map == due) {
                     map = null;
@@ -184,11 +214,12 @@ class OverlayPresenter {
             return;
         }
         mapFirst = false;
-        var controls = due.controls;
-        var save = styles;
-        // in the middle, wherever the bar goes: it is large, and what the user looks at
-        present(new OverlayFrame(new OverlayContent(-1, null, controls.title(), null), new OverlayPlace(OverlayPosition.middleMiddle, 0),
-                (scale, width, height) -> ControlMapRenderer.draw(controls, save, scale, width, height), true));
+        if (showingMap == null) {
+            mouse = null;
+            pointedAt = -1;
+        }
+        mapPicture = null;
+        present(due);
         if (showing == null) {
             log.info("No way to show the device's controls on this desktop");
             synchronized (this) {
@@ -201,14 +232,64 @@ class OverlayPresenter {
         }
     }
 
+    private void present(StandingMap shown) {
+        var save = styles;
+        // in the middle, wherever the bar goes: it is large, and what the user looks at
+        present(new OverlayFrame(new OverlayContent(-1, null, shown.controls.title(), null), new OverlayPlace(OverlayPosition.middleMiddle, 0), (scale, width, height) -> {
+            var had = mapPicture;
+            if (had == null || had.scale != scale || had.roomWidth != width || had.roomHeight != height) {
+                had = new MapPicture(ControlMapRenderer.draw(shown.controls, save, shown.size, scale, width, height), scale, width, height);
+                mapPicture = had;
+            }
+            return had.picture.pointedAt(pointedAt);
+        }, true));
+    }
+
+    /** Follows the mouse over the map: what it is on stands out, and a click that reaches the map takes it away. */
+    private void point() {
+        var shown = showingMap;
+        var drawn = mapPicture;
+        if (shown == null || drawn == null || drawn.picture.areas().isEmpty()) {
+            return;
+        }
+        Mouse at;
+        try {
+            at = showing.mouse();
+        } catch (Throwable t) { // NOSONAR - as above
+            failed(t);
+            return;
+        }
+        if (at != null && at.clicked()) {
+            hideMap();
+            return;
+        }
+        var now = System.nanoTime();
+        var moved = at != null && mouse != null && (at.x() != mouse.x() || at.y() != mouse.y());
+        if (at != null) {
+            mouse = at;
+        }
+        if (moved) {
+            movedAt = now;
+        }
+        var item = at == null || movedAt == null ? -1 : drawn.picture.itemAt(at.x(), at.y());
+        if (item >= 0 || pointedAt < 0) {
+            pointedSince = now;
+        }
+        if (item != pointedAt && (item >= 0 || now - pointedSince >= LINGER_NANOS)) {
+            pointedAt = item;
+            present(shown);
+            showingMap = showing == null ? null : shown;
+        }
+    }
+
     private void present(OverlayContent content) {
         var save = styles;
         present(new OverlayFrame(content, new OverlayPlace(save.getOverlayPosition(), save.getOverlayPadding()), (scale, width, height) -> draw(content, save, scale), false));
     }
 
-    private void present(OverlayFrame shown) {
+    private void present(OverlayFrame frame) {
         var save = styles;
-        try (var frame = shown) {
+        try {
             showingMap = null;
             var taker = surfaces(save).filter(surface -> takes(surface, frame)).findFirst().orElse(null);
             if (taker != showing) {
@@ -230,13 +311,13 @@ class OverlayPresenter {
         }
     }
 
-    private Canvas draw(OverlayContent content, Save save, float scale) {
+    private OverlayPicture draw(OverlayContent content, Save save, float scale) {
         var height = renderer.setStyles(save);
         renderer.setContent(content);
         var canvas = SystemCanvas.create(renderer.width(), height, scale);
         try {
             renderer.render(canvas);
-            return canvas;
+            return OverlayPicture.of(canvas, 0, List.of());
         } catch (RuntimeException | Error e) {
             canvas.close();
             throw e;
@@ -260,6 +341,7 @@ class OverlayPresenter {
             }
             showing = null;
             showingMap = null;
+            mapPicture = null;
         }
     }
 

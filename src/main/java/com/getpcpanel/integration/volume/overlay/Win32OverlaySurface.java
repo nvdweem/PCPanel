@@ -37,6 +37,7 @@ class Win32OverlaySurface implements OverlaySurface {
 
     @Nullable private HWND window;
     private boolean visible;
+    private Rect shownAt = new Rect(0, 0, 0, 0);
 
     @Override
     public boolean available() {
@@ -52,7 +53,8 @@ class Win32OverlaySurface implements OverlaySurface {
         idle();
         var free = freeOfTaskbar();
         var picture = frame.picture(1, free.width(), free.height());
-        pushBitmap(picture.premultiplied(), frame.place().in(free, picture.width(), picture.height()));
+        shownAt = frame.place().in(free, picture.width(), picture.height());
+        pushBitmap(picture.pixels(), shownAt);
         if (!visible) {
             user32.ShowWindow(window, WinUser.SW_SHOWNA);
             visible = true;
@@ -85,6 +87,18 @@ class Win32OverlaySurface implements OverlaySurface {
             User32.INSTANCE.ShowWindow(window, WinUser.SW_HIDE);
             visible = false;
         }
+    }
+
+    @Override
+    @Nullable
+    public Mouse mouse() {
+        var at = new POINT();
+        if (!visible || !User32.INSTANCE.GetCursorPos(at)) {
+            return null;
+        }
+        var x = at.x - shownAt.x();
+        var y = at.y - shownAt.y();
+        return x >= 0 && y >= 0 && x < shownAt.width() && y < shownAt.height() ? new Mouse(x, y, false) : null;
     }
 
     @Override
