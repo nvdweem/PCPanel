@@ -1384,63 +1384,63 @@
           "36" : {
             "commands" : [ {
               "_type" : "discord.select-user",
-              "control" : 1932,
-              "step" : "arg1-1933"
+              "control" : 1933,
+              "step" : "arg1-1934"
             } ],
             "type" : "allAtOnce"
           },
           "37" : {
             "commands" : [ {
               "_type" : "discord.selected-user-mute",
-              "control" : 1934,
-              "muteType" : "mute"
+              "control" : 1935,
+              "muteType" : "unmute"
             } ],
             "type" : "allAtOnce"
           },
           "38" : {
             "commands" : [ {
               "_type" : "display.off",
-              "displays" : [ "arg0-1946", "arg0-1947" ]
+              "displays" : [ "arg0-1947", "arg0-1948" ]
             } ],
             "type" : "allAtOnce"
           },
           "39" : {
             "commands" : [ {
               "_type" : "profile.select-bank",
-              "bank" : "arg0-1948"
+              "bank" : "arg0-1949"
             } ],
             "type" : "allAtOnce"
           },
           "40" : {
             "commands" : [ {
               "_type" : "sonar.mute",
-              "channel" : "Master",
-              "mix" : "monitoring",
-              "muteType" : "unmute"
+              "channel" : "Game",
+              "mix" : "streaming",
+              "muteType" : "toggle"
             } ],
             "type" : "allAtOnce"
           },
           "41" : {
             "commands" : [ {
               "_type" : "streamdeck.action",
-              "actionId" : "arg0-1958",
-              "actionName" : "arg1-1959"
+              "actionId" : "arg0-1959",
+              "actionName" : "arg1-1960"
             } ],
             "type" : "allAtOnce"
           },
           "42" : {
             "commands" : [ {
               "_type" : "volume.app-output",
-              "processName" : [ "arg0-1960", "arg0-1961" ],
-              "device" : "arg1-1962"
+              "processName" : [ "arg0-1961", "arg0-1962" ],
+              "device" : "arg1-1963"
             } ],
             "type" : "allAtOnce"
           },
           "43" : {
             "commands" : [ {
               "_type" : "volume.choose-app",
-              "control" : 1963,
-              "mode" : "replace",
+              "control" : 1964,
+              "mode" : "add",
               "step" : 50,
               "stepsPerRow" : 500,
               "pickup" : true,
@@ -1451,8 +1451,8 @@
           "44" : {
             "commands" : [ {
               "_type" : "volume.focus-to-dial",
-              "control" : 1967,
-              "mode" : "replace"
+              "control" : 1968,
+              "mode" : "toggle"
             } ],
             "type" : "allAtOnce"
           }
@@ -1850,7 +1850,7 @@
             "commands" : [ {
               "_type" : "analogbands.change",
               "commands" : null,
-              "throttleMs" : 1927,
+              "throttleMs" : 1928,
               "dialParams" : null,
               "invert" : false
             } ],
@@ -1885,10 +1885,10 @@
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1936,
-                "moveEnd" : 1937,
-                "step" : 1938,
-                "curve" : "curve-1939"
+                "moveStart" : 1937,
+                "moveEnd" : 1938,
+                "step" : 1939,
+                "curve" : "curve-1940"
               },
               "invert" : true
             } ],
@@ -1897,13 +1897,13 @@
           "23" : {
             "commands" : [ {
               "_type" : "display.brightness",
-              "displays" : [ "arg0-1940", "arg0-1941" ],
+              "displays" : [ "arg0-1941", "arg0-1942" ],
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1942,
-                "moveEnd" : 1943,
-                "step" : 1944,
-                "curve" : "curve-1945"
+                "moveStart" : 1943,
+                "moveEnd" : 1944,
+                "step" : 1945,
+                "curve" : "curve-1946"
               },
               "invert" : true
             } ],
@@ -1912,16 +1912,16 @@
           "24" : {
             "commands" : [ {
               "_type" : "sonar.volume",
-              "channel" : "Mic",
-              "mix" : "monitoring",
+              "channel" : "Media",
+              "mix" : "streaming",
               "unMuteOnVolumeChange" : true,
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1954,
-                "moveEnd" : 1955,
-                "step" : 1956,
-                "curve" : "curve-1957"
+                "moveStart" : 1955,
+                "moveEnd" : 1956,
+                "step" : 1957,
+                "curve" : "curve-1958"
               },
               "invert" : true
             } ],
@@ -4444,11 +4444,11 @@
       "legacyAlertsMoved" : true
     }
   },
-  "templateVersion" : 1925,
+  "templateVersion" : 1926,
   "mainUIIcons" : true,
   "openBrowserOnStartup" : true,
   "appWindow" : true,
-  "theme" : "SYSTEM",
+  "theme" : "LIGHT",
   "startupVersionCheck" : true,
   "checkForPreReleases" : true,
   "autoUpdate" : true,
@@ -4632,28 +4632,29 @@
   } ],
   "overlayEnabled" : true,
   "overlayDrawnByDesktop" : true,
-  "overlaySeconds" : 1918,
+  "overlaySeconds" : 1919,
   "overlayUseLog" : true,
   "overlayShowNumber" : true,
   "overlayShowIcon" : true,
-  "overlayTheme" : "PCPANEL",
+  "overlayTheme" : "LIGHT",
+  "overlayControlsTheme" : "LIGHT",
   "overlayBackgroundColor" : "overlayBackgroundColor-16",
   "overlayTextColor" : "overlayTextColor-23",
   "overlayBarColor" : "overlayBarColor-18",
   "overlayBarBackgroundColor" : "overlayBarBackgroundColor-17",
-  "overlayLightBackgroundColor" : "overlayLightBackgroundColor-1913",
-  "overlayLightTextColor" : "overlayLightTextColor-1917",
-  "overlayLightBarColor" : "overlayLightBarColor-1915",
-  "overlayLightBarBackgroundColor" : "overlayLightBarBackgroundColor-1914",
-  "overlayLightTakeoverMarkerColor" : "overlayLightTakeoverMarkerColor-1916",
+  "overlayLightBackgroundColor" : "overlayLightBackgroundColor-1914",
+  "overlayLightTextColor" : "overlayLightTextColor-1918",
+  "overlayLightBarColor" : "overlayLightBarColor-1916",
+  "overlayLightBarBackgroundColor" : "overlayLightBarBackgroundColor-1915",
+  "overlayLightTakeoverMarkerColor" : "overlayLightTakeoverMarkerColor-1917",
   "overlayWindowCornerRounding" : 24,
   "overlayBarHeight" : 20,
   "overlayBarCornerRounding" : 19,
-  "overlayKnobSize" : 1912,
-  "overlayTakeoverMarkerWidth" : 1922,
-  "overlayTakeoverMarkerColor" : "overlayTakeoverMarkerColor-1919",
-  "overlayTakeoverMarkerHeight" : 1920,
-  "overlayTakeoverMarkerRounding" : 1921,
+  "overlayKnobSize" : 1913,
+  "overlayTakeoverMarkerWidth" : 1923,
+  "overlayTakeoverMarkerColor" : "overlayTakeoverMarkerColor-1920",
+  "overlayTakeoverMarkerHeight" : 1921,
+  "overlayTakeoverMarkerRounding" : 1922,
   "overlayTakeoverText" : true,
   "overlayPosition" : "middleMiddle",
   "overlayPadding" : 21,

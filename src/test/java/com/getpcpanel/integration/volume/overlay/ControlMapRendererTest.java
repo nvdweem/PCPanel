@@ -105,7 +105,8 @@ class ControlMapRendererTest {
         for (var map : List.of(pro(), mini(), deej(), drawn(200, 256, 12))) {
             for (var theme : List.of(OverlayTheme.LIGHT, OverlayTheme.DARK)) {
                 var save = new Save();
-                save.setOverlayTheme(theme);
+                save.setOverlayTheme(theme == OverlayTheme.LIGHT ? OverlayTheme.DARK : OverlayTheme.LIGHT);
+                save.setOverlayControlsTheme(theme);
                 var picture = ControlMapRenderer.draw(map, save, 1, 1, 1920, 1040);
                 save("theme-" + theme + "-" + map.title(), picture);
                 var shade = image(picture).getRGB(picture.pixelWidth() / 2, 8) & 0xFF;

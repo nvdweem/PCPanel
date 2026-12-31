@@ -987,8 +987,12 @@
                   <pc-toggle [value]="s.overlayEnabled" (valueChange)="patch('overlayEnabled', $event)"></pc-toggle>
                 </div>
                 <div class="row">
-                  <div class="row-text"><div class="row-label">Theme</div><div class="row-sub">each has colors of its own, below</div></div>
+                  <div class="row-text"><div class="row-label">Theme</div><div class="row-sub">of the volume overlay</div></div>
                   <pc-segmented [options]="overlayThemes" [value]="s.overlayTheme" [disabled]="!overlayStylingSupported()" (valueChange)="setOverlayTheme($event)"></pc-segmented>
+                </div>
+                <div class="row">
+                  <div class="row-text"><div class="row-label">Theme of <i>Show what the controls do</i></div><div class="row-sub">the button action that shows your whole device</div></div>
+                  <pc-segmented [options]="overlayThemes" [value]="s.overlayControlsTheme" [disabled]="!pcpanelHasOverlay()" (valueChange)="patch('overlayControlsTheme', $event)"></pc-segmented>
                 </div>
                 <div class="row">
                   <div class="row-text"><div class="row-label">Show for button actions</div><div class="row-sub">what a button did: an app muted, the new default device, the profile switched to</div></div>

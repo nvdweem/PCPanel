@@ -75,6 +75,7 @@ public class SettingsDto {
     private boolean overlayUseLog;
     private boolean overlayShowNumber;
     private OverlayTheme overlayTheme;
+    private OverlayTheme overlayControlsTheme;
     private String overlayLightBackgroundColor;
     private String overlayLightTextColor;
     private String overlayLightBarColor;
@@ -157,6 +158,7 @@ public class SettingsDto {
         dto.overlayUseLog = save.isOverlayUseLog();
         dto.overlayShowNumber = save.isOverlayShowNumber();
         dto.overlayTheme = save.getOverlayTheme();
+        dto.overlayControlsTheme = save.getOverlayControlsTheme();
         dto.overlayLightBackgroundColor = save.getOverlayLightBackgroundColor();
         dto.overlayLightTextColor = save.getOverlayLightTextColor();
         dto.overlayLightBarColor = save.getOverlayLightBarColor();
@@ -239,6 +241,7 @@ public class SettingsDto {
         save.setOverlayUseLog(overlayUseLog);
         save.setOverlayShowNumber(overlayShowNumber);
         save.setOverlayTheme(overlayTheme);
+        save.setOverlayControlsTheme(overlayControlsTheme);
         save.setOverlayLightBackgroundColor(overlayLightBackgroundColor);
         save.setOverlayLightTextColor(overlayLightTextColor);
         save.setOverlayLightBarColor(overlayLightBarColor);

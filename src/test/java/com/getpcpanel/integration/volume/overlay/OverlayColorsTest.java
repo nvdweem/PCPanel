@@ -33,6 +33,18 @@ class OverlayColorsTest {
     }
 
     @Test
+    void whatTheControlsDoHasAThemeOfItsOwn() {
+        var save = save(OverlayTheme.DARK, UiTheme.DARK);
+        assertFalse(OverlayColors.ofControls(save).light(), "as the window, unless chosen");
+        save.setOverlayControlsTheme(OverlayTheme.LIGHT);
+        assertTrue(OverlayColors.ofControls(save).light());
+        assertFalse(OverlayColors.of(save).light());
+        save.setOverlayTheme(OverlayTheme.LIGHT);
+        save.setOverlayControlsTheme(OverlayTheme.PCPANEL);
+        assertFalse(OverlayColors.ofControls(save).light());
+    }
+
+    @Test
     void eachThemeKeepsItsOwnColors() {
         var save = save(OverlayTheme.LIGHT, UiTheme.SYSTEM);
         save.setOverlayTextColor("#112233");

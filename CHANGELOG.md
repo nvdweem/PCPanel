@@ -160,7 +160,7 @@ With **banks** a control has several sets of actions, and one button switches be
 - New installations open PCPanel in its own window. Existing ones keep their choice, which is in *Settings → General*.
 - **Settings are saved as you change them**, and undone one at a time. Ctrl+Z and Ctrl+Y work on the start page, a control's page and in Settings.
 - The device list can be resized and folded, profiles are dragged into order from the **PROFILE** list, and *Report a problem* is at the top of Settings.
-- **The overlay** is dark and readable on any background. One you never changed gets the new look; your own colors and sizes stay. It comes in light too: *Theme* has it go along with PCPanel or stay light or dark, each with its own colors. It has a *Background opacity*, stays clear of the taskbar and panels, and leaves out the bar when a button set no level.
+- **The overlay** is dark and readable on any background. One you never changed gets the new look; your own colors and sizes stay. It comes in light too: *Theme* has it go along with PCPanel or stay light or dark, each with its own colors, and the picture of *Show what the controls do* has a theme of its own. It has a *Background opacity*, stays clear of the taskbar and panels, and leaves out the bar when a button set no level.
 - **Choose how long the overlay shows**, from 1 to 10 seconds, also per control and per press, or switch it off there.
 - PCPanel takes about 30 MB less disk space and a little less memory.
 - The start page keeps the device you picked, lists show clearly what is chosen, and the welcome and update dialogs are shorter.

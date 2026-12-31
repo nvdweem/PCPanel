@@ -121,7 +121,7 @@ final class ControlMapRenderer {
         this.zoom = zoom;
         font = StringUtils.defaultIfBlank(save.getOverlayFontFamily(), "Segoe UI");
         // Much to read, so hardly see-through whatever is set for the overlay's bar.
-        var colors = OverlayColors.of(save);
+        var colors = OverlayColors.ofControls(save);
         light = colors.light();
         palette = light ? Palette.LIGHT : Palette.DARK;
         background = Math.max(colors.background() >>> 24, 0xF0) << 24 | colors.background() & 0xFFFFFF;

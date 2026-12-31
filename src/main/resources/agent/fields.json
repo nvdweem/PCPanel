@@ -554,6 +554,7 @@
     "overlayButtonFeedback": {"is": "yesNo", "about": "Also show what a button did, such as a mute"},
     "overlayTakeoverText": {"is": "yesNo", "about": "Say where to move a control that waits for soft takeover, such as \"move to 40% to take over\""},
     "overlayTheme": {"is": "option", "about": "Which of its two sets of colors the overlay has: those of dark (overlayBackgroundColor and the like) or those of light (overlayLight...)", "options": {"PCPANEL": "Light or dark, as PCPanel's window is", "LIGHT": "Light", "DARK": "Dark"}},
+    "overlayControlsTheme": {"is": "option", "about": "The same for the picture of the whole device that the action device.show-controls shows, apart from overlayTheme", "options": {"PCPANEL": "Light or dark, as PCPanel's window is", "LIGHT": "Light", "DARK": "Dark"}},
     "overlayBackgroundColor": {"is": "alphaColor", "about": "In dark: background; the last two digits of #RRGGBBAA are how solid it is (FF fully, F0 nearly)"},
     "overlayTextColor": {"is": "alphaColor", "about": "In dark: text"},
     "overlayBarColor": {"is": "alphaColor", "about": "In dark: the filled part of the bar, and in a lighter shade its knob"},

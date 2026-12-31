@@ -1233,7 +1233,7 @@ macOS native tests workflow) shows the real overlay on a Mac's desktop and looks
 `PaintedCanvas` elsewhere (plain Java, `Painter`; text from Pango through `util/pango/PangoText` on Linux and from CoreText through `util/coretext/CoreText` on macOS); `SystemCanvas` picks. Hold a
 GLib-based library for as long as the app runs, as `PangoText` does: JNA unloads one whose `NativeLibrary` nobody holds, and
 GLib then hangs once it is loaded again. The
-settings preview and the font picker's list come from the same code. The overlay is light or dark by `Save.overlayTheme` (`OverlayTheme`: as PCPanel's window, light or dark), each with a set of colors of its own (`overlay…Color` in dark, `overlayLight…Color` in light).
+settings preview and the font picker's list come from the same code. The overlay is light or dark by `Save.overlayTheme` (`OverlayTheme`: as PCPanel's window, light or dark), the picture of *Show what the controls do* by `overlayControlsTheme`, each with a set of colors of its own (`overlay…Color` in dark, `overlayLight…Color` in light).
 `OverlayColors.of` is the one place that decides which counts; what has fixed colors (`ControlMapRenderer`, `TemplatePicture`) has a `Palette` for each, in step with `styles.scss`, and `Shades.noLighter` makes a light's color readable on
 white. `SystemTheme` tells the backend whether the system is dark (registry, `AppleInterfaceStyle`, the desktop portal over D-Bus). *Show what the controls do* (`CommandShowControls`) shows the whole device instead of a bar: `ControlMapService` tells what each control does now
 (`ControlMap`; `ActionTitle` words an action for the screen, so it never holds text an action types, copies or sends, and a new action whose label isn't a sentence of its own needs a

@@ -13,8 +13,18 @@ record OverlayColors(boolean light, int background, int text, int bar, int track
     /** Around a light on a light background, so that a white or yellow one shows. */
     static final int EDGE = 0x4D0F141E;
 
+    /** Those of the overlay's bar. */
     static OverlayColors of(Save save) {
-        return isLight(save)
+        return of(save, save.getOverlayTheme());
+    }
+
+    /** Those of what the controls do, which has a theme of its own. */
+    static OverlayColors ofControls(Save save) {
+        return of(save, save.getOverlayControlsTheme());
+    }
+
+    private static OverlayColors of(Save save, OverlayTheme theme) {
+        return isLight(save, theme)
                 ? new OverlayColors(true,
                         parse(save.getOverlayLightBackgroundColor(), Save.DEFAULT_OVERLAY_LIGHT_BG_COLOR),
                         parse(save.getOverlayLightTextColor(), Save.DEFAULT_OVERLAY_LIGHT_TEXT_COLOR),
@@ -29,8 +39,8 @@ record OverlayColors(boolean light, int background, int text, int bar, int track
                         parse(save.getOverlayTakeoverMarkerColor(), Save.DEFAULT_OVERLAY_TAKEOVER_MARKER_COLOR));
     }
 
-    private static boolean isLight(Save save) {
-        return switch (save.getOverlayTheme()) {
+    private static boolean isLight(Save save, OverlayTheme theme) {
+        return switch (theme) {
             case LIGHT -> true;
             case DARK -> false;
             case PCPANEL -> switch (save.getTheme()) {

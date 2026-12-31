@@ -160,6 +160,8 @@ public class Save {
     private boolean overlayShowIcon = true;
     /** Which of its two sets of colors the overlay has. Null in a file from before there was a light one, until {@link OverlayLookMigration} chooses. */
     @Nullable private OverlayTheme overlayTheme;
+    /** Which of them the picture of what the controls do has ({@code CommandShowControls}). */
+    @Nullable private OverlayTheme overlayControlsTheme = OverlayTheme.PCPANEL;
     // The colors in dark, and below them those in light.
     private String overlayBackgroundColor = DEFAULT_OVERLAY_BG_COLOR;
     private String overlayTextColor = DEFAULT_OVERLAY_TEXT_COLOR;
@@ -209,6 +211,10 @@ public class Save {
 
     public OverlayTheme getOverlayTheme() {
         return overlayTheme == null ? OverlayTheme.DARK : overlayTheme;
+    }
+
+    public OverlayTheme getOverlayControlsTheme() {
+        return overlayControlsTheme == null ? OverlayTheme.PCPANEL : overlayControlsTheme;
     }
 
     /** Whether light or dark was ever chosen for the overlay, by the user or by {@link OverlayLookMigration}. */
