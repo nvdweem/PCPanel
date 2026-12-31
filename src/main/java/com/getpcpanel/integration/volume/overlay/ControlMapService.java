@@ -19,10 +19,16 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.AnalogKind;
+import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DeviceLayout;
 import com.getpcpanel.device.descriptor.LightGroupKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
+import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEvent;
+import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Line;
@@ -57,6 +63,8 @@ public class ControlMapService {
     @Inject TemplateService templates;
     @Inject Overlay overlay;
     @Inject LightReason reasons;
+    @Inject MidiTemplateRegistry drawings;
+    @Inject ProVisualColorsService proColors;
     /** Keeps what the lights show up to date while the controls are on the screen. */
     private final AtomicBoolean following = new AtomicBoolean();
 
@@ -179,9 +187,23 @@ public class ControlMapService {
         }
         var bank = baseLayer.activeBankName(serial, profile);
         var subtitle = StringUtils.isBlank(bank) ? profile.getName() : profile.getName() + "  ·  " + bank;
-        var layout = device.descriptor().layout();
+        var template = template(device.descriptor());
+        var layout = template == null ? null : device.descriptor().layout();
         var rows = layout == null ? rows(device, profile) : List.of(placed(device, profile, layout));
-        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout, logo(device));
+        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout, template, logo(device));
+    }
+
+    @Nullable
+    private MidiTemplate template(DeviceDescriptor descriptor) {
+        var kind = StringUtils.defaultString(descriptor.deviceKindId());
+        return descriptor.layout() == null || !kind.startsWith(TemplateDescriptorFactory.KIND_PREFIX) ? null
+                : drawings.find(kind.substring(TemplateDescriptorFactory.KIND_PREFIX.length())).orElse(null);
+    }
+
+    /** A color, or null for a light that is off or whose color moves. */
+    @Nullable
+    private static String color(@Nullable String color) {
+        return color == null || !color.startsWith("#") ? null : color;
     }
 
     @Nullable
@@ -190,7 +212,7 @@ public class ControlMapService {
             return null;
         }
         var state = reasons.of(device, LightReason.LOGO, false);
-        return new Logo(state != null && state.color() != null ? state.color() : overlay.logoColor(device), state);
+        return new Logo(state != null && state.color() != null ? state.color() : color(proColors.resolve(device).logoColor()), state);
     }
 
     private List<List<Control>> rows(Device device, Profile profile) {
@@ -267,7 +289,18 @@ public class ControlMapService {
         var level = kind == Kind.BUTTON || device.sendsSteps(index) || !device.hasKnobRotation(index) ? -1 : Math.clamp(device.getKnobRotation(index) / 255f, 0, 1);
         var state = lines.isEmpty() ? null : reasons.of(device, index, StreamEx.of(lines).anyMatch(line -> line.text().startsWith("Mute ")));
         var color = state != null && state.color() != null ? state.color() : kind == Kind.BUTTON ? null : overlay.lightColor(serial, index);
-        return new Control(kind, StringUtils.defaultString(label), color, level,
+        List<String> segments = List.of();
+        if (kind != Kind.BUTTON && (state == null || state.color() == null) && device.deviceType() == DeviceType.PCPANEL_PRO) {
+            var ordinal = Overlay.analogOrdinal(device, index, kind == Kind.SLIDER ? AnalogKind.SLIDER : AnalogKind.KNOB);
+            var colors = proColors.resolve(device);
+            if (kind == Kind.SLIDER) {
+                segments = colors.sliderColors().get(ordinal);
+                color = segments.getFirst();
+            } else if (color(colors.dialColors().get(ordinal)) != null) { // else one that follows the knob, which the overlay knows
+                color = colors.dialColors().get(ordinal);
+            }
+        }
+        return new Control(kind, StringUtils.defaultString(label), color, segments, level,
                 icon == null || icons.isDefault(icon) ? null : icon, List.copyOf(lines), state, position);
     }
 

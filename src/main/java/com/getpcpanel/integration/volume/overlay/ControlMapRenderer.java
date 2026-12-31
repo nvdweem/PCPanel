@@ -1,8 +1,9 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import javax.annotation.Nullable;
@@ -10,8 +11,10 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 
 import com.getpcpanel.device.descriptor.DeviceLayout;
+import com.getpcpanel.device.provider.midi.template.TemplatePicture;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
+import com.getpcpanel.integration.volume.overlay.ControlMap.Logo;
 import com.getpcpanel.integration.volume.overlay.ControlMap.State;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.util.image.Canvas;
@@ -20,9 +23,9 @@ import com.getpcpanel.util.image.SystemCanvas;
 import one.util.streamex.StreamEx;
 
 /**
- * Draws a {@link ControlMap} in the overlay's colors and font. A PCPanel is drawn to its own measures, with a line from
- * each control to what it does. One drawn from a template has too many controls for that: its picture has their names on
- * them, those that do something lit up, and a list beside it (or below a wide one) tells by the same names what.
+ * Draws a {@link ControlMap} in the overlay's colors and font, with each device as the UI draws it. A PCPanel has a line from
+ * each control to what it does. One drawn from a template ({@link TemplatePicture}) has too many controls for that: those
+ * that do something are outlined, and a list beside it (or below a wide one) tells by their names what.
  *
  * <p>Sizes are in units at zoom 1. The same drawing on a canvas of one pixel tells how large it becomes, since that
  * depends on how the texts wrap.
@@ -41,39 +44,49 @@ final class ControlMapRenderer {
     /** Between a line's end and the text it leads to. */
     private static final int LEAD = 8;
 
-    // A PCPanel Pro, in units of its own as it is measured from the top left of its front.
-    private static final float PRO = 1.18f;
-    private static final float PRO_WIDTH = 438.5f;
-    private static final float PRO_HEIGHT = 579;
-    private static final float[][] PRO_KNOBS = { { 152.8f, 83.8f }, { 285.8f, 83.8f }, { 86.3f, 181.3f }, { 219.3f, 181.3f }, { 352.3f, 181.3f } };
-    private static final float[] PRO_SLIDERS = { 80.3f, 173, 265.7f, 358.4f };
-    private static final float PRO_SLIDER_TOP = 290;
-    private static final float PRO_SLIDER_HEIGHT = 255;
-    private static final float KNOB = 82;
+    // A PCPanel as Home draws it: pc-device.component.ts, pc-knob, pc-fader and pc-logo, whose sizes in pixels these are.
+    private static final float KNOB = 56;
+    private static final float FADER = 128;
+    private static final float LABEL = 9.5f;
+    private static final float LABEL_HEIGHT = 12;
+    private static final float CHASSIS_CORNER = 20;
+    /** From a knob's top to the next row: the knob, its name and the space between. */
+    private static final float KNOB_ROW = KNOB + 6 + LABEL_HEIGHT;
+
+    /** How much larger a Pro is than on Home. */
+    private static final float PRO = 1.25f;
+    private static final float PRO_WIDTH = 430;
+    private static final float[][] PRO_KNOBS = { { 147.3f, 58 }, { 282.7f, 58 }, { 68, 154 }, { 215, 154 }, { 362, 154 } };
+    private static final float[] PRO_SLIDERS = { 72.5f, 167.5f, 262.5f, 357.5f };
+    private static final float PRO_SLIDER_TOP = 30 + 2 * KNOB_ROW + 22 + 24 + LABEL_HEIGHT + 9;
+    private static final float PRO_LOGO_TOP = PRO_SLIDER_TOP + FADER + 24;
+    private static final float PRO_HEIGHT = PRO_LOGO_TOP + 48 + 30;
     /** What a knob beside the device's edge does, next to the device. */
     private static final int TEXT_WIDTH = 235;
     private static final int GUTTER = 26;
 
-    // A PCPanel Mini or RGB, likewise.
-    private static final float MINI = 1.4f;
-    private static final float MINI_WIDTH = 521;
-    private static final float MINI_HEIGHT = 210;
-    private static final float[] MINI_KNOBS = { 88, 203, 318, 433 };
-    private static final float MINI_KNOB_Y = 116;
+    private static final float MINI = 2;
+    private static final float MINI_WIDTH = 376;
+    private static final float MINI_HEIGHT = 30 + KNOB_ROW + 30;
+    private static final float[] MINI_KNOBS = { 68, 148, 228, 308 };
 
     private static final int LIST_WIDTH = 360;
     private static final int TAG_WIDTH = 52;
     private static final int COLUMN_GAP = 26;
     private static final int ROW_GAP = 9;
 
-    private static final int CHASSIS = 0xFF0F1115;
-    private static final int RAISED = 0xFF1E2128;
-    private static final int LINE = 0xFF343944;
+    private static final int CANVAS = 0xFF0B0C0F;
+    private static final int PANEL = 0xFF14161B;
+    private static final int RAISED = 0xFF1B1E24;
+    private static final int LINE = 0xFF23262E;
     private static final int ACTIVE = 0xFF353B47;
-    private static final int UNLIT = 0xFF3A3F4A;
-    /** The line and ring of a control that does something while its light is off. */
+    private static final int UNLIT = 0xFF2A2E37;
+    /** The line of a control whose light is off. */
     private static final int DIM = 0xFF8A919D;
-    private static final int FAINT = 0xFF6B717D;
+    private static final int LABEL_COLOR = 0xFF8A909B;
+    private static final int FAINT = 0xFF5F6671;
+    /** The light of a device without lights of its own, as Home draws it. */
+    private static final int NO_LIGHT = 0xFF7AA2FF;
 
     private record Size(float width, float height) {
     }
@@ -87,11 +100,14 @@ final class ControlMapRenderer {
     private final int muted;
     private final int accent;
     private final int corner;
+    /** Pixels per unit of the canvas. */
+    private final float scale;
     /** How wide the names in the list are. */
     private float names;
 
-    private ControlMapRenderer(ControlMap map, Save save, Canvas canvas, float zoom) {
+    private ControlMapRenderer(ControlMap map, Save save, Canvas canvas, float zoom, float scale) {
         this.map = map;
+        this.scale = scale;
         g = canvas;
         this.zoom = zoom;
         font = StringUtils.defaultIfBlank(save.getOverlayFontFamily(), "Segoe UI");
@@ -118,7 +134,7 @@ final class ControlMapRenderer {
         }
         var canvas = SystemCanvas.create((int) Math.ceil(size.width), (int) Math.ceil(size.height), scale);
         try {
-            new ControlMapRenderer(map, save, canvas, zoom).draw(size);
+            new ControlMapRenderer(map, save, canvas, zoom, scale).draw(size);
             return canvas;
         } catch (RuntimeException | Error e) {
             canvas.close();
@@ -128,7 +144,7 @@ final class ControlMapRenderer {
 
     private static Size measure(ControlMap map, Save save, float zoom) {
         try (var probe = SystemCanvas.create(1, 1)) {
-            return new ControlMapRenderer(map, save, probe, zoom).draw(new Size(0, 0));
+            return new ControlMapRenderer(map, save, probe, zoom, 0).draw(new Size(0, 0));
         }
     }
 
@@ -182,7 +198,7 @@ final class ControlMapRenderer {
         var y = Math.max(top, z(PAD) + above);
         var width = PRO_WIDTH * u;
         var height = PRO_HEIGHT * u;
-        chassis(x, y, width, height, 34 * u);
+        chassis(x, y, width, height, CHASSIS_CORNER * u);
 
         if (!middle.lines().isEmpty()) {
             var at = x + PRO_KNOBS[3][0] * u;
@@ -192,7 +208,7 @@ final class ControlMapRenderer {
         beside(knobs.get(0), PRO_KNOBS[0], knobs.get(2), PRO_KNOBS[2], x, y, u, true);
         beside(knobs.get(1), PRO_KNOBS[1], knobs.get(4), PRO_KNOBS[4], x, y, u, false);
         for (var i = 0; i < knobs.size(); i++) {
-            knob(knobs.get(i), x + PRO_KNOBS[i][0] * u, y + PRO_KNOBS[i][1] * u, KNOB * u);
+            knob(knobs.get(i), "K" + (i + 1), x + PRO_KNOBS[i][0] * u, y + PRO_KNOBS[i][1] * u, u);
         }
         var below = 0f;
         var column = (PRO_SLIDERS[1] - PRO_SLIDERS[0]) * u;
@@ -200,18 +216,14 @@ final class ControlMapRenderer {
             var slider = sliders.get(i);
             var at = x + PRO_SLIDERS[i] * u;
             if (!slider.lines().isEmpty()) {
-                line(at, y + (PRO_SLIDER_TOP + PRO_SLIDER_HEIGHT + 6) * u, at, y + height + z(10), lightOf(slider));
+                line(at, y + (PRO_SLIDER_TOP + FADER + 12) * u, at, y + height + z(10), lightOf(slider));
                 below = Math.max(below, texts(slider, at - column / 2 + z(2), y + height + z(10 + LEAD), Side.MIDDLE, column - z(4), true));
             }
-            slider(slider, at, y + PRO_SLIDER_TOP * u, PRO_SLIDER_HEIGHT * u, u, i < 2 ? -1 : 1, "S" + (i + 1));
+            slider(slider, "S" + (i + 1), at, y + PRO_SLIDER_TOP * u, u);
         }
         var end = y + height + (below == 0 ? 0 : z(10 + LEAD) + below);
         if (map.logo() != null) {
-            var color = OverlayRenderer.parseColor(map.logo().color());
-            setFont(true, 17);
-            centered("PC", x + width / 2, y + 520 * u, z(50), color == null ? FAINT : color | 0xFF000000);
-            setFont(true, 9);
-            centered("Panel", x + width / 2, y + 533 * u, z(50), color == null ? FAINT : color | 0xFF000000);
+            logo(map.logo(), x + width / 2, y + PRO_LOGO_TOP * u, u);
             if (map.logo().state() != null) {
                 setFont(false, SMALL);
                 var says = map.logo().state();
@@ -249,30 +261,30 @@ final class ControlMapRenderer {
     /** Controls next to each other, a PCPanel Mini's where they are on it, with their actions below. */
     private Size row(List<Control> row, float left, float top) {
         var mini = row.size() == MINI_KNOBS.length && row.stream().allMatch(c -> c.kind() == Kind.KNOB);
-        var u = z(MINI);
+        var u = z(mini ? MINI : 1.4f);
         var sliders = row.stream().anyMatch(c -> c.kind() == Kind.SLIDER);
         var column = mini ? (MINI_KNOBS[1] - MINI_KNOBS[0]) * u : z(Math.clamp(1200 / Math.max(1, row.size()), 76, 160));
         var width = mini ? MINI_WIDTH * u : Math.max(z(440), column * row.size() + z(30));
-        var height = mini ? MINI_HEIGHT * u : z(sliders ? 300 : 170);
-        chassis(left, top, width, height, z(34));
+        var height = mini ? MINI_HEIGHT * u : z(sliders ? 270 : 170);
+        chassis(left, top, width, height, CHASSIS_CORNER * u);
         var highest = 0f;
         for (var i = 0; i < row.size(); i++) {
             var control = row.get(i);
             var x = mini ? left + MINI_KNOBS[i] * u : left + width / 2 + column * (i - (row.size() - 1) / 2f);
-            var y = top + (mini ? MINI_KNOB_Y * u : height / 2);
+            var y = top + (mini ? (30 + KNOB / 2) * u : height / 2);
             var half = switch (control.kind()) {
-                case KNOB -> KNOB / 2 * (mini ? u : z(1)) + z(5);
-                case SLIDER -> z(113);
-                case BUTTON -> z(37);
+                case KNOB -> (KNOB / 2 + 6 + LABEL_HEIGHT + 3) * u;
+                case SLIDER -> (FADER / 2 + 12) * u;
+                case BUTTON -> 18 * u;
             };
             if (!control.lines().isEmpty()) {
                 line(x, y + half, x, top + height + z(10), lightOf(control));
                 highest = Math.max(highest, texts(control, x - column / 2 + z(5), top + height + z(10 + LEAD), Side.MIDDLE, column - z(10), true));
             }
             switch (control.kind()) {
-                case KNOB -> knob(control, x, y, KNOB * (mini ? u : z(1)));
-                case SLIDER -> slider(control, x, y - z(107), z(214), z(1), 0, "");
-                case BUTTON -> button(control, x, y);
+                case KNOB -> knob(control, mini ? "K" + (i + 1) : control.label(), x, y, u);
+                case SLIDER -> slider(control, control.label(), x, y - FADER / 2 * u, u);
+                case BUTTON -> button(control, x, y, u);
             }
         }
         return new Size(width, height + (highest == 0 ? 0 : z(10 + LEAD) + highest));
@@ -287,7 +299,14 @@ final class ControlMapRenderer {
         var at = y;
         var first = true;
         for (var line : control.lines()) {
-            var how = line.how().isBlank() ? "" : line.how() + "  ";
+            if (first && !line.how().isBlank()) { // small above the name, which needs the width
+                setFont(false, MAIN);
+                if (paint) {
+                    string(line.how(), x + from(side, width - g.stringWidth(line.how())), at + g.ascent(), faded(text, 0.5f));
+                }
+                at += g.ascent() + g.descent();
+            }
+            var how = first || line.how().isBlank() ? "" : line.how() + "  ";
             var picture = first && control.icon() != null ? z(NAME + 8) : 0;
             setFont(first, first ? nameSize(line.text(), width) : MAIN);
             var height = g.ascent() + g.descent();
@@ -343,99 +362,135 @@ final class ControlMapRenderer {
 
     /** A dot in the light's color, and why it has that. The font is set already. */
     private void state(State state, float x, float y) {
-        var color = OverlayRenderer.parseColor(state.color());
+        var color = screenColor(state.color());
         var middle = y + (g.ascent() + g.descent()) / 2f;
-        circle(x + z(4.5f), middle, z(9), color == null ? muted : color | 0xFF000000);
+        circle(x + z(4.5f), middle, z(9), color == null ? muted : color);
         string(state.text(), x + z(14), y + g.ascent(), text);
     }
 
-    private int lightOf(Control control) {
-        if (control.lines().isEmpty()) {
-            return UNLIT;
+    /** What a screen shows for a light of this color, as the UI does (ledScreenColor); null for one that is off. */
+    @Nullable
+    private static Integer screenColor(@Nullable String light) {
+        var color = OverlayRenderer.parseColor(light);
+        if (color == null) {
+            return null;
         }
-        var color = OverlayRenderer.parseColor(control.color());
-        var bright = color != null && Math.max(color >> 16 & 0xFF, Math.max(color >> 8 & 0xFF, color & 0xFF)) > 40;
-        return bright ? color | 0xFF000000 : DIM;
+        var shown = 0xFF;
+        for (var shift = 16; shift >= 0; shift -= 8) {
+            var part = (color >> shift & 0xFF) / 255.0;
+            shown = shown << 8 | (int) Math.round(255 * (part <= 0.0031308 ? 12.92 * part : 1.055 * Math.pow(part, 1 / 2.4) - 0.055));
+        }
+        var bright = 0.299 * (shown >> 16 & 0xFF) + 0.587 * (shown >> 8 & 0xFF) + 0.114 * (shown & 0xFF);
+        return bright < 8 ? null : (Integer) shown;
+    }
+
+    private int lightOf(Control control) {
+        return Objects.requireNonNullElse(screenColor(control.color()), DIM);
     }
 
     private void chassis(float x, float y, float width, float height, float corner) {
-        g.fillRoundRect(x - z(2), y - z(2), width + z(4), height + z(4), 2 * corner + z(4), 0xFF5D6269);
-        g.fillRoundRect(x, y, width, height, 2 * corner, x, y, 0xFF1B1D22, x, y + height, 0xFF101114);
+        g.fillRoundRect(x - z(1), y - z(1), width + z(2), height + z(2), 2 * corner + z(2), 0xFF3A3F4B);
+        g.fillRoundRect(x, y, width, height, 2 * corner, x, y, 0xFF121419, x, y + height, 0xFF0C0D11);
     }
 
-    private void knob(Control control, float middleX, float middleY, float size) {
-        var used = !control.lines().isEmpty();
-        var light = lightOf(control);
-        if (used && light != DIM) {
-            for (var glow = 4; glow > 0; glow--) {
-                circle(middleX, middleY, size + z(glow * 4), faded(light, 0.05f));
+    private void knob(Control control, String name, float middleX, float middleY, float u) {
+        var light = screenColor(control.color());
+        var size = KNOB * u;
+        if (light != null) {
+            for (var glow = 10; glow > 0; glow--) {
+                circle(middleX, middleY, size + 2 * glow * u, faded(light, 0.02f));
             }
         }
-        circle(middleX, middleY, size, light);
-        circle(middleX, middleY, size * 0.9f, 0xFF0E1014);
-        var cap = size * 0.76f;
-        circle(middleX, middleY, cap + z(2), 0xFF050608);
-        disc(middleX, middleY, cap, used ? 0xFF4A515D : 0xFF2C313A, used ? 0xFF1C1F26 : 0xFF15181D);
-        disc(middleX, middleY, cap * 0.88f, used ? 0xFF343A44 : 0xFF23272F, used ? 0xFF22262E : 0xFF181B21);
-        if (control.level() >= 0) {
-            var angle = Math.toRadians(-135 + control.level() * 270.0);
-            var x = (float) Math.sin(angle);
-            var y = -(float) Math.cos(angle);
-            line(middleX + x * cap * 0.24f, middleY + y * cap * 0.24f, middleX + x * cap * 0.42f, middleY + y * cap * 0.42f, z(4), used ? 0xFFF2F4F8 : FAINT);
+        circle(middleX, middleY, size, light == null ? UNLIT : light);
+        circle(middleX, middleY, size - 6 * u, 0xFF101217);
+        var cap = size * 0.68f;
+        circle(middleX, middleY, cap, CANVAS);
+        cap -= 2 * u;
+        for (var step = 0; step < 16; step++) { // lit from its top left
+            var part = step / 16f;
+            circle(middleX - cap * 0.12f * part, middleY - cap * 0.2f * part, cap * (1 - part * 0.95f), mixed(light == null ? 0xFF15181D : 0xFF1A1D23, light == null ? 0xFF2C313A : 0xFF3C424C, part));
         }
+        var angle = Math.toRadians(-135 + Math.max(0, control.level()) * 270.0);
+        var x = (float) Math.sin(angle);
+        var y = -(float) Math.cos(angle);
+        var outer = cap / 2 - 4 * u;
+        var inner = outer - cap * 0.36f;
+        line(middleX + x * inner, middleY + y * inner, middleX + x * outer, middleY + y * outer, 3 * u, 0xFF0E0F12);
+        label(name, middleX, middleY + size / 2 + (6 + LABEL_HEIGHT / 2) * u, u, LABEL_COLOR);
     }
 
-    /**
-     * A slider in its slot. A PCPanel Pro has the light beside it, in five pieces that get narrower towards the bottom,
-     * under a lit name: on its left ({@code light} -1) or its right (1). Any other has none (0).
-     */
-    private void slider(Control control, float middleX, float top, float height, float u, int light, String name) {
-        var used = !control.lines().isEmpty();
-        var color = lightOf(control);
+    /** A slider under its name, lit from the bottom up to where it stands. */
+    private void slider(Control control, String name, float middleX, float top, float u) {
+        var light = screenColor(control.color());
+        var none = control.color() == null && control.segments().isEmpty() && map.logo() == null;
+        var main = light != null ? light : none ? NO_LIGHT : UNLIT;
+        label(name, middleX, top - (9 + LABEL_HEIGHT / 2) * u, u, light == null ? FAINT : light);
+        var height = FADER * u;
         var track = 8 * u;
-        g.fillRoundRect(middleX - track / 2 - z(1), top - z(1), track + z(2), height + z(2), track, LINE);
-        g.fillRoundRect(middleX - track / 2, top, track, height, track, 0xFF060709);
-        if (light != 0) {
-            var inner = middleX + light * 23.5f * u;
-            for (var piece = 0; piece < 5; piece++) {
-                var pieceTop = 14 + piece * 46f;
-                for (var at = pieceTop; at < pieceTop + 40; at += 1) {
-                    var wide = (26 - 21 * (at - 14) / 225) * u;
-                    g.fillRoundRect(light < 0 ? inner - wide : inner, top + at * u, wide, 2.5f * u, 0, color);
-                }
+        var left = middleX - track / 2;
+        g.fillRoundRect(left, top, track, height, track, LINE);
+        g.fillRoundRect(left + u, top + u, track - 2 * u, height - 2 * u, track, CANVAS);
+        var level = Math.max(0, control.level());
+        var fill = height * level;
+        var bottom = top + height;
+        var colors = StreamEx.of(control.segments()).map(c -> Objects.requireNonNullElse(screenColor(c), UNLIT)).toList();
+        if (StreamEx.of(colors).distinct().count() > 1) {
+            var piece = fill / (colors.size() - 1);
+            for (var i = 0; i < colors.size() - 1 && piece > 0; i++) {
+                g.clip(left, bottom - (i + 1) * piece, track, piece);
+                g.fillRoundRect(left, bottom - fill, track, fill, track, left, bottom - (i + 1) * piece, colors.get(i + 1), left, bottom - i * piece, colors.get(i));
             }
-            setFont(true, 14);
-            centered(name, inner + light * 13 * u, top + 2 * u, z(30), color);
+            g.resetClip();
+        } else if (fill > 0) {
+            g.fillRoundRect(left, bottom - fill, track, fill, track, left, bottom - fill, main, left, bottom, mixed(CANVAS, main, 0.53f));
         }
-        var half = 17 * u;
-        var cap = 24 * u;
-        var capTop = top + (height - cap) * (1 - (control.level() < 0 ? 0.5f : control.level()));
-        g.fillRoundRect(middleX - half - z(1), capTop - z(1), 2 * half + z(2), cap + z(2), z(9), 0xFF050608);
-        g.fillRoundRect(middleX - half, capTop, 2 * half, cap, z(8), middleX, capTop, used ? 0xFF5A616E : 0xFF30353F, middleX, capTop + cap, used ? 0xFF262A32 : 0xFF1A1D23);
-        g.fillRoundRect(middleX - half + z(5), capTop + cap / 2 - z(1.5f), 2 * half - z(10), z(3), z(2), used ? 0xFFF2F4F8 : FAINT);
+        var thumb = bottom - fill - 9 * u;
+        g.fillRoundRect(middleX - 16 * u, thumb - u, 32 * u, 20 * u, 10 * u, CANVAS);
+        g.fillRoundRect(middleX - 15 * u, thumb, 30 * u, 18 * u, 8 * u, middleX, thumb, 0xFF4A4F59, middleX, thumb + 18 * u, 0xFF23262E);
     }
 
-    private void button(Control control, float middleX, float middleY) {
-        var side = z(66);
-        var used = !control.lines().isEmpty();
-        g.fillRoundRect(middleX - side / 2 - z(2), middleY - side / 2 - z(2), side + z(4), side + z(4), z(16), lightOf(control));
-        g.fillRoundRect(middleX - side / 2, middleY - side / 2, side, side, z(13), middleX, middleY - side / 2, used ? 0xFF3C424C : 0xFF23272F, middleX, middleY + side / 2, 0xFF1A1D23);
-        setFont(true, SMALL);
-        centered(control.label(), middleX, middleY, side - z(6), used ? text : FAINT);
+    private void button(Control control, float middleX, float middleY, float u) {
+        setFont(false, Math.round(LABEL * u / zoom));
+        var width = Math.max(44 * u, g.stringWidth(control.label()) + 20 * u);
+        g.fillRoundRect(middleX - width / 2, middleY - 14 * u, width, 28 * u, 14 * u, UNLIT);
+        g.fillRoundRect(middleX - width / 2 + u, middleY - 13 * u, width - 2 * u, 26 * u, 12 * u, RAISED);
+        centered(control.label(), middleX, middleY, width, LABEL_COLOR);
+    }
+
+    private void logo(Logo logo, float middleX, float top, float u) {
+        var light = screenColor(logo.color());
+        g.fillRoundRect(middleX - 30 * u, top, 60 * u, 48 * u, 20 * u, light == null ? LINE : mixed(light, PANEL, 0.6f));
+        g.fillRoundRect(middleX - 29 * u, top + u, 58 * u, 46 * u, 18 * u, light == null ? PANEL : mixed(light, PANEL, 0.88f));
+        setFont(true, Math.round(15 * u / zoom));
+        centered("P C", middleX, top + 19 * u, 58 * u, light == null ? FAINT : light);
+        setFont(true, Math.round(8.5f * u / zoom));
+        centered("Panel", middleX, top + 31 * u, 58 * u, light == null ? FAINT : light);
+    }
+
+    private void label(String name, float middleX, float middleY, float u, int color) {
+        setFont(false, Math.round(LABEL * u / zoom));
+        centered(name, middleX, middleY, 80 * u, color);
+    }
+
+    /** {@code part} of the second color in the first. */
+    private static int mixed(int color, int into, float part) {
+        var result = 0xFF;
+        for (var shift = 16; shift >= 0; shift -= 8) {
+            result = result << 8 | Math.round((color >> shift & 0xFF) * (1 - part) + (into >> shift & 0xFF) * part);
+        }
+        return result;
     }
 
     // ── a device drawn from a template ───────────────────────────────────────
 
-    /** The device with the names of its controls, those that do something lit up, and a list that goes by the same names. */
+    /** The device as the UI draws it, those of its controls that do something outlined, and a list that goes by their names. */
     private Size picture(DeviceLayout layout, float left, float top) {
         var controls = map.rows().stream().flatMap(List::stream).toList();
-        var used = new HashSet<DeviceLayout.Item>();
-        controls.forEach(control -> used.add(control.position()));
         var wide = layout.width() > layout.height() * 1.4;
         var unit = (float) Math.min((wide ? 1100 : 640) / layout.width(), (wide ? 380 : 740) / layout.height());
         var width = z((float) layout.width() * unit);
         var height = z((float) layout.height() * unit);
-        device(layout, used, left, top, z(unit));
+        device(layout, controls, left, top, z(unit));
         names = nameWidth(controls);
         if (wide) {
             var all = (float) controls.stream().mapToDouble(c -> entry(c, 0, 0, false) + z(2)).sum();
@@ -482,7 +537,13 @@ final class ControlMapRenderer {
 
     private float nameWidth(List<Control> controls) {
         setFont(true, SMALL);
-        return Math.min(z(130), (float) controls.stream().mapToDouble(c -> g.stringWidth(c.label())).max().orElse(0)) + z(14 + 12);
+        return Math.min(z(130), (float) controls.stream().mapToDouble(c -> g.stringWidth(c.label()) + icon(c)).max().orElse(0)) + z(14 + 12);
+    }
+
+    /** The room for the icon the picture has on the control instead of its name. */
+    private float icon(Control control) {
+        var item = control.position();
+        return item.icon() != null && !item.hideLabel() && TemplatePicture.hasIcon(item.icon()) ? z(17) : 0;
     }
 
     private float entry(Control control, float x, float y, boolean paint) {
@@ -490,8 +551,13 @@ final class ControlMapRenderer {
         if (paint) {
             var name = cut(control.label(), z(130));
             var high = z(20);
-            box(x, y, g.stringWidth(name) + z(14), high, accent, ACTIVE);
-            string(name, x + z(7), y + high / 2 + (g.ascent() - g.descent()) / 2f, text);
+            var icon = icon(control);
+            box(x, y, g.stringWidth(name) + icon + z(14), high, accent, ACTIVE);
+            if (icon > 0 && scale > 0) {
+                var side = Math.round(z(14));
+                g.drawImage(TemplatePicture.icon(control.position().icon(), Math.round(side * scale), text), Math.round(x + z(6)), Math.round(y + (high - side) / 2), side, side);
+            }
+            string(name, x + icon + z(7), y + high / 2 + (g.ascent() - g.descent()) / 2f, text);
         }
         var at = y;
         var left = x + names;
@@ -533,81 +599,41 @@ final class ControlMapRenderer {
         return Math.min(z(LIST_WIDTH), names + widest);
     }
 
-    private void device(DeviceLayout layout, Set<DeviceLayout.Item> used, float left, float top, float unit) {
-        g.fillRoundRect(left, top, (float) layout.width() * unit, (float) layout.height() * unit, z(16), CHASSIS);
-        for (var printed : layout.decorations()) {
-            if ("text".equals(printed.kind()) && printed.text() != null) {
-                setFont(false, Math.clamp(Math.round((printed.size() == null ? printed.h() * 0.8 : printed.size()) * unit / zoom), 7, 40));
-                centered(printed.text(), left + (float) (printed.x() + printed.w() / 2) * unit, top + (float) (printed.y() + printed.h() / 2) * unit, (float) printed.w() * unit, FAINT);
-            }
+    private void device(DeviceLayout layout, List<Control> controls, float left, float top, float unit) {
+        var width = (float) layout.width() * unit;
+        var height = (float) layout.height() * unit;
+        chassis(left, top, width, height, z(10));
+        if (scale > 0) {
+            var levels = new HashMap<String, Double>();
+            controls.stream().filter(c -> c.level() >= 0).forEach(c -> levels.put(c.position().controlId(), (double) c.level()));
+            var look = new TemplatePicture.Look(ids(controls), ids(controls.stream().filter(c -> c.state() != null).toList()), levels, accent);
+            var function = layout.functions().isEmpty() ? "normal" : layout.functions().getFirst().id();
+            g.drawImage(TemplatePicture.of(map.template(), function, unit * scale, look), Math.round(left), Math.round(top), Math.round(width), Math.round(height));
         }
-        for (var named : List.of(false, true)) { // names over everything: one can be wider than its control
-            for (var item : layout.items()) {
-                if (isShown(layout, item)) {
-                    var x = left + (float) item.x() * unit;
-                    var y = top + (float) item.y() * unit;
-                    var w = (float) item.w() * unit;
-                    var h = (float) item.h() * unit;
-                    if (named) {
-                        name(item, used.contains(item), x, y, w, h);
-                    } else {
-                        item(item, used.contains(item), x, y, w, h);
-                    }
-                }
+        for (var control : controls) {
+            var item = control.position();
+            if (!isNamed(item)) {
+                setFont(true, 10);
+                var wide = g.stringWidth(item.label()) + z(10);
+                var x = left + (float) (item.x() + item.w() / 2) * unit;
+                var round = !"fader".equals(item.kind()) && item.h() >= item.w() * 0.7 && item.h() <= item.w() * 1.4;
+                var y = top + (float) (item.y() + (round ? item.h() : item.h() / 2)) * unit + (round ? z(6) : 0); // a knob stays in sight
+                box(x - wide / 2, y - z(8), wide, z(16), accent, ACTIVE);
+                centered(item.label(), x, y, wide, text);
             }
         }
     }
 
-    /** What the control is called, as large as fits it; one in use has its name whatever its size. */
-    private void name(DeviceLayout.Item item, boolean used, float x, float y, float w, float h) {
-        if (!isInput(item.kind()) || !used && (item.hideLabel() || "fader".equals(item.kind()))) {
-            return;
-        }
-        var high = "fader".equals(item.kind()) ? Math.min(w, h) * 0.6f : h;
-        for (var size = 13; size >= 7; size--) {
-            setFont(used, size);
-            var lines = wrap(item.label(), w - z(3), 2);
-            var line = (g.ascent() + g.descent()) * 0.86f;
-            if (lines.size() * line <= high && String.join(" ", lines).equals(item.label())) {
-                for (var i = 0; i < lines.size(); i++) {
-                    centered(lines.get(i), x + w / 2, y + h / 2 + (i - (lines.size() - 1) / 2f) * line, w, used ? text : FAINT);
-                }
-                return;
-            }
-        }
-        if (used) {
-            setFont(true, 10);
-            var wide = g.stringWidth(item.label()) + z(10);
-            box(x + (w - wide) / 2, y + (h - z(16)) / 2, wide, z(16), accent, ACTIVE);
-            centered(item.label(), x + w / 2, y + h / 2, wide, text);
-        }
+    private static Set<String> ids(List<Control> controls) {
+        return StreamEx.of(controls).map(c -> c.position().controlId()).toSet();
     }
 
-    /** Controls of the device's other functions share a place with those of its normal one, which are the ones drawn. */
-    private static boolean isShown(DeviceLayout layout, DeviceLayout.Item item) {
-        return item.worksIn() == null || layout.functions().isEmpty() || item.worksIn().equals(layout.functions().getFirst().id());
-    }
-
-    private void item(DeviceLayout.Item item, boolean used, float x, float y, float w, float h) {
-        var edge = used ? accent : LINE;
-        var fill = used ? ACTIVE : RAISED;
-        switch (item.kind()) {
-            case "knob", "encoder", "wheel" -> {
-                var side = Math.min(w, h);
-                circle(x + w / 2, y + h / 2, side, edge);
-                circle(x + w / 2, y + h / 2, side - z(3), fill);
-            }
-            case "led" -> circle(x + w / 2, y + h / 2, Math.min(w, h) * 0.6f, LINE);
-            case "fader" -> {
-                var upright = h >= w;
-                var across = Math.min(w, h);
-                g.fillRoundRect(upright ? x + w * 0.4f : x, upright ? y : y + h * 0.4f, upright ? w * 0.2f : w, upright ? h : h * 0.2f, across * 0.2f, used ? edge : 0xFF08090C);
-                var length = across * 0.6f;
-                box(upright ? x : x + (w - length) / 2, upright ? y + (h - length) / 2 : y, upright ? w : length, upright ? length : h, edge, fill);
-            }
-            case "display", "segmentDisplay", "meter" -> box(x, y, w, h, LINE, 0xFF08090C);
-            default -> box(x, y, w, h, edge, fill);
-        }
+    /** Whether the picture has the control's name or icon on it. */
+    private static boolean isNamed(DeviceLayout.Item item) {
+        return switch (item.kind()) {
+            case "button", "touch", "pad" -> !item.hideLabel() && (item.icon() != null || item.h() >= 4 && item.w() >= 8);
+            default -> false;
+        };
     }
 
     private void box(float x, float y, float w, float h, int edge, int fill) {

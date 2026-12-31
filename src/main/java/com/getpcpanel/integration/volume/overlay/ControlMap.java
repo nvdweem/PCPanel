@@ -5,6 +5,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.getpcpanel.device.descriptor.DeviceLayout;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.util.image.ArgbImage;
 
 /**
@@ -13,10 +14,12 @@ import com.getpcpanel.util.image.ArgbImage;
  * @param title    the device's name
  * @param subtitle the profile in use, with its bank
  * @param rows     the controls as they sit on the device, row by row
- * @param layout   the device's picture for one drawn from a template, whose items the controls name; else null
+ * @param layout   where the controls are on a device drawn from a template, whose items they name; else null
+ * @param template what that device is drawn from; null without a layout
  * @param logo     the light in the device's logo, or null without one
  */
-public record ControlMap(String title, String subtitle, List<List<Control>> rows, @Nullable DeviceLayout layout, @Nullable Logo logo) {
+public record ControlMap(String title, String subtitle, List<List<Control>> rows, @Nullable DeviceLayout layout,
+                         @Nullable MidiTemplate template, @Nullable Logo logo) {
     enum Kind {
         KNOB, SLIDER, BUTTON
     }
@@ -24,13 +27,14 @@ public record ControlMap(String title, String subtitle, List<List<Control>> rows
     /**
      * @param label    what the control is called on the device
      * @param color    the color of its light, or null without one
+     * @param segments a slider's light from the bottom up, for one of several colors; else empty
      * @param level    where it stands (0..1), or negative when that isn't known
      * @param icon     the picture that goes with its actions, or null
      * @param lines    what it does; empty without actions
      * @param state    why its light has its color, or null when it just has it
      * @param position its item in the layout, or null without a layout
      */
-    record Control(Kind kind, String label, @Nullable String color, float level, @Nullable ArgbImage icon, List<Line> lines, @Nullable State state,
+    record Control(Kind kind, String label, @Nullable String color, List<String> segments, float level, @Nullable ArgbImage icon, List<Line> lines, @Nullable State state,
                    @Nullable DeviceLayout.Item position) {
     }
 

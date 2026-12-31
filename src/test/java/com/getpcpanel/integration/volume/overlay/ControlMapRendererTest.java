@@ -7,11 +7,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.device.descriptor.DeviceLayout;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Kind;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Line;
@@ -24,11 +26,11 @@ class ControlMapRendererTest {
     private static final ControlMap.Logo LOGO = new ControlMap.Logo("#FFB020", new State("Memory 41 %", "#FFB020"));
 
     private static Control control(Kind kind, String color, float level, String... lines) {
-        return new Control(kind, "", color, level, null, IntStream.range(0, lines.length / 2).mapToObj(i -> new Line(lines[2 * i], lines[2 * i + 1])).toList(), null, null);
+        return new Control(kind, "", color, List.of(), level, null, IntStream.range(0, lines.length / 2).mapToObj(i -> new Line(lines[2 * i], lines[2 * i + 1])).toList(), null, null);
     }
 
     private static Control showing(String state, Control c) {
-        return new Control(c.kind(), c.label(), c.color(), c.level(), c.icon(), c.lines(), new State(state, c.color()), null);
+        return new Control(c.kind(), c.label(), c.color(), c.segments(), c.level(), c.icon(), c.lines(), new State(state, c.color()), null);
     }
 
     private static ControlMap pro() {
@@ -41,14 +43,14 @@ class ControlMapRendererTest {
                 List.of(control(Kind.SLIDER, "#36C5F0", 0.8f, "", "Headphones"),
                         control(Kind.SLIDER, "#36C5F0", 0.3f, "", "Game"),
                         showing("GPU load 91 %", control(Kind.SLIDER, "#FF6A3D", 0.1f, "", "Microphone")),
-                        control(Kind.SLIDER, null, 0.5f))), null, LOGO);
+                        control(Kind.SLIDER, null, 0.5f))), null, null, LOGO);
     }
 
     /** Every control with all it can do. */
     private static ControlMap full() {
         var knob = showing("CPU load 63 %", control(Kind.KNOB, "#36C5F0", 0.6f, "", "chrome, firefox +4", "Press", "Mute Discord · voice and Spotify", "Double", "Next track", "Hold", "Profile Streaming"));
         var slider = showing("GPU load 91 %", control(Kind.SLIDER, "#2ECC71", 0.6f, "", "chrome, firefox +4"));
-        return new ControlMap("PCPanel Pro in full use", "Gaming", List.of(List.of(knob, knob), List.of(knob, knob, knob), List.of(slider, slider, slider, slider)), null, LOGO);
+        return new ControlMap("PCPanel Pro in full use", "Gaming", List.of(List.of(knob, knob), List.of(knob, knob, knob), List.of(slider, slider, slider, slider)), null, null, LOGO);
     }
 
     private static ControlMap mini() {
@@ -56,19 +58,26 @@ class ControlMapRendererTest {
                 control(Kind.KNOB, "#36C5F0", 0.7f, "", "Spotify", "Press", "Play / pause", "Hold", "Next track"),
                 showing("Muted", control(Kind.KNOB, "#FF3B30", 0.4f, "", "Discord · voice", "Press", "Mute yourself")),
                 control(Kind.KNOB, null, 0.2f),
-                control(Kind.KNOB, "#2ECC71", 0.5f, "Press", "Show what the controls do"))), null, null);
+                control(Kind.KNOB, "#2ECC71", 0.5f, "Press", "Show what the controls do"))), null, null, null);
     }
 
     private static ControlMap deej() {
-        return new ControlMap("deej", "Main", List.of(IntStream.range(0, 6).mapToObj(i -> control(Kind.SLIDER, null, i / 6f, "", i == 2 ? "chrome, firefox +4" : "Spotify")).toList()), null, null);
+        return new ControlMap("deej", "Main", List.of(IntStream.range(0, 6).mapToObj(i -> control(Kind.SLIDER, null, i / 6f, "", i == 2 ? "chrome, firefox +4" : "Spotify")).toList()), null, null, null);
     }
 
     private static ControlMap drawn(double width, double height, int used) {
-        var items = IntStream.range(0, 40).mapToObj(i -> new DeviceLayout.Item("c" + i, i == 0 ? "fader" : i < 5 ? "knob" : "button", i,
-                4 + i % 5 * (width - 8) / 5, 4 + i / 5 * (height - 8) / 8, (width - 8) / 5 - 4, (height - 8) / 8 - 4, null, "F" + i)).toList();
-        var controls = items.stream().limit(used).map(item -> new Control(Kind.BUTTON, item.label(), null, -1, null,
+        var controls = IntStream.range(0, 40).mapToObj(i -> """
+                {"id": "c%d", "label": "F%d", "kind": "%s", "rect": {"x": %s, "y": %s, "w": %s, "h": %s}}""".formatted(i, i, i == 0 ? "fader" : i < 5 ? "knob" : "button",
+                4 + i % 5 * (width - 8) / 5, 4 + i / 5 * (height - 8) / 8, (width - 8) / 5 - 4, (height - 8) / 8 - 4)).collect(Collectors.joining(","));
+        var template = MidiTemplate.read("""
+                {"formatVersion": 1, "id": "test", "name": "Test", "layout": {"width": %s, "height": %s}, "controls": [%s]}""".formatted(width, height, controls));
+        var items = IntStream.range(0, 40).mapToObj(i -> {
+            var c = template.controls().get(i);
+            return new DeviceLayout.Item(c.id(), c.kind().name(), i, c.rect().x(), c.rect().y(), c.rect().w(), c.rect().h(), null, c.label());
+        }).toList();
+        var shown = items.stream().limit(used).map(item -> new Control(Kind.BUTTON, item.label(), null, List.of(), -1, null,
                 List.of(new Line("", "Mute Discord · voice"), new Line("Hold", "Profile Streaming")), null, item)).toList();
-        return new ControlMap("Controller", "Main", List.of(controls), new DeviceLayout(width, height, items), null);
+        return new ControlMap("Controller", "Main", List.of(shown), new DeviceLayout(width, height, items), template, null);
     }
 
     private static int[] draw(String name, ControlMap map, int width, int height) throws IOException {

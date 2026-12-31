@@ -1,4 +1,4 @@
-package com.getpcpanel.agent;
+package com.getpcpanel.device.provider.midi.template;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,15 +7,14 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
-import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.Decoration;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.DecorationKind;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.Rect;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
-import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.util.image.ArgbImage;
 import com.getpcpanel.util.image.Painter;
 import com.getpcpanel.util.image.Painter.Box;
@@ -28,11 +27,12 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A picture of a MIDI template, for an agent to see what it lays out: the same places, sizes, colors, texts and icons as
- * the UI draws it with ({@code template-device.component.ts}, whose sizes these are), with every fader and knob halfway.
+ * A picture of a MIDI template, for an agent to see what it lays out and for the overlay to show what its controls do: the same places, sizes, colors, texts and icons as
+ * the UI draws it with ({@code template-device.component.ts}, whose sizes these are), with every fader and knob halfway
+ * unless a {@link Look} tells otherwise.
  * The letters and icons come from {@code agent/picture/glyphs.png}, which {@code tools/generate-agent-glyphs.py} makes.
  */
-final class TemplatePicture {
+public final class TemplatePicture {
     /** The longest side in pixels: as large as models look at without shrinking it. */
     private static final int LONGEST = 1200;
     private static final int MAX_SCALE = 8;
@@ -67,18 +67,30 @@ final class TemplatePicture {
     private final Glyphs glyphs = Glyphs.ALL;
     private final Painter painter;
     private final double scale;
+    @Nullable private final Look look;
 
-    private TemplatePicture(ArgbImage image, double scale) {
+    /**
+     * How the controls of a device in use are, by their ids.
+     *
+     * @param used   those that do something: outlined in {@code accent}
+     * @param lit    those whose light is on
+     * @param levels where dials and faders stand (0..1), for those it is known of
+     */
+    public record Look(Set<String> used, Set<String> lit, Map<String, Double> levels, int accent) {
+    }
+
+    private TemplatePicture(ArgbImage image, double scale, @Nullable Look look) {
+        this.look = look;
         painter = new Painter(image);
         this.scale = scale;
     }
 
     /** Whether the UI has an icon of this name for a control. */
-    static boolean hasIcon(String name) {
+    public static boolean hasIcon(String name) {
         return Glyphs.ALL.index.path("icons").has(name);
     }
 
-    static List<String> icons() {
+    public static List<String> icons() {
         return Glyphs.ALL.index.path("icons").properties().stream().map(Map.Entry::getKey).toList();
     }
 
@@ -86,19 +98,56 @@ final class TemplatePicture {
      * The template as a PNG, with the controls of {@code function} (and those of every function). {@code ids} writes each
      * control's id on it.
      */
-    static byte[] png(MidiTemplate template, String function, boolean ids) {
+    public static byte[] png(MidiTemplate template, String function, boolean ids) {
         var layout = template.layout();
         var scale = Math.min(MAX_SCALE, LONGEST / Math.max(layout.width(), layout.height()));
         var image = new ArgbImage(Math.max(1, (int) Math.round(layout.width() * scale)), Math.max(1, (int) Math.round(layout.height() * scale)));
         Arrays.fill(image.argb(), CHASSIS);
-        var picture = new TemplatePicture(image, scale);
-        layout.decorations().forEach(picture::decoration);
-        var shown = template.controls().stream().filter(c -> c.worksIn() == null || c.worksIn().equals(function)).toList();
-        shown.forEach(c -> picture.control(c, c.switchesTo() != null && c.switchesTo().equals(function)));
+        var picture = new TemplatePicture(image, scale, null);
+        var shown = picture.draw(template, function);
         if (ids) {
             shown.forEach(picture::id);
         }
         return PngEncoder.encode(image);
+    }
+
+    /** The template of a device in use, on nothing, with {@code scale} pixels to a layout unit. */
+    public static ArgbImage of(MidiTemplate template, String function, double scale, Look look) {
+        var layout = template.layout();
+        var image = new ArgbImage(Math.max(1, (int) Math.round(layout.width() * scale)), Math.max(1, (int) Math.round(layout.height() * scale)));
+        new TemplatePicture(image, scale, look).draw(template, function);
+        return image;
+    }
+
+    /** One of the {@link #icons()}, {@code side} pixels wide. */
+    public static ArgbImage icon(String name, int side, int color) {
+        var image = new ArgbImage(side, side);
+        new TemplatePicture(image, 1, null).glyph("icons", name, Box.at(0, 0, side, side, 0), color);
+        return image;
+    }
+
+    private List<TemplateControl> draw(MidiTemplate template, String function) {
+        template.layout().decorations().forEach(this::decoration);
+        var shown = template.controls().stream().filter(c -> c.worksIn() == null || c.worksIn().equals(function)).toList();
+        shown.forEach(c -> control(c, c.switchesTo() != null && c.switchesTo().equals(function)));
+        return shown;
+    }
+
+    private boolean isUsed(TemplateControl c) {
+        return look != null && look.used().contains(c.id());
+    }
+
+    private int edge(TemplateControl c, int otherwise) {
+        return isUsed(c) ? look.accent() : otherwise;
+    }
+
+    /** How thick the outline of a control is. */
+    private double edge(TemplateControl c) {
+        return px(isUsed(c) ? 1.5 : 1);
+    }
+
+    private double level(TemplateControl c) {
+        return look == null ? 0.5 : look.levels().getOrDefault(c.id(), 0.5);
     }
 
     private Box box(Rect r) {
@@ -118,6 +167,9 @@ final class TemplatePicture {
             return;
         }
         var image = picture(d.image());
+        if (image == null && look != null) {
+            return;
+        }
         if (image == null) { // of a kind that isn't read here: where it is, and that it is one
             painter.fill(box, 0, RAISED);
             painter.stroke(box, 0, px(1), LINE);
@@ -137,12 +189,12 @@ final class TemplatePicture {
     private void control(TemplateControl c, boolean pressed) {
         var box = box(c.rect());
         switch (c.kind()) {
-            case fader -> fader(box);
+            case fader -> fader(c, box);
             case knob, encoder -> knob(c, box);
             case wheel -> {
                 var side = Math.min(box.width(), box.height());
                 painter.fill(box.inside(0, 0, side, side), side, 0xFF20232A);
-                painter.stroke(box.inside(0, 0, side, side), side, px(1), LINE);
+                painter.stroke(box.inside(0, 0, side, side), side, edge(c), edge(c, LINE));
                 painter.fill(box.inside(side * 0.2, -side * 0.25, side * 0.14, side * 0.14), side, 0xFF0C0D11);
             }
             case display -> screen(box, color(c.buttonColor(), 0xFF0A1A12));
@@ -156,15 +208,17 @@ final class TemplatePicture {
         }
     }
 
-    private void fader(Box box) {
+    private void fader(TemplateControl c, Box box) {
         var upright = box.height() >= box.width();
         var length = Math.max(box.width(), box.height());
         var across = Math.min(box.width(), box.height());
         painter.fill(upright ? box.inside(0, 0, across * 0.22, length) : box.inside(0, 0, length, across * 0.22), across, 0xFF08090C);
-        var cap = upright ? box.inside(0, 0, across * 0.9, Math.min(length, across * 1.4)) : box.inside(0, 0, Math.min(length, across * 1.4), across * 0.9);
+        var along = Math.min(length, across * 1.4);
+        var at = (level(c) - 0.5) * (length - along);
+        var cap = upright ? box.inside(0, -at, across * 0.9, along) : box.inside(at, 0, along, across * 0.9);
         painter.fill(cap, px(3), 0xFF3A3F4A);
-        painter.stroke(cap, px(3), px(1), 0xFF5A606D);
-        painter.fill(upright ? box.inside(0, 0, across * 0.9, px(1.5)) : box.inside(0, 0, px(1.5), across * 0.9), 0, 0xFFE8EAED);
+        painter.stroke(cap, px(3), edge(c), edge(c, 0xFF5A606D));
+        painter.fill(upright ? box.inside(0, -at, across * 0.9, px(1.5)) : box.inside(at, 0, px(1.5), across * 0.9), 0, 0xFFE8EAED);
     }
 
     private void knob(TemplateControl c, Box box) {
@@ -177,12 +231,14 @@ final class TemplatePicture {
             var led = Math.min(4.2, 44 * Math.toRadians(270.0 / (count - 1)) * 0.38) * side / 50;
             for (var i = 0; i < count; i++) {
                 var angle = Math.toRadians(-135 + i * 270.0 / (count - 1));
-                painter.fill(box.inside(0.44 * side * Math.sin(angle), -0.44 * side * Math.cos(angle), led, led), led, i <= count / 2 ? 0xFFFF6A3D : 0xFF2A2E37);
+                painter.fill(box.inside(0.44 * side * Math.sin(angle), -0.44 * side * Math.cos(angle), led, led), led, (look == null ? i <= count / 2 : i < Math.round(count * look.levels().getOrDefault(c.id(), 0.0))) ? 0xFFFF6A3D : 0xFF2A2E37);
             }
         }
         painter.fill(box.inside(0, 0, size, size), size, 0xFF23262E);
-        painter.stroke(box.inside(0, 0, size, size), size, px(1), 0xFF434956);
-        painter.fill(box.inside(0, -size * 0.3, Math.max(1.5, size * 0.06), size * 0.26), size, 0xFFE8EAED);
+        painter.stroke(box.inside(0, 0, size, size), size, edge(c), edge(c, 0xFF434956));
+        var turn = -135 + 270 * level(c);
+        var pointer = box.inside(size * 0.3 * Math.sin(Math.toRadians(turn)), -size * 0.3 * Math.cos(Math.toRadians(turn)), Math.max(1.5, size * 0.06), size * 0.26);
+        painter.fill(new Box(pointer.cx(), pointer.cy(), pointer.width(), pointer.height(), pointer.angle() + turn), size, 0xFFE8EAED);
     }
 
     private void screen(Box box, int fill) {
@@ -197,19 +253,20 @@ final class TemplatePicture {
         var length = Math.max(1, step - px(1));
         for (var i = 0; i < count; i++) {
             var at = step * (i + 0.5) - step * count / 2;
-            var color = i >= (count + 1) / 2 ? 0xFF23272F : i == count - 1 ? 0xFFFF5A5A : i >= count - 3 ? 0xFFFFB020 : 0xFF5BD17A;
+            var color = look != null || i >= (count + 1) / 2 ? 0xFF23272F : i == count - 1 ? 0xFFFF5A5A : i >= count - 3 ? 0xFFFFB020 : 0xFF5BD17A;
             painter.fill(upright ? box.inside(0, -at, box.width(), length) : box.inside(at, 0, length, box.height()), px(1), color);
         }
     }
 
     private void button(TemplateControl c, Box box, boolean pressed) {
         var own = c.buttonColor() == null ? null : (Integer) color(c.buttonColor(), RAISED);
-        painter.fill(box, px(6), pressed ? 0xFF0A0B0E : own == null ? RAISED : mixed(own, RAISED, 0.14));
-        painter.stroke(box, px(6), px(1), own == null ? LINE : mixed(own, LINE, 0.5));
+        var lit = look != null && look.lit().contains(c.id());
+        painter.fill(box, px(6), lit ? mixed(color(c.lightColor(), MARK), RAISED, 0.3) : pressed ? 0xFF0A0B0E : own == null ? RAISED : mixed(own, RAISED, 0.14));
+        painter.stroke(box, px(6), edge(c), edge(c, own == null ? LINE : mixed(own, LINE, 0.5)));
         if (Boolean.TRUE.equals(c.hideLabel())) {
             return;
         }
-        var ink = pressed ? 0xFFE8EAED : own == null ? TEXT : mixed(own, 0xFFFFFFFF, 0.75);
+        var ink = pressed || isUsed(c) ? 0xFFE8EAED : own == null ? TEXT : mixed(own, 0xFFFFFFFF, 0.75);
         if (c.icon() != null && hasIcon(c.icon())) {
             var side = Math.max(px(8), Math.min(box.height(), box.width()) * 0.6);
             glyph("icons", c.icon(), box.inside(0, 0, side, side), ink);

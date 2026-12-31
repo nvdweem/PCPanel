@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the letters and icons that agent/TemplatePicture puts in a picture of a MIDI template.
+"""Draws the letters and icons that TemplatePicture (device/provider/midi/template) puts in a picture of a MIDI template.
 
 Writes src/main/resources/agent/picture/glyphs.png (white on black, one cell per glyph) and glyphs.json (which cell holds
 what, and how far each letter of the proportional font moves on, in ems). Needs Pillow, Google Chrome and the IBM Plex

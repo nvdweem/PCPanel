@@ -27,6 +27,7 @@ import com.getpcpanel.device.provider.DeviceProviderRegistry;
 import com.getpcpanel.device.provider.midi.MidiLearnService;
 import com.getpcpanel.device.provider.midi.MidiProvider;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.midi.template.TemplatePicture;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.rest.MidiResource;
 import com.getpcpanel.profile.SaveService;

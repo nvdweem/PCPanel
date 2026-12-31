@@ -28,11 +28,13 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
+import com.getpcpanel.device.provider.pcpanel.ProVisualColorsService;
 import com.getpcpanel.integration.keyboard.command.CommandMedia;
 import com.getpcpanel.integration.keyboard.command.CommandMedia.VolumeButton;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Line;
@@ -62,6 +64,8 @@ class ControlMapServiceTest {
         sut.overlay = overlay;
         sut.devices = devices;
         sut.reasons = mock(LightReason.class);
+        sut.drawings = mock(MidiTemplateRegistry.class);
+        sut.proColors = new ProVisualColorsService();
         sut.icons = mock(IconService.class);
         sut.save = mock(SaveService.class);
         when(sut.save.getProfile(SERIAL)).thenReturn(Optional.of(profile));
@@ -108,6 +112,7 @@ class ControlMapServiceTest {
         TemplateDescriptorFactory.assignIndices(template, indices, 0);
         var descriptor = TemplateDescriptorFactory.build("midi", "X-TOUCH ONE", template, indices);
         connect(descriptor);
+        when(sut.drawings.find(template.id())).thenReturn(Optional.of(template));
         var labels = List.of("F1", "F2", "Mute", "Play", "Stop", "Encoder", "Record", "Marker");
         descriptor.layout().items().stream().filter(i -> labels.contains(i.label())).forEach(i -> {
             profile.setButtonData(i.index(), media(VolumeButton.playPause));
@@ -131,6 +136,7 @@ class ControlMapServiceTest {
         TemplateDescriptorFactory.assignIndices(template, indices, 0);
         var descriptor = TemplateDescriptorFactory.build("midi", "X-TOUCH ONE", template, indices);
         connect(descriptor);
+        when(sut.drawings.find(template.id())).thenReturn(Optional.of(template));
         var names = List.of("Play / pause", "Mute Discord · voice", "Scene Starting soon", "Next track", "Turn on desk lamp", "Mute yourself", "Open Firefox",
                 "Profile Streaming", "Screenshot", "Start recording", "Run backup.sh", "Bank Editing");
         var inputs = descriptor.layout().items().stream().filter(i -> ControlMapRenderer.isInput(i.kind()) && !i.silent()).toList();

@@ -26,6 +26,7 @@ import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.Layout;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
+import com.getpcpanel.device.provider.midi.template.TemplatePicture;
 import com.getpcpanel.device.rest.MidiResource;
 import com.getpcpanel.rest.model.dto.AddMidiDeviceDto;
 import com.getpcpanel.rest.model.dto.LearnedSourceDto;

@@ -33,7 +33,6 @@ import com.getpcpanel.profile.dto.KnobSetting;
 import com.getpcpanel.profile.dto.LightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig;
 import com.getpcpanel.profile.dto.SingleKnobLightingConfig.SINGLE_KNOB_MODE;
-import com.getpcpanel.profile.dto.SingleLogoLightingConfig;
 import com.getpcpanel.profile.dto.SingleSliderLightingConfig;
 import com.getpcpanel.util.coloroverride.OverrideColorService;
 import com.getpcpanel.integration.volume.VolumeCoordinatorService;
@@ -352,26 +351,6 @@ public class Overlay {
         return spec.kind() == AnalogKind.SLIDER
                 ? sliderLight(serial, lighting, ordinal)
                 : knobLight(serial, lighting, index, ordinal);
-    }
-
-    /** The color of the light in the device's logo, or null when it is off or has no single one. */
-    @Nullable
-    String logoColor(Device device) {
-        var lighting = device.lightingConfig();
-        if (lighting == null) {
-            return null;
-        }
-        var override = overrideColorService.getLogoOverride(device.getSerialNumber()).orElse(null);
-        return switch (lighting.lightingMode()) {
-            case ALL_COLOR -> lighting.allColor();
-            case CUSTOM -> logoColor(override == null ? lighting.logoConfig() : override);
-            case SINGLE_COLOR, ALL_RAINBOW, ALL_WAVE, ALL_BREATH -> null;
-        };
-    }
-
-    @Nullable
-    private static String logoColor(@Nullable SingleLogoLightingConfig config) {
-        return config != null && config.getMode() == SingleLogoLightingConfig.SINGLE_LOGO_MODE.STATIC ? config.getColor() : null;
     }
 
     /** Position of {@code combinedIndex} among analog inputs of the same {@code kind} (its config-array index). */
