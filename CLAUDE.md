@@ -604,6 +604,8 @@ can take over half a minute and every needless connection delays the next one. `
 its own connection, and nothing is sent before `isReady()`, as Discord never answers a command sent earlier. An authorization Discord refuses
 (`invalid_grant`) is forgotten instead of tried again. On Linux and macOS only a socket the current user
 owns is connected to (`DiscordIpcConnections.ownedBy`), since anyone can create one in `/tmp` and it is sent the access token.
+On Windows every session on the PC shares the pipe names, so `WindowsPipe` checks the owner of the pipe on the very handle it then sends over (the user's own,
+or the administrators' when Discord runs as administrator) and passes over a pipe of another account. A second open for the check could reach another server.
 
 **Live Discord member selection (`integration/discord/DiscordSelection`):** each device control can select a member of
 your Discord voice channel, in memory only. Members are ordered by display name with you left out (the RPC client keeps
