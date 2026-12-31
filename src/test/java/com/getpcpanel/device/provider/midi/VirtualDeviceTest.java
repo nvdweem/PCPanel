@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.device.feedback.ControlPositionEvent;
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
+import com.getpcpanel.device.feedback.DeviceOnScreenEvent;
 import com.getpcpanel.device.feedback.UiOpenEvent;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
@@ -168,6 +169,19 @@ class VirtualDeviceTest {
         assertEquals(List.of(new FeedbackRefreshEvent(id)), all(FeedbackRefreshEvent.class));
 
         provider.onUiOpen(new UiOpenEvent(false));
+        assertEquals(List.of(), provider.feedbackDevices());
+    }
+
+    @Test
+    void theOneOnTheScreenShowsThingsWithTheUiClosed() {
+        var id = provider.addVirtual("My desk", "desk");
+        provider.addVirtual("Another", "desk");
+
+        provider.onDeviceOnScreen(new DeviceOnScreenEvent(id));
+        assertEquals(List.of(id), provider.feedbackDevices());
+        assertEquals(List.of(new FeedbackRefreshEvent(id)), all(FeedbackRefreshEvent.class));
+
+        provider.onDeviceOnScreen(new DeviceOnScreenEvent(null));
         assertEquals(List.of(), provider.feedbackDevices());
     }
 

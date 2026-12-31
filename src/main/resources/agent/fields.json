@@ -110,6 +110,16 @@
         "size": {"is": "number", "about": "How large it is, in % of its usual size", "min": 40, "max": 200, "default": 100}
       }
     },
+    "device.show-virtual": {
+      "about": "Opens a virtual device above the other windows, where the user works it with the mouse; another press closes it",
+      "fields": {
+        "device": {"is": "text", "about": "The virtual device; empty is the first one", "choices": "virtualDevices", "default": ""},
+        "place": {"is": "option", "about": "Where it opens", "options": {"mouse": "At the mouse", "last": "Where the user moved it to last", "middle": "In the middle of the main screen"}, "default": "mouse"},
+        "size": {"is": "number", "about": "How large it is, in % of its usual size", "min": 40, "max": 200, "default": 100},
+        "whileHeld": {"is": "yesNo", "about": "Show it only while the button is held", "default": false},
+        "seconds": {"is": "number", "about": "Close it when it wasn't used for this long; 0 keeps it open until the next press", "min": 0, "max": 600, "default": 0}
+      }
+    },
     "dial.set-value": {
       "about": "Runs dial actions as if the dial stood at a level; on a dial it holds them at that level",
       "fields": {

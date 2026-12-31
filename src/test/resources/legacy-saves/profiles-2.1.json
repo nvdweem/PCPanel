@@ -411,8 +411,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -824,8 +824,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -1383,63 +1383,74 @@
           },
           "36" : {
             "commands" : [ {
-              "_type" : "discord.select-user",
-              "control" : 1939,
-              "step" : "arg1-1940"
+              "_type" : "device.show-virtual",
+              "device" : "arg0-1938",
+              "place" : "middle",
+              "size" : 200,
+              "whileHeld" : true,
+              "seconds" : 600
             } ],
             "type" : "allAtOnce"
           },
           "37" : {
             "commands" : [ {
-              "_type" : "discord.selected-user-mute",
-              "control" : 1941,
-              "muteType" : "unmute"
+              "_type" : "discord.select-user",
+              "control" : 1943,
+              "step" : "arg1-1944"
             } ],
             "type" : "allAtOnce"
           },
           "38" : {
             "commands" : [ {
-              "_type" : "display.off",
-              "displays" : [ "arg0-1953", "arg0-1954" ]
+              "_type" : "discord.selected-user-mute",
+              "control" : 1945,
+              "muteType" : "toggle"
             } ],
             "type" : "allAtOnce"
           },
           "39" : {
             "commands" : [ {
-              "_type" : "profile.select-bank",
-              "bank" : "arg0-1955"
+              "_type" : "display.off",
+              "displays" : [ "arg0-1957", "arg0-1958" ]
             } ],
             "type" : "allAtOnce"
           },
           "40" : {
             "commands" : [ {
-              "_type" : "sonar.mute",
-              "channel" : "Game",
-              "mix" : "streaming",
-              "muteType" : "toggle"
+              "_type" : "profile.select-bank",
+              "bank" : "arg0-1959"
             } ],
             "type" : "allAtOnce"
           },
           "41" : {
             "commands" : [ {
-              "_type" : "streamdeck.action",
-              "actionId" : "arg0-1965",
-              "actionName" : "arg1-1966"
+              "_type" : "sonar.mute",
+              "channel" : "Aux",
+              "mix" : "both",
+              "muteType" : "mute"
             } ],
             "type" : "allAtOnce"
           },
           "42" : {
             "commands" : [ {
-              "_type" : "volume.app-output",
-              "processName" : [ "arg0-1967", "arg0-1968" ],
-              "device" : "arg1-1969"
+              "_type" : "streamdeck.action",
+              "actionId" : "arg0-1969",
+              "actionName" : "arg1-1970"
             } ],
             "type" : "allAtOnce"
           },
           "43" : {
             "commands" : [ {
+              "_type" : "volume.app-output",
+              "processName" : [ "arg0-1971", "arg0-1972" ],
+              "device" : "arg1-1973"
+            } ],
+            "type" : "allAtOnce"
+          },
+          "44" : {
+            "commands" : [ {
               "_type" : "volume.choose-app",
-              "control" : 1970,
+              "control" : 1974,
               "mode" : "add",
               "step" : 50,
               "stepsPerRow" : 500,
@@ -1448,10 +1459,10 @@
             } ],
             "type" : "allAtOnce"
           },
-          "44" : {
+          "45" : {
             "commands" : [ {
               "_type" : "volume.focus-to-dial",
-              "control" : 1974,
+              "control" : 1978,
               "mode" : "remove"
             } ],
             "type" : "allAtOnce"
@@ -1885,10 +1896,10 @@
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1943,
-                "moveEnd" : 1944,
-                "step" : 1945,
-                "curve" : "curve-1946"
+                "moveStart" : 1947,
+                "moveEnd" : 1948,
+                "step" : 1949,
+                "curve" : "curve-1950"
               },
               "invert" : true
             } ],
@@ -1897,13 +1908,13 @@
           "23" : {
             "commands" : [ {
               "_type" : "display.brightness",
-              "displays" : [ "arg0-1947", "arg0-1948" ],
+              "displays" : [ "arg0-1951", "arg0-1952" ],
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1949,
-                "moveEnd" : 1950,
-                "step" : 1951,
-                "curve" : "curve-1952"
+                "moveStart" : 1953,
+                "moveEnd" : 1954,
+                "step" : 1955,
+                "curve" : "curve-1956"
               },
               "invert" : true
             } ],
@@ -1912,16 +1923,16 @@
           "24" : {
             "commands" : [ {
               "_type" : "sonar.volume",
-              "channel" : "Media",
-              "mix" : "streaming",
+              "channel" : "Chat",
+              "mix" : "both",
               "unMuteOnVolumeChange" : true,
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1961,
-                "moveEnd" : 1962,
-                "step" : 1963,
-                "curve" : "curve-1964"
+                "moveStart" : 1965,
+                "moveEnd" : 1966,
+                "step" : 1967,
+                "curve" : "curve-1968"
               },
               "invert" : true
             } ],
@@ -2533,8 +2544,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -3077,8 +3088,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -3819,8 +3830,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : true,
         "baseLayer" : false,
+        "mainProfile" : true,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -4232,8 +4243,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "mainProfile" : false,
         "baseLayer" : false,
+        "mainProfile" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],

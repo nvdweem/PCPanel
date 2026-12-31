@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -249,6 +250,42 @@ class X11ClientTest {
             window.show(new int[6], 3, 2, 0, 0);
             client.monitors();
             assertEquals(16, server.shapeRequests().getLast().capacity(), "of no rectangles");
+        }
+    }
+
+    @Test
+    void tellsAllTheMouseDoesOnTheWindow() throws IOException {
+        try (var client = connect()) {
+            var window = client.createPictureWindow("test");
+            var told = new CopyOnWriteArrayList<X11PictureWindow.MouseEvent>();
+            window.onMouse(told::add);
+            client.monitors();
+            var id = server.requests(1).getFirst().getInt(4);
+            server.mouse(7, id, 0, 5, 5, false); // coming is nothing it does
+            server.mouse(4, id, 1, -10, 20, false);
+            server.mouse(6, id, 0, -30, 25, true);
+            server.mouse(5, id, 1, -30, 25, true);
+            client.monitors();
+            assertEquals(List.of(new X11PictureWindow.MouseEvent(1, true, -10, 20, false), new X11PictureWindow.MouseEvent(0, false, -30, 25, true),
+                    new X11PictureWindow.MouseEvent(1, false, -30, 25, true)), told);
+        }
+    }
+
+    @Test
+    void sendsOnlyWhatChangedOfAPicture() throws X11Exception {
+        try (var client = connect()) {
+            var window = client.createPictureWindow("test");
+            window.show(new int[40], 4, 10, 0, 0);
+            window.update(new int[40], 6, 2);
+            window.move(-7, 8);
+            client.monitors();
+            var changed = server.requests(72).getLast();
+            assertEquals(2, changed.getShort(14), "rows");
+            assertEquals(6, changed.getShort(18), "from this one");
+            var moved = server.requests(12).getLast();
+            assertEquals(3, moved.getInt(8), "only its place");
+            assertEquals(-7, moved.getInt(12));
+            assertEquals(8, moved.getInt(16));
         }
     }
 

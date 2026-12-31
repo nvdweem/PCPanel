@@ -19,6 +19,7 @@ import com.getpcpanel.integration.analogbands.command.CommandChangeActions;
 import com.getpcpanel.integration.analogbands.command.CommandStepActions;
 import com.getpcpanel.integration.device.command.CommandBrightness;
 import com.getpcpanel.integration.device.command.CommandShowControls;
+import com.getpcpanel.integration.device.command.CommandShowVirtualDevice;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.program.command.CommandEndProgram;
 import com.getpcpanel.integration.output.command.CommandHttpRequest;
@@ -59,6 +60,8 @@ import com.getpcpanel.shortcuts.ShortcutStatus;
 import com.getpcpanel.shortcuts.dto.ShortcutRecordingDto;
 import com.getpcpanel.shortcuts.dto.ShortcutStateDto;
 import com.getpcpanel.shortcuts.dto.ShortcutsDto;
+import com.getpcpanel.shortcuts.dto.VirtualDeviceShortcutDto;
+import com.getpcpanel.shortcuts.dto.VirtualDeviceShortcutUpdateDto;
 import com.getpcpanel.sleepdetection.MacPowerLib;
 import com.getpcpanel.util.version.Version;
 import com.getpcpanel.integration.voicemeeter.command.CommandVoiceMeeter;
@@ -157,6 +160,7 @@ import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
 import com.getpcpanel.rest.model.ws.WsBankChangedEvent;
 import com.getpcpanel.rest.model.ws.WsOutputFollowingEvent;
 import com.getpcpanel.rest.model.ws.WsControlPositionEvent;
+import com.getpcpanel.rest.model.ws.WsVirtualFunctionEvent;
 import com.getpcpanel.rest.model.ws.WsOutputLevelsEvent;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
 import com.getpcpanel.integration.device.dto.BrightnessSource;
@@ -211,6 +215,7 @@ import com.getpcpanel.rest.model.dto.StepNowDto;
 import com.getpcpanel.rest.model.dto.AddVirtualDeviceDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import com.getpcpanel.rest.model.dto.VirtualDeviceDto;
+import com.getpcpanel.rest.model.dto.VirtualFunctionDto;
 import com.getpcpanel.rest.model.dto.VirtualInputDto;
 import com.getpcpanel.rest.model.dto.OnboardingDto;
 import com.getpcpanel.rest.model.dto.OutputDefaultDto;
@@ -350,6 +355,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         CommandProfile.class,
         CommandSelectBank.class,
         CommandShowControls.class,
+        CommandShowVirtualDevice.class,
+        CommandShowVirtualDevice.Place.class,
         CommandRun.class,
         CommandShortcut.class,
 
@@ -501,6 +508,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         SetMidiTemplateDto.class,
         AddVirtualDeviceDto.class,
         VirtualDeviceDto.class,
+        VirtualFunctionDto.class,
         VirtualInputDto.class,
         VirtualInputDto.Gesture.class,
         // MIDI templates: read and written by their own ObjectMapper (MidiTemplate.read/write)
@@ -600,6 +608,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         GlobalShortcut[].class,
         ShortcutStatus.class,
         ShortcutsDto.class,
+        VirtualDeviceShortcutDto.class,
+        VirtualDeviceShortcutUpdateDto.class,
         ShortcutStateDto.class,
         ShortcutStateDto[].class,
         ShortcutRecordingDto.class,
@@ -649,6 +659,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         StarterSetupDto[].class,
         WsOutputChangedEvent.class,
         WsControlPositionEvent.class,
+        WsVirtualFunctionEvent.class,
         WsOutputLevelsEvent.class,
         ShownText.class,
         WsOutputFollowingEvent.class,

@@ -32,6 +32,7 @@ import com.getpcpanel.device.feedback.ControlPositionEvent;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.ShownText;
+import com.getpcpanel.device.feedback.DeviceOnScreenEvent;
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
 import com.getpcpanel.device.feedback.UiOpenEvent;
 import com.getpcpanel.device.provider.DeviceProvider;
@@ -51,6 +52,7 @@ import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.KnobRot
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.SaveService;
+import com.getpcpanel.shortcuts.VirtualDeviceShortcuts;
 import com.getpcpanel.util.concurrent.AppThreads;
 
 import io.quarkus.scheduler.Scheduled;
@@ -154,6 +156,8 @@ public class MidiProvider implements DeviceProvider {
     private final Set<String> warnedOpenFailures = ConcurrentHashMap.newKeySet();
     /** Whether anybody can see a virtual device: only then is what it shows kept up to date. */
     private volatile boolean uiOpen;
+    /** The virtual device that shows above the other windows. */
+    @Nullable private volatile String onScreen;
 
     @Override
     public String id() {
@@ -331,6 +335,13 @@ public class MidiProvider implements DeviceProvider {
         uiOpen = event.open();
         if (uiOpen) { // what it shows may have changed while nobody looked
             StreamEx.ofValues(devices).filter(d -> d.virtual).forEach(d -> eventBus.fire(new FeedbackRefreshEvent(d.deviceId)));
+        }
+    }
+
+    void onDeviceOnScreen(@Observes DeviceOnScreenEvent event) {
+        onScreen = event.serial();
+        if (event.serial() != null && !uiOpen) {
+            eventBus.fire(new FeedbackRefreshEvent(event.serial()));
         }
     }
 
@@ -589,6 +600,7 @@ public class MidiProvider implements DeviceProvider {
         }
         var save = saveService.get();
         if (save != null && save.getDevices().remove(deviceId) != null) {
+            VirtualDeviceShortcuts.remove(save, deviceId); // or it would go on taking its keys for nothing
             saveService.save();
         }
     }
@@ -1216,7 +1228,7 @@ public class MidiProvider implements DeviceProvider {
 
         boolean canShow() {
             var c = connection;
-            return c != null && c.canSend() && (!virtual || uiOpen);
+            return c != null && c.canSend() && (!virtual || uiOpen || deviceId.equals(onScreen));
         }
 
         @Override
@@ -1378,7 +1390,7 @@ public class MidiProvider implements DeviceProvider {
 
         /** Reports what the outputs show. */
         private void fireShown() {
-            eventBus.fire(new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights(), shownTexts()));
+            eventBus.fire(shown());
         }
 
         /** Which lights were last told to show, by index: on or blink. */
@@ -1596,7 +1608,25 @@ public class MidiProvider implements DeviceProvider {
         }
 
         @Nullable
-        private MidiTemplate.TemplateControl controlAt(int index) {
+        @Override
+        public MidiTemplate template() {
+            return template;
+        }
+
+        @Override
+        @Nullable
+        public Integer indexOf(String controlId) {
+            return templateIndex.get(controlId);
+        }
+
+        @Override
+        public synchronized OutputLevelsChangedEvent shown() {
+            return new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights(), shownTexts());
+        }
+
+        @Override
+        @Nullable
+        public MidiTemplate.TemplateControl controlAt(int index) {
             return StreamEx.of(template.controls()).findFirst(c -> Integer.valueOf(index).equals(templateIndex.get(c.id()))).orElse(null);
         }
 
@@ -1777,6 +1807,17 @@ public class MidiProvider implements DeviceProvider {
 
     /** What a virtual device is used through. A control that isn't there, or isn't used that way, is refused. */
     public interface VirtualControls {
+        MidiTemplate template();
+
+        @Nullable
+        MidiTemplate.TemplateControl controlAt(int index);
+
+        @Nullable
+        Integer indexOf(String controlId);
+
+        /** What its rings, meters, lights and displays show. */
+        OutputLevelsChangedEvent shown();
+
         void press(int index, boolean pressed);
 
         /** Puts a fader or knob at {@code value}, 0–255. */

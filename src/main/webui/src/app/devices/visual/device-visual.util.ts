@@ -99,3 +99,10 @@ export function allLabels(cmds: Commands | null | undefined, data: IntegrationDa
 }
 
 export type { ColorVisual };
+
+/** Where a fader is drawn: upright. One that is wider than high lies down, so it is an upright one turned a quarter, its top to the right. */
+export function uprightFader(r: { x: number; y: number; w: number; h: number; rotation?: number | null }): { x: number; y: number; w: number; h: number; rotation: number } {
+  const rotation = r.rotation ?? 0;
+  if (r.w <= r.h) return { x: r.x, y: r.y, w: r.w, h: r.h, rotation };
+  return { x: r.x + (r.w - r.h) / 2, y: r.y + (r.h - r.w) / 2, w: r.h, h: r.w, rotation: rotation + 90 };
+}

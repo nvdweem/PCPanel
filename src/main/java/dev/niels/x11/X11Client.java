@@ -43,6 +43,8 @@ public final class X11Client implements AutoCloseable {
     static final int KEY_PRESS = 2;
     static final int KEY_RELEASE = 3;
     static final int BUTTON_PRESS = 4;
+    static final int MOVE = 6;
+    static final int ENTER = 7;
     static final int LEAVE = 8;
     static final int EXPOSE = 12;
     private static final int GENERIC_EVENT = 35;
@@ -260,6 +262,12 @@ public final class X11Client implements AutoCloseable {
             }
         }
         return best;
+    }
+
+    /** Where the mouse is on the whole screen, as x and y. On Wayland the server only knows it while it is over a window of X. */
+    public int[] mouse() throws X11Exception {
+        var answer = ask(request(38, 0, 8).putInt(root), "the mouse");
+        return new int[] { answer.getShort(16), answer.getShort(18) };
     }
 
     /** How many pixels the desktop has programs draw for each unit, as it tells through {@code Xft.dpi}: 1.25 at 125%, 1 when it doesn't tell. */

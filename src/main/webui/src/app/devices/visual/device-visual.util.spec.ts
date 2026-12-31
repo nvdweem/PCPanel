@@ -1,4 +1,4 @@
-import { overlayIconImageSrc } from './device-visual.util';
+import { overlayIconImageSrc, uprightFader } from './device-visual.util';
 
 describe('overlayIconImageSrc', () => {
   it('shows an inline picture as is', () => {
@@ -15,5 +15,15 @@ describe('overlayIconImageSrc', () => {
       '\\\\host\\share\\a.png', 'file://host/share/a.png', 'file:////host/share/a.png', 'data:text/html,x', 'httpd', 'Spotify']) {
       expect(overlayIconImageSrc(value)).withContext(value).toBeUndefined();
     }
+  });
+});
+
+describe('uprightFader', () => {
+  it('leaves one that stands as it is', () => {
+    expect(uprightFader({ x: 5, y: 6, w: 10, h: 40, rotation: 30 })).toEqual({ x: 5, y: 6, w: 10, h: 40, rotation: 30 });
+  });
+
+  it('turns one that is wider than high a quarter, in the same place', () => {
+    expect(uprightFader({ x: 10, y: 50, w: 40, h: 10 })).toEqual({ x: 25, y: 35, w: 10, h: 40, rotation: 90 });
   });
 });

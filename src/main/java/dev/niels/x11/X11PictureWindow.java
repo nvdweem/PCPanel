@@ -2,6 +2,7 @@ package dev.niels.x11;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.function.Consumer;
 
 /**
  * A window that shows a picture with transparency above all others, at a place of its choosing. No window manager
@@ -15,7 +16,8 @@ public final class X11PictureWindow {
     private static final int EVENT_MASK = 0x800;
     private static final int COLORMAP = 0x2000;
     private static final int EXPOSURE = 0x8000;
-    private static final int MOUSE = 0x4 | 0x10 | 0x20 | 0x40; // a press, coming, leaving and moving
+    private static final int MOUSE = 0x4 | 0x8 | 0x10 | 0x20 | 0x40; // a press, a release, coming, leaving and moving
+    private static final int LEFT_BUTTON_HELD = 0x100;
     private static final int SHAPE_INPUT = 2;
     private static final int PUT_IMAGE_HEADER = 24;
 
@@ -33,6 +35,18 @@ public final class X11PictureWindow {
     private boolean takesPointer;
     private volatile Pointer pointer;
     private volatile boolean pressed;
+    private volatile Consumer<MouseEvent> mouse;
+
+    /**
+     * What the mouse did.
+     *
+     * @param button   1 left, 2 middle, 3 right, 4 and 5 the wheel up and down; 0 for a move
+     * @param pressed  whether the button went down, or up
+     * @param x        where it was on the whole screen, as is {@code y}
+     * @param leftHeld whether the left button was down just before this
+     */
+    public record MouseEvent(int button, boolean pressed, int x, int y, boolean leftHeld) {
+    }
 
     /**
      * Where the mouse is on the window.
@@ -75,9 +89,26 @@ public final class X11PictureWindow {
         } else if (kind == X11Client.LEAVE) {
             pointer = null;
         } else {
+            tell(kind, event);
             pressed |= kind == X11Client.BUTTON_PRESS;
             pointer = new Pointer(event.getShort(24), event.getShort(26), false);
         }
+    }
+
+    private void tell(int kind, ByteBuffer event) {
+        var listener = mouse;
+        if (listener != null && kind != X11Client.ENTER) {
+            listener.accept(new MouseEvent(kind == X11Client.MOVE ? 0 : event.get(1) & 0xFF, kind == X11Client.BUTTON_PRESS, event.getShort(20), event.getShort(22),
+                    (event.getShort(28) & LEFT_BUTTON_HELD) != 0));
+        }
+    }
+
+    /**
+     * Hands the listener all the mouse does on the window, while it {@link #takePointer takes the mouse}. A button that went down on it keeps
+     * the mouse here until it is up again, wherever it goes. On the client's own thread.
+     */
+    public void onMouse(Consumer<MouseEvent> listener) {
+        mouse = listener;
     }
 
     /** Whether the window takes the mouse, clicks included, from the next picture on, so that {@link #pointer} tells where it is. */
@@ -136,6 +167,17 @@ public final class X11PictureWindow {
         draw();
     }
 
+    /** Shows what changed of the picture: {@code rows} of its rows from {@code top}. The window goes on showing {@code pixels}. */
+    public void update(int[] pixels, int top, int rows) throws X11Exception {
+        this.pixels = pixels;
+        draw(top, rows);
+    }
+
+    /** Puts the window elsewhere, with what it shows. */
+    public void move(int x, int y) throws X11Exception {
+        client.send(X11Client.request(12, 0, 20).putInt(id).putInt(0x1 | 0x2).putInt(x).putInt(y));
+    }
+
     /** Draws the picture again if the server lost it. */
     public void refresh() throws X11Exception {
         if (exposed && shown) {
@@ -145,9 +187,13 @@ public final class X11PictureWindow {
 
     private void draw() throws X11Exception {
         exposed = false;
+        draw(0, height);
+    }
+
+    private void draw(int from, int howMany) throws X11Exception {
         var rows = Math.max(1, (client.maxRequestBytes() - PUT_IMAGE_HEADER) / (width * 4));
-        for (var top = 0; top < height; top += rows) {
-            var count = Math.min(rows, height - top);
+        for (var top = from; top < from + howMany; top += rows) {
+            var count = Math.min(rows, from + howMany - top);
             var request = X11Client.request(72, 2, PUT_IMAGE_HEADER + width * count * 4);
             request.putInt(id).putInt(gc).putShort((short) width).putShort((short) count).putShort((short) 0).putShort((short) top);
             request.put((byte) 0).put((byte) 32).putShort((short) 0);

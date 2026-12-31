@@ -23,6 +23,7 @@ import { SidebarLayoutService } from '../../features/frame/sidebar-layout.servic
 import { ControlViewService } from '../control/control-view.service';
 import { afterPress, DeviceFunctionService } from '../../devices/visual/device-functions';
 import { isVirtual } from '../../services/virtual-devices';
+import { VirtualDeviceShortcutComponent } from '../../features/shortcuts/virtual-device-shortcut.component';
 import { FunctionSwitchComponent } from '../../devices/visual/function-switch.component';
 
 /** Size of the device on the main stage when there is room for it. 1 = native, 1.5 = 50% larger. */
@@ -40,7 +41,7 @@ const LINUX_ACCESS_COMMAND = `echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|04
   selector: 'app-home',
   standalone: true,
   imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent,
-    FunctionSwitchComponent, BankOrderComponent, SegmentedComponent],
+    FunctionSwitchComponent, BankOrderComponent, SegmentedComponent, VirtualDeviceShortcutComponent],
   providers: [LightingEditor],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
@@ -211,7 +212,7 @@ export class HomeComponent {
   }
 
   private followDevice(serial: string, index: number, pressed: boolean): void {
-    if (serial !== this.selectedSerial() || !this.hasFunctions()) return;
+    if (serial !== this.selectedSerial() || !this.hasFunctions() || this.virtual()) return; // the backend follows a virtual device
     const item = this.selected()?.descriptor?.layout?.items.find(it => it.index === index);
     if (!item) return;
     const next = pressed ? afterPress(item, this.shownFunction()) : item.worksIn;

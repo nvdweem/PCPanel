@@ -7,6 +7,7 @@ import {
 import { PickerItem } from '../../ui';
 import { knownRoles, roleLabel } from './app-ref';
 import { safeResource } from '../../services/safe-resource';
+import { isVirtual } from '../../services/virtual-devices';
 import { DeviceStateService } from '../../services/device-state.service';
 
 export interface VoiceMeeterParams { name: string; params: string[]; }
@@ -25,7 +26,13 @@ const ALL_BUT_FOCUSED = 'All apps except the focused one';
  */
 @Injectable({ providedIn: 'root' })
 export class IntegrationDataService {
-  private readonly status = inject(DeviceStateService).integrationStatus;
+  private readonly state = inject(DeviceStateService);
+  private readonly status = this.state.integrationStatus;
+  /** The virtual devices, by name. */
+  readonly virtualDevices = computed(() => Object.values(this.state.devices())
+    .filter(d => isVirtual(d.serial))
+    .map(d => ({ serial: d.serial, name: d.displayName }))
+    .sort((a, b) => a.name.localeCompare(b.name)));
   /** False until the backend has said which integrations are connected. */
   readonly statusKnown = computed(() => this.status() !== null);
 

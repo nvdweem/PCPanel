@@ -56,7 +56,10 @@ import com.getpcpanel.rest.model.ws.WsDeviceConnectedEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceDisconnectedEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceRenamedEvent;
 import com.getpcpanel.device.feedback.ControlPositionEvent;
+import com.getpcpanel.device.provider.midi.virtual.VirtualFunctionEvent;
+import com.getpcpanel.device.provider.midi.virtual.VirtualFunctions;
 import com.getpcpanel.rest.model.ws.WsControlPositionEvent;
+import com.getpcpanel.rest.model.ws.WsVirtualFunctionEvent;
 import com.getpcpanel.rest.model.ws.WsKnobEvent;
 import com.getpcpanel.rest.model.ws.WsLightingChangedEvent;
 import com.getpcpanel.rest.model.ws.WsNewVersionAvailableEvent;
@@ -84,6 +87,7 @@ public class EventBroadcaster {
     @Inject WebSocketBroadcastQueue broadcastQueue;
     @Inject BrightnessService brightnessService;
     @Inject BaseLayerService baseLayer;
+    @Inject VirtualFunctions virtualFunctions;
 
     // The version check runs once at startup and may complete before any browser opens the
     // websocket. Cache the result so EventWebSocket can replay it to clients that connect later.
@@ -138,7 +142,7 @@ public class EventBroadcaster {
         var shown = outputLevels.getOrDefault(device.getSerialNumber(), new OutputLevelsChangedEvent(device.getSerialNumber(), Map.of()));
         return DeviceSnapshotDto.from(device, save, proVisualColorsService, brightnessService.owner(device.getSerialNumber()).orElse(null),
                 baseLayer.activeBankName(device.getSerialNumber(), device.currentProfile()),
-                shown, following.getOrDefault(device.getSerialNumber(), Set.of()));
+                shown, following.getOrDefault(device.getSerialNumber(), Set.of()), virtualFunctions.of(device.getSerialNumber()));
     }
 
     /** Kept for the snapshot a client gets when it connects later. */
@@ -214,6 +218,10 @@ public class EventBroadcaster {
 
     public void onKnobRotate(@Observes KnobRotateEvent event) {
         broadcast(new WsKnobEvent(event.serialNum(), event.knob(), event.value(), event.ticks()));
+    }
+
+    void onVirtualFunction(@Observes VirtualFunctionEvent event) {
+        broadcast(new WsVirtualFunctionEvent(event.serial(), event.function()));
     }
 
     void onControlPosition(@Observes ControlPositionEvent event) {

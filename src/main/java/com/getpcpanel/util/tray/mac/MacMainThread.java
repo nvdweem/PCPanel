@@ -8,6 +8,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -36,6 +37,7 @@ public final class MacMainThread {
 
     private static final ConcurrentLinkedQueue<Runnable> waiting = new ConcurrentLinkedQueue<>();
     private static volatile boolean running;
+    @Nullable private static volatile Predicate<Pointer> eventTaker;
     @Nullable private static Work work; // held: macOS only has the function's address
 
     private MacMainThread() {
@@ -107,6 +109,19 @@ public final class MacMainThread {
 
     static void setAvailable(boolean available) {
         running = available;
+    }
+
+    /**
+     * Shows every {@code NSEvent} to {@code taker} before AppKit gets it, on the main thread; one it says true to goes no further.
+     * Null for none.
+     */
+    public static void takeEvents(@Nullable Predicate<Pointer> taker) {
+        eventTaker = taker;
+    }
+
+    static boolean takesEvent(Pointer event) {
+        var taker = eventTaker;
+        return taker != null && taker.test(event);
     }
 
     /**

@@ -29,6 +29,7 @@ public class VirtualInput {
 
     @Inject MidiProvider midi;
     @Inject Debouncer debouncer;
+    @Inject VirtualFunctions functions;
     @Inject Event<Object> events;
 
     private final Set<Held> held = ConcurrentHashMap.newKeySet();
@@ -43,6 +44,7 @@ public class VirtualInput {
             case press -> {
                 if (!held.contains(press)) {
                     device.press(index, true);
+                    functions.pressed(serial, device.controlAt(index));
                 }
                 keep(press);
             }

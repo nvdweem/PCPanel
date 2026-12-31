@@ -82,11 +82,16 @@ class MacOverlaySurface implements OverlaySurface {
     }
 
     private static Rect freeOfBars(Pointer screen, int screenHeight) {
-        var name = pointer("CoreFoundation", "CFStringCreateWithCString", null, "visibleFrame", UTF_8);
-        try (var frame = new Memory(4 * Double.BYTES)) {
-            msg(msg(screen, "valueForKey:", name), "getValue:size:", frame, frame.size()); // the rectangle in an object
-            var at = frame.getDoubleArray(0, 4); // x, y from the bottom, width, height
-            return new Rect((int) at[0], (int) (screenHeight - at[1] - at[3]), (int) at[2], (int) at[3]);
+        var at = doubles(screen, "visibleFrame", 4); // x, y from the bottom, width, height
+        return new Rect((int) at[0], (int) (screenHeight - at[1] - at[3]), (int) at[2], (int) at[3]);
+    }
+
+    /** A property that is a point or a rectangle, as its {@code count} numbers: asked for by name, it comes in an object. */
+    static double[] doubles(Pointer receiver, String property, int count) {
+        var name = pointer("CoreFoundation", "CFStringCreateWithCString", null, property, UTF_8);
+        try (var value = new Memory((long) count * Double.BYTES)) {
+            msg(msg(receiver, "valueForKey:", name), "getValue:size:", value, value.size());
+            return value.getDoubleArray(0, count);
         } finally {
             call("CoreFoundation", "CFRelease", name);
         }
@@ -119,37 +124,38 @@ class MacOverlaySurface implements OverlaySurface {
         if (window == null || shownAt == null || screen == null) {
             return null;
         }
-        var name = pointer("CoreFoundation", "CFStringCreateWithCString", null, "mouseLocationOutsideOfEventStream", UTF_8);
-        try (var point = new Memory(2 * Double.BYTES)) {
-            msg(msg(window, "valueForKey:", name), "getValue:size:", point, point.size()); // the point in an object
-            var x = point.getDouble(0);
-            var y = shownAt.height() - point.getDouble(Double.BYTES);
-            return x >= 0 && y >= 0 && x < shownAt.width() && y < shownAt.height() ? new Mouse((int) (x * screen.scale), (int) (y * screen.scale), false) : null;
-        } finally {
-            call("CoreFoundation", "CFRelease", name);
-        }
+        var point = doubles(window, "mouseLocationOutsideOfEventStream", 2);
+        var x = point[0];
+        var y = shownAt.height() - point[1];
+        return x >= 0 && y >= 0 && x < shownAt.width() && y < shownAt.height() ? new Mouse((int) (x * screen.scale), (int) (y * screen.scale), false) : null;
     }
 
     private void createWindow() {
+        var created = msg(msg(cls("NSWindow"), "alloc"), "init");
+        msg(created, "setStyleMask:", STYLE_BORDERLESS);
+        window = dressed(created, true);
+        layer = msg(msg(window, "contentView"), "layer");
+    }
+
+    /** A new window made into one that shows a picture above all others: the contents of its content view's layer. */
+    static Pointer dressed(Pointer created, boolean ignoresMouse) {
         NativeLibrary.getInstance("QuartzCore"); // the native image links neither this nor AppKit, whose loop already runs
-        layer = msg(msg(cls("CALayer"), "alloc"), "init");
+        var layer = msg(msg(cls("CALayer"), "alloc"), "init");
         var view = msg(msg(cls("NSView"), "alloc"), "init");
         msg(view, "setLayer:", layer);
         msg(view, "setWantsLayer:", (byte) 1);
 
-        var created = msg(msg(cls("NSWindow"), "alloc"), "init");
         msg(created, "setReleasedWhenClosed:", (byte) 0);
-        msg(created, "setStyleMask:", STYLE_BORDERLESS);
         msg(created, "setOpaque:", (byte) 0);
         msg(created, "setBackgroundColor:", msg(cls("NSColor"), "clearColor"));
         msg(created, "setHasShadow:", (byte) 0);
-        msg(created, "setIgnoresMouseEvents:", (byte) 1);
+        msg(created, "setIgnoresMouseEvents:", (byte) (ignoresMouse ? 1 : 0));
         msg(created, "setHidesOnDeactivate:", (byte) 0);
         msg(created, "setAnimationBehavior:", ANIMATION_NONE);
         msg(created, "setLevel:", WINDOW_LEVEL);
         msg(created, "setCollectionBehavior:", COLLECTION_BEHAVIOR);
         msg(created, "setContentView:", view);
-        window = created;
+        return created;
     }
 
     @Override
@@ -162,7 +168,7 @@ class MacOverlaySurface implements OverlaySurface {
     }
 
     /** A {@code CGImage} of premultiplied pixels; the caller releases it. */
-    private static Pointer image(int[] pixels, int width, int height) {
+    static Pointer image(int[] pixels, int width, int height) {
         var bytes = pixels.length * 4L;
         Pointer data;
         try (var memory = new Memory(bytes)) {
@@ -185,15 +191,15 @@ class MacOverlaySurface implements OverlaySurface {
         }
     }
 
-    private static Pointer cls(String name) {
+    static Pointer cls(String name) {
         return objc("objc_getClass").invokePointer(new Object[] { name });
     }
 
-    private static Pointer sel(String name) {
+    static Pointer sel(String name) {
         return objc("sel_registerName").invokePointer(new Object[] { name });
     }
 
-    private static Pointer msg(@Nullable Pointer receiver, String selector, Object... args) {
+    static Pointer msg(@Nullable Pointer receiver, String selector, Object... args) {
         var all = new Object[args.length + 2];
         all[0] = receiver;
         all[1] = sel(selector);
@@ -201,7 +207,7 @@ class MacOverlaySurface implements OverlaySurface {
         return objc("objc_msgSend").invokePointer(all);
     }
 
-    private static Function objc(String name) {
+    static Function objc(String name) {
         return Function.getFunction("objc", name);
     }
 
@@ -209,7 +215,7 @@ class MacOverlaySurface implements OverlaySurface {
         return Function.getFunction(library, function).invokePointer(args);
     }
 
-    private static void call(String library, String function, Object... args) {
+    static void call(String library, String function, Object... args) {
         Function.getFunction(library, function).invokeVoid(args);
     }
 }

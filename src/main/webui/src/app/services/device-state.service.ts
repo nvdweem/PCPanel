@@ -199,6 +199,7 @@ export class DeviceStateService implements OnDestroy {
       case 'device_removed':
       case 'knob_rotate':
       case 'control_position':
+      case 'virtual_function':
       case 'button_press':
       case 'device_renamed':
       case 'profile_switched':
@@ -292,6 +293,10 @@ export class DeviceStateService implements OnDestroy {
 
       case 'bank_changed':
         this._devices.update(patch(event.serial, d => ({...d, activeBank: event.activeBank})));
+        return true;
+
+      case 'virtual_function':
+        this._devices.update(patch(event.serial, d => ({...d, function: event.function})));
         return true;
 
       case 'output_following':

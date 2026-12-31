@@ -25,6 +25,7 @@ import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.commands.curve.Curves;
+import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.integration.discord.DiscordService;
 import com.getpcpanel.integration.discord.rest.DiscordResource;
 import com.getpcpanel.integration.display.rest.DisplayResource;
@@ -75,7 +76,7 @@ public class AgentChoices {
     /** What there is to list; a field's {@code choices} names one. */
     public enum Source {
         apps, audioDevices, outputDevices, inputDevices, profiles, banks, curves, templateVariables, homeAssistantServers, waveLink, streamDeck,
-        displays, brightnessDisplays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels, fonts
+        displays, brightnessDisplays, sensors, notificationSenders, obsSources, obsScenes, voicemeeterDials, voicemeeterButtons, discordMembers, discordChannels, fonts, virtualDevices
     }
 
     /** What of a choice is about this moment rather than what there is to choose. */
@@ -133,6 +134,7 @@ public class AgentChoices {
             case streamDeck -> streamDeck.deck();
             case displays -> displays.list();
             case fonts -> overlay.fonts();
+            case virtualDevices -> virtualDevices();
             case brightnessDisplays -> displays.brightness();
             case sensors -> sensors.list();
             case notificationSenders -> alerts.notificationSources();
@@ -168,6 +170,7 @@ public class AgentChoices {
             case notificationSenders -> "PCPanel saw no notification yet; one that comes in from now on is listed";
             case brightnessDisplays -> "The brightness of no monitor can be set on this PC";
             case banks -> "This profile has no banks; add_bank makes one";
+            case virtualDevices -> "There is no virtual device; the user adds one in PCPanel with Add device";
             default -> "There are none on this PC now";
         };
     }
@@ -176,6 +179,11 @@ public class AgentChoices {
     @Nullable
     String note(String action) {
         return "display.off".equals(action) && Boolean.FALSE.equals(hasSingleDisplays()) ? NO_SINGLE_DISPLAYS : null;
+    }
+
+    private List<Map<String, String>> virtualDevices() {
+        return saveService.get().getDevices().entrySet().stream().filter(device -> VirtualDevices.isVirtual(device.getKey()))
+                          .map(device -> Map.of("id", device.getKey(), "name", StringUtils.defaultString(device.getValue().getDisplayName()))).toList();
     }
 
     /** Whether monitors can be switched one by one here; null while that isn't known, as asking every monitor can take long. */

@@ -56,7 +56,7 @@ class X11OverlaySurface implements OverlaySurface {
         var monitors = client.monitors(); // asked each time: a monitor can come and go
         var monitor = monitors.stream().filter(X11Monitor::primary).findFirst().orElse(monitors.getFirst());
         var scale = client.scale(); // X measures in the screen's pixels, whatever scaling the desktop has
-        var free = freeOfPanels(monitor);
+        var free = freeOfPanels(client, monitor);
         var picture = frame.picture(scale, Math.round(free.width() / scale), Math.round(free.height() / scale));
         var at = frame.place().scaled(scale).in(free, picture.pixelWidth(), picture.pixelHeight());
         window.takePointer(!picture.areas().isEmpty());
@@ -72,7 +72,7 @@ class X11OverlaySurface implements OverlaySurface {
         return at == null ? null : new Mouse(at.x(), at.y(), at.clicked());
     }
 
-    private Rect freeOfPanels(X11Monitor monitor) throws X11Exception {
+    static Rect freeOfPanels(X11Client client, X11Monitor monitor) throws X11Exception {
         var taken = KwinPanels.isSession() ? CdiHelper.getBean(KwinPanels.class).on(monitor.name()) : Optional.<Taken>empty();
         if (taken.isPresent()) {
             return without(taken.get(), monitor);

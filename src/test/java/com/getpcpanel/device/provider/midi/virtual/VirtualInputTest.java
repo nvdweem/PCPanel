@@ -17,7 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
+import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.provider.midi.MidiProvider;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEvent;
 import com.getpcpanel.rest.model.dto.VirtualInputDto;
 import com.getpcpanel.rest.model.dto.VirtualInputDto.Gesture;
@@ -47,6 +50,9 @@ class VirtualInputTest {
                 return SERIAL.equals(deviceId) ? Optional.of(controls) : Optional.empty();
             }
         };
+        input.functions = new VirtualFunctions();
+        input.functions.midi = input.midi;
+        input.functions.events = events;
         input.debouncer = new Debouncer() {
             @Override
             public void debounce(Object key, Runnable runnable, long delay, TimeUnit unit) {
@@ -61,7 +67,36 @@ class VirtualInputTest {
         };
     }
 
+    /** A button, one that switches to a second function, and a knob. */
+    private final MidiTemplate template = new MidiTemplate(1, "t", "T", null, null, null, List.of(button("play", null), button("master", "master"), button("back", "normal")),
+            new MidiTemplate.Layout(100, 100, List.of()), null);
+
+    private static TemplateControl button(String id, String switchesTo) {
+        return new TemplateControl(id, MidiTemplate.ControlKind.button, null, null, List.of(), new MidiTemplate.Rect(0, 0, 10, 10, null), null, null, null, null, null, null,
+                null, null, switchesTo, null, null, null);
+    }
+
     private final MidiProvider.VirtualControls controls = new MidiProvider.VirtualControls() {
+        @Override
+        public MidiTemplate template() {
+            return template;
+        }
+
+        @Override
+        public TemplateControl controlAt(int index) {
+            return template.controls().get(index % 3);
+        }
+
+        @Override
+        public Integer indexOf(String controlId) {
+            return null;
+        }
+
+        @Override
+        public OutputLevelsChangedEvent shown() {
+            return new OutputLevelsChangedEvent(SERIAL, Map.of());
+        }
+
         @Override
         public void press(int index, boolean pressed) {
             done.add((pressed ? "press " : "release ") + index);
@@ -138,5 +173,26 @@ class VirtualInputTest {
     @Test
     void onlyAVirtualDeviceIsUsed() {
         assertThrows(IllegalArgumentException.class, () -> input.use("midi:X-Touch One", new VirtualInputDto(1, Gesture.press, null)));
+    }
+
+    /** As the device would by itself, so every picture of it shows the same controls. */
+    @Test
+    void aButtonPutsTheDeviceInItsFunctionAndPressedAgainBackInNormal() {
+        press(1);
+        assertEquals("master", input.functions.of(SERIAL));
+        verify(events).fire(new VirtualFunctionEvent(SERIAL, "master"));
+        press(0);
+        assertEquals("master", input.functions.of(SERIAL));
+        press(1);
+        assertEquals("normal", input.functions.of(SERIAL));
+        press(1);
+        press(2);
+        assertEquals("normal", input.functions.of(SERIAL));
+        assertThrows(IllegalArgumentException.class, () -> input.functions.show(SERIAL, "play"));
+    }
+
+    private void press(int index) {
+        input.use(SERIAL, new VirtualInputDto(index, Gesture.press, null));
+        input.use(SERIAL, new VirtualInputDto(index, Gesture.release, null));
     }
 }

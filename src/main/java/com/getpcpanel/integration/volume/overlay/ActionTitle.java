@@ -10,6 +10,7 @@ import com.getpcpanel.commands.ControlName;
 import com.getpcpanel.commands.command.Command;
 import com.getpcpanel.integration.dialvalue.command.CommandSetDialValue;
 import com.getpcpanel.integration.clipboard.command.CommandSetClipboard;
+import com.getpcpanel.integration.device.command.CommandShowVirtualDevice;
 import com.getpcpanel.integration.discord.command.CommandDiscordMute;
 import com.getpcpanel.integration.homeassistant.HaActionYaml;
 import com.getpcpanel.integration.homeassistant.command.CommandHomeAssistantAction;
@@ -82,6 +83,7 @@ public final class ActionTitle {
             case CommandEndProgram c -> "Close " + (c.isSpecific() ? StreamEx.of(c.getApps()).map(AppRef::shortLabel).joining(", ") : "focused app");
             case CommandProfile c -> StringUtils.isBlank(c.getProfile()) ? "" : "Profile " + c.getProfile();
             case CommandHomeAssistantAction c -> homeAssistant(c.getAction());
+            case CommandShowVirtualDevice ignored -> "Show virtual device";
             case CommandSetDialValue c -> of(c.getCommands(), serial, control) + " " + c.getValue() + "%";
             case CommandDiscordMute c -> mute(c.getMuteType(), StringUtils.isBlank(c.getTarget()) || CommandDiscordMute.SELF.equals(c.getTarget()) ? "yourself" : c.getTarget());
             case CommandObsMuteSource c -> mute(c.getSource());

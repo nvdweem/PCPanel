@@ -159,7 +159,7 @@ export interface ClipboardCommandModule extends CommandModule {
 }
 
 export interface Command {
-    _type: "com.getpcpanel.commands.command.CommandNoOp" | "mqtt.publish" | "osc.send" | "output.http-request" | "analogbands.ranges" | "analogbands.change" | "analogbands.steps" | "clipboard.set" | "device.brightness" | "device.show-controls" | "dial.set-value" | "discord.join-voice" | "discord.leave-voice" | "discord.mute" | "discord.screen-share" | "discord.select-user" | "discord.selected-user-mute" | "discord.selected-user-volume" | "discord.self-deafen" | "com.getpcpanel.discord.command.CommandDiscordSelfInputVolume" | "com.getpcpanel.discord.command.CommandDiscordSelfMute" | "com.getpcpanel.discord.command.CommandDiscordSelfOutputVolume" | "discord.toggle-video" | "com.getpcpanel.discord.command.CommandDiscordUserMute" | "com.getpcpanel.discord.command.CommandDiscordUserVolume" | "discord.volume" | "display.brightness" | "display.off" | "homeassistant.action" | "homeassistant.value" | "keyboard.keystroke" | "keyboard.media" | "obs.action" | "obs.mute-source" | "obs.set-scene" | "obs.set-source-volume" | "profile.switch" | "profile.select-bank" | "program.end-program" | "program.run" | "program.shortcut" | "sonar.mute" | "sonar.volume" | "streamdeck.action" | "voicemeeter.advanced" | "voicemeeter.advanced-button" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasic" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton" | "volume.app-output" | "com.getpcpanel.commands.command.CommandVolumeApplicationDeviceToggle" | "volume.default-device" | "volume.default-device-advanced" | "volume.default-device-toggle" | "com.getpcpanel.commands.command.CommandVolumeDefaultDeviceToggleAdvanced" | "volume.device" | "volume.device-mute" | "volume.focus" | "volume.focus-mute" | "volume.process" | "volume.process-mute" | "volume.choose-app" | "volume.focus-to-dial" | "wavelink.add-focus-to-channel" | "wavelink.change-level" | "wavelink.change-mute" | "com.getpcpanel.wavelink.command.CommandWaveLinkChannelEffect" | "wavelink.main-output" | "webui.open";
+    _type: "com.getpcpanel.commands.command.CommandNoOp" | "mqtt.publish" | "osc.send" | "output.http-request" | "analogbands.ranges" | "analogbands.change" | "analogbands.steps" | "clipboard.set" | "device.brightness" | "device.show-controls" | "device.show-virtual" | "dial.set-value" | "discord.join-voice" | "discord.leave-voice" | "discord.mute" | "discord.screen-share" | "discord.select-user" | "discord.selected-user-mute" | "discord.selected-user-volume" | "discord.self-deafen" | "com.getpcpanel.discord.command.CommandDiscordSelfInputVolume" | "com.getpcpanel.discord.command.CommandDiscordSelfMute" | "com.getpcpanel.discord.command.CommandDiscordSelfOutputVolume" | "discord.toggle-video" | "com.getpcpanel.discord.command.CommandDiscordUserMute" | "com.getpcpanel.discord.command.CommandDiscordUserVolume" | "discord.volume" | "display.brightness" | "display.off" | "homeassistant.action" | "homeassistant.value" | "keyboard.keystroke" | "keyboard.media" | "obs.action" | "obs.mute-source" | "obs.set-scene" | "obs.set-source-volume" | "profile.switch" | "profile.select-bank" | "program.end-program" | "program.run" | "program.shortcut" | "sonar.mute" | "sonar.volume" | "streamdeck.action" | "voicemeeter.advanced" | "voicemeeter.advanced-button" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasic" | "com.getpcpanel.commands.command.CommandVoiceMeeterBasicButton" | "volume.app-output" | "com.getpcpanel.commands.command.CommandVolumeApplicationDeviceToggle" | "volume.default-device" | "volume.default-device-advanced" | "volume.default-device-toggle" | "com.getpcpanel.commands.command.CommandVolumeDefaultDeviceToggleAdvanced" | "volume.device" | "volume.device-mute" | "volume.focus" | "volume.focus-mute" | "volume.process" | "volume.process-mute" | "volume.choose-app" | "volume.focus-to-dial" | "wavelink.add-focus-to-channel" | "wavelink.change-level" | "wavelink.change-mute" | "com.getpcpanel.wavelink.command.CommandWaveLinkChannelEffect" | "wavelink.main-output" | "webui.open";
 }
 
 export interface CommandAnalogBands extends Command, DialAction {
@@ -423,6 +423,15 @@ export interface CommandShortcut extends Command, ButtonAction {
 
 export interface CommandShowControls extends Command, DeviceAction {
     _type: "device.show-controls";
+    seconds?: number;
+    size?: number;
+    whileHeld: boolean;
+}
+
+export interface CommandShowVirtualDevice extends Command, DeviceAction {
+    _type: "device.show-virtual";
+    device?: string;
+    place?: Place;
     seconds?: number;
     size?: number;
     whileHeld: boolean;
@@ -763,6 +772,7 @@ export interface DeviceSnapshotDto extends WsEvent {
     deviceType: string;
     dialColors: string[];
     displayName: string;
+    function: string;
     hasLogoLed: boolean;
     lightingConfig: LightingConfig;
     logoColor: string;
@@ -1604,6 +1614,22 @@ export interface VirtualDeviceDto {
     templateId: string;
 }
 
+export interface VirtualDeviceShortcutDto {
+    id?: string;
+    keys?: string;
+    show: CommandShowVirtualDevice;
+    suggested: string;
+}
+
+export interface VirtualDeviceShortcutUpdateDto {
+    keys?: string;
+    show?: CommandShowVirtualDevice;
+}
+
+export interface VirtualFunctionDto {
+    function: string;
+}
+
 export interface VirtualInputDto {
     control: number;
     kind: Gesture;
@@ -1774,7 +1800,7 @@ export interface WsDeviceRenamedEvent extends WsEvent {
 }
 
 export interface WsEvent {
-    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "bank_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_position" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "visual_colors_changed";
+    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "bank_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_position" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "virtual_function" | "visual_colors_changed";
 }
 
 export interface WsHistoryChangedEvent extends WsEvent {
@@ -1852,6 +1878,12 @@ export interface WsSettingsChangedEvent extends WsEvent {
     type: "settings_changed";
 }
 
+export interface WsVirtualFunctionEvent extends WsEvent {
+    function: string;
+    serial: string;
+    type: "virtual_function";
+}
+
 export interface WsVisualColorsChangedEvent extends WsEvent {
     dialColors: string[];
     logoColor: string;
@@ -1927,6 +1959,8 @@ export type OverlayPosition = "topLeft" | "topMiddle" | "topRight" | "middleLeft
 
 export type OverlayTheme = "PCPANEL" | "LIGHT" | "DARK";
 
+export type Place = "mouse" | "middle" | "last";
+
 export type RelativeEncoding = "signMagnitude" | "twosComplement" | "binaryOffset";
 
 export type ShortcutStatus = "ACTIVE" | "INCOMPLETE" | "NEEDS_KEY" | "DUPLICATE" | "TAKEN" | "NOT_ALLOWED" | "NO_KEY" | "UNAVAILABLE";
@@ -1957,4 +1991,4 @@ export type VolumeButton = "mute" | "next" | "prev" | "stop" | "playPause";
 
 export type WaveLinkCommandTarget = "Input" | "Channel" | "Mix" | "Output" | "MixMaster";
 
-export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsBankChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsControlPositionEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;
+export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsBankChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsControlPositionEvent | WsVirtualFunctionEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;

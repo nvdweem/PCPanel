@@ -14,6 +14,7 @@ import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.LightGroupKind;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.ShownText;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
 import com.getpcpanel.integration.device.dto.BrightnessOwner;
 import com.getpcpanel.profile.DeviceSave;
 import com.getpcpanel.profile.Profile;
@@ -60,6 +61,8 @@ public record DeviceSnapshotDto(
         Map<Integer, ShownText> outputTexts,
         // Which lights follow a condition or their actions' state, by output index.
         Set<Integer> outputFollowing,
+        // The function a virtual device is in: normal, or the id of the button that switches to it.
+        String function,
         List<String> dialColors,
         List<String> sliderLabelColors,
         List<List<String>> sliderColors,
@@ -81,7 +84,7 @@ public record DeviceSnapshotDto(
 
     public static DeviceSnapshotDto from(Device device, DeviceSave deviceSave, ProVisualColorsService proVisualColorsService,
             @Nullable BrightnessOwner brightnessOwner, @Nullable String activeBank, OutputLevelsChangedEvent shown,
-            Set<Integer> outputFollowing) {
+            Set<Integer> outputFollowing, String function) {
         var dt = device.deviceType();
         var descriptor = device.descriptor();
         var profile = device.currentProfile();
@@ -120,6 +123,7 @@ public record DeviceSnapshotDto(
                 shown.lights(),
                 shown.texts(),
                 outputFollowing,
+                function,
                 visualColors.dialColors(),
                 visualColors.sliderLabelColors(),
                 visualColors.sliderColors(),
@@ -167,6 +171,7 @@ public record DeviceSnapshotDto(
                 Map.of(),
                 Map.of(),
                 Set.of(),
+                TemplateControl.NORMAL,
                 List.of(),
                 List.of(),
                 List.of(),

@@ -17,6 +17,7 @@ import com.getpcpanel.commands.PCPanelControlEvent;
 import com.getpcpanel.commands.TakeoverPendingEvent;
 import com.getpcpanel.commands.command.ButtonAction;
 import com.getpcpanel.integration.device.command.CommandShowControls;
+import com.getpcpanel.integration.device.command.CommandShowVirtualDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDevice;
 import com.getpcpanel.integration.volume.command.CommandVolumeDefaultDeviceToggle;
 import com.getpcpanel.integration.volume.command.CommandVolumeFocus;
@@ -112,7 +113,7 @@ public class Overlay {
         if (event.initial()) {
             return;
         }
-        if (event.cmd() != null && StreamEx.of(event.cmd().getCommands()).anyMatch(c -> c instanceof CommandShowControls)) {
+        if (event.cmd() != null && StreamEx.of(event.cmd().getCommands()).anyMatch(c -> c instanceof CommandShowControls || c instanceof CommandShowVirtualDevice)) {
             return; // what it shows says enough
         }
         // The overlay is purely cosmetic, but this observer runs synchronously on the same event

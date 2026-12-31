@@ -56,7 +56,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 - macOS-only behavior can be checked without a Mac: the manual `macOS native tests` workflow
   (`.github/workflows/macos-lsappinfo.yml`) runs the `-Dpcpanel.mactest=true` tests for the process lookup
   (`OsxProcessHelperMacTest`, printing the raw `lsappinfo` output of each image), the media-key NSEvents
-  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`), and shows the overlay (`MacOverlayDesktopTest`), on GitHub's macOS images.
+  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`), and shows the overlay (`MacOverlayDesktopTest`) and a virtual device used with the mouse (`VirtualDeviceDesktopTest`), on GitHub's macOS images.
   The manual `macOS MIDI tests` workflow (`macos-midi.yml`) builds the native app as the release does and runs it next to a
   virtual CoreMIDI device that behaves like an X-TOUCH ONE (`MidiAppMacTest`, `-Dpcpanel.midi.app=<executable>`), after the
   transport's own tests (`OsxMidiTransportMacTest`).
@@ -491,9 +491,17 @@ with the id `midi:virtual:<uuid>`, which alone says it is one (`VirtualDevices.i
 kinds of its controls (`VirtualTemplate`), whatever messages the template has for them. It is open for as long as it is in the save, also without any MIDI; undoing its addition
 closes it. `VirtualInput` (`POST /api/midi/virtual/{id}/input`) is the one way in for the mouse, and fires the same events as a controller; what is held is let go of after 3 s without
 a word from the page. Its faders and knobs stand at the level of what they control (`ControlPositionEvent`, which runs no action), so *no volume jumps* and the startup sync leave it alone.
-It shows things only while the UI is open (`UiOpenEvent`), so with the UI closed an agent's `get_state` has no outputs for it.
+It shows things only while the UI is open (`UiOpenEvent`) or it is on the screen (`DeviceOnScreenEvent`); else an agent's `get_state` has no outputs for it.
+Which function its drawing shows is kept in the backend (`VirtualFunctions`, `PUT /api/midi/virtual/{id}/function`), so Home and the screen agree.
 Home has *Set up* | *Use* for it (kept per device in `localStorage`): in *Use* `TemplateDeviceComponent` (`using`) turns the mouse, wheel and keys into gestures (`virtual-pointer.ts` holds the sums) and a right-click still
 opens the control. `VirtualInputService` sends them one request at a time, of a drag only the newest position, and says every second that a held control still is. In the template editor *Can be pressed* sets `pressable`.
+
+**A virtual device on the screen (`integration/volume/overlay/VirtualDevice*`):** *Show a virtual device* (`CommandShowVirtualDevice`) opens one above all windows, to use with the mouse. `VirtualDeviceOverlay` ties it to the device (its
+input goes through `VirtualInput`, on a worker thread that keeps only the newest position of a drag); `VirtualDeviceWindow` has the thread the window lives on, which draws at most every 16 ms and only what changed; `VirtualDevicePicture` is
+the case of Home (its colors, never the overlay's: `TemplatePicture.Case`) with the name on top and `TemplatePicture.Live`; `VirtualDeviceHand` turns the mouse into gestures as `virtual-pointer.ts` does on Home (keep the two in step); `VirtualDevicePlace` keeps where it was dragged to and, by the dots in its corner, in what size (`virtual-devices.properties`); that size counts until the action asks for another one than it did then.
+`PointerWindow` is the system's part, one per system, and must never take the focus from the app someone works in: a layered `STATIC` window without a window procedure on Windows, an override-redirect one on X11 (through XWayland on Wayland, where
+only KWin tells where the mouse is, so elsewhere it opens in the middle), and a non-activating `NSPanel` on macOS, whose events the menu bar icon's loop hands over (`MacMainThread.takeEvents`). `VirtualDeviceDesktopTest`
+(`-Dpcpanel.virtualdevicetest=true`) uses the real window with the system's own mouse, so run it on a GitHub runner, never on someone's desktop; Linux needs `xvfb-run`, `xdotool` and `xterm`. It is in the macOS native tests workflow.
 
 **MIDI templates (`device/provider/midi/template/`):** every MIDI device runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,
@@ -947,7 +955,8 @@ keys are held, and always gets its release, with the actions and device it had w
 Windows `RegisterHotKey` (which tells no release, so its thread looks whether the key is still down), macOS Carbon hot keys (no permission needed, but the event loop of `MacMainThread`), and `LinuxShortcutKeys`, which takes
 X11 key grabs (`X11KeyGrabs`) in an X11 session and the desktop portal on Wayland (`PortalShortcutKeys`). The portal takes shortcuts once per session and asks the user about each new set, so PCPanel only asks after a click on *Allow in …*, and at a start for
 what was allowed before (`shortcuts-allowed.txt`; GNOME then asks again unless the user has logged in anew). KDE keeps the keys of a name it knows, also none after a canceled dialog, so other keys and a new question after a cancel give a shortcut another name there. Outside the Flatpak the portal wants the app's id and an
-installed `.desktop` file (`PortalRegistry`, `LinuxAppEntry`). A shortcut of only Ctrl, Shift, Alt and Win (`KeyCombo.onlyModifiers`, at least two) never goes to the system, which takes none: `ModifierShortcuts` asks `ShortcutKeys.modifierKeys()` every 15 ms, only while there is such a shortcut, what is held and whether any other key or mouse button went down (never which). It counts after `HOLD_MS`, or when all keys come up before that, and not with another key, as it is also how longer combinations begin. AltGr, which Windows reports as Ctrl and Alt, is left out. Wayland tells no program what is held, so there it is `NEEDS_KEY`. `OsxShortcutDesktopTest` and `*ModifierKeysDesktopTest` (`-Dpcpanel.shortcuttest=true`; the macOS ones in the macOS native tests workflow, Linux needs an X11 session and `xdotool`) press real keys, and `ShortcutAppMacTest` (macOS MIDI tests workflow) does so for the native app. Agents can't change shortcuts.
+installed `.desktop` file (`PortalRegistry`, `LinuxAppEntry`). A shortcut of only Ctrl, Shift, Alt and Win (`KeyCombo.onlyModifiers`, at least two) never goes to the system, which takes none: `ModifierShortcuts` asks `ShortcutKeys.modifierKeys()` every 15 ms, only while there is such a shortcut, what is held and whether any other key or mouse button went down (never which). It counts after `HOLD_MS`, or when all keys come up before that, and not with another key, as it is also how longer combinations begin. A short press is thus told together with its release, before its action runs, so an action that lasts while the keys are held does nothing then. AltGr, which Windows reports as Ctrl and Alt, is left out. Wayland tells no program what is held, so there it is `NEEDS_KEY`. `OsxShortcutDesktopTest` and `*ModifierKeysDesktopTest` (`-Dpcpanel.shortcuttest=true`; the macOS ones in the macOS native tests workflow, Linux needs an X11 session and `xdotool`) press real keys, and `ShortcutAppMacTest` (macOS MIDI tests workflow) does so for the native app. Agents can't change shortcuts.
+The button above a virtual device on Home (`virtual-device-shortcut.component.ts`, `/api/shortcuts/virtual-device/{serial}`) makes, changes and removes the one that shows that device, with the action's own settings (`VirtualDeviceShortcuts`), an ordinary shortcut the settings list too; removing the device removes it.
 
 **The settings page saves by itself** (`pages/settings/autosave.ts`): a click or drag after a pause, typed text only when the field is left, as
 half an address would drop the password that belongs to it. Every edit goes through `SettingsComponent.change` (or `Autosave.edit`) with the
@@ -1199,7 +1208,8 @@ the agent on the login page it opens.
   id; the ones that come with the app are only copied), putting a device on one, learning and testing outputs. A template is a
   file outside the save, so its undo step is an `AgentEditor.Outside`. `resources/agent/midi-template.md` tells agents what a
   template holds; `AgentMidiTest` fails when it leaves out a field, kind or recipe. `show_midi_template` answers a PNG that
-  `TemplatePicture` draws as `template-device.component.ts` does in dark (keep the two in step), with letters and icons from
+  `TemplatePicture` draws as `template-device.component.ts` with `pc-fader` and `pc-knob` does, sizes, shadows and glow included (keep them in step, and look at the
+  two side by side after a change), here in dark, with letters and icons from
   `resources/agent/picture/`, which `tools/generate-agent-glyphs.py` makes; run it after changing the template editor's icons.
 - An agent checks its own work with `get_state` and the answer of `set_output`: `FeedbackService.explain` says what each
   output of a template device shows, what its settings give now and why (`FeedbackOutputs.shown` is what the device was last

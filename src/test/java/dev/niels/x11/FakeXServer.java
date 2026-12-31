@@ -180,6 +180,11 @@ final class FakeXServer implements AutoCloseable {
         send(X11Client.buffer(32).put(0, (byte) kind).putInt(12, window).putShort(24, (short) x).putShort(26, (short) y));
     }
 
+    /** A button of the mouse, or 0 as it moves, at a place on the whole screen. */
+    void mouse(int kind, int window, int button, int x, int y, boolean leftHeld) throws IOException {
+        send(X11Client.buffer(32).put(0, (byte) kind).put(1, (byte) button).putInt(12, window).putShort(20, (short) x).putShort(22, (short) y).putShort(28, (short) (leftHeld ? 0x100 : 0)));
+    }
+
     List<ByteBuffer> requests(int code) {
         return requests.stream().filter(request -> (request.get(0) & 0xFF) == code).toList();
     }

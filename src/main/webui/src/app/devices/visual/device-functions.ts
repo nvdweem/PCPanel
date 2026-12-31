@@ -1,5 +1,8 @@
-import { computed, Injectable, Signal, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { DeviceLayout } from '../../models/generated/backend.types';
+import { DeviceStateService } from '../../services/device-state.service';
+import { isVirtual } from '../../services/virtual-devices';
 
 type LayoutItem = DeviceLayout['items'][number];
 
@@ -9,9 +12,12 @@ export const NORMAL = 'normal';
 /**
  * Which function the drawing of each device shows, for a device that switches its controls to a second function by
  * itself (Master, Layer B). Kept for the session, so Home and the control page show the same one; it starts on normal.
+ * A virtual device's is kept by the backend, so that its window on the screen shows the same one too.
  */
 @Injectable({ providedIn: 'root' })
 export class DeviceFunctionService {
+  private readonly http = inject(HttpClient);
+  private readonly state = inject(DeviceStateService);
   private readonly shownBySerial = signal<Record<string, string>>({});
   /** The function pointed at in the switch above a device's drawing, which marks its controls there. */
   private readonly pointedAt = signal<{ serial: string; fn: string } | null>(null);
@@ -19,7 +25,7 @@ export class DeviceFunctionService {
   shownFor(serial: () => string | null | undefined): Signal<string> {
     return computed(() => {
       const s = serial();
-      return (s && this.shownBySerial()[s]) || NORMAL;
+      return (s && (isVirtual(s) ? this.state.devices()[s]?.function : this.shownBySerial()[s])) || NORMAL;
     });
   }
 
@@ -31,6 +37,12 @@ export class DeviceFunctionService {
   }
 
   show(serial: string, fn: string): void {
+    if (isVirtual(serial)) {
+      if (this.state.devices()[serial]?.function !== fn) {
+        this.http.put<void>(`/api/midi/virtual/${encodeURIComponent(serial)}/function`, { function: fn }).subscribe();
+      }
+      return;
+    }
     this.shownBySerial.update(m => m[serial] === fn ? m : { ...m, [serial]: fn });
   }
 

@@ -253,6 +253,9 @@ public class SetupExporter {
         if (type.startsWith("homeassistant.")) {
             object.remove("server");
         }
+        if ("device.show-virtual".equals(type)) { // a virtual device of this PC
+            object.remove("device");
+        }
         var names = new ArrayList<String>();
         object.propertyNames().forEach(names::add);
         var audio = isAudioCommand(type);

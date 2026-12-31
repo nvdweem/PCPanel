@@ -61,7 +61,7 @@
         <div class="device-col">
           @if (hasLighting() || hasFunctions() || hasBanks() || virtual()) {
             <div #bar class="light-row">
-              @if (virtual()) { <pc-segmented [options]="virtualModes" [value]="using() ? 'use' : 'setup'" (valueChange)="setUsing($event === 'use')"></pc-segmented> }
+              @if (virtual()) { <pc-segmented [options]="virtualModes" [value]="using() ? 'use' : 'setup'" (valueChange)="setUsing($event === 'use')"></pc-segmented> <pc-virtual-device-shortcut [serial]="selected()!.serial"></pc-virtual-device-shortcut> }
               @if (hasLighting()) {
                 <pc-lighting-bar class="lighting"><pc-bank-order [serial]="selected()!.serial"></pc-bank-order></pc-lighting-bar>
               } @else {

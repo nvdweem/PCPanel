@@ -56,6 +56,17 @@ class PainterTest {
         }
     }
 
+    /** A shadow starts right at the box, also on the side it is moved to, and leaves the box itself alone. */
+    @Test
+    void aShadowLeavesNoGapNextToItsBox() {
+        var pixels = drawn(0xFFFFFFFF, painter -> painter.shadow(Box.at(10, 8, 20, 10, 0), 2, 3, 5, 0xFF000000));
+        assertEquals(0xFFFFFFFF, pixels[13 * 40 + 20], "on the box");
+        var below = pixels[18 * 40 + 20] & 0xFF;
+        assertTrue(below < 100, "right below it " + below);
+        assertTrue((pixels[22 * 40 + 20] & 0xFF) > below, "fades out");
+        assertTrue((pixels[7 * 40 + 20] & 0xFF) > 200, "hardly above it");
+    }
+
     @Test
     void onlyInsideTheClip() {
         looksTheSame(2, 3, 30, 20, (painter, box) -> {

@@ -17,6 +17,7 @@ public class DeviceCommandModule implements CommandModule {
     public List<Class<? extends Command>> commandTypes() {
         return List.of(
                 CommandBrightness.class,
-                CommandShowControls.class);
+                CommandShowControls.class,
+                CommandShowVirtualDevice.class);
     }
 }

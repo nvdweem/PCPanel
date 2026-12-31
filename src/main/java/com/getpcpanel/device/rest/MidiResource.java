@@ -11,10 +11,12 @@ import com.getpcpanel.device.provider.DeviceProviderRegistry;
 import com.getpcpanel.device.provider.midi.MidiLearnService;
 import com.getpcpanel.device.provider.midi.MidiProvider;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
+import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry.TemplateInfo;
 import com.getpcpanel.profile.setup.DiscussionLinks;
 import com.getpcpanel.profile.setup.dto.ShareLinkDto;
+import com.getpcpanel.device.provider.midi.virtual.VirtualFunctions;
 import com.getpcpanel.device.provider.midi.virtual.VirtualInput;
 import com.getpcpanel.rest.model.dto.AddMidiDeviceDto;
 import com.getpcpanel.rest.model.dto.AddVirtualDeviceDto;
@@ -25,6 +27,7 @@ import com.getpcpanel.rest.model.dto.MidiSwitchDto;
 import com.getpcpanel.rest.model.dto.MidiTemplateInfoDto;
 import com.getpcpanel.rest.model.dto.SetMidiTemplateDto;
 import com.getpcpanel.rest.model.dto.VirtualDeviceDto;
+import com.getpcpanel.rest.model.dto.VirtualFunctionDto;
 import com.getpcpanel.rest.model.dto.VirtualInputDto;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -58,6 +61,7 @@ public class MidiResource {
     @Inject MidiTemplateRegistry templates;
     @Inject MidiLearnService learn;
     @Inject VirtualInput virtualInput;
+    @Inject VirtualFunctions virtualFunctions;
 
     private MidiProvider midi() {
         return registry.find(MidiProvider.PROVIDER_ID, MidiProvider.class)
@@ -121,6 +125,19 @@ public class MidiResource {
         try {
             var id = midi().addVirtual(body == null ? null : body.name(), body == null ? null : body.templateId());
             return Response.ok(new VirtualDeviceDto(id, midi().templateIdOf(id))).build();
+        } catch (IllegalArgumentException e) {
+            return refused(e);
+        }
+    }
+
+    /** Puts a virtual device in another function, as its button for it does. */
+    @PUT
+    @Path("/virtual/{id}/function")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response virtualFunction(@PathParam("id") String id, VirtualFunctionDto body) {
+        try {
+            virtualFunctions.show(id, body == null || body.function() == null ? TemplateControl.NORMAL : body.function());
+            return Response.noContent().build();
         } catch (IllegalArgumentException e) {
             return refused(e);
         }

@@ -951,6 +951,10 @@ export class CommandFieldsComponent {
       ];
       case 'profiles': return this.profiles().map(p => ({ value: p, label: p }));
       case 'banks': return this.bankOpts();
+      case 'virtual-devices': return [
+        { value: '', label: this.data.virtualDevices().length ? `First one (${this.data.virtualDevices()[0].name})` : 'First one' },
+        ...this.data.virtualDevices().map(d => ({ value: d.serial, label: d.name })),
+      ];
       case 'ha-servers': return (this.data.haServers.value() ?? []).map(s => ({ value: s.id, label: s.enabled ? s.name : `${s.name} (off)` }));
       default: return [];
     }

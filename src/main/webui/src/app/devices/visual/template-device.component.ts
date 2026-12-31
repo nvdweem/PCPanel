@@ -8,7 +8,7 @@ import { DeviceCapabilitiesService } from '../../services/device-capabilities.se
 import { PcKnobComponent } from './pc-knob.component';
 import { IconComponent, IconName, isIconName } from '../../ui/icon/icon.component';
 import { PcFaderComponent } from './pc-fader.component';
-import { analogPct } from './device-visual.util';
+import { analogPct, uprightFader } from './device-visual.util';
 import { AssignmentChipsService } from './assignment-chips.service';
 import { banksText, controlBanks } from '../../services/banks';
 import { ControlClick, ControlKind } from './control-click';
@@ -597,10 +597,11 @@ export class TemplateDeviceComponent {
     return l.items.filter(it => shownIn(it, shown)).map(it => {
       const clickKind = clickKindOf(it.kind);
       const colors = screenColors(it);
+      const place = it.kind === 'fader' ? uprightFader(it) : { ...it, rotation: it.rotation ?? 0 };
       return {
         id: it.controlId, kind: it.kind, index: it.index, label: it.label, ring: this.rings().has(it.index), icon: isIconName(it.icon) ? it.icon : null, hideLabel: !!it.hideLabel,
         buttonColor: hexOrNull(it.buttonColor), lightColor: hexOrNull(it.lightColor), lit: lightState(lights?.[it.index]),
-        left: it.x * scale, top: it.y * scale, width: it.w * scale, height: it.h * scale, rotation: it.rotation ?? 0,
+        left: place.x * scale, top: place.y * scale, width: place.w * scale, height: place.h * scale, rotation: place.rotation,
         pct: analogPct(at(it.index)),
         turn: turnOf(it.kind, turned?.[it.index], at(it.index) ?? 0),
         litLeds: litLeds(s?.outputLevels?.[it.index] ?? 0, ledCount(it.ringLeds)),

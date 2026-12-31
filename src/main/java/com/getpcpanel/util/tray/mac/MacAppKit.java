@@ -228,7 +228,7 @@ final class MacAppKit {
             try {
                 var until = objc().objc_msgSend(cls("NSDate"), sel("dateWithTimeIntervalSinceNow:"), EVENT_WAIT_SECONDS);
                 var event = objc().objc_msgSend(application, nextEvent, EVENT_MASK_ANY, until, mode, (byte) 1);
-                if (event != null) {
+                if (event != null && !MacMainThread.takesEvent(event)) {
                     msg(application, "sendEvent:", event);
                 }
                 failures = 0;

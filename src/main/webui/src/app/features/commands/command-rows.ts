@@ -161,6 +161,7 @@ const PRESS_ROWS: CommandRow[] = [
   row('pcpanel', 'profile.select-bank', 'Goes to the next, previous or a chosen bank', 'layer page'),
   row('pcpanel', 'dial.set-value', SET_LEVEL, SET_LEVEL_WORDS),
   row('pcpanel', 'device.show-controls', 'Shows your device on the screen, with what each control does', 'overlay help overview legend cheat sheet map buttons knobs display labels'),
+  row('pcpanel', 'device.show-virtual', 'Opens a virtual device on the screen, to use with the mouse', 'overlay on-screen window popup panel deck template mixer faders knobs buttons'),
   row('pcpanel', 'webui.open', 'Opens PCPanel', 'settings window'),
 
   row('network', 'output.http-request', 'Calls a web address', HTTP_WORDS),

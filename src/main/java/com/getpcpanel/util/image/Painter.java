@@ -94,6 +94,51 @@ public final class Painter {
         });
     }
 
+    /** Such a box, colored in circles around {@code fromX}, {@code fromY} (from its center, along its sides): {@code from} there, {@code to} from {@code reach} away on. */
+    public void fillAround(Box box, double radius, double fromX, double fromY, double reach, int from, int to) {
+        paint(box, 1, (x, y) -> faded(between(from, to, Math.min(Math.hypot(x - fromX, y - fromY) / reach, 1)), 0.5 - distance(box, radius, x, y)));
+    }
+
+    /** The glow around such a box, as CSS's {@code box-shadow} with this blur; nothing under the box itself. */
+    public void glow(Box box, double radius, double blur, int color) {
+        shadow(box, radius, 0, blur, color);
+    }
+
+    /** The same, moved {@code down} along the box's own side: the shadow it casts. */
+    public void shadow(Box box, double radius, double down, double blur, int color) {
+        var spread = Math.max(blur / 2, 0.01);
+        paint(box, blur * 1.5 + down + 1, (x, y) -> {
+            var outside = distance(box, radius, x, y) + 0.5;
+            return outside <= 0 ? 0 : faded(color, blurred(box, radius, spread, x, y - down) * Math.min(outside, 1));
+        });
+    }
+
+    /** The shadow that the edge of such a box casts inside it, moved down by {@code down}: an {@code inset} one in CSS. */
+    public void innerShadow(Box box, double radius, double down, double blur, int color) {
+        var spread = Math.max(blur / 2, 0.01);
+        paint(box, 1, (x, y) -> faded(color, (1 - blurred(box, radius, spread, x, y - down)) * Math.clamp(0.5 - distance(box, radius, x, y), 0, 1)));
+    }
+
+    /** How much of a blurred box there is at a place: exact for one with square corners, close to it for a circle. */
+    private static double blurred(Box box, double radius, double spread, double x, double y) {
+        var halfWidth = box.width() / 2;
+        var halfHeight = box.height() / 2;
+        if (box.width() == box.height() && radius >= halfWidth) {
+            return below((halfWidth - Math.hypot(x, y)) / spread) * (1 - Math.exp(-halfWidth * halfWidth / (2 * spread * spread)));
+        }
+        return (below((x + halfWidth) / spread) - below((x - halfWidth) / spread)) * (below((y + halfHeight) / spread) - below((y - halfHeight) / spread));
+    }
+
+    /** The part of a normal distribution below {@code z}. */
+    private static double below(double z) {
+        if (z > 4 || z < -4) {
+            return z > 0 ? 1 : 0;
+        }
+        var t = 1 / (1 + 0.2316419 * Math.abs(z));
+        var above = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+        return z > 0 ? 1 - above : above;
+    }
+
     private static double along(double part, double length) {
         return length == 0 ? 0 : Math.clamp(part / length, 0, 1);
     }
