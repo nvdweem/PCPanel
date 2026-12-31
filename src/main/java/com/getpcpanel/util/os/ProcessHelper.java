@@ -8,14 +8,17 @@ import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
 
+import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.log4j.Log4j2;
 
@@ -27,7 +30,7 @@ import lombok.extern.log4j.Log4j2;
  *     output. A process still running at the deadline is killed.</li>
  *     <li>{@link #launch} starts a process that is meant to outlive the call (a program started from a button, a
  *     file manager, an installer) and walks away. Its output is discarded, so it can't block on a full pipe.</li>
- *     <li>{@link #stream} follows a long-running process line by line until it exits.</li>
+ *     <li>{@link #stream} follows a long-running process line by line until it exits, or the app does.</li>
  *     <li>{@link #startWithInput} starts a long-running child the caller keeps talking to over its stdin.</li>
  * </ul>
  * The environment is inherited unchanged unless the caller passes variables to set. Commands whose output is
@@ -47,6 +50,10 @@ public class ProcessHelper {
     private static final Duration OUTPUT_GRACE = Duration.ofMillis(250);
     /** How long a killed process gets to disappear before the call returns anyway. */
     private static final Duration KILL_GRACE = Duration.ofSeconds(1);
+
+    /** What {@link #stream} follows now; guarded by itself, as is {@link #streamsEnded}. */
+    private final Set<Process> streams = new HashSet<>();
+    private boolean streamsEnded;
 
     /**
      * The outcome of a process that was waited on. {@link #exitCode} is only meaningful when the process did not
@@ -132,12 +139,20 @@ public class ProcessHelper {
 
     /**
      * Starts {@code command} and hands every line it writes (stdout and stderr together, so a process that dies at
-     * once says why) to {@code onLine}, until the process ends. Returns its exit code.
+     * once says why) to {@code onLine}, until the process ends. Returns its exit code. The process never outlives the
+     * app: it is stopped when the app exits, and from then on none is started.
      */
     public int stream(Map<String, String> env, Consumer<String> onLine, String... command) throws IOException, InterruptedException {
         var builder = builder(command).redirectErrorStream(true);
         builder.environment().putAll(env);
-        var process = builder.start();
+        Process process;
+        synchronized (streams) {
+            if (streamsEnded) {
+                throw new IOException("PCPanel is closing; not starting " + command[0]);
+            }
+            process = builder.start();
+            streams.add(process);
+        }
         try {
             process.getOutputStream().close();
             try (var reader = new BufferedReader(new InputStreamReader(process.getInputStream(), Charset.defaultCharset()))) {
@@ -152,9 +167,21 @@ public class ProcessHelper {
             }
             return process.isAlive() ? -1 : process.exitValue();
         } finally {
+            synchronized (streams) {
+                streams.remove(process);
+            }
             if (process.isAlive()) {
                 kill(process);
             }
+        }
+    }
+
+    /** An open pipe doesn't end a program by itself: pactl goes on when nobody reads what it says. */
+    @PreDestroy
+    void endStreams() {
+        synchronized (streams) {
+            streamsEnded = true;
+            streams.forEach(ProcessHelper::stop);
         }
     }
 

@@ -52,7 +52,7 @@ class PulseAudioEventListener {
     private final Pattern numberPattern = Pattern.compile("#(\\d+)");
 
     private volatile boolean running = true;
-    private Thread thread;
+    Thread thread;
 
     @PostConstruct
     public void init() {
@@ -98,8 +98,13 @@ class PulseAudioEventListener {
                 + (lastEnded == null ? "" : ", last ended: " + lastEnded);
     }
 
+    /** Whether the app is closing: the connection may close before this bean does, and is then no reason to turn to pactl. */
+    private boolean isClosing() {
+        return !running || pulse.isClosed();
+    }
+
     private void run() {
-        while (running) {
+        while (!isClosing()) {
             var client = pulse.client();
             if (client != null) {
                 try {
@@ -116,6 +121,9 @@ class PulseAudioEventListener {
                 streamStartedAt = Instant.now();
                 source = "pactl subscribe";
                 var exit = processHelper.stream(ProcessHelper.PARSEABLE_OUTPUT, this::onLine, "pactl", "subscribe");
+                if (isClosing()) {
+                    return;
+                }
                 // The stream ended. Until it is back, nothing updates the device/session lists from the OS,
                 // which shows up as an application picker frozen on whatever was playing at startup — so say
                 // so rather than restarting in silence (#151).
@@ -124,6 +132,9 @@ class PulseAudioEventListener {
                 log.warn("'pactl subscribe' ended (exit {}); audio device/session changes are not being observed. "
                         + "Retrying in {}ms.", exit, RESTART_DELAY_MS);
             } catch (IOException e) {
+                if (isClosing()) {
+                    return;
+                }
                 streamStartedAt = null;
                 lastEnded = "could not be started: " + e;
                 log.warn("Subscribe process error", e);
@@ -151,7 +162,7 @@ class PulseAudioEventListener {
                 eventBus.fire(new LinuxSessionChangedEvent(null));
             }
             var reason = client.closed().get();
-            if (!running || pulse.isClosed()) {
+            if (isClosing()) {
                 return;
             }
             lastEnded = "connection closed at " + Instant.now() + " (" + reason + ")";

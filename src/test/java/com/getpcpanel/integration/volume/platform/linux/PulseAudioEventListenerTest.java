@@ -5,12 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioEventListener.LinuxDeviceChangedEvent;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioEventListener.LinuxDeviceStateChangedEvent;
 import com.getpcpanel.integration.volume.platform.linux.PulseAudioEventListener.LinuxSessionChangedEvent;
+import com.getpcpanel.util.os.ProcessHelper;
+
+import jakarta.enterprise.inject.Vetoed;
 
 /** The {@code pactl subscribe} lines are as PipeWire 1.0.5 and PulseAudio 17 print them. */
 class PulseAudioEventListenerTest {
@@ -38,6 +42,36 @@ class PulseAudioEventListenerTest {
         sut.checkTrigger(line);
 
         assertEquals(expected, kinds(fired));
+    }
+
+    /** pactl, started while the app closes, would go on without it. */
+    @Test
+    void theConnectionClosingWithTheAppIsNoReasonToStartPactl() throws InterruptedException {
+        var started = new ArrayList<String>();
+        var sut = new PulseAudioEventListener();
+        sut.pulse = new PulseConnection();
+        sut.processHelper = new RecordingProcessHelper(started);
+        sut.pulse.close();
+
+        sut.init();
+        sut.thread.join();
+
+        assertEquals(List.of(), started);
+    }
+
+    @Vetoed
+    private static class RecordingProcessHelper extends ProcessHelper {
+        private final List<String> started;
+
+        RecordingProcessHelper(List<String> started) {
+            this.started = started;
+        }
+
+        @Override
+        protected ProcessBuilder builder(String... command) {
+            started.add(command[0]);
+            throw new IllegalStateException("not for real");
+        }
     }
 
     private static String kinds(List<Object> fired) {

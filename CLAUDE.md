@@ -1557,7 +1557,8 @@ Full reference: [`docs/mcp-server.md`](docs/mcp-server.md).
   (`ProcessUsageGuardTest` scans the compiled classes and fails the build otherwise). Pick the entry point by
   how the process is treated: `run`/`runWithInput` wait with a **deadline** (killed at it) and return drained
   stdout/stderr — use them for anything on the command thread; `launch` is fire-and-forget (output discarded,
-  stdin closed) for programs started on the user's behalf; `stream` follows a long-running process line by line.
+  stdin closed) for programs started on the user's behalf; `stream` follows a long-running process line by line and ends it when the app
+  exits (a program that ignores a closed pipe, as `pactl` does, would go on alone).
   The child inherits the environment unchanged unless the caller passes a map — pass
   `ProcessHelper.PARSEABLE_OUTPUT` (`LC_ALL=C`) only when the output is parsed, so a launched program keeps the
   user's locale. Tests redirect commands by overriding the protected `builder()` (see `FakeProcess`).

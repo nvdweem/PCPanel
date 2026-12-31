@@ -3,9 +3,11 @@ package com.getpcpanel.util.os;
 import org.junit.jupiter.api.parallel.Isolated;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -203,5 +205,30 @@ class ProcessHelperTest {
                 throw new AssertionError("the launched process " + process.pid() + " did not exit", e);
             }
         }
+    }
+
+    @Test
+    void aFollowedProcessEndsWithTheApp() throws Exception {
+        var before = aliveChildren();
+        var helper = new ProcessHelper();
+        var follower = new Thread(() -> {
+            try {
+                helper.stream(line -> {
+                }, FakeProcess.command("hang"));
+            } catch (Exception e) {
+                // ended under it
+            }
+        });
+        follower.start();
+        while (aliveChildren().equals(before)) {
+            Thread.onSpinWait();
+        }
+
+        helper.endStreams();
+
+        follower.join(CALL_BUDGET);
+        assertEquals(before, aliveChildren());
+        assertThrows(IOException.class, () -> helper.stream(line -> {
+        }, FakeProcess.command("hang")), "nothing new once the app closes");
     }
 }

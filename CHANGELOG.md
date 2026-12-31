@@ -224,6 +224,7 @@ With **banks** a control has several sets of actions, and one button switches be
 - **Cycle default device** no longer skips the first device when the current one is not in the list.
 - **OSC** starts sending once a target's address can be found, for example when the network comes up later.
 - *End program* on the focused app no longer closes PCPanel itself.
+- (Linux) Closing PCPanel no longer leaves a `pactl` process running.
 - A formula without an outcome, such as `log(x)` at 0, sends nothing instead of `NaN`.
 - One bad message from a device or app no longer stops a panel's input.
 
