@@ -14,7 +14,7 @@ import { DeviceService } from '../../services/device.service';
 import { IntegrationDataService } from '../../features/commands/integration-data.service';
 import { DeviceCapabilitiesService } from '../../services/device-capabilities.service';
 import { OutputDefaultDto, OutputSetting, Bank, Command, Commands, ControlBanks, CurveDefinition, DeviceSnapshotDto, KnobSetting, ProfileSnapshotDto } from '../../models/generated/backend.types';
-import { AppPickerComponent, IconComponent, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
+import { AppPickerComponent, IconComponent, NumberFieldDirective, PopupFitDirective, SegmentedComponent, SegmentOption, SelectComponent, SelectOption, ToastService } from '../../ui';
 import { TemplateContext, TemplateService } from '../../services/template.service';
 import { safeResource } from '../../services/safe-resource';
 import { activeBankIndex, activeBankName, bankOrders, missingBank } from '../../services/banks';
@@ -117,7 +117,7 @@ const MIN_RAIL_DEVICE_ZOOM = 0.5;
   standalone: true,
   imports: [
     ControlConditionsComponent, MeterStyleComponent, FaderOutputComponent,
-    PopupFitDirective,
+    PopupFitDirective, NumberFieldDirective,
     AppFrameComponent, DragDropModule, OverlayModule, NgTemplateOutlet, IconComponent, SelectComponent,
     AppPickerComponent, CommandFieldsComponent, ControlLightingComponent, LightingBarComponent, BankOrderComponent, LightingParamsComponent,
     MappingPreviewComponent, CommandPickerComponent, TemplateInputComponent, DeviceRendererComponent, SegmentedComponent,
@@ -971,8 +971,8 @@ export class ControlComponent {
   }
 
   // ── knob settings ──────────────────────────────────────────────────────────
-  clampDebounce(ms: number): number {
-    return Number.isFinite(ms) ? Math.min(200, Math.max(0, Math.round(ms))) : 0;
+  round(ms: number): number {
+    return Math.round(ms);
   }
 
   setKnob<K extends keyof KnobSetting>(key: K, value: KnobSetting[K]): void {

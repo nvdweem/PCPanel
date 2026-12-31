@@ -185,21 +185,21 @@
                             <div class="trim">
                               <div class="pc-field">
                                 <div class="pc-field-label">Trim min</div>
-                                <input class="pc-field-input" type="number" min="0" max="100" [value]="knob().minTrim"
-                                       (input)="setKnob('minTrim', +$any($event.target).value)">
+                                <input class="pc-field-input" type="number" min="0" max="100" [pcNumber]="knob().minTrim"
+                                       (pcNumberChange)="setKnob('minTrim', $event)">
                               </div>
                               <div class="pc-field">
                                 <div class="pc-field-label">Trim max</div>
-                                <input class="pc-field-input" type="number" min="0" max="100" [value]="knob().maxTrim"
-                                       (input)="setKnob('maxTrim', +$any($event.target).value)">
+                                <input class="pc-field-input" type="number" min="0" max="100" [pcNumber]="knob().maxTrim"
+                                       (pcNumberChange)="setKnob('maxTrim', $event)">
                               </div>
                             </div>
                             }
                           } @else {
                             <div class="pc-field" title="Ignores extra presses that come in faster than this">
                               <div class="pc-field-label">Debounce (ms)</div>
-                              <input class="pc-field-input" type="number" min="0" max="200" [value]="knob().buttonDebounce"
-                                     (input)="setKnob('buttonDebounce', clampDebounce(+$any($event.target).value))">
+                              <input class="pc-field-input" type="number" min="0" max="200" [pcNumber]="knob().buttonDebounce"
+                                     (pcNumberChange)="setKnob('buttonDebounce', round($event))">
                             </div>
                           }
                           @if (slotOverlay(slot); as f) {

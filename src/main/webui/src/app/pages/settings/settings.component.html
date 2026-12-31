@@ -235,15 +235,15 @@
             <div class="row">
               <div class="row-text"><div class="row-label">Double-click interval</div><div class="row-sub">milliseconds</div></div>
               <div class="pc-field num-field">
-                <input class="pc-field-input" type="number" min="0" [value]="s.dblClickInterval ?? 0"
-                       (input)="patchNum('dblClickInterval', $any($event.target).value)">
+                <input class="pc-field-input" type="number" min="0" [pcNumber]="s.dblClickInterval ?? 0"
+                       (pcNumberChange)="patchNum('dblClickInterval', $event)">
               </div>
             </div>
             <div class="row">
               <div class="row-text"><div class="row-label">Hold time</div><div class="row-sub">milliseconds a button stays down to run its hold actions</div></div>
               <div class="pc-field num-field">
-                <input class="pc-field-input" type="number" min="100" [value]="s.holdInterval"
-                       (input)="patchNum('holdInterval', $any($event.target).value, 500)">
+                <input class="pc-field-input" type="number" min="100" [pcNumber]="s.holdInterval"
+                       (pcNumberChange)="patchNum('holdInterval', $event)">
               </div>
             </div>
             <div class="row">
@@ -259,15 +259,15 @@
             <div class="row">
               <div class="row-text"><div class="row-label">Slider de-twitch delay</div><div class="row-sub">milliseconds</div></div>
               <div class="pc-field num-field">
-                <input class="pc-field-input" type="number" min="0" [value]="s.preventSliderTwitchDelay ?? 0"
-                       (input)="patchNum('preventSliderTwitchDelay', $any($event.target).value)">
+                <input class="pc-field-input" type="number" min="0" [pcNumber]="s.preventSliderTwitchDelay ?? 0"
+                       (pcNumberChange)="patchNum('preventSliderTwitchDelay', $event)">
               </div>
             </div>
             <div class="row">
               <div class="row-text"><div class="row-label">Smoothing</div><div class="row-sub">rolling average window</div></div>
               <div class="pc-field num-field">
-                <input class="pc-field-input" type="number" min="0" [value]="s.sliderRollingAverage ?? 0"
-                       (input)="patchNum('sliderRollingAverage', $any($event.target).value)">
+                <input class="pc-field-input" type="number" min="0" [pcNumber]="s.sliderRollingAverage ?? 0"
+                       (pcNumberChange)="patchNum('sliderRollingAverage', $event)">
               </div>
             </div>
             <div class="row">
@@ -538,9 +538,9 @@
                   </div>
                   <div class="row-control">
                     <input class="pc-field-input pct" type="number" min="0" max="100"
-                           [value]="wavelink().controlledVolumePercent"
+                           [pcNumber]="wavelink().controlledVolumePercent"
                            [disabled]="!wavelink().enforceControlledVolume"
-                           (input)="setWavelinkControlledPercent(+$any($event.target).value)">
+                           (pcNumberChange)="setWavelinkControlledPercent($event)">
                     <span class="pct-sign">%</span>
                     <pc-toggle [value]="wavelink().enforceControlledVolume"
                                (valueChange)="patchWavelink({ enforceControlledVolume: $event })"></pc-toggle>
@@ -676,8 +676,8 @@
             <div class="row" [class.disabled-block]="!s.oscEnabled">
               <div class="row-text"><div class="row-label">Listen port</div><div class="row-sub">incoming OSC messages</div></div>
               <div class="pc-field num-field">
-                <input class="pc-field-input" type="number" min="0" [value]="s.oscListenPort ?? 0" [disabled]="!s.oscEnabled"
-                       (input)="patchNum('oscListenPort', $any($event.target).value)">
+                <input class="pc-field-input" type="number" min="0" [pcNumber]="s.oscListenPort ?? 0" [disabled]="!s.oscEnabled"
+                       (pcNumberChange)="patchNum('oscListenPort', $event)">
               </div>
             </div>
           </div>
@@ -735,8 +735,8 @@
               </div>
               <div class="pc-field">
                 <div class="pc-field-label">Port</div>
-                <input class="pc-field-input" type="number" min="0" [value]="s.mqtt.port ?? 0"
-                       (input)="patchMqttNum('port', $any($event.target).value)">
+                <input class="pc-field-input" type="number" min="0" [pcNumber]="s.mqtt.port ?? 0"
+                       (pcNumberChange)="patchMqttNum('port', $event)">
               </div>
             </div>
 
@@ -799,8 +799,8 @@
                   instantly, then at most one update per this many ms, and the final value is always sent.</div>
               </div>
               <div class="pc-field num-field">
-                <input class="pc-field-input" type="number" min="0" step="10" [value]="s.homeAssistantDebounceMs ?? 0"
-                       (input)="patchNum('homeAssistantDebounceMs', $any($event.target).value)">
+                <input class="pc-field-input" type="number" min="0" step="10" [pcNumber]="s.homeAssistantDebounceMs ?? 0"
+                       (pcNumberChange)="patchNum('homeAssistantDebounceMs', $event)">
               </div>
             </div>
           </div>

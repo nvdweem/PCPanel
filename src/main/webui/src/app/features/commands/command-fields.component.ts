@@ -16,7 +16,7 @@ import { IntegrationDataService, VoiceMeeterParams } from './integration-data.se
 import { appRefLabel } from './app-ref';
 import { CurveDefinition, HomeAssistantEntityDto } from '../../models/generated/backend.types';
 import {
-  AppFieldComponent, AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, PickerItem, SegmentedComponent, SegmentOption,
+  AppFieldComponent, AppPickerComponent, ColorPickerComponent, IconComponent, IconName, KeyRecorderComponent, NumberFieldDirective, PickerItem, SegmentedComponent, SegmentOption,
   SelectComponent, SelectOption, SliderComponent, ToggleComponent,
 } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
@@ -37,7 +37,7 @@ type Cmd = Record<string, any>;
   selector: 'pc-command-fields',
   standalone: true,
   // Self-referenced (CommandFieldsComponent) so each stepped-switch band can host a nested action editor.
-  imports: [NgTemplateOutlet, OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppFieldComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent, AppChipsComponent],
+  imports: [NumberFieldDirective, NgTemplateOutlet, OverlayModule, DragDropModule, RouterLink, IconComponent, ToggleComponent, SelectComponent, AppFieldComponent, AppPickerComponent, KeyRecorderComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, TemplateInputComponent, CommandFieldsComponent, CommandPickerComponent, AppChipsComponent],
   template: `
     @if (mappingOnly()) {
       @if (command()['dialParams']) {
@@ -78,7 +78,7 @@ type Cmd = Record<string, any>;
           <div class="percent-row">
             <pc-slider [value]="stepPercent()" [min]="1" [max]="10" (valueChange)="setDial('step', $event)"></pc-slider>
             <input class="pc-input mono percent-input" type="number" min="1" max="10"
-                   [value]="stepPercent()" (input)="setDial('step', clampStep(+$any($event.target).value))">
+                   [pcNumber]="stepPercent()" (pcNumberChange)="setDial('step', round($event))">
           </div>
         </div>
       }
@@ -140,7 +140,8 @@ type Cmd = Record<string, any>;
             <div class="field-block">
               <div class="flabel">{{ $any(f).label }}</div>
               <input class="pc-input mono" type="number" [min]="$any(f).min" [max]="$any(f).max" [placeholder]="numberPlaceholder($any(f).key)"
-                     [value]="val($any(f).key) ?? ''" (input)="setNumber($any(f).key, $any($event.target).value)">
+                     [pcNumber]="val($any(f).key)" (pcNumberChange)="set($any(f).key, $event)"
+                     [pcNumberOptional]="$any(f).key === 'stepValue'" (pcNumberCleared)="set($any(f).key, null)">
             </div>
           }
           @case ('percent') {
@@ -149,7 +150,7 @@ type Cmd = Record<string, any>;
               <div class="percent-row">
                 <pc-slider [value]="val($any(f).key) ?? 0" [min]="0" [max]="100" (valueChange)="set($any(f).key, $event)"></pc-slider>
                 <input class="pc-input mono percent-input" type="number" min="0" max="100"
-                       [value]="val($any(f).key) ?? 0" (input)="set($any(f).key, clamp(+$any($event.target).value))">
+                       [pcNumber]="val($any(f).key) ?? 0" (pcNumberChange)="set($any(f).key, $event)">
               </div>
             </div>
           }
@@ -381,11 +382,11 @@ type Cmd = Record<string, any>;
                   <div class="band-grid">
                     <div class="pc-field">
                       <div class="pc-field-label">From %</div>
-                      <input class="pc-field-input" type="number" min="0" max="100" [value]="b.start" (input)="setBand(bi, 'start', +$any($event.target).value)">
+                      <input class="pc-field-input" type="number" min="0" max="100" [pcNumber]="b.start" (pcNumberChange)="setBand(bi, 'start', $event)">
                     </div>
                     <div class="pc-field">
                       <div class="pc-field-label">To %</div>
-                      <input class="pc-field-input" type="number" min="0" max="100" [value]="b.end" (input)="setBand(bi, 'end', +$any($event.target).value)">
+                      <input class="pc-field-input" type="number" min="0" max="100" [pcNumber]="b.end" (pcNumberChange)="setBand(bi, 'end', $event)">
                     </div>
                   </div>
                   }
@@ -432,7 +433,7 @@ type Cmd = Record<string, any>;
               @if (!steps()) {
               <div class="pc-field">
                 <div class="pc-field-label">Steps per full turn (up to 255, every position)</div>
-                <input class="pc-field-input" type="number" min="1" max="255" [value]="val('stepsPerTurn') ?? 20" (input)="set('stepsPerTurn', +$any($event.target).value)">
+                <input class="pc-field-input" type="number" min="1" max="255" [pcNumber]="val('stepsPerTurn') ?? 20" (pcNumberChange)="set('stepsPerTurn', $event)">
               </div>
               }
               @if (!steps() && (val('stepsPerTurn') ?? 20) > 100) {
@@ -529,12 +530,12 @@ type Cmd = Record<string, any>;
                 <div class="pc-field">
                   <div class="pc-field-label">Start</div>
                   <input class="pc-field-input" type="number" min="0" max="100"
-                         [value]="startDisplay()" (input)="setStart(+$any($event.target).value)">
+                         [pcNumber]="startDisplay()" (pcNumberChange)="setStart($event)">
                 </div>
                 <div class="pc-field">
                   <div class="pc-field-label">End</div>
                   <input class="pc-field-input" type="number" min="0" max="100"
-                         [value]="endDisplay()" (input)="setEnd(+$any($event.target).value)">
+                         [pcNumber]="endDisplay()" (pcNumberChange)="setEnd($event)">
                 </div>
               </div>
             </div>
@@ -812,17 +813,12 @@ export class CommandFieldsComponent {
     return formatNumber(step);
   }
 
-  /** A number field; an emptied change per step is unset again, so its default applies. */
-  setNumber(key: string, text: string): void {
-    this.set(key, text === '' && key === 'stepValue' ? null : +text);
-  }
-
   stepPercent(): number {
     return this.command()['dialParams']?.step ?? 2;
   }
 
-  clampStep(v: number): number {
-    return Math.min(10, Math.max(1, Math.round(v) || 1));
+  round(v: number): number {
+    return Math.round(v);
   }
 
   // ── NOW: the value an action with a value of its own reads, or on a control that sends steps goes on from ──
@@ -1285,7 +1281,6 @@ export class CommandFieldsComponent {
     return !!f.enabledWhenReadable && !this.nestedCmds(f.enabledWhenReadable).some(c => isLevelReadable(c?.['_type']));
   }
 
-  readonly clamp = clamp;
 }
 
 type OpenMode = 'app' | 'website' | 'file';

@@ -21,6 +21,7 @@ export { AppFieldComponent } from './app-field/app-field.component';
 export { AppPickerComponent } from './app-picker/app-picker.component';
 export type { PickerItem } from './app-picker/app-picker.component';
 export { AutofocusDirective } from './autofocus.directive';
+export { NumberFieldDirective } from './number-field.directive';
 export { KeyRecorderComponent } from './key-recorder/key-recorder.component';
 export { ToastService } from './toast/toast.service';
 export { ConfirmService } from './confirm/confirm.service';

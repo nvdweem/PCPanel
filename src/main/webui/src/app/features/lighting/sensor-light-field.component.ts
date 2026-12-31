@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Sensor, SensorLightConfig } from '../../models/generated/backend.types';
-import { ColorPickerComponent, SelectComponent, SelectOption } from '../../ui';
+import { ColorPickerComponent, NumberFieldDirective, SelectComponent, SelectOption } from '../../ui';
 import { PlatformService } from '../../services/platform.service';
 import { SENSOR_LIGHT_DEFAULT } from './lighting-util';
 
@@ -20,7 +20,7 @@ export function formatReading(s: Sensor): string {
 @Component({
   selector: 'pc-sensor-light-field',
   standalone: true,
-  imports: [SelectComponent, ColorPickerComponent],
+  imports: [NumberFieldDirective, SelectComponent, ColorPickerComponent],
   template: `
     <div class="sl">
       <div class="lbl">Sensor</div>
@@ -34,9 +34,9 @@ export function formatReading(s: Sensor): string {
       }
       <div class="range">
         <label class="fld"><span class="lbl">Low at</span>
-          <input class="pc-input mono" type="number" [value]="cfg().min" (input)="setNumber('min', $event)"></label>
+          <input class="pc-input mono" type="number" [pcNumber]="cfg().min" (pcNumberChange)="set('min', $event)"></label>
         <label class="fld"><span class="lbl">High at</span>
-          <input class="pc-input mono" type="number" [value]="cfg().max" (input)="setNumber('max', $event)"></label>
+          <input class="pc-input mono" type="number" [pcNumber]="cfg().max" (pcNumberChange)="set('max', $event)"></label>
       </div>
       <pc-color-picker label="Low color" [value]="cfg().low" (valueChange)="set('low', $event)"></pc-color-picker>
       <pc-color-picker label="Middle color" [value]="cfg().mid" (valueChange)="set('mid', $event)"></pc-color-picker>
@@ -87,11 +87,5 @@ export class SensorLightFieldComponent {
 
   set<K extends keyof SensorLightConfig>(key: K, value: SensorLightConfig[K]): void {
     this.valueChange.emit({ ...this.cfg(), [key]: value });
-  }
-
-  setNumber(key: 'min' | 'max', event: Event): void {
-    const raw = (event.target as HTMLInputElement).value;
-    if (raw === '' || isNaN(+raw)) return;
-    this.set(key, +raw);
   }
 }

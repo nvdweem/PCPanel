@@ -392,6 +392,8 @@ In every list to choose from, a gray row (`--row-hover`) is where the pointer or
 
 An app is chosen from one list everywhere, `pc-app-picker`: behind `pc-app-field` for one app, behind chips (`pc-app-chips`) for several, never a `pc-select`.
 
+A number field that saves as it is typed in is an `<input type="number" [pcNumber] (pcNumberChange)>` (`ui/number-field.directive.ts`) with its `min` and `max`: what isn't a number that fits waits until the field is left.
+
 Frontend rules that keep a page from going stale: a `pc-select`, `pc-segmented` or `pc-toggle` shows only the value it
 is given and emits picks (no internal state), so a page that normalizes a pick shows what it holds; every
 `httpResource` is wrapped in `safeResource` (`services/safe-resource.ts`), because a bare `value()` throws while the

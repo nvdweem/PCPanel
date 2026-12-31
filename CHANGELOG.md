@@ -105,6 +105,7 @@
 - Fixed a **PCPanel that stopped responding until it was plugged in again** after its USB connection failed for a moment: PCPanel now opens it again by itself.
 - (Windows, macOS) Fixed **profiles not switching to the app in front** when the app was picked from the list, and going back to the main profile when you switch between two windows of the same app.
 - (Windows) Fixed **all knobs and buttons waiting** for an app that hangs when a *Media* action is aimed at it.
+- Fixed **number fields changing what you type** before you are done, for example after clearing them.
 - Fixed **Send only on change** keeping a knob or slider from reaching 0% or 100%.
 - Fixed a **muted color** following another app whose name contains the chosen one, such as *Steam* and *steamwebhelper*.
 - Fixed **Cycle default device** skipping the first device in its list when the current device is not in the list.

@@ -24,7 +24,7 @@ import {
 } from '../../models/generated/backend.types';
 import {
   AppPickerComponent,
-  ColorPickerComponent, IconComponent, IconName, ModalComponent, SegmentedComponent, SegmentOption,
+  ColorPickerComponent, IconComponent, IconName, ModalComponent, NumberFieldDirective, SegmentedComponent, SegmentOption,
   SelectComponent, SelectOption, SliderComponent, SpinnerComponent, StatusDotComponent, StatusKind, ToastService, ToggleComponent,
 } from '../../ui';
 import { CommandPickerComponent } from '../../features/commands/command-picker.component';
@@ -66,7 +66,7 @@ function sameAddress(a: string | null | undefined, b: string | null | undefined)
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [HistoryButtonsComponent, RouterLink, DragDropModule,
+  imports: [NumberFieldDirective, HistoryButtonsComponent, RouterLink, DragDropModule,
     IconComponent, StatusDotComponent, SpinnerComponent, ToggleComponent,
     SegmentedComponent, SliderComponent, ColorPickerComponent, ModalComponent, SelectComponent,
     OverlayModule, AppPickerComponent, CommandPickerComponent, CommandFieldsComponent,
@@ -499,8 +499,8 @@ export class SettingsComponent {
     return Number.isFinite(n) ? n : fallback;
   }
 
-  patchNum<K extends keyof SettingsDto>(key: K, raw: string, fallback = 0): void {
-    this.patch(key, this.num(raw, fallback) as SettingsDto[K]);
+  patchNum<K extends keyof SettingsDto>(key: K, value: number): void {
+    this.patch(key, Math.round(value) as SettingsDto[K]);
   }
 
   // ── 'send only on change' maps onto the numeric sendOnlyIfDelta field ───────
@@ -514,8 +514,8 @@ export class SettingsComponent {
     this.change(`mqtt.${key}`, { ...cur, mqtt: { ...cur.mqtt, [key]: value } });
   }
 
-  patchMqttNum<K extends keyof SettingsDto['mqtt']>(key: K, raw: string, fallback = 0): void {
-    this.patchMqtt(key, this.num(raw, fallback) as SettingsDto['mqtt'][K]);
+  patchMqttNum<K extends keyof SettingsDto['mqtt']>(key: K, value: number): void {
+    this.patchMqtt(key, Math.round(value) as SettingsDto['mqtt'][K]);
   }
 
   patchHa<K extends keyof SettingsDto['mqtt']['homeAssistant']>(
