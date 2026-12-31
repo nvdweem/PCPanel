@@ -1,20 +1,18 @@
 @let s = local();
 
+<pc-top-bar>
+  <a class="pc-btn ghost back" routerLink="/" title="Back" aria-label="Back">
+    <pc-icon name="chevron-left" [size]="15"></pc-icon><span>Back</span>
+  </a>
+  <span class="bar-title">Settings</span>
+  <button barEnd class="pc-icon-btn" title="Report a problem" aria-label="Report a problem" (click)="openReport()">
+    <pc-icon name="bug" [size]="17" [strokeWidth]="1.8"></pc-icon>
+  </button>
+  <pc-history-buttons barEnd></pc-history-buttons>
+</pc-top-bar>
 <div class="settings">
   <!-- ── Left tab rail ──────────────────────────────────────────────────────── -->
   <aside class="rail">
-    <div class="back-row">
-      <a class="pc-btn ghost back" routerLink="/" title="Back" aria-label="Back">
-        <pc-icon name="chevron-left" [size]="15"></pc-icon><span>Back</span>
-      </a>
-      <button class="pc-icon-btn" title="Report a problem" aria-label="Report a problem" (click)="openReport()">
-        <pc-icon name="bug" [size]="17" [strokeWidth]="1.8"></pc-icon>
-      </button>
-    </div>
-    <pc-history-buttons [corner]="true"></pc-history-buttons>
-
-    <div class="rail-title">Settings</div>
-
     <nav class="tabs">
       @for (tab of tabs(); track tab.id) {
         <a class="tab" [routerLink]="['/settings', tab.id]" [class.active]="activeTab() === tab.id" [class.unsupported]="tab.supported === false">

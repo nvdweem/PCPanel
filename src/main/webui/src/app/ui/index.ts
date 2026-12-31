@@ -29,3 +29,4 @@ export type { Toast, ToastKind } from './toast/toast.service';
 export { ToastHostComponent } from './toast/toast-host.component';
 export { ProfileSelectComponent } from './profile-select/profile-select.component';
 export * from './popup-fit.directive';
+export * from './top-bar/top-bar.component';

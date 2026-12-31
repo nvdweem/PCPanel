@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { IconComponent } from '../../ui';
 import { HistoryService } from '../../services/history.service';
 
 /**
- * Undo / redo buttons, in the same place on every page: the right end of a page's 56px top bar, or — on pages
- * without one — pinned to that same spot ({@link corner}). Where they are, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z
+ * Undo / redo buttons, in the same place on every page: the right end of its top bar. Where they are, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z
  * redoes, except while something of its own takes the keys: see {@link historyKey}.
  */
 @Component({
@@ -19,18 +18,13 @@ import { HistoryService } from '../../services/history.service';
       <pc-icon name="redo" [size]="17" [strokeWidth]="1.8"></pc-icon>
     </button>
   `,
-  host: { '[class.corner]': 'corner()' },
   styles: [`
     :host { display: inline-flex; align-items: center; gap: 12px; }
-    /* Where the buttons sit in a 56px top bar with 22px side padding. */
-    :host(.corner) { position: fixed; top: 11px; right: 22px; z-index: 50; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HistoryButtonsComponent {
   readonly history = inject(HistoryService);
-  /** Pinned to the top-right corner, for pages without a top bar. */
-  readonly corner = input(false);
 
   @HostListener('window:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {

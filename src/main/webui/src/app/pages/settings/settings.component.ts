@@ -27,8 +27,7 @@ import {
 import {
   AppPickerComponent,
   ColorPickerComponent, IconComponent, IconName, ModalComponent, NumberFieldDirective, SegmentedComponent, SegmentOption,
-  SelectComponent, SelectOption, SliderComponent, SpinnerComponent, StatusDotComponent, StatusKind, ToastService, ToggleComponent,
-} from '../../ui';
+  SelectComponent, SelectOption, SliderComponent, SpinnerComponent, StatusDotComponent, StatusKind, ToastService, ToggleComponent, TopBarComponent } from '../../ui';
 import { CommandPickerComponent } from '../../features/commands/command-picker.component';
 import { commandIcon } from '../../features/commands/command-rows';
 import { commandTitle } from '../../features/commands/describe-command';
@@ -82,7 +81,7 @@ const LIGHT_COLORS = {
     IconComponent, StatusDotComponent, SpinnerComponent, ToggleComponent,
     SegmentedComponent, SliderComponent, ColorPickerComponent, ModalComponent, SelectComponent,
     OverlayModule, AppPickerComponent, CommandPickerComponent, CommandFieldsComponent,
-    CurveEditorComponent, CurveGraphComponent, PanelTestComponent, AgentSettingsComponent, ShortcutSettingsComponent,
+    CurveEditorComponent, CurveGraphComponent, PanelTestComponent, AgentSettingsComponent, ShortcutSettingsComponent, TopBarComponent,
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',

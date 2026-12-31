@@ -1,5 +1,5 @@
 <div class="page">
-  <header class="topbar">
+  <pc-top-bar>
     <a class="pc-btn ghost back" routerLink="/" title="Back" aria-label="Back"><pc-icon name="chevron-left" [size]="15"></pc-icon><span>Back</span></a>
     @if (renamingTemplate()) {
       <input class="pc-inline-name name-input" [value]="template().name" aria-label="Template name" pcAutofocus
@@ -9,8 +9,7 @@
       <span class="name" [attr.title]="template().name" (click)="renamingTemplate.set(true)">{{ template().name }}</span>
       <button class="pencil" title="Rename" aria-label="Rename the template" (click)="renamingTemplate.set(true)"><pc-icon name="pencil" [size]="13"></pc-icon></button>
     }
-    <span class="spacer"></span>
-    <div class="bar-actions">
+    <div barEnd class="bar-actions">
       <button class="pc-btn ghost icon" title="More" aria-label="More" cdkOverlayOrigin #more="cdkOverlayOrigin" [class.open]="moreOpen()"
               (click)="moreOpen.set(!moreOpen())"><pc-icon name="more-horizontal" [size]="15"></pc-icon></button>
       <pc-menu [origin]="more" [items]="moreItems()" [(open)]="moreOpen" [width]="220" (select)="moreAction($event)"></pc-menu>
@@ -21,12 +20,12 @@
         <button class="pc-btn" [class.primary]="dirty()" [class.ghost]="!dirty()" [disabled]="!dirty()" (click)="save()">Save</button>
       }
     </div>
-    <span class="history">
+    <span barEnd class="history">
       <button class="pc-icon-btn" title="Undo" aria-label="Undo" [disabled]="!canUndo()" (click)="undo()"><pc-icon name="undo" [size]="17" [strokeWidth]="1.8"></pc-icon></button>
       <button class="pc-icon-btn" title="Redo" aria-label="Redo" [disabled]="!canRedo()" (click)="redo()"><pc-icon name="redo" [size]="17" [strokeWidth]="1.8"></pc-icon></button>
     </span>
     <input #importInput type="file" hidden accept=".json,application/json" (change)="importFile($event)">
-  </header>
+  </pc-top-bar>
 
   <div class="body">
     <nav class="controls-bar" aria-label="Add to the template">

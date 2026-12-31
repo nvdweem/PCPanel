@@ -1,16 +1,15 @@
-:host { display: block; height: 100vh; }
+:host { display: flex; flex-direction: column; height: 100vh; background: var(--canvas); color: var(--text-1); }
 
-.settings { display: flex; height: 100%; background: var(--canvas); color: var(--text-1); }
+.back { margin-right: 4px; }
+.bar-title { font-family: var(--font-display); font-weight: 600; font-size: 16px; }
+
+.settings { flex: 1; min-height: 0; display: flex; }
 
 /* ── Left tab rail ──────────────────────────────────────────────────────────── */
 .rail {
   width: 240px; flex: none; background: var(--sidebar); border-right: 1px solid var(--line-soft);
   display: flex; flex-direction: column; padding: 22px 14px; gap: 4px;
 }
-.back-row { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; margin-top: -8px; }
-
-.rail-title { font-family: var(--font-display); font-weight: 600; font-size: 17px; padding: 0 10px 18px; }
-
 .tabs { display: flex; flex-direction: column; gap: 4px; }
 .tab {
   display: flex; align-items: center; gap: 9px; font-size: 13.5px; padding: 10px 12px;

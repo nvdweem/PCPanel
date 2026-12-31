@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { DeviceStateService } from '../../services/device-state.service';
 import { DeviceService } from '../../services/device.service';
-import { BottomBarComponent, ConnectionDotComponent, ConnState, IconComponent, ToastService } from '../../ui';
+import { BottomBarComponent, ConnectionDotComponent, ConnState, IconComponent, ToastService, TopBarComponent } from '../../ui';
 import { HistoryButtonsComponent } from '../history/history-buttons.component';
 import { DeviceSidebarComponent } from './device-sidebar.component';
 
@@ -16,12 +16,12 @@ const MANUAL_PROVIDERS = ['deej', 'maple'];
 @Component({
   selector: 'app-frame',
   standalone: true,
-  imports: [IconComponent, ConnectionDotComponent, HistoryButtonsComponent, BottomBarComponent, DeviceSidebarComponent],
+  imports: [IconComponent, ConnectionDotComponent, HistoryButtonsComponent, TopBarComponent, BottomBarComponent, DeviceSidebarComponent],
   template: `
     <div class="frame">
       @if (sidebar()) { <app-device-sidebar></app-device-sidebar> }
       <main class="main">
-        <header class="topbar">
+        <pc-top-bar>
           @if (showBack()) {
             <button class="pc-btn ghost back" title="Back" aria-label="Back" (click)="back.emit()">
               <pc-icon name="chevron-left" [size]="15"></pc-icon><span>Back</span>
@@ -46,14 +46,13 @@ const MANUAL_PROVIDERS = ['deej', 'maple'];
           } @else {
             <span class="no-device">No device</span>
           }
-          <span class="spacer"></span>
           @if (sidebar() && removable()) {
-            <button class="pc-btn ghost danger-text" (click)="remove()" title="Remove this device">
+            <button barEnd class="pc-btn ghost danger-text" (click)="remove()" title="Remove this device">
               <pc-icon name="trash" [size]="14"></pc-icon> Remove
             </button>
           }
-          <pc-history-buttons></pc-history-buttons>
-        </header>
+          <pc-history-buttons barEnd></pc-history-buttons>
+        </pc-top-bar>
         <ng-content select="[frameBanner]"></ng-content>
         <div class="content"><ng-content></ng-content></div>
         <pc-bottom-bar [serial]="device() ? serial() : null" [disconnectedName]="fallbackName()"></pc-bottom-bar>
@@ -64,7 +63,6 @@ const MANUAL_PROVIDERS = ['deej', 'maple'];
     :host { display: block; height: 100vh; }
     .frame { display: flex; height: 100%; background: var(--canvas); color: var(--text-1); }
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-    .topbar { height: 56px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 22px; border-bottom: 1px solid var(--line-soft); }
     .back { margin-right: 4px; }
     .name {
       font-family: var(--font-display); font-weight: 600; font-size: 16px; border-bottom: 1.5px dashed var(--raised-line);
@@ -75,7 +73,6 @@ const MANUAL_PROVIDERS = ['deej', 'maple'];
     .name-input { font-size: 16px; }
     .pencil { border: none; background: transparent; color: var(--text-3); cursor: pointer; display: flex; padding: 2px; }
     .pencil:hover { color: var(--text-1); }
-    .spacer { flex: 1; }
     .danger-text, .danger-text:hover { color: var(--err-text); }
     .content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   `],

@@ -358,7 +358,8 @@ sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collaps
 `localStorage` by `SidebarLayoutService`), the top bar (connection dot, device name, undo/redo) and the bottom bar
 (brightness, `ProfileSelectComponent` with every profile's settings, Settings). `HistoryButtonsComponent` also
 takes Ctrl+Z / Ctrl+Y on the page it is on (`historyKey`), except in a text field and while a popup, list or dialog is open; the
-template builder has its own undo. There is no separate Lighting or
+template builder has its own undo. Every page has the same top bar, `ui/top-bar`
+(Back, title, the page's own buttons, undo/redo), so nothing in it moves between pages. There is no separate Lighting or
 Advanced page: the device's lighting is edited through one `LightingEditor` provided per page (the music
 visualizer and LIGHTING popups of `LightingBarComponent`, the mode parameters, the per-control colors). The control
 page's rail holds the LIGHTING row and the device; its main column has an Actions | Color switch (one choice for every

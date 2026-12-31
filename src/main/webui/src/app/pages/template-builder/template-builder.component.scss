@@ -1,9 +1,7 @@
 :host { display: block; height: 100%; }
 .page { display: flex; flex-direction: column; height: 100%; background: var(--canvas); color: var(--text-1); }
 
-/* The top bar: the control page's, with the template's name, its menu, Share, Save and undo/redo. */
-.topbar { height: 56px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 22px;
-  border-bottom: 1px solid var(--line-soft); }
+/* In the top bar: the template's name, its menu, Share, Save and undo/redo. */
 .back { margin-right: 4px; }
 .name {
   font-family: var(--font-display); font-weight: 600; font-size: 16px; border-bottom: 1.5px dashed var(--raised-line);
@@ -12,7 +10,6 @@
 .name-input { font-size: 16px; min-width: 0; flex: 0 1 420px; }
 .pencil { border: none; background: transparent; color: var(--text-3); cursor: pointer; display: flex; padding: 2px; }
 .pencil:hover { color: var(--text-1); }
-.spacer { flex: 1; }
 .bar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .pc-btn.icon.open { color: var(--accent-text); background: var(--accent-tint); }
 .history { display: inline-flex; align-items: center; gap: 12px; flex: none; }

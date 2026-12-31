@@ -11,8 +11,7 @@ import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import {
   ConfirmService, IconComponent, IconName, MenuComponent, MenuItem, ModalComponent, SegmentedComponent, SegmentOption, SelectComponent, SelectOption,
-  ToastService, ToggleComponent,
-} from '../../ui';
+  ToastService, ToggleComponent, TopBarComponent } from '../../ui';
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MACKIE_TIME, MAX_PICTURE_LENGTH,
@@ -46,7 +45,7 @@ const DISCARD_FOR_IMPORT = {
   standalone: true,
   imports: [
     IconComponent, SelectComponent, SegmentedComponent, RouterLink, TemplateDeviceComponent, OverlayModule, MenuComponent, ModalComponent,
-    AutofocusDirective, ToggleComponent,
+    AutofocusDirective, ToggleComponent, TopBarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './template-builder.component.html',
