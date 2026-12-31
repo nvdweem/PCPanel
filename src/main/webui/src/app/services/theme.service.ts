@@ -1,4 +1,4 @@
-import { computed, DOCUMENT, effect, inject, Injectable, signal } from '@angular/core';
+import { DOCUMENT, effect, inject, Injectable } from '@angular/core';
 import { UiTheme } from '../models/generated/backend.types';
 import { SettingsService } from './settings.service';
 
@@ -15,17 +15,7 @@ export class ThemeService {
   private readonly document = inject(DOCUMENT);
   private readonly settings = inject(SettingsService);
 
-  private readonly systemLight = signal(false);
-  private readonly chosen = signal<'light' | 'dark' | null>(null);
-  /** The theme the page has now, the system's when none is chosen. */
-  readonly now = computed<'light' | 'dark'>(() => this.chosen() ?? (this.systemLight() ? 'light' : 'dark'));
-
   constructor() {
-    const system = this.document.defaultView?.matchMedia('(prefers-color-scheme: light)');
-    this.systemLight.set(!!system?.matches);
-    system?.addEventListener('change', e => this.systemLight.set(e.matches));
-    const root = this.document.documentElement.dataset['theme'];
-    if (root === 'light' || root === 'dark') this.chosen.set(root);
     effect(() => {
       const theme = this.settings.current()?.theme;
       if (theme) this.show(theme);
@@ -46,7 +36,6 @@ export class ThemeService {
 
   private apply(theme: string | null): void {
     const root = this.document.documentElement;
-    this.chosen.set(theme === 'light' || theme === 'dark' ? theme : null);
     if (theme === 'light' || theme === 'dark') root.dataset['theme'] = theme;
     else delete root.dataset['theme'];
   }

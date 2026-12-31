@@ -283,6 +283,10 @@ export function screenColors(c: Pick<ControlJson, 'buttonColor' | 'lightColor' |
   return { dark, light };
 }
 
+export function sameColors(a: ScreenColors, b: ScreenColors): boolean {
+  return a.background.toUpperCase() === b.background.toUpperCase() && a.text.toUpperCase() === b.text.toUpperCase();
+}
+
 function hex(color: string | undefined): string | undefined {
   return color && /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
 }

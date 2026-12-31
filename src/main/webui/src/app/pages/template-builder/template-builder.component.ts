@@ -5,7 +5,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { InputBinding, InputType, LearnedSourceDto, MidiDeviceDto, MidiTemplateInfoDto, RelativeEncoding } from '../../models/generated/backend.types';
 import { DeviceService } from '../../services/device.service';
 import { MidiTemplateService } from '../../services/midi-template.service';
-import { ThemeService } from '../../services/theme.service';
 import { refusal, SetupService } from '../../services/setup.service';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
@@ -16,7 +15,7 @@ import {
 import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/template-device.component';
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MACKIE_TIME, MAX_PICTURE_LENGTH,
-  OutputField, OutputJson, PICTURE_URL, RECIPES, screenColors, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
+  OutputField, OutputJson, PICTURE_URL, RECIPES, sameColors, ScreenColors, screenColors, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
   showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect,
 } from '../../features/template-builder/template-model';
 
@@ -61,7 +60,6 @@ export class TemplateBuilderComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly setups = inject(SetupService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly theme = inject(ThemeService);
 
   readonly kinds = KINDS;
   readonly decorationKinds = DECORATIONS;
@@ -1056,41 +1054,36 @@ export class TemplateBuilderComponent {
     this.editSelected(c => { c.lightColor = value || undefined; }, 'lightColor');
   }
 
-  readonly themes: SegmentOption[] = [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
-  readonly pickedTheme = signal<'light' | 'dark' | null>(null);
-  /** The theme whose colors of a display are being set; the canvas shows the device in it while a display is selected. */
-  readonly screenTheme = computed(() => this.pickedTheme() ?? this.theme.now());
-  /** The selected display's colors in that theme; null for another control. */
+  readonly themes = [{ value: 'light', label: 'Light theme' }, { value: 'dark', label: 'Dark theme' }] as const;
+  /** The selected display's colors in each theme; null for another control. */
   readonly screen = computed(() => {
     const c = this.selected();
-    return c ? screenColors(c)?.[this.screenTheme()] ?? null : null;
+    return c && screenColors(c);
   });
 
-  setScreenColor(part: 'background' | 'text', value: string): void {
+  setScreenColor(theme: 'light' | 'dark', part: 'background' | 'text', value: string): void {
     const shown = this.screen();
-    if (!shown) return;
-    const colors = { ...shown, [part]: value };
-    if (this.screenTheme() === 'light') {
-      this.editSelected(c => { c.inLight = colors; }, 'screenLight');
-    } else {
-      this.editSelected(c => {
-        // a display without colors keeps the app's in light; the dark ones would count there otherwise
-        if (!c.inLight && !c.buttonColor && !c.lightColor) c.inLight = screenColors(c)?.light;
-        c.buttonColor = colors.background; c.lightColor = colors.text;
-      }, 'screenDark');
-    }
+    if (shown) this.setScreen({ ...shown, [theme]: { ...shown[theme], [part]: value } }, 'screen-' + theme);
   }
 
-  hasScreenColors(c: ControlJson): boolean {
-    return this.screenTheme() === 'light' ? !!c.inLight : !!(c.buttonColor || c.lightColor);
+  resetScreenColors(c: ControlJson, theme: 'light' | 'dark'): void {
+    const shown = this.screen();
+    if (shown) this.setScreen({ ...shown, [theme]: screenColors({ kind: c.kind })![theme] });
   }
 
-  resetScreenColors(): void {
-    const light = this.screenTheme() === 'light';
+  hasScreenColors(c: ControlJson, theme: 'light' | 'dark'): boolean {
+    return !sameColors(screenColors(c)![theme], screenColors({ kind: c.kind })![theme]);
+  }
+
+  /** Writes a display's colors in both themes, so changing one leaves the other as it was shown; the app's own are left out. */
+  private setScreen(colors: { dark: ScreenColors; light: ScreenColors }, group?: string): void {
     this.editSelected(c => {
-      if (light) c.inLight = undefined;
-      else c.buttonColor = c.lightColor = undefined;
-    });
+      const app = screenColors({ kind: c.kind })!;
+      const own = !sameColors(colors.dark, app.dark);
+      c.buttonColor = own ? colors.dark.background : undefined;
+      c.lightColor = own ? colors.dark.text : undefined;
+      c.inLight = own || !sameColors(colors.light, app.light) ? colors.light : undefined;
+    }, group);
   }
 
   /** The control whose light an output test has lit, drawn lit for as long as the device shows it. */

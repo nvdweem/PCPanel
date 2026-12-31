@@ -111,6 +111,11 @@
 .field .pc-input { box-sizing: border-box; width: 100%; font-size: 13px; }
 .row { display: flex; gap: 8px; align-items: flex-end; }
 .color-row { display: flex; align-items: center; gap: 8px; }
+/* A display's colors: a column per theme, each under a sample of what they give. */
+.theme-colors { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 10px; align-items: center; }
+.theme-colors .sample { padding: 5px 0; text-align: center; font-size: 12px; border: 1px solid var(--line-2); border-radius: 4px; }
+.theme-colors .color { width: 100%; }
+.theme-colors .pc-btn { justify-content: center; }
 .color { width: 30px; height: 20px; padding: 0; border: 1px solid var(--line-2); border-radius: 4px; background: none; }
 .output { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .output .row:first-child { align-items: center; }
