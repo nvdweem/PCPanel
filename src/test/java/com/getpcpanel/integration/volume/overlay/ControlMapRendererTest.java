@@ -34,7 +34,22 @@ class ControlMapRendererTest {
                 List.of(control(Kind.SLIDER, "#FFB020", 0.8f, "", "Headphones"),
                         control(Kind.SLIDER, "#FFB020", 0.3f, "", "chrome, firefox, msedge, opera, vivaldi, brave"),
                         control(Kind.SLIDER, "#FFB020", 0, "", "Mic"),
-                        control(Kind.SLIDER, null, 0.5f))), null);
+                        control(Kind.SLIDER, null, 0.5f))), null, true);
+    }
+
+    /** Every control with all it can do. */
+    private static ControlMap full() {
+        var knob = control(Kind.KNOB, "#36C5F0", 0.6f, "", "chrome, firefox, msedge, opera, vivaldi, brave", "Press", "Mute Discord · voice and Spotify", "Double", "Next track", "Hold", "Profile Streaming");
+        var slider = control(Kind.SLIDER, "#2ECC71", 0.6f, "", "chrome, firefox, msedge, opera, vivaldi, brave");
+        return new ControlMap("Pro in full use", "Gaming", List.of(List.of(knob, knob), List.of(knob, knob, knob), List.of(slider, slider, slider, slider)), null, true);
+    }
+
+    private static ControlMap mini() {
+        return new ControlMap("PCPanel Mini", "Gaming", List.of(List.of(
+                control(Kind.KNOB, "#36C5F0", 0.7f, "", "Spotify", "Press", "Play / pause", "Hold", "Next track"),
+                control(Kind.KNOB, "#7A5CFF", 0.4f, "", "Discord · voice", "Press", "Mute yourself"),
+                control(Kind.KNOB, null, 0.2f),
+                control(Kind.KNOB, "#FF4D4D", 0.5f, "Press", "Show what the controls do"))), null, false);
     }
 
     private static ControlMap drawn(double width, double height, int used) {
@@ -42,7 +57,7 @@ class ControlMapRendererTest {
                 4 + i % 5 * (width - 8) / 5, 4 + i / 5 * (height - 8) / 8, (width - 8) / 5 - 4, (height - 8) / 8 - 4, null, "F" + i)).toList();
         var controls = items.stream().limit(used).map(item -> new Control(Kind.BUTTON, item.label(), null, -1, null,
                 List.of(new Line("", "Mute Discord · voice"), new Line("Hold", "Profile Streaming")), item)).toList();
-        return new ControlMap("Controller", "Main", List.of(controls), new DeviceLayout(width, height, items));
+        return new ControlMap("Controller", "Main", List.of(controls), new DeviceLayout(width, height, items), false);
     }
 
     private static int[] draw(String name, ControlMap map, int width, int height) throws IOException {
@@ -55,9 +70,9 @@ class ControlMapRendererTest {
 
     @Test
     void fitsTheScreen() throws IOException {
-        for (var map : List.of(pro(), drawn(200, 256, 40), drawn(400, 120, 40), drawn(200, 256, 0))) {
+        for (var map : List.of(pro(), full(), mini(), drawn(200, 256, 40), drawn(400, 120, 40), drawn(200, 256, 0))) {
             for (var screen : new int[][] { { 1920, 1040 }, { 1366, 720 }, { 800, 560 } }) {
-                var size = draw("fits-" + screen[0] + "-" + (map.layout() == null ? "cells" : (int) map.layout().width() + "-" + map.rows().getFirst().size()), map, screen[0], screen[1]);
+                var size = draw("fits-" + screen[0] + "-" + (map.layout() == null ? map.title() + map.rows().getFirst().getFirst().lines().size() + map.subtitle().length() : (int) map.layout().width() + "-" + map.rows().getFirst().size()), map, screen[0], screen[1]);
                 assertTrue(size[0] <= screen[0] && size[1] <= screen[1], map.title() + " of " + size[0] + "x" + size[1] + " on " + screen[0] + "x" + screen[1]);
             }
         }

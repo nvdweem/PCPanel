@@ -14,8 +14,9 @@ import com.getpcpanel.util.image.ArgbImage;
  * @param subtitle the profile in use, with its bank
  * @param rows     the controls as they sit on the device, row by row
  * @param layout   the device's picture for one drawn from a template, whose items the controls name; else null
+ * @param logo     whether the device has its name on it as a light, as a PCPanel Pro
  */
-public record ControlMap(String title, String subtitle, List<List<Control>> rows, @Nullable DeviceLayout layout) {
+public record ControlMap(String title, String subtitle, List<List<Control>> rows, @Nullable DeviceLayout layout, boolean logo) {
     enum Kind {
         KNOB, SLIDER, BUTTON
     }

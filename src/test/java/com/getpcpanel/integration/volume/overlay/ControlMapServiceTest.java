@@ -2,6 +2,7 @@ package com.getpcpanel.integration.volume.overlay;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -118,6 +119,32 @@ class ControlMapServiceTest {
         try (var canvas = ControlMapRenderer.draw(map, new Save(), 1, 1920, 1040)) {
             Files.createDirectories(Path.of("target/control-map"));
             Files.write(Path.of("target/control-map/x-touch-one.png"), PngEncoder.encode(canvas.toImage()));
+        }
+    }
+
+    /** A picture to look at, of a device with something on every control. */
+    @Test
+    void aDrawnDeviceInFullUse() throws IOException {
+        var template = MidiTemplate.read(Files.readString(Path.of("src/main/resources/midi-templates/behringer-x-touch-one-mc.json")));
+        var indices = new LinkedHashMap<String, Integer>();
+        TemplateDescriptorFactory.assignIndices(template, indices, 0);
+        var descriptor = TemplateDescriptorFactory.build("midi", "X-TOUCH ONE", template, indices);
+        connect(descriptor);
+        var names = List.of("Play / pause", "Mute Discord · voice", "Scene Starting soon", "Next track", "Turn on desk lamp", "Mute yourself", "Open Firefox",
+                "Profile Streaming", "Screenshot", "Start recording", "Run backup.sh", "Bank Editing");
+        var inputs = descriptor.layout().items().stream().filter(i -> ControlMapRenderer.isInput(i.kind()) && !i.silent()).toList();
+        for (var i = 0; i < inputs.size(); i++) {
+            var index = inputs.get(i).index();
+            profile.setButtonData(index, media(VolumeButton.playPause));
+            profile.getKnobSettings(index).setOverlayName(names.get(i % names.size()));
+            if (i % 5 == 0) {
+                profile.getHoldButtonData().put(index, media(VolumeButton.next));
+            }
+        }
+        try (var canvas = ControlMapRenderer.draw(sut.of(SERIAL), new Save(), 1, 1920, 1040)) {
+            Files.createDirectories(Path.of("target/control-map"));
+            Files.write(Path.of("target/control-map/x-touch-one-full.png"), PngEncoder.encode(canvas.toImage()));
+            assertTrue(canvas.height() <= 1040);
         }
     }
 

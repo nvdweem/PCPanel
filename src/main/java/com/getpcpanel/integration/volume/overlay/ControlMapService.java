@@ -19,6 +19,7 @@ import com.getpcpanel.device.DeviceHolder;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.AnalogKind;
 import com.getpcpanel.device.descriptor.DeviceLayout;
+import com.getpcpanel.device.descriptor.LightGroupKind;
 import com.getpcpanel.device.provider.pcpanel.DeviceCommunicationHandler.ButtonPressEvent;
 import com.getpcpanel.device.provider.pcpanel.DeviceScanner.DeviceDisconnectedEvent;
 import com.getpcpanel.integration.volume.overlay.ControlMap.Control;
@@ -45,6 +46,7 @@ import one.util.streamex.StreamEx;
 public class ControlMapService {
     /** Knobs in a row on a device that doesn't say where its controls are. */
     private static final int ROW = 5;
+    private static final int SLIDERS = 8;
 
     @Inject SaveService save;
     @Inject DeviceHolder devices;
@@ -145,7 +147,8 @@ public class ControlMapService {
         var subtitle = StringUtils.isBlank(bank) ? profile.getName() : profile.getName() + "  ·  " + bank;
         var layout = device.descriptor().layout();
         var rows = layout == null ? rows(device, profile) : List.of(placed(device, profile, layout));
-        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout);
+        return new ControlMap(StringUtils.defaultString(device.getDisplayName()), StringUtils.defaultString(subtitle), rows, layout,
+                StreamEx.of(device.descriptor().lightOutputs()).anyMatch(light -> light.group() == LightGroupKind.LOGO));
     }
 
     private List<List<Control>> rows(Device device, Profile profile) {
@@ -165,7 +168,7 @@ public class ControlMapService {
         } else {
             rows.addAll(StreamEx.ofSubLists(knobs, ROW).toList());
         }
-        rows.addAll(StreamEx.ofSubLists(sliders, ROW + 1).toList());
+        rows.addAll(StreamEx.ofSubLists(sliders, SLIDERS).toList());
         rows.addAll(StreamEx.ofSubLists(buttons, ROW + 1).toList());
         return rows;
     }
