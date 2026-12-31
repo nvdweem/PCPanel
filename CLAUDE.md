@@ -183,6 +183,10 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     releases. `releases/2.0` is retired (last release `v2.0.97`) and gets no more pushes; base work, fixes
     included, on `origin/main`. A 2.1 patch that must not carry the 2.5 work is cut as `releases/2.1` from the
     `v2.1.0` tag, and the merge-forward flow above applies to it.
+- **A build to try something is a local one**, never a push or a GitHub Actions run: those take very long and are only for
+  publishing, or when explicitly asked for. Run `./mvnw package -Pnative -DskipTests` and put the runner (as `PCPanel`), the
+  `target/*.so` files and `kdotool` in `target/testbuild/`, with a `start.sh` that starts it with `PCPANEL_ROOT` on a copy of the
+  user's settings.
 - **Run two instances side by side:** pass the `skipfilecheck` arg (otherwise launching a second
   instance just focuses the already-installed one — see `Main`/`FileChecker`). For a separate dev
   data dir, set `pcpanel.root=${user.home}/.pcpaneldev/` (dev profile already does this).
