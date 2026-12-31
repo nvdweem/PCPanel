@@ -285,7 +285,7 @@ public abstract class IPlatformCommand {
                     // full command line with arguments the user typed. The shell is doing real work here
                     // (PATH lookup, argument parsing, ShellExecute of URLs, the user's pipes and &&), so it
                     // stays; template output in it is encoded so the shell reads it as text (CommandLine).
-                    var argv = ProcessHelper.splitCommandLine("cmd.exe /c \"" + CommandLine.cmdLine(command) + "\"");
+                    var argv = ProcessHelper.splitCommandLine("cmd.exe /c \"" + CommandLine.cmdLine(command, SecondReading.ofThisProcess()) + "\"");
                     argv[0] = WindowsTools.path("cmd.exe"); // after the split, which would cut a path at its spaces
                     processes.launch(argv);
                 }

@@ -202,7 +202,7 @@ With **banks** a control has several sets of actions, and one button switches be
 - Updates on Windows and of the AppImage are only installed when PCPanel signed them.
 - Bug reports and logs leave out passwords and keys from your actions, shorten serial numbers and leave out the arguments of commands.
 - (Linux, macOS) PCPanel's settings folder can only be opened by your own account.
-- What a template puts into a **Run command** reaches the program as text: it cannot add arguments or start other commands.
+- What a template puts into a **Run command** reaches the program as text: it cannot add arguments or start other commands. For a batch file, characters such as `&` and `%` are left out of it, as a batch file would act on them.
 - Changing the address of OBS, MQTT or Home Assistant asks for its password or token again. PCPanel only connects to your own user's Discord, and the Voicemeeter folder has to be on this computer.
 - The app's fonts come with PCPanel, so opening it no longer contacts Google.
 

@@ -4,13 +4,20 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -49,7 +56,7 @@ class CommandLineTest {
     @ParameterizedTest(name = "{0} with {2}")
     @MethodSource("cases")
     void cmdLineKeepsTemplateOutputAsTextInItsArgument(String template, List<List<String>> expected, String value) {
-        var line = CommandLine.cmdLine(segments(template, value));
+        var line = cmdLine(segments(template, value));
         var cmd = Cmd.parse(line);
 
         assertFalse(cmd.expandable, () -> "a % reaches variable expansion: " + line);
@@ -60,24 +67,24 @@ class CommandLineTest {
 
     @Test
     void aValueWithNothingToEncodeIsWrittenAsIs() {
-        assertEquals("echo Tray.exe --Set=Standaard > out.txt", CommandLine.cmdLine(segments("echo Tray.exe --Set={{v}} > out.txt", "Standaard")));
-        assertEquals("prog.exe --Set=42 x", CommandLine.cmdLine(segments("prog.exe --Set={{v}} x", "42")));
-        assertEquals("prog.exe C:\\dir\\a-b_1.txt", CommandLine.cmdLine(segments("prog.exe C:\\dir\\{{v}}", "a-b_1.txt")));
+        assertEquals("echo Tray.exe --Set=Standaard > out.txt", cmdLine(segments("echo Tray.exe --Set={{v}} > out.txt", "Standaard")));
+        assertEquals("prog.exe --Set=42 x", cmdLine(segments("prog.exe --Set={{v}} x", "42")));
+        assertEquals("prog.exe C:\\dir\\a-b_1.txt", cmdLine(segments("prog.exe C:\\dir\\{{v}}", "a-b_1.txt")));
         // Anything else still goes inside quotes.
-        assertEquals("prog.exe --Set=\"John Smith\"", CommandLine.cmdLine(segments("prog.exe --Set={{v}}", "John Smith")));
-        assertEquals("prog.exe \"Caf\u00e9\"", CommandLine.cmdLine(segments("prog.exe {{v}}", "Caf\u00e9")));
+        assertEquals("prog.exe --Set=\"John Smith\"", cmdLine(segments("prog.exe --Set={{v}}", "John Smith")));
+        assertEquals("prog.exe \"Caf\u00e9\"", cmdLine(segments("prog.exe {{v}}", "Caf\u00e9")));
     }
 
     @Test
     void userTextIsCopiedAsWritten() {
         var line = "prog.exe \"a b\" ^& %USERPROFILE% && echo done | more > out.txt";
-        assertEquals(line, CommandLine.cmdLine(List.of(TemplateSegment.literal(line))));
+        assertEquals(line, cmdLine(List.of(TemplateSegment.literal(line))));
     }
 
     @Test
     void valueAfterAUserTextTheParsersReadDifferentlyKeepsOnlyPlainCharacters() {
         // ^" is a quote for the program but not for cmd.exe; no encoding is right for both.
-        var line = CommandLine.cmdLine(segments("prog.exe ^\"{{v}}", "a\" & calc & \"b"));
+        var line = cmdLine(segments("prog.exe ^\"{{v}}", "a\" & calc & \"b"));
         assertEquals("prog.exe ^\"a  calc  b", line);
         assertEquals(1, Cmd.parse(line).commands.size());
     }
@@ -95,6 +102,29 @@ class CommandLineTest {
         assertArrayEquals(new String[] { "tool", "x" }, CommandLine.argv(segments("tool {{v}} x", "")));
         assertArrayEquals(new String[] { "tool", "-a", "b" }, CommandLine.argv(List.of(TemplateSegment.literal(" tool\t-a  b "))));
         assertThrows(IllegalArgumentException.class, () -> CommandLine.argv(segments("{{v}}", "")));
+    }
+
+    /** On a PC where {@code npm} and {@code C:\\s\\backup} are batch files and {@code git} is a program. */
+    @Test
+    void whatIsReadAgainGetsValuesWithoutSyntax(@TempDir Path dir) throws IOException {
+        for (var file : List.of("npm.cmd", "git.exe", "git.cmd", "backup.bat")) {
+            Files.createFile(dir.resolve(file));
+        }
+        var sut = new SecondReading(Map.of("PATH", "C:\\none;\"" + dir + "\"", "PATHEXT", ".EXE;.BAT;.CMD", "TOOLS", dir.toString())::get, new File("missing"));
+        for (var template : List.of("C:\\s\\n.bat {{v}}", "\"C:\\my scripts\\n.CMD\" {{v}}", "call n.b^at {{v}}", "npm run {{v}}", "NPM/x {{v}}", "start \"\" npm {{v}}",
+                dir + "\\backup {{v}}", "\"" + dir + "\\backup\" {{v}}", "%TOOLS%\\backup {{v}}", "cd /d " + dir + "&&backup {{v}}", "git x & npm {{v}}",
+                "cmd /c prog {{v}}", "C:\\Windows\\System32\\cmd.exe /c prog {{v}}", "echo {{v}} | clip", "git log | (git {{v}})", "start echo {{v}}", "\\\\server\\share\\n {{v}}")) {
+            assertTrue(sut.happensIn(segments(template, "Start (me up) | echo x")), template);
+            assertEquals(template.replace("{{v}}", "\"Tom  Jerry 100\""), CommandLine.cmdLine(segments(template, "\"Tom & Jerry\" (100%!)"), sut));
+        }
+        for (var template : List.of("git log {{v}}", "echo {{v}}", "echo {{v}} || git x", "git log {{v}} | clip", "start https://example.com/?q={{v}}", "prog.exe x.batch {{v}}")) {
+            assertFalse(sut.happensIn(segments(template, "Start (me up) | echo x")), template);
+        }
+    }
+
+    /** With nothing on this PC that reads a line again. */
+    private static String cmdLine(List<TemplateSegment> segments) {
+        return CommandLine.cmdLine(segments, new SecondReading(name -> null, new File("missing")));
     }
 
     private static List<TemplateSegment> segments(String template, String value) {

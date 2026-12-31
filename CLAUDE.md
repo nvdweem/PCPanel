@@ -1347,6 +1347,10 @@ integration (`wl`, `audio`, `obs`, `vm`, `discord`, `mqtt`, `ha`, `sonar`, `stre
   but are "not found" in native) **and `@RegisterForReflection`** (the editor's `TemplateCatalog` lists
   properties reflectively), with `@TemplateDoc` descriptions. `TemplateDataCoverageTest` enforces both.
 
+On Windows a Run command goes through cmd.exe, where `CommandLine` encodes what a tag gave. Where cmd.exe reads the line a second time (a batch file, `cmd /c`, `call`,
+a built-in command in a pipe or behind `start`; `SecondReading`) no encoding holds, so there the characters it could take for syntax are left out of the value.
+`WindowsCommandLineTest` runs hostile values through the real cmd.exe.
+
 A control event carries its scope to the actions it runs via `TemplateContext` (set in
 `PCPanelControlEvent.buildRunnable`); code that defers work (the HTTP throttle) captures it first.
 `TemplateSaveMigration` runs once per template version (`Save.templateVersion`; v2 made the Run command a template, migrating only that field) on the raw JSON: in a save that predates
