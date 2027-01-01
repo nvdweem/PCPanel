@@ -16,7 +16,7 @@ import { TemplateDeviceComponent, TemplatePreview } from '../../devices/visual/t
 import {
   ControlJson, ControlKind, DECORATIONS, DecorationJson, DecorationKind, ENCODINGS, FIELD_LABELS, INPUT_TYPES, KINDS, MACKIE_TIME, MAX_PICTURE_LENGTH,
   OutputField, OutputJson, PICTURE_URL, RECIPES, sameColors, ScreenColors, screenColors, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
-  showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect,
+  showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect, turned,
 } from '../../features/template-builder/template-model';
 
 /**
@@ -1093,6 +1093,18 @@ export class TemplateBuilderComponent {
   readonly testLit = signal<string | null>(null);
   /** The meter an output test fills, and how far, drawn as the device shows it. */
   readonly testMeter = signal<{ id: string; level: number } | null>(null);
+
+  readonly meterDirections: SegmentOption[] = [{ value: 'vertical', label: 'Vertical' }, { value: 'horizontal', label: 'Horizontal' }];
+
+  /** A meter fills along its longer side. */
+  meterDirection(c: ControlJson): string {
+    return c.rect.w > c.rect.h ? 'horizontal' : 'vertical';
+  }
+
+  setMeterDirection(value: string | null): void {
+    const { width, height } = this.template().layout;
+    this.editSelected(c => { if (this.meterDirection(c) !== value) c.rect = turned(c.rect, width, height); });
+  }
 
   setSegments(value: string): void {
     const n = Math.round(Number(value));

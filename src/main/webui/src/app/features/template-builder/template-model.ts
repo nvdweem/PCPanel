@@ -192,6 +192,13 @@ function learnedRect(slot: number, kind: ControlKind): RectJson {
   return { x: cx - 8.5, y: cell.y, w: 17, h: 17 };
 }
 
+/** `rect` with its width and height swapped around the same center, within a canvas of `width` × `height`. */
+export function turned(rect: RectJson, width: number, height: number): RectJson {
+  const w = Math.min(rect.h, width), h = Math.min(rect.w === rect.h ? rect.w / 2 : rect.w, height); // a square one has no direction to turn
+  const within = (v: number, max: number) => Math.max(0, Math.min(v, max));
+  return { ...rect, x: within(rect.x + (rect.w - w) / 2, width - w), y: within(rect.y + (rect.h - h) / 2, height - h), w, h };
+}
+
 function rectsOverlap(a: RectJson, b: RectJson): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
