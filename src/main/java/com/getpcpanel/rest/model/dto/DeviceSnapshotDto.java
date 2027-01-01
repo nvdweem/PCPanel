@@ -12,6 +12,7 @@ import com.getpcpanel.device.Device;
 import com.getpcpanel.device.descriptor.AnalogInputSpec;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.LightGroupKind;
+import com.getpcpanel.device.feedback.ControlFace;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.TemplateControl;
@@ -59,6 +60,8 @@ public record DeviceSnapshotDto(
         Map<Integer, String> outputLights,
         // What each display shows, by output index.
         Map<Integer, ShownText> outputTexts,
+        // What buttons have on them in place of what their template gives them, by output index.
+        Map<Integer, ControlFace> outputFaces,
         // Which lights follow a condition or their actions' state, by output index.
         Set<Integer> outputFollowing,
         // The function a virtual device is in: normal, or the id of the button that switches to it.
@@ -122,6 +125,7 @@ public record DeviceSnapshotDto(
                 shown.levels(),
                 shown.lights(),
                 shown.texts(),
+                shown.faces(),
                 outputFollowing,
                 function,
                 visualColors.dialColors(),
@@ -167,6 +171,7 @@ public record DeviceSnapshotDto(
                 baseLayer == null ? null : ProfileSnapshotDto.from(baseLayer),
                 null,
                 IntStream.range(0, size).mapToObj(i -> 0).toList(),
+                Map.of(),
                 Map.of(),
                 Map.of(),
                 Map.of(),

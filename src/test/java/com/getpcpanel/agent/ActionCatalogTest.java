@@ -162,9 +162,10 @@ class ActionCatalogTest {
         output.setLevelValue("1");
         output.setAudioSource("a");
         output.setZeroWhenMuted(true);
+        output.setIcon("mic");
         assertDescribed("output", output, Set.of());
         var line = new NotificationAlert(NotificationAlert.AlertTrigger.NOTIFICATION, "a", "", "#000000", false, 1, true, List.of("a"), NotificationAlert.AlertEffect.BLINK, 1000, "p", "s",
-                "#000000", 1, "i", "t", "c", "1", "x");
+                "#000000", 1, "i", "t", "c", "1", "x", "mic");
         assertDescribed("condition", line, Set.of("id", "target", "blink"));
         assertDescribed("conditionsShow", new NotificationShow(true, 3, true), Set.of());
         assertDescribed("lighting", LightingConfig.createAllColor("#000000"),

@@ -22,6 +22,9 @@ import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.device.feedback.ControlPositionEvent;
 import com.getpcpanel.device.feedback.FeedbackRefreshEvent;
 import com.getpcpanel.device.feedback.DeviceOnScreenEvent;
+import com.getpcpanel.device.feedback.ControlFace;
+import com.getpcpanel.device.feedback.FeedbackOutputs;
+import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.UiOpenEvent;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
@@ -225,6 +228,24 @@ class VirtualDeviceTest {
         assertEquals(2, all(ControlPositionEvent.class).size(), "it stands there already");
         out.writeLevel(FADER, 90);
         assertEquals(new ControlPositionEvent(id, FADER, 90), all(ControlPositionEvent.class).getLast());
+    }
+
+    @Test
+    void aButtonShowsAnotherIconAndThenItsOwnAgain() {
+        var id = provider.addVirtual("My desk", "desk");
+        provider.onUiOpen(new UiOpenEvent(true));
+        var out = provider.feedbackOutputs(id).orElseThrow();
+        assertEquals(List.of(MUTE), out.outputs().stream().filter(o -> o.kind() == FeedbackOutputs.Kind.face).map(FeedbackOutputs.Output::index).toList());
+
+        var muted = new ControlFace("volume-x", null);
+        out.writeFace(MUTE, muted);
+        out.writeFace(MUTE, muted);
+        assertEquals(java.util.Map.of(MUTE, muted), all(OutputLevelsChangedEvent.class).getLast().faces());
+        assertEquals(1, all(OutputLevelsChangedEvent.class).size());
+        assertEquals(muted, out.shown(MUTE, FeedbackOutputs.Kind.face));
+
+        out.writeFace(MUTE, null);
+        assertEquals(java.util.Map.of(), all(OutputLevelsChangedEvent.class).getLast().faces());
     }
 
     @Test

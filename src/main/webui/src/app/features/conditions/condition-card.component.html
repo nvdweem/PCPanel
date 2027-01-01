@@ -93,6 +93,9 @@
       }
       <div class="field"><span class="lbl">Light</span>
         <pc-select [block]="true" [options]="lightOptions()" [value]="effect()" (valueChange)="setEffect($any($event))"></pc-select></div>
+      @if (face()) {
+        <pc-shows-face fallback="As otherwise" [value]="{ icon: a.icon, text: a.text }" [context]="faceContext()" (valueChange)="change.emit({ icon: $event.icon, text: $event.text })"></pc-shows-face>
+      }
       @if (kind() === 'color') {
         @if (effect() === 'BLINK') {
           <div class="field"><span class="lbl">Second color</span>

@@ -240,7 +240,7 @@ export class DeviceStateService implements OnDestroy {
         this.updateDevice(event);
         return true;
       case 'device_disconnected': // it stays listed; the offline snapshot that follows draws it from its save
-        this._devices.update(patch(event.serial, d => ({...d, connected: false, analogValues: d.analogValues.map(() => 0), outputLevels: {}, outputLights: {}, outputTexts: {}})));
+        this._devices.update(patch(event.serial, d => ({...d, connected: false, analogValues: d.analogValues.map(() => 0), outputLevels: {}, outputLights: {}, outputTexts: {}, outputFaces: {}})));
         return true;
       case 'device_removed':
         this._devices.update(ds => {
@@ -295,7 +295,7 @@ export class DeviceStateService implements OnDestroy {
         return true;
 
       case 'output_levels':
-        this._devices.update(patch(event.serial, d => ({...d, outputLevels: event.levels, outputLights: event.lights ?? {}, outputTexts: event.texts ?? {}})));
+        this._devices.update(patch(event.serial, d => ({...d, outputLevels: event.levels, outputLights: event.lights ?? {}, outputTexts: event.texts ?? {}, outputFaces: event.faces ?? {}})));
         return true;
 
       case 'bank_changed':

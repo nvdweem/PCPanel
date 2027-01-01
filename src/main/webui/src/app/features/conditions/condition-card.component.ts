@@ -7,6 +7,7 @@ import { TemplateContext } from '../../services/template.service';
 import { IntegrationDataService } from '../commands/integration-data.service';
 import { ListGroup, ListRow, RowListComponent } from '../commands/row-list.component';
 import { LightTargetComponent } from '../lighting/light-target.component';
+import { ShowsFaceComponent } from './shows-face.component';
 import { ShowsLevelComponent } from './shows-level.component';
 import { ShowsTextComponent } from './shows-text.component';
 import { conditionOf, readable, readCondition, WHEN_ROWS, WhenChoice, WhenRow } from './value-rows';
@@ -32,7 +33,7 @@ export function effectOf(alert: NotificationAlert, kind: ConditionKind): AlertEf
   standalone: true,
   imports: [
     OverlayModule, IconComponent, SelectComponent, SegmentedComponent, ColorPickerComponent, SliderComponent, AppFieldComponent, AppPickerComponent, TemplateInputComponent,
-    RowListComponent, WhenFieldsComponent, ShowsTextComponent, ShowsLevelComponent, LightTargetComponent,
+    RowListComponent, WhenFieldsComponent, ShowsTextComponent, ShowsLevelComponent, ShowsFaceComponent, LightTargetComponent,
   ],
   templateUrl: './condition-card.component.html',
   styleUrl: './condition-card.component.scss',
@@ -44,6 +45,8 @@ export class ConditionCardComponent {
 
   readonly alert = input.required<NotificationAlert>();
   readonly kind = input.required<ConditionKind>();
+  /** A button of a virtual device: what is on it can change too. */
+  readonly face = input(false);
   readonly serial = input.required<string>();
   readonly controlIndex = input(0);
   readonly lines = input(1);
@@ -119,6 +122,7 @@ export class ConditionCardComponent {
   readonly context = computed<TemplateContext>(() => ({
     serial: this.serial(), control: this.controlIndex(), slot: this.notification() ? `notification:${this.alert().trigger}:${this.alert().id ?? ''}` : 'display',
   }));
+  readonly faceContext = computed<TemplateContext>(() => ({ ...this.context(), slot: this.notification() ? this.context().slot : 'press' }));
   readonly conditionContext = computed<TemplateContext>(() => ({ serial: this.serial(), control: this.controlIndex(), slot: 'condition' }));
   readonly levelContext = computed<TemplateContext>(() => ({ serial: this.serial(), control: this.controlIndex(), slot: 'rotate' }));
   readonly textFallback = computed(() => this.notification() ? { name: 'Notification app', description: 'Who it comes from', icon: 'bell' as const, text: '{{ notification.app }}' }

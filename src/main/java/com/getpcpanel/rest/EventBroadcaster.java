@@ -151,7 +151,7 @@ public class EventBroadcaster {
     /** Kept for the snapshot a client gets when it connects later. */
     void onOutputLevels(@Observes OutputLevelsChangedEvent event) {
         outputLevels.put(event.serial(), event);
-        broadcast(new WsOutputLevelsEvent(event.serial(), event.levels(), event.lights(), event.texts()));
+        broadcast(new WsOutputLevelsEvent(event.serial(), event.levels(), event.lights(), event.texts(), event.faces()));
     }
 
     void onFollowingOutputs(@Observes FollowingOutputsChangedEvent event) {

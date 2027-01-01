@@ -670,6 +670,11 @@ export interface ControlBanks {
     firstName?: string;
 }
 
+export interface ControlFace {
+    icon?: string;
+    text?: string;
+}
+
 export interface CopiedLook {
     kind?: string;
     lines: NotificationAlert[];
@@ -779,6 +784,7 @@ export interface DeviceSnapshotDto extends WsEvent {
     logoColor: string;
     notifications: { [index: string]: NotificationAlert[] };
     notificationShow: { [index: string]: NotificationShow };
+    outputFaces: { [index: string]: ControlFace };
     outputFollowing: number[];
     outputLevels: { [index: string]: number };
     outputLights: { [index: string]: string };
@@ -1159,6 +1165,7 @@ export interface NotificationAlert {
     disabled: boolean;
     effect?: AlertEffect;
     exceptApps?: string[];
+    icon?: string;
     id?: string;
     level?: string;
     pattern?: string;
@@ -1217,6 +1224,7 @@ export interface OutputDefaultDto {
 export interface OutputSetting {
     audioSource?: string;
     condition?: string;
+    icon?: string;
     level?: LevelSource;
     levelValue?: string;
     text?: string;
@@ -1860,6 +1868,7 @@ export interface WsOutputFollowingEvent extends WsEvent {
 }
 
 export interface WsOutputLevelsEvent extends WsEvent {
+    faces: { [index: string]: ControlFace };
     levels: { [index: string]: number };
     lights: { [index: string]: string };
     serial: string;

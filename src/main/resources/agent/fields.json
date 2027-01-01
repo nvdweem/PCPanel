@@ -521,7 +521,8 @@
     "releaseOverlaySeconds": {"is": "number", "about": "How many seconds the on-screen display stays when releasing; 0 shows none", "min": 0, "max": 60}
   },
   "output": {
-    "text": {"is": "text", "about": "What a display shows while none of its conditions (set_conditions) is so; \\n starts its next line (get_overview says how much text fits). May hold {{ }} variables (describe_templates), such as {{ audio.target.volume }}. Keep it to the plain case: what it shows while muted, in a bank and so on is a line of set_conditions each, which the user can read and change. audio.target is what the control's actions are about in the bank it runs. In a display {{ percent }} and {{ name }} are about the device's fader: percent is the volume its action sets, or else where the fader stands."},
+    "icon": {"is": "text", "about": "On a button of a virtual device: the icon on it while none of its conditions (set_conditions) is so, in place of what its template gives it: volume, volume-x, mic, mic-off, play, pause, or another that describe_midi_template lists. What it has on it while muted or playing is a line of set_conditions with an icon of its own"},
+    "text": {"is": "text", "about": "What a display shows while none of its conditions (set_conditions) is so; \\n starts its next line (get_overview says how much text fits). May hold {{ }} variables (describe_templates), such as {{ audio.target.volume }}. Keep it to the plain case: what it shows while muted, in a bank and so on is a line of set_conditions each, which the user can read and change. audio.target is what the control's actions are about in the bank it runs. In a display {{ percent }} and {{ name }} are about the device's fader: percent is the volume its action sets, or else where the fader stands. On a button of a virtual device without icon: the text on it, one short line"},
     "condition": {"is": "text", "about": "What a light does while none of its conditions (set_conditions) is so: on, off, blink or pressed (on while the button is held), or empty to follow its button's press action (describe_action 'lights' tells how: a mute is on while muted, play/pause while paused), and without a state to be on while held. Setting it removes the light's conditions; its notifications stay"},
     "level": {"is": "option", "about": "What a motor fader or LED ring shows", "options": {"actions": "The level of the control's dial actions", "none": "Nothing", "value": "The number levelValue gives"}},
     "levelValue": {"is": "text", "about": "A {{ }} template giving a number from 0 to 100"},
@@ -530,6 +531,7 @@
   },
   "condition": {
     "trigger": {"is": "option", "about": "What the line is about", "options": {"CONDITION": "What condition says", "MUTED": "What the control's actions control is muted, or their state is on. A colored light and a light that follows its action have this line by themselves, last; put it in the list to move or change it, or with disabled to switch it off", "NOTIFICATION": "An app shows a desktop notification, until the user opens the app", "TASKBAR_FLASH": "An app asks for attention in the taskbar, until the user opens it", "WINDOW_TITLE": "A window's title holds pattern", "MIC_IN_USE": "An app uses a microphone"}},
+    "icon": {"is": "text", "about": "On a button of a virtual device: the icon on it while the line is so, as icon in set_output"},
     "condition": {"is": "text", "about": "For CONDITION: one expression without {{ }}, such as audio.target.muted, bank.name == 'Music', focusApp.name == 'spotify' && !muted, ha.entity.get('light.desk').on or focusApp.onDial.fader (whether the focused app is on the dial with that control id); describe_templates has what it can use, and test_template tries one. A value that isn't there counts as no. One that gives blink makes a light blink"},
     "app": {"is": "text", "about": "For the triggers about an app: its executable name. Empty is any app for WINDOW_TITLE and MIC_IN_USE", "choices": "apps"},
     "source": {"is": "text", "about": "For NOTIFICATION: the sender, when it isn't found by the app's name. For MUTED: something else than the control's own actions, as muteOverrideDeviceOrFollow of a light", "choices": "notificationSenders"},
@@ -541,7 +543,7 @@
     "blinkColor": {"is": "color", "about": "For BLINK on a colored light: the color of the other half; without it dark"},
     "periodMs": {"is": "number", "about": "How long one blink or pulse takes on a colored light", "min": 200, "max": 10000},
     "brightness": {"is": "number", "about": "A colored light's own brightness; without it the panel's", "min": 1, "max": 100},
-    "text": {"is": "text", "about": "For a display: what it shows, as text in set_output. A notification has {{ notification.app }}, .title, .text and .count"},
+    "text": {"is": "text", "about": "For a display: what it shows, as text in set_output. A notification has {{ notification.app }}, .title, .text and .count. On a button of a virtual device without icon: the text on it"},
     "level": {"is": "text", "about": "For an LED ring or meter: the level it shows, 0 to 100, or an expression giving it"},
     "audioSource": {"is": "text", "about": "For a meter: whose sound it shows, in place of a level, as audioSource in set_output"},
     "disabled": {"is": "yesNo", "about": "Switched off, but kept"}

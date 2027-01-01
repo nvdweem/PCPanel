@@ -43,11 +43,12 @@ import lombok.Builder;
  * @param id               names the notification for the UI (which one shows, a preview); unique among all of them
  * @param text             on a display, what it shows: a {@code {{ … }}} template per line, separated by {@code \n}; it can use
  *                         {@code notification.app}, and for some triggers {@code notification.count}, {@code .title}
- *                         and {@code .text}
+ *                         and {@code .text}; on a button of a virtual device without {@code icon}, the text on it
  * @param condition        for {@link AlertTrigger#CONDITION}, what has to be so: an expression such as {@code obs.streaming}
  *                         (without the {@code {{ }}}), or a whole template that gives true, on, yes, 1 or blink
  * @param level            on an LED ring or meter, the level it shows: an expression or template giving 0 to 100
  * @param audioSource      on a meter without {@code level}, whose sound it shows, as {@code OutputSetting.audioSource}
+ * @param icon             on a button of a virtual device, the icon on it
  */
 @Builder(toBuilder = true)
 public record NotificationAlert(
@@ -69,7 +70,8 @@ public record NotificationAlert(
         @Nullable String text,
         @Nullable String condition,
         @Nullable String level,
-        @Nullable String audioSource) {
+        @Nullable String audioSource,
+        @Nullable String icon) {
     /** What an {@link AlertTrigger#MUTED} line shows when nobody chose a color. */
     public static final String MUTED_COLOR = "#FF0000";
     public static final int DEFAULT_PERIOD_MS = 1_200;
@@ -105,7 +107,7 @@ public record NotificationAlert(
             boolean disabled, @Nullable List<String> exceptApps, @Nullable AlertEffect effect, @Nullable Integer periodMs, @Nullable String pattern,
             @Nullable String source, @Nullable String blinkColor, @Nullable Integer brightness) {
         this(trigger, app, target, color, blink, stopAfterSeconds, disabled, exceptApps, effect, periodMs, pattern, source, blinkColor, brightness, null, null,
-                null, null, null);
+                null, null, null, null);
     }
 
     /** The line that shows {@code color} while what the control controls is muted. */

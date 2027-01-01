@@ -29,6 +29,7 @@ import { followed, followedCondition } from './followed-state';
 import { levelDefault } from './level-default';
 import { LookClipboardService, NEW_COLOR, pastedLines } from './look-clipboard.service';
 import { ShownLevel, ShowsLevelComponent } from './shows-level.component';
+import { iconLabel, ShownFace, ShowsFaceComponent } from './shows-face.component';
 import { ShowsTextComponent, TextFallback } from './shows-text.component';
 import { conditionOf, readCondition, startOf, WHEN_ROWS, WhenRow, withoutSigns } from './value-rows';
 import { ValueOptionsService } from './value-options.service';
@@ -70,7 +71,7 @@ const TRIGGER_WORDS: Partial<Record<AlertTrigger, string>> = {
   imports: [
     RouterLink,
     NgTemplateOutlet, OverlayModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, PopupFitDirective, IconComponent, SegmentedComponent, SelectComponent,
-    StatusDotComponent, ToggleComponent, ColorPickerComponent, RowListComponent, ConditionCardComponent, ShowsTextComponent, ShowsLevelComponent,
+    StatusDotComponent, ToggleComponent, ColorPickerComponent, RowListComponent, ConditionCardComponent, ShowsTextComponent, ShowsLevelComponent, ShowsFaceComponent,
   ],
   templateUrl: './control-conditions.component.html',
   styleUrl: './control-conditions.component.scss',
@@ -98,6 +99,8 @@ export class ControlConditionsComponent {
   readonly controlIndex = input<number>(0);
   /** A display's lines. */
   readonly lines = input<number>(1);
+  /** A button of a virtual device: what is on it can change along with its light. */
+  readonly face = input(false);
   /** The panel shows one light over all its controls: only notifications count, and the control has nothing of its own. */
   readonly notificationsOnly = input(false);
   /** For a color: its settings, and what they come down to. */
@@ -215,9 +218,13 @@ export class ControlConditionsComponent {
   /** What a display, ring or meter shows for a line, under its title. */
   shows(a: NotificationAlert): string {
     if (this.kind() === 'display') return a.text?.trim() ? describeText(a.text, this.names, this.serial()) : isNotification(a) ? 'Notification app' : 'As otherwise';
+    if (this.face()) return this.faceTitle(a);
     if (this.kind() !== 'level' && this.kind() !== 'meter') return '';
     if (a.audioSource) return this.soundOf(a.audioSource);
     return a.level?.trim() ? describeLevel(a.level, this.names, this.serial()) ?? withoutSigns(a.level) : 'As otherwise';
+  }
+  private faceTitle(face: ShownFace): string {
+    return face.icon ? `Icon: ${iconLabel(face.icon)}` : face.text?.trim() ? describeText(face.text, this.names, this.serial()) : '';
   }
   private soundOf(source: string): string {
     return `${this.sourceLabel(source === 'defaultInput' ? 'Default microphone' : source === 'defaultOutput' ? 'Default output' : source)}, sound`;
@@ -299,6 +306,17 @@ export class ControlConditionsComponent {
     this.update(v => ({ ...v, own: v.own.map(a => this.isDefaultMuted(a) ? { ...a, effect, blink: effect === 'BLINK', disabled: false } : a) }));
   }
 
+  /** What is on a button while its action's state is on, and otherwise. */
+  readonly whileFace = computed<ShownFace>(() => faceOf(this.muted()?.disabled ? this.setting() : this.muted() ?? {}));
+  readonly otherwiseFace = computed<ShownFace>(() => faceOf(this.setting()));
+  readonly faceContext = computed<TemplateContext>(() => ({ serial: this.serial(), control: this.controlIndex(), slot: 'press' }));
+  setFace(face: ShownFace): void { this.settingChange.emit({ icon: face.icon, text: face.text }); }
+  setWhileFace(face: ShownFace): void {
+    const light = this.whileLight();
+    const effect = light === 'on' ? 'STEADY' : light === 'off' ? 'OFF' : 'BLINK';
+    this.update(v => ({ ...v, own: v.own.map(a => this.isDefaultMuted(a) ? { ...a, effect, blink: effect === 'BLINK', disabled: false, icon: face.icon, text: face.text } : a) }));
+  }
+
   readonly displayContext = computed<TemplateContext>(() => ({ serial: this.serial(), control: this.controlIndex(), slot: 'display' }));
   readonly levelContext = computed<TemplateContext>(() => ({ serial: this.serial(), control: this.controlIndex(), slot: 'rotate' }));
   readonly shownLevel = computed<ShownLevel>(() => {
@@ -315,7 +333,7 @@ export class ControlConditionsComponent {
     const s = this.setting();
     switch (this.kind()) {
       case 'color': return !!this.color()?.inherited;
-      case 'onoff': return !s.condition;
+      case 'onoff': return !s.condition && !s.icon && !s.text?.trim();
       case 'display': return !s.text?.trim();
       default: return Object.keys(this.shownLevel()).length === 0;
     }
@@ -325,7 +343,7 @@ export class ControlConditionsComponent {
     const fallback = lowerSecond(this.fallback().name);
     switch (this.kind()) {
       case 'color': return this.color()?.title ?? '';
-      case 'onoff': return this.lightOptions().find(o => o.value === this.lightValue())?.label ?? 'Own condition';
+      case 'onoff': return [this.lightOptions().find(o => o.value === this.lightValue())?.label ?? 'Own condition', this.face() ? this.faceTitle(s) : ''].filter(t => t).join(', ');
       case 'display': return s.text?.trim() ? describeText(s.text, this.names, this.serial()) : fallback;
       default: {
         const { level, audioSource } = this.shownLevel();
@@ -618,6 +636,8 @@ function lightStates(byDefault: LightState): SelectOption<LightState>[] {
   const all: SelectOption<LightState>[] = [{ value: 'on', label: 'On', light: 'on' }, { value: 'off', label: 'Off', light: 'off' }, { value: 'blink', label: 'Blinks', light: 'blink' }];
   return all.map(o => o.value === byDefault ? { ...o, tag: 'DEFAULT' } : o);
 }
+
+function faceOf(from: ShownFace): ShownFace { return { icon: from.icon, text: from.text }; }
 
 function isMuted(a: NotificationAlert): boolean { return a.trigger === 'MUTED'; }
 /** The list with new lines on top of what would otherwise hide them: "Is muted". */

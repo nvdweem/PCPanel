@@ -94,7 +94,7 @@
               </div>
               @if (open) {
                 <div class="card-body">
-                  <pc-condition-card [alert]="alert" [kind]="kind()" [serial]="serial()" [controlIndex]="controlIndex()" [lines]="lines()" [rows]="rows()"
+                  <pc-condition-card [alert]="alert" [kind]="kind()" [face]="face()" [serial]="serial()" [controlIndex]="controlIndex()" [lines]="lines()" [rows]="rows()"
                                      [mutedLabel]="followedLabel()" [mutedState]="followed().state" [startWriting]="startWriting() === alert.id" [saving]="!!pending()"
                                      (change)="patch(alert, $event)" (pickWhat)="setWhat(alert, $event)" (preview)="preview(alert)"></pc-condition-card>
                 </div>
@@ -149,12 +149,20 @@
             <span class="lbl">Otherwise</span>
             <pc-select [block]="true" [options]="otherwiseOptions" [value]="otherwiseFixed()" (valueChange)="setLights(whileLight(), $any($event))"></pc-select>
           </div>
+          @if (face()) {
+            <pc-shows-face [label]="'On the button while ' + followed().subject + ' is ' + followed().state" fallback="As otherwise" [value]="whileFace()" [context]="faceContext()"
+                           (valueChange)="setWhileFace($event)"></pc-shows-face>
+            <pc-shows-face label="Otherwise" fallback="As in the template" [value]="otherwiseFace()" [context]="faceContext()" (valueChange)="setFace($event)"></pc-shows-face>
+          }
         </div>
       } @else {
       <div class="field">
         <span class="lbl">Light</span>
         <pc-select [block]="true" [options]="lightOptions()" [value]="lightValue()" (valueChange)="setLight($any($event))"></pc-select>
       </div>
+      @if (face()) {
+        <pc-shows-face fallback="As in the template" [value]="otherwiseFace()" [context]="faceContext()" (valueChange)="setFace($event)"></pc-shows-face>
+      }
       }
     }
     @case ('display') {

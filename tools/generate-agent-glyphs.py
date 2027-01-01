@@ -40,7 +40,7 @@ def letters(name):
 
 
 def icons():
-    builder = (WEB / 'pages/template-builder/template-builder.component.ts').read_text()
+    builder = (WEB / 'features/template-builder/template-icons.ts').read_text()
     offered = re.findall(r"\['([a-z0-9-]+)', '", builder.split('const TEMPLATE_ICONS')[1].split('];')[0])
     shapes = dict(re.findall(r"^\s*'([a-z0-9-]+)':\s*'(.*)',?\s*$", (WEB / 'ui/icon/icon.component.ts').read_text(), re.M))
     svgs = ''.join(f'<svg style="position:absolute;top:0;left:{i * CELL}px" width="{CELL}" height="{CELL}" viewBox="0 0 24 24" fill="none" '

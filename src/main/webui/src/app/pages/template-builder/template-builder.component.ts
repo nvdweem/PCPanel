@@ -18,21 +18,12 @@ import {
   OutputField, OutputJson, PICTURE_URL, RECIPES, sameColors, ScreenColors, screenColors, TEXT_FIELDS, Recipe, RectJson, TemplateJson, defaultSize, emptyTemplate, showsLight, freeId, outputOnly, pictureUrl, timePlaces,
   showsLevel, sourceKey, NORMAL_FUNCTION, templateFunctions, addLearned, relearnedRect, turned,
 } from '../../features/template-builder/template-model';
+import { TEMPLATE_ICONS } from '../../features/template-builder/template-icons';
 
 /**
  * Builds a template for a MIDI device: learn its controls by using them, set what each sends and shows (trying outputs on
  * the device), lay them out on the canvas, and save, export, import or share the template.
  */
-/** The icons offered for a control, with their names. */
-const TEMPLATE_ICONS: [IconName, string][] = [
-  ['play', 'Play'], ['pause', 'Pause'], ['square', 'Stop'], ['circle', 'Record'], ['rewind', 'Rewind'],
-  ['fast-forward', 'Fast forward'], ['skip-back', 'Previous'], ['skip-forward', 'Next'], ['repeat', 'Loop'],
-  ['chevron-up', 'Up'], ['chevron-down', 'Down'], ['chevron-left', 'Left'], ['chevron-right', 'Right'],
-  ['chevrons-left', 'Back a bank'], ['chevrons-right', 'Forward a bank'], ['zoom-in', 'Zoom'], ['footprints', 'Foot switch'], ['search', 'Search'],
-  ['mic', 'Microphone'], ['mic-off', 'Microphone off'], ['volume', 'Volume'], ['volume-x', 'Mute'],
-  ['music', 'Music'], ['zap', 'Action'], ['star', 'Star'], ['settings', 'Settings'],
-];
-
 const DISCARD_ON_LEAVE = {
   title: 'Leave without saving?', message: 'Your changes to this template will be lost.', ok: 'Leave', cancel: 'Keep editing', stayDefault: true,
 };

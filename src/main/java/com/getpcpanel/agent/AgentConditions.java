@@ -8,6 +8,8 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.device.provider.midi.template.TemplatePicture;
+import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.agent.AgentPlaces.Place;
 import com.getpcpanel.alerts.AlertResource;
 import com.getpcpanel.alerts.AlertResource.ControlNotificationsDto;
@@ -41,6 +43,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class AgentConditions {
     private static final String LINE = "condition";
     private static final String TEXT = "text";
+    private static final String ICON = "icon";
     private static final String LEVEL = "level";
     private static final String AUDIO_SOURCE = "audioSource";
     private static final int MAX_LINES = 50;
@@ -111,7 +114,7 @@ public class AgentConditions {
         var left = new ArrayList<>(every ? everywhere : own);
         var next = new ArrayList<NotificationAlert>();
         for (var i = 0; i < lines.size(); i++) {
-            next.add(keepId(line(catalog, lines.get(i), "Line " + i, kind, isMeter(place, key), every), left));
+            next.add(keepId(line(catalog, lines.get(i), "Line " + i, kind, isMeter(place, key), hasFace(place, AlertService.templateIndex(key)), every), left));
         }
         must(next.stream().filter(l -> l.trigger() == AlertTrigger.MUTED).count() <= 1, "A control has one MUTED line");
         var shows = place.device().getNotificationShow() == null ? null : place.device().getNotificationShow().get(key);
@@ -126,7 +129,7 @@ public class AgentConditions {
         return told(place, key, control, next, kind);
     }
 
-    private NotificationAlert line(ActionCatalog catalog, ObjectNode line, String where, ControlConditions.Place kind, boolean meter, boolean every) {
+    private NotificationAlert line(ActionCatalog catalog, ObjectNode line, String where, ControlConditions.Place kind, boolean meter, boolean face, boolean every) {
         catalog.check(line, catalog.group(LINE), where);
         must(line.hasNonNull("trigger"), where + " needs a trigger");
         var result = read(line, NotificationAlert.class);
@@ -145,7 +148,9 @@ public class AgentConditions {
                 where + " needs an app");
 
         only(line, where, "color, blinkColor, periodMs and brightness are for colored lights", Set.of("color", "blinkColor", "periodMs", "brightness"), colored);
-        only(line, where, "text is for a display", Set.of(TEXT), kind == ControlConditions.Place.DISPLAY);
+        only(line, where, "text is for a display or a button of a virtual device", Set.of(TEXT), face || kind == ControlConditions.Place.DISPLAY);
+        only(line, where, "icon is for a button of a virtual device", Set.of(ICON), face);
+        must(StringUtils.isBlank(result.icon()) || TemplatePicture.hasIcon(result.icon()), where + ": there is no icon '" + result.icon() + "'; it can be " + String.join(", ", TemplatePicture.icons()));
         only(line, where, "level is for an LED ring or meter", Set.of(LEVEL), kind == ControlConditions.Place.LEVEL);
         only(line, where, "audioSource is for a meter", Set.of(AUDIO_SOURCE), meter);
         only(line, where, "effect is for a light", Set.of("effect"), colored || kind == ControlConditions.Place.LIGHT);
@@ -175,6 +180,13 @@ public class AgentConditions {
             }
         }
         return line;
+    }
+
+    /** Whether the icon or text on a control can change: a button of a virtual device. */
+    static boolean hasFace(Place place, int index) {
+        var layout = place.descriptor().layout();
+        return VirtualDevices.isVirtual(place.serial()) && layout != null
+                && layout.items().stream().anyMatch(i -> i.index() == index && ("button".equals(i.kind()) || "pad".equals(i.kind())));
     }
 
     private static boolean isMeter(Place place, String key) {

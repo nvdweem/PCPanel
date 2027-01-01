@@ -21,7 +21,9 @@ public interface FeedbackOutputs {
         light,
         text,
         /** An audio level, 0–255, shown on a row of LEDs; its source decides it, not a control's actions. */
-        meter
+        meter,
+        /** The icon or text on a button, which only a virtual device can change. */
+        face
     }
 
     /**
@@ -59,7 +61,7 @@ public interface FeedbackOutputs {
     void writeLight(int index, LightState state);
 
     /**
-     * What the control was last told to show, as {@code kind}: a level or meter 0–255, a {@link LightState} or a text;
+     * What the control was last told to show, as {@code kind}: a level or meter 0–255, a {@link LightState}, a text or a {@link ControlFace};
      * null when it was told nothing yet.
      */
     @Nullable
@@ -96,6 +98,10 @@ public interface FeedbackOutputs {
 
     /** Shows {@code text}, one line per line of the display. */
     void writeText(int index, String text);
+
+    /** Puts {@code face} on a button; null for what its template gives it. */
+    default void writeFace(int index, @Nullable ControlFace face) {
+    }
 
     /** Turns every light off and clears every display, leaving faders where they are. */
     void blank();

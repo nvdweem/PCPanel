@@ -18,7 +18,8 @@ import lombok.NoArgsConstructor;
  * nothing, or {@code levelValue}, a template rendering a number from 0 to 100. With {@code zeroWhenMuted} a motor fader that
  * shows its actions' level stands at 0 while what they control is muted. A meter shows how loud {@code audioSource}
  * plays (an audio-device name, {@code app:<exe>}, or blank for what the control it follows drives), or with {@code level}
- * {@link LevelSource#value} the number {@code levelValue} renders to.
+ * {@link LevelSource#value} the number {@code levelValue} renders to. A button of a virtual device has {@code icon} on it, else
+ * {@code text}, else what its template gives it.
  */
 @Data
 @NoArgsConstructor
@@ -30,6 +31,7 @@ public class OutputSetting {
     @Nullable private String levelValue;
     @Nullable private String audioSource;
     @Nullable private Boolean zeroWhenMuted;
+    @Nullable private String icon;
 
     public OutputSetting(@Nullable String text, @Nullable String condition) {
         this.text = text;
@@ -62,6 +64,6 @@ public class OutputSetting {
     @JsonIgnore
     public boolean isEmpty() {
         return StringUtils.isBlank(text) && StringUtils.isBlank(condition) && (level == null || level == LevelSource.actions)
-                && StringUtils.isBlank(audioSource) && !isAtZeroWhenMuted();
+                && StringUtils.isBlank(audioSource) && !isAtZeroWhenMuted() && StringUtils.isBlank(icon);
     }
 }

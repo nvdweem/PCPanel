@@ -20,6 +20,7 @@ import { safeResource } from '../../services/safe-resource';
 import { activeBankIndex, activeBankName, bankOrders, missingBank } from '../../services/banks';
 import { BankOrderComponent } from '../../features/banks/bank-order.component';
 import { SettingsService } from '../../services/settings.service';
+import { isVirtual } from '../../services/virtual-devices';
 import { BUILT_IN_DEFAULTS, curveFn, LINEAR_ID, LOGARITHMIC_ID } from '../../features/curves/curve.util';
 import { CommandDef, CommandKind, COMMAND_BY_TYPE } from '../../features/commands/command-catalog';
 import { ActionClipboardService, addPasted } from '../../features/commands/action-clipboard.service';
@@ -543,6 +544,8 @@ export class ControlComponent {
     return !this.hasFader() && d.analogOutputs.some(o => o.index === this.idx()) ? place('level') : null;
   });
   /** The meter the control is, as its template names it. */
+  readonly hasFace = computed(() => isVirtual(this.serial())
+    && !!this.caps.descriptor()?.layout?.items.some(i => i.index === this.idx() && (i.kind === 'button' || i.kind === 'pad')));
   readonly meterId = computed(() => this.conditionPlace()?.kind !== 'meter' ? undefined
     : this.caps.descriptor()?.layout?.items.find(i => i.index === this.idx() && i.kind === 'meter')?.controlId);
   /** The control is a motor fader. */

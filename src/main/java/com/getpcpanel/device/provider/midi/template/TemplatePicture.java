@@ -17,6 +17,7 @@ import javax.annotation.Nullable;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.getpcpanel.device.feedback.ControlFace;
 import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.Decoration;
@@ -159,7 +160,8 @@ public final class TemplatePicture {
         /** All that makes a control look as it does, to tell whether it has to be drawn again. */
         private List<Object> of(String id) {
             return Arrays.asList(used.contains(id), lit.contains(id), levels.get(id), shows == null ? null : shows.outputs.get(id),
-                    shows == null ? null : shows.texts.get(id), shows == null ? null : shows.turns.get(id), shows != null && shows.held.contains(id));
+                    shows == null ? null : shows.texts.get(id), shows == null ? null : shows.turns.get(id), shows != null && shows.held.contains(id),
+                    shows == null ? null : shows.faces.get(id));
         }
     }
 
@@ -170,8 +172,13 @@ public final class TemplatePicture {
      * @param texts   displays
      * @param turns   how far a control without ends has turned, in degrees
      * @param held    controls in the user's hand
+     * @param faces   what buttons have on them in place of what the template gives them
      */
-    public record Shows(Map<String, Integer> outputs, Map<String, ShownText> texts, Map<String, Double> turns, Set<String> held) {
+    public record Shows(Map<String, Integer> outputs, Map<String, ShownText> texts, Map<String, Double> turns, Set<String> held,
+                        Map<String, ControlFace> faces) {
+        public Shows(Map<String, Integer> outputs, Map<String, ShownText> texts, Map<String, Double> turns, Set<String> held) {
+            this(outputs, texts, turns, held, Map.of());
+        }
     }
 
     /** A part of a picture, in pixels. */
@@ -621,17 +628,19 @@ public final class TemplatePicture {
         }
         var line = edge(c, lit ? light : own == null ? palette.line : mixed(own, palette.line, 0.5));
         painter.stroke(box, px(6), edge(c), held ? darker(line) : line);
-        if (only != null || Boolean.TRUE.equals(c.hideLabel())) {
+        var face = look == null || look.shows() == null ? null : look.shows().faces().get(c.id());
+        if (only != null || face == null && Boolean.TRUE.equals(c.hideLabel())) {
             return;
         }
         var ink = lit ? palette.onLight : pressed || isUsed(c) ? palette.strong : own == null ? palette.print : palette == Palette.LIGHT ? readable(own, 0.45) : mixed(own, 0xFFFFFFFF, 0.75);
-        if (c.icon() != null && hasIcon(c.icon())) {
+        var icon = face == null ? c.icon() : face.icon();
+        if (icon != null && hasIcon(icon)) {
             var side = Math.max(px(8), Math.min(box.height(), box.width()) * 0.6);
-            glyph("icons", c.icon(), box.inside(0, 0, side, side), ink);
+            glyph("icons", icon, box.inside(0, 0, side, side), ink);
             return;
         }
-        var label = c.displayLabel();
-        if (box.height() >= px(12)) {
+        var label = face == null || face.text() == null ? c.displayLabel() : face.text();
+        if (box.height() >= px(12) && !label.isEmpty()) {
             var size = Math.max(px(6), Math.min(px(12), Math.min(box.height() * 0.5, (box.width() - px(8)) / (label.length() * 0.66))));
             text("mono", label, box, size, 0.03, ink, null);
         }

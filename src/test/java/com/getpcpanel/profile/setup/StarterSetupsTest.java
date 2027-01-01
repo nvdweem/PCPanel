@@ -18,6 +18,8 @@ import com.getpcpanel.AppLikeMapper;
 import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.provider.deej.DeejSerialProvider;
 import com.getpcpanel.device.provider.midi.MidiProvider;
+import com.getpcpanel.device.provider.midi.template.TemplatePicture;
+import org.junit.jupiter.api.Test;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
@@ -92,6 +94,20 @@ class StarterSetupsTest {
         assertFalse(profile.getDialData().isEmpty());
         assertEquals(added.getDialData().toString(), profile.getDialData().toString());
         assertEquals(added.getButtonData().toString(), profile.getButtonData().toString());
+    }
+
+    /** A volume straight through is loud almost at once. */
+    @Test
+    void theVolumesOfTheDeskMixerRunLogarithmic() throws IOException {
+        var text = resource("desk-mixer-everyday.json");
+        var profile = IMPORTER.apply(deviceFor("midi-template:desk-mixer"), text, "Mixer", false, () -> LightingConfig.createAllColor("#000000"));
+
+        profile.getDialData().forEach((index, commands) -> {
+            var volume = commands.getCommands().stream().anyMatch(c -> c.getClass().getSimpleName().contains("Volume"));
+            assertEquals(volume, profile.getKnobSettings(index).isLogarithmic(), commands.toString());
+        });
+        assertEquals(7, profile.getNotifications().size(), "four mutes, sound, microphone and play");
+        assertTrue(profile.getNotifications().values().stream().allMatch(l -> TemplatePicture.hasIcon(l.getFirst().icon())));
     }
 
     @ParameterizedTest

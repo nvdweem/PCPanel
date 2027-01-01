@@ -25,6 +25,7 @@ import com.getpcpanel.device.VirtualDevices;
 import com.getpcpanel.device.feedback.ControlPositionEvent;
 import com.getpcpanel.device.feedback.DeviceOnScreenEvent;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
+import com.getpcpanel.device.feedback.ControlFace;
 import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.provider.midi.MidiProvider;
 import com.getpcpanel.device.provider.midi.MidiProvider.VirtualControls;
@@ -276,6 +277,7 @@ public class VirtualDeviceOverlay {
             var levels = new HashMap<String, Double>();
             var rings = new HashMap<String, Integer>();
             var texts = new HashMap<String, ShownText>();
+            var faces = new HashMap<String, ControlFace>();
             for (var control : TemplatePicture.shown(controls.template(), function())) {
                 var id = control.id();
                 var index = controls.indexOf(id);
@@ -289,6 +291,9 @@ public class VirtualDeviceOverlay {
                 if (now.levels().containsKey(index)) {
                     rings.put(id, now.levels().get(index));
                 }
+                if (now.faces().containsKey(index)) {
+                    faces.put(id, now.faces().get(index));
+                }
                 if (now.texts().containsKey(index)) {
                     texts.put(id, now.texts().get(index));
                 }
@@ -297,7 +302,7 @@ public class VirtualDeviceOverlay {
                 }
             }
             var held = hand.held() == null ? Set.<String>of() : Set.of(hand.held().id());
-            look = new Look(Set.of(), lit, levels, colors.bar() | 0xFF000000, colors.light(), new Shows(rings, texts, Map.copyOf(turns), held));
+            look = new Look(Set.of(), lit, levels, colors.bar() | 0xFF000000, colors.light(), new Shows(rings, texts, Map.copyOf(turns), held, faces));
             return look;
         }
 

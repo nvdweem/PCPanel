@@ -470,6 +470,7 @@ public class FeedbackService {
                         }
                     }
                     case text -> out.writeText(output.index(), text(out, serial, profile, output));
+                    case face -> out.writeFace(output.index(), face(serial, profile, output.index()));
                     case meter -> {
                         var value = meterValue(serial, profile, output.index());
                         if (value.isPresent()) { // the audio-level thread shows the others
@@ -494,7 +495,7 @@ public class FeedbackService {
         return switch (output.kind()) {
             case light, meter -> true;
             case level -> output.shows() && output.controlKind() != ControlKind.fader;
-            case text -> false;
+            case text, face -> false;
         };
     }
 
@@ -516,7 +517,7 @@ public class FeedbackService {
                         || source == OutputSetting.LevelSource.actions && position(serial, profile, output.index(), false) != null;
             }
             case meter -> true;
-            case text -> false;
+            case text, face -> false;
         };
     }
 
@@ -681,6 +682,30 @@ public class FeedbackService {
         return held && actionState(serial, index, commands) == null ? LightState.on : LightState.off;
     }
 
+    /** What a button has on it: what the line it shows gives it, else what it is set to; null for what its template gives it. */
+    @Nullable
+    private ControlFace face(String serial, Profile profile, int index) {
+        var showing = notification(serial, index);
+        var line = showing.map(AlertService.Showing::alert).orElse(null);
+        if (line != null && StringUtils.isNotBlank(line.icon())) {
+            return new ControlFace(line.icon(), null);
+        }
+        var scope = new TemplateScope(serial, index, true, baseLayer.effectiveButton(serial, profile, index), null, null, null);
+        if (line != null && StringUtils.isNotBlank(line.text())) {
+            return new ControlFace(null, NotificationTemplateNamespace.with(showing.get().vars(), () -> faceText(line.text(), scope)));
+        }
+        var setting = outputSetting(serial, profile, index);
+        if (setting != null && StringUtils.isNotBlank(setting.getIcon())) {
+            return new ControlFace(setting.getIcon(), null);
+        }
+        return setting == null || StringUtils.isBlank(setting.getText()) ? null : new ControlFace(null, faceText(setting.getText(), scope));
+    }
+
+    /** A button has one line. */
+    private String faceText(String template, TemplateScope scope) {
+        return StringUtils.normalizeSpace(render(template, scope));
+    }
+
     /** Whether a light's list has its own say in when it follows its action. */
     private boolean hasList(String serial, int index) {
         return alerts != null && alerts.isResolvable() && alerts.get().hasList(serial, index);
@@ -832,6 +857,7 @@ public class FeedbackService {
         return switch (output.kind()) {
             case light -> light(serial, profile, output.index()).name();
             case text -> text(out, serial, profile, output);
+            case face -> Optional.ofNullable(face(serial, profile, output.index())).map(ControlFace::toString).orElse(null);
             case level -> notification(serial, output.index()).map(s -> s.alert().level()).isPresent()
                     ? percent(levelValue(serial, profile, output.index(), notification(serial, output.index()).get().alert().level())) : switch (levelSource(setting)) {
                 case actions -> output.controlKind() == ControlKind.fader && position(serial, profile, output.index(), false) != null && atZero(serial, profile, output.index())
@@ -926,6 +952,7 @@ public class FeedbackService {
         }
         var setting = outputSetting(serial, profile, index);
         return switch (output.kind()) {
+            case face -> setting != null && (StringUtils.isNotBlank(setting.getIcon()) || StringUtils.isNotBlank(setting.getText())) ? "its icon or text" : "what its template gives it";
             case light -> {
                 var commands = baseLayer.effectiveButton(serial, profile, index);
                 if (setting != null && StringUtils.isNotBlank(setting.getCondition())) {

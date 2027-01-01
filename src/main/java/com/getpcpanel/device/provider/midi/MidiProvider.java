@@ -30,6 +30,7 @@ import com.getpcpanel.device.descriptor.DeviceDescriptor;
 import com.getpcpanel.device.descriptor.DiscoveryMode;
 import com.getpcpanel.device.feedback.ControlPositionEvent;
 import com.getpcpanel.device.feedback.FeedbackOutputs;
+import com.getpcpanel.device.feedback.ControlFace;
 import com.getpcpanel.device.feedback.OutputLevelsChangedEvent;
 import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.feedback.DeviceOnScreenEvent;
@@ -1215,6 +1216,8 @@ public class MidiProvider implements DeviceProvider {
         private final Map<String, Long> levelSentAt = new HashMap<>();
         /** What each meter shows, by control id. */
         private final Map<String, Integer> meters = new HashMap<>();
+        /** What buttons have on them in place of what the template gives them, by control id. */
+        private final Map<String, ControlFace> faces = new HashMap<>();
         private final Map<String, SteadyLight> steady = new HashMap<>();
         private final MeterScan meterScan = new MeterScan(this::transmit, meterScanRunner);
         private long meterFiredAt = Long.MIN_VALUE / 2;
@@ -1240,11 +1243,15 @@ public class MidiProvider implements DeviceProvider {
         @Nullable
         public synchronized Object shown(int index, Kind kind) {
             var control = controlAt(index);
+            if (kind == Kind.face) {
+                return control == null ? null : faces.get(control.id());
+            }
             var value = control == null ? null : (kind == Kind.meter ? meters : shown).get(control.id());
             var right = switch (kind) {
                 case level, meter -> value instanceof Integer;
                 case light -> value instanceof MidiTemplateCodec.LightState;
                 case text -> value instanceof String;
+                case face -> false;
             };
             return right ? value : null;
         }
@@ -1264,6 +1271,9 @@ public class MidiProvider implements DeviceProvider {
                     }
                     if (MidiTemplateCodec.showsLight(control)) {
                         list.add(new Output(idx, control.id(), control.kind(), Kind.light, 0, rect, true));
+                    }
+                    if (virtual && (control.kind() == MidiTemplate.ControlKind.button || control.kind() == MidiTemplate.ControlKind.pad)) {
+                        list.add(new Output(idx, control.id(), control.kind(), Kind.face, 0, rect, true));
                     }
                     if (MidiTemplateCodec.showsMeter(control)) {
                         list.add(new Output(idx, control.id(), control.kind(), Kind.meter, 0, rect, true));
@@ -1462,6 +1472,31 @@ public class MidiProvider implements DeviceProvider {
         }
 
         @Override
+        public synchronized void writeFace(int index, @Nullable ControlFace face) {
+            var control = controlAt(index);
+            if (control == null || Objects.equals(faces.get(control.id()), face)) {
+                return;
+            }
+            if (face == null) {
+                faces.remove(control.id());
+            } else {
+                faces.put(control.id(), face);
+            }
+            fireShown();
+        }
+
+        private Map<Integer, ControlFace> shownFaces() {
+            var result = new HashMap<Integer, ControlFace>();
+            faces.forEach((id, face) -> {
+                var idx = templateIndex.get(id);
+                if (idx != null) {
+                    result.put(idx, face);
+                }
+            });
+            return result;
+        }
+
+        @Override
         public synchronized void blank() {
             letGo(Set.copyOf(visual));
             for (var output : outputs()) {
@@ -1469,7 +1504,7 @@ public class MidiProvider implements DeviceProvider {
                     case light -> writeLight(output.index(), MidiTemplateCodec.LightState.off);
                     case text -> writeText(output.index(), "");
                     case meter -> showMeter(output.index(), 0);
-                    case level -> {
+                    case level, face -> {
                     }
                 }
             }
@@ -1621,7 +1656,7 @@ public class MidiProvider implements DeviceProvider {
 
         @Override
         public synchronized OutputLevelsChangedEvent shown() {
-            return new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights(), shownTexts());
+            return new OutputLevelsChangedEvent(deviceId, shownLevels(), shownLights(), shownTexts(), shownFaces());
         }
 
         @Override

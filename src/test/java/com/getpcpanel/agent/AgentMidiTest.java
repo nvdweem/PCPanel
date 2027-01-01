@@ -240,7 +240,7 @@ class AgentMidiTest {
 
     @Test
     void thePicturesHaveEveryIconTheTemplateEditorOffers() throws Exception {
-        var source = Files.readString(Path.of("src/main/webui/src/app/pages/template-builder/template-builder.component.ts"));
+        var source = Files.readString(Path.of("src/main/webui/src/app/features/template-builder/template-icons.ts"));
         var offered = java.util.regex.Pattern.compile("\\['([a-z0-9-]+)', '").matcher(source.split("const TEMPLATE_ICONS")[1].split("];")[0])
                                              .results().map(m -> m.group(1)).toList();
         assertFalse(offered.isEmpty());

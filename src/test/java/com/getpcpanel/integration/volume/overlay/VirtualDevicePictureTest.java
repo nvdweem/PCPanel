@@ -114,6 +114,21 @@ class VirtualDevicePictureTest {
     }
 
     @Test
+    void anotherIconOnAButtonIsDrawnThere() {
+        var template = xTouch();
+        var sut = picture(template, false, 1);
+        var look = look(template, 1, false);
+        sut.show("normal", look);
+        var shows = look.shows();
+        var faces = new Look(look.used(), look.lit(), look.levels(), look.accent(), false,
+                new Shows(shows.outputs(), shows.texts(), shows.turns(), shows.held(), Map.of("play", new com.getpcpanel.device.feedback.ControlFace("pause", null))));
+        var rows = sut.show("normal", faces);
+        assertNotNull(rows);
+        assertTrue(rows.count() < sut.height() / 3, rows.toString());
+        assertNull(sut.show("normal", faces));
+    }
+
+    @Test
     void aPlaceOnItIsTheControlDrawnThereTheStripOrTheCross() {
         var template = xTouch();
         var sut = picture(template, false, 1);

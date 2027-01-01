@@ -320,6 +320,36 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void whatIsOnAButtonFollowsTheLineThatCountsAndElseItsSetting() {
+        service.refresh();
+        assertNull(outputs.faces.get(PLAY), "as its template has it");
+
+        var setting = new OutputSetting();
+        setting.setText("Mute\n{{ x }}");
+        profile.getOutputData().put(PLAY, setting);
+        service.refresh();
+        assertEquals(new ControlFace(null, "Mute {{ x }}"), outputs.faces.get(PLAY), "one line");
+
+        setting.setIcon("volume");
+        service.refresh();
+        assertEquals(new ControlFace("volume", null), outputs.faces.get(PLAY));
+
+        shows(PLAY, condition(AlertEffect.STEADY));
+        service.refresh();
+        assertEquals(new ControlFace("volume", null), outputs.faces.get(PLAY), "a line without one leaves it");
+
+        shows(PLAY, condition(AlertEffect.STEADY).toBuilder().icon("volume-x").build());
+        service.refresh();
+        assertEquals(new ControlFace("volume-x", null), outputs.faces.get(PLAY));
+        assertEquals(LightState.on, outputs.lights.get(PLAY));
+        assertEquals("icon volume-x", service.explain(SERIAL, profile, PLAY).getLast().now());
+
+        shows(PLAY, condition(AlertEffect.STEADY).toBuilder().text("Muted").build());
+        service.refresh();
+        assertEquals(new ControlFace(null, "Muted"), outputs.faces.get(PLAY));
+    }
+
+    @Test
     void theLineThatCountsDecidesTheLight() {
         profile.setButtonData(PLAY, commands(new StateCommand(true)));
         shows(PLAY, condition(AlertEffect.BLINK));
@@ -673,6 +703,7 @@ class FeedbackServiceTest {
         public List<Output> outputs() {
             return List.of(new Output(FADER, "fader", ControlKind.fader, Kind.level),
                     new Output(PLAY, "play", ControlKind.button, Kind.light),
+                    new Output(PLAY, "play", ControlKind.button, Kind.face),
                     new Output(STRIP, "strip", ControlKind.display, Kind.text),
                     new Output(TIME, "time", ControlKind.segmentDisplay, Kind.text),
                     new Output(ASSIGN, "assign", ControlKind.segmentDisplay, Kind.text, 2),
@@ -693,6 +724,8 @@ class FeedbackServiceTest {
         @Override public void seedLevel(int index, int value) { seeds.put(index, value); }
         @Override public void writeLight(int index, LightState state) { lights.put(index, state); }
         @Override public void writeText(int index, String text) { texts.put(index, text); }
+        final Map<Integer, ControlFace> faces = new java.util.HashMap<>();
+        @Override public void writeFace(int index, @Nullable ControlFace face) { faces.put(index, face); }
         @Override public void blank() { blanks++; }
     }
 

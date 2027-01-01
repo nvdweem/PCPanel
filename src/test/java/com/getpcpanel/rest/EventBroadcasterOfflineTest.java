@@ -71,9 +71,11 @@ class EventBroadcasterOfflineTest {
     @Test
     void whatADisplayShowsReachesTheUi() {
         sut.onOutputLevels(new com.getpcpanel.device.feedback.OutputLevelsChangedEvent("desk", java.util.Map.of(), java.util.Map.of(),
-                java.util.Map.of(5, new com.getpcpanel.device.feedback.ShownText(List.of("Discord"), List.of()))));
+                java.util.Map.of(5, new com.getpcpanel.device.feedback.ShownText(List.of("Discord"), List.of())),
+                java.util.Map.of(6, new com.getpcpanel.device.feedback.ControlFace("volume-x", null))));
 
         assertTrue(sent.getFirst().contains("\"5\":{\"lines\":[\"Discord\"]"), sent.toString());
+        assertTrue(sent.getFirst().contains("\"faces\":{\"6\":{\"icon\":\"volume-x\""), sent.toString());
     }
 
     /** A rename tells of the bank renamed, which need not be the one the device runs. */

@@ -52,6 +52,8 @@ interface ItemVM {
   leds: RingLed[];
   icon: IconName | null;
   hideLabel: boolean;
+  /** The name on it: its label, or the text it shows. */
+  print: string;
   /** The control's own color, as it looks unlit; null draws it in the app's gray. */
   buttonColor: string | null;
   /** The color its light shows when lit; null lights it in the accent color. */
@@ -267,7 +269,7 @@ function ringLayout(count: number): RingLed[] {
                   } @else if (it.icon) {
                     <pc-icon class="pad-icon" [name]="it.icon" [size]="iconSize(it)" [strokeWidth]="2"></pc-icon>
                   } @else if (showLabels() && it.height >= 12) {
-                    <span class="pad-label" [style.font-size.px]="labelSize(it)">{{ it.label }}</span>
+                    <span class="pad-label" [style.font-size.px]="labelSize(it)">{{ it.print }}</span>
                   }
                 }
               }
@@ -598,8 +600,11 @@ export class TemplateDeviceComponent {
       const clickKind = clickKindOf(it.kind);
       const colors = screenColors(it);
       const place = it.kind === 'fader' ? uprightFader(it) : { ...it, rotation: it.rotation ?? 0 };
+      const face = s?.outputFaces?.[it.index];
+      const icon = face ? face.icon : it.icon;
       return {
-        id: it.controlId, kind: it.kind, index: it.index, label: it.label, ring: this.rings().has(it.index), icon: isIconName(it.icon) ? it.icon : null, hideLabel: !!it.hideLabel,
+        id: it.controlId, kind: it.kind, index: it.index, label: it.label, ring: this.rings().has(it.index), icon: isIconName(icon) ? icon : null,
+        hideLabel: !face && !!it.hideLabel, print: face?.text ?? it.label,
         buttonColor: hexOrNull(it.buttonColor), lightColor: hexOrNull(it.lightColor), lit: lightState(lights?.[it.index]),
         left: place.x * scale, top: place.y * scale, width: place.w * scale, height: place.h * scale, rotation: place.rotation,
         pct: analogPct(at(it.index)),
@@ -731,7 +736,7 @@ export class TemplateDeviceComponent {
    * and the button's border.
    */
   labelSize(it: ItemVM): number {
-    const chars = Math.max(it.label?.length ?? 1, 1);
+    const chars = Math.max(it.print.length, 1);
     return Math.max(6, Math.min(12, it.height * 0.5, (it.width - 8) / (chars * 0.66)));
   }
 

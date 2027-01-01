@@ -34,6 +34,7 @@ import com.getpcpanel.commands.command.DeviceAction;
 import com.getpcpanel.commands.curve.CurveService;
 import com.getpcpanel.commands.curve.Curves;
 import com.getpcpanel.commands.meta.CommandKind;
+import com.getpcpanel.device.provider.midi.template.TemplatePicture;
 import com.getpcpanel.device.rest.DeviceResource;
 import com.getpcpanel.profile.Profile;
 import com.getpcpanel.profile.ProfileBanks;
@@ -543,6 +544,10 @@ public class AgentEditor {
             must(place.descriptor().layout() != null, "This device's lights are set with set_lighting");
             var now = place.profile().getOutputData().get(index);
             var merged = patched(now == null ? new OutputSetting() : now, patch, OutputSetting.class);
+            if (patch.hasNonNull("icon")) {
+                must(AgentConditions.hasFace(place, index), "icon is for a button of a virtual device");
+                must(TemplatePicture.hasIcon(merged.getIcon()), "There is no icon '" + merged.getIcon() + "'; it can be " + String.join(", ", TemplatePicture.icons()));
+            }
             if (patch.has("condition")) {
                 var condition = merged.getCondition();
                 merged.setCondition(null);
