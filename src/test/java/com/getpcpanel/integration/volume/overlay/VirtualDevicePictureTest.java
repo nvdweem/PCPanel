@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,11 +24,13 @@ import org.junit.jupiter.api.io.TempDir;
 import com.getpcpanel.device.feedback.ShownText;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate;
 import com.getpcpanel.device.provider.midi.template.MidiTemplate.ControlKind;
+import com.getpcpanel.device.provider.midi.template.MidiTemplateCodec;
 import com.getpcpanel.device.provider.midi.template.MidiTemplateRegistry;
 import com.getpcpanel.device.provider.midi.template.TemplatePicture;
 import com.getpcpanel.device.provider.midi.template.TemplatePicture.Case;
 import com.getpcpanel.device.provider.midi.template.TemplatePicture.Look;
 import com.getpcpanel.device.provider.midi.template.TemplatePicture.Shows;
+import com.getpcpanel.device.provider.midi.virtual.VirtualTemplate;
 import com.getpcpanel.profile.Save;
 import com.getpcpanel.integration.volume.overlay.OverlayTheme;
 import com.getpcpanel.util.image.PngEncoder;
@@ -223,5 +226,24 @@ class VirtualDevicePictureTest {
             Files.write(out.resolve(light ? "light.png" : "dark.png"), PngEncoder.encode(image));
             assertEquals(0xFF, sut.pixels()[sut.width() * (sut.height() / 2) + sut.width() / 2] >>> 24);
         }
+    }
+
+    /** The picture of the website and the release notes, {@code target/virtual-device/desk-mixer.png}: make it anew from this when the template changes. */
+    @Test
+    void theDeskMixerInUse() throws IOException {
+        var template = VirtualTemplate.of(new MidiTemplateRegistry("midi-templates", folder).find("desk-mixer").orElseThrow());
+        var codec = new MidiTemplateCodec(template);
+        var texts = Map.of("display1", codec.shownText("display1", "Music\n62%"), "display2", codec.shownText("display2", "Chat\n80%"),
+                "display3", codec.shownText("display3", "Game\n45%"), "display4", codec.shownText("display4", "Browser\n70%"),
+                "clock", codec.shownText("clock", "22:23:42"));
+        var levels = Map.of("fader1", 0.62, "fader2", 0.8, "fader3", 0.45, "fader4", 0.7, "volume", 0.55, "knob1", 0.75, "knob2", 0.5, "knob3", 0.35, "knob4", 0.9);
+        var rings = Map.of("knob1", 191, "knob2", 128, "knob3", 89, "knob4", 230);
+        var lit = Set.of("mute2", "play", "mic");
+        assertEquals(List.of(), Stream.of(texts.keySet(), levels.keySet(), rings.keySet(), lit).flatMap(Set::stream)
+                                      .filter(id -> template.controls().stream().noneMatch(control -> control.id().equals(id))).toList());
+        var sut = new VirtualDevicePicture(template.name(), template, colors(false), "Segoe UI", 1, 2, new OverlayPlace.Rect(0, 0, 3840, 2080));
+        sut.show("normal", new Look(Set.of(), lit, levels, 0xFFFFB020, false, new Shows(rings, texts, Map.of("jog", 0d), Set.of())));
+        var out = Files.createDirectories(Path.of("target", "virtual-device"));
+        Files.write(out.resolve("desk-mixer.png"), PngEncoder.encode(new ArgbImage(sut.width(), sut.height(), sut.pixels().clone())));
     }
 }
