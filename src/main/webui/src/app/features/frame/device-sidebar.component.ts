@@ -77,7 +77,7 @@ const SHORT_LABEL = 4;
                 <span class="tile-dot"><pc-status-dot [kind]="d.connected ? 'ok' : 'idle'" [size]="7"></pc-status-dot></span>
               </span>
             </button>
-            @if (isMidi(d)) { <pc-device-gear [device]="d" [anchor]="row" [showGear]="false"></pc-device-gear> }
+            @if (isMidi(d)) { <pc-device-gear class="dev-gear" [device]="d" [anchor]="row" [showGear]="false"></pc-device-gear> }
             </div>
           }
         </div>
