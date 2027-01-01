@@ -51,6 +51,8 @@ class Win32PointerWindow implements PointerWindow {
     private static final int WM_RBUTTONUP = 0x0205;
     private static final int WM_MOUSEWHEEL = 0x020A;
     private static final int WHEEL_DELTA = 120;
+    /** The left, right and middle mouse button. */
+    private static final int[] BUTTONS = { 0x01, 0x02, 0x04 };
 
     @Nullable private HWND window;
     private boolean visible;
@@ -59,6 +61,9 @@ class Win32PointerWindow implements PointerWindow {
     private boolean down;
     /** Part of a notch, from a wheel or touchpad that reports smaller steps. */
     private int wheel;
+    private boolean noticesOutside;
+    /** Whether a mouse button was down when it was last looked at. */
+    private boolean held;
 
     // What the window shows, kept so that only changed rows are written.
     @Nullable private HDC memory;
@@ -112,6 +117,7 @@ class Win32PointerWindow implements PointerWindow {
         var count = resized ? pixels.length : rows * place.width();
         bits.write((long) from * Integer.BYTES, pixels, from, count);
         at = place;
+        ShownPointerWindows.at(this, at);
 
         var blend = new BLENDFUNCTION();
         blend.SourceConstantAlpha = (byte) 0xFF;
@@ -123,12 +129,14 @@ class Win32PointerWindow implements PointerWindow {
         if (!visible) {
             User32.INSTANCE.ShowWindow(window, WinUser.SW_SHOWNA);
             visible = true;
+            pressed(); // what was pressed before counts for nothing
         }
     }
 
     @Override
     public void move(int x, int y) {
         at = new Rect(x, y, at.width(), at.height());
+        ShownPointerWindows.at(this, at);
         User32.INSTANCE.SetWindowPos(window, null, x, y, 0, 0, WinUser.SWP_NOSIZE | WinUser.SWP_NOZORDER | WinUser.SWP_NOACTIVATE);
     }
 
@@ -192,7 +200,32 @@ class Win32PointerWindow implements PointerWindow {
             down = false;
             inputs.add(new Input(Kind.lost, 0, 0));
         }
+        if (noticesOutside && visible && pressed()) {
+            var mouse = mouse();
+            if (mouse != null && !ShownPointerWindows.isAt(mouse.x(), mouse.y())) {
+                inputs.add(new Input(Kind.outside, mouse.x(), mouse.y()));
+            }
+        }
         return inputs;
+    }
+
+    @Override
+    public void noticeClicksOutside() {
+        noticesOutside = true;
+    }
+
+    /** Whether a mouse button went down since this was last asked, on any window. */
+    private boolean pressed() {
+        var now = false;
+        var since = false;
+        for (var button : BUTTONS) {
+            var state = User32.INSTANCE.GetAsyncKeyState(button);
+            now |= (state & 0x8000) != 0;
+            since |= (state & 1) != 0; // and up again already
+        }
+        var went = now && !held || since && !now && !held;
+        held = now;
+        return went;
     }
 
     private void read(MSG msg, List<Input> inputs) {
@@ -233,6 +266,7 @@ class Win32PointerWindow implements PointerWindow {
 
     @Override
     public void hide() {
+        ShownPointerWindows.gone(this);
         if (down) {
             down = false;
             user32("ReleaseCapture").invokeInt(new Object[0]);

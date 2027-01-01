@@ -53,7 +53,7 @@ import lombok.extern.log4j.Log4j2;
  * that have none right now, leaving out apps whose volume an integration such as Wave Link sets) in a {@link PickListOverlay},
  * and while it runs it holds two of the device's controls: the dial, whose turning moves the highlight
  * ({@link ChooseAppScroll}) instead of changing a volume, and the button that opened it, whose next press chooses the
- * highlighted app. A click in the list chooses too; its cross, opening another session or {@value #IDLE_TIMEOUT_S} s
+ * highlighted app. A click in the list chooses too; its cross, a click beside it, opening another session or {@value #IDLE_TIMEOUT_S} s
  * without input end it without a change. Where no list can be shown the session still runs, with the overlay naming the highlighted app.
  *
  * <p>A choice rewrites the dial's actions in its device's active profile ({@link ChooseAppAssignment}) and saves, one
@@ -65,7 +65,7 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ApplicationScoped
 public class ChooseAppService implements InputCapture {
-    static final long IDLE_TIMEOUT_S = 30;
+    static final long IDLE_TIMEOUT_S = 60;
     /** The size icons are given to the list in: sharp on a screen with two pixels to a unit. */
     private static final int ICON_SIZE = 44;
 

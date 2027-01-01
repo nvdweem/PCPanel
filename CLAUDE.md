@@ -1023,7 +1023,9 @@ the app's origin open in the default browser (`Links`). macOS has no backend, so
 **Choosing a dial's app (`integration/volume/choose/`, `overlay/PickListOverlay`):** the *Choose a dial's
 app* button action (`CommandVolumeChooseApp`, #197) opens a short list in the overlay's style, in the middle of the primary
 screen. `PickListOverlay` has the thread it lives on and one `PointerWindow` of its own (see *A virtual device on the screen*), so it
-takes the mouse and never the focus, nor the keyboard: a click chooses, the wheel moves the highlight, the cross closes it and its top drags it.
+takes the mouse and never the focus, nor the keyboard: a click chooses, the wheel moves the highlight, the cross or a click beside it closes it and its top drags it.
+A click beside it (`Kind.outside`) is one on none of PCPanel's own windows (`ShownPointerWindows`), so a virtual device on the screen can be used to choose. Windows, macOS and X11 are asked for the
+mouse buttons; Wayland tells no program of clicks on others, so there a see-through X11 window (`X11PictureWindow.cover`) takes that one click.
 `PickListPicture` draws it (colors of `OverlayColors.ofControls`, the overlay's font and corners) and keeps the highlighted row among
 those that fit. Where no such window can be shown, `ChooseAppService` names the highlighted app in the volume overlay instead. `PickListDesktopTest`
 (`-Dpcpanel.picklisttest=true`) uses the real list with the system's own mouse, where `VirtualDeviceDesktopTest` can run.

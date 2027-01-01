@@ -32,6 +32,8 @@ import lombok.extern.log4j.Log4j2;
 /**
  * An X11 window that takes the mouse, on Wayland through XWayland, as {@link X11OverlaySurface}. No window manager focuses it,
  * and a button that goes down on it keeps the mouse there until it is up.
+ *
+ * <p>Wayland tells no program of clicks on others, so to notice those a see-through window covers the screens there, which takes the click.
  */
 @Log4j2
 class X11PointerWindow implements PointerWindow {
@@ -49,6 +51,14 @@ class X11PointerWindow implements PointerWindow {
     private Rect at = new Rect(0, 0, 0, 0);
     private boolean visible;
     private boolean down;
+    private boolean noticesOutside;
+    /** On Wayland: what takes the clicks outside. */
+    @Nullable private X11PictureWindow cover;
+    /** What the cover leaves free. */
+    private List<Rect> left = List.of();
+    private volatile boolean covered;
+    /** Whether a mouse button was down when it was last looked at. */
+    private boolean held;
 
     @Override
     public boolean available() {
@@ -64,6 +74,7 @@ class X11PointerWindow implements PointerWindow {
             window = client.createPictureWindow("PCPanel");
             window.takePointer(true);
             window.onMouse(events::add);
+            cover = null;
             return true;
         } catch (X11Exception e) {
             if (client != null) {
@@ -99,7 +110,7 @@ class X11PointerWindow implements PointerWindow {
     @Override
     @Nullable
     public Point mouse() throws X11Exception, InterruptedException {
-        if (StringUtils.isBlank(System.getenv("WAYLAND_DISPLAY"))) {
+        if (!isWayland()) {
             var mouse = client.mouse();
             return new Point(mouse[0], mouse[1]);
         }
@@ -125,6 +136,12 @@ class X11PointerWindow implements PointerWindow {
 
     @Override
     public void show(int[] pixels, Rect place, int top, int rows) throws X11Exception {
+        ShownPointerWindows.at(this, place);
+        if (noticesOutside && !visible) {
+            held = client.mouse()[2] != 0;
+            left = List.of();
+            cover();
+        }
         if (!visible || place.width() != at.width() || place.height() != at.height()) {
             window.show(pixels, place.width(), place.height(), place.x(), place.y());
             visible = true;
@@ -137,7 +154,56 @@ class X11PointerWindow implements PointerWindow {
     @Override
     public void move(int x, int y) throws X11Exception {
         at = new Rect(x, y, at.width(), at.height());
+        ShownPointerWindows.at(this, at);
         window.move(x, y);
+    }
+
+    @Override
+    public void noticeClicksOutside() {
+        noticesOutside = true;
+    }
+
+    private static boolean isWayland() {
+        return StringUtils.isNotBlank(System.getenv("WAYLAND_DISPLAY"));
+    }
+
+    /** Covers all but PCPanel's own windows, wherever those are now. */
+    private void cover() throws X11Exception {
+        var places = ShownPointerWindows.places();
+        if (!isWayland() || places.equals(left)) {
+            return;
+        }
+        if (cover == null) {
+            cover = client.createPictureWindow("PCPanel");
+            cover.onMouse(event -> {
+                if (event.pressed() && event.button() <= RIGHT) {
+                    covered = true;
+                }
+            });
+        }
+        var monitors = client.monitors();
+        var x = monitors.stream().mapToInt(X11Monitor::x).min().orElse(0);
+        var y = monitors.stream().mapToInt(X11Monitor::y).min().orElse(0);
+        var right = monitors.stream().mapToInt(monitor -> monitor.x() + monitor.width()).max().orElse(0);
+        var bottom = monitors.stream().mapToInt(monitor -> monitor.y() + monitor.height()).max().orElse(0);
+        cover.cover(x, y, right - x, bottom - y, places.stream().map(place -> new int[] { place.x(), place.y(), place.width(), place.height() }).toList());
+        left = places;
+    }
+
+    private void noticeOutside(List<Input> inputs) throws X11Exception {
+        cover();
+        if (covered) {
+            covered = false;
+            inputs.add(new Input(Kind.outside, 0, 0));
+        }
+        if (!isWayland()) {
+            var mouse = client.mouse();
+            var now = mouse[2] != 0;
+            if (now && !held && !ShownPointerWindows.isAt(mouse[0], mouse[1])) {
+                inputs.add(new Input(Kind.outside, mouse[0], mouse[1]));
+            }
+            held = now;
+        }
     }
 
     @Override
@@ -150,6 +216,9 @@ class X11PointerWindow implements PointerWindow {
             throw new X11Exception("the connection to the X server is closed");
         }
         window.refresh();
+        if (noticesOutside && visible) {
+            noticeOutside(inputs);
+        }
         return inputs;
     }
 
@@ -188,10 +257,15 @@ class X11PointerWindow implements PointerWindow {
 
     @Override
     public void hide() throws X11Exception {
+        ShownPointerWindows.gone(this);
         down = false;
         visible = false;
+        covered = false;
         if (client != null && client.isOpen()) {
             window.hide();
+            if (cover != null) {
+                cover.hide();
+            }
         }
         events.clear();
     }

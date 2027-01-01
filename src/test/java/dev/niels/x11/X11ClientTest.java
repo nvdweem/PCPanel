@@ -254,6 +254,22 @@ class X11ClientTest {
     }
 
     @Test
+    void aCoverTakesTheMouseAroundItsHoles() throws X11Exception {
+        try (var client = connect()) {
+            var cover = client.createPictureWindow("PCPanel");
+            cover.cover(-100, 0, 500, 400, List.of(new int[] { 20, 30, 40, 50 }));
+            client.monitors(); // the server has had it all by now
+            var hole = server.shapeRequests().getLast();
+            assertEquals(3, hole.get(4), "taken out of it");
+            assertEquals(24, hole.limit());
+            assertEquals(120, hole.getShort(16), "measured from the window");
+            assertEquals(30, hole.getShort(18));
+            assertEquals(40, hole.getShort(20));
+            assertEquals(50, hole.getShort(22));
+        }
+    }
+
+    @Test
     void tellsAllTheMouseDoesOnTheWindow() throws IOException {
         try (var client = connect()) {
             var window = client.createPictureWindow("test");

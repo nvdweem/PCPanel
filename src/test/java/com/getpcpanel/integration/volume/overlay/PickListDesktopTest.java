@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 
@@ -10,7 +11,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import com.getpcpanel.integration.volume.overlay.PointerWindow.Point;
 
 /**
- * Uses the real window of a list with the system's own mouse: the wheel, a click on a row, its cross, and dragging it, and that the
+ * Uses the real window of a list with the system's own mouse: the wheel, a click on a row, its cross, a click beside it, and dragging it, and that the
  * program in front stays in front. It takes over the mouse, so it only runs with {@code -Dpcpanel.picklisttest=true}. The screenshots
  * stay in {@code target/pick-list-desktop}.
  */
@@ -94,5 +95,16 @@ class PickListDesktopTest extends DesktopWindowTest {
         Thread.sleep(300);
         shot("closed");
         assertEquals(front, mouse.front(), "closing leaves the focus");
+
+        open();
+        mouse.to(at.x() - 40, at.y() + 40);
+        Thread.sleep(200);
+        mouse.down();
+        Thread.sleep(80); // as long as a hand takes
+        mouse.up();
+        next("cancelled");
+        open();
+        Thread.sleep(500);
+        assertTrue(told.stream().noneMatch("cancelled"::equals), "the click before it opened counts for nothing");
     }
 }

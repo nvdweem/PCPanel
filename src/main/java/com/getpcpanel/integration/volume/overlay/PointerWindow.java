@@ -23,7 +23,9 @@ interface PointerWindow {
         /** The right button was clicked on the window. */
         menu,
         /** The button that was down belongs to something else now, so no {@link #up} comes. */
-        lost
+        lost,
+        /** A mouse button went down where no window like this of PCPanel is; only after {@link #noticeClicksOutside}. */
+        outside
     }
 
     /** What the mouse did, and where. {@code notches} is how far the wheel turned, up positive. */
@@ -71,6 +73,9 @@ interface PointerWindow {
      * @param rows   how many rows from there did
      */
     void show(int[] pixels, Rect at, int top, int rows) throws Exception;
+
+    /** From the next time it shows on, {@link #inputs} tells of clicks outside it too. */
+    void noticeClicksOutside();
 
     /** Puts the window elsewhere, with what it shows. */
     void move(int x, int y) throws Exception;

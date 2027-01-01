@@ -20,6 +20,7 @@ final class FakePointerWindow implements PointerWindow {
     volatile Point mouse = new Point(900, 500);
     volatile boolean available = true;
     volatile boolean fails;
+    volatile boolean noticesOutside;
     volatile Rect at;
 
     void does(Input input) {
@@ -54,6 +55,11 @@ final class FakePointerWindow implements PointerWindow {
         assertEquals(pixels.length, at.width() * at.height());
         this.at = at;
         told.add("shown");
+    }
+
+    @Override
+    public void noticeClicksOutside() {
+        noticesOutside = true;
     }
 
     @Override

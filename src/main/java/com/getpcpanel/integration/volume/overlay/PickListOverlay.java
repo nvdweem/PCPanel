@@ -151,6 +151,7 @@ public class PickListOverlay {
             try {
                 if (window == null) {
                     window = windows.get();
+                    window.noticeClicksOutside();
                 }
                 if (!window.available()) {
                     log.info("No way to show a list on this desktop");
@@ -235,6 +236,7 @@ public class PickListOverlay {
                     }
                     letGo();
                 }
+                case outside -> answer = listener::cancelled;
                 case lost -> letGo();
                 case scroll -> {
                     int from;

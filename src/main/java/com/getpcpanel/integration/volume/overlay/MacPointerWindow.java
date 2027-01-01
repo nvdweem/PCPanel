@@ -19,6 +19,7 @@ import javax.annotation.Nullable;
 
 import com.getpcpanel.integration.volume.overlay.OverlayPlace.Rect;
 import com.getpcpanel.util.tray.mac.MacMainThread;
+import com.sun.jna.Function;
 import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
@@ -42,6 +43,9 @@ class MacPointerWindow implements PointerWindow {
     private static final int MOVED = 5;
     private static final int LEFT_DRAGGED = 6;
     private static final int SCROLLED = 22;
+    /** The left, right and any other button going down, as Quartz counts them. */
+    private static final int[] PRESSES = { 1, 3, 25 };
+    private static final int SESSION = 0; // kCGEventSourceStateCombinedSessionState
     private static final long CONTROL_KEY = 1 << 18;
     /** How far fingers go on a trackpad for one notch of a wheel, in points. */
     private static final double POINTS_PER_NOTCH = 10;
@@ -55,6 +59,10 @@ class MacPointerWindow implements PointerWindow {
     // Set on the main thread, read by the window's.
     private volatile List<Monitor> monitors = List.of();
     private volatile float scale = 1;
+    // The window's thread only.
+    private boolean noticesOutside;
+    private boolean shown;
+    private long presses;
     // The main thread only.
     @Nullable private Pointer window;
     @Nullable private Pointer layer;
@@ -132,12 +140,30 @@ class MacPointerWindow implements PointerWindow {
 
     @Override
     public void show(int[] pixels, Rect place, int top, int rows) throws InterruptedException {
+        if (!shown) {
+            shown = true;
+            presses = presses(); // what was pressed before counts for nothing
+        }
         var image = MacOverlaySurface.image(pixels, place.width(), place.height());
         try {
             onMainThread(() -> show(image, place));
         } finally {
             call("CoreGraphics", "CGImageRelease", image);
         }
+    }
+
+    @Override
+    public void noticeClicksOutside() {
+        noticesOutside = true;
+    }
+
+    /** How often a mouse button went down, on any window. */
+    private static long presses() {
+        var result = 0L;
+        for (var kind : PRESSES) {
+            result += Integer.toUnsignedLong(Function.getFunction("CoreGraphics", "CGEventSourceCounterForEventType").invokeInt(new Object[] { SESSION, kind }));
+        }
+        return result;
     }
 
     private void show(Pointer image, Rect place) {
@@ -147,6 +173,7 @@ class MacPointerWindow implements PointerWindow {
         var appears = at.width() == 0;
         var resized = place.width() != at.width() || place.height() != at.height();
         at = place;
+        ShownPointerWindows.at(this, at);
         msg(cls("CATransaction"), "begin");
         msg(cls("CATransaction"), "setDisableActions:", (byte) 1); // or a new picture fades in over the previous one
         msg(layer, "setContentsScale:", (double) scale);
@@ -170,6 +197,7 @@ class MacPointerWindow implements PointerWindow {
     public void move(int x, int y) throws InterruptedException {
         onMainThread(() -> {
             at = new Rect(x, y, at.width(), at.height());
+            ShownPointerWindows.at(this, at);
             putInPlace();
         });
     }
@@ -274,11 +302,21 @@ class MacPointerWindow implements PointerWindow {
             inputs.add(first);
             events.drainTo(inputs);
         }
+        var now = noticesOutside ? presses() : presses;
+        if (now != presses) {
+            presses = now;
+            var mouse = mouse();
+            if (mouse != null && !ShownPointerWindows.isAt(mouse.x(), mouse.y())) {
+                inputs.add(new Input(Kind.outside, mouse.x(), mouse.y()));
+            }
+        }
         return inputs;
     }
 
     @Override
     public void hide() throws InterruptedException {
+        ShownPointerWindows.gone(this);
+        shown = false;
         MacMainThread.run(() -> {
             MacMainThread.stopTakingEvents(taker);
             down = false;

@@ -52,6 +52,11 @@ record ToldPointerWindow(PointerWindow window) implements PointerWindow {
     }
 
     @Override
+    public void noticeClicksOutside() {
+        window.noticeClicksOutside();
+    }
+
+    @Override
     public void move(int x, int y) throws Exception {
         window.move(x, y);
         tellPlace(x, y);

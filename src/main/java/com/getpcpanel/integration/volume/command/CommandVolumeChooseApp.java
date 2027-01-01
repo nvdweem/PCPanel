@@ -20,7 +20,7 @@ import lombok.ToString;
  * Button action that opens a short list of the apps with sound, to choose which app a dial controls: a click
  * chooses one, or turning the dial moves the highlight (without changing any volume) and pressing the button again
  * chooses it. The choice is written to the dial's App volume action, as if it had been set on the control page, so it
- * lasts. The cross of the list closes it without a change.
+ * lasts. The cross of the list or a click beside it closes it without a change.
  *
  * <p>A {@link DeviceAction}, so it knows the device; the button it belongs to is the running control.
  */

@@ -2,6 +2,7 @@ package dev.niels.x11;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -19,6 +20,7 @@ public final class X11PictureWindow {
     private static final int MOUSE = 0x4 | 0x8 | 0x10 | 0x20 | 0x40; // a press, a release, coming, leaving and moving
     private static final int LEFT_BUTTON_HELD = 0x100;
     private static final int SHAPE_INPUT = 2;
+    private static final int SHAPE_SUBTRACT = 3;
     private static final int PUT_IMAGE_HEADER = 24;
 
     private final X11Client client;
@@ -148,6 +150,29 @@ public final class X11PictureWindow {
         var request = X11Client.request(18, 0, 24 + X11Client.padded(bytes.length));
         request.putInt(id).putInt(property).putInt(31).putInt(8).putInt(bytes.length).put(bytes);
         client.send(request);
+    }
+
+    /**
+     * Shows nothing at this place, but takes the mouse there, except in the {@code holes}: {@code x}, {@code y}, width and height of each, on the whole
+     * screen. Where windows are see-through this catches clicks that are meant for windows of other programs.
+     */
+    public void cover(int x, int y, int width, int height, List<int[]> holes) throws X11Exception {
+        if (!shown) {
+            client.send(X11Client.request(12, 0, 32).putInt(id).putInt(0x1 | 0x2 | 0x4 | 0x8 | 0x40).putInt(x).putInt(y).putInt(width).putInt(height).putInt(0));
+        }
+        inputArea(width, height);
+        if (!holes.isEmpty()) {
+            var request = X11Client.request(shape, 1, 16 + 8 * holes.size()).put((byte) SHAPE_SUBTRACT).put((byte) SHAPE_INPUT).putShort((short) 0).putInt(id);
+            request.position(16);
+            for (var hole : holes) {
+                request.putShort((short) (hole[0] - x)).putShort((short) (hole[1] - y)).putShort((short) hole[2]).putShort((short) hole[3]);
+            }
+            client.send(request);
+        }
+        if (!shown) {
+            client.send(X11Client.request(8, 0, 8).putInt(id));
+            shown = true;
+        }
     }
 
     /** Shows {@code pixels} ({@code 0xAARRGGBB}, premultiplied, row by row) with its top left corner at {@code x}, {@code y}. */

@@ -3,6 +3,7 @@ package com.getpcpanel.integration.volume.overlay;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -135,6 +136,15 @@ class PickListOverlayTest {
         mouse(Kind.down, x, y);
         mouse(Kind.up, x, y);
         assertEquals("one cancelled", next(told));
+    }
+
+    @Test
+    void aClickBesideItClosesIt() throws Exception {
+        open();
+        assertTrue(screen.noticesOutside);
+        mouse(Kind.outside, 5, 5);
+        assertEquals("one cancelled", next(told));
+        assertEquals("hidden", next(screen.told));
     }
 
     @Test
