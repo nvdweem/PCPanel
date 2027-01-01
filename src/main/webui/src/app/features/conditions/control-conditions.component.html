@@ -150,7 +150,7 @@
             <pc-select [block]="true" [options]="otherwiseOptions" [value]="otherwiseFixed()" (valueChange)="setLights(whileLight(), $any($event))"></pc-select>
           </div>
           @if (face()) {
-            <pc-shows-face [label]="'On the button while ' + followed().subject + ' is ' + followed().state" fallback="As otherwise" [value]="whileFace()" [context]="faceContext()"
+            <pc-shows-face [label]="'On the button while ' + followed().state" fallback="As otherwise" [value]="whileFace()" [context]="faceContext()"
                            (valueChange)="setWhileFace($event)"></pc-shows-face>
             <pc-shows-face label="Otherwise" fallback="As in the template" [value]="otherwiseFace()" [context]="faceContext()" (valueChange)="setFace($event)"></pc-shows-face>
           }

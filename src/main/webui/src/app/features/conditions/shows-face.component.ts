@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { SelectComponent, SelectOption } from '../../ui';
 import { TemplateContext } from '../../services/template.service';
 import { TEMPLATE_ICONS } from '../template-builder/template-icons';
@@ -36,9 +36,10 @@ export class ShowsFaceComponent {
   readonly valueChange = output<ShownFace>();
 
   readonly textChoice = TEXT;
-  /** Text was chosen and nothing is typed yet, which says nothing to save. */
-  private readonly writing = linkedSignal<string | undefined, boolean>({ source: () => this.value().icon, computation: () => false });
-  readonly choice = computed(() => this.value().icon || (this.value().text?.trim() || this.writing() ? TEXT : ''));
+  /** The control Text was chosen for; until something is typed there is nothing to save. */
+  private readonly writing = signal<string | null>(null);
+  private readonly control = computed(() => `${this.context()?.serial}|${this.context()?.control}`);
+  readonly choice = computed(() => this.value().icon || (this.value().text?.trim() || this.writing() === this.control() ? TEXT : ''));
   readonly options = computed<SelectOption<string>[]>(() => [
     { value: '', label: this.fallback(), tag: 'DEFAULT' },
     { value: TEXT, label: 'Text', glyph: 'letters' },
@@ -46,13 +47,12 @@ export class ShowsFaceComponent {
   ]);
 
   choose(choice: string): void {
-    this.writing.set(choice === TEXT);
+    this.writing.set(choice === TEXT ? this.control() : null);
     this.valueChange.emit(choice === TEXT || !choice ? {} : { icon: choice });
-    if (choice === TEXT) this.writing.set(true);
   }
 
   setText(text: string): void {
-    this.writing.set(true);
+    this.writing.set(this.control());
     this.valueChange.emit({ text: text.trim() ? text : undefined });
   }
 }
