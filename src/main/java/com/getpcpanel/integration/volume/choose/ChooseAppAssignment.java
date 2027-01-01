@@ -26,7 +26,7 @@ import com.getpcpanel.integration.volume.platform.AudioApp;
  * What choosing does to a dial's actions, the same edit a user could make on the control page.
  *
  * <p>In {@link ChooseAppMode#replace} the chosen target takes the place of the dial's first <em>choosable</em> action
- * (an App volume action, or a level action of an integration the picker can list), keeping its range settings, and the
+ * (an App volume action, or a level action of an integration the list can offer), keeping its range settings, and the
  * dial's other choosable actions go; its other actions stay. In {@link ChooseAppMode#add} an app joins the apps of the
  * dial's App volume action and an integration target gets an action of its own; either leaves the dial when it was
  * on it already.

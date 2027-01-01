@@ -134,7 +134,7 @@ class Win32PointerWindow implements PointerWindow {
 
     private static HWND createWindow() {
         var exStyle = WinUser.WS_EX_LAYERED | User32.WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-        var created = User32.INSTANCE.CreateWindowEx(exStyle, "STATIC", "PCPanel virtual device", WinUser.WS_POPUP | SS_NOTIFY, 0, 0, 1, 1, null, null,
+        var created = User32.INSTANCE.CreateWindowEx(exStyle, "STATIC", "PCPanel", WinUser.WS_POPUP | SS_NOTIFY, 0, 0, 1, 1, null, null,
                 Kernel32.INSTANCE.GetModuleHandle(null), null);
         if (created == null) {
             throw failure("CreateWindowEx");

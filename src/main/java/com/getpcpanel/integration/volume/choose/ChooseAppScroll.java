@@ -1,8 +1,8 @@
 package com.getpcpanel.integration.volume.choose;
 
 /**
- * Which row of the app picker a knob points at. Where the highlight starts depends on where the knob stands when the
- * picker opens: in the bottom 10 % of its range on the first row, in the top 10 % on the last, anywhere else on the
+ * Which row of the list of apps a knob points at. Where the highlight starts depends on where the knob stands when the
+ * list opens: in the bottom 10 % of its range on the first row, in the top 10 % on the last, anywhere else on the
  * app the dial already controls. From there every {@code step} of a turn moves one row (turning up moves down the
  * list), and each knob position stays tied to its row, so turning back returns to where the highlight was. When the rows
  * on one side do not fit in the knob's remaining travel at that step, that side's step shrinks so the last row is still

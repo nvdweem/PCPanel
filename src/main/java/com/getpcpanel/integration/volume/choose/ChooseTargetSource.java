@@ -7,7 +7,7 @@ import javax.annotation.Nullable;
 import com.getpcpanel.commands.command.Command;
 
 /**
- * An integration whose levels the choose-app picker offers besides the apps, when the action's
+ * An integration whose levels the choose-app list offers besides the apps, when the action's
  * <em>Include other integrations</em> is on. Each integration lists its own; one that is not connected lists none.
  */
 public interface ChooseTargetSource {

@@ -1,6 +1,5 @@
 package com.getpcpanel.integration.volume.choose;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,13 +24,11 @@ import com.getpcpanel.integration.volume.EverythingElse;
 import com.getpcpanel.integration.volume.IFocusRedirector;
 import com.getpcpanel.integration.volume.command.ChooseAppMode;
 import com.getpcpanel.integration.volume.command.FocusAppMode;
+import com.getpcpanel.integration.volume.overlay.PickListOverlay;
+import com.getpcpanel.integration.volume.overlay.PickListOverlay.PickList;
 import com.getpcpanel.integration.volume.platform.AppRef;
 import com.getpcpanel.integration.volume.platform.AudioApp;
 import com.getpcpanel.integration.volume.platform.ISndCtrl;
-import com.getpcpanel.picker.PickerListener;
-import com.getpcpanel.picker.PickerModel;
-import com.getpcpanel.picker.PickerTrace;
-import com.getpcpanel.picker.PickerWindowService;
 import com.getpcpanel.profile.BaseLayerService;
 import com.getpcpanel.profile.SaveService;
 import com.getpcpanel.rest.EventBroadcaster.AssignmentChangedEvent;
@@ -53,12 +50,11 @@ import lombok.extern.log4j.Log4j2;
  * Choosing the app a dial controls from the panel ({@link com.getpcpanel.integration.volume.command.CommandVolumeChooseApp}).
  *
  * <p>One choosing session runs at a time. It lists the apps with sound (playing ones first, then the dial's own apps
- * that have none right now, leaving out apps whose volume an integration such as Wave Link sets) in a picker window,
+ * that have none right now, leaving out apps whose volume an integration such as Wave Link sets) in a {@link PickListOverlay},
  * and while it runs it holds two of the device's controls: the dial, whose turning moves the highlight
  * ({@link ChooseAppScroll}) instead of changing a volume, and the button that opened it, whose next press chooses the
- * highlighted app. A click in the window chooses too; Esc, Cancel, going to another window, opening another session or
- * {@value #IDLE_TIMEOUT_S} s without input end it without a change. Where no window can be shown the
- * session still runs, with the overlay naming the highlighted app.
+ * highlighted app. A click in the list chooses too; its cross, opening another session or {@value #IDLE_TIMEOUT_S} s
+ * without input end it without a change. Where no list can be shown the session still runs, with the overlay naming the highlighted app.
  *
  * <p>A choice rewrites the dial's actions in its device's active profile ({@link ChooseAppAssignment}) and saves, one
  * undoable step like an edit on the control page. With the action's <em>pickup</em> on, the dial then leaves the app's
@@ -69,15 +65,15 @@ import lombok.extern.log4j.Log4j2;
 @Log4j2
 @ApplicationScoped
 public class ChooseAppService implements InputCapture {
-    static final long IDLE_TIMEOUT_S = 60;
-    /** The size icons are sent to the window at: the picker's 20-pixel icons at up to 160 % scaling. */
-    private static final int ICON_SIZE = 32;
+    static final long IDLE_TIMEOUT_S = 30;
+    /** The size icons are given to the list in: sharp on a screen with two pixels to a unit. */
+    private static final int ICON_SIZE = 44;
 
     @Inject ISndCtrl sndCtrl;
     @Inject DeviceHolder devices;
     @Inject SaveService save;
     @Inject BaseLayerService baseLayer;
-    @Inject PickerWindowService windows;
+    @Inject PickListOverlay lists;
     @Inject SoftTakeover takeover;
     @Inject Debouncer debouncer;
     @Inject Event<Object> eventBus;
@@ -102,7 +98,7 @@ public class ChooseAppService implements InputCapture {
     }
 
     /**
-     * Opens the picker for {@code control} on device {@code serial}, run by {@code button}; when that button already
+     * Opens the list for {@code control} on device {@code serial}, run by {@code button}; when that button already
      * has a session open, chooses its highlighted app instead.
      */
     public void open(String serial, int button, int control, Options options) {
@@ -136,14 +132,14 @@ public class ChooseAppService implements InputCapture {
             return;
         }
         var current = -1;
-        var items = new ArrayList<PickerModel.Item>();
+        var items = new ArrayList<PickListOverlay.Row>();
         for (var i = 0; i < targets.size(); i++) {
             var target = targets.get(i);
             var mine = ChooseAppAssignment.assigned(dial, target);
             if (mine && current < 0) {
                 current = i;
             }
-            items.add(new PickerModel.Item(target.label(), target.detail(), mine));
+            items.add(new PickListOverlay.Row(target.label(), target.detail(), mine));
         }
         var scroll = sendsSteps(device, control)
                 ? ChooseAppScroll.stepping(targets.size(), current, options.stepsPerRow())
@@ -154,27 +150,17 @@ public class ChooseAppService implements InputCapture {
         }
         touch(created);
         var verb = mode == ChooseAppMode.add ? "Add or remove an app on " : "Choose the app for ";
-        var model = new PickerModel(verb + spec.label(), hint(spec, control == button), items, scroll.index());
-        try {
-            var window = windows.open(model, created);
-            synchronized (this) {
-                if (session == created) {
-                    created.window = window;
-                    // The dial may have moved the highlight while the window started; it shows the row it opened on.
-                    if (created.scroll.index() != model.highlight()) {
-                        window.highlight(created.scroll.index());
-                    }
-                }
-            }
-            if (created.window == window) {
-                AppThreads.named("Picker icons", true, () -> sendIcons(created, window)).start();
+        var content = new PickListOverlay.Content(verb + spec.label(), hint(spec, control == button), items, scroll.index());
+        PickList list;
+        synchronized (this) { // so that what the mouse does in it waits until it is known here
+            if (session != created) {
                 return;
             }
-            window.close(); // ended while it opened
-        } catch (IOException | RuntimeException e) {
-            log.warn("No picker window; the overlay shows the highlighted app instead", e);
-            created.windowUnavailable();
+            list = lists.open(content, created);
+            created.list = list;
+            list.highlight(created.scroll.index()); // the dial may have moved meanwhile
         }
+        AppThreads.named("List icons", true, () -> sendIcons(created, list)).start();
     }
 
     /**
@@ -195,21 +181,18 @@ public class ChooseAppService implements InputCapture {
     }
 
     /**
-     * Sends each row's icon to the open window, once it shows: finding them can take a moment per app, which the
-     * window does not wait for. Stops when the session ends.
+     * Gives the open list each row's icon: finding them can take a moment per app, which the list does not wait for. Stops when the session ends.
      */
-    private void sendIcons(Session open, PickerWindowService.Picker window) {
+    private void sendIcons(Session open, PickList list) {
         for (var row = 0; row < open.targets.size(); row++) {
             synchronized (this) {
                 if (session != open) {
                     return;
                 }
             }
-            var started = System.nanoTime();
             var icon = iconOf(open.targets.get(row));
-            PickerTrace.event("app: icon of row " + row + (icon == null ? " none" : "") + " found in " + PickerTrace.since(started));
             if (icon != null) {
-                window.icon(row, icon.scaledToFit(ICON_SIZE));
+                list.icon(row, icon.scaledToFit(ICON_SIZE));
             }
         }
     }
@@ -278,8 +261,8 @@ public class ChooseAppService implements InputCapture {
 
     private static String hint(AnalogInputSpec spec, boolean ownDial) {
         return ownDial
-                ? "Turn the dial to move, press it to choose. Esc cancels."
-                : "Turn " + spec.label() + " to move, press the button again to choose. Esc cancels.";
+                ? "Turn the dial to move, press it to choose."
+                : "Turn " + spec.label() + " to move, press the button again to choose.";
     }
 
     @Override
@@ -293,7 +276,6 @@ public class ChooseAppService implements InputCapture {
             }
             moved = ticks == null ? current.scroll.move(value) : current.scroll.step(ticks);
         }
-        PickerTrace.event("app: dial reading " + value + (ticks == null ? "" : ", steps " + ticks) + " -> row " + current.scroll.index() + (moved ? " (moved)" : ""));
         touch(current);
         if (moved) {
             current.showHighlight();
@@ -329,7 +311,7 @@ public class ChooseAppService implements InputCapture {
             session = null;
         }
         debouncer.cancel(timeoutKey);
-        chosen.closeWindow();
+        chosen.closeList();
         if (index < 0 || index >= chosen.targets.size()) {
             return;
         }
@@ -378,7 +360,7 @@ public class ChooseAppService implements InputCapture {
 
     /**
      * Puts the app in front on dial {@code control} of device {@code serial}, or takes it off, as {@code mode} says: the
-     * same change as choosing it in the picker. An app whose volume an integration sets (one in a Wave Link channel)
+     * same change as choosing it in the list. An app whose volume an integration sets (one in a Wave Link channel)
      * stands for that level.
      */
     public void putFocusedApp(String serial, int button, int control, FocusAppMode mode) {
@@ -452,7 +434,7 @@ public class ChooseAppService implements InputCapture {
             session = null;
         }
         debouncer.cancel(timeoutKey);
-        ended.closeWindow();
+        ended.closeList();
     }
 
     private void touch(Session active) {
@@ -492,16 +474,16 @@ public class ChooseAppService implements InputCapture {
     private record ButtonKey(String serial, int button) {
     }
 
-    /** One open picker: what it lists, where its highlight is, and its window. */
-    private final class Session implements PickerListener {
+    /** One choice being made: what is listed, where the highlight is, and the list on the screen. */
+    private final class Session implements PickListOverlay.Listener {
         private final String serial;
         private final int button;
         private final int control;
         private final Options options;
         private final List<ChooseTarget> targets;
         private final ChooseAppScroll scroll;
-        private volatile @Nullable PickerWindowService.Picker window;
-        private volatile boolean windowless;
+        private volatile @Nullable PickList list;
+        private volatile boolean unseen;
 
         Session(String serial, int button, int control, Options options, List<ChooseTarget> targets, ChooseAppScroll scroll) {
             this.serial = serial;
@@ -514,26 +496,20 @@ public class ChooseAppService implements InputCapture {
 
         void showHighlight() {
             var index = scroll.index();
-            var open = window;
+            var open = list;
             if (open != null) {
                 open.highlight(index);
-            } else if (windowless && index >= 0 && index < targets.size()) {
+            } else if (unseen && index >= 0 && index < targets.size()) {
                 feedback(serial, button, targets.get(index).label());
             }
         }
 
-        void closeWindow() {
-            var open = window;
-            window = null;
+        void closeList() {
+            var open = list;
+            list = null;
             if (open != null) {
                 open.close();
             }
-        }
-
-        void windowUnavailable() {
-            window = null;
-            windowless = true;
-            showHighlight();
         }
 
         @Override
@@ -565,8 +541,10 @@ public class ChooseAppService implements InputCapture {
                     return;
                 }
             }
-            log.warn("No picker window could be shown; the overlay shows the highlighted app instead");
-            windowUnavailable();
+            log.warn("No list could be shown; the overlay shows the highlighted app instead");
+            list = null;
+            unseen = true;
+            showHighlight();
         }
     }
 }

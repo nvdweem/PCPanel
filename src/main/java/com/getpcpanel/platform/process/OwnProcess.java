@@ -10,7 +10,7 @@ import com.sun.jna.Platform;
 
 import lombok.experimental.UtilityClass;
 
-/** Recognizes PCPanel itself: this process, and the app and picker windows, which it starts from its own executable. */
+/** Recognizes PCPanel itself: this process, and the app window, which it starts from its own executable. */
 @UtilityClass
 public class OwnProcess {
     public static boolean isPid(long pid) {

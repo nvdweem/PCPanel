@@ -775,10 +775,6 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         "com.getpcpanel.appwindow.DesktopColorScheme$DBusSignalProc",
         "com.getpcpanel.appwindow.WebKitGtkWindow$SignalProc",
         "com.getpcpanel.appwindow.WebKitGtkWindow$SourceProc",
-        // The picker window's JNA callbacks: GTK signal and idle handlers (Linux), AppKit action methods (macOS).
-        "com.getpcpanel.picker.GtkPicker$SignalProc",
-        "com.getpcpanel.picker.GtkPicker$SourceProc",
-        "com.getpcpanel.picker.MacPicker$ActionImp",
         // JNA by-reference pointer types that appear in project Library method signatures. JNA
         // reflectively instantiates these via their public no-arg constructor when marshaling the
         // call, so each must be registered or the call throws IllegalArgumentException /

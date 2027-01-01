@@ -61,7 +61,7 @@ class X11PointerWindow implements PointerWindow {
         visible = false;
         try {
             client = X11Client.connect(TIMEOUT);
-            window = client.createPictureWindow("PCPanel virtual device");
+            window = client.createPictureWindow("PCPanel");
             window.takePointer(true);
             window.onMouse(events::add);
             return true;
@@ -70,7 +70,7 @@ class X11PointerWindow implements PointerWindow {
                 client.close();
             }
             client = null;
-            log.info("A virtual device has no X11 window: {}", e.getMessage());
+            log.info("No X11 window to use with the mouse: {}", e.getMessage());
             return false;
         }
     }

@@ -56,7 +56,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 - macOS-only behavior can be checked without a Mac: the manual `macOS native tests` workflow
   (`.github/workflows/macos-lsappinfo.yml`) runs the `-Dpcpanel.mactest=true` tests for the process lookup
   (`OsxProcessHelperMacTest`, printing the raw `lsappinfo` output of each image), the media-key NSEvents
-  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`), and shows the overlay (`MacOverlayDesktopTest`) and a virtual device used with the mouse (`VirtualDeviceDesktopTest`), on GitHub's macOS images.
+  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`), and shows the overlay (`MacOverlayDesktopTest`) and a virtual device and a list used with the mouse (`VirtualDeviceDesktopTest`, `PickListDesktopTest`), on GitHub's macOS images.
   The manual `macOS MIDI tests` workflow (`macos-midi.yml`) builds the native app as the release does and runs it next to a
   virtual CoreMIDI device that behaves like an X-TOUCH ONE (`MidiAppMacTest`, `-Dpcpanel.midi.app=<executable>`), after the
   transport's own tests (`OsxMidiTransportMacTest`).
@@ -505,8 +505,8 @@ opens the control. `VirtualInputService` sends them one request at a time, of a 
 input goes through `VirtualInput`, on a worker thread that keeps only the newest position of a drag); `VirtualDeviceWindow` has the thread the window lives on, which draws at most every 16 ms and only what changed; `VirtualDevicePicture` is
 the case of Home (its colors, never the overlay's: `TemplatePicture.Case`) with the name on top and `TemplatePicture.Live`; `VirtualDeviceHand` turns the mouse into gestures as `virtual-pointer.ts` does on Home (keep the two in step); `VirtualDevicePlace` keeps where it was dragged to and, by the dots in its corner, in what size (`virtual-devices.properties`); that size counts until the action asks for another one than it did then.
 `PointerWindow` is the system's part, one per system, and must never take the focus from the app someone works in: a layered `STATIC` window without a window procedure on Windows, an override-redirect one on X11 (through XWayland on Wayland, where
-only KWin tells where the mouse is, so elsewhere it opens in the middle), and a non-activating `NSPanel` on macOS, whose events the menu bar icon's loop hands over (`MacMainThread.takeEvents`). `VirtualDeviceDesktopTest`
-(`-Dpcpanel.virtualdevicetest=true`) uses the real window with the system's own mouse, so run it on a GitHub runner, never on someone's desktop; Linux needs `xvfb-run`, `xdotool` and `xterm`. It is in the macOS native tests workflow.
+only KWin tells where the mouse is, so elsewhere it opens in the middle), and a non-activating `NSPanel` on macOS, whose events the menu bar icon's loop hands over (`MacMainThread.takeEvents`, for several windows at once). `VirtualDeviceDesktopTest`
+(`-Dpcpanel.virtualdevicetest=true`) uses the real window with the system's own mouse, so run it on a GitHub runner, never on someone's desktop; Linux needs `xvfb-run` (without `WAYLAND_DISPLAY` and `XDG_CURRENT_DESKTOP`), `xdotool` and `xterm`. It is in the macOS native tests workflow.
 
 **MIDI templates (`device/provider/midi/template/`):** every MIDI device runs from a *template* (`DeviceSave.providerConfig` key `midi.template`): JSON describing its controls (fader, knob,
 encoder, wheel, button, touch, pad, display, segmentDisplay, led, meter), the MIDI message each sends (`cc`, `cc14`,
@@ -1020,27 +1020,13 @@ come from `WebView2.h`), loaded through Microsoft's own signed `WebView2Loader.d
 share a process), and ends the page's process itself when the window closes, as WebKitGTK's own exit can crash in Mesa; the `.deb` recommends either and the Flatpak uses the GNOME runtime, which has both. Links away from
 the app's origin open in the default browser (`Links`). macOS has no backend, so the UI hides the option there.
 
-**Picker window (`picker/`) and choosing a dial's app (`integration/volume/choose/`):** the *Choose a dial's
-app* button action (`CommandVolumeChooseApp`, #197) opens a short native list (`PickerWindowService`), which, like
-the app window, is a **separate process**: the app's own executable with the `picker` arg (`Main.main` hands over to
-`PickerMain` before Quarkus), or on the JVM a `java -cp <classes+JNA>` of the same class (`-XstartOnFirstThread` on
-macOS). It talks a line protocol (`PickerProtocol`): the app writes `title`/`hint`/`item` lines and `show <row>`, then
-`highlight <row>`/`close`; the picker answers `highlight <row>` (keyboard moves), `chosen <row>` or `cancel`. Stderr is
-`logs/picker.log`; exit status 3 or a non-zero exit without an answer makes `ChooseAppService` run windowless, naming the
-highlighted app in the volume overlay. The backends are pure JNA over stock controls so the list looks native:
-`Win32Picker` (owner-drawn `LISTBOX` and Cancel button in a topmost tool window, in Windows 11 light/dark colours read
-from `AppsUseLightTheme` and the user's `DWM\AccentColor`, its rows and button painted with GDI+ by `PickerPainter` on a
-`GdiCanvas` and copied in `WM_DRAWITEM` (`PickerPainterTest` renders them to `target/picker-render` for review): each
-row is drawn once per state and its pixels kept, so a paint, the list's scroll animation included, is a copy; rows not
-shown yet are drawn one per `WM_TIMER` tick, which Windows only delivers when no input or paint waits, and a paint
-over 8 ms is logged to `picker.log`. With Windows' smooth list scrolling on (the default), a selection that scrolls the
-list animates inside `LB_SETCURSEL`, holding the window's thread for about 310 ms (measured with the trace below), so a
-row outside the rows in view is selected with the list's redrawing off (`WM_SETREDRAW`) and the list repainted after. `GdiCanvas` keeps every font it creates until it closes, themed
-through DWM before it is shown, taking the foreground via `AttachThreadInput` to the
-foreground window's thread so Windows doesn't flash it instead; every Win32 call goes through `Function.getFunction`, so
-nothing new needs registering), `GtkPicker` (GTK 4, else GTK 3, picked at run time;
-`GtkListBox`) and `MacPicker` (an `NSWindow` of `NSButton`s in an `NSStackView`, the highlighted row the default button,
-its own polling event loop on the first thread). Its JNA callbacks are registered by name in `NativeImageConfig`.
+**Choosing a dial's app (`integration/volume/choose/`, `overlay/PickListOverlay`):** the *Choose a dial's
+app* button action (`CommandVolumeChooseApp`, #197) opens a short list in the overlay's style, in the middle of the primary
+screen. `PickListOverlay` has the thread it lives on and one `PointerWindow` of its own (see *A virtual device on the screen*), so it
+takes the mouse and never the focus, nor the keyboard: a click chooses, the wheel moves the highlight, the cross closes it and its top drags it.
+`PickListPicture` draws it (colors of `OverlayColors.ofControls`, the overlay's font and corners) and keeps the highlighted row among
+those that fit. Where no such window can be shown, `ChooseAppService` names the highlighted app in the volume overlay instead. `PickListDesktopTest`
+(`-Dpcpanel.picklisttest=true`) uses the real list with the system's own mouse, where `VirtualDeviceDesktopTest` can run.
 `ChooseAppService` runs one session at a time and **captures input** through `device/InputCapture`, which
 `InputInterpreter` asks after debouncing: the target dial's readings move the highlight (`ChooseAppScroll`: the outer
 10 % of travel jump to the first/last row, every `step` % moves one row from wherever the dial was, squeezed on a
@@ -1051,18 +1037,8 @@ an `IFocusRedirector` `managesFocusApp` (in a Wave Link channel, so their own vo
 followed by one `name|role` entry per process role as the App volume list offers them (`AppRef.knownRoles`, which
 mirrors `knownRoles` in `app-ref.ts`, plus `ISndCtrl.sessionRoles`), wrapped as `AppTarget`s; with the action's `integrations` (default on) every `ChooseTargetSource` bean adds its connected levels
 after them (`WaveLinkChooseTargets` channels and mixes, `SonarChooseTargets`, `VoicemeeterChooseTargets` strip/bus gain,
-`ObsChooseTargets`), each a `ChooseTarget` that says which dial action controls it and creates one. Once the window shows, a thread
-sends each row's icon (the `IconService` icon of the action the row would create, scaled to 32 px) as `icon` lines,
-which only `Win32Picker` draws; a highlight the dial moved while the window started is sent then too. A Windows pipe
-holds only a few kilobytes, so the highlight never queues behind icons: after the model, `PickerWindowService` writes
-through a writer thread that sends the newest highlight ahead of any waiting icon line, and `PickerMain` decodes icon
-lines on a thread of its own. A highlight that waits over 30 ms is logged (app log and `picker.log`). For a delay that needs more than that, `PickerTrace` records the
-whole timeline (dial readings, queued and written lines, lines read, `LB_SETCURSEL` with the list's top row before and
-after, every row paint, rows drawn ahead, any window message over 4 ms) with microsecond wall-clock times in both the
-app log and `picker.log`; it is on while `${pcpanel.root}/picker-trace.on` exists, and the app turns the window's on with a
-`trace` line. Every backend
-cancels when its window loses the focus (`WM_ACTIVATE`, GTK's `is-active`, `windowDidResignKey:`). `GtkPicker` defaults GTK 4 to the `cairo` renderer (`GSK_RENDERER`, an explicit value wins): the GPU
-renderers clip each label's first glyph at fractional scales and take about 250 ms to set up before the window shows. A choice rewrites
+`ObsChooseTargets`), each a `ChooseTarget` that says which dial action controls it and creates one. A thread gives the open list
+each row's icon (the `IconService` icon of the action the row would create), as finding them takes a moment per app. Without input for `IDLE_TIMEOUT_S` the choice ends. A choice rewrites
 the dial's actions in the active profile (`ChooseAppAssignment`: replace puts the target in place of the first
 *choosable* action, an App volume action or a level action a source `owns`, keeping its dial settings and dropping the
 other choosable ones; add appends an app to the App volume action, or gives an integration target its own action, and
@@ -1072,10 +1048,7 @@ next save doesn't write the old actions back). *Put the focused app on a dial*
 (`CommandVolumeFocusToDial`, `putFocusedApp`) makes the same change without a window for `ISndCtrl.focusedApp()`, which names the app as its
 session does; an app whose volume an integration sets stands for that level (`ChooseTargetSource.levelOf`). `{{ focusApp.onDial.<control id> }}` (`isFocusedAppOn`) tells by the same rules whether it is on a dial. Only with the action's `pickup` (default off) does it call
 `SoftTakeover.requirePickup`, which holds that action back until the dial reaches the target's level whether or not
-*No volume jumps* is on. `PickerDesktopTest` (`-Dpcpanel.pickertest=true`, a desktop
-needed; `-Dpcpanel.picker.exe=<runner>` for the native executable) works a real picker window with the system's own
-input (keys, a click, Esc, close) and screenshots each step into `target/picker-desktop`; GitHub's Windows and macOS
-runners have a desktop that can run it, Linux needs `xvfb-run` and `xdotool`.
+*No volume jumps* is on.
 
 **Bug reports + diagnosability (`report/`):** `BugReportService` writes `${pcpanel.root}/reports/
 pcpanel-report-<stamp>.zip` (newest 5 kept) holding the reporter's answers plus the attachments they
@@ -1293,7 +1266,7 @@ used there. The macOS one is an AppKit window, used only on the process's
 first thread: `util/tray/mac/MacMainThread` hands it work through the main dispatch queue, which the menu bar icon's event loop
 serves, so there is no overlay without that icon. A Retina screen has two pixels to a point, and X11 measures in pixels whatever scaling the desktop has (`X11Client.scale`, from `Xft.dpi`): a surface asks for
 `frame.picture(scale)`, and the renderer keeps measuring in units. `MacOverlayDesktopTest` (`-Dpcpanel.overlaytest=true`, in the
-macOS native tests workflow) shows the real overlay on a Mac's desktop and looks at the screen. `Canvas` is `GdiCanvas` on Windows (**GDI+** over JNA, `util/gdiplus/`, shared with the picker window) and
+macOS native tests workflow) shows the real overlay on a Mac's desktop and looks at the screen. `Canvas` is `GdiCanvas` on Windows (**GDI+** over JNA, `util/gdiplus/`) and
 `PaintedCanvas` elsewhere (plain Java, `Painter`; text from Pango through `util/pango/PangoText` on Linux and from CoreText through `util/coretext/CoreText` on macOS); `SystemCanvas` picks. Hold a
 GLib-based library for as long as the app runs, as `PangoText` does: JNA unloads one whose `NativeLibrary` nobody holds, and
 GLib then hangs once it is loaded again. The
@@ -1315,7 +1288,7 @@ on that thread once the app has started — runs AppKit's event loop instead of 
 thread waits for exit and stops the loop, so `run()` returns and Quarkus shuts down as usual. **Liberica NIK (the Intel Mac
 build) always runs `main` on a thread of its own** and leaves the first one waiting in a run loop, whatever
 `RunMainInNewThread` says; GraalVM CE runs it on the first. So work for the first thread goes through `MacMainThread.hold`
-(the menu bar icon, `MacPicker`), which runs it at once or has that loop run it. `MacOverlayDesktopTest` covers both, as a
+(the menu bar icon), which runs it at once or has that loop run it. `MacOverlayDesktopTest` covers both, as a
 JVM without `-XstartOnFirstThread` does the same. The native image does
 not link AppKit: `MacAppKit.start` loads it, or every AppKit class is `nil` and every message silently does
 nothing. Creating the app object (`sharedApplication` alone, before `finishLaunching`) checks the app in with macOS,

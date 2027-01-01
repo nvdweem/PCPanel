@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -50,6 +51,7 @@ class MacPointerWindow implements PointerWindow {
     }
 
     private final BlockingQueue<Input> events = new LinkedBlockingQueue<>();
+    private final Predicate<Pointer> taker = this::takes;
     // Set on the main thread, read by the window's.
     private volatile List<Monitor> monitors = List.of();
     private volatile float scale = 1;
@@ -155,7 +157,7 @@ class MacPointerWindow implements PointerWindow {
         }
         msg(cls("CATransaction"), "commit");
         if (appears) {
-            MacMainThread.takeEvents(this::takes);
+            MacMainThread.takeEvents(taker);
             msg(window, "orderFrontRegardless");
         }
     }
@@ -278,7 +280,7 @@ class MacPointerWindow implements PointerWindow {
     @Override
     public void hide() throws InterruptedException {
         MacMainThread.run(() -> {
-            MacMainThread.takeEvents(null);
+            MacMainThread.stopTakingEvents(taker);
             down = false;
             at = new Rect(0, 0, 0, 0);
             if (window != null) {

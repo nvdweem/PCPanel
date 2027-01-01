@@ -2,8 +2,10 @@ package com.getpcpanel.util.tray.mac;
 
 import java.lang.ref.Reference;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -37,7 +39,7 @@ public final class MacMainThread {
 
     private static final ConcurrentLinkedQueue<Runnable> waiting = new ConcurrentLinkedQueue<>();
     private static volatile boolean running;
-    @Nullable private static volatile Predicate<Pointer> eventTaker;
+    private static final List<Predicate<Pointer>> eventTakers = new CopyOnWriteArrayList<>();
     @Nullable private static Work work; // held: macOS only has the function's address
 
     private MacMainThread() {
@@ -113,15 +115,18 @@ public final class MacMainThread {
 
     /**
      * Shows every {@code NSEvent} to {@code taker} before AppKit gets it, on the main thread; one it says true to goes no further.
-     * Null for none.
+     * Several can take events at the same time, each the ones of its own window.
      */
-    public static void takeEvents(@Nullable Predicate<Pointer> taker) {
-        eventTaker = taker;
+    public static void takeEvents(Predicate<Pointer> taker) {
+        eventTakers.add(taker);
+    }
+
+    public static void stopTakingEvents(Predicate<Pointer> taker) {
+        eventTakers.remove(taker);
     }
 
     static boolean takesEvent(Pointer event) {
-        var taker = eventTaker;
-        return taker != null && taker.test(event);
+        return eventTakers.stream().anyMatch(taker -> taker.test(event));
     }
 
     /**
