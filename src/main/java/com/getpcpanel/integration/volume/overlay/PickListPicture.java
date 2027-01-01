@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.volume.overlay;
 
 import java.util.List;
+import java.util.Objects;
 
 import javax.annotation.Nullable;
 
@@ -81,8 +82,9 @@ final class PickListPicture {
                 canvas.fillRoundRect(0, 0, WIDTH, height, corner, background);
             }
             header(canvas);
+            var label = PAD + CHECK + (icons.stream().anyMatch(Objects::nonNull) ? ICON + GAP : 0); // no room for icons where no row has one
             for (var i = first; i < Math.min(first + shown, content.rows().size()); i++) {
-                row(canvas, content.rows().get(i), HEADER + (i - first) * ROW, i == highlight, icons.get(i));
+                row(canvas, content.rows().get(i), HEADER + (i - first) * ROW, i == highlight, icons.get(i), label);
             }
             if (content.rows().size() > shown) {
                 scrollbar(canvas);
@@ -103,7 +105,7 @@ final class PickListPicture {
         }
     }
 
-    private void row(Canvas canvas, Row row, int top, boolean highlighted, @Nullable ArgbImage icon) {
+    private void row(Canvas canvas, Row row, int top, boolean highlighted, @Nullable ArgbImage icon, int left) {
         if (highlighted) {
             canvas.fillRoundRect(SIDE, top + 1, WIDTH - 2 * SIDE, ROW - 2, 16, accent & 0xFFFFFF | 0x40000000);
             canvas.fillRoundRect(SIDE, top + 10, 4, ROW - 20, 4, accent);
@@ -112,11 +114,9 @@ final class PickListPicture {
         if (row.marked()) {
             check(canvas, PAD + 5, middle);
         }
-        var left = PAD + CHECK;
         if (icon != null) {
-            canvas.drawImage(icon, left, Math.round(middle - ICON / 2f), ICON, ICON);
+            canvas.drawImage(icon, PAD + CHECK, Math.round(middle - ICON / 2f), ICON, ICON);
         }
-        left += ICON + GAP;
         var right = WIDTH - PAD;
         if (!row.detail().isBlank()) {
             canvas.setFont(font, false, DETAIL);
