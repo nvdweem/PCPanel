@@ -288,17 +288,20 @@ its own, and PCPanel always does, because its UI opens in the browser. That entr
 tooltip reads "Extra icon from a KDE bug", and its right-click menu only offers "Quit PCPanel".</p>
 <p>Plasma is meant to hide that entry when the Flatpak already has a tray icon. It decides this by reading
 <code>/proc/&lt;pid&gt;/root/.flatpak-info</code> of the process that owns the tray icon's D-Bus name, and when that fails both icons
-stay. This is a Plasma bug, not a PCPanel one:</p>
+stay. The cause is outside PCPanel:</p>
 <ul>
 <li><a href="https://bugs.kde.org/show_bug.cgi?id=521540">KDE bug 521540</a> collects the duplicate-icon reports (many Flatpak
   apps are affected) and has more than one cause.</li>
-<li><a href="https://bugs.kde.org/show_bug.cgi?id=522230">KDE bug 522230</a>: with AppArmor, plasmashell is denied the read that
-  check needs.</li>
+<li><a href="https://bugs.kde.org/show_bug.cgi?id=522230">KDE bug 522230</a>: on distributions with AppArmor, such as Nobara,
+  Manjaro and Ubuntu, AppArmor's profile for plasmashell can deny the read that check needs. AppArmor 4.1.8 and 5.0.1 have a
+  profile that allows it.</li>
 <li><a href="https://bugs.kde.org/show_bug.cgi?id=522864">KDE bug 522864</a>: on X11 every Flatpak showed the entry; fixed in
   Plasma 6.7.3.</li>
 </ul>
 <p>What to do:</p>
 <ul>
+<li>With AppArmor, update it and restart the computer. <code>grep attach_disconnected /etc/apparmor.d/plasmashell</code> prints a
+  line when the profile is a new enough one.</li>
 <li>Hide it: System Tray → Configure System Tray → Entries, set the PCPanel entry that has the app icon to "Always
   hidden". Left-clicking it instead opens PCPanel and removes it only until the next start.</li>
 <li>Don't use its "Quit PCPanel": it stops PCPanel itself.</li>
