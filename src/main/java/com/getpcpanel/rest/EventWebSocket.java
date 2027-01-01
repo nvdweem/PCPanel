@@ -1,7 +1,10 @@
 package com.getpcpanel.rest;
 
 import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.function.Supplier;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -19,6 +22,7 @@ import io.quarkus.websockets.next.OnClose;
 import io.quarkus.websockets.next.OnOpen;
 import io.quarkus.websockets.next.WebSocket;
 import io.quarkus.websockets.next.WebSocketConnection;
+import io.smallrye.mutiny.TimeoutException;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import lombok.extern.log4j.Log4j2;
@@ -28,6 +32,8 @@ import tools.jackson.databind.ObjectMapper;
 @WebSocket(path = "/ws/events")
 public class EventWebSocket {
     private static final CopyOnWriteArraySet<WebSocketConnection> connections = new CopyOnWriteArraySet<>();
+    /** Those of them that have the opening state, and so get what is broadcast. */
+    private static final Set<WebSocketConnection> greeted = ConcurrentHashMap.newKeySet();
     private static final Duration UI_CLOSED_GC_DELAY = Duration.ofSeconds(5);
 
     @Inject ObjectMapper objectMapper;
@@ -37,6 +43,7 @@ public class EventWebSocket {
     @Inject LocalHttpGuard localHttpGuard;
     @Inject SessionTokenService sessionTokens;
     @Inject AgentRequests agentRequests;
+    @Inject WebSocketBroadcastQueue broadcastQueue;
     @Inject Event<UiOpenEvent> uiOpen;
     private boolean reportedOpen;
 
@@ -68,7 +75,20 @@ public class EventWebSocket {
         connections.add(connection);
         reportOpen();
         log.debug("WebSocket client connected: {} (total connections: {})", connection.id(), connections.size());
-        sendInitialSnapshots(connection);
+        broadcastQueue.greet(() -> greet(connection));
+    }
+
+    private void greet(WebSocketConnection connection) {
+        try {
+            sendInitialSnapshots(connection);
+        } catch (TimeoutException e) {
+            log.warn("WS connection {} doesn't take its opening state", connection.id());
+        } finally {
+            greeted.add(connection);
+            if (!connections.contains(connection)) { // closed meanwhile
+                greeted.remove(connection);
+            }
+        }
     }
 
     /** Tells whether the UI is open; one at a time, so the last one told is how it is. */
@@ -85,6 +105,7 @@ public class EventWebSocket {
     @OnClose
     public void onClose(WebSocketConnection connection) {
         connections.remove(connection);
+        greeted.remove(connection);
         reportOpen();
         log.debug("WebSocket client disconnected: {} (remaining connections: {})", connection.id(), connections.size());
         if (connections.isEmpty()) {
@@ -111,73 +132,42 @@ public class EventWebSocket {
     }
 
     /**
-     * Sends the opening state to one client, bounded so a client that never reads cannot hold the
-     * connection's open handler for the life of the connection. These go direct rather than through
-     * {@link WebSocketBroadcastQueue} because they are addressed to this one client and have to precede
-     * anything broadcast to it.
+     * Sends the opening state to one client, on the thread of {@link WebSocketBroadcastQueue}, so that it precedes anything
+     * broadcast to that client. Bounded, and given up at the first frame the client doesn't take, as the others wait meanwhile.
      */
     private void sendInitialSnapshots(WebSocketConnection connection) {
         var save = saveService.get();
         // Before the devices, so the first one the page shows is the first in the user's order.
-        try {
-            connection.sendText(objectMapper.writeValueAsString(eventBroadcaster.deviceOrder())).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
-        } catch (Exception e) {
-            log.warn("Failed to send the order of the devices to new WS connection {}", connection.id(), e);
-        }
-        deviceHolder.all().forEach(device -> {
-            try {
-                var deviceSave = save.getDeviceSave(device.getSerialNumber());
-                if (deviceSave == null) {
-                    log.debug("Skipping initial device_connected for {} because no device save exists", device.getSerialNumber());
-                    return;
-                }
-
-                var snapshot = eventBroadcaster.snapshot(device, deviceSave);
-                var connectedEvent = new WsDeviceConnectedEvent(snapshot);
-                var json = objectMapper.writeValueAsString(connectedEvent);
-                connection.sendText(json).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
-            } catch (Exception e) {
-                log.warn("Failed to send initial device_connected for {} to new WS connection {}", device.getSerialNumber(), connection.id(), e);
-            }
-        });
+        send(connection, "the order of the devices", eventBroadcaster::deviceOrder);
+        deviceHolder.all().forEach(device -> send(connection, "device " + device.getSerialNumber(), () -> {
+            var deviceSave = save.getDeviceSave(device.getSerialNumber());
+            return deviceSave == null ? null : new WsDeviceConnectedEvent(eventBroadcaster.snapshot(device, deviceSave));
+        }));
 
         // Saved devices that aren't connected are listed too, drawn from their save.
-        eventBroadcaster.offlineSnapshots().forEach(snapshot -> {
-            try {
-                connection.sendText(objectMapper.writeValueAsString(snapshot)).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
-            } catch (Exception e) {
-                log.warn("Failed to send the offline device {} to new WS connection {}", snapshot.serial(), connection.id(), e);
-            }
-        });
+        eventBroadcaster.offlineSnapshots().forEach(snapshot -> send(connection, "the offline device " + snapshot.serial(), () -> snapshot));
 
         // Replay any new-version notice detected at startup, since the check may have finished
         // before this client connected and one-shot broadcasts would otherwise be missed.
-        var newVersion = eventBroadcaster.latestNewVersion();
-        if (newVersion != null) {
-            try {
-                connection.sendText(objectMapper.writeValueAsString(newVersion)).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
-            } catch (Exception e) {
-                log.warn("Failed to send new-version notice to new WS connection {}", connection.id(), e);
-            }
-        }
+        send(connection, "the new-version notice", eventBroadcaster::latestNewVersion);
 
         // The notification lights showing now, also when none are, so a reconnecting client drops what it had.
-        try {
-            connection.sendText(objectMapper.writeValueAsString(eventBroadcaster.latestAlertsLit())).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
-        } catch (Exception e) {
-            log.warn("Failed to send the notification lights showing to new WS connection {}", connection.id(), e);
-        }
+        send(connection, "the notification lights showing", eventBroadcaster::latestAlertsLit);
+        send(connection, "which integrations are connected", eventBroadcaster::latestIntegrationStatus);
+        send(connection, "what agents wait for", () -> new WsAgentRequestsEvent(agentRequests.waiting()));
+    }
 
+    /** Sends one part of the opening state, if there is any; one that fails leaves the others, except when the client doesn't take it. */
+    private void send(WebSocketConnection connection, String what, Supplier<Object> part) {
         try {
-            connection.sendText(objectMapper.writeValueAsString(eventBroadcaster.latestIntegrationStatus())).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
+            var event = part.get();
+            if (event != null) {
+                connection.sendText(objectMapper.writeValueAsString(event)).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
+            }
+        } catch (TimeoutException e) {
+            throw e;
         } catch (Exception e) {
-            log.warn("Failed to send which integrations are connected to new WS connection {}", connection.id(), e);
-        }
-
-        try {
-            connection.sendText(objectMapper.writeValueAsString(new WsAgentRequestsEvent(agentRequests.waiting()))).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
-        } catch (Exception e) {
-            log.warn("Failed to send what agents wait for to new WS connection {}", connection.id(), e);
+            log.warn("Failed to send {} to new WS connection {}", what, connection.id(), e);
         }
     }
 
@@ -192,10 +182,11 @@ public class EventWebSocket {
     static void sendToAll(String json, Duration timeout) {
         if (AppShutdownState.isShuttingDown()) {
             connections.clear();
+            greeted.clear();
             return;
         }
-        log.debug("Broadcasting event to {} WebSocket clients: {}", connections.size(), json);
-        connections.forEach(c -> {
+        log.debug("Broadcasting event to {} WebSocket clients: {}", greeted.size(), json);
+        greeted.forEach(c -> {
             try {
                 c.sendText(json).await().atMost(timeout);
             } catch (Exception e) {

@@ -1,8 +1,10 @@
 package com.getpcpanel.rest;
 
 import java.time.Duration;
+import java.util.Queue;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
@@ -39,7 +41,12 @@ class WebSocketBroadcastQueue {
     /** A client that cannot take a frame within this is not worth holding every other client up for. */
     static final Duration SEND_TIMEOUT = Duration.ofSeconds(5);
 
+    /** Queued with a greeting, so the dispatcher looks for it; sent to nobody. */
+    private static final String WAKE = "";
+
     private final BlockingQueue<String> pending = new ArrayBlockingQueue<>(CAPACITY);
+    /** Apart from the frames, as those may be dropped. */
+    private final Queue<Runnable> greetings = new ConcurrentLinkedQueue<>();
     private final Consumer<String> sender;
     @Nullable private volatile Thread dispatcher;
     private volatile boolean running;
@@ -80,6 +87,25 @@ class WebSocketBroadcastQueue {
         }
     }
 
+    /**
+     * Has the dispatcher run {@code greeting}, which sends a new client the state to start from, before any frame it sends
+     * after this. A change that is broadcast meanwhile then reaches that client after the state it changes, never before.
+     */
+    void greet(Runnable greeting) {
+        greetings.add(greeting);
+        enqueue(WAKE);
+    }
+
+    private void greetNew() {
+        for (var greeting = greetings.poll(); greeting != null; greeting = greetings.poll()) {
+            try {
+                greeting.run();
+            } catch (Throwable t) {
+                log.warn("Failed to send the opening state to a WebSocket client", t);
+            }
+        }
+    }
+
     private void run() {
         while (running) {
             String json;
@@ -88,6 +114,10 @@ class WebSocketBroadcastQueue {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
+            }
+            greetNew();
+            if (json.equals(WAKE)) {
+                continue;
             }
             try {
                 sender.accept(json);

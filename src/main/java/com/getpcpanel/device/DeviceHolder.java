@@ -148,7 +148,8 @@ public class DeviceHolder {
         }
     }
 
-    void onControlPosition(@Observes ControlPositionEvent event) {
+    /** First, so whoever is told of it finds the device there already. */
+    void onControlPosition(@Observes @Priority(1) ControlPositionEvent event) {
         getDevice(event.serial()).ifPresent(device -> device.setKnobRotation(event.index(), event.value()));
     }
 

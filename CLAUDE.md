@@ -990,7 +990,7 @@ across features), `EventWebSocket` at `/ws/events`, `EventBroadcaster`, `LocalHt
 `rest/model/` DTO+WS contract. Feature-specific resources live with their feature instead:
 device-management REST in `device/rest/` (`DeviceResource`, `SerialResource`, `MidiResource`),
 volume/overlay REST in `integration/volume/`, each external connector's REST in `integration/<name>/rest/`.
-The backend pushes device/state snapshots to the Angular UI over the socket. A saved device that isn't connected is pushed too, as an offline `DeviceSnapshotDto` (`connected` false,
+The backend pushes device/state snapshots to the Angular UI over the socket. A new client gets the state it starts from on the thread that broadcasts (`WebSocketBroadcastQueue.greet`), so no change reaches it before the state it changes. A saved device that isn't connected is pushed too, as an offline `DeviceSnapshotDto` (`connected` false,
 built from its `DeviceSave` by `DeviceSnapshotDto.offline`): to every client on connect and when a device disconnects, and
 `EventBroadcaster.onSave` keeps the UI's offline list in step with the save (`device_removed` for one that left it). Such a
 device can be renamed, edited and lit (into its saved profile), and forgotten (`DELETE /api/devices/{serial}`, 409 while connected). There is no separate window

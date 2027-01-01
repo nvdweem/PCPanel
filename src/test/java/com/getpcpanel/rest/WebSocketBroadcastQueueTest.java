@@ -106,6 +106,45 @@ class WebSocketBroadcastQueueTest {
         assertEquals(List.of("before", "after"), List.copyOf(sent));
     }
 
+    /** Otherwise a change reaches the page before the state it changes, which then overwrites it. */
+    @Test
+    void aNewClientIsGreetedBeforeAnythingBroadcastSince() throws Exception {
+        var sent = new ConcurrentLinkedQueue<String>();
+        var release = new CountDownLatch(1);
+        var entered = new CountDownLatch(1);
+        var allSeen = new CountDownLatch(1);
+        queue = started(json -> {
+            if ("stall".equals(json)) {
+                entered.countDown();
+                await(release);
+            }
+            sent.add(json);
+            if ("last".equals(json)) {
+                allSeen.countDown();
+            }
+        });
+        queue.enqueue("stall");
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        queue.greet(() -> sent.add("state"));
+        for (var i = 0; i < WebSocketBroadcastQueue.CAPACITY * 2; i++) { // drops the oldest frames, never the greeting
+            queue.enqueue("change");
+        }
+        queue.enqueue("last");
+        release.countDown();
+
+        assertTrue(allSeen.await(5, TimeUnit.SECONDS));
+        assertEquals(List.of("stall", "state", "change"), List.copyOf(sent).subList(0, 3));
+        assertEquals(1, sent.stream().filter("state"::equals).count());
+    }
+
+    @Test
+    void aGreetingAloneIsSentAtOnce() throws Exception {
+        var greetedOne = new CountDownLatch(1);
+        queue = started(json -> {});
+        queue.greet(greetedOne::countDown);
+        assertTrue(greetedOne.await(5, TimeUnit.SECONDS));
+    }
+
     @Test
     void stopEndsTheDispatcher() throws Exception {
         var sent = new ConcurrentLinkedQueue<String>();
