@@ -1102,11 +1102,13 @@ export class ControlComponent {
   readonly hasCondition = computed(() => this.conditionPlace()?.kind === 'onoff');
 
   /** What decides this control's outputs while their fields are empty, as the device follows it; kept current while they show. */
-  private readonly outputDefaults = safeResource(httpResource<OutputDefaultDto[]>(() => {
+  private readonly outputDefaults = safeResource(httpResource<OutputDefaultDto[]>(() => this.outputDefaultsUrl()));
+  /** On its own, so a new snapshot of the device (after every save) asks for nothing and the page keeps what it holds. */
+  private readonly outputDefaultsUrl = computed(() => {
     const profile = this.targetProfile();
     if (this.view() !== 'outputs' || this.isLogo() || !profile || !this.caps.descriptor()?.layout) return undefined;
     return `/api/devices/${encodeURIComponent(this.serial())}/profiles/${encodeURIComponent(profile)}/outputs/${this.idx()}/defaults`;
-  }));
+  });
   private readonly _outputDefaultsPoll = effect(onCleanup => {
     if (this.view() !== 'outputs') return;
     const timer = setInterval(() => { if (!document.hidden) this.outputDefaults.reload(); }, 1000);
