@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -41,17 +43,23 @@ class VirtualDeviceWindowTest {
     private FakePointerWindow screen;
     private BlockingQueue<String> told;
     private VirtualDeviceWindow sut;
+    /** Of each device asked for: open until the window has closed it. */
+    private List<CountDownLatch> showing;
 
     @BeforeEach
     void setUp() {
         screen = new FakePointerWindow();
         told = new LinkedBlockingQueue<>();
+        showing = new ArrayList<>();
         sut = new VirtualDeviceWindow(() -> screen, new VirtualDevicePlace(folder));
     }
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws InterruptedException {
         sut.close();
+        for (var device : showing) { // closing writes where it was into the folder, which goes after this
+            assertTrue(device.await(30, TimeUnit.SECONDS), "the window didn't close");
+        }
     }
 
     @Test
@@ -212,11 +220,12 @@ class VirtualDeviceWindowTest {
     private final class FakeDevice implements VirtualDeviceWindow.Device {
         private final String serial;
         private final VirtualDeviceHand hand;
-        /** Of the test that made it: the window may close it only once the next one runs. */
+        private final CountDownLatch closed = new CountDownLatch(1);
         private final BlockingQueue<String> told = VirtualDeviceWindowTest.this.told;
 
         FakeDevice(String serial) {
             this.serial = serial;
+            showing.add(closed);
             hand = new VirtualDeviceHand((control, gesture, value) -> told.add(serial + " " + control.id() + " " + gesture), control -> 0, System::nanoTime);
         }
 
@@ -258,6 +267,7 @@ class VirtualDeviceWindowTest {
         @Override
         public void closed() {
             told.add(serial + " closed");
+            closed.countDown();
         }
     }
 }
