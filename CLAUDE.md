@@ -556,8 +556,9 @@ while held (OBS actions follow OBS's outputs; a Media play/pause or stop key fol
 Windows media sessions (WinRT `GlobalSystemMediaTransportControlsSessionManager`, raw vtable calls through `WinCombase`)
 or MPRIS report, read every second on its own thread from the first ask; none on macOS; a snap player such as Spotify on Ubuntu
 refuses MPRIS calls from the Flatpak sandbox through AppArmor, so `HostMpris` makes those with the host's `dbus-send`;
-the Flatpak has an X display on Wayland too (`--socket=x11`, for XTEST keystrokes and XWayland window titles), yet its
-media keys except mute go over MPRIS there, `LinuxKeyboard.usesMpris`), and a display its text template (`Profile.outputData`, `OutputSetting`; default `{{ name }}` of the
+the Flatpak has an X display on Wayland too (`--socket=x11`, for XTEST keystrokes and XWayland window titles), yet on
+Wayland every media key except mute goes over MPRIS, `LinuxKeyboard.usesMpris`: KWin reports a held global shortcut as released
+on any other key, a synthetic one included, which would hide a virtual device shown while its shortcut is held), and a display its text template (`Profile.outputData`, `OutputSetting`; default `{{ name }}` of the
 device's fader, a timecode display the time, `{{ time.clockWithSeconds }}` (how a display shows a time in its text is its template's to say, never the code's: an output's `timeFormat`, `HHmmss   ` on the X-TOUCH ONE, `HH:mm:ss` on a display with colons, where spaces around it keep the time in one place whatever text is beside it; `MidiTemplateCodec.asShown`); whatever is shown by default can be written as a template, which the UI's *Write it yourself* starts from, `TextFallback.text`). It refreshes on `IntegrationStateChanged` (the one event for
 "something an integration knows changed", naming its `source()`; every integration whose state templates, lights or levels read
 fires it or an event of its own that implements it, once the new state is readable; `StateChangedEvent` only when it differs), on a turned

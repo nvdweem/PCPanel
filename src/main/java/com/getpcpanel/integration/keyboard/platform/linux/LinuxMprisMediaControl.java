@@ -30,8 +30,8 @@ import com.getpcpanel.util.os.ProcessHelper;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Linux media keys for the Flatpak on Wayland and for sessions with no X server, where the {@code XF86Audio*}
- * keys {@link LinuxKeyboard} synthesises cannot be injected. Controls the active media player directly
+ * Linux media keys on Wayland, where {@link LinuxKeyboard} had better press no {@code XF86Audio*} key, and for
+ * sessions with no X server, where it can't. Controls the active media player directly
  * through MPRIS on the session D-Bus — the same mechanism {@code playerctl} uses — so play/pause, next,
  * previous and stop keep working. {@code mute} is a <em>system-volume</em> action with no MPRIS
  * equivalent, so it is not handled here.
@@ -55,13 +55,14 @@ final class LinuxMprisMediaControl {
     private LinuxMprisMediaControl() {
     }
 
-    static void sendMediaKey(VolumeButton button, ProcessHelper processes) {
+    /** @return false when there is no player to control */
+    static boolean sendMediaKey(VolumeButton button, ProcessHelper processes) {
         if (button == VolumeButton.mute) {
             // MPRIS controls a player, not the system mixer; there is no portable mute here.
             if (muteWarned.compareAndSet(false, true)) {
                 log.warn("Media 'mute' has no MPRIS equivalent; cannot mute without an X server on this session");
             }
-            return;
+            return false;
         }
         // Catch Throwable: a missing/unreachable D-Bus class surfaces as a LinkageError in the native
         // image, and media control is non-essential — it must never crash the command handler.
@@ -79,7 +80,7 @@ final class LinuxMprisMediaControl {
             var player = pickPlayer(players, readStatuses(connection, players, host), lastPlayer);
             if (player.isEmpty()) {
                 log.warn("No MPRIS media player found on the session bus; cannot send '{}'", button);
-                return;
+                return false;
             }
             send(connection, player.get(), button, host);
             lastPlayer = player.get();
@@ -87,6 +88,7 @@ final class LinuxMprisMediaControl {
         } catch (Throwable e) { // NOSONAR - intentionally broad; media control must never take down the app
             log.error("Unable to send media key '{}' via MPRIS", button, e);
         }
+        return true;
     }
 
     private static void send(DBusConnection connection, String player, VolumeButton button, HostMpris host) throws Exception {

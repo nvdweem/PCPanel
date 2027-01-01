@@ -137,12 +137,11 @@ class LinuxKeyboardKeystrokeTest {
 
     @ParameterizedTest
     @CsvSource({
-            "playPause, true, true, true", "next, true, true, true", "prev, true, true, true", "stop, true, true, true",
-            "mute, true, true, false",
-            "playPause, true, false, false", "playPause, false, true, false", "playPause, false, false, false",
+            "playPause, true, true", "next, true, true", "prev, true, true", "stop, true, true",
+            "mute, true, false", "playPause, false, false",
     })
-    @DisplayName("media keys go over MPRIS in the Flatpak on Wayland, except mute")
-    void mediaKeysOverMpris(VolumeButton button, boolean flatpak, boolean wayland, boolean mpris) {
-        assertEquals(mpris, LinuxKeyboard.usesMpris(button, flatpak, wayland));
+    @DisplayName("media keys go over MPRIS on Wayland, except mute")
+    void mediaKeysOverMpris(VolumeButton button, boolean wayland, boolean mpris) {
+        assertEquals(mpris, LinuxKeyboard.usesMpris(button, wayland));
     }
 }

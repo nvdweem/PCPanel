@@ -188,16 +188,16 @@ class LinuxKeyboard implements Keyboard {
      * others through MPRIS), which is why this is also the Linux path for the per-app "Spotify" media
      * action — there is no portable way to target a specific player window the way Windows does.
      *
-     * <p>On a pure Wayland session with no X server there is nothing to inject into, and the Flatpak on
-     * Wayland reaches players itself ({@link #usesMpris}): there the active player is controlled directly
-     * through MPRIS on the session D-Bus ({@link LinuxMprisMediaControl}). The {@code apps} preference list is irrelevant on Linux — the
+     * <p>On Wayland the active player is controlled directly through MPRIS on the session D-Bus
+     * ({@link #usesMpris}, {@link LinuxMprisMediaControl}). The key is for when no player is there, and not for the
+     * Flatpak. The {@code apps} preference list is irrelevant on Linux — the
      * desktop already routes the global media key to whichever player is active (Spotify included via
      * MPRIS), so there is no portable way (nor need) to target a specific player window.
      */
     @Override
     public void sendMediaKey(VolumeButton button, List<String> apps) {
-        if (usesMpris(button, FlatpakHost.inSandbox(), StringUtils.isNotBlank(System.getenv("WAYLAND_DISPLAY")))) {
-            LinuxMprisMediaControl.sendMediaKey(button, processes);
+        if (usesMpris(button, StringUtils.isNotBlank(System.getenv("WAYLAND_DISPLAY")))
+                && (LinuxMprisMediaControl.sendMediaKey(button, processes) || FlatpakHost.inSandbox())) {
             return;
         }
         var keysym = mediaKeysym(button);
@@ -221,11 +221,12 @@ class LinuxKeyboard implements Keyboard {
     }
 
     /**
-     * Whether a media key goes to the player over MPRIS although an X display may be available: in the Flatpak on
-     * Wayland, where that display is XWayland. Mute has no MPRIS equivalent, so it stays a key.
+     * Whether a media key goes to the player over MPRIS although an X display may be available: on Wayland, where that
+     * display is XWayland. Any key pressed there makes KWin report a global shortcut that is held as released, which would
+     * hide a virtual device shown while its shortcut is held. Mute has no MPRIS equivalent, so it stays a key.
      */
-    static boolean usesMpris(VolumeButton button, boolean flatpak, boolean wayland) {
-        return flatpak && wayland && button != VolumeButton.mute;
+    static boolean usesMpris(VolumeButton button, boolean wayland) {
+        return wayland && button != VolumeButton.mute;
     }
 
     /**
