@@ -492,7 +492,7 @@ presses, or turns and banks), in one save.
 **Virtual devices (`device/provider/midi/virtual/`, `VirtualDevices`):** a device without hardware, used with the mouse. It is a device of `MidiProvider`
 with the id `midi:virtual:<uuid>`, which alone says it is one (`VirtualDevices.isVirtual`; `isVirtual` in `services/virtual-devices.ts`), and runs an ordinary template by the
 kinds of its controls (`VirtualTemplate`), whatever messages the template has for them. It is open for as long as it is in the save, also without any MIDI; undoing its addition
-closes it. `VirtualInput` (`POST /api/midi/virtual/{id}/input`) is the one way in for the mouse, and fires the same events as a controller; what is held is let go of after 3 s without
+closes it. `desk-mixer.json` is the template that ships for one: without any MIDI message (`forScreen`), so the lists for a MIDI device leave it out. *Add a device* starts a virtual device with a setup that ships for its template (`setupId`, `SetupService.startWith`), in the profile it begins with; such a setup may not run anything on the PC, as nobody is asked. `VirtualInput` (`POST /api/midi/virtual/{id}/input`) is the one way in for the mouse, and fires the same events as a controller; what is held is let go of after 3 s without
 a word from the page. Its faders and knobs stand at the level of what they control (`ControlPositionEvent`, which runs no action), so *no volume jumps* and the startup sync leave it alone.
 It shows things only while the UI is open (`UiOpenEvent`) or it is on the screen (`DeviceOnScreenEvent`); else an agent's `get_state` has no outputs for it.
 Which function its drawing shows is kept in the backend (`VirtualFunctions`, `PUT /api/midi/virtual/{id}/function`), so Home and the screen agree.

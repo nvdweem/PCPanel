@@ -4,6 +4,16 @@ import { SelectOption } from '../../ui';
 /** The template choice that makes a new, empty template named after the device. */
 export const NEW_TEMPLATE = '__new__';
 
+/** The templates a virtual device can run, those made for the screen first. */
+export function forVirtual(all: MidiTemplateInfoDto[]): MidiTemplateInfoDto[] {
+  return [...all.filter(t => t.forScreen), ...all.filter(t => !t.forScreen)];
+}
+
+/** The templates for a device that sends MIDI. */
+export function forMidi(all: MidiTemplateInfoDto[]): MidiTemplateInfoDto[] {
+  return all.filter(t => !t.forScreen);
+}
+
 /**
  * The templates a MIDI device can run, as Add a device and Change template list them: a new, empty one first, then those
  * made for the device, then the others.

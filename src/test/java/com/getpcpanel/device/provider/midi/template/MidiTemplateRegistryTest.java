@@ -68,6 +68,16 @@ class MidiTemplateRegistryTest {
     }
 
     @Test
+    void oneThatComesWithTheAppWithoutMidiMessagesIsForTheScreen() {
+        var shipped = new MidiTemplateRegistry("midi-templates", userDir);
+
+        assertTrue(shipped.info("desk-mixer").orElseThrow().forScreen());
+        assertFalse(shipped.info("behringer-x-touch-one-mc").orElseThrow().forScreen());
+        var own = shipped.importUser(shipped.find("desk-mixer").orElseThrow().write(), false);
+        assertFalse(shipped.info(own.id()).orElseThrow().forScreen(), "your own can still get messages");
+    }
+
+    @Test
     void userTemplateOverridesBuiltIn() throws Exception {
         Files.writeString(userDir.resolve("mine.json"), template("builtin", "My version"));
         registry.reload();

@@ -19,6 +19,7 @@ export interface AddMidiDeviceDto {
 
 export interface AddVirtualDeviceDto {
     name?: string;
+    setupId?: string;
     templateId?: string;
 }
 
@@ -1128,6 +1129,7 @@ export interface MidiSwitchDto {
 export interface MidiTemplateInfoDto {
     author?: string;
     builtIn: boolean;
+    forScreen: boolean;
     id: string;
     name: string;
 }

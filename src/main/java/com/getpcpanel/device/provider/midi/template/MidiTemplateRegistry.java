@@ -45,7 +45,7 @@ public class MidiTemplateRegistry {
     @Nullable private Map<String, Entry> templates;
 
     /** A template's summary for lists; {@code builtIn} is false for the user's own (also when it replaces a built-in). */
-    public record TemplateInfo(String id, String name, @Nullable String author, boolean builtIn) {
+    public record TemplateInfo(String id, String name, @Nullable String author, boolean builtIn, boolean forScreen) {
     }
 
     private record Entry(MidiTemplate template, boolean builtIn, @Nullable Path file) {
@@ -161,7 +161,8 @@ public class MidiTemplateRegistry {
     }
 
     private static TemplateInfo info(Entry e) {
-        return new TemplateInfo(e.template().id(), e.template().name(), e.template().author(), e.builtIn());
+        return new TemplateInfo(e.template().id(), e.template().name(), e.template().author(), e.builtIn(),
+                e.builtIn() && e.template().controls().stream().allMatch(c -> c.input() == null && c.outputs().isEmpty()));
     }
 
     /** Templates whose port-name rule matches {@code portName}. */

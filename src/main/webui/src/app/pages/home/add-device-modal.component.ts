@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { SetupService } from '../../services/setup.service';
 import { DeviceService } from '../../services/device.service';
 import {
   IconComponent, ModalComponent, SegmentedComponent, SegmentOption,
   SelectComponent, SelectOption, SpinnerComponent, SplitButtonComponent, ToastService,
 } from '../../ui';
-import { midiTemplateOptions, NEW_TEMPLATE } from '../../features/midi-device/midi-templates';
+import { forMidi, forVirtual, midiTemplateOptions, NEW_TEMPLATE } from '../../features/midi-device/midi-templates';
 import { MidiStatusService } from '../../features/midi-device/midi-status.service';
 import { SelectedDeviceService } from '../../services/selected-device.service';
-import { MidiDeviceDto, MidiTemplateInfoDto, SerialPortDto } from '../../models/generated/backend.types';
+import { MidiDeviceDto, MidiTemplateInfoDto, SerialPortDto, StarterSetupDto } from '../../models/generated/backend.types';
 
 const BAUD_OPTIONS: SelectOption<number>[] = [9600, 19200, 38400, 57600, 115200]
   .map(b => ({ value: b, label: String(b) }));
@@ -21,6 +22,9 @@ const KIND_OPTIONS: SegmentOption<SerialKind>[] = [
   { value: 'midi', label: 'MIDI' },
   { value: 'virtual', label: 'Virtual' },
 ];
+
+/** A virtual device that starts without actions. */
+const NO_SETUP = '__none__';
 
 const NOISE_OPTIONS: SegmentOption<string>[] = [
   { value: 'low', label: 'Low' },
@@ -85,6 +89,13 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
             <span class="field-label">Template</span>
             <pc-select [block]="true" [options]="virtualTemplates()" [(value)]="virtualTemplate" [panelWidth]="400"></pc-select>
           </label>
+          @if (setupOptions().length > 1) {
+            <label class="field">
+              <span class="field-label">Actions</span>
+              <pc-select [block]="true" [options]="setupOptions()" [(value)]="setup" [panelWidth]="400"></pc-select>
+              @if (setupDescription(); as about) { <span class="about">{{ about }}</span> }
+            </label>
+          }
         } @else {
         <label class="field">
           <span class="field-label">Serial port</span>
@@ -164,6 +175,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
     .no-ports .pc-btn { align-self: flex-start; }
     .port-row { display: flex; align-items: center; gap: 8px; }
     .port-row .grow { flex: 1; min-width: 0; }
+    .about { font-size: 11.5px; line-height: 1.45; color: var(--text-3); }
     .problem { font-size: 11.5px; color: var(--warn-text); }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
     .pc-btn pc-spinner { margin-right: 4px; }
@@ -172,6 +184,7 @@ const NOISE_OPTIONS: SegmentOption<string>[] = [
 })
 export class AddDeviceModalComponent {
   private readonly deviceService = inject(DeviceService);
+  private readonly setups = inject(SetupService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -198,7 +211,14 @@ export class AddDeviceModalComponent {
   readonly midiId = signal<string | undefined>(undefined);
   readonly templateId = signal<string | undefined>(NEW_TEMPLATE);
   readonly virtualTemplate = signal<string | undefined>(NEW_TEMPLATE);
-  readonly virtualTemplates = computed<SelectOption[]>(() => midiTemplateOptions(this.midiTemplates(), undefined));
+  readonly virtualTemplates = computed<SelectOption[]>(() => midiTemplateOptions(forVirtual(this.midiTemplates()), undefined));
+  private readonly starters = signal<StarterSetupDto[]>([]);
+  /** The setups that ship for the chosen template; a template's own (`<template>:<setup>`) are added from Home. */
+  private readonly templateSetups = computed(() => this.starters().filter(s => s.target === `midi-template:${this.virtualTemplate()}` && !s.id.includes(':')));
+  readonly setupOptions = computed<SelectOption[]>(() => [...this.templateSetups().map(s => ({ value: s.id, label: s.name })), { value: NO_SETUP, label: 'None' }]);
+  /** What the device starts with: the template's first setup until another is picked. */
+  readonly setup = linkedSignal<string | undefined>(() => this.setupOptions()[0].value);
+  readonly setupDescription = computed(() => this.templateSetups().find(s => s.id === this.setup())?.description);
   readonly newTemplate = computed(() => (this.kind() === 'virtual' ? this.virtualTemplate() : this.templateId()) === NEW_TEMPLATE);
   readonly canAdd = computed(() => this.kind() === 'virtual' || !!this.midiId());
   readonly namePlaceholder = computed(() => this.kind() === 'maple' ? 'e.g. Desk Maple' : this.kind() === 'virtual' ? 'e.g. On-screen mixer' : 'e.g. Deej Mixer');
@@ -210,7 +230,7 @@ export class AddDeviceModalComponent {
   readonly midiProblem = computed(() => this.midiDevices().find(d => d.id === this.midiId())?.problem ?? null);
   /** A new template first, then those made for the chosen device, then the others. */
   readonly templateOptions = computed<SelectOption[]>(() =>
-    midiTemplateOptions(this.midiTemplates(), this.midiDevices().find(d => d.id === this.midiId())));
+    midiTemplateOptions(forMidi(this.midiTemplates()), this.midiDevices().find(d => d.id === this.midiId())));
 
   readonly portOptions = computed<SelectOption[]>(() =>
     this.ports().map(p => ({ value: p.port, label: p.port, hint: p.description })));
@@ -248,6 +268,7 @@ export class AddDeviceModalComponent {
   loadMidi(): void {
     this.loadingMidi.set(true);
     this.deviceService.listMidiTemplates().subscribe({ next: t => this.midiTemplates.set(t), error: () => this.midiTemplates.set([]) });
+    this.setups.allStarters().subscribe({ next: s => this.starters.set(s), error: () => this.starters.set([]) });
     this.deviceService.listMidiDevices().subscribe({
       next: devices => {
         this.midiDevices.set(devices);
@@ -300,7 +321,8 @@ export class AddDeviceModalComponent {
     if (this.saving()) return;
     this.saving.set(true);
     const template = this.newTemplate() ? null : this.virtualTemplate() ?? null;
-    this.deviceService.addVirtualDevice(this.name().trim() || undefined, template).subscribe({
+    const setup = this.setup() === NO_SETUP ? null : this.setup() ?? null;
+    this.deviceService.addVirtualDevice(this.name().trim() || undefined, template, setup).subscribe({
       next: added => {
         this.saving.set(false);
         this.name.set('');

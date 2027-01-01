@@ -19,6 +19,8 @@ import com.getpcpanel.profile.setup.dto.ShareLinkDto;
 import com.getpcpanel.device.provider.midi.virtual.VirtualFunctions;
 import com.getpcpanel.device.provider.midi.virtual.VirtualInput;
 import com.getpcpanel.rest.model.dto.AddMidiDeviceDto;
+import com.getpcpanel.profile.setup.SetupService;
+import com.getpcpanel.rest.EventBroadcaster;
 import com.getpcpanel.rest.model.dto.AddVirtualDeviceDto;
 import com.getpcpanel.rest.model.dto.LearnedSourceDto;
 import com.getpcpanel.rest.model.dto.MidiDeviceDto;
@@ -60,6 +62,8 @@ public class MidiResource {
     @Inject DeviceProviderRegistry registry;
     @Inject MidiTemplateRegistry templates;
     @Inject MidiLearnService learn;
+    @Inject SetupService setups;
+    @Inject EventBroadcaster broadcaster;
     @Inject VirtualInput virtualInput;
     @Inject VirtualFunctions virtualFunctions;
 
@@ -117,13 +121,20 @@ public class MidiResource {
         }
     }
 
-    /** Adds a virtual device, used with the mouse, on a template (a new, empty one when none is named). */
+    /** Adds a virtual device, used with the mouse, on a template (a new, empty one when none is named), with a starter setup's actions when one is named. */
     @POST
     @Path("/virtual")
     @Consumes(MediaType.APPLICATION_JSON)
     public Response addVirtual(AddVirtualDeviceDto body) {
+        if (body != null && body.setupId() != null && setups.starter(body.setupId()).isEmpty()) {
+            return refused(new IllegalArgumentException("No starter setup " + body.setupId()));
+        }
         try {
             var id = midi().addVirtual(body == null ? null : body.name(), body == null ? null : body.templateId());
+            if (body != null && body.setupId() != null) {
+                setups.startWith(id, body.setupId());
+                broadcaster.resend(id);
+            }
             return Response.ok(new VirtualDeviceDto(id, midi().templateIdOf(id))).build();
         } catch (IllegalArgumentException e) {
             return refused(e);
@@ -353,6 +364,6 @@ public class MidiResource {
     }
 
     private static MidiTemplateInfoDto dto(TemplateInfo info) {
-        return new MidiTemplateInfoDto(info.id(), info.name(), info.author(), info.builtIn());
+        return new MidiTemplateInfoDto(info.id(), info.name(), info.author(), info.builtIn(), info.forScreen());
     }
 }

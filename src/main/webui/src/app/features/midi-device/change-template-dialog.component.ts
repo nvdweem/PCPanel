@@ -5,7 +5,7 @@ import { DeviceService } from '../../services/device.service';
 import { ModalComponent, SelectComponent, ToastService } from '../../ui';
 import { isVirtual } from '../../services/virtual-devices';
 import { MidiStatusService } from './midi-status.service';
-import { midiTemplateOptions, NEW_TEMPLATE } from './midi-templates';
+import { forMidi, forVirtual, midiTemplateOptions, NEW_TEMPLATE } from './midi-templates';
 
 /** Picks another template for a MIDI device, from the same list as Add a device; a new one opens in the editor, learning from the device. */
 @Component({
@@ -49,7 +49,8 @@ export class ChangeTemplateDialogComponent {
   readonly saving = signal(false);
   private readonly templates = signal<MidiTemplateInfoDto[]>([]);
   private readonly device = signal<MidiDeviceDto | undefined>(undefined);
-  readonly options = computed(() => midiTemplateOptions(this.templates(), this.device(), this.current()));
+  readonly options = computed(() => 
+    midiTemplateOptions(isVirtual(this.serial()) ? forVirtual(this.templates()) : forMidi(this.templates()), this.device(), this.current()));
 
   constructor() {
     effect(() => {

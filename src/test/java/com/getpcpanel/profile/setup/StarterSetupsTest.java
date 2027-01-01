@@ -23,6 +23,8 @@ import com.getpcpanel.device.provider.midi.template.TemplateDescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DescriptorFactory;
 import com.getpcpanel.device.provider.pcpanel.DeviceType;
 import com.getpcpanel.integration.volume.EverythingElse;
+import com.getpcpanel.profile.Profile;
+import com.getpcpanel.profile.dto.CurveDefinition;
 import com.getpcpanel.profile.dto.LightingConfig;
 
 import tools.jackson.core.type.TypeReference;
@@ -73,6 +75,23 @@ class StarterSetupsTest {
         assertEquals(List.of(), preview.skipped(), "every control and control reference exists");
         assertEquals(tree.path("controls").size(), preview.controls());
         assertFalse(profile.getDialData().isEmpty() && profile.getButtonData().isEmpty());
+    }
+
+    /** A device starts with one without a question, so none may run anything on the PC. */
+    @ParameterizedTest
+    @MethodSource("starters")
+    void fillsTheProfileADeviceStartsWith(String file) throws IOException {
+        var text = resource(file);
+        var device = deviceFor(MAPPER.readTree(text).path("target").asString(""));
+        var profile = new Profile("profile1", () -> LightingConfig.createAllColor("#000000"));
+
+        IMPORTER.applyTo(profile, device, text, false, CurveDefinition::id);
+
+        assertEquals("profile1", profile.getName());
+        var added = IMPORTER.apply(device, text, "Other", false, () -> LightingConfig.createAllColor("#000000"));
+        assertFalse(profile.getDialData().isEmpty());
+        assertEquals(added.getDialData().toString(), profile.getDialData().toString());
+        assertEquals(added.getButtonData().toString(), profile.getButtonData().toString());
     }
 
     @ParameterizedTest

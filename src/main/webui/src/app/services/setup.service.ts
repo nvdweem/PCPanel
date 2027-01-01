@@ -28,6 +28,11 @@ export class SetupService {
     return this.http.get<StarterSetupDto[]>(`${this.base}/starters`, { params: { serial } });
   }
 
+  /** The starter setups that ship with the app, for every kind of device. */
+  allStarters(): Observable<StarterSetupDto[]> {
+    return this.http.get<StarterSetupDto[]>(`${this.base}/starters`);
+  }
+
   starter(id: string): Observable<string> {
     return this.http.get(`${this.base}/starters/${seg(id)}`, { responseType: 'text' });
   }

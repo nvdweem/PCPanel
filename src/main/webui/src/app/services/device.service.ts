@@ -47,9 +47,9 @@ export class DeviceService {
     return this.http.post<MidiTemplateInfoDto>(`/api/midi/devices/${seg(id)}/add`, { templateId });
   }
 
-  /** Adds a virtual device with template {@code templateId}, or a new, empty one when null. */
-  addVirtualDevice(name: string | undefined, templateId: string | null): Observable<VirtualDeviceDto> {
-    return this.http.post<VirtualDeviceDto>('/api/midi/virtual', { name, templateId });
+  /** Adds a virtual device (with the actions of starter setup `setupId`, if any) with template {@code templateId}, or a new, empty one when null. */
+  addVirtualDevice(name: string | undefined, templateId: string | null, setupId: string | null = null): Observable<VirtualDeviceDto> {
+    return this.http.post<VirtualDeviceDto>('/api/midi/virtual', { name, templateId, setupId });
   }
 
   removeMidiDevice(id: string): Observable<void> {

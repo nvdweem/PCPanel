@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "id": "desk-mixer",
+  "name": "Desk mixer",
+  "author": "PCPanel",
+  "description": "A mixer for your screen: four faders with a display, knob and mute button each, a volume fader, a jog wheel, media buttons and a clock.",
+  "layout": {
+    "width": 259.5,
+    "height": 145
+  },
+  "controls": [
+    {"id": "display1", "kind": "display", "label": "Music display", "buttonColor": "#0B1A13", "lightColor": "#A9E8C4", "inLight": {"background": "#D8EFE2", "text": "#14532D"}, "rect": {"x": 10.0, "y": 5.0, "w": 35.0, "h": 12.0}},
+    {"id": "knob1", "kind": "knob", "label": "Knob 1", "pressable": true, "rect": {"x": 17.5, "y": 23.0, "w": 20.0, "h": 20.0}},
+    {"id": "fader1", "kind": "fader", "label": "Fader 1", "rect": {"x": 20.5, "y": 52.0, "w": 13.5, "h": 64.5}},
+    {"id": "mute1", "kind": "button", "label": "Mute 1", "icon": "volume-x", "lightColor": "#FF5A5A", "rect": {"x": 15.5, "y": 123.0, "w": 24.0, "h": 12.0}},
+    {"id": "display2", "kind": "display", "label": "Chat display", "buttonColor": "#0B1A13", "lightColor": "#A9E8C4", "inLight": {"background": "#D8EFE2", "text": "#14532D"}, "rect": {"x": 53.0, "y": 5.0, "w": 35.0, "h": 12.0}},
+    {"id": "knob2", "kind": "knob", "label": "Knob 2", "pressable": true, "rect": {"x": 60.5, "y": 23.0, "w": 20.0, "h": 20.0}},
+    {"id": "fader2", "kind": "fader", "label": "Fader 2", "rect": {"x": 63.5, "y": 52.0, "w": 13.5, "h": 64.5}},
+    {"id": "mute2", "kind": "button", "label": "Mute 2", "icon": "volume-x", "lightColor": "#FF5A5A", "rect": {"x": 58.5, "y": 123.0, "w": 24.0, "h": 12.0}},
+    {"id": "display3", "kind": "display", "label": "Focused app display", "buttonColor": "#0B1A13", "lightColor": "#A9E8C4", "inLight": {"background": "#D8EFE2", "text": "#14532D"}, "rect": {"x": 96.0, "y": 5.0, "w": 35.0, "h": 12.0}},
+    {"id": "knob3", "kind": "knob", "label": "Knob 3", "pressable": true, "rect": {"x": 103.5, "y": 23.0, "w": 20.0, "h": 20.0}},
+    {"id": "fader3", "kind": "fader", "label": "Fader 3", "rect": {"x": 106.5, "y": 52.0, "w": 13.5, "h": 64.5}},
+    {"id": "mute3", "kind": "button", "label": "Mute 3", "icon": "volume-x", "lightColor": "#FF5A5A", "rect": {"x": 101.5, "y": 123.0, "w": 24.0, "h": 12.0}},
+    {"id": "display4", "kind": "display", "label": "Browser display", "buttonColor": "#0B1A13", "lightColor": "#A9E8C4", "inLight": {"background": "#D8EFE2", "text": "#14532D"}, "rect": {"x": 139.0, "y": 5.0, "w": 35.0, "h": 12.0}},
+    {"id": "knob4", "kind": "knob", "label": "Knob 4", "pressable": true, "rect": {"x": 146.5, "y": 23.0, "w": 20.0, "h": 20.0}},
+    {"id": "fader4", "kind": "fader", "label": "Fader 4", "rect": {"x": 149.5, "y": 52.0, "w": 13.5, "h": 64.5}},
+    {"id": "mute4", "kind": "button", "label": "Mute 4", "icon": "volume-x", "lightColor": "#FF5A5A", "rect": {"x": 144.5, "y": 123.0, "w": 24.0, "h": 12.0}},
+    {"id": "clock", "kind": "segmentDisplay", "label": "Clock", "rect": {"x": 190.0, "y": 5.0, "w": 59.0, "h": 15.0}},
+    {"id": "jog", "kind": "wheel", "label": "Jog wheel", "rect": {"x": 197.0, "y": 26.5, "w": 45.5, "h": 45.5}},
+    {"id": "volume", "kind": "fader", "label": "Volume fader", "rect": {"x": 193.0, "y": 79.0, "w": 54.0, "h": 13.5}},
+    {"id": "previous", "kind": "button", "label": "Previous", "icon": "skip-back", "rect": {"x": 190.0, "y": 101.5, "w": 17.5, "h": 13.5}},
+    {"id": "play", "kind": "button", "label": "Play", "icon": "play", "lightColor": "#43E06A", "rect": {"x": 211.0, "y": 101.5, "w": 17.5, "h": 13.5}},
+    {"id": "next", "kind": "button", "label": "Next", "icon": "skip-forward", "rect": {"x": 232.0, "y": 101.5, "w": 17.5, "h": 13.5}},
+    {"id": "mic", "kind": "button", "label": "Microphone off", "icon": "mic-off", "rect": {"x": 190.0, "y": 120.5, "w": 27.0, "h": 15.0}},
+    {"id": "sound", "kind": "button", "label": "Sound off", "icon": "volume-x", "rect": {"x": 222.5, "y": 120.5, "w": 27.0, "h": 15.0}}
+  ]
+}

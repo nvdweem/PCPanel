@@ -1,0 +1,338 @@
+{
+  "formatVersion": 1,
+  "id": "desk-mixer-everyday",
+  "name": "Everyday mixer",
+  "author": "PCPanel",
+  "description": "Faders for Spotify, Discord, the app you're in and your browser, with the whole PC's volume on the horizontal one. The knobs set the microphone, a Discord member you pick with the jog wheel, every other app and the screen's brightness.",
+  "target": "midi-template:desk-mixer",
+  "controls": {
+    "fader1": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "Spotify.exe",
+              "spotify"
+            ],
+            "unMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "mute1": {
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.process-mute",
+            "processName": [
+              "Spotify.exe",
+              "spotify"
+            ],
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "display1": {
+      "output": {
+        "text": "Music\n{{#if panel.control.fader1.level >= 0}}{{ panel.control.fader1.level }}%{{/if}}"
+      }
+    },
+    "fader2": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "Discord.exe",
+              "Discord"
+            ],
+            "unMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "mute2": {
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.process-mute",
+            "processName": [
+              "Discord.exe",
+              "Discord"
+            ],
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "display2": {
+      "output": {
+        "text": "Chat\n{{#if panel.control.fader2.level >= 0}}{{ panel.control.fader2.level }}%{{/if}}"
+      }
+    },
+    "fader3": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.focus",
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "mute3": {
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.focus-mute",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "display3": {
+      "output": {
+        "text": "{{ panel.control.fader3.name }}\n{{#if panel.control.fader3.level >= 0}}{{ panel.control.fader3.level }}%{{/if}}"
+      }
+    },
+    "fader4": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "chrome.exe",
+              "msedge.exe",
+              "firefox.exe",
+              "brave.exe",
+              "opera.exe",
+              "Google Chrome",
+              "Microsoft Edge",
+              "Brave Browser",
+              "Safari"
+            ],
+            "unMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "mute4": {
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.process-mute",
+            "processName": [
+              "chrome.exe",
+              "msedge.exe",
+              "firefox.exe",
+              "brave.exe",
+              "opera.exe",
+              "Google Chrome",
+              "Microsoft Edge",
+              "Brave Browser",
+              "Safari"
+            ],
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "display4": {
+      "output": {
+        "text": "Browser\n{{#if panel.control.fader4.level >= 0}}{{ panel.control.fader4.level }}%{{/if}}"
+      }
+    },
+    "knob1": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.device",
+            "deviceId": "defaultInput",
+            "unMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.device-mute",
+            "deviceId": "defaultInput",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "knob2": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "discord.selected-user-volume",
+            "clearMuteOnChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "press": {
+        "commands": [
+          {
+            "_type": "discord.selected-user-mute",
+            "control": "knob2",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "knob3": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.process",
+            "processName": [
+              "All apps without their own control"
+            ],
+            "unMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      },
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.process-mute",
+            "processName": [
+              "All apps without their own control"
+            ],
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "knob4": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "display.brightness",
+            "displays": [],
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "jog": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "analogbands.steps",
+            "stepsPerTurn": null,
+            "up": {
+              "commands": [
+                {
+                  "_type": "discord.select-user",
+                  "control": "knob2",
+                  "step": "next"
+                }
+              ]
+            },
+            "down": {
+              "commands": [
+                {
+                  "_type": "discord.select-user",
+                  "control": "knob2",
+                  "step": "previous"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "volume": {
+      "dial": {
+        "commands": [
+          {
+            "_type": "volume.device",
+            "deviceId": "",
+            "unMuteOnVolumeChange": false,
+            "dialParams": {
+              "invert": false
+            }
+          }
+        ]
+      }
+    },
+    "previous": {
+      "press": {
+        "commands": [
+          {
+            "_type": "keyboard.media",
+            "button": "prev"
+          }
+        ]
+      }
+    },
+    "play": {
+      "press": {
+        "commands": [
+          {
+            "_type": "keyboard.media",
+            "button": "playPause"
+          }
+        ]
+      }
+    },
+    "next": {
+      "press": {
+        "commands": [
+          {
+            "_type": "keyboard.media",
+            "button": "next"
+          }
+        ]
+      }
+    },
+    "mic": {
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.device-mute",
+            "deviceId": "defaultInput",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    },
+    "sound": {
+      "press": {
+        "commands": [
+          {
+            "_type": "volume.device-mute",
+            "deviceId": "",
+            "muteType": "toggle"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -122,6 +122,16 @@ public class SetupService {
         return profile;
     }
 
+    /** Gives a device that was just added the actions of starter setup {@code id}, in the profile it starts with. */
+    public void startWith(String serial, String id) {
+        var text = starter(id).orElseThrow(() -> new NotFoundException("No starter setup " + id));
+        var deviceSave = deviceSave(serial);
+        var profile = deviceSave.ensureCurrentProfile(DeviceResource.defaultLightingFor(deviceSave));
+        importer().applyTo(profile, descriptor(deviceSave), text, false, this::addCurve);
+        saveService.save();
+        log.info("{} starts with setup {}", serial, id);
+    }
+
     /** Adds a setup's curve to the library under its id, or under a free one when the library has a different curve of that id. */
     private String addCurve(CurveDefinition curve) {
         var save = saveService.get();

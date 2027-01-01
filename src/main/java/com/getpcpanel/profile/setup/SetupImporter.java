@@ -90,12 +90,19 @@ public class SetupImporter {
      */
     public Profile apply(DeviceDescriptor descriptor, String text, String name, boolean confirmed, Supplier<LightingConfig> lighting,
             Function<CurveDefinition, String> addCurve) {
+        var profile = new Profile(name, lighting);
+        applyTo(profile, descriptor, text, confirmed, addCurve);
+        return profile;
+    }
+
+    /** As above, into {@code profile}, which has no actions yet. */
+    void applyTo(Profile profile, DeviceDescriptor descriptor, String text, boolean confirmed, Function<CurveDefinition, String> addCurve) {
         var parsed = parse(descriptor, text);
         if (!parsed.preview().runs().isEmpty() && !confirmed) {
             throw new SetupException("This setup runs programs or sends requests; confirm them first");
         }
         resolveAudioDevices(parsed.controls());
-        fill(new Profile(name, lighting), parsed); // throws for a setup that can't be read, before anything of it is kept
+        fill(new Profile(profile.getName(), profile::getLightingConfig), parsed); // throws for a setup that can't be read, before anything of it is kept
         var curveIds = new HashMap<String, String>();
         for (var curve : parsed.curves()) {
             curveIds.put(curve.id(), addCurve.apply(curve));
@@ -105,11 +112,9 @@ public class SetupImporter {
                 own.put("curve", curveIds.get(own.get("curve").asString("")));
             }
         }
-        var profile = new Profile(name, lighting);
         fill(profile, parsed);
         profile.getKnobSettings().values().stream().filter(Objects::nonNull).filter(s -> curveIds.containsKey(s.getCurve()))
                .forEach(s -> s.setCurve(curveIds.get(s.getCurve())));
-        return profile;
     }
 
     /** Puts a setup's actions, settings and notifications in {@code profile}. */
