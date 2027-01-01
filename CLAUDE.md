@@ -1533,7 +1533,8 @@ Key constraints baked into those args, change with care:
   `java.library.path` — the same companion-DLL model as `SndCtrl.dll`. On Linux and macOS `JSerialCommArchFix` writes the
   bundled library into a folder of this run's own and names it in `jSerialComm.library.path` (and gives
   `fazecast.jSerialComm.appid` a random value): by itself jSerialComm first loads whatever
-  `jSerialComm/2.10.2/libjSerialComm.so` it finds in the temp folder, which every account shares.
+  `jSerialComm/2.10.2/libjSerialComm.so` it finds in the temp folder, which every account shares. It runs when the transport bean is made:
+  a `static` block of an app class runs while the native image is built, so a system property set there is gone in the app.
 - **MIDI does not use `javax.sound.midi`**, which enumerates no devices in a native image; the JNA transports above
   replace it. `WinMM`, `AlsaSeq` (+ `$LibC`) and `CoreMidi` (+ `$MIDIReadProc`, `$RunLoop`) are `--initialize-at-run-time`.
 

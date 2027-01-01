@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 
 import com.fazecast.jSerialComm.SerialPort;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.log4j.Log4j2;
 import one.util.streamex.StreamEx;
@@ -24,11 +25,13 @@ import one.util.streamex.StreamEx;
 public class JSerialCommTransport implements SerialTransport {
     private static final int READ_TIMEOUT_MS = 100;
 
-    static {
-        // Pin jSerialComm to the os.arch-correct native lib BEFORE SerialPort's static initializer runs
-        // (it is triggered by the first SerialPort.* call below). Works around the 2.10.2 Windows loader
-        // picking the bundled ARM64 DLL on an x86-64 host. This is the only class that touches
-        // com.fazecast.jSerialComm, so this static block is the single, earliest entry point.
+    /**
+     * Says where jSerialComm loads its library from, before the first use of SerialPort, whose static initializer reads it. Only this
+     * class uses com.fazecast.jSerialComm. Not in a static block: in the native image that runs during the build, where it says nothing
+     * to the app.
+     */
+    @PostConstruct
+    void pinLibrary() {
         JSerialCommArchFix.apply();
     }
 

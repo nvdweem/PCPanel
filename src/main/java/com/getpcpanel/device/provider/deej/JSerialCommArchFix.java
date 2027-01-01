@@ -27,7 +27,7 @@ import lombok.extern.log4j.Log4j2;
  * <p>The fix: extract the {@code os.arch}-correct DLL ourselves and point jSerialComm at it via its
  * {@code jSerialComm.library.path} property, whose flat-file fallback loads it directly and bypasses
  * the broken arch probing. Must run before {@code SerialPort} is first referenced (its static
- * initializer reads the property) - {@link JSerialCommTransport}'s static block calls this, and the
+ * initializer reads the property) - {@link JSerialCommTransport} calls this when it is made, and the
  * transport is the only class that touches {@code com.fazecast.jSerialComm}.
  */
 @Log4j2
