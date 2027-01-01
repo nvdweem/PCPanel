@@ -63,15 +63,6 @@ class VirtualDeviceShortcutsTest {
     }
 
     @Test
-    void offersKeysNoOtherShortcutHas() {
-        var first = VirtualDeviceShortcuts.of(save, ONE).suggested();
-        VirtualDeviceShortcuts.set(save, ONE, first, null);
-        var second = VirtualDeviceShortcuts.of(save, TWO).suggested();
-        assertTrue(KeyCombo.parse(first).isPresent());
-        assertTrue(!first.equals(second), second);
-    }
-
-    @Test
     void showsTheDeviceAsChosenWhicheverDeviceIsNamed() {
         assertEquals(Place.mouse, VirtualDeviceShortcuts.of(save, ONE).show().getPlace());
         VirtualDeviceShortcuts.set(save, ONE, "Ctrl+Alt", new CommandShowVirtualDevice(TWO, Place.last, 80, true, 5));

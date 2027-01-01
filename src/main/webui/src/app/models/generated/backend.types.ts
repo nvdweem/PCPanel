@@ -1628,7 +1628,6 @@ export interface VirtualDeviceShortcutDto {
     id?: string;
     keys?: string;
     show: CommandShowVirtualDevice;
-    suggested: string;
 }
 
 export interface VirtualDeviceShortcutUpdateDto {

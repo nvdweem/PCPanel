@@ -8,7 +8,10 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.freedesktop.dbus.connections.impl.DBusConnection;
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder;
+import org.freedesktop.dbus.exceptions.DBusException;
 import org.freedesktop.dbus.interfaces.Properties;
+import org.freedesktop.dbus.matchrules.DBusMatchRule;
+import org.freedesktop.dbus.matchrules.DBusMatchRuleBuilder;
 
 import com.getpcpanel.platform.LinuxBuild;
 
@@ -90,7 +93,7 @@ public class LinuxSystemEventService {
             // LockedHint, so follow that too.
             var session = sessionPath(built);
             if (session != null) {
-                built.addSigHandler(Properties.PropertiesChanged.class, signal -> onSessionChanged(session, signal));
+                built.addSigHandler(changesOf(session), (Properties.PropertiesChanged signal) -> onSessionChanged(session, signal));
             } else {
                 lockAndSleepUnavailable = "Locking the PC with your desktop's own lock can't be detected (systemd-logind doesn't know this session); sleep still switches the lights off.";
             }
@@ -161,6 +164,14 @@ public class LinuxSystemEventService {
         }
         log.info("No logind session found; locking is only noticed when logind is asked to lock");
         return null;
+    }
+
+    /**
+     * The property changes of this session only: everything on the system bus reports its own, and dbus-java warns with a
+     * stack trace about each one from a path of over 255 characters, as systemd gives a device behind a few USB hubs.
+     */
+    static DBusMatchRule changesOf(String session) throws DBusException {
+        return DBusMatchRuleBuilder.create().withType(Properties.PropertiesChanged.class).withPath(session).build();
     }
 
     static @Nullable SystemEventType lockedHintChange(String session, Properties.PropertiesChanged signal) {

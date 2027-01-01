@@ -31,11 +31,7 @@ const SHOW = COMMAND_BY_TYPE.get('device.show-virtual')!;
                  [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayWidth]="340" (backdropClick)="open.set(false)" (detach)="open.set(false)">
       <div class="pc-popup" [pcPopupFit]="button">
         <span class="micro-label">KEYBOARD SHORTCUT</span>
-        <span class="hint">Press it in any app to show this device on top of your other windows.</span>
-        @if (!keys() && shortcut.value(); as s) {
-          <button type="button" class="pc-btn primary" (click)="set(s.suggested)">Use {{ s.suggested }}</button>
-          <span class="hint">Or choose your own:</span>
-        }
+        <span class="hint">Press the keys you choose in any app to show this device on top of your other windows.</span>
         <pc-key-recorder [shortcut]="true" [value]="keys()" (valueChange)="set($event)" (recordingChange)="recording($event)"></pc-key-recorder>
         @if (states.value()?.unavailable; as reason) { <span class="status bad">{{ reason }}</span> }
         @else if (status(); as text) { <span class="status" [class.bad]="text.bad">{{ text.text }}</span> }

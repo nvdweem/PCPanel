@@ -5,8 +5,6 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import org.apache.commons.lang3.StringUtils;
-
 import com.getpcpanel.commands.Commands;
 import com.getpcpanel.commands.CommandsType;
 import com.getpcpanel.commands.command.Command;
@@ -20,13 +18,9 @@ import one.util.streamex.StreamEx;
 /** The global shortcut that shows a virtual device, set on Home: an ordinary one among the user's, which the settings show too. */
 @UtilityClass
 public class VirtualDeviceShortcuts {
-    /** Three modifiers, as Ctrl+Alt types characters on many keyboards and Ctrl+Shift belongs to programs. */
-    private static final String SUGGESTED = "Ctrl+Shift+Alt+";
-    private static final String KEYS = "VBNMKJHGYU";
-
     public VirtualDeviceShortcutDto of(Save save, String serial) {
         var shortcut = find(save, serial);
-        return new VirtualDeviceShortcutDto(shortcut == null ? null : shortcut.id(), shortcut == null ? null : shortcut.keys(), suggested(save),
+        return new VirtualDeviceShortcutDto(shortcut == null ? null : shortcut.id(), shortcut == null ? null : shortcut.keys(),
                 shortcut == null ? showing(serial, null) : StreamEx.of(shortcut.pressed().getCommands()).findFirst(command -> shows(command, serial)).map(CommandShowVirtualDevice.class::cast).orElseThrow());
     }
 
@@ -73,10 +67,5 @@ public class VirtualDeviceShortcuts {
 
     private boolean shows(Command command, String serial) {
         return command instanceof CommandShowVirtualDevice show && serial.equals(show.getDevice());
-    }
-
-    private String suggested(Save save) {
-        var taken = StreamEx.of(save.getShortcuts()).map(shortcut -> KeyCombo.parse(shortcut.keys()).orElse(null)).nonNull().toSet();
-        return StreamEx.of(KEYS.split("")).map(SUGGESTED::concat).findFirst(keys -> !taken.contains(KeyCombo.parse(keys).orElseThrow())).orElse(SUGGESTED + StringUtils.left(KEYS, 1));
     }
 }

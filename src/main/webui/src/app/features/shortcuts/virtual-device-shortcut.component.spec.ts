@@ -26,17 +26,18 @@ describe('VirtualDeviceShortcutComponent', () => {
     return fixture;
   }
 
-  it('offers keys, which are only taken with a click', async () => {
-    const fixture = await create({ suggested: 'Ctrl+Shift+Alt+V', show });
+  it('proposes no keys, and saves the ones that are chosen', async () => {
+    const fixture = await create({ show });
     const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');
     expect(button.textContent).toContain('Add a shortcut');
     button.click();
     fixture.detectChanges();
     http.expectNone({ method: 'PUT' });
-    document.querySelector<HTMLButtonElement>('.pc-popup .primary')!.click();
+    expect(document.querySelector('.pc-popup')!.textContent).not.toContain('Use ');
+    fixture.componentInstance.set('Ctrl+Shift+Alt+V');
     const saved = http.expectOne({ method: 'PUT', url });
     expect(saved.request.body).toEqual({ keys: 'Ctrl+Shift+Alt+V', show });
-    saved.flush({ id: 'a', keys: 'Ctrl+Shift+Alt+V', suggested: 'Ctrl+Shift+Alt+B', show });
+    saved.flush({ id: 'a', keys: 'Ctrl+Shift+Alt+V', show });
     await new Promise(done => setTimeout(done));
     fixture.detectChanges();
     expect(button.textContent).toContain('Ctrl+Shift+Alt+V');
@@ -44,7 +45,7 @@ describe('VirtualDeviceShortcutComponent', () => {
   });
 
   it('tells that another app has the keys', async () => {
-    const fixture = await create({ id: 'a', keys: 'Ctrl+Alt+K', suggested: 'Ctrl+Shift+Alt+V', show }, 'TAKEN');
+    const fixture = await create({ id: 'a', keys: 'Ctrl+Alt+K', show }, 'TAKEN');
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
     expect(document.querySelector('.pc-popup')!.textContent).toContain('Another app uses these keys');
@@ -52,7 +53,7 @@ describe('VirtualDeviceShortcutComponent', () => {
   });
 
   it('takes modifiers by themselves, and tells when those count', async () => {
-    const fixture = await create({ id: 'a', keys: 'Ctrl+Alt+Win', suggested: 'Ctrl+Shift+Alt+V', show }, 'ACTIVE');
+    const fixture = await create({ id: 'a', keys: 'Ctrl+Alt+Win', show }, 'ACTIVE');
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
     const popup = document.querySelector('.pc-popup')!.textContent;
@@ -63,14 +64,14 @@ describe('VirtualDeviceShortcutComponent', () => {
 
   it('saves how the device is shown at once, or with the keys when there are none yet', async () => {
     const held = { ...show, whileHeld: true };
-    const without = await create({ suggested: 'Ctrl+Shift+Alt+V', show });
+    const without = await create({ show });
     without.componentInstance.setShow(held);
     http.expectNone({ method: 'PUT' });
     expect(without.componentInstance.show().whileHeld).toBeTrue();
     without.componentInstance.set('Ctrl+Alt');
     const made = http.expectOne({ method: 'PUT', url });
     expect(made.request.body).toEqual({ keys: 'Ctrl+Alt', show: held });
-    made.flush({ id: 'a', keys: 'Ctrl+Alt', suggested: 'Ctrl+Shift+Alt+V', show: held });
+    made.flush({ id: 'a', keys: 'Ctrl+Alt', show: held });
     await new Promise(done => setTimeout(done));
 
     without.componentInstance.setShow({ ...held, place: 'last' });

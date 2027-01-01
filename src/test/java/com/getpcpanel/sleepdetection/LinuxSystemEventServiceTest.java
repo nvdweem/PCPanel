@@ -44,6 +44,14 @@ class LinuxSystemEventServiceTest {
                 changed(SESSION, "org.freedesktop.login1.Session", Map.of("IdleHint", new Variant<>(true)))));
     }
 
+    @Test
+    void hearsOnlyOfItsOwnSession() throws DBusException {
+        var rule = LinuxSystemEventService.changesOf(SESSION);
+        assertTrue(rule.matches(changed(SESSION, "org.freedesktop.login1.Session", Map.of())));
+        assertFalse(rule.matches(changed("/org/freedesktop/systemd1/unit/dev_2dttyACM1_2edevice", "org.freedesktop.systemd1.Unit", Map.of())));
+        assertTrue(rule.toString().contains("path='" + SESSION + "'"), "the bus sends no others: " + rule);
+    }
+
     /** Without a system bus socket dbus-java waits out its retries, holding up every other D-Bus connection meanwhile. */
     @Test
     void systemBusOnlyWhenItsSocketIsThere(@TempDir Path dir) throws IOException {
