@@ -14,7 +14,8 @@ more. Works with MIDI controllers, USB panels and serial mixers, on Windows, mac
 
 This is free, open-source software **made by volunteers from the community**.
 Use the controller you have, or several at once. On one that can answer back, such as the Behringer
-X-TOUCH ONE, motor faders move along, buttons light up and displays name what you control.
+X-TOUCH ONE, motor faders move along, buttons light up and displays name what you control. Without a
+controller, draw one on your screen and use it with the mouse.
 
 > **PCPanel is the name of this app.** The project is not affiliated with Behringer or with the company that sold devices
 > under the same name (formerly getpcpanel.com). Its version numbering is its own: it started at 1.0 from a fork of that
@@ -37,6 +38,10 @@ real changes on your system in real time:
 - **"Focused app" volume** — one knob that always controls whatever window you're currently using.
 - **Media & keyboard** — play/pause/skip, send any keystroke or shortcut combo, launch or close a
   program.
+- **Keyboard shortcuts** — run any action with a key combination, whichever app you are in, with or
+  without a controller.
+- **Virtual devices** — put faders, knobs and buttons of your own on your screen and use them with the
+  mouse. A shortcut or a button opens them on top of your other windows.
 - **Feedback on the device** — on a MIDI controller, motor faders, LED rings and meters follow the
   real level, button lights show mute, play or recording, and displays show a name, a level or any
   text you write with `{{ … }}` templates.
@@ -67,8 +72,9 @@ real changes on your system in real time:
   and toggle your camera — all from your knobs and buttons, with the mute color following your live
   Discord state. You register your own free Discord app once (the settings page walks you through it).
 
-An optional on-screen **overlay** briefly shows the level as you turn a knob, and the app lives in
-the **system tray** so it stays out of your way.
+An optional on-screen **overlay** briefly shows the level as you turn a knob, and a button can have it
+show your whole device with what every control does now. It works on Windows, macOS and Linux. The app
+lives in the **system tray** so it stays out of your way, and is light or dark, as your computer is.
 
 Click any control to configure it. Each knob has independent **turn**, **single-press**,
 **double-press**, **hold** and **on-release** slots (the last makes push-to-talk easy — unmute on
@@ -98,6 +104,12 @@ sensor reading such as CPU load. The on-screen device shows the colors as you se
 
 **PCPanel devices.** The **PCPanel Mini**, **Pro** and **RGB** work as soon as you plug them in over USB, with no
 drivers to install. The **PCPanel Maple** connects over serial: add it with **+** and pick its port.
+
+**Virtual devices.** No controller at hand? Click **+** and choose *Virtual*, draw your own in the
+template builder or start from a template, and use it with the mouse. Its faders move along with your
+volumes, and its lights and displays work too.
+
+<img src="packaging/pages/releases/3.0/virtual-device.webp" width="560" alt="A virtual device with displays, knobs, four faders with mute buttons, a jog wheel and media buttons">
 
 **Deej** *(untested)*. The open-source Arduino
 [serial volume mixer](https://github.com/omriharel/deej): choose its serial port and each slider takes
