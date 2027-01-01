@@ -15,6 +15,7 @@
 .assignments { grid-area: 1 / 2; width: 260px; }
 .light-row { margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
 .light-row .lighting { flex: 1; min-width: 0; }
+.light-row span.lighting { display: flex; align-items: center; gap: 8px; }
 .device-stage { flex: none; }
 /* A device that is not connected is drawn dimmed; it can still be edited. */
 .device-stage.offline { opacity: .45; }
@@ -24,7 +25,8 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   padding: 0 40px; text-align: center; font-size: 13px; color: var(--text-3);
 }
-.hint { grid-area: 2 / 1; font-size: 12.5px; color: var(--text-3); margin-top: 12px; text-align: center; }
+/* Its text may stick out on both sides of a narrow device, which stays in place whatever the text is. */
+.hint { grid-area: 2 / 1; width: 0; min-width: 100%; white-space: nowrap; font-size: 12.5px; color: var(--text-3); margin-top: 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
 .loading { display: flex; align-items: center; gap: 18px; }
 .skeleton { display: flex; flex-direction: column; gap: 8px; }

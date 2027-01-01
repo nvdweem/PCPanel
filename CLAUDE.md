@@ -496,7 +496,7 @@ closes it. `VirtualInput` (`POST /api/midi/virtual/{id}/input`) is the one way i
 a word from the page. Its faders and knobs stand at the level of what they control (`ControlPositionEvent`, which runs no action), so *no volume jumps* and the startup sync leave it alone.
 It shows things only while the UI is open (`UiOpenEvent`) or it is on the screen (`DeviceOnScreenEvent`); else an agent's `get_state` has no outputs for it.
 Which function its drawing shows is kept in the backend (`VirtualFunctions`, `PUT /api/midi/virtual/{id}/function`), so Home and the screen agree.
-Home has *Set up* | *Use* for it (kept per device in `localStorage`): in *Use* `TemplateDeviceComponent` (`using`) turns the mouse, wheel and keys into gestures (`virtual-pointer.ts` holds the sums) and a right-click still
+Home has *Set up* | *Use* below it (kept per device in `localStorage`): in *Use* `TemplateDeviceComponent` (`using`) turns the mouse, wheel and keys into gestures (`virtual-pointer.ts` holds the sums) and a right-click still
 opens the control. `VirtualInputService` sends them one request at a time, of a drag only the newest position, and says every second that a held control still is. In the template editor *Can be pressed* sets `pressable`.
 
 **A virtual device on the screen (`integration/volume/overlay/VirtualDevice*`):** *Show a virtual device* (`CommandShowVirtualDevice`) opens one above all windows, to use with the mouse. `VirtualDeviceOverlay` ties it to the device (its

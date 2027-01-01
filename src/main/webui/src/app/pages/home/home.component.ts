@@ -1,4 +1,5 @@
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { PanelAccessDto, PanelAllowDto } from '../../models/generated/backend.types';
@@ -40,7 +41,7 @@ const LINUX_ACCESS_COMMAND = `echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="04d8|04
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent,
+  imports: [NgTemplateOutlet, AppFrameComponent, IconComponent, SpinnerComponent, DeviceRendererComponent, TemplateAssignmentsComponent, LightingBarComponent,
     FunctionSwitchComponent, BankOrderComponent, SegmentedComponent, VirtualDeviceShortcutComponent],
   providers: [LightingEditor],
   templateUrl: './home.component.html',
