@@ -1014,7 +1014,7 @@ come from `WebView2.h`), loaded through Microsoft's own signed `WebView2Loader.d
 `src/main/resources/win32-x86-64/` (NuGet `Microsoft.Web.WebView2` 1.0.4258.31, `runtimes/win-x64/native`, sha256
 `3426dcc5…8abee`; BSD-3 license shipped from `packaging/windows/licenses/`) and extracted by JNA like hidapi.
 `WebKitGtkWindow` picks **at run time** WebKitGTK 6.0 + GTK 4, else 4.1 + GTK 3 (never both: GTK 3 and 4 cannot
-share a process); the `.deb` recommends either and the Flatpak uses the GNOME runtime, which has both. Links away from
+share a process), and ends the page's process itself when the window closes, as WebKitGTK's own exit can crash in Mesa; the `.deb` recommends either and the Flatpak uses the GNOME runtime, which has both. Links away from
 the app's origin open in the default browser (`Links`). macOS has no backend, so the UI hides the option there.
 
 **Picker window (`picker/`) and choosing a dial's app (`integration/volume/choose/`):** the *Choose a dial's

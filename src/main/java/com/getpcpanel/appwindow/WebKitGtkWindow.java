@@ -60,7 +60,7 @@ final class WebKitGtkWindow implements WindowBackend {
 
     // Held so the callbacks stay alive while GTK may call them.
     private final SignalProc onDestroy = (a, b, c) -> quit();
-    private final SignalProc onCloseRequest = (a, b, c) -> saveSize();
+    private final SignalProc onCloseRequest = (a, b, c) -> closing();
     private final SignalProc onDecidePolicy = this::decidePolicy;
     private final SourceProc onCommands = data -> runCommands();
 
@@ -292,8 +292,18 @@ final class WebKitGtkWindow implements WindowBackend {
         return 1;
     }
 
-    /** Keeps the size for next time; returns false so the window goes on to close. */
-    private int saveSize() {
+    /**
+     * Returns false so the window goes on to close. The page's process is ended outright: left to exit by itself, WebKitGTK
+     * can crash there while it lets go of the graphics device, which the desktop reports as a crash.
+     */
+    private int closing() {
+        saveSize();
+        call(toolkit.webkit(), "webkit_web_view_terminate_web_process", view);
+        return 0;
+    }
+
+    /** Keeps the size for next time. */
+    private void saveSize() {
         var gtk = toolkit.gtk();
         var width = new IntByReference();
         var height = new IntByReference();
@@ -306,7 +316,6 @@ final class WebKitGtkWindow implements WindowBackend {
         } else if (width.getValue() > 0 && height.getValue() > 0) {
             new WindowPlacement(0, 0, width.getValue(), height.getValue(), maximized).save(dataDir);
         }
-        return 0;
     }
 
     private int quit() {
