@@ -34,7 +34,7 @@ const MASK_ID = 'pc-icon-mask';
 /** A glyph crossed out by a slash, with a gap along the slash that shows whatever is behind the icon. */
 function slashed(body: string): string {
   return `<mask id="${MASK_ID}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" stroke="none"/>`
-    + `<path d="m2 2 20 20" stroke="#000" stroke-width="6"/></mask><g mask="url(#${MASK_ID})">${body}</g><path d="m2 2 20 20"/>`;
+    + `<path d="m2 2 20 20" stroke="#000" stroke-width="25%"/></mask><g mask="url(#${MASK_ID})">${body}</g><path d="m2 2 20 20"/>`;
 }
 
 const PATHS: Record<string, string> = {
@@ -97,7 +97,7 @@ const PATHS: Record<string, string> = {
   'video-off': '<path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/><path d="m2 2 20 20"/>',
   'waveform-off': slashed('<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>'),
   'bell': '<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/>',
-  'profile-bell': '<circle cx="6" cy="10" r="3.2"/><path d="M1 21.5v-1a3.8 3.8 0 013.8-3.8h2.4a3.8 3.8 0 013.8 3.8v1"/><g transform="translate(10.6 .4) scale(.6)" stroke-width="3.1"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.9 21.5a2.2 2.2 0 01-3.8 0"/></g>',
+  'profile-bell': '<circle cx="6" cy="10" r="3.2"/><path d="M1 21.5v-1a3.8 3.8 0 013.8-3.8h2.4a3.8 3.8 0 013.8 3.8v1"/><g transform="translate(10.6 .4) scale(.6)" stroke-width="12.9%"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.9 21.5a2.2 2.2 0 01-3.8 0"/></g>',
   'taskbar': '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="16" x2="17" y2="16"/>',
   'template': '<rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="9" height="7" rx="1"/><rect x="16" y="14" width="5" height="7" rx="1"/>',
   'swap': '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
@@ -205,12 +205,13 @@ export class IconComponent {
   readonly size = input<number>(16);
   readonly strokeWidth = input<number>(2);
 
+  /** Line widths are a percentage of the glyph: WebKitGTK (the app window on Linux) counts a CSS `zoom` twice in one given as a number. */
   readonly svg = computed<SafeHtml>(() => {
     const body = (PATHS[this.name()] ?? '').replaceAll(MASK_ID, this.maskId);
     const s = this.size();
     const markup =
       `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" ` +
-      `stroke="currentColor" stroke-width="${this.strokeWidth()}" ` +
+      `stroke="currentColor" stroke-width="${this.strokeWidth() / 24 * 100}%" ` +
       `stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
     return this.sanitizer.bypassSecurityTrustHtml(markup);
   });
