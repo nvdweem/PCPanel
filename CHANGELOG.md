@@ -169,6 +169,7 @@ With **banks** a control has several sets of actions, and one button switches be
 <summary>The app and the overlay</summary>
 
 - New installations open PCPanel in its own window. Existing ones keep their choice, which is in *Settings → General*.
+- Drag the devices on the main page into the order you want.
 - **Settings are saved as you change them**, and undone one at a time. Ctrl+Z and Ctrl+Y work on the start page, a control's page and in Settings.
 - The bar at the top is the same on every page, Settings included, so undo and redo no longer cover other buttons there.
 - The device list can be resized and folded, profiles are dragged into order from the **PROFILE** list, and *Report a problem* is at the top of Settings.

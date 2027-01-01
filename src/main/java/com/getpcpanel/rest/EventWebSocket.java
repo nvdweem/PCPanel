@@ -118,6 +118,12 @@ public class EventWebSocket {
      */
     private void sendInitialSnapshots(WebSocketConnection connection) {
         var save = saveService.get();
+        // Before the devices, so the first one the page shows is the first in the user's order.
+        try {
+            connection.sendText(objectMapper.writeValueAsString(eventBroadcaster.deviceOrder())).await().atMost(WebSocketBroadcastQueue.SEND_TIMEOUT);
+        } catch (Exception e) {
+            log.warn("Failed to send the order of the devices to new WS connection {}", connection.id(), e);
+        }
         deviceHolder.all().forEach(device -> {
             try {
                 var deviceSave = save.getDeviceSave(device.getSerialNumber());

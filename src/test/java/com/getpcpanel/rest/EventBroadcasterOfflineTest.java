@@ -115,6 +115,19 @@ class EventBroadcasterOfflineTest {
     }
 
     @Test
+    void theOrderOfTheDevicesIsToldWhenItChanges() {
+        sut.onSave(new SaveService.SaveEvent(save, false)); // announces "desk" as offline
+        sent.clear();
+
+        save.setDeviceOrder(List.of("other", "desk"));
+        sut.onSave(new SaveService.SaveEvent(save, false));
+        sut.onSave(new SaveService.SaveEvent(save, false));
+
+        assertEquals(1, sent.size(), sent.toString());
+        assertTrue(sent.getFirst().contains("\"device_order\"") && sent.getFirst().contains("[\"other\",\"desk\"]"), sent.toString());
+    }
+
+    @Test
     void aRemovedDeviceIsNotAnnouncedAgainByItsDisconnect() {
         save.getDevices().remove("desk");
 

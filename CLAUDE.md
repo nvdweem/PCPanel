@@ -355,7 +355,7 @@ command shape, recompile so the frontend contract regenerates — don't edit the
 **Pages and frame.** Routes: Home (`''`), the control page (`control/:serial/:index`, where `:index` is an analog
 index or `logo`) and Settings. Home and the control page share `features/frame/AppFrameComponent`: the device
 sidebar (Home only; `DeviceSidebarComponent`, resizable 220–400 px and collapsible to an 84 px rail, both kept in
-`localStorage` by `SidebarLayoutService`), the top bar (connection dot, device name, undo/redo) and the bottom bar
+`localStorage` by `SidebarLayoutService`; devices are dragged into the order of `Save.deviceOrder`, which `device_order` tells the UI), the top bar (connection dot, device name, undo/redo) and the bottom bar
 (brightness, `ProfileSelectComponent` with every profile's settings, Settings). `HistoryButtonsComponent` also
 takes Ctrl+Z / Ctrl+Y on the page it is on (`historyKey`), except in a text field and while a popup, list or dialog is open; the
 template builder has its own undo. Every page has the same top bar, `ui/top-bar`
@@ -414,6 +414,8 @@ desktop portal (`DesktopColorScheme`), since WebKitGTK takes `prefers-color-sche
 
 The UI loads nothing from other hosts: its fonts are `public/fonts/` (`fonts.css` and the woff2 files, with their OFL
 licenses), so a new weight or family is added there.
+
+The app window on Linux is WebKitGTK, which counts a CSS `zoom` (device drawings have one) twice in an SVG `stroke-width` given as a number, so there a line width is a percentage, as `pc-icon` gives it.
 
 In every list to choose from, a gray row (`--row-hover`) is where the pointer or the arrow keys are, and only that; what is chosen has amber text and a check.
 

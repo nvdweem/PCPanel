@@ -137,6 +137,11 @@ export class DeviceService {
     return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/current`, name, {headers: {'Content-Type': 'text/plain'}});
   }
 
+  /** Lists the devices in this order. */
+  orderDevices(serials: string[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/order`, serials);
+  }
+
   reorderProfiles(serial: string, order: string[]): Observable<void> {
     return this.http.put<void>(`${this.base}/${seg(serial)}/profiles/order`, order);
   }

@@ -12,6 +12,12 @@ function readRemembered(): string | null {
   }
 }
 
+/** The devices in the user's order, those it doesn't name after them as they came. */
+export function inOrder<T extends { serial: string }>(devices: T[], order: string[]): T[] {
+  const place = (d: T) => { const i = order.indexOf(d.serial); return i < 0 ? order.length : i; };
+  return [...devices].sort((a, b) => place(a) - place(b));
+}
+
 /** Tracks the currently-selected device on the Home screen and exposes
  *  convenience views over the live device map. */
 @Injectable({ providedIn: 'root' })
@@ -21,7 +27,7 @@ export class SelectedDeviceService {
   private readonly _selected = signal<string | null>(null);
   readonly selectedSerial = this._selected.asReadonly();
 
-  readonly devices = computed<DeviceSnapshotDto[]>(() => Object.values(this.state.devices()));
+  readonly devices = computed<DeviceSnapshotDto[]>(() => inOrder(Object.values(this.state.devices()), this.state.deviceOrder()));
   readonly hasDevices = computed(() => this.devices().length > 0);
 
   readonly selected = computed<DeviceSnapshotDto | null>(() => {

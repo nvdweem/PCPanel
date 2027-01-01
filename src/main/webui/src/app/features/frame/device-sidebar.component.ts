@@ -7,9 +7,11 @@ import { SettingsService } from '../../services/settings.service';
 import { AgentService } from '../../services/agent.service';
 import { PlatformService } from '../../services/platform.service';
 import { IntegrationDataService } from '../commands/integration-data.service';
-import { IconComponent, StatusDotComponent } from '../../ui';
+import { DeviceService } from '../../services/device.service';
+import { IconComponent, StatusDotComponent, ToastService } from '../../ui';
 import { AddDeviceModalComponent } from '../../pages/home/add-device-modal.component';
 import { DeviceSnapshotDto } from '../../models/generated/backend.types';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { DeviceGearComponent } from '../midi-device/device-gear.component';
 import { MidiStatusService } from '../midi-device/midi-status.service';
@@ -28,7 +30,7 @@ const SHORT_LABEL = 4;
 @Component({
   selector: 'app-device-sidebar',
   standalone: true,
-  imports: [IconComponent, StatusDotComponent, AddDeviceModalComponent, OverlayModule, DeviceGearComponent],
+  imports: [IconComponent, StatusDotComponent, AddDeviceModalComponent, OverlayModule, CdkDropList, CdkDrag, DeviceGearComponent],
   template: `
     <aside class="sidebar" [class.collapsed]="collapsed()" [class.resizing]="resizing()"
            [style.width.px]="collapsed() ? railWidth : layout.width()">
@@ -42,10 +44,11 @@ const SHORT_LABEL = 4;
           </button>
         </div>
 
-        <div class="dev-list">
+        <div class="dev-list" cdkDropList (cdkDropListDropped)="moveDevice($event)">
           @for (d of devices(); track d.serial) {
             @let geared = d.serial === selectedSerial() && isMidi(d);
-            <div class="dev-item" cdkOverlayOrigin #row="cdkOverlayOrigin">
+            <div class="dev-item" cdkOverlayOrigin #row="cdkOverlayOrigin" cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="devices().length < 2"
+                 (cdkDragStarted)="movedDevice = true" (cdkDragEnded)="deviceDropped()">
             <button class="dev-row" [class.active]="d.serial === selectedSerial()" [class.offline]="!d.connected" [class.geared]="geared"
                     (click)="select(d.serial)">
               <span class="dev-icon"><pc-status-dot [kind]="d.connected ? 'ok' : 'idle'" [size]="7"></pc-status-dot></span>
@@ -63,9 +66,10 @@ const SHORT_LABEL = 4;
         </div>
       } @else {
         <div class="dev-head rail-head"></div>
-        <div class="dev-list rail-list">
+        <div class="dev-list rail-list" cdkDropList (cdkDropListDropped)="moveDevice($event)">
           @for (d of devices(); track d.serial) {
-            <div class="dev-item" cdkOverlayOrigin #row="cdkOverlayOrigin">
+            <div class="dev-item" cdkOverlayOrigin #row="cdkOverlayOrigin" cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="devices().length < 2"
+                 (cdkDragStarted)="movedDevice = true" (cdkDragEnded)="deviceDropped()">
             <button class="dev-row tile" [class.active]="d.serial === selectedSerial()" [class.offline]="!d.connected" (click)="select(d.serial)"
                     [attr.title]="d.displayName + (d.connected ? ' · Connected' : ' · Not connected')" [attr.aria-label]="d.displayName">
               <span class="dev-icon tile-icon">
@@ -187,6 +191,9 @@ const SHORT_LABEL = 4;
     .ver { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
     .collapsed .ver { font-size: 9.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; box-sizing: border-box; }
     .dev-item { position: relative; }
+    .cdk-drag-preview { background: var(--sidebar); border-radius: var(--r-lg); box-shadow: var(--sh-menu); }
+    .cdk-drag-placeholder { opacity: .35; }
+    .cdk-drag-animating, .dev-list.cdk-drop-list-dragging .dev-item:not(.cdk-drag-placeholder) { transition: transform 200ms cubic-bezier(0, 0, .2, 1); }
     .dev-row.geared { padding-right: 40px; }
     .dev-gear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
     .dev-row.offline .dev-name, .dev-row.offline .code { opacity: 0.7; }
@@ -223,6 +230,8 @@ export class DeviceSidebarComponent implements OnDestroy {
   private readonly integrations = inject(IntegrationDataService);
   private readonly platform = inject(PlatformService);
   private readonly agents = inject(AgentService);
+  private readonly deviceService = inject(DeviceService);
+  private readonly toast = inject(ToastService);
   readonly layout = inject(SidebarLayoutService);
   private readonly router = inject(Router);
 
@@ -300,7 +309,28 @@ export class DeviceSidebarComponent implements OnDestroy {
     return rows;
   });
 
-  select(serial: string): void { this.facade.select(serial); }
+  /** The click that ends a drag selects nothing. */
+  protected movedDevice = false;
+
+  deviceDropped(): void { setTimeout(() => this.movedDevice = false); }
+
+  moveDevice(event: CdkDragDrop<unknown>): void {
+    if (event.previousIndex === event.currentIndex) return;
+    const before = this.state.deviceOrder();
+    const serials = this.devices().map(d => d.serial);
+    moveItemInArray(serials, event.previousIndex, event.currentIndex);
+    this.state.deviceOrder.set(serials);
+    this.deviceService.orderDevices(serials).subscribe({
+      error: () => {
+        this.state.deviceOrder.set(before);
+        this.toast.show('Could not change the order of the devices', { kind: 'error' });
+      },
+    });
+  }
+
+  select(serial: string): void {
+    if (!this.movedDevice) this.facade.select(serial);
+  }
 
   openSettings(tab: string): void { this.router.navigate(['/settings', tab]); }
 

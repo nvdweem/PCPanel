@@ -143,6 +143,7 @@ import com.getpcpanel.agent.rest.AgentResource;
 import com.getpcpanel.rest.model.ws.WsAgentRequestsEvent;
 import com.getpcpanel.rest.model.ws.WsSettingsChangedEvent;
 import com.getpcpanel.rest.model.ws.WsAlertsLitEvent;
+import com.getpcpanel.rest.model.ws.WsDeviceOrderEvent;
 import com.getpcpanel.rest.model.ws.WsIntegrationStatusEvent;
 import com.getpcpanel.profile.setup.dto.CopiedLook;
 import com.getpcpanel.profile.setup.dto.CopyActionsRequest;
@@ -630,6 +631,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         com.getpcpanel.device.rest.DeviceResource.ActiveBankDto.class,
         // Pushed over the WebSocket as "alerts_lit"; not reached by the REST or Command walks.
         WsAlertsLitEvent.class,
+        WsDeviceOrderEvent.class,
         WsIntegrationStatusEvent.class,
         WsAgentRequestsEvent.class,
         WsSettingsChangedEvent.class,

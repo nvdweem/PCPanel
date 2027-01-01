@@ -41,6 +41,8 @@ export class DeviceStateService implements OnDestroy {
 
   /** All currently connected devices as a readonly signal. */
   readonly devices = this._devices.asReadonly();
+  /** The order the user gave the devices, by serial; devices it doesn't name come after those it does. */
+  readonly deviceOrder = signal<string[]>([]);
   readonly deviceCount = computed(() => Object.keys(this.devices()).length);
 
   /**
@@ -197,6 +199,7 @@ export class DeviceStateService implements OnDestroy {
       case 'device_snapshot':
       case 'device_disconnected':
       case 'device_removed':
+      case 'device_order':
       case 'knob_rotate':
       case 'control_position':
       case 'virtual_function':
@@ -245,6 +248,10 @@ export class DeviceStateService implements OnDestroy {
           delete c[event.serial];
           return c;
         });
+        return true;
+
+      case 'device_order':
+        this.deviceOrder.set(event.serials);
         return true;
 
       case 'device_renamed':

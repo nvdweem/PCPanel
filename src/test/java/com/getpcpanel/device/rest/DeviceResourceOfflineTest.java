@@ -79,6 +79,16 @@ class DeviceResourceOfflineTest {
     }
 
     @Test
+    void theOrderHoldsEachKnownDeviceOnce() {
+        var save = sut.saveService.get();
+        save.getDevices().put("t", new DeviceSave(save, "pcpanel", () -> LightingConfig.createAllColor("#000000")));
+
+        sut.reorderDevices(java.util.List.of("t", "gone", "s", "t"));
+
+        assertEquals(java.util.List.of("t", "s"), save.getDeviceOrder());
+    }
+
+    @Test
     void aConnectedDeviceCannotBeForgotten() {
         when(sut.deviceHolder.getDevice("s")).thenReturn(Optional.of(mock(com.getpcpanel.device.Device.class)));
 

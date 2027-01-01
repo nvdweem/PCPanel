@@ -411,8 +411,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -824,8 +824,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -1384,8 +1384,8 @@
           "36" : {
             "commands" : [ {
               "_type" : "device.show-virtual",
-              "device" : "arg0-1938",
-              "place" : "middle",
+              "device" : "arg0-1940",
+              "place" : "mouse",
               "size" : 200,
               "whileHeld" : true,
               "seconds" : 600
@@ -1395,62 +1395,62 @@
           "37" : {
             "commands" : [ {
               "_type" : "discord.select-user",
-              "control" : 1943,
-              "step" : "arg1-1944"
+              "control" : 1945,
+              "step" : "arg1-1946"
             } ],
             "type" : "allAtOnce"
           },
           "38" : {
             "commands" : [ {
               "_type" : "discord.selected-user-mute",
-              "control" : 1945,
-              "muteType" : "toggle"
+              "control" : 1947,
+              "muteType" : "unmute"
             } ],
             "type" : "allAtOnce"
           },
           "39" : {
             "commands" : [ {
               "_type" : "display.off",
-              "displays" : [ "arg0-1957", "arg0-1958" ]
+              "displays" : [ "arg0-1959", "arg0-1960" ]
             } ],
             "type" : "allAtOnce"
           },
           "40" : {
             "commands" : [ {
               "_type" : "profile.select-bank",
-              "bank" : "arg0-1959"
+              "bank" : "arg0-1961"
             } ],
             "type" : "allAtOnce"
           },
           "41" : {
             "commands" : [ {
               "_type" : "sonar.mute",
-              "channel" : "Aux",
-              "mix" : "both",
-              "muteType" : "mute"
+              "channel" : "Game",
+              "mix" : "streaming",
+              "muteType" : "toggle"
             } ],
             "type" : "allAtOnce"
           },
           "42" : {
             "commands" : [ {
               "_type" : "streamdeck.action",
-              "actionId" : "arg0-1969",
-              "actionName" : "arg1-1970"
+              "actionId" : "arg0-1971",
+              "actionName" : "arg1-1972"
             } ],
             "type" : "allAtOnce"
           },
           "43" : {
             "commands" : [ {
               "_type" : "volume.app-output",
-              "processName" : [ "arg0-1971", "arg0-1972" ],
-              "device" : "arg1-1973"
+              "processName" : [ "arg0-1973", "arg0-1974" ],
+              "device" : "arg1-1975"
             } ],
             "type" : "allAtOnce"
           },
           "44" : {
             "commands" : [ {
               "_type" : "volume.choose-app",
-              "control" : 1974,
+              "control" : 1976,
               "mode" : "add",
               "step" : 50,
               "stepsPerRow" : 500,
@@ -1462,8 +1462,8 @@
           "45" : {
             "commands" : [ {
               "_type" : "volume.focus-to-dial",
-              "control" : 1978,
-              "mode" : "remove"
+              "control" : 1980,
+              "mode" : "toggle"
             } ],
             "type" : "allAtOnce"
           }
@@ -1861,7 +1861,7 @@
             "commands" : [ {
               "_type" : "analogbands.change",
               "commands" : null,
-              "throttleMs" : 1934,
+              "throttleMs" : 1936,
               "dialParams" : null,
               "invert" : false
             } ],
@@ -1896,10 +1896,10 @@
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1947,
-                "moveEnd" : 1948,
-                "step" : 1949,
-                "curve" : "curve-1950"
+                "moveStart" : 1949,
+                "moveEnd" : 1950,
+                "step" : 1951,
+                "curve" : "curve-1952"
               },
               "invert" : true
             } ],
@@ -1908,13 +1908,13 @@
           "23" : {
             "commands" : [ {
               "_type" : "display.brightness",
-              "displays" : [ "arg0-1951", "arg0-1952" ],
+              "displays" : [ "arg0-1953", "arg0-1954" ],
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1953,
-                "moveEnd" : 1954,
-                "step" : 1955,
-                "curve" : "curve-1956"
+                "moveStart" : 1955,
+                "moveEnd" : 1956,
+                "step" : 1957,
+                "curve" : "curve-1958"
               },
               "invert" : true
             } ],
@@ -1923,16 +1923,16 @@
           "24" : {
             "commands" : [ {
               "_type" : "sonar.volume",
-              "channel" : "Chat",
-              "mix" : "both",
+              "channel" : "Media",
+              "mix" : "streaming",
               "unMuteOnVolumeChange" : true,
               "muteAtZero" : true,
               "dialParams" : {
                 "invert" : true,
-                "moveStart" : 1965,
-                "moveEnd" : 1966,
-                "step" : 1967,
-                "curve" : "curve-1968"
+                "moveStart" : 1967,
+                "moveEnd" : 1968,
+                "step" : 1969,
+                "curve" : "curve-1970"
               },
               "invert" : true
             } ],
@@ -2544,8 +2544,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -3088,8 +3088,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -3830,8 +3830,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : true,
+        "baseLayer" : false,
         "isMainProfile" : true,
         "isBaseLayer" : false
       }, {
@@ -4243,8 +4243,8 @@
           } ]
         },
         "conditionsMoved" : true,
-        "baseLayer" : false,
         "mainProfile" : false,
+        "baseLayer" : false,
         "isMainProfile" : false,
         "isBaseLayer" : false
       } ],
@@ -4455,17 +4455,18 @@
       "legacyAlertsMoved" : true
     }
   },
-  "templateVersion" : 1932,
+  "deviceOrder" : [ "deviceOrder-1873", "deviceOrder-1874" ],
+  "templateVersion" : 1934,
   "mainUIIcons" : true,
   "openBrowserOnStartup" : true,
   "appWindow" : true,
-  "theme" : "LIGHT",
+  "theme" : "SYSTEM",
   "startupVersionCheck" : true,
   "checkForPreReleases" : true,
   "autoUpdate" : true,
   "forceVolume" : true,
   "newAppsAtDialLevel" : true,
-  "newAppsAtDialLevelExceptions" : [ "newAppsAtDialLevelExceptions-1874", "newAppsAtDialLevelExceptions-1875" ],
+  "newAppsAtDialLevelExceptions" : [ "newAppsAtDialLevelExceptions-1876", "newAppsAtDialLevelExceptions-1877" ],
   "sleepDetectionEnabled" : true,
   "visualizerWhileLocked" : true,
   "notificationLightsWhileLocked" : true,
@@ -4475,47 +4476,47 @@
   "softTakeoverSliders" : true,
   "startupAnimation" : true,
   "notificationAlerts" : [ {
-    "trigger" : "CONDITION",
-    "app" : "app-1877",
-    "target" : "target-1878",
-    "color" : "color-1879",
+    "trigger" : "TASKBAR_FLASH",
+    "app" : "app-1879",
+    "target" : "target-1880",
+    "color" : "color-1881",
     "blink" : true,
-    "stopAfterSeconds" : 1880,
+    "stopAfterSeconds" : 1882,
     "disabled" : true,
-    "exceptApps" : [ "exceptApps-1881", "exceptApps-1882" ],
-    "effect" : "OFF",
-    "periodMs" : 1884,
-    "pattern" : "pattern-1885",
-    "source" : "source-1886",
-    "blinkColor" : "blinkColor-1887",
-    "brightness" : 1888,
-    "id" : "id-1889",
-    "text" : "text-1890",
-    "condition" : "condition-1891",
-    "level" : "level-1892",
-    "audioSource" : "audioSource-1893"
-  }, {
-    "trigger" : "CONDITION",
-    "app" : "app-1895",
-    "target" : "target-1896",
-    "color" : "color-1897",
-    "blink" : true,
-    "stopAfterSeconds" : 1898,
-    "disabled" : true,
-    "exceptApps" : [ "exceptApps-1899", "exceptApps-1900" ],
+    "exceptApps" : [ "exceptApps-1883", "exceptApps-1884" ],
     "effect" : "BLINK",
-    "periodMs" : 1902,
-    "pattern" : "pattern-1903",
-    "source" : "source-1904",
-    "blinkColor" : "blinkColor-1905",
-    "brightness" : 1906,
-    "id" : "id-1907",
-    "text" : "text-1908",
-    "condition" : "condition-1909",
-    "level" : "level-1910",
-    "audioSource" : "audioSource-1911"
+    "periodMs" : 1886,
+    "pattern" : "pattern-1887",
+    "source" : "source-1888",
+    "blinkColor" : "blinkColor-1889",
+    "brightness" : 1890,
+    "id" : "id-1891",
+    "text" : "text-1892",
+    "condition" : "condition-1893",
+    "level" : "level-1894",
+    "audioSource" : "audioSource-1895"
+  }, {
+    "trigger" : "TASKBAR_FLASH",
+    "app" : "app-1897",
+    "target" : "target-1898",
+    "color" : "color-1899",
+    "blink" : true,
+    "stopAfterSeconds" : 1900,
+    "disabled" : true,
+    "exceptApps" : [ "exceptApps-1901", "exceptApps-1902" ],
+    "effect" : "OFF",
+    "periodMs" : 1904,
+    "pattern" : "pattern-1905",
+    "source" : "source-1906",
+    "blinkColor" : "blinkColor-1907",
+    "brightness" : 1908,
+    "id" : "id-1909",
+    "text" : "text-1910",
+    "condition" : "condition-1911",
+    "level" : "level-1912",
+    "audioSource" : "audioSource-1913"
   } ],
-  "holdInterval" : 18730,
+  "holdInterval" : 18750,
   "preventClickWhenDblClick" : true,
   "skipControlledFocusApps" : true,
   "focusVolumeOverrides" : [ {
@@ -4536,17 +4537,17 @@
     "includeSource" : true
   } ],
   "shortcuts" : [ {
-    "id" : "id-1925",
-    "keys" : "keys-1926",
+    "id" : "id-1927",
+    "keys" : "keys-1928",
     "pressed" : null,
     "released" : null,
-    "device" : "device-1927"
+    "device" : "device-1929"
   }, {
-    "id" : "id-1928",
-    "keys" : "keys-1929",
+    "id" : "id-1930",
+    "keys" : "keys-1931",
     "pressed" : null,
     "released" : null,
-    "device" : "device-1930"
+    "device" : "device-1932"
   } ],
   "curves" : [ {
     "id" : "id-34",
@@ -4656,29 +4657,29 @@
   } ],
   "overlayEnabled" : true,
   "overlayDrawnByDesktop" : true,
-  "overlaySeconds" : 1919,
+  "overlaySeconds" : 1921,
   "overlayUseLog" : true,
   "overlayShowNumber" : true,
   "overlayShowIcon" : true,
-  "overlayTheme" : "LIGHT",
-  "overlayControlsTheme" : "LIGHT",
+  "overlayTheme" : "PCPANEL",
+  "overlayControlsTheme" : "PCPANEL",
   "overlayBackgroundColor" : "overlayBackgroundColor-16",
   "overlayTextColor" : "overlayTextColor-23",
   "overlayBarColor" : "overlayBarColor-18",
   "overlayBarBackgroundColor" : "overlayBarBackgroundColor-17",
-  "overlayLightBackgroundColor" : "overlayLightBackgroundColor-1914",
-  "overlayLightTextColor" : "overlayLightTextColor-1918",
-  "overlayLightBarColor" : "overlayLightBarColor-1916",
-  "overlayLightBarBackgroundColor" : "overlayLightBarBackgroundColor-1915",
-  "overlayLightTakeoverMarkerColor" : "overlayLightTakeoverMarkerColor-1917",
+  "overlayLightBackgroundColor" : "overlayLightBackgroundColor-1916",
+  "overlayLightTextColor" : "overlayLightTextColor-1920",
+  "overlayLightBarColor" : "overlayLightBarColor-1918",
+  "overlayLightBarBackgroundColor" : "overlayLightBarBackgroundColor-1917",
+  "overlayLightTakeoverMarkerColor" : "overlayLightTakeoverMarkerColor-1919",
   "overlayWindowCornerRounding" : 24,
   "overlayBarHeight" : 20,
   "overlayBarCornerRounding" : 19,
-  "overlayKnobSize" : 1913,
-  "overlayTakeoverMarkerWidth" : 1923,
-  "overlayTakeoverMarkerColor" : "overlayTakeoverMarkerColor-1920",
-  "overlayTakeoverMarkerHeight" : 1921,
-  "overlayTakeoverMarkerRounding" : 1922,
+  "overlayKnobSize" : 1915,
+  "overlayTakeoverMarkerWidth" : 1925,
+  "overlayTakeoverMarkerColor" : "overlayTakeoverMarkerColor-1922",
+  "overlayTakeoverMarkerHeight" : 1923,
+  "overlayTakeoverMarkerRounding" : 1924,
   "overlayTakeoverText" : true,
   "overlayPosition" : "middleMiddle",
   "overlayPadding" : 21,

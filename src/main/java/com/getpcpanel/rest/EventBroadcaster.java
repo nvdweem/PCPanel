@@ -48,6 +48,7 @@ import com.getpcpanel.rest.model.ws.WsBrightnessOwnerEvent;
 import com.getpcpanel.rest.model.ws.WsButtonEvent;
 import com.getpcpanel.rest.model.ws.WsBanksChangedEvent;
 import com.getpcpanel.rest.model.ws.WsControlSettingChangedEvent;
+import com.getpcpanel.rest.model.ws.WsDeviceOrderEvent;
 import com.getpcpanel.rest.model.ws.WsDeviceRemovedEvent;
 import com.getpcpanel.rest.model.ws.WsOutputChangedEvent;
 import com.getpcpanel.profile.dto.ControlBanks;
@@ -103,6 +104,8 @@ public class EventBroadcaster {
     /** Which lights of each device follow something, by serial. */
     private final Map<String, Set<Integer>> following = new ConcurrentHashMap<>();
     @Nullable private volatile Save offlineSave;
+    /** The order of the devices as the UI was last told. */
+    private volatile List<String> shownOrder = List.of();
 
     private boolean shouldSkipBroadcast() {
         return AppShutdownState.isShuttingDown();
@@ -170,6 +173,9 @@ public class EventBroadcaster {
         var save = event.save();
         var replaced = save != offlineSave;
         offlineSave = save;
+        if (!save.getDeviceOrder().equals(shownOrder)) {
+            broadcast(deviceOrder());
+        }
         for (var serial : List.copyOf(offlineShown)) {
             if (save.getDeviceSave(serial) == null) {
                 offlineShown.remove(serial);
@@ -181,6 +187,13 @@ public class EventBroadcaster {
                 showOffline(serial);
             }
         }
+    }
+
+    /** The order of the devices, for a client that just connected and for all when it changed. */
+    WsDeviceOrderEvent deviceOrder() {
+        var order = List.copyOf(saveService.get().getDeviceOrder());
+        shownOrder = order;
+        return new WsDeviceOrderEvent(order);
     }
 
     /** The snapshots of every saved device that isn't connected, for a client that just connected. */

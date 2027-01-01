@@ -117,6 +117,16 @@ public class DeviceResource {
         return Response.ok().build();
     }
 
+    /** Lists the devices in this order; those it leaves out, or that are new later, come after them. */
+    @PUT
+    @Path("/order")
+    public Response reorderDevices(List<String> order) {
+        var save = saveService.get();
+        save.setDeviceOrder(StreamEx.of(order).filter(save.getDevices()::containsKey).distinct().toList());
+        saveService.save();
+        return Response.ok().build();
+    }
+
     /** Forgets a saved device that isn't connected; 409 while it is (it would be added back). */
     @DELETE
     @Path("/{serial}")

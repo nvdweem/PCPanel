@@ -62,6 +62,8 @@ public class Save {
     public static final int DEFAULT_OVERLAY_CONTENT_PADDING = 10;
     private static final OverlayPosition DEFAULT_OVERLAY_POSITION = OverlayPosition.topLeft;
     private Map<String, DeviceSave> devices = new ConcurrentHashMap<>();
+    /** The order the user gave the devices, by serial; devices it doesn't name come after those it does. */
+    @Nullable private List<String> deviceOrder;
     /** Which template syntax the saved text fields are written for; see {@code TemplateSaveMigration}. */
     private int templateVersion = TemplateSaveMigration.CURRENT_VERSION;
     private boolean mainUIIcons = true;
@@ -354,6 +356,10 @@ public class Save {
     @Nonnull
     public List<GlobalShortcut> getShortcuts() {
         return Objects.requireNonNullElseGet(shortcuts, List::of);
+    }
+
+    public List<String> getDeviceOrder() {
+        return Objects.requireNonNullElseGet(deviceOrder, List::of);
     }
 
     public List<FocusVolumeOverride> getFocusVolumeOverrides() {

@@ -1788,6 +1788,11 @@ export interface WsDeviceDisconnectedEvent extends WsEvent {
     type: "device_disconnected";
 }
 
+export interface WsDeviceOrderEvent extends WsEvent {
+    serials: string[];
+    type: "device_order";
+}
+
 export interface WsDeviceRemovedEvent extends WsEvent {
     serial: string;
     type: "device_removed";
@@ -1800,7 +1805,7 @@ export interface WsDeviceRenamedEvent extends WsEvent {
 }
 
 export interface WsEvent {
-    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "bank_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_position" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "virtual_function" | "visual_colors_changed";
+    type: "device_snapshot" | "agent_requests" | "alerts_lit" | "assignment_changed" | "bank_changed" | "banks_changed" | "brightness_owner" | "button_press" | "control_position" | "control_setting_changed" | "device_connected" | "device_disconnected" | "device_order" | "device_removed" | "device_renamed" | "history_changed" | "integration_status" | "knob_rotate" | "lighting_changed" | "new_version_available" | "output_changed" | "output_following" | "output_levels" | "profile_switched" | "settings_changed" | "virtual_function" | "visual_colors_changed";
 }
 
 export interface WsHistoryChangedEvent extends WsEvent {
@@ -1991,4 +1996,4 @@ export type VolumeButton = "mute" | "next" | "prev" | "stop" | "playPause";
 
 export type WaveLinkCommandTarget = "Input" | "Channel" | "Mix" | "Output" | "MixMaster";
 
-export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsBankChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceRenamedEvent | WsKnobEvent | WsControlPositionEvent | WsVirtualFunctionEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;
+export type WsEventUnion = WsAssignmentChangedEvent | WsBanksChangedEvent | WsBrightnessOwnerEvent | WsOutputChangedEvent | WsOutputLevelsEvent | WsOutputFollowingEvent | WsBankChangedEvent | WsButtonEvent | WsDeviceConnectedEvent | WsDeviceDisconnectedEvent | WsDeviceRemovedEvent | WsDeviceOrderEvent | WsDeviceRenamedEvent | WsKnobEvent | WsControlPositionEvent | WsVirtualFunctionEvent | WsLightingChangedEvent | WsProfileSwitchedEvent | WsVisualColorsChangedEvent | DeviceSnapshotDto | WsControlSettingChangedEvent | WsNewVersionAvailableEvent | WsHistoryChangedEvent | WsAlertsLitEvent | WsIntegrationStatusEvent | WsAgentRequestsEvent | WsSettingsChangedEvent;
