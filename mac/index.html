@@ -85,8 +85,13 @@ work with what macOS has built in.</p>
 </tr>
 <tr>
 <td><strong>System Audio Recording</strong></td>
-<td>Per-application / focused-application volume and mute</td>
+<td>Per-application / focused-application volume and mute, <em>Audio level</em> lights, meters and the music visualizer</td>
 <td>Privacy &amp; Security → Screen &amp; System Audio Recording (prompted on first use)</td>
+</tr>
+<tr>
+<td><strong>Microphone</strong></td>
+<td>Lights, meters or the music visualizer following a microphone or other input</td>
+<td>Privacy &amp; Security → Microphone (prompted on first use)</td>
 </tr>
 </tbody>
 </table></div>
@@ -107,6 +112,9 @@ missing.</p>
   CoreAudio process taps: PCPanel taps the target app's audio (muting its direct output) and re-renders
   it at the dial's volume. Requires the System Audio Recording permission; returning a dial to full
   volume removes the tap so the app's audio path is completely untouched again.</li>
+<li><em>Audio level</em> lights, meters on MIDI devices and the music visualizer on <strong>macOS 14.4 or newer</strong>. They follow an
+  app, an output or an input. An output shows what you hear, with the volumes PCPanel gives your apps. They need the
+  System Audio Recording permission: without it they stay dark. Nothing is recorded or saved.</li>
 <li>Default media play/pause, next and previous send native system media keys to the player selected
   by macOS, including compatible browser media sessions. Requires Accessibility permission; without it
   they control Music.app through AppleScript.
