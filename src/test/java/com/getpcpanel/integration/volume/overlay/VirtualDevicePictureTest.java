@@ -35,6 +35,7 @@ import com.getpcpanel.profile.Save;
 import com.getpcpanel.integration.volume.overlay.OverlayTheme;
 import com.getpcpanel.util.image.PngEncoder;
 import com.getpcpanel.util.image.ArgbImage;
+import com.sun.jna.Platform;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -243,7 +244,7 @@ class VirtualDevicePictureTest {
         }
     }
 
-    /** The picture of the website and the release notes, {@code target/virtual-device/desk-mixer.png}: make it anew from this when the template changes. */
+    /** The picture of the website and the release notes, {@code target/virtual-device/desk-mixer.png}: make it anew from this when the template changes, on Linux or macOS, where it has two pixels to a unit. */
     @Test
     void theDeskMixerInUse() throws IOException {
         var template = VirtualTemplate.of(new MidiTemplateRegistry("midi-templates", folder).find("desk-mixer").orElseThrow());
@@ -256,7 +257,8 @@ class VirtualDevicePictureTest {
         var lit = Set.of("mute2", "play", "mic");
         assertEquals(List.of(), Stream.of(texts.keySet(), levels.keySet(), rings.keySet(), lit).flatMap(Set::stream)
                                       .filter(id -> template.controls().stream().noneMatch(control -> control.id().equals(id))).toList());
-        var sut = new VirtualDevicePicture(template.name(), template, colors(false), "Segoe UI", 1, 2, new OverlayPlace.Rect(0, 0, 3840, 2080));
+        var scale = Platform.isWindows() ? 1 : 2;
+        var sut = new VirtualDevicePicture(template.name(), template, colors(false), "Segoe UI", 1, scale, new OverlayPlace.Rect(0, 0, 3840, 2080));
         sut.show("normal", new Look(Set.of(), lit, levels, 0xFFFFB020, false, new Shows(rings, texts, Map.of("jog", 0d), Set.of())));
         var out = Files.createDirectories(Path.of("target", "virtual-device"));
         Files.write(out.resolve("desk-mixer.png"), PngEncoder.encode(new ArgbImage(sut.width(), sut.height(), sut.pixels().clone())));
