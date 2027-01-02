@@ -84,6 +84,10 @@ jobs:
         with:
           name: app-${{ runner.arch }}
 
+      - name: Allow audio recording
+        if: always()
+        run: bash packaging/macos-test-consent.sh
+
       - name: The app with a virtual X-TOUCH ONE
         if: always()
         run: |

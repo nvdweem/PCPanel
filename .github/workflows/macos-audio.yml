@@ -1,0 +1,43 @@
+# Tests what a Mac plays on GitHub's macOS images: the audio-level meters and the music visualizer's capture, with an app
+# that plays a tone on the image's silent audio device. See OsxAudioLevelMacTest. Manual only: macOS runners are the
+# expensive ones.
+
+name: macOS audio tests
+env:
+  GRAALVM_VERSION: '25i-latest'   # as in build-and-release.yml
+  JAVA_VERSION: '25'
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audio:
+    name: Audio (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          version: ${{ matrix.runner != 'macos-15-intel' && env.GRAALVM_VERSION || '' }}
+          java-version: ${{ matrix.runner == 'macos-15-intel' && env.JAVA_VERSION || '' }}
+          distribution: ${{ matrix.runner == 'macos-15-intel' && 'liberica' || 'graalvm-community' }}
+          cache: maven
+
+      - name: Allow audio recording
+        run: bash packaging/macos-test-consent.sh
+
+      - name: Meters and capture
+        run: ./mvnw -B test -Dquarkus.native.enabled=false -Dpcpanel.macaudiotest=true -Dtest=OsxAudioLevelMacTest
+
+      - name: What macOS decided about the consent
+        if: failure()
+        run: log show --last 10m --predicate 'process == "tccd"' --style compact | grep -iE "audiocapture|microphone" | cut -c1-400 | tail -30
