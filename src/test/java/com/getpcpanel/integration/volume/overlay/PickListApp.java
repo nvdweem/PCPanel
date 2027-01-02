@@ -36,6 +36,7 @@ final class PickListApp {
         lists.windows = () -> new ToldPointerWindow(PointerWindow.ofThisSystem());
         var input = new Thread(() -> {
             try (var lines = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+                MacEventLoop.await();
                 PickList open = null;
                 String line;
                 while ((line = lines.readLine()) != null) {

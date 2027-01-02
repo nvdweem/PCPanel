@@ -34,6 +34,7 @@ final class VirtualDeviceApp {
         var device = new Device();
         var input = new Thread(() -> {
             try (var lines = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+                MacEventLoop.await();
                 String line;
                 while ((line = lines.readLine()) != null) {
                     if (line.startsWith("open")) {
