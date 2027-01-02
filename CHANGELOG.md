@@ -205,6 +205,7 @@ With **banks** a control has several sets of actions, and one button switches be
 
 - **The overlay works on the Mac**, over full-screen apps too, while PCPanel's icon is in the menu bar.
 - ***Audio level* lights, meters and the music visualizer work on the Mac**, on macOS 14.4 and newer. They follow an app, an output or a microphone, and an output shows what you hear, with the volumes PCPanel gives your apps. macOS asks once whether PCPanel may record system audio, and for the microphone when you choose one; nothing is recorded or saved.
+- **PCPanel updates itself on the Mac**: *Update & restart* installs the new version and opens it again, and *Automatically install updates* (Settings → General) does so when PCPanel starts. This version is the last one to download by hand. macOS can ask for PCPanel's permissions again after an update.
 - PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs.
 - The panel lights up again when you wake the Mac, and stays dark when the Mac wakes briefly in the background at night.
 
@@ -214,7 +215,7 @@ With **banks** a control has several sets of actions, and one button switches be
 <summary>Security</summary>
 
 - A page from another program's web server on your computer can no longer control PCPanel. PCPanel now opens at `127.0.0.1`; bookmarks to `localhost` keep working.
-- Updates on Windows and of the AppImage are only installed when PCPanel signed them.
+- Updates on Windows, on the Mac and of the AppImage are only installed when PCPanel signed them.
 - (Windows) An update only keeps PCPanel starting as administrator when you chose that in the installer. Another program can't switch it on, make Settings show it as on, or have the update install PCPanel in another folder.
 - Bug reports and logs leave out passwords and keys from your actions, also a key in the path of a web address such as a webhook's, shorten serial numbers and leave out the arguments of commands.
 - The overlay and a display never show the text an action types or copies, nor the arguments of a command it runs.

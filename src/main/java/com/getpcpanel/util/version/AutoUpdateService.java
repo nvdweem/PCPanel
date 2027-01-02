@@ -14,8 +14,9 @@ import lombok.extern.log4j.Log4j2;
  *   <li>{@link WindowsInstallerUpdater} — Windows Inno Setup installer, downloaded and run silently.</li>
  *   <li>{@link AppImageUpdater} — Linux AppImage, updated in place via zsync.</li>
  *   <li>{@link FlatpakUpdater} — Linux Flatpak, updated from its OSTree remote.</li>
+ *   <li>{@link MacAppUpdater} — macOS app, replaced by the one in a downloaded {@code .dmg}.</li>
  * </ul>
- * When no transport supports the running install — a Linux {@code .deb}, a dev/JVM run, or macOS —
+ * When no transport supports the running install — a Linux {@code .deb} or a dev/JVM run —
  * {@link #isSupported()} is false and the UI keeps linking to the release download page instead of
  * offering a one-click "Update &amp; restart".
  */
@@ -29,7 +30,7 @@ public class AutoUpdateService {
         return updaters.stream().filter(PlatformUpdater::isSupported).findFirst().orElse(null);
     }
 
-    /** True when an in-place update can run for this install (Windows installer, AppImage, or Flatpak). */
+    /** True when an in-place update can run for this install (Windows installer, AppImage, Flatpak or macOS app). */
     public boolean isSupported() {
         return active() != null;
     }

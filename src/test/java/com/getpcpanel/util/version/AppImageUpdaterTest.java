@@ -151,7 +151,7 @@ class AppImageUpdaterTest {
 
     @Test
     void whatAnInterruptedUpdateLeftIsCleared() throws Exception {
-        Files.writeString(Files.createDirectory(folder.resolve(AppImageUpdater.STAGING_PREFIX + "123")).resolve("x"), "x");
+        Files.writeString(Files.createDirectory(folder.resolve(UpdateStaging.PREFIX + "123")).resolve("x"), "x");
         tool.brings = NEW;
         update(OLDER);
         assertInstalled(NEW);
@@ -179,7 +179,7 @@ class AppImageUpdaterTest {
     private void assertInstalled(byte[] contents) throws IOException {
         assertEquals(HexFormat.of().formatHex(contents), HexFormat.of().formatHex(Files.readAllBytes(appImage)));
         try (var files = Files.list(folder)) {
-            assertFalse(files.anyMatch(file -> file.getFileName().toString().startsWith(AppImageUpdater.STAGING_PREFIX)));
+            assertFalse(files.anyMatch(file -> file.getFileName().toString().startsWith(UpdateStaging.PREFIX)));
         }
     }
 

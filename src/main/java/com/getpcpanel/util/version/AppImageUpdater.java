@@ -1,6 +1,5 @@
 package com.getpcpanel.util.version;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,8 +48,6 @@ public class AppImageUpdater implements PlatformUpdater {
     // appimageupdatetool is itself distributed as an AppImage; bundled next to our binary and run with
     // APPIMAGE_EXTRACT_AND_RUN so it needs no FUSE on the user's machine.
     private static final String TOOL = "appimageupdatetool-x86_64.AppImage";
-    /** The folder an update is prepared in, beside the AppImage so that moving the result into place is one step. */
-    static final String STAGING_PREFIX = ".pcpanel-update-";
 
     @Inject ProcessHelper processes;
     @Inject ObjectMapper objectMapper;
@@ -102,7 +99,7 @@ public class AppImageUpdater implements PlatformUpdater {
         var file = appImage.toRealPath(); // a link to the AppImage stays one
         // First, so an update that would be refused anyway is not downloaded.
         var expected = trustedKeys.isEmpty() ? null : signedAppImage(target, running, trustedKeys);
-        var staging = createStaging(file.getParent());
+        var staging = UpdateStaging.create(file.getParent(), "its AppImage");
         try {
             var copy = staging.resolve(file.getFileName());
             Files.copy(file, copy, StandardCopyOption.COPY_ATTRIBUTES);
@@ -145,20 +142,6 @@ public class AppImageUpdater implements PlatformUpdater {
         }
         if (result.exitCode() != 0) {
             throw new UpdateException("The AppImage updater exited with code " + result.exitCode() + ".");
-        }
-    }
-
-    /** A new folder in {@code folder} that only this user can open. Clears what an update that was cut short left there. */
-    private static Path createStaging(Path folder) {
-        var leftovers = folder.toFile().listFiles(file -> file.getName().startsWith(STAGING_PREFIX) && file.isDirectory());
-        for (var leftover : leftovers == null ? new File[0] : leftovers) {
-            FileUtils.deleteQuietly(leftover);
-        }
-        try {
-            return Files.createTempDirectory(folder, STAGING_PREFIX);
-        } catch (IOException e) {
-            log.warn("Could not create a folder in {}", folder, e);
-            throw new UpdateException("PCPanel can't write to " + folder + ", where its AppImage is, so it was not updated.");
         }
     }
 

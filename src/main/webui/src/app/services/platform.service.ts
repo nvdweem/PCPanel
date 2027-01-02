@@ -26,7 +26,7 @@ export class PlatformService {
   readonly waveLinkSupported = computed(() => this.info.value()?.waveLink ?? true);
   readonly sonarSupported = computed(() => this.info.value()?.sonar ?? true);
   readonly streamDeckSupported = computed(() => this.info.value()?.streamDeck ?? true);
-  /** True on an installed Windows build, where the app can download + run the installer itself; else the UI links to the release download page. Default false until the backend answers. */
+  /** True for an install that can update itself (Windows installer, AppImage, Flatpak, macOS app); else the UI links to the release download page. Default false until the backend answers. */
   readonly autoUpdate = computed(() => this.info.value()?.autoUpdate ?? false);
   /** True on a Linux desktop that can list all its windows to PCPanel (GNOME, KDE Plasma). */
   readonly listsWindows = computed(() => this.info.value()?.listsWindows ?? false);

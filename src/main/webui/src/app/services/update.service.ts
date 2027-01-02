@@ -7,9 +7,9 @@ interface UpdateTarget { version: string; installerUrl: string; }
 interface UpdateError { error: string; }
 
 /**
- * Windows self-update (installed builds only — see {@link PlatformService.autoUpdate}). Asks the backend
- * to download the release installer and run it silently; the app then closes and relaunches itself, so
- * the websocket drops as confirmation. On other platforms the UI links to the download page instead and
+ * Self-update, for installs that can replace themselves (see {@link PlatformService.autoUpdate}). Asks the backend
+ * to download and install the release; the app then closes and relaunches itself, so
+ * the websocket drops as confirmation. For other installs the UI links to the download page and
  * never calls this.
  */
 @Injectable({ providedIn: 'root' })
@@ -24,7 +24,7 @@ export class UpdateService {
 
   /** Debug: re-download and reinstall the currently running version, to test the update flow. */
   reinstallCurrent(): void {
-    this.run('/api/system/update/reinstall', 'Re-downloading the current installer…');
+    this.run('/api/system/update/reinstall', 'Re-downloading the current version…');
   }
 
   private async run(url: string, pending: string): Promise<void> {
