@@ -1,0 +1,56 @@
+name: Temporary macOS update check
+on:
+  push:
+    branches: [claude/trusting-curie-6a2rou]
+permissions:
+  contents: read
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          version: ${{ matrix.runner != 'macos-15-intel' && '25i-latest' || '' }}
+          java-version: ${{ matrix.runner == 'macos-15-intel' && '25' || '' }}
+          distribution: ${{ matrix.runner == 'macos-15-intel' && 'liberica' || 'graalvm-community' }}
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/main/webui/package-lock.json
+      - name: Trust a key of this run and a GitHub on this machine
+        run: |
+          export PATH="$(brew --prefix openssl@3)/bin:$PATH"; echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+          openssl genpkey -algorithm ed25519 > "$RUNNER_TEMP/update.pem"
+          pub=$(openssl pkey -in "$RUNNER_TEMP/update.pem" -pubout -outform DER | openssl base64 -A)
+          python3 - "$pub" <<'P'
+          import re, sys
+          v = 'src/main/java/com/getpcpanel/util/version/'
+          s = open(v + 'UpdateSource.java').read()
+          s, n = re.subn(r'"MCow[^"]+"', '"' + sys.argv[1] + '"', s); assert n == 1
+          open(v + 'UpdateSource.java', 'w').write(s)
+          s = open(v + 'ReleaseAssets.java').read()
+          a = '"https://api.github.com/repos/" + UpdateSource.GITHUB_REPO + "/releases"'; assert a in s
+          s = s.replace(a, '"http://127.0.0.1:8099/releases"')
+          a = '        if (!"https".equalsIgnoreCase(url.getScheme())'; assert a in s
+          s = s.replace(a, '        if ("127.0.0.1".equals(url.getHost())) { return url; }\n' + a)
+          open(v + 'ReleaseAssets.java', 'w').write(s)
+          P
+          git diff
+      - name: Generate native-image metadata
+        run: |
+          ./mvnw -B -q -Pnative-config-gen test -Dquarkus.native.enabled=false -Dtest='com.getpcpanel.util.version.*Test,com.getpcpanel.rest.**' || true
+          bash packaging/strip-class-resources.sh
+      - name: Build the native image
+        run: ./mvnw -B package -Pnative -DskipTests
+      - name: Update the app in Applications
+        run: bash packaging/tmp-mac-update.sh
+      - if: always()
+        run: tail -n 200 ~/.pcpanel/logs/logging.log; cat "$RUNNER_TEMP/server.log" || true; ls -la /Applications | head -60
