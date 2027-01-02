@@ -870,6 +870,10 @@ jobs:
     if: ${{ !inputs.skip-macos }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    # Each leg sets its own; the publish job signs the update manifest only for exactly these files.
+    outputs:
+      armDmgSha256: ${{ steps.dmg.outputs.arm64 }}
+      intelDmgSha256: ${{ steps.dmg.outputs.x86_64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -1033,6 +1037,7 @@ jobs:
           codesign --display --verbose=4 "$app" || true
 
       - name: Create .dmg
+        id: dmg
         env:
           APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
@@ -1057,6 +1062,7 @@ jobs:
           hdiutil convert target/PCPanel-rw.dmg -format UDZO -ov -o "$dmg"
           rm -f target/PCPanel-rw.dmg
           ls -lh "$dmg"
+          echo "$arch=$(shasum -a 256 "$dmg" | cut -c1-64)" >> "$GITHUB_OUTPUT"
 
       - name: Store .dmg artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1137,14 +1143,17 @@ jobs:
         id: ver
         run: bash packaging/ci-version.sh >> "$GITHUB_OUTPUT"
 
-      # The Windows and AppImage self-updates only install what this signature covers (see packaging/sign-update-manifest.sh).
+      # The Windows, AppImage and macOS self-updates only install what this signature covers (see packaging/sign-update-manifest.sh).
       # It is made here, on a runner that never ran the build's dependencies. The hashes come from the jobs that built the files: every
-      # job's artifacts share the folder, and none of the others may supply an installer or an AppImage.
+      # job's artifacts share the folder, and none of the others may supply an installer, an AppImage or a disk image.
       - name: Sign the update manifest
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           INSTALLER_SHA256: ${{ needs.buildWindows.outputs.installerSha256 }}
           APPIMAGE_SHA256: ${{ needs.buildLinux.outputs.appImageSha256 }}
+          ARM_DMG_SHA256: ${{ needs.buildMac.outputs.armDmgSha256 }}
+          INTEL_DMG_SHA256: ${{ needs.buildMac.outputs.intelDmgSha256 }}
+          WITHOUT_MACOS: ${{ needs.buildMac.result == 'skipped' }}
           # This repository's update channels never publish without the signature; a fork or another branch only warns.
           REQUIRE_UPDATE_SIGNATURE: ${{ github.repository == 'nvdweem/PCPanel' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v')) }}
           VERSION: ${{ steps.ver.outputs.version }}
@@ -1153,6 +1162,10 @@ jobs:
           # The names sign-update-manifest.sh signs, so nothing else in the folder gets into the manifest.
           echo "$INSTALLER_SHA256  dist/PCPanel-$VERSION-setup.exe" | sha256sum --strict -c -
           echo "$APPIMAGE_SHA256  dist/PCPanel-$VERSION-x86_64.AppImage" | sha256sum --strict -c -
+          if [ "$WITHOUT_MACOS" != true ]; then
+            echo "$ARM_DMG_SHA256  dist/PCPanel-$VERSION-arm64.dmg" | sha256sum --strict -c -
+            echo "$INTEL_DMG_SHA256  dist/PCPanel-$VERSION-x86_64.dmg" | sha256sum --strict -c -
+          fi
           bash packaging/sign-update-manifest.sh dist "$VERSION" "$TAG_NAME" ${BRIDGE_TAG:+"$BRIDGE_TAG"}
 
       # The notes carry the signed manifest, which is where the app reads it. Notes that installs could not

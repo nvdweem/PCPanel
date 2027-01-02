@@ -43,8 +43,11 @@ class SignUpdateManifestScriptTest {
     private static final String NOTES = "# PCPanel\n\n- A change\n";
     private static final String NAME = "PCPanel-3.0.12-setup.exe";
     private static final String APP_IMAGE = "PCPanel-3.0.12-x86_64.AppImage";
+    private static final String ARM_DMG = "PCPanel-3.0.12-arm64.dmg";
+    private static final String INTEL_DMG = "PCPanel-3.0.12-x86_64.dmg";
 
     @TempDir Path folder;
+    private boolean withoutMacos;
     private String privateKey;
     private String publicKey;
 
@@ -68,6 +71,7 @@ class SignUpdateManifestScriptTest {
 
     @BeforeEach
     void prepare() throws Exception {
+        withoutMacos = false;
         privateKey = run(Map.of(), "openssl", "genpkey", "-algorithm", "ed25519").output();
         var pem = folder.resolve("throwaway.pem");
         Files.writeString(pem, privateKey);
@@ -76,6 +80,8 @@ class SignUpdateManifestScriptTest {
         Files.writeString(folder.resolve("trusted"), '"' + publicKey + '"');
         Files.writeString(folder.resolve(NAME), "the installer");
         Files.writeString(folder.resolve(APP_IMAGE), "the AppImage");
+        Files.writeString(folder.resolve(ARM_DMG), "the app for Apple Silicon");
+        Files.writeString(folder.resolve(INTEL_DMG), "the app for Intel");
     }
 
     @Test
@@ -116,7 +122,17 @@ class SignUpdateManifestScriptTest {
         Files.writeString(folder.resolve("PCPanel-3.0.12-extra-setup.exe"), "something else");
         Files.writeString(folder.resolve("PCPanel-3.0.11-x86_64.AppImage"), "something else");
         assertEquals(0, sign(privateKey, "3.0.12", TAG).exitCode());
-        assertEquals(List.of(NAME, APP_IMAGE), readManifest().files().stream().map(UpdateManifest.SignedFile::name).toList());
+        assertEquals(List.of(NAME, APP_IMAGE, ARM_DMG, INTEL_DMG), signedNames());
+    }
+
+    @Test
+    void aBuildWithoutMacosIsSignedWhenItSaysSo() throws Exception {
+        Files.delete(folder.resolve(ARM_DMG));
+        Files.delete(folder.resolve(INTEL_DMG));
+        assertNotEquals(0, sign(privateKey, "3.0.12", TAG).exitCode());
+        withoutMacos = true;
+        assertPasses(sign(privateKey, "3.0.12", TAG));
+        assertEquals(List.of(NAME, APP_IMAGE), signedNames());
     }
 
     @Test
@@ -124,7 +140,7 @@ class SignUpdateManifestScriptTest {
         var result = sign(privateKey, "3.0.12", TAG);
         assertFalse(result.output().contains(privateKey.lines().toList().get(1)));
         try (var files = Files.list(folder)) {
-            assertEquals(List.of(NAME, APP_IMAGE, "trusted", MANIFEST, SIGNATURE),
+            assertEquals(List.of(ARM_DMG, NAME, APP_IMAGE, INTEL_DMG, "trusted", MANIFEST, SIGNATURE),
                     files.map(file -> file.getFileName().toString()).sorted().toList());
         }
     }
@@ -147,7 +163,7 @@ class SignUpdateManifestScriptTest {
     @Test
     void anUnusableVersionOrAMissingFileStopsTheBuild() throws Exception {
         assertNotEquals(0, sign(privateKey, "3.0\"", TAG).exitCode());
-        for (var name : List.of(NAME, APP_IMAGE)) {
+        for (var name : List.of(NAME, APP_IMAGE, ARM_DMG, INTEL_DMG)) {
             var contents = Files.readString(folder.resolve(name));
             Files.delete(folder.resolve(name));
             assertNotEquals(0, sign(privateKey, "3.0.12", TAG).exitCode(), name);
@@ -262,7 +278,7 @@ class SignUpdateManifestScriptTest {
     }
 
     private String assets() throws Exception {
-        return asset(folder.resolve(NAME)) + "," + asset(folder.resolve(APP_IMAGE));
+        return String.join(",", asset(folder.resolve(NAME)), asset(folder.resolve(APP_IMAGE)), asset(folder.resolve(ARM_DMG)), asset(folder.resolve(INTEL_DMG)));
     }
 
     /** As GitHub's API describes a file of a release. */
@@ -290,10 +306,15 @@ class SignUpdateManifestScriptTest {
         return UpdateManifest.read(Files.readAllBytes(folder.resolve(MANIFEST)), Files.readAllBytes(folder.resolve(SIGNATURE)), List.of(publicKey));
     }
 
+    private List<String> signedNames() throws IOException {
+        return StreamEx.of(readManifest().files()).map(UpdateManifest.SignedFile::name).toList();
+    }
+
     private Result sign(String key, String version, String... tags) throws Exception {
         var command = new ArrayList<>(List.of("bash", SCRIPT, folder.toString(), version));
         command.addAll(List.of(tags));
-        return run(Map.of("UPDATE_SIGNING_KEY", key, "TRUSTED_KEYS_FILE", folder.resolve("trusted").toString(), "RUNNER_TEMP", folder.toString()), command.toArray(String[]::new));
+        return run(Map.of("UPDATE_SIGNING_KEY", key, "TRUSTED_KEYS_FILE", folder.resolve("trusted").toString(), "RUNNER_TEMP", folder.toString(),
+                "WITHOUT_MACOS", String.valueOf(withoutMacos)), command.toArray(String[]::new));
     }
 
     private static Result run(Map<String, String> env, String... command) throws Exception {
