@@ -2,6 +2,7 @@ package com.getpcpanel.integration.volume.platform.osx;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -51,11 +52,19 @@ public class CoreAudioWrapper {
     static final int PROP_SLEEPING_IS_ALLOWED = fourcc("slep");
     private static final int PROP_TRANSLATE_PID_TO_PROCESS_OBJECT = fourcc("id2p");
     private static final int PROP_PROCESS_IS_RUNNING_OUTPUT = fourcc("piro");
+    private static final int PROP_PROCESS_OBJECTS = fourcc("prs#");
+    private static final int PROP_PROCESS_PID = fourcc("ppid");
+    private static final int PROP_PROCESS_BUNDLE_ID = fourcc("pbid");
+    private static final int PROP_PROCESS_DEVICES = fourcc("pdv#");
+    private static final int PROP_NOMINAL_SAMPLE_RATE = fourcc("nsrt");
+    private static final int PROP_DEVICE_IS_ALIVE = fourcc("livn");
     private static final int PROP_PREFERRED_STEREO_CHANNELS = fourcc("dch2");
     private static final int[] FALLBACK_CHANNELS = { 1, 2 };
 
     private final Set<String> warnedMissingControls = ConcurrentHashMap.newKeySet();
 
+    /** The process that plays alert sounds and interface sounds. */
+    private static final String SYSTEM_SOUNDS = "com.apple.systemsoundserverd";
     public static final String INPUT_SUFFIX = ":input";
 
     /**
@@ -133,16 +142,21 @@ public class CoreAudioWrapper {
     }
 
     public int[] getDeviceIds() {
-        var address = address(PROP_DEVICES, SCOPE_GLOBAL, ELEMENT_MAIN);
+        return getObjects(SYSTEM_OBJECT, PROP_DEVICES, SCOPE_GLOBAL);
+    }
+
+    /** The audio objects a property lists; empty when it can't be read. */
+    private static int[] getObjects(int objectId, int selector, int scope) {
+        var address = address(selector, scope, ELEMENT_MAIN);
         var size = new IntByReference();
-        var status = ca().AudioObjectGetPropertyDataSize(SYSTEM_OBJECT, address, 0, null, size);
+        var status = ca().AudioObjectGetPropertyDataSize(objectId, address, 0, null, size);
         if (status != 0 || size.getValue() == 0) {
             return new int[0];
         }
         try (var data = new Memory(size.getValue())) {
-            status = ca().AudioObjectGetPropertyData(SYSTEM_OBJECT, address, 0, null, size, data);
+            status = ca().AudioObjectGetPropertyData(objectId, address, 0, null, size, data);
             if (status != 0) {
-                log.warn("Unable to list audio devices ({})", status);
+                log.debug("Unable to list audio objects ({})", status);
                 return new int[0];
             }
             return data.getIntArray(0, size.getValue() / 4);
@@ -178,6 +192,49 @@ public class CoreAudioWrapper {
             var size = new IntByReference(4);
             var status = ca().AudioObjectGetPropertyData(processObject, address(PROP_PROCESS_IS_RUNNING_OUTPUT, SCOPE_GLOBAL, ELEMENT_MAIN), 0, null, size, data);
             return status == 0 && data.getInt(0) != 0;
+        }
+    }
+
+    /**
+     * A process CoreAudio knows.
+     *
+     * @param playing whether its output runs now; a player that is paused may keep it running
+     * @param outputs the output devices it uses, only looked up while it plays
+     */
+    public record AudioProcess(int object, int pid, boolean playing, Set<Integer> outputs) {
+    }
+
+    /** The processes with an audio presence, without PCPanel itself and macOS's own sound effects. */
+    public List<AudioProcess> audioProcesses() {
+        var self = ProcessHandle.current().pid();
+        var result = new ArrayList<AudioProcess>();
+        for (var object : getObjects(SYSTEM_OBJECT, PROP_PROCESS_OBJECTS, SCOPE_GLOBAL)) {
+            var pid = getInt(object, PROP_PROCESS_PID, SCOPE_GLOBAL, ELEMENT_MAIN);
+            if (pid == null || pid == self) {
+                continue;
+            }
+            var playing = isRunningOutput(object) && !SYSTEM_SOUNDS.equals(getString(object, PROP_PROCESS_BUNDLE_ID));
+            var outputs = new HashSet<Integer>();
+            if (playing) {
+                for (var device : getObjects(object, PROP_PROCESS_DEVICES, SCOPE_OUTPUT)) {
+                    outputs.add(device);
+                }
+            }
+            result.add(new AudioProcess(object, pid, playing, outputs));
+        }
+        return result;
+    }
+
+    /** The sample rate a device runs at, or 0 when it can't be read or the device is gone. */
+    public double liveSampleRate(int deviceId) {
+        var alive = getInt(deviceId, PROP_DEVICE_IS_ALIVE, SCOPE_GLOBAL, ELEMENT_MAIN);
+        if (alive == null || alive == 0) {
+            return 0;
+        }
+        try (var data = new Memory(Double.BYTES)) {
+            var size = new IntByReference(Double.BYTES);
+            var status = ca().AudioObjectGetPropertyData(deviceId, address(PROP_NOMINAL_SAMPLE_RATE, SCOPE_GLOBAL, ELEMENT_MAIN), 0, null, size, data);
+            return status == 0 ? data.getDouble(0) : 0;
         }
     }
 

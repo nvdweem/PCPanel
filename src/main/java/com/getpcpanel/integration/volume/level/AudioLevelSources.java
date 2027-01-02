@@ -1,6 +1,7 @@
 package com.getpcpanel.integration.volume.level;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
@@ -41,6 +42,9 @@ public class AudioLevelSources {
         var named = StringUtils.trimToEmpty(source);
         if (named.startsWith(APP_PREFIX)) {
             var app = named.substring(APP_PREFIX.length());
+            if (levels.apps() != null) {
+                return levels.apps().named(List.of(app));
+            }
             return sessionPeak(levels, sessions, s -> s.matches(app));
         }
         if (DEFAULT_OUTPUT.equals(named)) {
@@ -62,6 +66,9 @@ public class AudioLevelSources {
             if (cmd instanceof CommandVolumeProcess p && p.getProcessName() != null) {
                 // An app group is metered as every app: a light has no notion of which apps another control claims.
                 var names = p.getProcessName().stream().anyMatch(EverythingElse::isToken) ? null : p.getProcessName();
+                if (levels.apps() != null) {
+                    return names == null ? levels.defaultOutput() : levels.apps().named(names);
+                }
                 return sessionPeak(levels, sessions, s -> names == null ? !s.isSystemSounds() : names.stream().anyMatch(s::matches));
             }
             if (cmd instanceof CommandVolumeDevice d) {
@@ -72,6 +79,9 @@ public class AudioLevelSources {
                 return device == null ? 0f : levels.device(device);
             }
             if (cmd instanceof CommandVolumeFocus) {
+                if (levels.apps() != null) {
+                    return levels.apps().focused();
+                }
                 var focus = sndCtrl.getFocusApplication();
                 return StringUtils.isBlank(focus) ? 0f
                         : sessionPeak(levels, sessions, s -> s.executable() != null && StringUtils.equalsIgnoreCase(s.executable().getPath(), focus) || s.matches(focus));

@@ -967,7 +967,9 @@ jobs:
             <key>NSHighResolutionCapable</key><true/>
             <!-- A menu bar app (MacMenuBar): no Dock icon or app menu. -->
             <key>LSUIElement</key><true/>
-            <key>NSAudioCaptureUsageDescription</key><string>PCPanel taps an application's audio to control its volume (per-app and focused-app volume).</string>
+            <!-- macOS kills an app that uses either without its text. -->
+            <key>NSAudioCaptureUsageDescription</key><string>PCPanel uses the sound of your apps to set their volume and to show how loud they play on your device's lights and meters. Nothing is recorded or saved.</string>
+            <key>NSMicrophoneUsageDescription</key><string>PCPanel shows how loud your microphone is on your device's lights and meters when you choose it there. Nothing is recorded or saved.</string>
           </dict>
           </plist>
           PLIST

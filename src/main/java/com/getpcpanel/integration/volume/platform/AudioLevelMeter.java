@@ -1,6 +1,9 @@
 package com.getpcpanel.integration.volume.platform;
 
+import java.util.Collection;
 import java.util.Map;
+
+import javax.annotation.Nullable;
 
 /**
  * Live audio peak levels (0..1, linear) of what is playing: per app session and per audio device. Read
@@ -28,6 +31,21 @@ public interface AudioLevelMeter {
 
         /** The peak of the default output device. */
         float defaultOutput();
+
+        /** The peaks of apps by name, on a platform that lists no sessions (macOS); null where {@link #session} gives them. */
+        @Nullable
+        default Apps apps() {
+            return null;
+        }
+    }
+
+    /** Peaks of apps, asked for by the names App volume goes by. */
+    interface Apps {
+        /** The loudest of the apps with these names. */
+        float named(Collection<String> names);
+
+        /** The peak of the app in front. */
+        float focused();
     }
 
     /**

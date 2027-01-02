@@ -343,7 +343,7 @@ class SndCtrlOsx implements ISndCtrl {
         return new ArrayList<>(pids);
     }
 
-    private static List<OsxProcessHelper.RunningApp> matchingApps(String fileName, List<OsxProcessHelper.RunningApp> apps) {
+    static List<OsxProcessHelper.RunningApp> matchingApps(String fileName, List<OsxProcessHelper.RunningApp> apps) {
         var baseName = new File(fileName).getName();
         return apps.stream().filter(OsxProcessHelper.RunningApp::foreground)
                 .filter(app -> matchesApp(app, fileName, baseName)).toList();

@@ -2,8 +2,10 @@ package com.getpcpanel.integration.volume.platform.osx;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -140,6 +142,20 @@ class OsxProcessTapService {
         cleanUpDeadProcesses();
         var entry = taps.get(processes.find(pid));
         return entry != null && entry.mutedNow();
+    }
+
+    /**
+     * The process objects whose sound PCPanel plays instead of themselves. What an output is heard to play is
+     * everything on it but these, PCPanel's own playback included.
+     */
+    synchronized Set<Integer> replayed() {
+        var result = new HashSet<Integer>();
+        for (var entry : taps.values()) {
+            if (entry.tap() != null && entry.tap().alive()) {
+                result.add(entry.processObject());
+            }
+        }
+        return result;
     }
 
     public synchronized boolean setMuted(int pid, boolean muted) {

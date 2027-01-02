@@ -780,6 +780,15 @@ restart reports `alive() == false` and `OsxProcessTapService.refresh` recreates 
 but receive silence, since only an app bundle holds the *System Audio Recording* consent; test per-app volume with an
 assembled, ad-hoc signed `PCPanel.app` (as the `buildMac` job builds it) opened through `open`.
 
+**What plays on a Mac (`platform/osx/OsxAudioLevelMeter`, `OsxLoopbackCapture`, `OsxPlaybackGate`):** macOS has no level meters, so the
+levels and the visualizer come from recording (`CoreAudioRecorder`): a tap that leaves the sound audible, in an aggregate device holding
+nothing else, or an input itself. Only while something plays there (`OsxPlaying`: CoreAudio's process objects, whose output runs). An output is
+tapped without the processes PCPanel re-renders (`OsxProcessTapService.replayed`), its own playback included, so it is what one hears; with them it
+would hold their original loudness too. macOS lists no sessions, so `AudioLevelMeter.Levels.apps()` gives levels by app name. Without the System
+Audio Recording consent a tap is silent, without an error. A new use of an input needs `NSMicrophoneUsageDescription` in the bundle's
+`Info.plist`, or macOS kills the app. `macos-audio.yml` runs `OsxAudioLevelMacTest` (`-Dpcpanel.macaudiotest=true`) with an app that plays a tone;
+GitHub's images have a silent audio device, and `packaging/macos-test-consent.sh` gives the consent there.
+
 **Persistence (`profile/`):** All user config (`Save` → devices/`Profile`s/command maps) is a single
 JSON file at `${pcpanel.root}/profiles.json` managed by `SaveService`. Custom Jackson deserializers
 (`CommandMapDeserializer`, `KnobSettingMapDeserializer`) handle the polymorphic command maps. The

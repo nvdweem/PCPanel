@@ -4,7 +4,7 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Reserve;
 
-/** Where capture isn't implemented (macOS): the visualizer is unavailable. */
+/** Where capture isn't implemented: the visualizer is unavailable. */
 @Reserve
 @Priority(0)
 @ApplicationScoped

@@ -32,10 +32,12 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Isolated;
 
+import com.getpcpanel.integration.volume.platform.osx.MacPlayer;
 import com.getpcpanel.util.os.ProcessHelper;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Runs the PCPanel app named by {@code -Dpcpanel.midi.app} (its executable) next to a virtual CoreMIDI device that calls
@@ -266,8 +268,45 @@ class MidiAppMacTest {
         System.out.printf("Meter: %d messages, %.0f rounds a second%n", leds.size(), rounds);
     }
 
+    /** The fader controls the output's volume, so its meter shows what plays there. */
     @Test
     @Order(13)
+    void theMeterAndTheVisualizerFollowWhatPlays() throws Exception {
+        try (var player = new MacPlayer(DATA)) {
+            request("PUT", profile() + "/outputs/" + index("meter"), "application/json", "{}"); // no fixed value any more
+            device.clear();
+            player.play();
+            device.await("the meter up", Duration.ofSeconds(15), m -> m.matches("d03[9a-e]"));
+            Thread.sleep(1000);
+            device.clear();
+            visualizer("PLAYING");
+            until("the visualizer listens", Duration.ofSeconds(15), () -> !get("/api/visualizer/status").path("listening").isMissingNode()
+                    && !get("/api/visualizer/status").path("listening").isNull());
+            until("lights of the visualizer are on", SOON, () -> device.received().stream().map(VirtualMidiDevice.Received::hex)
+                                                                       .filter(m -> m.matches("90..7f")).distinct().count() >= 3);
+            visualizer("OFF");
+            Thread.sleep(1000); // it leaves the meter dark, which then shows the sound again
+            device.clear();
+            device.await("the meter up again", SOON, m -> m.matches("d03[9a-e]"));
+            device.clear();
+            player.quit();
+            device.await("the meter down", SOON, "d030"::equals); // it falls gradually
+            device.clear();
+            Thread.sleep(3000);
+            var after = device.received().stream().map(VirtualMidiDevice.Received::hex).filter(m -> m.matches("d03[1-9a-e]")).toList();
+            assertEquals(List.of(), after, "the meter shows sound while nothing plays");
+        }
+    }
+
+    private void visualizer(String when) throws Exception {
+        var path = "/api/devices/" + enc(ID) + "/lighting";
+        var lighting = (ObjectNode) get(path);
+        lighting.set("visualizer", json.readTree("{\"when\": \"" + when + "\", \"lightsMode\": \"ALL\", \"style\": \"PULSE\", \"sources\": [{\"kind\": \"OUTPUT\"}]}"));
+        request("PUT", path, "application/json", lighting.toString());
+    }
+
+    @Test
+    @Order(14)
     void goesDarkOnExitAndConnectsAgainAtTheNextStart() throws Exception {
         osascript("set volume with output muted");
         device.await("the mute light", SOON, "90137f"::equals);
@@ -290,7 +329,7 @@ class MidiAppMacTest {
 
     /** Every action and setting there was in 2.1: a value this native image can't read makes the app start empty. */
     @Test
-    @Order(14)
+    @Order(15)
     void readsAFullSaveOfAnEarlierVersion() throws Exception {
         ProcessHelper.stop(app);
         var data = Files.createDirectories(DATA.resolve("data-2.1"));
@@ -305,7 +344,7 @@ class MidiAppMacTest {
     }
 
     @Test
-    @Order(15)
+    @Order(16)
     void nothingWentWrongInTheLog() throws Exception {
         var problems = new ArrayList<String>();
         for (var start = 1; start <= starts; start++) {

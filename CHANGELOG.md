@@ -204,6 +204,7 @@ With **banks** a control has several sets of actions, and one button switches be
 <summary>macOS</summary>
 
 - **The overlay works on the Mac**, over full-screen apps too, while PCPanel's icon is in the menu bar.
+- ***Audio level* lights, meters and the music visualizer work on the Mac**, on macOS 14.4 and newer. They follow an app, an output or a microphone, and an output shows what you hear, with the volumes PCPanel gives your apps. macOS asks once whether PCPanel may record system audio, and for the microphone when you choose one; nothing is recorded or saved.
 - PCPanel opens on macOS 14 (Sonoma) and newer on Apple Silicon, and on macOS 12 (Monterey) and newer on Intel Macs.
 - The panel lights up again when you wake the Mac, and stays dark when the Mac wakes briefly in the background at night.
 

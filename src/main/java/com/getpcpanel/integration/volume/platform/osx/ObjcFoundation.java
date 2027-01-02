@@ -1,5 +1,7 @@
 package com.getpcpanel.integration.volume.platform.osx;
 
+import java.util.Collection;
+
 import javax.annotation.Nullable;
 
 import com.sun.jna.Library;
@@ -32,6 +34,8 @@ final class ObjcFoundation {
         Pointer objc_msgSend(Pointer receiver, Pointer selector, Pointer arg);
 
         Pointer objc_msgSend(Pointer receiver, Pointer selector, Pointer arg1, Pointer arg2);
+
+        Pointer objc_msgSend(Pointer receiver, Pointer selector, Pointer arg1, Pointer arg2, long arg3);
 
         Pointer objc_msgSend(Pointer receiver, Pointer selector, String arg);
 
@@ -66,6 +70,10 @@ final class ObjcFoundation {
 
     static Pointer msg(Pointer receiver, String selector, Pointer arg1, Pointer arg2) {
         return objc().objc_msgSend(receiver, sel(selector), arg1, arg2);
+    }
+
+    static Pointer msg(Pointer receiver, String selector, Pointer arg1, Pointer arg2, long arg3) {
+        return objc().objc_msgSend(receiver, sel(selector), arg1, arg2, arg3);
     }
 
     static Pointer msg(Pointer receiver, String selector, int arg) {
@@ -109,6 +117,13 @@ final class ObjcFoundation {
     /** Autoreleased single-element {@code NSArray}. */
     static Pointer nsArray(Pointer element) {
         return objc().objc_msgSend(cls("NSArray"), sel("arrayWithObject:"), element);
+    }
+
+    /** Autoreleased {@code NSArray} of numbers, e.g. {@code AudioObjectID}s. */
+    static Pointer nsNumbers(Collection<Integer> values) {
+        var array = msg(cls("NSMutableArray"), "array");
+        values.forEach(value -> msg(array, "addObject:", nsNumber(value)));
+        return array;
     }
 
     /** Autoreleased empty {@code NSMutableDictionary}. */

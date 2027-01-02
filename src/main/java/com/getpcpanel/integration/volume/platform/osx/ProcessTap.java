@@ -45,8 +45,8 @@ final class ProcessTap implements Tap {
     private static final int BYTES_PER_FLOAT = 4;
     // AudioBufferList: UInt32 mNumberBuffers, then AudioBuffer[] at offset 8 (pointer-aligned),
     // each 16 bytes: UInt32 mNumberChannels, UInt32 mDataByteSize, void *mData.
-    private static final int ABL_BUFFERS_OFFSET = 8;
-    private static final int ABL_BUFFER_SIZE = 16;
+    static final int ABL_BUFFERS_OFFSET = 8;
+    static final int ABL_BUFFER_SIZE = 16;
     private static final int PROP_IS_RUNNING = CoreAudioWrapper.fourcc("pir?");
     private static final int PROP_IS_RUNNING_OUTPUT = CoreAudioWrapper.fourcc("piro");
     static final Duration IDLE_CHECK_PERIOD = Duration.ofSeconds(10);
@@ -280,7 +280,7 @@ final class ProcessTap implements Tap {
         return new CoreAudioLib.AudioObjectPropertyAddress(selector, CoreAudioWrapper.SCOPE_GLOBAL, 0);
     }
 
-    private static void throwOnError(int status, String call) {
+    static void throwOnError(int status, String call) {
         if (status != 0) {
             throw new TapCreationException(call, status);
         }
@@ -387,7 +387,7 @@ final class ProcessTap implements Tap {
         logOnError(lib.AudioHardwareDestroyProcessTap(tapId), "AudioHardwareDestroyProcessTap");
     }
 
-    private static void logOnError(int status, String call) {
+    static void logOnError(int status, String call) {
         if (status != 0) {
             log.debug("{} failed with status {} ('{}')", call, status, fourCharCode(status));
         }
