@@ -9,9 +9,9 @@ import java.util.Locale;
 import com.getpcpanel.util.version.AutoUpdateService.UpdateException;
 
 /**
- * Checks a signed update the way {@link WindowsInstallerUpdater} and {@link AppImageUpdater} do, with an example signed by {@code openssl} (its private
+ * Checks a signed update the way the updaters do, with an example signed by {@code openssl} (its private
  * key is gone). The executable does this when started with {@link #ARG} and says in its exit status whether it worked, so CI
- * finds out when the native image lacks the cryptography or the file options before a release refuses every update.
+ * finds out when the native image lacks the cryptography or the file options before a release refuses every update, and {@link MacAppUpdater} whether a new version starts at all.
  */
 public final class UpdateSelfTest {
     public static final String ARG = "updateselftest";

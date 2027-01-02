@@ -156,37 +156,10 @@ public class WindowsInstallerUpdater implements PlatformUpdater {
         return new AutoUpdateService.UpdateTarget(target.release().versionDisplay(), target.installerUrl());
     }
 
-    /**
-     * Downloads the installer into {@code folder} and returns it open, once it is proven to be the one CI signed for this
-     * release. The manifest comes first, so an update that would be refused anyway is not downloaded. Leaves nothing
-     * behind when it throws.
-     */
+    /** Downloads the installer into {@code folder} and returns it open, see {@link ReleaseAssets#fetch}. */
     static UpdateFile fetchInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, Path folder, ReleaseAssets.Assets assets) throws IOException, InterruptedException {
         var url = URI.create(target.installerUrl());
-        var path = folder.resolve(installerName(url));
-        var expected = trustedKeys.isEmpty() ? null : signedInstaller(target, trustedKeys, running, path.getFileName().toString());
-        UpdateFile file = null;
-        try {
-            try (var in = assets.open(url); var out = Files.newOutputStream(path)) {
-                // One byte more than expected is enough to see that it is another file.
-                IOUtils.copyLarge(in, out, 0, expected == null ? Long.MAX_VALUE : expected.size() + 1);
-            }
-            file = UpdateFile.open(path);
-            if (expected != null) {
-                file.require(expected);
-            }
-            return file;
-        } catch (IOException | InterruptedException | RuntimeException e) {
-            IOUtils.closeQuietly(file);
-            FileUtils.deleteQuietly(path.toFile());
-            throw e;
-        }
-    }
-
-    /** What the release's signed manifest says about the installer called {@code name}. */
-    private static UpdateManifest.SignedFile signedInstaller(Download target, List<String> trustedKeys, @Nullable SemVer running, String name) {
-        return ReleaseAssets.manifest(target.release(), target.notes(), trustedKeys, running)
-                            .file(name);
+        return ReleaseAssets.fetch(target.release(), target.notes(), url, folder.resolve(installerName(url)), trustedKeys, running, assets);
     }
 
     static List<String> installCommand(Path installer, String mode) {

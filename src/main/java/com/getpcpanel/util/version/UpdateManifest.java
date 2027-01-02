@@ -25,7 +25,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * What CI signed about a release's Windows installer and AppImages ({@code packaging/sign-update-manifest.sh}), kept in its release notes. One is only made by
+ * What CI signed about a release's Windows installer, AppImages and macOS disk images ({@code packaging/sign-update-manifest.sh}), kept in its release notes. One is only made by
  * {@link #read}, which checks the signature before it looks at the contents, so holding a manifest means it is ours.
  *
  * @param version the build's version: {@code 3.0} for a release, {@code 3.0.<build>} for a development build

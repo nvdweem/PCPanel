@@ -208,7 +208,7 @@ computers in these cases:
 
 - **Update checks:** on startup (unless you turn it off in Settings) it asks GitHub
   (`api.github.com`) whether a newer release exists, and downloads it from GitHub when you choose to
-  update. On Linux, the AppImage and Flatpak update from GitHub as well. Nothing about you or your setup
+  update. On Linux and macOS, the AppImage, Flatpak and app update from GitHub as well. Nothing about you or your setup
   is sent.
 - **Things you set up yourself:** OBS, Voicemeeter, Elgato Wave Link, Elgato Stream Deck, SteelSeries Sonar
   and Discord are reached on your own computer; Discord's sign-in goes to `discord.com`; Home Assistant, MQTT, OSC and the

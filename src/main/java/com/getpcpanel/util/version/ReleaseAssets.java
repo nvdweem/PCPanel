@@ -6,6 +6,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +15,9 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
+
+import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.IOUtils;
 
 import com.getpcpanel.util.SharedHttpClient;
 import com.getpcpanel.util.version.AutoUpdateService.UpdateException;
@@ -81,6 +86,32 @@ final class ReleaseAssets {
     /** The release notes of {@code release}, empty when it has none. */
     static String notes(JsonNode release) {
         return release.path("body").asString("");
+    }
+
+    /**
+     * Downloads the file at {@code url} to {@code path} and returns it open, once it is proven to be the one of that name CI
+     * signed for {@code release}. The manifest in {@code notes} comes first, so an update that would be refused anyway is not
+     * downloaded. Without {@code trustedKeys} the file is taken as it comes. Leaves nothing behind when it throws.
+     */
+    static UpdateFile fetch(Version release, String notes, URI url, Path path, List<String> trustedKeys, @Nullable SemVer running, Assets assets)
+            throws IOException, InterruptedException {
+        var expected = trustedKeys.isEmpty() ? null : manifest(release, notes, trustedKeys, running).file(path.getFileName().toString());
+        UpdateFile file = null;
+        try {
+            try (var in = assets.open(url); var out = Files.newOutputStream(path)) {
+                // One byte more than expected is enough to see that it is another file.
+                IOUtils.copyLarge(in, out, 0, expected == null ? Long.MAX_VALUE : expected.size() + 1);
+            }
+            file = UpdateFile.open(path);
+            if (expected != null) {
+                file.require(expected);
+            }
+            return file;
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            IOUtils.closeQuietly(file);
+            FileUtils.deleteQuietly(path.toFile());
+            throw e;
+        }
     }
 
     /** The contents of a release's asset. */

@@ -33,7 +33,7 @@
   <div class="wrap">
     <span class="eyebrow">Guide</span>
     <h1>PCPanel on macOS</h1>
-    <nav class="guide-toc" aria-label="On this page"><ul><li><a href="#install">Install</a></li><li><a href="#permissions">Permissions</a></li><li><a href="#what-works">What works</a></li><li><a href="#limitations">Limitations</a></li><li><a href="#the-menu-bar-icon-and-opening-the-window">The menu bar icon and opening the window</a></li><li><a href="#autostart-on-login">Autostart on login</a></li></ul></nav>
+    <nav class="guide-toc" aria-label="On this page"><ul><li><a href="#install">Install</a></li><li><a href="#updating">Updating</a></li><li><a href="#permissions">Permissions</a></li><li><a href="#what-works">What works</a></li><li><a href="#limitations">Limitations</a></li><li><a href="#the-menu-bar-icon-and-opening-the-window">The menu bar icon and opening the window</a></li><li><a href="#autostart-on-login">Autostart on login</a></li></ul></nav>
     <article>
 <p>Device volume, mute, default-device switching and (on macOS 14.4+) per-application /
 focused-application volume all work.
@@ -56,6 +56,13 @@ work with what macOS has built in.</p>
 </ol>
 <p>If macOS reports "PCPanel is damaged and can't be opened", the download is a build from before
    the bundle was signed (see issue <a href="https://github.com/nvdweem/PCPanel/issues/101">#101</a>): download the current release and try again.</p>
+<h2 id="updating">Updating</h2>
+<p>PCPanel checks GitHub for a newer version when it starts (Settings → General → Updates). <strong>Update &amp; restart</strong>
+downloads it, checks that PCPanel signed it and that it starts on your Mac, puts it in the place of the one you have and
+opens it again. <strong>Automatically install updates</strong> does the same by itself when PCPanel starts. This works for
+version 3.0 and newer, with <code>PCPanel.app</code> in a folder you can change, such as <code>/Applications</code>.</p>
+<p>If PCPanel says macOS didn't let it replace the app, allow PCPanel under System Settings → Privacy &amp; Security →
+<strong>App Management</strong> and try again.</p>
 <h2 id="permissions">Permissions</h2>
 <p>macOS guards the APIs PCPanel needs behind privacy (TCC) permissions. Grant them in
 <strong>System Settings → Privacy &amp; Security</strong>, then restart PCPanel:</p>

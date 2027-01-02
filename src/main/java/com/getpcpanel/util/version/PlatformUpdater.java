@@ -4,8 +4,8 @@ import java.time.Duration;
 
 /**
  * One platform's self-update transport, selected at runtime by {@link AutoUpdateService} from the way the
- * app is packaged: the Windows Inno Setup installer, a Linux AppImage (zsync), or a Linux Flatpak
- * (OSTree). At most one is {@link #isSupported()} in a given process; the others report false and are
+ * app is packaged: the Windows Inno Setup installer, a Linux AppImage (zsync), a Linux Flatpak
+ * (OSTree), or a macOS app ({@code .dmg}). At most one is {@link #isSupported()} in a given process; the others report false and are
  * never chosen. Implementations are {@code @ApplicationScoped} beans discovered via
  * {@code Instance<PlatformUpdater>}.
  */

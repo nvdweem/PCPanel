@@ -56,7 +56,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
 - macOS-only behavior can be checked without a Mac: the manual `macOS native tests` workflow
   (`.github/workflows/macos-lsappinfo.yml`) runs the `-Dpcpanel.mactest=true` tests for the process lookup
   (`OsxProcessHelperMacTest`, printing the raw `lsappinfo` output of each image), the media-key NSEvents
-  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`), and shows the overlay (`MacOverlayDesktopTest`) and a virtual device and a list used with the mouse (`VirtualDeviceDesktopTest`, `PickListDesktopTest`), on GitHub's macOS images.
+  (`OsxSystemMediaKeysMacTest`), the Accessibility check (`OsxPermissionHelperMacTest`) and the display sleep state (`MacWakeDisplaysMacTest`), updates a small app from a disk image (`MacAppUpdaterMacTest`), and shows the overlay (`MacOverlayDesktopTest`) and a virtual device and a list used with the mouse (`VirtualDeviceDesktopTest`, `PickListDesktopTest`), on GitHub's macOS images.
   The manual `macOS MIDI tests` workflow (`macos-midi.yml`) builds the native app as the release does and runs it next to a
   virtual CoreMIDI device that behaves like an X-TOUCH ONE (`MidiAppMacTest`, `-Dpcpanel.midi.app=<executable>`), after the
   transport's own tests (`OsxMidiTransportMacTest`).
@@ -222,17 +222,17 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
   must not be redirectable at runtime by a stray `-D`/env/`config/application.properties`. A fork shipping
   its own releases edits this one constant. (It is not build-time-filtered from `github.repo`: a generated
   source under `target/` breaks IntelliJ and `quarkus:dev`, which build without Maven's generate-sources.) Exposed to the UI as `PlatformInfo.autoUpdate`; when no transport supports the install (a
-  `.deb`, dev/JVM, macOS) the UI links to the release page instead of offering "Update & restart". REST:
+  `.deb`, dev/JVM) the UI links to the release page instead of offering "Update & restart". REST:
   `POST /api/system/update` (latest) and `/api/system/update/reinstall` (the Debug page's
   reinstall-current button — re-runs the real path against the current version to test the flow on any
-  platform, no newer release needed). The version check and the Windows and AppImage updaters only move to releases on an
+  platform, no newer release needed). The version check and the Windows, AppImage and macOS updaters only move to releases on an
   update channel (`Version.onUpdateChannel`, by `tag_name`: `v<version>` or `snapshot-<version>`, never a
   `test-<branch>-<version>` build, whose title would otherwise outrank the development line). Reinstall-current
   takes the pre-release holding exactly the running build, a branch's own included, else the newest of the
   channels. The installer is only fetched over HTTPS from GitHub's hosts, each redirect checked, and only runs when
   CI signed it:
   - **Signed updates:** the publish job writes `update-manifest.json` (version, the release tags it is valid for, and the name, SHA-256 and size of
-    the Windows installer and each AppImage) and `update-manifest.json.sig` (Ed25519 over its exact bytes)
+    the Windows installer, each AppImage and each `.dmg`) and `update-manifest.json.sig` (Ed25519 over its exact bytes)
     (`packaging/sign-update-manifest.sh`, `SignUpdateManifestScriptTest`), and `packaging/update-notes.py` puts both in the release notes as one HTML
     comment, `<!-- pcpanel-update-manifest <base64> <base64> -->`, where the app reads them (`UpdateManifest.inNotes`): they are no files of the
     release, so its download counts are of installers only. **An edit of a release's notes must keep that comment, and its title the version.** CI checks the notes when it writes them and the
@@ -244,14 +244,14 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     and no install updates itself to such a release (in this repository `main`, `releases/**` and `v*` tags fail instead: `REQUIRE_UPDATE_SIGNATURE`). The app accepts the public keys in `UpdateSource.TRUSTED_KEYS`, a
     constant like the repository; to replace the key, first ship a version that lists both. CI refuses a key the app does
     not list. `UpdateManifest` checks the signature, that the tag and version are those of the release it came from, and that
-    an update is no step back (reinstall-current may take an older build of a channel). `ReleaseAssets` gets it for both
-    updaters. `UpdateFile` hashes the file on disk and, on Windows, keeps it open without sharing writes or deletes until PCPanel exits, so nothing replaces it before it runs,
+    an update is no step back (reinstall-current may take an older build of a channel). `ReleaseAssets` gets it for the
+    updaters and downloads the file for Windows and macOS. `UpdateFile` hashes the file on disk and, on Windows, keeps it open without sharing writes or deletes until PCPanel exits, so nothing replaces it before it runs,
     also when Setup starts itself again to ask for elevation. The download goes to the temp folder, or, when PCPanel runs as
     administrator from Program Files, to `updates` in the install folder (emptied at a later start and on uninstall).
     `PCPanel updateselftest` (`UpdateSelfTest`) checks an example signature and exits with 0 or 1; the smoke tests run
     it on the native executables, since an image without the cryptography would refuse every update.
 
-  The three transports:
+  The four transports:
   - **Windows** (`WindowsInstallerUpdater`, installed native build): downloads a release's
     `PCPanel-*-setup.exe` and runs it `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1`, with `/ALLUSERS` or `/CURRENTUSER` for the kind of
     install it runs from (`installMode`). Inno keeps the
@@ -315,6 +315,11 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     into the AppImage. The baked-in info (`appimagetool -u`) is for other tools that update AppImages: `latest` in the newest stable release, a build's own
     tag otherwise. The companion `.zsync` is uploaded next to the AppImage. `packaging/linux/fetch-appimageupdatetool.sh` pins the tool (MIT) by sha256.
     CI also pins the AppImage runtime, which appimagetool would otherwise take from a rolling release.
+  - **macOS** (`MacAppUpdater`, the native executable in an app bundle the user can replace): downloads the `.dmg` for its
+    architecture into a new `.pcpanel-update-*` folder beside the app, copies `PCPanel.app` out of it, and only when that one starts
+    here (`LSMinimumSystemVersion` against `sw_vers`, then its own `updateselftest`) lets the two change places; whatever fails, the
+    app is untouched. It is opened again once the old process has gone, as until then `open` only brings that one to the front. Every build has
+    another ad-hoc signature, so macOS can ask for the permissions again. `MacAppUpdaterMacTest` (macOS native tests workflow) does it with a real disk image.
   - **Flatpak** (`FlatpakUpdater`, `$FLATPAK_ID` set): `flatpak-spawn --host flatpak update` then relaunch
     on the host. Updates only work for installs from the hosted OSTree repo (the `.flatpakref` adds the
     remote); the one-shot `.flatpak` bundle has none. CI publishes that repo to the **gh-pages** branch /
@@ -333,7 +338,7 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     publishing build fails without the secret, or when it isn't the key already published. The Flatpak job alone
     publishes the `.flatpakref` files (not `pages.yml`), so a key never goes live before a repo signed with it.
 
-  `UpdaterRestart` (Linux) starts a detached, self-delaying relauncher and then `Quarkus.asyncExit` — the
+  `UpdaterRestart` (Linux, macOS) starts a detached, self-delaying relauncher and then `Quarkus.asyncExit` — the
   sleep lets the HTTP response flush and the single-instance `FileChecker` lock release before the new
   process starts (the Flatpak relauncher is host-spawned so it survives the sandbox teardown).
   Settings (`Save`): `autoUpdate` (off by default) makes `VersionChecker` install on startup instead of
