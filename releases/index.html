@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releases — PCPanel Community Edition</title>
+<meta name="description" content="What changed in every version of PCPanel Community Edition, with downloads for Windows, macOS and Linux.">
+<link rel="canonical" href="https://pcpanel.app/releases/">
+<meta name="theme-color" content="#0B0C0F">
+<link rel="icon" href="/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+  .page-head { padding:72px 0 36px; }
+  .page-head h1 { font-size:clamp(36px,5vw,52px); line-height:1.05; margin:16px 0 14px; letter-spacing:-.02em; }
+  .page-head p { margin:0; color:var(--text-2); font-size:17px; max-width:620px; }
+
+  .rel { display:grid; grid-template-columns:200px minmax(0,1fr); gap:36px; padding:40px 0; border-top:1px solid var(--line); }
+  .rel:first-child { border-top:0; }
+  .rel aside { position:sticky; top:88px; align-self:start; }
+  .rel h2 { font-size:28px; line-height:1.1; letter-spacing:-.01em; }
+  .rel h2 a { color:var(--text-1); }
+  .rel h2 a:hover { text-decoration:none; color:var(--accent-text); }
+  .rel time { display:block; margin-top:8px; font:400 13px/1.4 var(--font-mono); color:var(--text-3); }
+  .rel .pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .rel.dev { background:linear-gradient(90deg,rgba(255,176,32,.05),transparent 60%); margin:0 -24px; padding-left:24px; padding-right:24px; border-radius:16px; border:1px dashed var(--accent-border); }
+  @media (max-width:760px) {
+    .rel { grid-template-columns:1fr; gap:18px; padding:32px 0; }
+    .rel aside { position:static; display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; }
+    .rel time, .rel .pills { margin-top:0; }
+  }
+
+  .notes { color:var(--text-soft); font-size:15.5px; line-height:1.65; }
+  .notes > :first-child { margin-top:0; }
+  .notes p { margin:0 0 14px; }
+  .notes h3, .notes h4 { font-size:17px; margin:24px 0 10px; color:var(--text-1); }
+  .notes ul, .notes ol { margin:0 0 14px; padding-left:22px; }
+  .notes li { margin:0 0 10px; }
+  .notes li::marker { color:var(--accent); }
+  .notes li ul, .notes li ol { margin:10px 0 0; }
+  .notes strong { color:var(--text-1); font-weight:600; }
+  .notes pre code { border:0; padding:0; background:none; }
+  .notes blockquote { margin:0 0 14px; padding:2px 0 2px 16px; border-left:3px solid var(--line-2); color:var(--text-2); }
+  .callout { margin:18px 0 14px; padding:14px 18px; border-radius:var(--r-lg); background:var(--panel); border:1px solid var(--line); color:var(--text-2); font-size:14.5px; }
+  .callout > :last-child { margin-bottom:0; }
+  .callout .callout-title { display:block; margin-bottom:6px; font:500 11px/1 var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--text-3); }
+  .callout.caution, .callout.warning { border-color:var(--accent-border); }
+  .callout.caution .callout-title, .callout.warning .callout-title { color:var(--accent-text); }
+
+  .notes.clamp { max-height:11em; overflow:hidden; -webkit-mask-image:linear-gradient(#000 55%,transparent); mask-image:linear-gradient(#000 55%,transparent); }
+  .more-toggle { display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:0; background:none; border:0; cursor:pointer; color:var(--accent-text); font:500 14px/1.4 var(--font-ui); }
+  .more-toggle:hover { text-decoration:underline; }
+
+  /* Notes with screenshots: the version on top instead of beside, and a row per feature. */
+  .rel.story { display:block; }
+  .rel.story > aside { position:static; display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+  .rel.story > aside h2 { font-size:22px; }
+  .rel.story time, .rel.story .pills { margin-top:0; }
+  .rel.story .dev-note { flex-basis:100%; margin-top:0; }
+  .rel.story .files { margin-top:18px; padding-top:0; border-top:0; }
+  .story .intro { max-width:820px; padding:40px 0 16px; }
+  .story .intro p { margin:0; font-size:19px; line-height:1.6; color:var(--text-2); }
+  .story .notes .intro h3 { margin-bottom:14px; font:700 clamp(28px,3.8vw,42px)/1.12 var(--font-display); letter-spacing:-.02em; }
+  .feature { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:48px; align-items:center; padding:44px 0; }
+  .feature:nth-of-type(even) { grid-template-columns:minmax(0,7fr) minmax(0,5fr); }
+  .feature:nth-of-type(even) .shot { order:-1; }
+  .story .notes h3 { margin:0 0 14px; font-size:clamp(23px,2.6vw,30px); line-height:1.18; }
+  .feature p { font-size:16.5px; }
+  .feature ul { list-style:none; padding:0; }
+  .feature li { position:relative; padding-left:20px; margin-bottom:8px; }
+  .feature li::before { content:""; position:absolute; left:0; top:.62em; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  .feature .shot { display:block; border-radius:14px; overflow:hidden; border:1px solid var(--line-2); box-shadow:0 14px 34px rgba(0,0,0,.35); transition:transform .2s, border-color .2s; }
+  .feature .shot:hover { transform:translateY(-3px); border-color:var(--accent-border); }
+  .feature .shot img { display:block; width:100%; height:auto; }
+  .part { padding:44px 0 0; }
+  .part > ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; list-style:none; padding:0; }
+  .part > ul > li { margin:0; padding:16px 18px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); }
+  .part > ul > li > strong:first-child { display:block; margin-bottom:2px; }
+  .group { border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel); }
+  .group + .group { margin-top:10px; }
+  .group summary { display:flex; align-items:center; justify-content:space-between; padding:15px 20px; cursor:pointer; list-style:none; color:var(--text-1); font:600 16px/1.3 var(--font-ui); }
+  .group summary::-webkit-details-marker { display:none; }
+  .group summary::after { content:""; width:8px; height:8px; margin:-4px 3px 0 12px; flex-shrink:0; border:solid var(--text-2); border-width:0 2px 2px 0; transform:rotate(45deg); transition:transform .15s; }
+  .group[open] summary::after { margin-top:4px; transform:rotate(225deg); }
+  .group summary:hover { color:var(--accent-text); }
+  .group > div { padding:2px 20px 10px; }
+  @media (max-width:860px) {
+    .feature, .feature:nth-of-type(even) { grid-template-columns:minmax(0,1fr); gap:22px; padding:30px 0; }
+    .feature:nth-of-type(even) .shot { order:0; }
+    .part > ul { grid-template-columns:minmax(0,1fr); }
+  }
+  @media (prefers-reduced-motion:reduce) { .feature .shot, .group summary::after { transition:none; } }
+
+  .files { margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+  .files-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .files-row + .files-rest { margin-top:10px; }
+  .files-rest[hidden] { display:none; }
+  .file { display:inline-flex; align-items:center; gap:8px; padding:7px 12px; border-radius:8px; background:var(--raised); border:1px solid var(--raised-line); color:var(--text-1); font:500 13.5px/1.3 var(--font-ui); cursor:pointer; }
+  .file:hover { text-decoration:none; border-color:var(--line-2); }
+  .file svg { width:14px; height:14px; color:var(--text-2); }
+  .file.primary { background:linear-gradient(180deg,var(--accent-2),var(--accent) 45%,var(--accent-deep)); color:var(--accent-ink); border-color:transparent; padding:9px 16px; font-size:14.5px; font-weight:600; box-shadow:0 6px 18px rgba(255,176,32,.2), inset 0 1px 0 rgba(255,255,255,.35); }
+  .file.primary svg { color:var(--accent-ink); }
+  .file.link { background:transparent; border-color:transparent; color:var(--text-2); }
+  .file.link:hover { color:var(--text-1); }
+
+  .state { padding:60px 0; color:var(--text-2); }
+  .dev-note { margin:14px 0 0; color:var(--text-2); font-size:13.5px; line-height:1.5; }
+  @media (max-width:760px) { .dev-note { flex-basis:100%; margin-top:4px; } }
+  .older-wrap { display:flex; justify-content:center; padding:36px 0 8px; border-top:1px solid var(--line); }
+  .older[hidden] { display:none; }
+  .older > .rel:first-child { border-top:1px solid var(--line); }
+  .list { padding-bottom:64px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/app-icon.png" alt="" width="30" height="30">PCPanel <small>Community Edition</small></a>
+    <nav class="links" aria-label="Sections">
+      <a href="/#features">Features</a>
+      <a href="/#integrations">Integrations</a>
+      <a href="/#hardware">Hardware</a>
+      <a href="/#app">The app</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/releases/" aria-current="page">Releases</a>
+    </nav>
+    <a class="gh-link" href="https://github.com/nvdweem/PCPanel" aria-label="PCPanel Community Edition on GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    <a class="btn btn-primary btn-sm" href="/#download">Download</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="page-head">
+      <span class="eyebrow">Releases</span>
+      <h1>What's new.</h1>
+      <p>The latest release, and a look at what is coming next in the development build.</p>
+    </div>
+    <div class="list" id="list"><p class="state">Loading releases…</p></div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>PCPanel Community Edition is community software and is not affiliated with PCPanel (formerly getpcpanel.com).</p>
+    <nav aria-label="Links">
+      <a href="https://github.com/nvdweem/PCPanel">GitHub</a>
+      <a href="/releases/">Releases</a>
+      <a href="https://github.com/nvdweem/PCPanel/issues">Issues</a>
+      <a href="https://github.com/nvdweem/PCPanel/discussions">Discussions</a>
+      <a href="https://github.com/nvdweem/PCPanel/blob/main/CONTRIBUTING.md">Contribute</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="/download/channel.js"></script>
+<script>
+(function () {
+  var REPO = 'nvdweem/PCPanel';
+
+  // ---- A small Markdown renderer for release notes ---------------------------------------------------
+  // The notes come from CHANGELOG.md: paragraphs, nested lists, headings, quotes, GitHub alerts, code, and
+  // inline bold, italics, code and links. Everything is escaped first, so a note can never inject markup.
+  function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function inline(t) {
+    var code = [];
+    t = t.replace(/`([^`]+)`/g, function (_, c) { code.push(c); return '\u0000' + (code.length - 1) + '\u0000'; });
+    t = esc(t);
+    t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+    t = t.replace(/(^|[\s(])#(\d+)\b/g, '$1<a href="https://github.com/' + REPO + '/issues/$2">#$2</a>');
+    t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/(^|[^\w*])\*(?!\s)([^*]+?)\*(?!\w)/g, '$1<em>$2</em>');
+    t = t.replace(/(^|[^\w])_(?!\s)([^_]+?)_(?!\w)/g, '$1<em>$2</em>');
+    return t.replace(/\u0000(\d+)\u0000/g, function (_, i) { return '<code>' + esc(code[+i]) + '</code>'; });
+  }
+
+  var LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+
+  // Screenshots come from this site only, so notes never load anything from elsewhere.
+  var IMAGE = /^<img src="https:\/\/pcpanel\.app(\/[\w./-]+)" width="\d+" alt="([^"]*)">\s*$/;
+  function shot(path, alt) {
+    return '<a class="shot" href="' + esc(path) + '"><img src="' + esc(path) + '" loading="lazy" alt="' + esc(alt) + '"></a>';
+  }
+
+  function blocks(lines) {
+    var out = [], i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      var m;
+      if (/^```/.test(line)) {
+        var code = [];
+        for (i++; i < lines.length && !/^```/.test(lines[i]); i++) code.push(lines[i]);
+        i++;
+        out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>');
+      } else if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) {
+        var level = Math.min(4, Math.max(3, m[1].length + 1));
+        out.push('<h' + level + '>' + inline(m[2]) + '</h' + level + '>');
+        i++;
+      } else if ((m = IMAGE.exec(line))) {
+        out.push(shot(m[1], m[2]));
+        i++;
+      } else if (/^<details>\s*$/.test(line)) {
+        // A foldable group, as GitHub shows it: its <summary> on a line of its own, then Markdown.
+        var inside = [], title = '';
+        for (i++; i < lines.length && !/^<\/details>\s*$/.test(lines[i]); i++) {
+          var s = /^<summary>(.*)<\/summary>\s*$/.exec(lines[i]);
+          if (s) title = s[1]; else inside.push(lines[i]);
+        }
+        i++;
+        out.push('<details class="group"><summary>' + inline(title) + '</summary><div>' + blocks(inside) + '</div></details>');
+      } else if (/^>/.test(line)) {
+        var quote = [];
+        for (; i < lines.length && /^>/.test(lines[i]); i++) quote.push(lines[i].replace(/^>\s?/, ''));
+        var alert = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i.exec(quote[0] || '');
+        if (alert) {
+          var kind = alert[1].toLowerCase();
+          out.push('<div class="callout ' + kind + '"><span class="callout-title">' + kind + '</span>' + blocks(quote.slice(1)) + '</div>');
+        } else {
+          out.push('<blockquote>' + blocks(quote) + '</blockquote>');
+        }
+      } else if (LIST.test(line)) {
+        var items = [];
+        for (; i < lines.length; i++) {
+          var l = lines[i];
+          if (!l.trim()) {
+            // A blank line ends the list unless the next line carries on with it.
+            var next = lines[i + 1] || '';
+            if (LIST.test(next) || /^\s{2,}\S/.test(next)) continue;
+            break;
+          }
+          var lm = LIST.exec(l);
+          if (lm) items.push({ indent: lm[1].replace(/\t/g, '    ').length, ordered: /\d/.test(lm[2]), text: lm[3] });
+          else if (/^\s+\S/.test(l) && items.length) items[items.length - 1].text += ' ' + l.trim();
+          else break;
+        }
+        out.push(list(items, 0, items.length));
+      } else {
+        var para = [];
+        for (; i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && !/^(#{1,6}\s|>|```|<img |<details>)/.test(lines[i]); i++) para.push(lines[i].trim());
+        out.push('<p>' + inline(para.join(' ')) + '</p>');
+      }
+    }
+    return out.join('');
+  }
+
+  // Items [from, to) share the indent of items[from]; deeper ones nest in the item before them.
+  function list(items, from, to) {
+    var tag = items[from].ordered ? 'ol' : 'ul', base = items[from].indent, html = '<' + tag + '>';
+    for (var i = from; i < to;) {
+      var j = i + 1;
+      while (j < to && items[j].indent > base) j++;
+      html += '<li>' + inline(items[i].text) + (j > i + 1 ? list(items, i + 1, j) : '') + '</li>';
+      i = j;
+    }
+    return html + '</' + tag + '>';
+  }
+
+  function render(body) {
+    var text = (body || '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+    // Every body opens with the changelog's own title: "PCPanel", or "PCPanel Controller Software" up to 2.6.
+    text = text.replace(/^\s*# PCPanel(?: Controller Software)?[ \t]*\n/, '');
+    return isStory(body) ? story(text) : blocks(text.split('\n'));
+  }
+
+  // Notes with screenshots read as a page: an introduction, then a part per heading. A part with a
+  // screenshot becomes a feature, its text beside the picture.
+  function isStory(body) { return (body || '').split(/\r?\n/).some(function (l) { return IMAGE.test(l); }); }
+
+  // Outside the folded groups a list shows as cards: "**Name:** text" becomes a title with its text below.
+  function cards(html) {
+    return html.split(/(<details[\s\S]*?<\/details>)/).map(function (piece, i) {
+      return i % 2 ? piece : piece.replace(/<li><strong>([^<]*):<\/strong> (.)/g, function (_, name, first) { return '<li><strong>' + name + '</strong> ' + first.toUpperCase(); });
+    }).join('');
+  }
+
+  function story(text) {
+    var parts = text.split(/^### /m);
+    return '<div class="intro">' + blocks(parts[0].split('\n')) + '</div>' + parts.slice(1).map(function (part) {
+      var lines = part.split('\n'), at = lines.findIndex(function (l) { return IMAGE.test(l); });
+      var title = '<h3>' + inline(lines[0]) + '</h3>', m = at > 0 && IMAGE.exec(lines.splice(at, 1)[0]);
+      return m ? '<section class="feature"><div>' + title + blocks(lines.slice(1)) + '</div>' + shot(m[1], m[2]) + '</section>'
+        : '<section class="part">' + title + cards(blocks(lines.slice(1))) + '</section>';
+    }).join('');
+  }
+
+  // ---- Release entries -------------------------------------------------------------------------------
+  function detectOS() {
+    var u = navigator.userAgent + ' ' + (navigator.platform || '');
+    if (/Android|iPhone|iPad|iPod/i.test(u)) return null;
+    if (/Windows|Win64|Win32/i.test(u)) return 'windows';
+    if (/Mac/i.test(u)) return 'mac';
+    if (/Linux|X11|CrOS/i.test(u)) return 'linux';
+    return null;
+  }
+  var OS = detectOS();
+  var FILES = [
+    [/setup\.exe$/i, 'windows', 'Windows'],
+    [/\.msi$/i, 'windows', 'Windows (.msi)'],
+    [/arm64\.dmg$/i, 'mac', 'macOS · Apple Silicon'],
+    [/x86_64\.dmg$/i, 'mac', 'macOS · Intel'],
+    [/\.AppImage$/i, 'linux', 'AppImage'],
+    [/\.deb$/i, 'linux', 'Debian / Ubuntu'],
+    [/\.flatpak$/i, 'linux', 'Flatpak bundle'],
+    [/\.jar$/i, null, 'Java (.jar)']
+  ];
+  var DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>';
+
+  // The visitor's own platform first and every other file behind "Other downloads"; with none for their
+  // platform (a phone, or a release without one), every file waits behind "Downloads".
+  function files(rel, primary) {
+    var all = [];
+    FILES.forEach(function (f) {
+      (rel.assets || []).forEach(function (a) { if (f[0].test(a.name)) all.push({ os: f[1], label: f[2], url: a.browser_download_url, name: a.name }); });
+    });
+    function link(f, cls) { return '<a class="file' + (cls ? ' ' + cls : '') + '" href="' + esc(f.url) + '" title="' + esc(f.name) + '">' + DL + f.label + '</a>'; }
+    var gh = '<a class="file link" href="' + esc(rel.html_url) + '">On GitHub ↗</a>';
+    var mine = all.filter(function (f) { return OS && f.os === OS; });
+    var rest = all.filter(function (f) { return mine.indexOf(f) < 0; });
+    var label = mine.length ? 'Other downloads' : 'Downloads';
+    return '<div class="files"><div class="files-row">' +
+      mine.map(function (f, i) { return link(f, primary && i === 0 ? 'primary' : ''); }).join('') +
+      (rest.length ? '<button type="button" class="file link" data-files data-label="' + label + '" aria-expanded="false">' + label + ' ↓</button>' : gh) + '</div>' +
+      (rest.length ? '<div class="files-row files-rest" hidden>' + rest.map(function (f) { return link(f); }).join('') + gh + '</div>' : '') +
+      '</div>';
+  }
+
+  function version(rel, dev) {
+    if (dev) {
+      var m = /([\d.]+)-SNAPSHOT.*\((\d+)\)/.exec(rel.name || '');
+      return m ? m[1] + ' build ' + m[2] : (rel.name || 'Development build');
+    }
+    return (rel.tag_name || '').replace(/^v/, '');
+  }
+
+  // The latest release shows its notes in full, and so does a development build whose notes have screenshots; the others show their start.
+  function entry(rel, latest, dev) {
+    var date = rel.published_at ? new Date(rel.published_at) : null;
+    var pills = dev ? '<span class="pill">Development build</span>' : latest ? '<span class="pill ok">Latest</span>' : '';
+    var caution = dev ? '<p class="dev-note">Newest work, tested less than a release. It may be unstable; your feedback helps find what breaks.</p>' : '';
+    var asStory = isStory(rel.body), full = latest || (dev && asStory);
+    var notes = '<div class="notes' + (full ? '' : ' clamp') + '">' + (render(rel.body) || '<p>No notes for this version.</p>') + '</div>' +
+      (full ? '' : '<button type="button" class="more-toggle" data-more>Show more</button>');
+    var id = dev ? 'development' : esc(rel.tag_name);
+    return '<article class="rel' + (dev ? ' dev' : '') + (asStory ? ' story' : '') + '" id="' + id + '">' +
+      '<aside><h2><a href="#' + id + '">' + esc(version(rel, dev)) + '</a></h2>' +
+      (date ? '<time datetime="' + esc(rel.published_at) + '">' + date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) + '</time>' : '') +
+      (pills ? '<div class="pills">' + pills + '</div>' : '') + caution + '</aside>' +
+      '<div>' + (asStory && full ? files(rel, true) + notes : notes + files(rel, latest)) + '</div></article>';
+  }
+
+  var listEl = document.getElementById('list');
+
+  function show(releases) {
+    var stable = releases.filter(function (r) { return !r.prerelease && !r.draft; });
+    var dev = window.pcpanelDevelopmentBuild(releases);
+    // Once a release is out, the builds that led to it are old news.
+    if (dev && stable.length && (dev.published_at || '') < stable[0].published_at) dev = null;
+    // The development build and the latest release show; older releases wait behind a button.
+    var older = stable.slice(1);
+    var html = (dev ? entry(dev, false, true) : '') + (stable.length ? entry(stable[0], true) : '') +
+      (older.length ? '<div class="older-wrap"><button type="button" class="btn btn-ghost" data-older>Show older releases</button></div>' +
+        '<div class="older" hidden>' + older.map(function (r) { return entry(r, false); }).join('') + '</div>' : '');
+    listEl.innerHTML = html || '<p class="state">No releases yet.</p>';
+    trimClamps();
+  }
+
+  // Notes short enough to fit need no "Show more". Hidden notes have no height yet, so they wait until shown.
+  function trimClamps() {
+    listEl.querySelectorAll('.notes.clamp').forEach(function (n) {
+      if (n.offsetParent && n.scrollHeight <= n.clientHeight + 4) { n.classList.remove('clamp'); n.nextElementSibling.remove(); }
+    });
+  }
+
+  function showOlder() {
+    var older = listEl.querySelector('.older');
+    if (!older || !older.hidden) return;
+    older.hidden = false;
+    listEl.querySelector('.older-wrap').remove();
+    trimClamps();
+  }
+
+  function expand(notes, open) {
+    notes.classList.toggle('clamp', !open);
+    notes.nextElementSibling.textContent = open ? 'Show less' : 'Show more';
+  }
+
+  listEl.addEventListener('click', function (e) {
+    if (e.target.closest('[data-older]')) { showOlder(); return; }
+    var more = e.target.closest('[data-more]');
+    if (more) { var n = more.previousElementSibling; expand(n, n.classList.contains('clamp')); return; }
+    var fb = e.target.closest('[data-files]');
+    if (fb) {
+      var rest = fb.closest('.files').querySelector('.files-rest');
+      rest.hidden = !rest.hidden;
+      fb.setAttribute('aria-expanded', String(!rest.hidden));
+      fb.textContent = fb.dataset.label + (rest.hidden ? ' ↓' : ' ↑');
+    }
+  });
+
+  function goToHash() {
+    var id = decodeURIComponent(location.hash.slice(1)).replace(/^(latest-snapshot|snapshot-.*)$/, 'development');
+    var el = id && document.getElementById(id);
+    if (!el) return;
+    if (el.closest('.older')) showOlder();
+    var n = el.querySelector('.notes.clamp');
+    if (n) expand(n, true);
+    el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', goToHash);
+
+  fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=100')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (rels) {
+      show(rels.sort(function (a, b) { return (b.published_at || '').localeCompare(a.published_at || ''); }));
+      goToHash();
+    })
+    .catch(function () {
+      listEl.innerHTML = '<p class="state">The release list could not be loaded right now. Every version is also on <a href="https://github.com/' + REPO + '/releases">GitHub</a>.</p>';
+    });
+})();
+</script>
+</body>
+</html>
