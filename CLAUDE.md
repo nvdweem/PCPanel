@@ -179,13 +179,15 @@ on Intel Macs, for which GraalVM CE makes no newer build than 25.0.1.
     never replaced once that version is out; `releases/index.html` renders just the Markdown these notes use. Internal-only changes (native config, build plumbing, refactors with no
     visible effect) stay out of it. When a version is finally cut, that top block is what gets the
     `## [version]` heading.
-  - **Maintenance lines:** `releases/X.Y` is long-lived. Fix on the oldest affected line and **merge
+  - **Maintenance lines:** `releases/X.Y` lives as long as its line gets patches. Fix on the oldest affected line and **merge
     forward** into `main` (`releases/2.0` → `main`), so ancestry is real and the same hunks don't
     re-conflict. Anything meant for both lines should be based on their merge base; anything
     release-only stays on the release branch. Patch by tagging `v2.0.85`, `v2.0.86`, … off that branch.
+    Once a line is retired and everything on it is in `main`, delete its branch: the tags keep its releases, and a later patch starts a
+    new branch from the last tag.
   - **Current line: `main` (working towards 3.0).** The version skips 2.2–2.4 on purpose: the original
     PCPanel software stopped at v2.3.3, so no Community Edition release shares a number with one of its
-    releases. `releases/2.0` is retired (last release `v2.0.97`) and gets no more pushes; base work, fixes
+    releases. The 2.0 line is retired (last release `v2.0.98`) and has no branch anymore; base work, fixes
     included, on `origin/main`. A 2.1 patch that must not carry the 2.5 work is cut as `releases/2.1` from the
     `v2.1.0` tag, and the merge-forward flow above applies to it.
 - **A build to try something is a local one**, never a push or a GitHub Actions run: those take very long and are only for
